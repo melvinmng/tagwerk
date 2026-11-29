@@ -75,6 +75,17 @@ struct ShoppingSorterTests {
         #expect(request.categoryNames == ["Kühlregal", "Getränke", "Sonstiges"])
     }
 
+    @Test func request_endsWithTheOtherNameOfTheShoppingLanguage() {
+        let items = [ShoppingItem(id: "1", name: "Milk", quantity: nil)]
+        let categories = [ShoppingCategoryInfo(id: UUID(), name: "Drinks", sortIndex: 0, builtinKey: "drinks")]
+        let request = ShoppingSorter.request(sections: [ShoppingSection(categoryID: nil, items: items)], assignments: [:],
+                                             categories: categories, otherName: "Other")
+        #expect(request.categoryNames == ["Drinks", "Other"])
+        let current = ShoppingSorter.currentCategories(sections: [ShoppingSection(categoryID: nil, items: items)],
+                                                       categories: categories, otherName: "Other")
+        #expect(current == [ShoppingName.key("Milk"): "Other"])
+    }
+
     @Test func sort_sendsOnlyNamesAndCategories_withSchema() async throws {
         responder.enqueue(String(decoding: answer([("Sojasauce", "Vorrat & Konserven")]), as: UTF8.self))
         let proposal = try await sorter().sort(request, current: current)

@@ -59,7 +59,7 @@ struct ShoppingCategoriesView: View {
             }
             Section {
                 HStack {
-                    Text("Sonstiges")
+                    Text(store.otherName())
                     Spacer()
                     Text("für alles ohne Kategorie")
                 }

@@ -41,7 +41,7 @@ struct ShoppingItemSheet: View {
                         ForEach(environment.shoppingCategories.categories()) { category in
                             Text(category.name).tag(UUID?.some(category.id))
                         }
-                        Text("Sonstiges").tag(UUID?.none)
+                        Text(environment.shoppingCategories.otherName()).tag(UUID?.none)
                     }
                 } footer: {
                     Text("Die Kategorie gilt für jeden Artikel mit diesem Namen.")

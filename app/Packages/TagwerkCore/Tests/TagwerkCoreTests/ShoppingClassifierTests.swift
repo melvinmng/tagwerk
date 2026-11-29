@@ -14,6 +14,37 @@ struct ShoppingClassifierTests {
                                       dictionary: dict)
     }
 
+    @Test func builtinNames_followTheRequestedLanguage_notTheAppLanguage() {
+        #expect(ShoppingBuiltinCategory.produce.name(in: .german) == "Obst & Gemüse")
+        #expect(ShoppingBuiltinCategory.produce.name(in: .english) == "Fruit & Vegetables")
+        #expect(ShoppingBuiltinCategory.care.name(in: .english) == "Personal Care")
+        #expect(ShoppingBuiltinCategory.otherName(in: .german) == "Sonstiges")
+        #expect(ShoppingBuiltinCategory.otherName(in: .english) == "Other")
+        for builtin in ShoppingBuiltinCategory.allCases {
+            #expect(builtin.name(in: .german) != builtin.name(in: .english), "\(builtin.rawValue) has no English name")
+        }
+    }
+
+    @Test func isOtherName_acceptsTheFixedSectionInEveryLanguage() {
+        #expect(ShoppingBuiltinCategory.isOtherName(" Sonstiges "))
+        #expect(ShoppingBuiltinCategory.isOtherName("other"))
+        #expect(!ShoppingBuiltinCategory.isOtherName("Getränke"))
+    }
+
+    @Test func displayName_translatesUntouchedBuiltins_keepsRenamedAndOwnCategories() {
+        #expect(ShoppingBuiltinCategory.displayName(stored: "Fruit & Vegetables", builtinKey: "produce", language: .german)
+                == "Obst & Gemüse")
+        #expect(ShoppingBuiltinCategory.displayName(stored: "obst & gemüse", builtinKey: "produce", language: .english)
+                == "Fruit & Vegetables")
+        #expect(ShoppingBuiltinCategory.displayName(stored: "Drinks", builtinKey: "drinks", language: .german) == "Getränke")
+        // Renamed built-in: even to another built-in's name, it stays the user's.
+        #expect(ShoppingBuiltinCategory.displayName(stored: "Household", builtinKey: "drinks", language: .german) == "Household")
+        #expect(ShoppingBuiltinCategory.displayName(stored: "Milchprodukte", builtinKey: "chilled", language: .english)
+                == "Milchprodukte")
+        // Own category with a built-in's name.
+        #expect(ShoppingBuiltinCategory.displayName(stored: "Drinks", builtinKey: nil, language: .german) == "Drinks")
+    }
+
     @Test func dictionary_wholeKeyWordAndSuffix() {
         #expect(dict.builtinKey(forKey: "milch") == "chilled")
         #expect(dict.builtinKey(forKey: "frische bananen") == "produce")

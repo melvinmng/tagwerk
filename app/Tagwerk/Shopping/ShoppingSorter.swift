@@ -45,7 +45,8 @@ final class ShoppingSorter {
         var changes: [Change]
     }
 
-    /// Name of the fixed section in the app language; it stands for "no category".
+    /// Name of the fixed section in the app language; it stands for "no category". The screens pass the name in the shopping
+    /// list language (`ShoppingCategoryStore.otherName()`); this is the fallback where none is given.
     static var otherName: String { String(localized: "Sonstiges") }
 
     private let responder: any ResponseStreaming
@@ -66,7 +67,7 @@ final class ShoppingSorter {
     /// Open items without an assignment made by hand (the first 60 in list order) and all category names.
     /// Quantities are not part of the request.
     static func request(sections: [ShoppingSection], assignments: [String: ShoppingAssignmentInfo],
-                        categories: [ShoppingCategoryInfo]) -> Request {
+                        categories: [ShoppingCategoryInfo], otherName: String = otherName) -> Request {
         var seen = Set<String>()
         var names: [String] = []
         for item in sections.flatMap(\.items) {
@@ -79,7 +80,8 @@ final class ShoppingSorter {
     }
 
     /// Item key → name of the category it is shown under now.
-    static func currentCategories(sections: [ShoppingSection], categories: [ShoppingCategoryInfo]) -> [String: String] {
+    static func currentCategories(sections: [ShoppingSection], categories: [ShoppingCategoryInfo],
+                                  otherName: String = otherName) -> [String: String] {
         var result: [String: String] = [:]
         for section in sections {
             let name = section.categoryID.flatMap { id in categories.first { $0.id == id }?.name } ?? otherName
@@ -215,10 +217,9 @@ final class ShoppingSorter {
     static func apply(_ proposal: Proposal, categories: ShoppingCategoryStore, model: ShoppingModel) {
         for name in proposal.newCategories { _ = try? categories.add(name: name) }
         let all = categories.categories()
-        let other = otherName.lowercased()
         for change in proposal.changes {
             let target = change.toCategory.lowercased()
-            if target == other {
+            if ShoppingBuiltinCategory.isOtherName(target) {
                 categories.assign(nameKey: change.id, to: nil, manual: false)
             } else if let category = all.first(where: { $0.name.lowercased() == target }) {
                 categories.assign(nameKey: change.id, to: category.id, manual: false)

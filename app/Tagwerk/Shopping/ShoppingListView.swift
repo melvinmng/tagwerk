@@ -287,8 +287,9 @@ struct ShoppingListView: View {
     }
 
     private func title(of categoryID: UUID?) -> String {
-        guard let categoryID else { return String(localized: "Sonstiges") }
-        return categories.first { $0.id == categoryID }?.name ?? String(localized: "Sonstiges")
+        let other = environment.shoppingCategories.otherName()
+        guard let categoryID else { return other }
+        return categories.first { $0.id == categoryID }?.name ?? other
     }
 
     // MARK: Rows
@@ -342,7 +343,8 @@ struct ShoppingListView: View {
             Button {
                 model.setCategory(nil, forItemID: item.id)
             } label: {
-                if current == nil { Label("Sonstiges", systemImage: "checkmark") } else { Text("Sonstiges") }
+                let other = environment.shoppingCategories.otherName()
+                if current == nil { Label(other, systemImage: "checkmark") } else { Text(other) }
             }
             Divider()
             Button("Neue Kategorie …") {
@@ -509,13 +511,14 @@ struct ShoppingListView: View {
 
     private func sort() {
         let categories = categories
+        let otherName = environment.shoppingCategories.otherName()
         let request = ShoppingSorter.request(sections: model.sections, assignments: environment.shoppingCategories.assignments(),
-                                             categories: categories)
+                                             categories: categories, otherName: otherName)
         guard !request.itemNames.isEmpty else {
             notice = String(localized: "Es gibt keine Artikel zum Sortieren.")
             return
         }
-        let current = ShoppingSorter.currentCategories(sections: model.sections, categories: categories)
+        let current = ShoppingSorter.currentCategories(sections: model.sections, categories: categories, otherName: otherName)
         let id = UUID()
         sortingID = id
         sorting = Task {
