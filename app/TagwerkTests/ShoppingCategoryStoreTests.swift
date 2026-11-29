@@ -31,6 +31,27 @@ struct ShoppingCategoryStoreTests {
         #expect(store.categories().count == 9)
     }
 
+    @Test func builtinNames_followTheShoppingLanguage_renamedOnesStay() throws {
+        store.seedIfNeeded()
+        try store.rename(try id(.chilled), to: "Milchprodukte")
+        settings.shoppingLanguage = VoiceLanguage.english.rawValue
+        #expect(store.categories().first?.name == "Fruit & Vegetables")
+        #expect(store.categories().first { $0.builtinKey == "chilled" }?.name == "Milchprodukte")
+        #expect(store.otherName() == "Other")
+        settings.shoppingLanguage = VoiceLanguage.german.rawValue
+        #expect(store.categories().first?.name == "Obst & Gemüse")
+        #expect(store.otherName() == "Sonstiges")
+    }
+
+    @Test func add_rejectsTheShownNameOfATranslatedBuiltin() throws {
+        store.seedIfNeeded()
+        settings.shoppingLanguage = VoiceLanguage.english.rawValue
+        #expect(throws: ShoppingCategoryRules.NameError.duplicate) { try store.add(name: "drinks") }
+        #expect(throws: ShoppingCategoryRules.NameError.duplicate) { try store.add(name: "Getränke") }
+        try store.rename(try id(.drinks), to: "Drinks")
+        #expect(store.categories().first { $0.builtinKey == "drinks" }?.name == "Drinks")
+    }
+
     @Test func add_appendsAndValidates() throws {
         store.seedIfNeeded()
         #expect(try store.add(name: " Tierbedarf ").sortIndex == 10)

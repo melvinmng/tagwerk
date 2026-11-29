@@ -23,10 +23,18 @@ final class ShoppingCategoryStore {
         self.now = now
     }
 
-    /// All categories by `sortIndex`, ties by creation date.
+    /// All categories by `sortIndex`, ties by creation date. Untouched built-in categories carry their name in the shopping
+    /// list language (`ShoppingBuiltinCategory.displayName`), so everything that reads names here shows and sends that one.
     func categories() -> [ShoppingCategoryInfo] {
         _ = revision
-        return records().map { ShoppingCategoryInfo(id: $0.id, name: $0.name, sortIndex: $0.sortIndex, builtinKey: $0.builtinKey) }
+        let language = shoppingLanguage
+        return records().map { ShoppingCategoryInfo(id: $0.id, name: displayName(of: $0, in: language), sortIndex: $0.sortIndex,
+                                                    builtinKey: $0.builtinKey) }
+    }
+
+    /// Name of the fixed section for items without a category, in the shopping list language.
+    func otherName() -> String {
+        ShoppingBuiltinCategory.otherName(in: shoppingLanguage)
     }
 
     /// Name key → assignment.
@@ -56,7 +64,8 @@ final class ShoppingCategoryStore {
     @discardableResult
     func add(name: String) throws -> ShoppingCategoryInfo {
         let existing = records()
-        let validated = try ShoppingCategoryRules.validatedName(name, existing: existing.map(\.name), isNew: true)
+        let validated = try ShoppingCategoryRules.validatedName(name, existing: existing.map(\.name),
+                                                                alsoTaken: shownNames(of: existing), isNew: true)
         let record = ShoppingCategory(name: validated, sortIndex: (existing.map(\.sortIndex).max() ?? -1) + 1, createdAt: now())
         context.insert(record)
         save()
@@ -67,7 +76,9 @@ final class ShoppingCategoryStore {
     func rename(_ id: UUID, to name: String) throws {
         let all = records()
         guard let record = all.first(where: { $0.id == id }) else { return }
-        record.name = try ShoppingCategoryRules.validatedName(name, existing: all.filter { $0.id != id }.map(\.name), isNew: false)
+        let others = all.filter { $0.id != id }
+        record.name = try ShoppingCategoryRules.validatedName(name, existing: others.map(\.name),
+                                                              alsoTaken: shownNames(of: others), isNew: false)
         save()
     }
 
@@ -98,7 +109,7 @@ final class ShoppingCategoryStore {
         var existing = records()
         for builtin in ShoppingBuiltinCategory.allCases where !existing.contains(where: { $0.builtinKey == builtin.rawValue }) {
             guard let name = try? ShoppingCategoryRules.validatedName(builtin.localizedName, existing: existing.map(\.name),
-                                                                      isNew: true) else { continue }
+                                                                      alsoTaken: shownNames(of: existing), isNew: true) else { continue }
             let record = ShoppingCategory(name: name, sortIndex: (existing.map(\.sortIndex).max() ?? -1) + 1,
                                           builtinKey: builtin.rawValue, createdAt: now())
             context.insert(record)
@@ -122,6 +133,19 @@ final class ShoppingCategoryStore {
             context.insert(ShoppingAssignment(nameKey: nameKey, categoryID: categoryID, sourceRaw: source, updatedAt: now()))
         }
         save()
+    }
+
+    private var shoppingLanguage: VoiceLanguage { settings.contentLanguages.shoppingLanguage() }
+
+    private func displayName(of record: ShoppingCategory, in language: VoiceLanguage) -> String {
+        ShoppingBuiltinCategory.displayName(stored: record.name, builtinKey: record.builtinKey, language: language)
+    }
+
+    /// Shown names of `records`: a translated built-in occupies its stored and its shown name, so no other category can
+    /// appear under the same name.
+    private func shownNames(of records: [ShoppingCategory]) -> [String] {
+        let language = shoppingLanguage
+        return records.map { displayName(of: $0, in: language) }
     }
 
     private func records() -> [ShoppingCategory] {

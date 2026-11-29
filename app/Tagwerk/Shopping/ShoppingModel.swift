@@ -127,6 +127,9 @@ final class ShoppingModel {
         return categories.categories().first { $0.id == id }?.name
     }
 
+    /// Name of the fixed section for items without a category, in the shopping list language.
+    func otherCategoryName() -> String { categories.otherName() }
+
     /// Category name of every open item that has one, read from the sections already sorted and one fetch of the
     /// categories; items in "Sonstiges" are missing.
     func categoryNamesByItemID() -> [String: String] {

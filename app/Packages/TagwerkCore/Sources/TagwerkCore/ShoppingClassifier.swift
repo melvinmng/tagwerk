@@ -23,6 +23,55 @@ public enum ShoppingBuiltinCategory: String, Sendable, CaseIterable {
 
     /// Name of the fixed last section for everything without a category.
     public static var otherName: String { String(localized: "Sonstiges", bundle: .module) }
+
+    /// German name; it is also the key of the String Catalog entry.
+    var germanName: String {
+        switch self {
+        case .produce: "Obst & Gemüse"
+        case .bakery: "Brot & Backwaren"
+        case .chilled: "Kühlregal"
+        case .meat: "Fleisch & Fisch"
+        case .frozen: "Tiefkühl"
+        case .pantry: "Vorrat & Konserven"
+        case .snacks: "Frühstück & Süßes"
+        case .drinks: "Getränke"
+        case .household: "Haushalt"
+        case .care: "Drogerie"
+        }
+    }
+
+    /// Name in `language`, independent of the app language.
+    public func name(in language: VoiceLanguage) -> String {
+        Self.translated(germanName, into: language)
+    }
+
+    /// Name of the fixed last section in `language`, independent of the app language.
+    public static func otherName(in language: VoiceLanguage) -> String {
+        translated("Sonstiges", into: language)
+    }
+
+    /// Whether `name` is the fixed last section in any language ("Sonstiges", "Other"); no category may take these names.
+    public static func isOtherName(_ name: String) -> Bool {
+        ShoppingCategoryRules.reservedNames.contains(name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    /// The name a stored category shows in the shopping list language: an untouched built-in one (its stored name is its
+    /// German or English built-in name) follows `language`; a renamed or own category keeps its stored name.
+    public static func displayName(stored: String, builtinKey: String?, language: VoiceLanguage) -> String {
+        guard let builtin = builtinKey.flatMap(ShoppingBuiltinCategory.init(rawValue:)) else { return stored }
+        let lowered = stored.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let untouched = VoiceLanguage.allCases.contains { builtin.name(in: $0).lowercased() == lowered }
+        return untouched ? builtin.name(in: language) : stored
+    }
+
+    /// Looks the German catalog key up in the `.lproj` folder of `language`; the key itself when there is none.
+    private static func translated(_ germanKey: String, into language: VoiceLanguage) -> String {
+        let code = language.locale.language.languageCode?.identifier ?? "de"
+        guard let path = Bundle.module.path(forResource: code, ofType: "lproj"), let bundle = Bundle(path: path) else {
+            return germanKey
+        }
+        return bundle.localizedString(forKey: germanKey, value: germanKey, table: nil)
+    }
 }
 
 /// Plain copy of a stored category.
@@ -169,14 +218,16 @@ public enum ShoppingCategoryRules {
         case empty, tooLong, duplicate, reserved, limitReached
     }
 
-    /// Returns the trimmed name. `existing` are the other categories' names (the renamed one excluded).
-    public static func validatedName(_ raw: String, existing: [String], isNew: Bool) throws(NameError) -> String {
+    /// Returns the trimmed name. `existing` are the other categories' names (the renamed one excluded); `alsoTaken` are further
+    /// names nobody may take, such as the shown names of translated built-in categories. Only `existing` counts for the limit.
+    public static func validatedName(_ raw: String, existing: [String], alsoTaken: [String] = [],
+                                     isNew: Bool) throws(NameError) -> String {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { throw .empty }
         if name.count > maxNameLength { throw .tooLong }
         let lowered = name.lowercased()
         if reservedNames.contains(lowered) { throw .reserved }
-        if existing.contains(where: { $0.lowercased() == lowered }) { throw .duplicate }
+        if (existing + alsoTaken).contains(where: { $0.lowercased() == lowered }) { throw .duplicate }
         if isNew && existing.count >= maxCategories { throw .limitReached }
         return name
     }

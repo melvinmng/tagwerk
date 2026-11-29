@@ -125,10 +125,12 @@ final class RecipeImporter {
     ///
     /// `shoppingLanguage` is the language of the shopping list when it differs from `language`, otherwise `nil`; it is only
     /// passed when the ingredients go onto the list. ChatGPT then also gives each ingredient's name and unit in that language.
+    /// `otherName` is the name of "Sonstiges" in the shopping list language.
     func read(_ input: Input, language: VoiceLanguage, shoppingLanguage: VoiceLanguage? = nil, categoryNames: [String],
-              openItemKeys: Set<String>, localClassifier: (String) -> String? = { _ in nil }) async throws -> Result {
+              otherName: String = ShoppingSorter.otherName, openItemKeys: Set<String>,
+              localClassifier: (String) -> String? = { _ in nil }) async throws -> Result {
         var input = input
-        let names = categoryNames + [ShoppingSorter.otherName]
+        let names = categoryNames + [otherName]
         if case .note(_, let text) = input {
             if let note = RecipeNote.parse(text) {
                 var local = try Self.result(for: note, language: language, categoryNames: names, openItemKeys: openItemKeys,
@@ -190,9 +192,10 @@ final class RecipeImporter {
     /// sends the text that was read from the page, not the address, and loads nothing again. Without consent nothing happens,
     /// not even the model list. `pinned` and `focus` are names of the list.
     func revise(_ input: Input, current: Result, pinned: [String], focus: String?, comment: String, language: VoiceLanguage,
-                shoppingLanguage: VoiceLanguage? = nil, categoryNames: [String], openItemKeys: Set<String>) async throws -> Result {
+                shoppingLanguage: VoiceLanguage? = nil, categoryNames: [String], otherName: String = ShoppingSorter.otherName,
+                openItemKeys: Set<String>) async throws -> Result {
         guard hasConsent() else { throw Failure.consentMissing }
-        let names = categoryNames + [ShoppingSorter.otherName]
+        let names = categoryNames + [otherName]
         let tail = Self.followUpText(current: current, pinned: pinned, focus: focus, comment: comment)
         let message: InputItem
         switch input {
@@ -455,11 +458,10 @@ final class RecipeImporter {
                       locale: Locale = .current) async -> ShoppingModel.AddReport {
         let report = await model.add(selected.map { listItem(for: $0, locale: locale) }, existing: .raiseOrAppend(locale: locale))
         let all = categories.categories()
-        let other = ShoppingSorter.otherName.lowercased()
         let failed = Set(report.failed.map(ShoppingName.key))
         for candidate in selected where !failed.contains(candidate.id) {
             let target = candidate.category.lowercased()
-            if target == other {
+            if ShoppingBuiltinCategory.isOtherName(target) {
                 categories.assign(nameKey: candidate.id, to: nil, manual: false)
             } else if let category = all.first(where: { $0.name.lowercased() == target }) {
                 categories.assign(nameKey: candidate.id, to: category.id, manual: false)

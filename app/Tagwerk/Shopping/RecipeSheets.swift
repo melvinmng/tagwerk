@@ -542,6 +542,7 @@ struct RecipeInputView: View {
             categoryNames: environment.shoppingCategories.categories().map(\.name),
             shoppingLanguage: environment.settings.contentLanguages.shoppingLanguageIfDifferent())
         let openKeys = context.openItemKeys, names = context.categoryNames, shoppingLanguage = context.shoppingLanguage
+        let otherName = environment.shoppingCategories.otherName()
         let classifier = RecipeImporter.localClassifier(assignments: environment.shoppingCategories.assignments(),
                                                         categories: environment.shoppingCategories.categories())
         let fromNote = source == .note
@@ -551,8 +552,8 @@ struct RecipeInputView: View {
             defer { if readingID == id { reading = nil } }
             do {
                 let found = try await environment.recipeImporter.read(input, language: language, shoppingLanguage: shoppingLanguage,
-                                                                      categoryNames: names, openItemKeys: openKeys,
-                                                                      localClassifier: classifier)
+                                                                      categoryNames: names, otherName: otherName,
+                                                                      openItemKeys: openKeys, localClassifier: classifier)
                 // A cancelled request must not show a late answer.
                 guard !Task.isCancelled else { return }
                 // The follow-up sends the source again while the sheet holds it (AN7b); a link sends the text read from the page.
@@ -561,7 +562,8 @@ struct RecipeInputView: View {
                 if !found.readLocally {
                     reviser = { current, pinned, focus, comment in
                         try await importer.revise(input, current: current, pinned: pinned, focus: focus, comment: comment, language: language,
-                                                  shoppingLanguage: shoppingLanguage, categoryNames: names, openItemKeys: openKeys)
+                                                  shoppingLanguage: shoppingLanguage, categoryNames: names, otherName: otherName,
+                                                  openItemKeys: openKeys)
                     }
                 }
                 onResult(found, fromNote, purpose, reviser)
@@ -824,7 +826,7 @@ struct RecipeResultView: View {
 
     /// The names of the list's categories and the fixed section, for the small sheet of an ingredient.
     private var categoryChoices: [String] {
-        environment.shoppingCategories.categories().map(\.name) + [ShoppingSorter.otherName]
+        environment.shoppingCategories.categories().map(\.name) + [environment.shoppingCategories.otherName()]
     }
 
     /// The input line below the ingredients: the source (while the sheet holds it), the ingredients with the changes of the
