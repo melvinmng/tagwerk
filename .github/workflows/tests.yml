@@ -29,8 +29,13 @@ name: Tests
 #                      retry per failed UI test (the failed tests run once more, alone, in a second xcodebuild call; a test
 #                      is red only when both attempts fail); retried tests are listed in the job summary
 #   schedule           nightly, only when main has new commits since the last successful nightly run; full UI test
-#                      set, no retries
-#   workflow_dispatch  full UI test set, no retries, for any branch
+#                      set with the same one retry per failed UI test as pull requests; the retried tests are listed in
+#                      the job summary, so wobbling tests stay visible without turning the night red. Without the retry
+#                      not one nightly run passed between 2026-11-22 and 2026-12-01: besides two deterministic failures
+#                      (fixed since), every night one or two other tests hit an XCUITest timeout on the 3-core runner
+#                      ("Timed out while evaluating UI query", "Audit failed to complete in time"); the spindump of
+#                      2026-12-01 shows the app idle and the snapshot query waiting, not a hang of the app
+#   workflow_dispatch  like schedule (full UI test set, one retry), for any branch, so a manual run predicts the nightly
 #   push to main       build only, no tests: refreshes the build caches after every merge (see "Build cache" below)
 # What runs for a pull request (scripts/ci-changes.py, tested by scripts/tests/test_ci_changes.py):
 #   documentation only (docs/**, *.md, TODO.md)     nothing; the gates still start and finish green
@@ -430,11 +435,10 @@ jobs:
           TAGWERK_ONLY_UI_TESTS: "1"
           # Shard I of N of the UI test classes (ignored by a build-only run).
           TAGWERK_UI_SHARD: ${{ matrix.shard }}/${{ needs.changes.outputs.ui_shard_total }}
-          # Pull requests run the reduced UI test set with one retry per failed UI test (the unit stages never retry).
-          # Nightly and manual runs run every UI test once, so wobbling tests stay visible (0 = no retry; the script
-          # retries by default when the variable is not set, which is the local behaviour).
+          # Pull requests run the reduced UI test set, nightly and manual runs the full one; all of them retry each failed UI test
+          # once (the unit stages never retry) and list the retried tests in the job summary (see "Triggers" in the header).
           TAGWERK_UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
-          TAGWERK_UI_TEST_RETRIES: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          TAGWERK_UI_TEST_RETRIES: "1"
           TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
           TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
           # Watchdog limits per xcodebuild call (see the header): a UI test call needs about 39 minutes per shard, a cold build 34.

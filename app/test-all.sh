@@ -38,12 +38,12 @@
 #                              and "full" for the nightly and manual runs.
 #   TAGWERK_UI_ONLY            space-separated test classes or Class/testMethod entries to run (-only-testing);
 #                              implies TAGWERK_ONLY_UI_TESTS=1 and takes precedence over TAGWERK_UI_TEST_SET
-#   TAGWERK_UI_TEST_RETRIES    "1" (default when unset, locally and on GitHub for pull requests): the tests that failed in the
+#   TAGWERK_UI_TEST_RETRIES    "1" (default when unset, locally and on GitHub for every run with tests): the tests that failed in the
 #                              UI stage run once more, alone, in a second xcodebuild call (-only-testing, own log
 #                              app-UI-tests-retry.log and result bundle); the stage is green when all of them pass the second time
 #                              and red when one fails twice. At most 5 failed tests are retried: more is not a flake. The tests
 #                              that only passed on the second attempt are listed under "RETRIED UI TESTS". "0" or empty: no
-#                              retry (nightly and manual runs, so wobbling tests stay visible). UI stage only; the package and
+#                              retry, for a local run that should show every wobbling test. UI stage only; the package and
 #                              app unit stages never retry. The retry is a call of its own because xcodebuild's
 #                              -retry-tests-on-failure did not repeat tests that failed an assertion (the runner process ends after the
 #                              failure of a test with continueAfterFailure = false). A test is one unit for the retry however many failures
