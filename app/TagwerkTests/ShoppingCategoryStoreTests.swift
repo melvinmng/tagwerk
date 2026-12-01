@@ -43,6 +43,19 @@ struct ShoppingCategoryStoreTests {
         #expect(store.otherName() == "Sonstiges")
     }
 
+    @Test func builtinsStoredInEnglish_showInGerman_whenTheShoppingListIsGerman() {
+        // Categories seeded while the app ran in English keep their English names in the store.
+        for (index, builtin) in ShoppingBuiltinCategory.allCases.enumerated() {
+            container.mainContext.insert(ShoppingCategory(name: builtin.name(in: .english), sortIndex: index,
+                                                          builtinKey: builtin.rawValue))
+        }
+        settings.shoppingCategoriesSeeded = true
+        settings.shoppingLanguage = VoiceLanguage.german.rawValue
+        #expect(store.categories().map(\.name) == ShoppingBuiltinCategory.allCases.map { $0.name(in: .german) })
+        #expect(store.categories().first?.name == "Obst & Gemüse")
+        #expect(store.otherName() == "Sonstiges")
+    }
+
     @Test func add_rejectsTheShownNameOfATranslatedBuiltin() throws {
         store.seedIfNeeded()
         settings.shoppingLanguage = VoiceLanguage.english.rawValue
