@@ -291,8 +291,10 @@ enum AuditAllowlist {
             "Ältere Termine durchsuchen · vor .*",
         ], screens: withLargeText(["Aufgaben", "Suche", "Erfassen", "Tagesabschluss"]) + eveningSheetScreens + gridScreens, reason: "Reported in the default size for texts that are shown completely on the screenshot of the run (cards of \"Planen\", "
             + "entry rows of \"Aufgaben\", \"Erfassen\"). Not reproducible by eye; stays on the device test list (large text)."),
-        Entry(auditType: .textClipped, labels: ["\\d+\\.[–-][^ ]+ [A-Za-zä]+\\.?", "\\d+\\. [A-Za-zä]+\\.? [–-] .*"], screens: ["Wochenrückblick"], reason:
+        Entry(auditType: .textClipped, labels: ["\\d+\\.[–-][^ ]+ [A-Za-zä]+\\.?", "\\d+\\. [A-Za-zä]+\\.?\\s*[–-]\\s*.*"], screens: ["Wochenrückblick"], reason:
             "Week title of the weekly review (\"23.–29. Nov.\"): the title of `PageTitleLabel`, one line in `title3.bold()` that shrinks to 80 % "
+            + "(a week across two months, \"30. Nov. – 6. Dez.\", is formatted with thin spaces U+2009 around the dash, hence `\\s*`; the "
+            + "pattern with plain spaces never matched it, and the nightly runs of 2026-11-30 and 2026-12-01 reported the title) "
             + "(the component of the day and week headers, #188 / #175). Measured on 2026-11-25 at the frame (36, 183, 115 × 24 pt): the title is "
             + "complete on the screenshot of the run; the audit reports its generic warning \"may be clipped at larger Dynamic Type sizes\". The AX5 "
             + "run of the same screen (\"AX5/dark Wochenrückblick\") reports nothing for it. Stays on the device test list (large text)."),
