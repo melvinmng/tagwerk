@@ -12,17 +12,93 @@ struct ProjectBoardCard: View {
     let calendar: Calendar
     /// Opens the card (the editor or the issue on GitHub); `nil` when there is nothing to open.
     var onOpen: (() -> Void)?
+    /// The columns the card can be moved to, and its own column (ticked, not selectable), in the order of the board. Empty when the card
+    /// cannot be moved right now: then there is no menu and no action.
+    var moveEntries: [MoveEntry] = []
+    /// The move of the card is being written: it shows a progress indicator instead of the menu.
+    var isMoving = false
+    var onMove: (ProjectBoardColumn.Key) -> Void = { _ in }
+
+    /// One column in the menu "Verschieben nach".
+    struct MoveEntry: Identifiable, Equatable {
+        var key: ProjectBoardColumn.Key
+        var title: String
+        var isCurrent: Bool
+        var id: String { key.id }
+    }
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
 
+    private var canMove: Bool { moveEntries.contains { !$0.isCurrent } }
+
+    /// The card is one element for VoiceOver (label, button trait, the actions that move it); the menu next to it is an element of its
+    /// own, so it can be found and used without opening the card.
     var body: some View {
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                               : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        row {
+            card
+            if isMoving {
+                ProgressView().minimumTapTarget().accessibilityLabel(ProjectBoardTexts.moveButtonTitle)
+            } else if canMove {
+                menu
+            }
+        }
+    }
+
+    private var card: some View {
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(ProjectBoardTexts.cardAccessibilityLabel(fact, layout: layout, column: column, now: now, calendar: calendar))
             .accessibilityAddTraits(onOpen == nil ? [] : .isButton)
             .accessibilityIdentifier(AccessibilityID.ProjectBoard.card(fact.title))
+            .accessibilityActions {
+                if !isMoving {
+                    ForEach(moveEntries.filter { !$0.isCurrent }) { entry in
+                        Button(ProjectBoardTexts.moveAction(to: entry.title)) { onMove(entry.key) }
+                    }
+                }
+                if let url = fact.url { Button("Auf GitHub öffnen") { openURL(url) } }
+            }
             .contentShape(Rectangle())
             .onTapGesture { onOpen?() }
+            .contextMenu { if !isMoving { menuItems } }
+    }
+
+    /// "•••" at the edge of the card; the written-out button "Verschieben …" below the text at accessibility text sizes.
+    private var menu: some View {
+        Menu {
+            menuItems
+        } label: {
+            if typeSize.isAccessibilitySize {
+                Text(ProjectBoardTexts.moveButtonTitle)
+            } else {
+                Image(systemName: "ellipsis").minimumTapTarget().accessibilityLabel(ProjectBoardTexts.moveButtonTitle)
+            }
+        }
+        .menuOrder(.fixed)
+        // Inside a list row a plain button would take the tap of the whole row.
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier(AccessibilityID.ProjectBoard.cardMenu(fact.title))
+    }
+
+    /// The items of the menu and of the context menu: the move targets and the link to the issue.
+    @ViewBuilder
+    private var menuItems: some View {
+        if canMove {
+            Section(ProjectBoardTexts.moveMenuTitle) {
+                ForEach(moveEntries) { entry in
+                    Button { onMove(entry.key) } label: {
+                        if entry.isCurrent { Label(entry.title, systemImage: "checkmark") } else { Text(verbatim: entry.title) }
+                    }
+                    .disabled(entry.isCurrent)
+                }
+            }
+        }
+        if let url = fact.url {
+            Button { openURL(url) } label: { Label("Auf GitHub öffnen", systemImage: "arrow.up.right.square") }
+        }
     }
 
     /// The visible content of the card without its actions.

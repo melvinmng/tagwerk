@@ -52,6 +52,7 @@ extension ProjectProgressSources {
             fact.canClose = canClose
             fact.canReopen = true
             fact.labels = labels
+            fact.repository = "melvinmng/tagwerk-beispiel"
             if let option = statusOptions.first(where: { $0.name == status }) {
                 fact.values.append(ProjectCardValue(fieldID: statusField.id, content: .option(id: option.id, name: option.name, color: option.color)))
             }

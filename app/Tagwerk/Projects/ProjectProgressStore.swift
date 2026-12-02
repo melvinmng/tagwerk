@@ -212,6 +212,14 @@ final class ProjectProgressStore {
 
     // MARK: Moving a card
 
+    /// The columns a card can be moved to right now: what the rules allow for the board, and none while `move` would refuse the card
+    /// (the project is loading or shows an older state after a failed load, or the card is being written). The menu, the VoiceOver
+    /// actions and the dragging of a card all ask this, so no way offers a move the store rejects.
+    func moveTargets(for fact: ProjectItemFact, in reference: ProjectProgressReference, columns: [ProjectBoardColumn]) -> [ProjectBoardColumn.Key] {
+        guard case .loaded(let load) = state(of: reference), !movingIDs.contains(fact.id) else { return [] }
+        return ProjectBoardRules.targets(for: fact, in: columns, layout: load.layout)
+    }
+
     /// Moves a card to another column (#355). The card changes its column at once and is locked while the source writes. Returns `nil`
     /// when the move is written, otherwise the reason; then only this card is put back, and nothing else of the project changes. A
     /// move that GitHub took half (closed but not moved, moved but still closed) reads the project again instead.

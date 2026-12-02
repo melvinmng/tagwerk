@@ -513,6 +513,55 @@ struct ProjectProgressStoreTests {
         #expect(recorder.moves.count == 1)
     }
 
+    @Test func moveTargets_listTheOtherColumnsOfALoadedBoard() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")])
+        let columns = ProjectBoardRules.columns(facts: store.facts(of: github)?.facts ?? [], layout: boardLayout)
+        #expect(store.moveTargets(for: card("a"), in: github, columns: columns) == [.option(id: "O_progress"), .option(id: "O_done")])
+    }
+
+    @Test func moveTargets_areEmptyForAReadOnlyBoardAndForACardWithoutAnItem() async {
+        let recorder = Recorder()
+        let readOnly = await boardStore(recorder, cards: [card("a")], layout: ProjectBoardLayout(kind: .field(Self.statusField), canMove: false))
+        let columns = ProjectBoardRules.columns(facts: readOnly.facts(of: github)?.facts ?? [], layout: readOnly.layout(of: github) ?? boardLayout)
+        #expect(readOnly.moveTargets(for: card("a"), in: github, columns: columns).isEmpty)
+        let writable = await boardStore(Recorder(), cards: [ProjectItemFact(id: "x", title: "X")])
+        let writableColumns = ProjectBoardRules.columns(facts: writable.facts(of: github)?.facts ?? [], layout: boardLayout)
+        #expect(writable.moveTargets(for: ProjectItemFact(id: "x", title: "X"), in: github, columns: writableColumns).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func moveTargets_areEmptyWhileLoadingAfterAFailedLoadAndWhileTheCardIsWritten() async {
+        let recorder = Recorder()
+        let moveGate = Gate()
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        func targets(_ id: String) -> [ProjectBoardColumn.Key] {
+            let columns = ProjectBoardRules.columns(facts: store.facts(of: github)?.facts ?? [], layout: boardLayout)
+            return store.moveTargets(for: card(id), in: github, columns: columns)
+        }
+        #expect(!targets("a").isEmpty)
+        // While the card is written it takes no further move; its neighbour still does.
+        recorder.moveGate = moveGate
+        async let moving = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await moveGate.waitUntilEntered()
+        #expect(targets("a").isEmpty && !targets("b").isEmpty)
+        moveGate.open()
+        #expect(await moving == nil)
+        recorder.moveGate = nil
+        // While the project loads.
+        let loadGate = Gate()
+        recorder.gate = loadGate
+        async let loading: Void = store.load(github, force: true)
+        await loadGate.waitUntilEntered()
+        #expect(targets("b").isEmpty, "loading")
+        loadGate.open()
+        await loading
+        recorder.gate = nil
+        // After a failed load with an older state.
+        recorder.answers[github.key] = .failure(.offline)
+        await store.load(github, force: true)
+        #expect(targets("b").isEmpty, "failed, with an older state")
+    }
+
     @Test(.timeLimit(.minutes(1))) func move_whileTheProjectIsNotLoadedReturnsNotAllowed() async {
         let recorder = Recorder()
         let gate = Gate()

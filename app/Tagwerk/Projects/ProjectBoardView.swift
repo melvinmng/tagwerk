@@ -16,6 +16,8 @@ struct ProjectBoardView: View {
     @State private var editing: TaskItem?
     @State private var editingContainers: [TaskContainer] = []
     @Environment(\.openURL) private var openURL
+    /// The reason a card was not moved, shown in an alert.
+    @State private var failureText: String?
 
     private var store: ProjectProgressStore { environment.projectProgress }
     private var calendar: Calendar { environment.planning.calendar }
@@ -46,6 +48,11 @@ struct ProjectBoardView: View {
         // What the editor changed (the due date, the state) shows on the board after it closes.
         .sheet(item: $editing, onDismiss: { Task { await store.load(reference, force: true) } }) { item in
             AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
+        }
+        .alert(ProjectBoardTexts.moveFailedTitle, isPresented: Binding(get: { failureText != nil }, set: { if !$0 { failureText = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(failureText ?? "")
         }
         .refreshable { await store.load(reference, force: true) }
         .task { await store.load(reference) }
@@ -80,7 +87,7 @@ struct ProjectBoardView: View {
             }
             if !notes.leading.isEmpty { noteSection(notes.leading) }
             if let column = columns.first(where: { $0.key == key }) {
-                cards(of: column, fieldName: fieldName, layout: layout)
+                cards(of: column, columns: columns, fieldName: fieldName, layout: layout)
             }
             Section {
                 ForEach(notes.trailing, id: \.self) { note($0) }
@@ -115,7 +122,7 @@ struct ProjectBoardView: View {
     // MARK: Cards
 
     @ViewBuilder
-    private func cards(of column: ProjectBoardColumn, fieldName: String?, layout: ProjectBoardLayout) -> some View {
+    private func cards(of column: ProjectBoardColumn, columns: [ProjectBoardColumn], fieldName: String?, layout: ProjectBoardLayout) -> some View {
         let title = ProjectBoardTexts.columnTitle(column, fieldName: fieldName)
         if column.count == 0 {
             Section {
@@ -132,8 +139,8 @@ struct ProjectBoardView: View {
         } else {
             let shown = shownClosed[column.id] ?? ProjectBoardRules.closedPageSize
             Section {
-                ForEach(column.open) { card($0, column: title, layout: layout) }
-                ForEach(column.closed.prefix(shown)) { card($0, column: title, layout: layout) }
+                ForEach(column.open) { card($0, column: title, columns: columns, fieldName: fieldName, layout: layout) }
+                ForEach(column.closed.prefix(shown)) { card($0, column: title, columns: columns, fieldName: fieldName, layout: layout) }
                 if column.closed.count > shown {
                     Button("Weitere zeigen") { shownClosed[column.id] = shown + ProjectBoardRules.closedPageSize }
                         .accessibilityIdentifier(AccessibilityID.ProjectBoard.showMore)
@@ -142,8 +149,45 @@ struct ProjectBoardView: View {
         }
     }
 
-    private func card(_ fact: ProjectItemFact, column: String, layout: ProjectBoardLayout) -> some View {
-        ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact))
+    private func card(_ fact: ProjectItemFact, column: String, columns: [ProjectBoardColumn], fieldName: String?,
+                      layout: ProjectBoardLayout) -> some View {
+        ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact),
+                         moveEntries: moveEntries(for: fact, columns: columns, fieldName: fieldName, layout: layout),
+                         isMoving: store.movingIDs.contains(fact.id),
+                         onMove: { move(fact, to: $0, columns: columns, fieldName: fieldName, layout: layout) })
+    }
+
+    // MARK: Moving
+
+    /// The menu of a card: the columns it can go to and its own column. Empty when the store would refuse the move.
+    private func moveEntries(for fact: ProjectItemFact, columns: [ProjectBoardColumn], fieldName: String?,
+                             layout: ProjectBoardLayout) -> [ProjectBoardCard.MoveEntry] {
+        let targets = store.moveTargets(for: fact, in: reference, columns: columns)
+        guard !targets.isEmpty else { return [] }
+        let current = ProjectBoardRules.key(of: fact, layout: layout)
+        return columns.filter { targets.contains($0.key) || $0.key == current }.map {
+            ProjectBoardCard.MoveEntry(key: $0.key, title: ProjectBoardTexts.columnTitle($0, fieldName: fieldName), isCurrent: $0.key == current)
+        }
+    }
+
+    /// Moves a card (rules 9 to 12): it changes its column at once; when the write fails it comes back and an alert says why, when it
+    /// works VoiceOver says where it went. The names are read before the move, because the store changes the state and may load again.
+    private func move(_ fact: ProjectItemFact, to key: ProjectBoardColumn.Key, columns: [ProjectBoardColumn], fieldName: String?,
+                      layout: ProjectBoardLayout) {
+        func title(_ key: ProjectBoardColumn.Key?) -> String {
+            columns.first { $0.key == key }.map { ProjectBoardTexts.columnTitle($0, fieldName: fieldName) } ?? ""
+        }
+        let from = title(ProjectBoardRules.key(of: fact, layout: layout))
+        let to = title(key)
+        let stateChange = (try? ProjectBoardRules.move(fact, to: key, layout: layout))?.stateChange
+        let repository = fact.repository
+        Task {
+            if let failure = await store.move(fact, in: reference, to: key) {
+                failureText = ProjectBoardTexts.failureText(failure, repository: repository, from: from, to: to)
+            } else {
+                AccessibilityNotification.Announcement(ProjectBoardTexts.moveAnnouncement(column: to, stateChange: stateChange)).post()
+            }
+        }
     }
 
     /// Tapping a card (rule 16): a task Tagwerk has loaded opens in the editor like in the search, otherwise the issue opens on GitHub;
