@@ -67,6 +67,17 @@ struct ProjectBoardTextsTests {
         #expect(ProjectBoardTexts.initialColumn([]) == nil)
     }
 
+    @Test func shownColumn_keepsTheChoiceWhileItExists() {
+        let card = [ProjectItemFact(id: "a", title: "A")]
+        let noValue = ProjectBoardColumn(key: .noValue, isTarget: false, open: card)
+        let ready = ProjectBoardColumn(key: .option(id: "r"), name: "Ready", isTarget: true, open: card)
+        let done = ProjectBoardColumn(key: .option(id: "d"), name: "Done", isTarget: true)
+        #expect(ProjectBoardTexts.shownColumn(selected: .option(id: "d"), in: [noValue, ready, done]) == .option(id: "d"), "an empty column stays")
+        #expect(ProjectBoardTexts.shownColumn(selected: nil, in: [noValue, ready, done]) == .option(id: "r"))
+        #expect(ProjectBoardTexts.shownColumn(selected: .noValue, in: [ready, done]) == .option(id: "r"), "the chosen column is gone after a reload")
+        #expect(ProjectBoardTexts.shownColumn(selected: .option(id: "x"), in: []) == nil)
+    }
+
     @Test func emptyColumnHint_dependsOnMovingAndTextSize() {
         #expect(ProjectBoardTexts.emptyColumnHint(canMove: false, isAccessibilitySize: false) == nil)
         #expect(ProjectBoardTexts.emptyColumnHint(canMove: true, isAccessibilitySize: false)?.contains("Ziehe eine Karte") == true)

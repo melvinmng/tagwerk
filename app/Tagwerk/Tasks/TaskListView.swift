@@ -125,6 +125,7 @@ struct TaskListView: View {
                 case .morningDay(let day): MorningDayView(day: day)
                 case .projectProgressOverview: ProjectProgressOverviewView()
                 case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
+                case .projectBoard(let reference): ProjectBoardView(reference: reference)
                 }
             }
             .toolbar {

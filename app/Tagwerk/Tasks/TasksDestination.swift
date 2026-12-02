@@ -15,4 +15,6 @@ enum TasksDestination: Hashable {
     case projectProgressOverview
     /// The page of one project (#332); also the target of the project hits of the global search.
     case projectProgress(ProjectProgressReference)
+    /// The board of one project (#355), opened from the row "Board" on its page.
+    case projectBoard(ProjectProgressReference)
 }

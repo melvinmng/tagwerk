@@ -69,6 +69,13 @@ enum ProjectBoardTexts {
         return (withCards ?? columns.first)?.key
     }
 
+    /// The column that is shown: the chosen one while it exists, otherwise the first one with cards (a column can disappear after a
+    /// reload, for example "Ohne Status" once its last card is moved).
+    static func shownColumn(selected: ProjectBoardColumn.Key?, in columns: [ProjectBoardColumn]) -> ProjectBoardColumn.Key? {
+        if let selected, columns.contains(where: { $0.key == selected }) { return selected }
+        return initialColumn(columns)
+    }
+
     static func noCards(in column: String) -> String { String(localized: "Keine Karten in „\(column)“") }
 
     /// The hint under the sentence of an empty column; `nil` when cards cannot be moved at all.
