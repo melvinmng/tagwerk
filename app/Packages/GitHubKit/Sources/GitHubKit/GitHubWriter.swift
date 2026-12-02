@@ -90,6 +90,59 @@ struct GitHubWriter: Sendable {
         try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/comments", body: ["body": body])
     }
 
+    // MARK: Board moves (#355)
+
+    /// Writes a field of a project item by IDs, without a `ProjectPlacement`.
+    func setFieldValue(projectID: String, itemID: String, fieldID: String, value: ProjectItemMove.Value) async throws {
+        let encoded: FieldValue
+        switch value {
+        case .singleSelectOption(let id): encoded = .option(id)
+        case .iteration(let id): encoded = .iteration(id)
+        }
+        let _: Ignored = try await api.query(Self.updateMutation, variables: FieldUpdate(
+            project: projectID, item: itemID, field: fieldID, value: encoded))
+    }
+
+    /// Clears a field of a project item by IDs.
+    func clearFieldValue(projectID: String, itemID: String, fieldID: String) async throws {
+        let _: Ignored = try await api.query(Self.clearMutation, variables: FieldTarget(project: projectID, item: itemID, field: fieldID))
+    }
+
+    /// Closes an issue (GraphQL, by node ID) as completed or as not planned.
+    func closeIssue(id: String, notPlanned: Bool = false) async throws {
+        let _: Ignored = try await api.query(notPlanned ? Self.closeNotPlannedMutation : Self.closeMutation, variables: ["id": id])
+    }
+
+    func reopenIssue(id: String) async throws {
+        let _: Ignored = try await api.query(Self.reopenMutation, variables: ["id": id])
+    }
+
+    /// Whether the issue is open now; `nil` when GitHub does not report a state.
+    func issueIsOpen(id: String) async throws -> Bool? {
+        struct Data: Decodable {
+            struct Node: Decodable { let state: String? }
+            let node: Node?
+        }
+        let data: Data = try await api.query(Self.issueStateQuery, variables: ["id": id])
+        return data.node?.state.map { $0 == "OPEN" }
+    }
+
+    static let closeMutation = """
+    mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: COMPLETED}) { issue { id } } }
+    """
+
+    static let closeNotPlannedMutation = """
+    mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: NOT_PLANNED}) { issue { id } } }
+    """
+
+    static let reopenMutation = """
+    mutation($id: ID!) { reopenIssue(input: {issueId: $id}) { issue { id } } }
+    """
+
+    static let issueStateQuery = """
+    query($id: ID!) { node(id: $id) { ... on Issue { state } } }
+    """
+
     // MARK: GraphQL
 
     static let updateMutation = """
@@ -130,7 +183,7 @@ struct GitHubWriter: Sendable {
     }
 
     enum FieldValue: Encodable, Sendable {
-        case date(String), option(String), number(Double)
+        case date(String), option(String), number(Double), iteration(String)
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: Key.self)
@@ -138,10 +191,11 @@ struct GitHubWriter: Sendable {
             case .date(let text): try container.encode(text, forKey: .date)
             case .option(let id): try container.encode(id, forKey: .singleSelectOptionId)
             case .number(let number): try container.encode(number, forKey: .number)
+            case .iteration(let id): try container.encode(id, forKey: .iterationId)
             }
         }
 
-        enum Key: String, CodingKey { case date, singleSelectOptionId, number }
+        enum Key: String, CodingKey { case date, singleSelectOptionId, number, iterationId }
     }
 
     /// PATCH body that contains only the fields being changed.
