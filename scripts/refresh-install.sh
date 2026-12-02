@@ -160,6 +160,24 @@ build_log_missing_account() {
   fi
 }
 
+# build_log_device_missing <build log> -> yes|no
+# xcodebuild cannot use the device as a destination (not connected, asleep, out of reach): the device is the cause,
+# not the commit, so the run must not count as a failed build.
+build_log_device_missing() {
+  if [[ -r "$1" ]] && grep -q 'Unable to find a destination matching the provided destination specifier' "$1"; then
+    print yes
+  else
+    print no
+  fi
+}
+
+# tunnel_state_reachable <tunnel state of devicectl> -> yes|no
+# Only "connected" means that xcodebuild and devicectl can reach the device now. "devicectl device info details"
+# also succeeds for a paired device that is out of reach ("unavailable"), from the details it keeps of the last connection.
+tunnel_state_reachable() {
+  if [[ "$1" == "connected" ]]; then print yes; else print no; fi
+}
+
 NOTICE_REPEAT_SECONDS=$(( 12 * 3600 ))
 
 # should_repeat_notice <epoch of the last notice or empty> <now epoch> -> yes|no
@@ -242,8 +260,14 @@ fail() {
 }
 
 device_reachable() {
-  # Opening a device info session establishes the tunnel (wired or Wi-Fi) if the device is reachable.
-  xcrun devicectl device info details --device "$DEVICE_ID" --timeout 30 >/dev/null 2>&1
+  # Opening a device info session establishes the tunnel (wired or Wi-Fi) if the device is reachable. Its exit status is
+  # 0 for an unreachable paired device as well, so the tunnel state of the answer decides (see tunnel_state_reachable).
+  local details state
+  details=$(/usr/bin/mktemp -t tagwerk-device) || return 1
+  xcrun devicectl device info details --device "$DEVICE_ID" --timeout 30 --json-output "$details" >/dev/null 2>&1
+  state=$(/usr/bin/plutil -extract result.connectionProperties.tunnelState raw -o - "$details" 2>/dev/null)
+  rm -f -- "$details"
+  [[ "$(tunnel_state_reachable "$state")" == "yes" ]]
 }
 
 signing_identity_present() {
@@ -306,7 +330,8 @@ format_epoch() {
 
 # attempt_install <source root> <derived data path> <build log>
 # Generates the project, builds, signs and installs. Returns 0 on success, 1 build/project generation failed,
-# 2 installation on the device failed, 3 signing failed. Sets attempt_message, attempt_notice, attempt_app_path
+# 2 device not available to xcodebuild or installation on the device failed, 3 signing failed. Sets attempt_message,
+# attempt_notice, attempt_app_path, attempt_device_missing (1 when xcodebuild could not reach the device)
 # and attempt_account_missing (1 when Xcode has no account to sign with). Cached profiles set aside for the build
 # are restored after any failure and dropped after a success.
 attempt_install() {
@@ -319,7 +344,7 @@ attempt_install() {
 
 attempt_build_and_install() {
   local root="$1" derived="$2" build_log="$3"
-  attempt_message="" attempt_notice="" attempt_app_path="" attempt_account_missing=0
+  attempt_message="" attempt_notice="" attempt_app_path="" attempt_account_missing=0 attempt_device_missing=0
 
   if ! ( cd "$root/$PROJECT_DIR_NAME" && xcodegen -q ); then
     attempt_message="build: xcodegen failed"
@@ -346,6 +371,12 @@ attempt_build_and_install() {
         attempt_notice="Apple-ID fehlt in Xcode (Settings › Accounts). Ohne sie lässt sich die App nicht verlängern."
       fi
       return 3
+    fi
+    if [[ "$(build_log_device_missing "$build_log")" == "yes" ]]; then
+      attempt_device_missing=1
+      attempt_message="build: the device is not available as a destination (see $build_log)"
+      attempt_notice="iPhone nicht erreichbar: ins gleiche WLAN bringen oder per Kabel verbinden."
+      return 2
     fi
     if [[ "$(build_log_has_signing_error "$build_log")" == "yes" ]]; then
       attempt_message="build: signing failed (see $build_log)"
@@ -489,7 +520,9 @@ if (( attempt_account_missing == 1 )); then
 fi
 
 # An install the device rejects (status 2 while the device is still reachable) gets the fallback too.
-if (( attempt_status == 1 || attempt_status == 3 )) || { (( attempt_status == 2 )) && device_reachable; }; then
+# A device that xcodebuild could not reach says nothing about the commit: no fallback, and the next run tries again.
+if (( attempt_status == 1 || attempt_status == 3 )) \
+    || { (( attempt_status == 2 && attempt_device_missing == 0 )) && device_reachable; }; then
   log "$attempt_message"
   # Remember the failed commit so that the following hourly runs do not build it again until origin/main changes.
   [[ -n "$head_commit" ]] && print -r -- "$head_commit" > "$LAST_FAILED_FILE"

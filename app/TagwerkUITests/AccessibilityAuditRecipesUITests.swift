@@ -154,9 +154,11 @@ class RecipeScreensAuditCase: UITestCase {
 
     /// Taps a button that can lie below the fold in the large text size: scrolls to it first.
     private func tapScrolling(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        // A form is a lazy list: the button does not exist before it is scrolled into view.
+        // A form is a lazy list: the button does not exist before it is scrolled into view. In the largest text size the consent
+        // sheet is about 3300 pt high ("Einverstanden" at y ≈ 3060 in the nightly runs of 2026-11-29 to 2026-12-01), and one drag
+        // moves the page by 30 % of the screen (about 260 pt), so the default of 8 drags ended about 1000 pt short of the button.
         let button = app.buttons[title].firstMatch
-        scrollTo(button, file: file, line: line)
+        scrollTo(button, maxSwipes: 20, file: file, line: line)
         button.tap()
     }
 

@@ -39,6 +39,21 @@ final class ShoppingTranslateUITests: UITestCase {
         waitFor("Einkaufsliste jetzt auf Englisch")
     }
 
+    /// The section headers of the built-in categories follow the language of the list, not the app language.
+    func testSectionHeaders_followTheShoppingListLanguage() {
+        openShoppingList()
+        addItem("Milch")
+        waitFor("Kühlregal")
+
+        tapButton("Sprache der Einkaufsliste Deutsch, auf Englisch wechseln")
+        tapButton("So lassen")
+        waitFor("Dairy & Chilled")
+
+        tapButton("Sprache der Einkaufsliste Englisch, auf Deutsch wechseln")
+        tapButton("So lassen")
+        waitFor("Kühlregal")
+    }
+
     func testTranslateOffer_keepAsIs_hidesTheCard() {
         openShoppingList()
         addItem("Milch")

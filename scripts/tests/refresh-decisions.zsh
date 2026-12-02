@@ -123,6 +123,20 @@ print -r -- '/src/Tagwerk/Settings/ProfileView.swift:3:1: error: cannot find '"'
 check "compile error naming a profile is no signing" no "$(build_log_has_signing_error "$sign_log")"
 check "missing log is no signing error"   no  "$(build_log_has_signing_error "$test_home/does-not-exist.log")"
 
+# A device that xcodebuild cannot reach is no failed build (log of the refresh run of 2026-11-29 14:17).
+print -r -- 'xcodebuild: error: Unable to find a destination matching the provided destination specifier:' > "$sign_log"
+check "unreachable device detected"       yes "$(build_log_device_missing "$sign_log")"
+check "unreachable device is no signing error" no "$(build_log_has_signing_error "$sign_log")"
+print -r -- '/src/Tagwerk/App.swift:1:1: error: cannot find '"'"'Foo'"'"' in scope' > "$sign_log"
+check "compile error is no missing device" no "$(build_log_device_missing "$sign_log")"
+check "missing log is no missing device"  no  "$(build_log_device_missing "$test_home/does-not-exist.log")"
+
+# Only a connected tunnel counts as reachable; devicectl answers for a paired device out of reach as well.
+check "connected tunnel is reachable"     yes "$(tunnel_state_reachable connected)"
+check "unavailable tunnel is unreachable" no  "$(tunnel_state_reachable unavailable)"
+check "disconnected tunnel is unreachable" no "$(tunnel_state_reachable disconnected)"
+check "unknown tunnel is unreachable"     no  "$(tunnel_state_reachable "")"
+
 # A missing Xcode account is told apart from other signing errors.
 print -r -- 'app/Tagwerk.xcodeproj: error: No Accounts: Add a new account in Accounts settings. (in target '"'"'Tagwerk'"'"')' > "$sign_log"
 check "missing account detected"          yes "$(build_log_missing_account "$sign_log")"
