@@ -72,6 +72,22 @@ enum AccessibilityID {
         static let newTask = "projectProgress.newTask"
     }
 
+    enum ProjectBoard {
+        /// The row "Board" on the page of a project.
+        static let entryRow = "projectBoard.entryRow"
+        /// The bar of the columns, one entry of it, and the picker that replaces the bar at accessibility text sizes.
+        static let columnBar = "projectBoard.columnBar"
+        static func column(_ id: String) -> String { "projectBoard.column.\(id)" }
+        static let columnPicker = "projectBoard.columnPicker"
+        /// A card and its move menu; the title makes them unique.
+        static func card(_ title: String) -> String { "projectBoard.card.\(title)" }
+        static func cardMenu(_ title: String) -> String { "projectBoard.cardMenu.\(title)" }
+        /// The sentence of an empty column, the notes of the board and "Weitere zeigen".
+        static let emptyColumn = "projectBoard.emptyColumn"
+        static let note = "projectBoard.note"
+        static let showMore = "projectBoard.showMore"
+    }
+
     enum Travel {
         /// The capsule "10 min zu früh" of a trip that starts before the previous event ends.
         static let warningCapsule = "travel.warningCapsule"
