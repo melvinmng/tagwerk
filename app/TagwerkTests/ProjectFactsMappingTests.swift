@@ -26,6 +26,124 @@ struct ProjectFactsMappingTests {
         #expect(fact.isBlocked && fact.isBlocker)
     }
 
+    // MARK: Board layout (#355)
+
+    private static func field(_ id: String, _ name: String, _ dataType: String, options: [ProjectBoardConfig.Option] = []) -> ProjectBoardConfig.Field {
+        ProjectBoardConfig.Field(id: id, name: name, dataType: dataType, options: options)
+    }
+
+    private static let boardFields = [
+        field("F_title", "Title", "TITLE"), field("F_assignees", "Assignees", "ASSIGNEES"), field("F_labels", "Labels", "LABELS"),
+        field("F_status", "Status", "SINGLE_SELECT", options: [
+            ProjectBoardConfig.Option(id: "O_back", name: "Backlog", color: "GRAY"), ProjectBoardConfig.Option(id: "O_done", name: "Done", color: "GREEN"),
+            ProjectBoardConfig.Option(id: "O_new", name: "Neu", color: "TEAL"),
+        ]),
+        field("F_prio", "Priority", "SINGLE_SELECT", options: [
+            ProjectBoardConfig.Option(id: "P_1", name: "P1", color: "RED"), ProjectBoardConfig.Option(id: "P_2", name: "P2", color: "ORANGE"),
+        ]),
+        field("F_sprint", "Sprint", "ITERATION", options: [
+            ProjectBoardConfig.Option(id: "IT_5", name: "Sprint 5"), ProjectBoardConfig.Option(id: "IT_6", name: "Sprint 6"),
+        ]),
+        field("F_due", "Due date", "DATE"), field("F_est", "Estimate (h)", "NUMBER"), field("F_start", "Start", "DATE"),
+        field("F_notes", "Notes", "TEXT"), field("F_reviewers", "Reviewers", "REVIEWERS"), field("F_multi", "Areas", "MULTI_SELECT"),
+        field("F_created", "Created", "CREATED"), field("F_milestone", "Milestone", "MILESTONE"), field("F_parent", "Parent issue", "PARENT_ISSUE"),
+        field("F_sub", "Sub-issues progress", "SUB_ISSUES_PROGRESS"), field("F_prs", "Linked pull requests", "LINKED_PULL_REQUESTS"),
+        field("F_repo", "Repository", "REPOSITORY"), field("F_type", "Type", "ISSUE_TYPE"),
+    ]
+
+    private func config(canWrite: Bool = true, fields: [ProjectBoardConfig.Field] = ProjectFactsMappingTests.boardFields,
+                        views: [ProjectBoardConfig.View]) -> ProjectBoardConfig {
+        ProjectBoardConfig(canWrite: canWrite, fields: fields, views: views)
+    }
+
+    private func boardView(_ number: Int = 2, name: String = "Board", column: String? = "F_status",
+                           fields: [String] = ["F_title", "F_assignees", "F_labels", "F_prio", "F_due"]) -> ProjectBoardConfig.View {
+        ProjectBoardConfig.View(number: number, name: name, layout: "BOARD_LAYOUT", columnFieldID: column, fieldIDs: fields)
+    }
+
+    private let tableView = ProjectBoardConfig.View(number: 1, name: "Tabelle", layout: "TABLE_LAYOUT", columnFieldID: nil, fieldIDs: ["F_title"])
+
+    @Test func layout_mirrorsTheFirstBoardView() {
+        let later = boardView(5, name: "Zweites Board", column: "F_prio")
+        let layout = ProjectFactsMapping.layout(config(views: [tableView, later, boardView(2, name: "Erstes Board")]))
+        #expect(layout.viewName == "Erstes Board" && layout.canMove)
+        let column = layout.columnField
+        #expect(column?.id == "F_status" && column?.name == "Status" && column?.kind == .singleSelect && column?.isStatus == true)
+        #expect(column?.options == [ProjectBoardOption(id: "O_back", name: "Backlog", color: .gray),
+                                    ProjectBoardOption(id: "O_done", name: "Done", color: .green),
+                                    ProjectBoardOption(id: "O_new", name: "Neu", color: nil)], "a colour GitHub adds later has no dot")
+        #expect(layout.cardFields.map(\.kind) == [.assignees, .labels, .value, .due], "in the order of the view, without title and column field")
+        #expect(layout.cardFields[2] == ProjectBoardCardField(kind: .value, name: "Priority", fieldID: "F_prio"))
+    }
+
+    @Test func layout_columnFieldMayBeAnotherSingleSelectOrAnIteration() {
+        let priority = ProjectFactsMapping.layout(config(views: [boardView(column: "F_prio", fields: ["F_status", "F_prio", "F_due"])]))
+        #expect(priority.columnField?.id == "F_prio" && priority.columnField?.isStatus == false && priority.columnField?.kind == .singleSelect)
+        #expect(priority.cardFields.map(\.name) == ["Status", "Due date"], "the column field is no card field")
+        let sprint = ProjectFactsMapping.layout(config(views: [boardView(column: "F_sprint")]))
+        #expect(sprint.columnField?.kind == .iteration && sprint.columnField?.isStatus == false)
+        #expect(sprint.columnField?.options == [ProjectBoardOption(id: "IT_5", name: "Sprint 5"), ProjectBoardOption(id: "IT_6", name: "Sprint 6")])
+    }
+
+    @Test func layout_fallsBackToStatusWhenTheViewHasNoColumnField() {
+        // No grouped field, or one that cannot be columns (text, date): the field "Status" and still the fields of the view.
+        for column in [nil, "F_notes", "F_due", "F_missing"] {
+            let layout = ProjectFactsMapping.layout(config(views: [boardView(column: column)]))
+            #expect(layout.columnField?.id == "F_status" && layout.columnField?.isStatus == true, "column \(column ?? "nil")")
+            #expect(layout.cardFields.map(\.kind) == [.assignees, .labels, .value, .due])
+            #expect(layout.viewName == "Board")
+        }
+    }
+
+    @Test func layout_withoutABoardViewUsesStatusAndTheDefaultCardFields() {
+        let layout = ProjectFactsMapping.layout(config(views: [tableView]))
+        #expect(layout.columnField?.id == "F_status" && layout.viewName == nil && layout.canMove)
+        #expect(layout.cardFields.map(\.kind) == [.assignees, .due, .estimate])
+        #expect(ProjectFactsMapping.layout(config(views: [])).columnField?.id == "F_status")
+    }
+
+    @Test func layout_withoutAnyColumnFieldIsCompletionAndReadOnly() {
+        let fields = ProjectFactsMappingTests.boardFields.filter { $0.id != "F_status" }
+        let layout = ProjectFactsMapping.layout(config(fields: fields, views: [boardView(column: nil)]))
+        #expect(layout.kind == .completion && !layout.canMove && layout.viewName == nil)
+        #expect(layout.cardFields.map(\.kind) == [.assignees, .due, .estimate])
+        // A field named "Status" that is no single select does not count.
+        let odd = ProjectFactsMappingTests.boardFields.filter { $0.id != "F_status" } + [Self.field("F_s2", "Status", "TEXT")]
+        #expect(ProjectFactsMapping.layout(config(fields: odd, views: [])).kind == .completion)
+    }
+
+    @Test func layout_mapsDueAndEstimateFieldsToTheirOwnKinds() {
+        let layout = ProjectFactsMapping.layout(config(views: [boardView(fields: ["F_due", "F_est", "F_start", "F_notes"])]))
+        #expect(layout.cardFields.map(\.kind) == [.due, .estimate, .value, .value])
+        #expect(layout.cardFields.map(\.name) == ["Due date", "Estimate (h)", "Start", "Notes"])
+        #expect(layout.cardFields.map(\.fieldID) == [nil, nil, "F_start", "F_notes"])
+    }
+
+    @Test func layout_dropsUnsupportedFieldTypes() {
+        let all = ["F_title", "F_reviewers", "F_multi", "F_created", "F_status", "F_milestone", "F_parent", "F_sub", "F_prs", "F_repo", "F_type", "F_gone"]
+        let layout = ProjectFactsMapping.layout(config(views: [boardView(fields: all)]))
+        #expect(layout.cardFields.map(\.kind) == [.milestone, .parentIssue, .subIssuesProgress, .linkedPullRequests, .repository, .issueType])
+    }
+
+    @Test func layout_isStatusOnlyForTheStatusField() {
+        for column in ["F_prio", "F_sprint"] {
+            #expect(ProjectFactsMapping.layout(config(views: [boardView(column: column)])).columnField?.isStatus == false)
+        }
+        #expect(ProjectFactsMapping.layout(config(views: [boardView(column: "F_status")])).columnField?.isStatus == true)
+    }
+
+    @Test func layout_canMoveFollowsViewerCanUpdate() {
+        #expect(ProjectFactsMapping.layout(config(canWrite: true, views: [boardView()])).canMove)
+        #expect(!ProjectFactsMapping.layout(config(canWrite: false, views: [boardView()])).canMove)
+    }
+
+    @Test func priorityOptionIDs_followTheOrderOfTheField() {
+        #expect(ProjectFactsMapping.priorityOptionIDs(config(views: [])) == ["P_1", "P_2"])
+        #expect(ProjectFactsMapping.priorityOptionIDs(config(fields: [Self.field("F_status", "Status", "SINGLE_SELECT")], views: [])).isEmpty)
+        #expect(ProjectFactsMapping.completionLayout(for: .gitHubRepository, canMove: false).cardFields.map(\.kind) == [.assignees, .due, .estimate])
+        #expect(ProjectFactsMapping.completionLayout(for: .remindersList, canMove: true).cardFields.map(\.kind) == [.due, .estimate])
+    }
+
     // MARK: Board fields (#355)
 
     @Test func boardDoneNameMatchesGitHubMapping() {

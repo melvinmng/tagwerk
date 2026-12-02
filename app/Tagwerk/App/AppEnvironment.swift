@@ -517,7 +517,7 @@ final class AppEnvironment {
                                                 blocks: { blockPlanner.blocks(forTaskKeys: $0, in: $1) },
                                                 calendarAvailable: { gateway.calendarAccessState == .fullAccess }),
                         activity: { taskActivity.entries() },
-                        context: context),
+                        context: context, recordActivity: { taskActivity.record($0) }),
             cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
