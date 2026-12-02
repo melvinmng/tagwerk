@@ -25,11 +25,34 @@ public struct ProjectItemRecord: Sendable, Equatable {
     public let openBlockingCount: Int
     /// The item sits on the board but is archived there. It still counts: completing an issue in Tagwerk can leave an archived item.
     public let isArchived: Bool
+    /// Node ID of the item in the project; `nil` for the issues of a repository.
+    public let itemID: String?
+    /// The option of the field "Priority" (name and ID); `nil` without a value or a field.
+    public let priority: String?
+    public let priorityOptionID: String?
+    /// The values of the fields of the project that belong to the item, in the order GitHub returns them.
+    public let fieldValues: [ProjectItemFieldRecord]
+    public let labels: [String]
+    public let milestone: String?
+    public let issueType: String?
+    public let parentNumber: Int?
+    public let parentTitle: String?
+    /// `nil` when the issue has no sub-issues.
+    public let subIssuesTotal: Int?
+    public let subIssuesCompleted: Int?
+    public let linkedPullRequests: [Int]
+    /// `viewerCanClose` and `viewerCanReopen` of the issue.
+    public let viewerCanClose: Bool
+    public let viewerCanReopen: Bool
 
     public init(issueID: String, number: Int, repository: String, title: String, url: URL, state: ProjectItemState,
                 createdAt: Date?, closedAt: Date?, updatedAt: Date? = nil, assignees: [String] = [], status: String? = nil,
                 due: DueDate? = nil, estimateMinutes: Int? = nil, openBlockedByCount: Int = 0, openBlockingCount: Int = 0,
-                isArchived: Bool = false) {
+                isArchived: Bool = false, itemID: String? = nil, priority: String? = nil, priorityOptionID: String? = nil,
+                fieldValues: [ProjectItemFieldRecord] = [], labels: [String] = [], milestone: String? = nil,
+                issueType: String? = nil, parentNumber: Int? = nil, parentTitle: String? = nil, subIssuesTotal: Int? = nil,
+                subIssuesCompleted: Int? = nil, linkedPullRequests: [Int] = [], viewerCanClose: Bool = false,
+                viewerCanReopen: Bool = false) {
         self.issueID = issueID
         self.number = number
         self.repository = repository
@@ -46,6 +69,43 @@ public struct ProjectItemRecord: Sendable, Equatable {
         self.openBlockedByCount = openBlockedByCount
         self.openBlockingCount = openBlockingCount
         self.isArchived = isArchived
+        self.itemID = itemID
+        self.priority = priority
+        self.priorityOptionID = priorityOptionID
+        self.fieldValues = fieldValues
+        self.labels = labels
+        self.milestone = milestone
+        self.issueType = issueType
+        self.parentNumber = parentNumber
+        self.parentTitle = parentTitle
+        self.subIssuesTotal = subIssuesTotal
+        self.subIssuesCompleted = subIssuesCompleted
+        self.linkedPullRequests = linkedPullRequests
+        self.viewerCanClose = viewerCanClose
+        self.viewerCanReopen = viewerCanReopen
+    }
+}
+
+/// The value of one field of the project for one item.
+public struct ProjectItemFieldRecord: Sendable, Equatable {
+    public enum Content: Sendable, Equatable {
+        /// A single-select value; `color` is the name of the colour as GitHub spells it ("BLUE").
+        case option(id: String, name: String, color: String?)
+        case iteration(id: String, title: String)
+        case number(Double)
+        case date(DueDate)
+        case text(String)
+    }
+
+    /// Node ID and name of the project field.
+    public let fieldID: String
+    public let fieldName: String
+    public let content: Content
+
+    public init(fieldID: String, fieldName: String, content: Content) {
+        self.fieldID = fieldID
+        self.fieldName = fieldName
+        self.content = content
     }
 }
 
@@ -65,10 +125,16 @@ extension ProjectsQuery {
     /// The fields of an issue that the progress needs. `issueDependenciesSummary.blockedBy` and `.blocking` count the *open*
     /// issues (the totals count all), which is what blocked means: a closed blocker no longer blocks.
     static let progressIssueSelection = """
-    id number title url state stateReason createdAt closedAt updatedAt
+    id number title url state stateReason createdAt closedAt updatedAt viewerCanClose viewerCanReopen
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
     issueDependenciesSummary { blockedBy blocking }
+    labels(first: 10) { nodes { name } }
+    milestone { title }
+    issueType { name }
+    parent { number title }
+    subIssuesSummary { total completed }
+    closedByPullRequestsReferences(first: 5) { nodes { number } }
     """
 
     /// One page of the items of a project; `$id` is the node ID of the project.
@@ -77,8 +143,9 @@ extension ProjectsQuery {
       items(first: 100, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
+          id
           isArchived
-          \(fieldValuesSelection)
+          \(boardFieldValuesSelection)
           content { __typename ... on Issue { \(progressIssueSelection) } }
         }
       }
@@ -110,6 +177,20 @@ extension ProjectsQuery {
         let repository: IssueContent.Repository?
         let assignees: Nodes<IssueContent.Login>?
         let issueDependenciesSummary: Summary?
+        let viewerCanClose: Bool?
+        let viewerCanReopen: Bool?
+        let labels: Nodes<IssueContent.Label>?
+        let milestone: Milestone?
+        let issueType: IssueType?
+        let parent: Parent?
+        let subIssuesSummary: SubIssues?
+        let closedByPullRequestsReferences: Nodes<PullRequestNumber>?
+
+        struct Milestone: Decodable { let title: String }
+        struct IssueType: Decodable { let name: String }
+        struct Parent: Decodable { let number: Int; let title: String }
+        struct SubIssues: Decodable { let total: Int; let completed: Int }
+        struct PullRequestNumber: Decodable { let number: Int }
 
         /// Issues only; a pull request or draft issue has no `number` in this selection and a node without a type is read as an issue.
         func record(item: ProgressItem?) -> ProjectItemRecord? {
@@ -125,9 +206,16 @@ extension ProjectsQuery {
             var status: String?
             var due: DueDate?
             var estimateMinutes: Int?
+            var priority: String?
+            var priorityOptionID: String?
+            var fieldValues: [ProjectItemFieldRecord] = []
             for value in item?.fieldValues.nodes ?? [] {
+                if let fieldRecord = value.fieldRecord { fieldValues.append(fieldRecord) }
                 switch value.field?.name {
                 case GitHubMapping.statusField?: status = value.name
+                case GitHubMapping.priorityField?:
+                    priority = value.name
+                    priorityOptionID = value.optionId
                 case GitHubMapping.dueField?: due = value.date.flatMap(ProjectsQuery.dueDate)
                 case let name? where value.number != nil:
                     if let minutes = GitHubMapping.estimateMinutes(fieldName: name, value: value.number ?? 0) { estimateMinutes = minutes }
@@ -139,16 +227,26 @@ extension ProjectsQuery {
                 createdAt: createdAt, closedAt: itemState == .open ? nil : closedAt, updatedAt: updatedAt,
                 assignees: assignees?.nodes.map(\.login) ?? [], status: status, due: due, estimateMinutes: estimateMinutes,
                 openBlockedByCount: issueDependenciesSummary?.blockedBy ?? 0,
-                openBlockingCount: issueDependenciesSummary?.blocking ?? 0, isArchived: item?.isArchived ?? false)
+                openBlockingCount: issueDependenciesSummary?.blocking ?? 0, isArchived: item?.isArchived ?? false,
+                itemID: item?.id, priority: priority, priorityOptionID: priorityOptionID, fieldValues: fieldValues,
+                labels: labels?.nodes.map(\.name) ?? [], milestone: milestone?.title, issueType: issueType?.name,
+                parentNumber: parent?.number, parentTitle: parent?.title,
+                // An issue without sub-issues reports a total of 0.
+                subIssuesTotal: (subIssuesSummary?.total ?? 0) > 0 ? subIssuesSummary?.total : nil,
+                subIssuesCompleted: (subIssuesSummary?.total ?? 0) > 0 ? subIssuesSummary?.completed : nil,
+                linkedPullRequests: closedByPullRequestsReferences?.nodes.map(\.number) ?? [],
+                viewerCanClose: viewerCanClose ?? false, viewerCanReopen: viewerCanReopen ?? false)
         }
     }
 
     struct ProgressItem: Decodable {
+        /// Optional so that hand-written responses without an item ID still decode.
+        let id: String?
         let isArchived: Bool
         let fieldValues: Nodes<FieldValueNode>
         let content: ProgressIssue?
 
-        enum CodingKeys: String, CodingKey { case isArchived, fieldValues, content }
+        enum CodingKeys: String, CodingKey { case id, isArchived, fieldValues, content }
     }
 
     struct ProjectItemsData: Decodable {

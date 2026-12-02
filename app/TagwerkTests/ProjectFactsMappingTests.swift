@@ -26,6 +26,89 @@ struct ProjectFactsMappingTests {
         #expect(fact.isBlocked && fact.isBlocker)
     }
 
+    // MARK: Board fields (#355)
+
+    private func fullRecord(priorityOption: String? = "P2 (High)", priorityOptionID: String? = "OPT_p2",
+                            colour: String? = "YELLOW") -> ProjectItemRecord {
+        ProjectItemRecord(
+            issueID: "I_1", number: 7, repository: "octo/repo", title: "Titel", url: URL(string: "https://github.com/octo/repo/issues/7")!,
+            state: .open, createdAt: created, closedAt: nil, isArchived: true, itemID: "PVTI_1", priority: priorityOption,
+            priorityOptionID: priorityOptionID,
+            fieldValues: [
+                ProjectItemFieldRecord(fieldID: "F_status", fieldName: "Status", content: .option(id: "OPT_ip", name: "In progress", color: colour)),
+                ProjectItemFieldRecord(fieldID: "F_sprint", fieldName: "Sprint", content: .iteration(id: "IT_4", title: "Sprint 4")),
+                ProjectItemFieldRecord(fieldID: "F_points", fieldName: "Points", content: .number(3.5)),
+                ProjectItemFieldRecord(fieldID: "F_day", fieldName: "Start", content: .date(DueDate(year: 2026, month: 12, day: 24))),
+                ProjectItemFieldRecord(fieldID: "F_owner", fieldName: "Owner", content: .text("Sven")),
+            ],
+            labels: ["bug"], milestone: "Release 1.2", issueType: "Task", parentNumber: 9, parentTitle: "Epic", subIssuesTotal: 5,
+            subIssuesCompleted: 3, linkedPullRequests: [41, 44], viewerCanClose: true, viewerCanReopen: true)
+    }
+
+    @Test func fact_carriesItemIDArchivedValuesAndPermissions() {
+        let fact = ProjectFactsMapping.fact(fullRecord(), loadedTaskKeys: [])
+        #expect(fact.projectItemID == "PVTI_1" && fact.isArchived)
+        #expect(fact.canClose && fact.canReopen)
+        #expect(fact.repository == "octo/repo" && fact.labels == ["bug"] && fact.milestone == "Release 1.2" && fact.issueType == "Task")
+        #expect(fact.parent == ProjectIssueLink(number: 9, title: "Epic"))
+        #expect(fact.subIssues == ProjectSubIssueProgress(total: 5, completed: 3))
+        #expect(fact.linkedPullRequests == [41, 44])
+        #expect(fact.values == [
+            ProjectCardValue(fieldID: "F_status", content: .option(id: "OPT_ip", name: "In progress", color: .yellow)),
+            ProjectCardValue(fieldID: "F_sprint", content: .iteration(id: "IT_4", title: "Sprint 4")),
+            ProjectCardValue(fieldID: "F_points", content: .number(3.5)),
+            ProjectCardValue(fieldID: "F_day", content: .date(DueDate(year: 2026, month: 12, day: 24))),
+            ProjectCardValue(fieldID: "F_owner", content: .text("Sven")),
+        ])
+        let plain = ProjectFactsMapping.fact(record(), loadedTaskKeys: [])
+        #expect(plain.projectItemID == nil && !plain.isArchived && !plain.canClose && !plain.canReopen)
+        #expect(plain.parent == nil && plain.subIssues == nil && plain.values.isEmpty)
+    }
+
+    @Test func fact_priorityRankFollowsTheOptionOrderOfTheProject() {
+        // The project lists its options in its own order: the second option is more important than "P1" in the third place.
+        let order = ["OPT_p3", "OPT_p2", "OPT_p1"]
+        #expect(ProjectFactsMapping.fact(fullRecord(), loadedTaskKeys: [], priorityOptionIDs: order).priorityRank == 2)
+        #expect(ProjectFactsMapping.fact(fullRecord(priorityOption: "P1", priorityOptionID: "OPT_p1"), loadedTaskKeys: [],
+                                         priorityOptionIDs: order).priorityRank == 3)
+        #expect(ProjectFactsMapping.fact(fullRecord(priorityOption: nil, priorityOptionID: nil), loadedTaskKeys: [],
+                                         priorityOptionIDs: order).priorityRank == nil)
+    }
+
+    @Test func fact_priorityRankFallsBackToThePNumber() {
+        #expect(ProjectFactsMapping.fact(fullRecord(), loadedTaskKeys: []).priorityRank == 2, "no option list: the number of P2")
+        #expect(ProjectFactsMapping.fact(fullRecord(priorityOption: "P4 (Low)", priorityOptionID: "OPT_x"), loadedTaskKeys: [],
+                                         priorityOptionIDs: ["OPT_a"]).priorityRank == 4, "an option that is not in the list")
+        #expect(ProjectFactsMapping.fact(fullRecord(priorityOption: "Urgent", priorityOptionID: "OPT_u"), loadedTaskKeys: []).priorityRank == nil)
+    }
+
+    @Test func fact_mapsKnownColoursAndDropsUnknownOnes() {
+        func colour(_ name: String?) -> ProjectOptionColor? {
+            let fact = ProjectFactsMapping.fact(fullRecord(colour: name), loadedTaskKeys: [])
+            guard case .option(_, _, let color)? = fact.values.first?.content else { return nil }
+            return color
+        }
+        for known in ProjectOptionColor.allCases { #expect(colour(known.rawValue.uppercased()) == known) }
+        #expect(colour("TEAL") == nil, "a colour GitHub adds later has no entry")
+        #expect(colour(nil) == nil)
+    }
+
+    @Test func fact_priorityRankOfRemindersAndLocalTasks() throws {
+        func reminder(_ ekPriority: Int) -> ReminderRecord {
+            ReminderRecord(id: "r", title: "R", notes: nil, due: nil, ekPriority: ekPriority, isCompleted: false, listID: "l", lastModified: nil)
+        }
+        #expect(ProjectFactsMapping.fact(reminder(1)).priorityRank == 1)
+        #expect(ProjectFactsMapping.fact(reminder(5)).priorityRank == 5)
+        #expect(ProjectFactsMapping.fact(reminder(0)).priorityRank == nil, "0 is no priority, not the highest")
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let task = LocalTask(title: "T")
+        task.priority = .p2
+        container.mainContext.insert(task)
+        #expect(ProjectFactsMapping.fact(task).priorityRank == 2)
+        task.priority = nil
+        #expect(ProjectFactsMapping.fact(task).priorityRank == nil)
+    }
+
     @Test func gitHub_aLoadedTaskCanBeOpenedByItsKey() {
         let key = TaskID(source: .github, rawValue: "I_1").key
         #expect(ProjectFactsMapping.fact(record(), loadedTaskKeys: [key]).taskKey == key)

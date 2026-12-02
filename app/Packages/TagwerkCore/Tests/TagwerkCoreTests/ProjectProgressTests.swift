@@ -38,6 +38,21 @@ struct ProjectProgressTests {
         }
     }
 
+    @Test func itemFact_roundTripsTheBoardFieldsThroughJSON() throws {
+        let fact = ProjectItemFact(
+            id: "I_1", title: "Card", projectItemID: "PVTI_1", isArchived: true, priorityRank: 2,
+            values: [ProjectCardValue(fieldID: "F1", content: .option(id: "O1", name: "Ready", color: .blue)),
+                     ProjectCardValue(fieldID: "F2", content: .option(id: "O2", name: "Plain", color: nil)),
+                     ProjectCardValue(fieldID: "F3", content: .iteration(id: "IT", title: "Sprint 4")),
+                     ProjectCardValue(fieldID: "F4", content: .number(1.5)),
+                     ProjectCardValue(fieldID: "F5", content: .date(DueDate(year: 2026, month: 12, day: 24))),
+                     ProjectCardValue(fieldID: "F6", content: .text("Sven"))],
+            repository: "octo/repo", labels: ["bug"], milestone: "M", issueType: "Task", parent: ProjectIssueLink(number: 9, title: "Epic"),
+            subIssues: ProjectSubIssueProgress(total: 5, completed: 3), linkedPullRequests: [41, 44], canClose: true, canReopen: true)
+        let decoded = try JSONDecoder().decode(ProjectItemFact.self, from: JSONEncoder().encode(fact))
+        #expect(decoded == fact)
+    }
+
     // MARK: Counts
 
     @Test func summary_countsOpenCompletedAndNotPlanned() {
