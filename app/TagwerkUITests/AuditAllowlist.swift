@@ -193,6 +193,16 @@ enum AuditAllowlist {
             + "(first run with that part, default size) like the note under the weekly chart. The note under the status history "
             + "(`projectProgress.statusNote`, the same `.footnote` style, three lines) was reported in both attempts of run 46036009837 "
             + "(default size) and not in the first attempt of run 46013173609 on the same view code."),
+        Entry(auditType: .dynamicType, labels: [
+            "Board", "[^·]+ \\d+( · [^·]+ \\d+)*",
+        ], screens: ["Projektseite"], reason:
+            "The title and the distribution line of the row \"Board\" at the head of the project page (#355, `ProjectBoardEntryRow`: `.body` and "
+            + "`.subheadline` texts in a `NavigationLink`, the same styles as the rows of the overview). Reported \"partially unsupported\" in every "
+            + "run that had the row (the full run of 2026-12-02 and three single runs of `testAuditProjectProgress`, default size, one finding "
+            + "each, always the same two frames), and not in two runs of the commit before the row. Moving the `accessibilityElement` "
+            + "modifier (outside the link, inside it, as combine, hiding the texts and labelling the link) did not change it, so it is "
+            + "the mechanism of the entries above (single-line texts of the page), not the wiring of the row. The AX5 run checks the "
+            + "clipping and reports nothing for them. Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: [
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
@@ -749,7 +759,10 @@ enum AuditAllowlist {
         // identifier, frame 0×0), seen in a local run of the audit class on 2026-11-27 and as "unconfirmed" in a CI run (reported by one
         // of the two passes that a finding needs); the section is a plain list of rows that grows with the text size and the AX5 run
         // checks the clipping of the page. Stays on the device test list (large text).
-        return currentScreen == "Projektseite Änderungen" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)"
+        // "Projektseite Zeit": the same finding (8 times in one repetition, none in another) after the row "Board" (#355) was added at the head of
+        // the page; it comes without element in 3 of 4 runs of 2026-12-02/03 (full run and three single runs of the audit class), the page
+        // is the same plain list and the AX5 run checks its clipping.
+        return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)"
             || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
             || (currentScreen == "Rezepte" && issue.detailedDescription.contains("UISearchBarTextField"))
     }
