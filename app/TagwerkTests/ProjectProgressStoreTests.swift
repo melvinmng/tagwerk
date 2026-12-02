@@ -39,8 +39,8 @@ struct ProjectProgressStoreTests {
         ProjectFactsLoad(facts: facts, fetchedAt: date)
     }
 
-    private func makeStore(_ recorder: Recorder) -> ProjectProgressStore {
-        ProjectProgressStore(sources: recorder.sources(), now: { recorder.clock })
+    private func makeStore(_ recorder: Recorder, cache: ProjectProgressCache? = nil) -> ProjectProgressStore {
+        ProjectProgressStore(sources: recorder.sources(), cache: cache, now: { recorder.clock })
     }
 
     @Test func load_storesTheFacts() async {
@@ -154,6 +154,166 @@ struct ProjectProgressStoreTests {
         let subtitle = store.entrySubtitle(calendar: calendar)
         #expect(subtitle?.contains("2") == true)
         #expect(subtitle?.contains("1") == true)
+    }
+
+    // MARK: Stored state
+
+    private let repository = ProjectProgressReference(kind: .gitHubRepository, id: "beispiel/app", title: "beispiel/app")
+    private let local = ProjectProgressReference(kind: .local, id: "local", title: "Lokal")
+
+    @Test(.timeLimit(.minutes(1))) func load_showsTheStoredStateBeforeTheSourceAnswers() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "old", title: "Old")], at: recorder.clock.addingTimeInterval(-ProjectProgressStore.maxAge - 60))
+        let cache = MemoryProjectProgressCache([github.key: stored])
+        let gate = Gate()
+        recorder.gate = gate
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "new", title: "New")], at: recorder.clock))
+        let store = makeStore(recorder, cache: cache)
+        async let loading: Void = store.load(github)
+        await gate.waitUntilEntered()
+        #expect(store.state(of: github) == .loading(stale: stored))
+        #expect(store.facts(of: github) == stored, "the page shows the stored state while the request runs")
+        gate.open()
+        await loading
+        #expect(store.facts(of: github)?.facts.map(\.id) == ["new"])
+    }
+
+    @Test func load_keepsAStoredStateYoungerThanMaxAgeWithoutARequest() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-ProjectProgressStore.maxAge + 1))
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github)
+        #expect(recorder.loads[github.key] == nil)
+        #expect(store.state(of: github) == .loaded(stored))
+    }
+
+    @Test func load_forceReloadsAFreshStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock)
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "b", title: "B")], at: recorder.clock))
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github, force: true)
+        #expect(recorder.loads[github.key] == 1)
+        #expect(store.facts(of: github)?.facts.map(\.id) == ["b"])
+    }
+
+    /// A restart is a new store on the same cache; the source has no connection.
+    @Test func load_failureKeepsTheStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-3_600))
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: stored))
+        #expect(store.facts(of: github) == stored)
+    }
+
+    @Test func load_failureWithoutAnyStateHasNone() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache())
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: nil))
+    }
+
+    @Test func load_successIsStored() async {
+        let recorder = Recorder()
+        let result = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock)
+        recorder.answers[github.key] = .success(result)
+        recorder.answers[repository.key] = .success(result)
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.load(github)
+        await store.load(repository)
+        #expect(cache.entries == [github.key: result, repository.key: result])
+    }
+
+    @Test func load_failureDoesNotOverwriteTheStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-3_600))
+        let cache = MemoryProjectProgressCache([github.key: stored])
+        recorder.answers[github.key] = .failure(.rateLimited)
+        let store = makeStore(recorder, cache: cache)
+        await store.load(github)
+        #expect(cache.entries[github.key] == stored)
+        #expect(cache.storeCount == 0)
+    }
+
+    @Test func load_doesNotStoreRemindersAndLocal() async {
+        let recorder = Recorder()
+        recorder.answers[list.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        recorder.answers[local.key] = .success(load([], at: recorder.clock))
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.load(list)
+        await store.load(local)
+        #expect(cache.storeCount == 0)
+        #expect(cache.loadCount == 0, "reminders and local tasks are read from the device and never from the stored state")
+    }
+
+    @Test func reloadCatalog_removesStoredProjectsThatLeftTheCatalog() async {
+        let recorder = Recorder()
+        let other = ProjectProgressReference(kind: .gitHubProject, id: "PVT_gone", title: "Gone")
+        let cache = MemoryProjectProgressCache([github.key: load(), other.key: load()])
+        recorder.catalog = ProjectCatalog(references: [github], gitHubConnected: true, remindersAccess: true)
+        let store = makeStore(recorder, cache: cache)
+        await store.reloadCatalog()
+        #expect(cache.keys() == [github.key])
+    }
+
+    @Test func reloadCatalog_withoutGitHubKeepsTheStoredProjects() async {
+        let recorder = Recorder()
+        let cache = MemoryProjectProgressCache([github.key: load()])
+        recorder.catalog = ProjectCatalog(references: [list], gitHubConnected: false, remindersAccess: true)
+        let store = makeStore(recorder, cache: cache)
+        await store.reloadCatalog()
+        #expect(cache.keys() == [github.key], "no GitHub connection says nothing about the projects")
+    }
+
+    @Test func clearGitHub_dropsStatesAndStoredEntries() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github, list]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        recorder.answers[list.key] = .success(load([ProjectItemFact(id: "b", title: "B")], at: recorder.clock))
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.loadAll()
+        #expect(cache.entries.count == 1)
+        store.clearGitHub()
+        #expect(store.state(of: github) == .idle)
+        #expect(store.facts(of: list)?.facts.map(\.id) == ["b"], "reminder lists stay")
+        #expect(cache.entries.isEmpty)
+        #expect(store.catalog.references == [list])
+        #expect(!store.catalog.gitHubConnected)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func clearGitHub_duringALoadKeepsItsResultOut() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        let gate = Gate()
+        recorder.gate = gate
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        async let loading: Void = store.load(github)
+        await gate.waitUntilEntered()
+        store.clearGitHub()
+        gate.open()
+        await loading
+        #expect(store.state(of: github) == .idle, "a load that started before the sign-out must not show its result")
+        #expect(cache.entries.isEmpty, "and must not store it")
+    }
+
+    @Test func withoutACacheTheStoreBehavesAsBefore() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder)
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: nil))
+        recorder.answers[github.key] = .success(load([], at: recorder.clock))
+        await store.load(github, force: true)
+        if case .loaded = store.state(of: github) {} else { Issue.record("expected loaded") }
+        store.clearGitHub()
+        #expect(store.state(of: github) == .idle)
     }
 
     // MARK: Status history

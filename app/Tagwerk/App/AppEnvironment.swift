@@ -507,7 +507,8 @@ final class AppEnvironment {
         planStore.onDayMoveUndone = { id, undone, restored in
             taskActivity.removePlanDayMove(of: id, from: restored, to: undone)
         }
-        self.projectProgress = ProjectProgressStore(
+        // The UI test mode shows fixed demo data and keeps nothing on the device.
+        let projectProgress = ProjectProgressStore(
             sources: UITestMode.isActive
                 ? .demo(now: { UITestMode.now() })
                 : .live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
@@ -517,12 +518,15 @@ final class AppEnvironment {
                                                 calendarAvailable: { gateway.calendarAccessState == .fullAccess }),
                         activity: { taskActivity.entries() },
                         context: context),
+            cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
+        self.projectProgress = projectProgress
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {
                 cache.clear()
                 catalogStore.clear()
+                projectProgress.clearGitHub()
             }
         }
         // "Erledigt" on the Live Activity can start the app in the background, where no list is loaded yet: the tasks
@@ -628,6 +632,7 @@ final class AppEnvironment {
     func deactivateGitHub() async {
         gitHubCache.clear()
         gitHubCatalogStore.clear()
+        projectProgress.clearGitHub()
         settings.selectedProjectIDs = nil
         await taskList.unregister(.github)
         // After a voluntary sign-out GitHub has no state, so the scheduler would keep its notifications.

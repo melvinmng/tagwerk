@@ -8,7 +8,7 @@ public enum ProjectItemState: String, Sendable, Hashable, Codable {
 }
 
 /// One task of a project as the project progress counts it: only the fields the calculation needs, independent of the source.
-public struct ProjectItemFact: Sendable, Hashable, Identifiable {
+public struct ProjectItemFact: Sendable, Hashable, Identifiable, Codable {
     public let id: String
     public var title: String
     /// Issue number (GitHub); `nil` for reminders and local tasks.

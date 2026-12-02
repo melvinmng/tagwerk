@@ -12,7 +12,7 @@ struct ProjectCatalog: Equatable {
 }
 
 /// The items of one project as loaded, with the time of loading.
-struct ProjectFactsLoad: Equatable {
+struct ProjectFactsLoad: Equatable, Codable {
     var facts: [ProjectItemFact]
     /// The source stopped at its page limit; older or later items are missing.
     var isTruncated = false
@@ -26,6 +26,25 @@ enum ProjectLoadFailure: Error, Equatable {
     case offline
     case rateLimited
     case other
+}
+
+extension ProjectProgressReference.Kind {
+    /// GitHub projects and repositories: the sources whose loaded state is kept on the device.
+    var isGitHub: Bool { self == .gitHubProject || self == .gitHubRepository }
+}
+
+/// Keeps the loaded items of the GitHub projects and repositories on the device, so the project progress shows them after a restart
+/// without a connection. Reminders and local tasks are read on the device anyway and never stored here.
+@MainActor
+protocol ProjectProgressCache: AnyObject {
+    /// The stored state of a project (`ProjectProgressReference.key`); `nil` when none was stored or it cannot be read any more.
+    func load(key: String) -> ProjectFactsLoad?
+    /// Replaces the stored state of a project.
+    func store(_ load: ProjectFactsLoad, key: String)
+    func remove(key: String)
+    /// The keys of all stored projects.
+    func keys() -> Set<String>
+    func clear()
 }
 
 /// Where the project progress gets its data: the list of projects and the items of one project. Closures, so the store runs without
@@ -47,17 +66,18 @@ struct ProjectProgressSources {
 final class ProjectProgressStore {
     enum LoadState: Equatable {
         case idle
-        case loading
+        /// A load is running; `stale` is what the device or an earlier load had, if anything.
+        case loading(stale: ProjectFactsLoad?)
         case loaded(ProjectFactsLoad)
         /// Loading failed; `stale` is the earlier result, if there is one.
         case failed(ProjectLoadFailure, stale: ProjectFactsLoad?)
 
-        /// The items to show: the loaded ones, or the earlier ones after a failed reload.
+        /// The items to show: the loaded ones, or the earlier ones while a load runs or after a failed reload.
         var load: ProjectFactsLoad? {
             switch self {
             case .loaded(let load): load
-            case .failed(_, let stale): stale
-            case .idle, .loading: nil
+            case .failed(_, let stale), .loading(let stale): stale
+            case .idle: nil
             }
         }
     }
@@ -71,11 +91,15 @@ final class ProjectProgressStore {
     private(set) var isCatalogLoaded = false
     private(set) var states: [String: LoadState] = [:]
     @ObservationIgnored private let sources: ProjectProgressSources
+    @ObservationIgnored private let cache: ProjectProgressCache?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+    /// Counts the sign-outs: a load that was started before one must neither show nor store its result.
+    @ObservationIgnored private var signOutCount = 0
 
-    init(sources: ProjectProgressSources, now: @escaping () -> Date = Date.init) {
+    init(sources: ProjectProgressSources, cache: ProjectProgressCache? = nil, now: @escaping () -> Date = Date.init) {
         self.sources = sources
+        self.cache = cache
         self.now = now
     }
 
@@ -99,6 +123,24 @@ final class ProjectProgressStore {
     func reloadCatalog() async {
         catalog = await sources.catalog()
         isCatalogLoaded = true
+        // A project that left the list (closed, no longer chosen) takes its stored state with it. Without a GitHub connection the list
+        // has no GitHub projects at all, which says nothing about them.
+        if catalog.gitHubConnected, let cache {
+            for key in cache.keys().subtracting(catalog.references.map(\.key)) { cache.remove(key: key) }
+        }
+    }
+
+    /// Forgets everything of GitHub after signing out: the loaded states, the stored states and the GitHub entries of the list.
+    func clearGitHub() {
+        signOutCount += 1
+        for key in Array(states.keys) where Self.isGitHubKey(key) { states[key] = nil }
+        catalog.references.removeAll { $0.kind.isGitHub }
+        catalog.gitHubConnected = false
+        cache?.clear()
+    }
+
+    private static func isGitHubKey(_ key: String) -> Bool {
+        ProjectProgressReference.Kind.allCases.contains { $0.isGitHub && key.hasPrefix($0.rawValue + ":") }
     }
 
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
@@ -108,15 +150,30 @@ final class ProjectProgressStore {
             await task.value
             return
         }
+        var stale = state(of: reference).load
+        // The first load of a GitHub project after a start begins with what the device kept: it counts like an earlier result, so it is
+        // shown at once, loaded again when older than `maxAge`, and stays when the load fails.
+        if case .idle = state(of: reference), reference.kind.isGitHub, let stored = cache?.load(key: key) {
+            if !force, now().timeIntervalSince(stored.fetchedAt) < Self.maxAge {
+                states[key] = .loaded(stored)
+                return
+            }
+            stale = stored
+        }
         if !force, case .loaded(let load) = state(of: reference), now().timeIntervalSince(load.fetchedAt) < Self.maxAge { return }
-        let stale = state(of: reference).load
-        states[key] = .loading
+        states[key] = .loading(stale: stale)
+        let signOutCount = signOutCount
         let task = Task { @MainActor [sources] in
             do {
-                self.states[key] = .loaded(try await sources.facts(reference))
+                let result = try await sources.facts(reference)
+                guard signOutCount == self.signOutCount else { return }
+                self.states[key] = .loaded(result)
+                if reference.kind.isGitHub { self.cache?.store(result, key: key) }
             } catch let failure as ProjectLoadFailure {
+                guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .failed(failure, stale: stale)
             } catch {
+                guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .failed(.other, stale: stale)
             }
         }
