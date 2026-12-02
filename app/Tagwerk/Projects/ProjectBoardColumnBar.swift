@@ -7,6 +7,10 @@ struct ProjectBoardColumnBar: View {
     let columns: [ProjectBoardColumn]
     let fieldName: String?
     @Binding var selection: ProjectBoardColumn.Key
+    /// A card was dropped onto an entry; returns whether the drop is taken. `nil` switches dropping off.
+    var onDrop: ((ProjectBoardColumn.Key, [String]) -> Bool)?
+    /// The entry under the finger while a card is dragged over the bar; it gets a dashed outline when it is a target.
+    @State private var targeted: ProjectBoardColumn.Key?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -67,6 +71,9 @@ struct ProjectBoardColumnBar: View {
             // The chosen entry is marked by a fill and an outline, not by colour alone.
             .background(Capsule().fill(isSelected ? Color(.systemFill) : Color(.quaternarySystemFill)))
             .overlay(Capsule().strokeBorder(Color.primary, lineWidth: isSelected ? 1.5 : 0))
+            // The outline of a drop target is the sign itself, not a colour: dashed, in the accent colour.
+            .overlay(Capsule().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
+                .opacity(targeted == column.key && isDropTarget(column) ? 1 : 0))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -75,5 +82,16 @@ struct ProjectBoardColumnBar: View {
         .accessibilityValue(ProjectBoardTexts.columnValue(count: column.count))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(AccessibilityID.ProjectBoard.column(column.key.id))
+        .dropDestination(for: String.self) { items, _ in
+            // The card that is dragged lies in the chosen column, so a column takes it when it is a target and not that one.
+            guard isDropTarget(column) else { return false }
+            return onDrop?(column.key, items) ?? false
+        } isTargeted: { isTargeted in
+            if isTargeted { targeted = column.key } else if targeted == column.key { targeted = nil }
+        }
+    }
+
+    private func isDropTarget(_ column: ProjectBoardColumn) -> Bool {
+        onDrop != nil && column.isTarget && column.key != selection
     }
 }

@@ -18,6 +18,9 @@ struct ProjectBoardCard: View {
     /// The move of the card is being written: it shows a progress indicator instead of the menu.
     var isMoving = false
     var onMove: (ProjectBoardColumn.Key) -> Void = { _ in }
+    /// The text the card carries when it is dragged onto the column bar (`ProjectBoardDrag`); `nil` when it cannot be dragged: no
+    /// target, being written, or accessibility text sizes (there the bar is a picker).
+    var dragPayload: String?
 
     /// One column in the menu "Verschieben nach".
     struct MoveEntry: Identifiable, Equatable {
@@ -64,6 +67,7 @@ struct ProjectBoardCard: View {
             .contentShape(Rectangle())
             .onTapGesture { onOpen?() }
             .contextMenu { if !isMoving { menuItems } }
+            .modifier(DragModifier(payload: dragPayload, fact: fact, meta: ProjectBoardTexts.cardMeta(fact, layout: layout)))
     }
 
     /// "•••" at the edge of the card; the written-out button "Verschieben …" below the text at accessibility text sizes.
@@ -178,5 +182,28 @@ struct ProjectBoardFlowLayout: Layout {
             usedWidth = max(usedWidth, x - spacing)
         }
         return (CGSize(width: usedWidth, height: y + rowHeight), origins)
+    }
+}
+
+/// Makes the card draggable while it has a payload. The preview shows the title and the second line only.
+private struct DragModifier: ViewModifier {
+    let payload: String?
+    let fact: ProjectItemFact
+    let meta: String
+
+    func body(content: Content) -> some View {
+        if let payload {
+            content.draggable(payload) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fact.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    if !meta.isEmpty { Text(meta).font(.caption2) }
+                }
+                .padding(10)
+                .frame(maxWidth: 260, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color(.secondarySystemGroupedBackground)))
+            }
+        } else {
+            content
+        }
     }
 }

@@ -98,7 +98,8 @@ struct ProjectBoardView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let key {
-                ProjectBoardColumnBar(columns: columns, fieldName: fieldName, selection: Binding(get: { key }, set: { selected = $0 }))
+                ProjectBoardColumnBar(columns: columns, fieldName: fieldName, selection: Binding(get: { key }, set: { selected = $0 }),
+                                      onDrop: { target, texts in drop(texts, onto: target, columns: columns, fieldName: fieldName, layout: layout) })
                     .padding(.vertical, 4)
                     // Cards that scroll under the bar must not show through it.
                     .frame(maxWidth: .infinity)
@@ -154,7 +155,9 @@ struct ProjectBoardView: View {
         ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact),
                          moveEntries: moveEntries(for: fact, columns: columns, fieldName: fieldName, layout: layout),
                          isMoving: store.movingIDs.contains(fact.id),
-                         onMove: { move(fact, to: $0, columns: columns, fieldName: fieldName, layout: layout) })
+                         onMove: { move(fact, to: $0, columns: columns, fieldName: fieldName, layout: layout) },
+                         dragPayload: typeSize.isAccessibilitySize || !canDrag(fact, columns: columns)
+                             ? nil : ProjectBoardDrag.payload(projectKey: reference.key, factID: fact.id))
     }
 
     // MARK: Moving
@@ -168,6 +171,22 @@ struct ProjectBoardView: View {
         return columns.filter { targets.contains($0.key) || $0.key == current }.map {
             ProjectBoardCard.MoveEntry(key: $0.key, title: ProjectBoardTexts.columnTitle($0, fieldName: fieldName), isCurrent: $0.key == current)
         }
+    }
+
+    /// A card can be dragged while the store would take a move of it (rule 17).
+    private func canDrag(_ fact: ProjectItemFact, columns: [ProjectBoardColumn]) -> Bool {
+        !store.moveTargets(for: fact, in: reference, columns: columns).isEmpty
+    }
+
+    /// A card was dropped onto an entry of the bar: the same move as the menu makes, when the text is a card of this project and the
+    /// store takes a move into that column.
+    private func drop(_ texts: [String], onto key: ProjectBoardColumn.Key, columns: [ProjectBoardColumn], fieldName: String?,
+                      layout: ProjectBoardLayout) -> Bool {
+        guard let load = store.facts(of: reference),
+              let fact = texts.lazy.compactMap({ ProjectBoardDrag.fact(from: $0, projectKey: reference.key, in: load.facts) }).first,
+              store.moveTargets(for: fact, in: reference, columns: columns).contains(key) else { return false }
+        move(fact, to: key, columns: columns, fieldName: fieldName, layout: layout)
+        return true
     }
 
     /// Moves a card (rules 9 to 12): it changes its column at once; when the write fails it comes back and an alert says why, when it
