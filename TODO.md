@@ -183,6 +183,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [ ] [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können {status: Backlog; prio: P3 (Medium); aufwand: 1h}
 - [ ] [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) {status: Ready; prio: P2 (High); aufwand: 6h}
 - [x] [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü {status: Done; prio: P3 (Medium); aufwand: 4h}
+- [ ] [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen {status: Ready; prio: P3 (Medium)}
 
 ## Notizen
 
@@ -197,9 +198,10 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng · Prio P4 (Low)
 - [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können · @melvinmng · Prio P3 (Medium) · 1h
 
-### Bereit (2)
+### Bereit (3)
 - [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import · @melvinmng · Prio P3 (Medium)
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng · Prio P2 (High) · 6h
+- [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng · Prio P3 (Medium)
 
 ### In Arbeit (1)
 - [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT · @melvinmng

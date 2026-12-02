@@ -288,9 +288,12 @@ enum AuditAllowlist {
         Entry(auditType: .textClipped, labels: [
             "Mit ChatGPT planen: in Einstellungen › KI anmelden", "\\d+ davon ohne Aufwand mit Standarddauer gerechnet", "\\d+ Aufgaben? ohne Uhrzeit · .*",
             "zuletzt: „(Römer|Demo Linsensuppe)“ · heute \\d+:\\d+", "Wochenrückblick", "Punkte in den Einstellungen anlegen",
-            "Ältere Termine durchsuchen · vor .*",
+            "Ältere Termine durchsuchen · vor .*", "ab (jetzt · )?\\d+:\\d+ bis \\d+:\\d+ · ganzer Tag .*",
         ], screens: withLargeText(["Aufgaben", "Suche", "Erfassen", "Tagesabschluss"]) + eveningSheetScreens + gridScreens, reason: "Reported in the default size for texts that are shown completely on the screenshot of the run (cards of \"Planen\", "
-            + "entry rows of \"Aufgaben\", \"Erfassen\"). Not reproducible by eye; stays on the device test list (large text)."),
+            + "entry rows of \"Aufgaben\", \"Erfassen\"). Not reproducible by eye; stays on the device test list (large text). The work hours "
+            + "line of the capacity card (\"ab jetzt · 9:30 bis 18:00 · ganzer Tag 4 h 30 frei von 4 h 30\", a plain `Text` in `.caption` "
+            + "that wraps) was reported in the nightly runs of 2026-11-30 and 2026-12-01 (frame 333 × 14 pt) and not in a local run of "
+            + "`testAuditDefaultSizeCoreTabs` on 2026-12-02 with the same pinned clock."),
         Entry(auditType: .textClipped, labels: ["\\d+\\.[–-][^ ]+ [A-Za-zä]+\\.?", "\\d+\\. [A-Za-zä]+\\.?\\s*[–-]\\s*.*"], screens: ["Wochenrückblick"], reason:
             "Week title of the weekly review (\"23.–29. Nov.\"): the title of `PageTitleLabel`, one line in `title3.bold()` that shrinks to 80 % "
             + "(a week across two months, \"30. Nov. – 6. Dez.\", is formatted with thin spaces U+2009 around the dash, hence `\\s*`; the "
