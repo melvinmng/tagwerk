@@ -12,6 +12,10 @@ struct ProjectBoardView: View {
     @State private var selected: ProjectBoardColumn.Key?
     /// How many closed cards each column shows (rule 7), by the id of the column.
     @State private var shownClosed: [String: Int] = [:]
+    /// The task whose editor is open, and the containers the editor offers (like the search reads them).
+    @State private var editing: TaskItem?
+    @State private var editingContainers: [TaskContainer] = []
+    @Environment(\.openURL) private var openURL
 
     private var store: ProjectProgressStore { environment.projectProgress }
     private var calendar: Calendar { environment.planning.calendar }
@@ -39,6 +43,10 @@ struct ProjectBoardView: View {
         }
         .navigationTitle(ProjectBoardTexts.title)
         .navigationBarTitleDisplayMode(.inline)
+        // What the editor changed (the due date, the state) shows on the board after it closes.
+        .sheet(item: $editing, onDismiss: { Task { await store.load(reference, force: true) } }) { item in
+            AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
+        }
         .refreshable { await store.load(reference, force: true) }
         .task { await store.load(reference) }
         // The first column with cards is chosen once; later moves must not make the page jump to another column.
@@ -135,11 +143,24 @@ struct ProjectBoardView: View {
     }
 
     private func card(_ fact: ProjectItemFact, column: String, layout: ProjectBoardLayout) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if !fact.isOpen { Image(systemName: "checkmark").foregroundStyle(.secondaryText).accessibilityHidden(true) }
-            Text(fact.title)
+        ProjectBoardCard(fact: fact, layout: layout, column: column, now: now, calendar: calendar, onOpen: opener(for: fact))
+    }
+
+    /// Tapping a card (rule 16): a task Tagwerk has loaded opens in the editor like in the search, otherwise the issue opens on GitHub;
+    /// `nil` when there is neither.
+    private func opener(for fact: ProjectItemFact) -> (() -> Void)? {
+        if let key = fact.taskKey, let item = environment.taskList.items.first(where: { $0.id.key == key }) {
+            return { open(item) }
         }
-        .accessibilityIdentifier(AccessibilityID.ProjectBoard.card(fact.title))
+        if let url = fact.url { return { openURL(url) } }
+        return nil
+    }
+
+    private func open(_ item: TaskItem) {
+        Task {
+            editingContainers = item.editableFields.contains(.container) ? await environment.taskList.containers(for: item.id.source) : []
+            editing = item
+        }
     }
 }
 
