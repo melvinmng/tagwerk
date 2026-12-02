@@ -28,6 +28,13 @@ struct ProjectFactsMappingTests {
 
     // MARK: Board fields (#355)
 
+    @Test func boardDoneNameMatchesGitHubMapping() {
+        #expect(ProjectBoardRules.doneName == GitHubMapping.doneStatus)
+        for name in ["Done", "done", "DONE", "Done ", "Ready"] {
+            #expect(ProjectBoardRules.isDone(name) == GitHubMapping.isDone(name), "\(name)")
+        }
+    }
+
     private func fullRecord(priorityOption: String? = "P2 (High)", priorityOptionID: String? = "OPT_p2",
                             colour: String? = "YELLOW") -> ProjectItemRecord {
         ProjectItemRecord(
