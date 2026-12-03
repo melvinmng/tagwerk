@@ -119,15 +119,21 @@ public struct NotificationPlanResult: Sendable, Hashable {
 /// events. Every entry can have several reminders (defaults per kind, replaced by its own list). Reminders are included
 /// on purpose: the Reminders app only alerts at the due moment, if at all. The result holds the earliest
 /// `rules.limit` notifications that fire at least `rules.minimumDelay` after `now`, ordered by fire date. Texts and formats follow `locale`.
-public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent], rules: NotificationRules,
-                             now: Date, calendar: Calendar, locale: Locale = .current) -> [PlannedNotification] {
-    notificationPlanResult(tasks: tasks, deadlineEvents: deadlineEvents, rules: rules, now: now, calendar: calendar,
-                           locale: locale).notifications
+public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
+                             rules: NotificationRules, now: Date, calendar: Calendar,
+                             locale: Locale = .current) -> [PlannedNotification] {
+    notificationPlanResult(tasks: tasks, deadlineEvents: deadlineEvents, eventReminders: eventReminders, rules: rules, now: now,
+                           calendar: calendar, locale: locale).notifications
 }
 
 /// Like `notificationPlan`, and also reports how many wanted notifications were left out by the limit.
-public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], rules: NotificationRules,
-                                   now: Date, calendar: Calendar, locale: Locale = .current) -> NotificationPlanResult {
+///
+/// `eventReminders` are ordinary calendar events that may carry a list of their own (key space "event:"). An event
+/// without such a list plans nothing, and the deadline defaults never apply to it. An event that is planned as a
+/// deadline in the same run is skipped here, so no identifier is planned twice.
+public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
+                                   rules: NotificationRules, now: Date, calendar: Calendar,
+                                   locale: Locale = .current) -> NotificationPlanResult {
     let earliest = now.addingTimeInterval(rules.minimumDelay)
     let texts = NotificationTexts(calendar: calendar, locale: locale)
     let defaults = rules.effectiveDefaults
@@ -188,6 +194,24 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
         }
     }
 
+    // Events that already count as deadlines keep only their deadline reminders; their own list stays stored but rests.
+    var plannedEventIDs = Set<String>(rules.includesDeadlineCalendars ? deadlineEvents.map(\.id) : [])
+    for event in eventReminders where plannedEventIDs.insert(event.id).inserted {
+        let day = PlanDay(date: event.start, calendar: calendar)
+        // No default behind the list: an event without an own list of its own plans nothing.
+        let resolved = ReminderOverrideResolution.resolve(
+            itemKey: ReminderOverride.key(eventSeries: rules.seriesKey[event.id] ?? event.id), occurrenceID: event.id,
+            day: day, isAllDay: event.isAllDay, overrides: rules.overrides, defaults: [])
+        guard resolved.isCustom, resolved.storage == .tagwerk else { continue }
+        let time = event.isAllDay ? nil : event.start
+        for (index, fire) in deliveries(resolved.offsets, anchor: event.start, isAllDay: event.isAllDay) {
+            result.append(PlannedNotification(
+                id: PlannedNotification.identifier(forEvent: event.id, index: index), fireDate: fire, title: texts.title(event.title),
+                body: texts.plainEventBody(day: day, time: time, fire: fire, overdue: texts.isOverdue(day: day, time: time, fire: fire)),
+                target: .event(id: event.id, day: day), source: nil))
+        }
+    }
+
     let sorted = result.sorted { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }
     return NotificationPlanResult(notifications: Array(sorted.prefix(rules.limit)), omittedCount: max(0, sorted.count - rules.limit))
 }
@@ -233,6 +257,13 @@ private struct NotificationTexts {
         }
         if time == nil { return text("Deadline \(dayText(day, fire: fire)), ganztägig") }
         return text("Deadline \(moment(day: day, time: time, fire: fire))")
+    }
+
+    /// "Termin heute um 10:15"; after the start (quiet hours, Focus): "Termin hat heute um 06:30 begonnen".
+    func plainEventBody(day: PlanDay, time: Date?, fire: Date, overdue: Bool = false) -> String {
+        if overdue { return text("Termin hat \(moment(day: day, time: time, fire: fire)) begonnen") }
+        if time == nil { return text("Termin \(dayText(day, fire: fire)), ganztägig") }
+        return text("Termin \(moment(day: day, time: time, fire: fire))")
     }
 
     private func moment(day: PlanDay, time: Date?, fire: Date) -> String {
