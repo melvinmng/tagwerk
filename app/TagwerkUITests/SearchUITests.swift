@@ -36,7 +36,10 @@ final class SearchUITests: UITestCase {
         // The menu entry names the planned minutes (FO3b); the start sheet follows it.
         onScreen(label: "Fokus starten · 25 min").tap()
         // The search sheet closes, the start sheet opens after it and starts the focus timer.
-        onScreen(label: "Starten").tap()
+        // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
+        let start = app.buttons[AccessibilityID.Focus.startSheetStart]
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        start.tap()
         XCTAssertTrue(app.navigationBars["Fokus-Timer"].waitForExistence(timeout: Self.timeout), "The focus timer did not open")
         XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
     }

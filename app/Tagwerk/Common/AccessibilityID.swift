@@ -16,6 +16,9 @@ enum AccessibilityID {
         static let done = "focus.done"
         /// "▶ Fokus" on a time block in the plan.
         static let planButton = "focus.planButton"
+        /// "Starten" of the start sheet. The day start card of "Planen" has a button "Starten" too (shown in the morning), so tests
+        /// find the sheet's button by identifier.
+        static let startSheetStart = "focus.startSheet.start"
     }
 
     enum Shopping {
