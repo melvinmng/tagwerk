@@ -102,6 +102,7 @@ struct ReminderSelectionPage: View {
                                       quietContext: quietContext)
             } footer: {
                 Text(footerText)
+                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle(title)
