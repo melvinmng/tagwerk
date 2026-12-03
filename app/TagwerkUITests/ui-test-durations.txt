@@ -13,6 +13,8 @@
 # The two audit screens of the board were added to AccessibilityAuditUITests and AccessibilityAuditLargeTextUITests without a measured
 # difference (locally two audits of 2.0 to 2.8 s each plus navigation); their weights are unchanged and about 60 to 120 s too low (est.).
 # Replace all three by the measured values of the first CI run.
+# Default reminders (#358, est.): ReminderDefaultsUITests 260 s = about 120 s measured locally for its 3 tests (one run, without app launches) times
+# 2.14 (ratio as for the board above); ReminderDefaultsLargeTextUITests 80 s (est., nightly only). Replace by the first CI measurement.
 # Estimates (no measurement in that run, marked "est."): classes that are nightly-only.
 #
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
@@ -47,7 +49,7 @@ PlanUITests 465
 ProjectBoardUITests 590
 ProjectProgressPageUITests 482
 ProjectProgressUITests 483
-ReminderDefaultsUITests 45
+ReminderDefaultsUITests 260
 RoutineUITests 296
 SearchUITests 178
 SettingsNavigationUITests 156
@@ -61,4 +63,4 @@ AccessibilityAuditEveningLargeTextUITests 100
 PlanHeaderLayoutUITests 85
 PlanOverlapUITests 60
 TravelContrastUITests 60
-ReminderDefaultsLargeTextUITests 60
+ReminderDefaultsLargeTextUITests 80

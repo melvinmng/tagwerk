@@ -461,7 +461,7 @@ enum AuditAllowlist {
         ], screens: reminderDefaultsScreens, reason:
             "The two footers and the row \"Eigene …\" of the pages \"Standard-Erinnerungen\" and \"Zeitblöcke\" are plain `Text` in a `Section` footer "
             + "and a `NavigationLink` label, both with text styles that scale; the audit still reports a partial lack of Dynamic Type support, as it "
-            + "does for the footers of the backup and recipe pages above and for the same row on the selection pages of the task editor. First run "
+            + "does for the footers of the backup and recipe pages above. First run "
             + "of this audit (2026-12-03, two repetitions, `ReminderDefaultsUITests.testAuditReminderDefaults`): these three patterns were the only "
             + "Dynamic Type findings of the two pages. The AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) audits clipping and contrast."),
         Entry(auditType: .textClipped, labels: [
