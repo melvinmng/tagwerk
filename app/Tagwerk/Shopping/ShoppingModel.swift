@@ -50,9 +50,6 @@ final class ShoppingModel {
     /// Items completed within `completedWindow`, newest first.
     private(set) var completedItems: [ShoppingItem] = []
     private(set) var sections: [ShoppingSection] = []
-    private(set) var cachedCategories: [ShoppingCategoryInfo] = []
-    private(set) var sectionTitles: [UUID: String] = [:]
-    private(set) var otherTitle = ""
 
     /// Called when the set of item names seen by `reload()` changed (first load included), so Siri can learn
     /// the new names. Not called when only quantities or the order changed.
@@ -114,18 +111,9 @@ final class ShoppingModel {
     /// Sorts the open items into sections again, e.g. after categories or assignments changed.
     func refreshSections() {
         let currentCategories = categories.categories()
-        cachedCategories = currentCategories
-        sectionTitles = Dictionary(currentCategories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        otherTitle = categories.otherName()
         sections = ShoppingSections.make(open: openRecords.map(Self.item), assignments: categories.assignments(),
                                          categories: currentCategories, dictionary: dictionary)
         openItems = sections.flatMap(\.items)
-    }
-
-    func sectionTitle(for categoryID: UUID?) -> String {
-        let fallback = otherTitle.isEmpty ? categories.otherName() : otherTitle
-        guard let categoryID else { return fallback }
-        return sectionTitles[categoryID] ?? fallback
     }
 
     /// The category the item is shown under; `nil` is "Sonstiges".
