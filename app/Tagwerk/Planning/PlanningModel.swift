@@ -1507,6 +1507,7 @@ final class PlanningModel {
                 let startParts = calendar.dateComponents([.hour, .minute], from: block.start)
                 let sourceWallMinutes = (startParts.hour ?? 0) * 60 + (startParts.minute ?? 0)
                 var targetStart = day.date(wallMinutes: sourceWallMinutes, calendar: calendar)
+                var reservedSlot: Range<Int>?
                 if var input = target {
                     let targetWallHours = workHours(on: day)
                     let targetElapsedHours = targetWallHours.map {
@@ -1528,11 +1529,13 @@ final class PlanningModel {
                         slot = next
                         targetStart = day.startDate(in: calendar).addingTimeInterval(TimeInterval(slot.lowerBound * 60))
                     }
-                    taken.append(slot)
+                    reservedSlot = slot
                 }
                 do {
                     try blocks.moveBlock(block, to: targetStart)
                     moved.append((block.id, block.start))
+                    // Only a block that was written holds its stretch for the next ones.
+                    if let reservedSlot { taken.append(reservedSlot) }
                 } catch {
                     lastError = TaskListModel.message(for: error)
                 }
