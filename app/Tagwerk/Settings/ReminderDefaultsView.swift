@@ -19,6 +19,7 @@ struct ReminderDefaultsView: View {
                                 ReminderSelectionPage(model: model.list(.init(kind: kind, isAllDay: false)), subject: kind.subject,
                                                       title: "Zeitblöcke", defaultSwitchTitle: nil, calendar: .tagwerk,
                                                       footer: String(localized: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."))
+                                    .persistsReminderDefaults(model)
                             } else {
                                 ReminderDefaultsKindPage(model: model, kind: kind)
                             }
@@ -45,6 +46,26 @@ struct ReminderDefaultsView: View {
     }
 }
 
+/// Writes the edited defaults into the settings whenever they change. Every page of the stack that edits them applies it: a page that
+/// another one covers does not update, so the overview alone would write only after the user went back to it (a change made on the
+/// page on top and left by a tab switch was lost).
+private struct PersistsReminderDefaults: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
+    let model: ReminderDefaultsModel
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.defaults) { _, defaults in
+            environment.settings.reminderDefaults = defaults
+        }
+    }
+}
+
+extension View {
+    fileprivate func persistsReminderDefaults(_ model: ReminderDefaultsModel) -> some View {
+        modifier(PersistsReminderDefaults(model: model))
+    }
+}
+
 /// The two lists of one kind: with and without a time of day (all-day for events and deadlines).
 struct ReminderDefaultsKindPage: View {
     let model: ReminderDefaultsModel
@@ -57,6 +78,7 @@ struct ReminderDefaultsKindPage: View {
                     let slot = ReminderDefaultsModel.Slot(kind: kind, isAllDay: isAllDay)
                     NavigationLink {
                         ReminderSelectionPage(model: model.list(slot), subject: kind.subject, defaultSwitchTitle: nil, calendar: .tagwerk)
+                            .persistsReminderDefaults(model)
                     } label: {
                         LabeledContent(ReminderDefaultsModel.slotTitle(slot), value: model.rowSummary(for: slot))
                     }
