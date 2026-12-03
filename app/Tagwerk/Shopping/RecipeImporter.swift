@@ -446,6 +446,7 @@ final class RecipeImporter {
             return ParsedItem(name: candidate.listName, quantity: candidate.quantity)
         }
         line.unit = candidate.shoppingUnit ?? line.unit
+        line = RecipeScaler.agreed(line, adjustsName: false)
         return ParsedItem(name: candidate.listName, quantity: quantityText(of: line, locale: locale) ?? candidate.quantity)
     }
 
@@ -459,14 +460,16 @@ final class RecipeImporter {
         let report = await model.add(selected.map { listItem(for: $0, locale: locale) }, existing: .raiseOrAppend(locale: locale))
         let all = categories.categories()
         let failed = Set(report.failed.map(ShoppingName.key))
+        var pending: [(nameKey: String, categoryID: UUID?, manual: Bool)] = []
         for candidate in selected where !failed.contains(candidate.id) {
             let target = candidate.category.lowercased()
             if ShoppingBuiltinCategory.isOtherName(target) {
-                categories.assign(nameKey: candidate.id, to: nil, manual: false)
+                pending.append((nameKey: candidate.id, categoryID: nil, manual: false))
             } else if let category = all.first(where: { $0.name.lowercased() == target }) {
-                categories.assign(nameKey: candidate.id, to: category.id, manual: false)
+                pending.append((nameKey: candidate.id, categoryID: category.id, manual: false))
             }
         }
+        categories.assign(pending)
         model.refreshSections()
         return report
     }

@@ -51,7 +51,7 @@ struct UnplannedDrawer: View {
                 Text("Ungeplant").font(.headline)
                 Text("\(model.unplanned.count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
                 Spacer()
-                let due = model.unplannedSections(search: "").dueInRange.count
+                let due = model.unplannedDueInRangeCount
                 if due > 0 {
                     Text("\(due) fällig in diesem Zeitraum").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
                 }

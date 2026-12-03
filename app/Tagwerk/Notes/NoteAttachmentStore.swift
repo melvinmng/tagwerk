@@ -15,8 +15,8 @@ final class NoteAttachmentStore {
     /// The largest file that can be attached.
     static let maximumFileBytes = 25 * 1024 * 1024
     /// Pictures are scaled down to this edge length (in pixels) and stored as JPEG.
-    static let maximumImageEdge: CGFloat = 2048
-    static let imageQuality: CGFloat = 0.8
+    nonisolated static let maximumImageEdge: CGFloat = 2048
+    nonisolated static let imageQuality: CGFloat = 0.8
 
     enum Failure: Error, Equatable {
         case tooLarge
@@ -38,12 +38,14 @@ final class NoteAttachmentStore {
     private let now: () -> Date
     private let fileManager = FileManager.default
     private let logger = Logger(subsystem: "local.tagwerk", category: "attachments")
+    private(set) var revision = 0
 
     /// `directory` is injectable so tests use a temporary folder.
     init(context: ModelContext, directory: URL = NoteAttachmentStore.defaultDirectory, now: @escaping () -> Date = Date.init) {
         self.context = context
         self.directory = directory
         self.now = now
+        self.thumbnails.totalCostLimit = 30 * 1024 * 1024
     }
 
     static var defaultDirectory: URL {
@@ -152,7 +154,11 @@ final class NoteAttachmentStore {
 
     /// The file of the given role that belongs to an attachment (the strokes of a drawing).
     func companion(of id: UUID, role: Role) -> NoteAttachmentRecord? {
-        records().first { $0.companionOfID == id && $0.roleRaw == role.rawValue }
+        let roleRaw = role.rawValue
+        var descriptor = FetchDescriptor<NoteAttachmentRecord>(
+            predicate: #Predicate { $0.companionOfID == id && $0.roleRaw == roleRaw })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
     }
 
     /// Copies attachments for another note: each one gets a new record (new ID, same name, type, role, page count, recognised
@@ -163,16 +169,18 @@ final class NoteAttachmentStore {
     func duplicate(ids: [UUID], to noteID: UUID) -> [UUID: UUID] {
         var mapping: [UUID: UUID] = [:]
         let all = records()
+        let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let companionsByParent = Dictionary(grouping: all.filter { $0.companionOfID != nil }, by: { $0.companionOfID! })
         for id in ids where mapping[id] == nil {
-            guard let source = all.first(where: { $0.id == id }), let data = data(for: id) else { continue }
+            guard let source = byID[id], let data = try? Data(contentsOf: fileURL(for: source)) else { continue }
             let copy = NoteAttachmentRecord(noteID: noteID, fileName: source.fileName, typeIdentifier: source.typeIdentifier,
                                             byteCount: data.count, createdAt: source.createdAt, roleRaw: source.roleRaw,
                                             recognizedText: source.recognizedText, pageCount: source.pageCount)
             guard (try? write(data, for: copy)) != nil else { continue }
             context.insert(copy)
             mapping[id] = copy.id
-            for companion in all where companion.companionOfID == id {
-                guard let companionData = self.data(for: companion.id) else { continue }
+            for companion in companionsByParent[id] ?? [] {
+                guard let companionData = try? Data(contentsOf: fileURL(for: companion)) else { continue }
                 let companionCopy = NoteAttachmentRecord(noteID: noteID, fileName: companion.fileName, typeIdentifier: companion.typeIdentifier,
                                                          byteCount: companionData.count, createdAt: companion.createdAt, roleRaw: companion.roleRaw,
                                                          companionOfID: copy.id, recognizedText: companion.recognizedText, pageCount: companion.pageCount)
@@ -191,7 +199,10 @@ final class NoteAttachmentStore {
     }
 
     func attachments(of noteID: UUID) -> [NoteAttachmentRecord] {
-        records().filter { $0.noteID == noteID }.sorted { $0.createdAt < $1.createdAt }
+        let descriptor = FetchDescriptor<NoteAttachmentRecord>(
+            predicate: #Predicate { $0.noteID == noteID },
+            sortBy: [SortDescriptor(\.createdAt)])
+        return (try? context.fetch(descriptor)) ?? []
     }
 
     /// Name, formatted size and kind of every attachment of a note, for the rendered page. Files that belong to another
@@ -242,7 +253,9 @@ final class NoteAttachmentStore {
     }
 
     func record(id: UUID) -> NoteAttachmentRecord? {
-        records().first { $0.id == id }
+        var descriptor = FetchDescriptor<NoteAttachmentRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
     }
 
     /// The file of an attachment, if the record and the file exist.
@@ -289,7 +302,7 @@ final class NoteAttachmentStore {
         if let cached = thumbnails.object(forKey: key) { return cached }
         if let record = record(id: id), UTType(record.typeIdentifier)?.conforms(to: .pdf) == true {
             guard let url = url(for: id), let page = Self.firstPage(ofPDFAt: url, edge: edge) else { return nil }
-            thumbnails.setObject(page, forKey: key)
+            thumbnails.setObject(page, forKey: key, cost: Self.imageByteCost(page))
             return page
         }
         guard let url = url(for: id), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
@@ -297,20 +310,40 @@ final class NoteAttachmentStore {
                                         kCGImageSourceThumbnailMaxPixelSize: edge]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         let result = UIImage(cgImage: image)
-        thumbnails.setObject(result, forKey: key)
+        thumbnails.setObject(result, forKey: key, cost: Self.imageByteCost(result))
         return result
+    }
+
+    private static func imageByteCost(_ image: UIImage) -> Int {
+        Int(image.size.width * image.scale * image.size.height * image.scale * 4)
     }
 
     /// A copy of the file under its own name in a temporary folder, for Quick Look and the share sheet (the stored file is
     /// named by its ID). The system cleans the folder up.
     func exportURL(for id: UUID) -> URL? {
         guard let source = url(for: id), let record = record(id: id) else { return nil }
-        let folder = fileManager.temporaryDirectory.appending(path: "NoteAttachmentExports/\(id.uuidString)", directoryHint: .isDirectory)
-        let target = folder.appending(path: record.fileName.isEmpty ? source.lastPathComponent : record.fileName)
+        let folder = exportsRootDirectory.appending(path: id.uuidString, directoryHint: .isDirectory)
+        let candidate = URL(fileURLWithPath: record.fileName).lastPathComponent
+        let safeName = (candidate.isEmpty || candidate == "." || candidate == "..") ? source.lastPathComponent : candidate
+        let target = folder.appending(path: safeName).standardizedFileURL
+        guard target.path.hasPrefix(folder.standardizedFileURL.path + "/") else { return nil }
         try? fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
         try? fileManager.removeItem(at: target)
         do { try fileManager.copyItem(at: source, to: target) } catch { return nil }
         return target
+    }
+
+    func hasShareableAttachments(of noteID: UUID, text: String) -> Bool {
+        let referenced = MarkdownText.attachmentIDs(in: text)
+        return attachments(of: noteID).contains { referenced.contains($0.id) && !$0.isCompanion }
+    }
+
+    func cleanupExports() {
+        try? fileManager.removeItem(at: exportsRootDirectory)
+    }
+
+    private var exportsRootDirectory: URL {
+        fileManager.temporaryDirectory.appending(path: "NoteAttachmentExports", directoryHint: .isDirectory)
     }
 
     func data(for id: UUID) -> Data? {
@@ -441,6 +474,7 @@ final class NoteAttachmentStore {
     private func save() {
         do {
             try context.save()
+            revision += 1
         } catch {
             logger.error("Saving the attachment records failed: \(error.localizedDescription, privacy: .public)")
         }

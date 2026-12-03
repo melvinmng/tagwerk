@@ -11,7 +11,7 @@ import TagwerkCore
 ///
 /// Keys: `<from key>|<to key>|<transport>` for a trip, `place|<place key>` for the coordinates of a place.
 struct TravelTimeCache: Equatable {
-    struct Entry: Codable, Equatable {
+    struct Entry: Codable, Equatable, Sendable {
         /// Rounded travel time; 0 for a trip under 3 minutes (not a block, but known).
         var minutes: Int?
         var latitude: Double?
@@ -111,6 +111,19 @@ struct TravelTimeCache: Equatable {
 
     /// Writes the file; a failure only means the next launch starts without these entries.
     func save() {
+        Self.write(entries: entries, to: fileURL)
+    }
+
+    /// Writes the snapshot off the main actor while awaiting completion before returning.
+    func saveAsync() async {
+        guard let fileURL else { return }
+        let snapshot = entries
+        await Task.detached(priority: .utility) {
+            Self.write(entries: snapshot, to: fileURL)
+        }.value
+    }
+
+    private nonisolated static func write(entries: [String: Entry], to fileURL: URL?) {
         guard let fileURL, let data = try? JSONEncoder.iso.encode(entries) else { return }
         try? data.write(to: fileURL, options: .atomic)
     }

@@ -335,12 +335,12 @@ final class BarcodeCameraController: UIViewController, DataScannerViewController
 
     /// The camera runs only while the view is on screen and the flow wants a code.
     private func applyScanState() {
-        guard isViewLoaded, view.window != nil else { return }
-        if wantsScanning, !scanner.isScanning {
-            try? scanner.startScanning()
-        } else if !wantsScanning, scanner.isScanning {
-            scanner.stopScanning()
+        if !wantsScanning {
+            if scanner.isScanning { scanner.stopScanning() }
+            return
         }
+        guard isViewLoaded, view.window != nil else { return }
+        if !scanner.isScanning { try? scanner.startScanning() }
     }
 
     func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {

@@ -614,10 +614,10 @@ struct RecipeResultView: View {
     @State private var cookingServings: Int?
     @State private var savesNote: Bool
     @State private var isAdding = false
-    /// Amounts the user typed instead of the scaled ones, by candidate id. They stay when the servings change afterwards.
-    @State private var quantityOverrides: [String: String] = [:]
-    /// The ingredient whose amount the small field changes, and the text in it.
-    @State private var quantityEditID: String?
+    /// Amounts the user typed instead of the scaled ones, by stable row id. They stay when the servings change afterwards.
+    @State private var quantityOverrides: [UUID: String] = [:]
+    /// The ingredient row whose amount the small field changes, and the text in it.
+    @State private var quantityEditID: UUID?
     @State private var quantityDraft = ""
 
     init(result: RecipeImporter.Result, reviser: RecipeReviser? = nil, fromNote: Bool, model: ShoppingModel,
@@ -685,14 +685,26 @@ struct RecipeResultView: View {
     static func effective(_ candidates: [RecipeImporter.Candidate], base: Int?, target: Int?, locale: Locale,
                           overrides: [String: String]) -> [RecipeImporter.Candidate] {
         scaled(candidates: candidates, base: base, target: target, locale: locale).map { candidate in
-            guard let typed = overrides[candidate.id] else { return candidate }
-            var changed = candidate
-            let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-            changed.quantity = text.isEmpty ? nil : text
-            changed.line = nil
-            changed.shoppingUnit = nil
-            return changed
+            applyOverride(overrides[candidate.id], to: candidate)
         }
+    }
+
+    static func effective(_ rows: [RecipeRow], base: Int?, target: Int?, locale: Locale,
+                          overrides: [UUID: String]) -> [(RecipeRow, RecipeImporter.Candidate)] {
+        let scaledCandidates = scaled(candidates: rows.map(\.candidate), base: base, target: target, locale: locale)
+        return zip(rows, scaledCandidates).map { row, candidate in
+            (row, applyOverride(overrides[row.id], to: candidate))
+        }
+    }
+
+    private static func applyOverride(_ typed: String?, to candidate: RecipeImporter.Candidate) -> RecipeImporter.Candidate {
+        guard let typed else { return candidate }
+        var changed = candidate
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        changed.quantity = text.isEmpty ? nil : text
+        changed.line = nil
+        changed.shoppingUnit = nil
+        return changed
     }
 
     // MARK: Items that are on the list
@@ -736,8 +748,8 @@ struct RecipeResultView: View {
     // MARK: Body
 
     var body: some View {
-        let shown = Array(zip(draft.rows, Self.effective(candidates, base: baseServings, target: target, locale: locale,
-                                                          overrides: quantityOverrides)))
+        let shown = Self.effective(draft.rows, base: baseServings, target: target, locale: locale,
+                                   overrides: quantityOverrides)
         let fresh = shown.filter { !$0.1.alreadyOnList }
         let listed = shown.filter(\.1.alreadyOnList)
         List {
@@ -784,8 +796,7 @@ struct RecipeResultView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: Binding(get: { editedRowID.flatMap { id in draft.rows.first { $0.id == id } } }, set: { editedRowID = $0?.id })) { row in
             RecipeRowEditor(row: row, categories: categoryChoices) { edited in
-                // The sheet changes name and category only; an amount typed into the small field stays with the ingredient.
-                quantityOverrides = Self.overrides(quantityOverrides, renamingFrom: row.candidate.id, to: edited.candidate.id)
+                // Row identity is stable across renames, so overrides follow automatically.
                 draft.edit(edited)
             }
         }
@@ -873,7 +884,7 @@ struct RecipeResultView: View {
                 .accessibilityHint("Öffnet die Werte der Zutat")
             Button {
                 quantityDraft = quantity ?? ""
-                quantityEditID = candidate.id
+                quantityEditID = row.id
             } label: {
                 Text(quantity ?? String(localized: "Menge"))
                     .foregroundStyle(quantity == nil ? AnyShapeStyle(Color.secondaryText) : AnyShapeStyle(.tint))
@@ -913,7 +924,7 @@ struct RecipeResultView: View {
     }
 
     private var quantityEditTitle: String {
-        let name = candidates.first { $0.id == quantityEditID }?.listName ?? ""
+        let name = draft.rows.first { $0.id == quantityEditID }?.candidate.listName ?? ""
         return String(localized: "Menge von \(name)")
     }
 
@@ -924,7 +935,8 @@ struct RecipeResultView: View {
     private func add() {
         guard Self.canAdd(base: baseServings, selectedCount: selected.count) else { return }
         isAdding = true
-        let chosen = Self.effective(selected, base: baseServings, target: target, locale: locale, overrides: quantityOverrides)
+        let selectedRows = draft.rows.filter { draft.isSelected($0.id) }
+        let chosen = Self.effective(selectedRows, base: baseServings, target: target, locale: locale, overrides: quantityOverrides).map(\.1)
         // The note keeps the title, the servings and the amounts of the recipe, not the scaled ones.
         let note = Self.noteToSave(draft.current, fromNote: fromNote, savesNote: savesNote, servings: baseServings)
         Task {

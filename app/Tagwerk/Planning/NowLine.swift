@@ -71,21 +71,25 @@ struct NowLine: View {
 
     var body: some View {
         Group {
-            if let minutes = NowMarker.minutes(now: model.now(), day: day, calendar: model.calendar),
-               let position = NowMarker.position(nowMinutes: minutes, shown: shown) {
-                let time = NowText.time(minutes: minutes, calendar: model.calendar)
-                HStack(spacing: NowTimeCapsule.lineSpacing) {
-                    NowTimeCapsule(time: time, width: labelWidth + NowTimeCapsule.columnOverhang)
-                        // Covers the hour label when the line passes it.
-                        .background(.background)
-                    Rectangle().fill(.nowMarkerFill).frame(height: 2)
+            let current = model.now()
+            let calendar = model.calendar
+            if PlanDay(date: current, calendar: calendar) == day {
+                let elapsed = max(0, Int(current.timeIntervalSince(day.startDate(in: calendar)) / 60))
+                if let position = NowMarker.position(nowMinutes: elapsed, shown: shown) {
+                    let time = DateText.time(current, calendar: calendar)
+                    HStack(spacing: NowTimeCapsule.lineSpacing) {
+                        NowTimeCapsule(time: time, width: labelWidth + NowTimeCapsule.columnOverhang)
+                            // Covers the hour label when the line passes it.
+                            .background(.background)
+                        Rectangle().fill(.nowMarkerFill).frame(height: 2)
+                    }
+                    .frame(width: width)
+                    .offset(y: TimelineCanvas.y(position, shown) - 7)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(NowText.accessibilityLabel(time: time))
+                    // A marker without an action: the audit must not measure it as a control.
+                    .accessibilityAddTraits(.isStaticText)
                 }
-                .frame(width: width)
-                .offset(y: TimelineCanvas.y(position, shown) - 7)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(NowText.accessibilityLabel(time: time))
-                // A marker without an action: the audit must not measure it as a control.
-                .accessibilityAddTraits(.isStaticText)
             }
         }
         .allowsHitTesting(false)

@@ -14,6 +14,8 @@ final class ShoppingCategoryStore {
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private var recordsCache: [ShoppingCategory]?
+    @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
     /// Bumped by every write, so views that read the categories follow.
     private(set) var revision = 0
 
@@ -21,6 +23,21 @@ final class ShoppingCategoryStore {
         self.context = context
         self.settings = settings
         self.now = now
+        self.didSaveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: nil) { [weak self] _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.invalidateCache() }
+            } else {
+                Task { @MainActor in self?.invalidateCache() }
+            }
+        }
+    }
+
+    deinit {
+        if let didSaveObserver { NotificationCenter.default.removeObserver(didSaveObserver) }
+    }
+
+    private func invalidateCache() {
+        recordsCache = nil
     }
 
     /// All categories by `sortIndex`, ties by creation date. Untouched built-in categories carry their name in the shopping
@@ -120,19 +137,35 @@ final class ShoppingCategoryStore {
 
     /// Remembers the category of an item name. A suggestion (`manual == false`) never replaces a choice of the user.
     func assign(nameKey: String, to categoryID: UUID?, manual: Bool) {
-        guard !nameKey.isEmpty else { return }
-        let matching = (try? context.fetch(FetchDescriptor<ShoppingAssignment>(predicate: #Predicate { $0.nameKey == nameKey }))) ?? []
-        if !manual, matching.contains(where: { $0.sourceRaw == Self.manualSource }) { return }
-        let source = manual ? Self.manualSource : Self.aiSource
-        if let existing = matching.first {
-            existing.categoryID = categoryID
-            existing.sourceRaw = source
-            existing.updatedAt = now()
-            for duplicate in matching.dropFirst() { context.delete(duplicate) }
-        } else {
-            context.insert(ShoppingAssignment(nameKey: nameKey, categoryID: categoryID, sourceRaw: source, updatedAt: now()))
+        assign([(nameKey: nameKey, categoryID: categoryID, manual: manual)])
+    }
+
+    /// Batch version of `assign`: loads existing assignments once and saves once at the end.
+    func assign(_ entries: [(nameKey: String, categoryID: UUID?, manual: Bool)]) {
+        let valid = entries.filter { !$0.nameKey.isEmpty }
+        guard !valid.isEmpty else { return }
+        let existingAll = (try? context.fetch(FetchDescriptor<ShoppingAssignment>())) ?? []
+        var byKey = Dictionary(grouping: existingAll, by: \.nameKey)
+        let currentDate = now()
+        var changed = false
+        for entry in valid {
+            let matching = byKey[entry.nameKey] ?? []
+            if !entry.manual, matching.contains(where: { $0.sourceRaw == Self.manualSource }) { continue }
+            let source = entry.manual ? Self.manualSource : Self.aiSource
+            if let existing = matching.first {
+                existing.categoryID = entry.categoryID
+                existing.sourceRaw = source
+                existing.updatedAt = currentDate
+                for duplicate in matching.dropFirst() { context.delete(duplicate) }
+                byKey[entry.nameKey] = [existing]
+            } else {
+                let inserted = ShoppingAssignment(nameKey: entry.nameKey, categoryID: entry.categoryID, sourceRaw: source, updatedAt: currentDate)
+                context.insert(inserted)
+                byKey[entry.nameKey] = [inserted]
+            }
+            changed = true
         }
-        save()
+        if changed { save() }
     }
 
     private var shoppingLanguage: VoiceLanguage { settings.contentLanguages.shoppingLanguage() }
@@ -149,12 +182,16 @@ final class ShoppingCategoryStore {
     }
 
     private func records() -> [ShoppingCategory] {
+        if let recordsCache { return recordsCache }
         let all = (try? context.fetch(FetchDescriptor<ShoppingCategory>())) ?? []
-        return all.sorted { $0.sortIndex != $1.sortIndex ? $0.sortIndex < $1.sortIndex : $0.createdAt < $1.createdAt }
+        let sorted = all.sorted { $0.sortIndex != $1.sortIndex ? $0.sortIndex < $1.sortIndex : $0.createdAt < $1.createdAt }
+        recordsCache = sorted
+        return sorted
     }
 
     private func save() {
         try? context.save()
+        recordsCache = nil
         revision += 1
     }
 }

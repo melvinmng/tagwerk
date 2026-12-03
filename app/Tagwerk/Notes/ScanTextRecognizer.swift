@@ -8,6 +8,13 @@ import Vision
 protocol ScanTextRecognizing: Sendable {
     /// Recognises the text of all pages on the device (German and English), page by page, joined by blank lines.
     func text(inPDF data: Data) async throws -> String
+    func text(inPDFAt url: URL) async throws -> String
+}
+
+extension ScanTextRecognizing {
+    func text(inPDFAt url: URL) async throws -> String {
+        try await text(inPDF: Data(contentsOf: url))
+    }
 }
 
 enum ScanTextRecognitionError: Error {
@@ -22,17 +29,37 @@ struct VisionScanTextRecognizer: ScanTextRecognizing {
 
     func text(inPDF data: Data) async throws -> String {
         guard let document = PDFDocument(data: data) else { throw ScanTextRecognitionError.unreadableDocument }
+        return try extractText(from: document)
+    }
+
+    func text(inPDFAt url: URL) async throws -> String {
+        guard let document = PDFDocument(url: url) else { throw ScanTextRecognitionError.unreadableDocument }
+        return try extractText(from: document)
+    }
+
+    private func extractText(from document: PDFDocument) throws -> String {
         var pages: [String] = []
         for index in 0..<document.pageCount {
             try Task.checkCancellation()
-            guard let page = document.page(at: index), let image = NoteAttachmentStore.render(page, edge: Self.pageEdge)?.cgImage else { continue }
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = Self.languages
-            request.usesLanguageCorrection = true
-            try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-            let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-            if !lines.isEmpty { pages.append(lines.joined(separator: "\n")) }
+            var pageError: (any Error)?
+            let pageText: String? = autoreleasepool {
+                guard let page = document.page(at: index),
+                      let image = NoteAttachmentStore.render(page, edge: Self.pageEdge)?.cgImage else { return nil }
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.recognitionLanguages = Self.languages
+                request.usesLanguageCorrection = true
+                do {
+                    try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+                } catch {
+                    pageError = error
+                    return nil
+                }
+                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                return lines.isEmpty ? nil : lines.joined(separator: "\n")
+            }
+            if let pageError { throw pageError }
+            if let pageText { pages.append(pageText) }
         }
         return pages.joined(separator: "\n\n")
     }
@@ -50,10 +77,10 @@ enum ScanTextRecognition {
     @discardableResult
     static func start(for id: UUID, store: NoteAttachmentStore, recognizer: any ScanTextRecognizing = VisionScanTextRecognizer(),
                       onFinished: @escaping @MainActor () -> Void = {}) -> Task<Void, Never> {
-        guard !running.contains(id), let data = store.data(for: id) else { return Task {} }
+        guard !running.contains(id), let url = store.url(for: id) else { return Task {} }
         running.insert(id)
         return Task {
-            let recognized = try? await Task.detached(priority: .utility) { try await recognizer.text(inPDF: data) }.value
+            let recognized = try? await Task.detached(priority: .utility) { try await recognizer.text(inPDFAt: url) }.value
             running.remove(id)
             // The scan may be gone by now (its reference was removed and the note closed).
             store.setRecognizedText(recognized ?? "", for: id)

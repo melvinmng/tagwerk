@@ -1,6 +1,7 @@
 import PencilKit
 import PhotosUI
 import SwiftUI
+import Synchronization
 import TagwerkCore
 import UniformTypeIdentifiers
 
@@ -29,16 +30,22 @@ extension NoteEditorView {
         guard !pages.isEmpty, let attachments = store.attachments else { return }
         let day = PlanDay(date: UITestMode.now(), calendar: environment.planning.calendar)
         let name = ScanPDFBuilder.fileName(for: day, existing: attachments.attachments(of: noteID).map(\.fileName))
-        let pdf = ScanPDFBuilder.pdf(pages: pages)
-        var scanID: UUID?
-        run { () throws -> NoteAttachmentRecord in
-            let record = try attachments.addData(pdf, fileName: name, type: .pdf, role: .scan, to: noteID, pageCount: pages.count)
-            scanID = record.id
-            return record
-        } insert: { record in
-            MarkdownText.reference(for: record.id, name: (name as NSString).deletingPathExtension, isImage: false)
+        let pageCount = pages.count
+        Task { @MainActor in
+            let pdf = await Task.detached(priority: .userInitiated) {
+                ScanPDFBuilder.pdf(pages: pages)
+            }.value
+            guard !Task.isCancelled, !wasDeleted else { return }
+            var scanID: UUID?
+            run { () throws -> NoteAttachmentRecord in
+                let record = try attachments.addData(pdf, fileName: name, type: .pdf, role: .scan, to: noteID, pageCount: pageCount)
+                scanID = record.id
+                return record
+            } insert: { record in
+                MarkdownText.reference(for: record.id, name: (name as NSString).deletingPathExtension, isImage: false)
+            }
+            if let scanID { recognizeText(ofScan: scanID) }
         }
-        if let scanID { recognizeText(ofScan: scanID) }
     }
 
     /// Recognises the text of a scan in the background; the page shows "Text erkannt" when it is done.
@@ -92,7 +99,6 @@ extension NoteEditorView {
         guard updated != text else { return }
         text = updated
         saveText()
-        refreshShareURLs()
     }
 
     /// The menu of a long press on a scan card or a drawing in the page.
@@ -155,7 +161,6 @@ extension NoteEditorView {
         guard let renamed = attachments.record(id: id) else { return }
         text = MarkdownText.renamingReference(of: id, to: (renamed.fileName as NSString).deletingPathExtension, in: text)
         saveText()
-        refreshShareURLs()
     }
 
     // MARK: Actions
@@ -183,8 +188,64 @@ extension NoteEditorView {
     /// The bytes of the picture on the clipboard, in the best image type the provider has.
     static func imageData(from provider: NSItemProvider) async -> Data? {
         guard let type = provider.registeredTypeIdentifiers.compactMap(UTType.init).first(where: { $0.conforms(to: .image) }) else { return nil }
-        return await withCheckedContinuation { continuation in
-            provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in continuation.resume(returning: data) }
+        struct WaitState {
+            var cancelled = false
+            var progress: Progress?
+            var continuation: CheckedContinuation<Data?, Never>?
+        }
+        let state = Mutex(WaitState())
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                var immediateCancellation = false
+                state.withLock { current in
+                    if current.cancelled || Task.isCancelled {
+                        current.cancelled = true
+                        immediateCancellation = true
+                    } else {
+                        current.continuation = continuation
+                    }
+                }
+                if immediateCancellation {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                let progress = provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, _ in
+                    let pending = state.withLock { current -> CheckedContinuation<Data?, Never>? in
+                        let resolved = current.continuation
+                        current.continuation = nil
+                        return resolved
+                    }
+                    pending?.resume(returning: data)
+                }
+                let cancelledDuringStart = state.withLock { current -> Bool in
+                    if current.cancelled || Task.isCancelled {
+                        current.cancelled = true
+                        return true
+                    }
+                    current.progress = progress
+                    return false
+                }
+                if cancelledDuringStart {
+                    progress.cancel()
+                    let pending = state.withLock { current -> CheckedContinuation<Data?, Never>? in
+                        let resolved = current.continuation
+                        current.continuation = nil
+                        return resolved
+                    }
+                    pending?.resume(returning: nil)
+                }
+            }
+        } onCancel: {
+            let (progress, pending) = state.withLock { current -> (Progress?, CheckedContinuation<Data?, Never>?) in
+                current.cancelled = true
+                let p = current.progress
+                let c = current.continuation
+                current.progress = nil
+                current.continuation = nil
+                return (p, c)
+            }
+            progress?.cancel()
+            pending?.resume(returning: nil)
         }
     }
 
@@ -230,11 +291,6 @@ extension NoteEditorView {
         selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: result.cursorOffset))
         mode = .edit
         saveText()
-        refreshShareURLs()
-    }
-
-    func refreshShareURLs() {
-        shareURLs = store.attachments?.shareableURLs(of: noteID, text: text) ?? []
     }
 
     // MARK: Texts

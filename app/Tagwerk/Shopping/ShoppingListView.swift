@@ -43,7 +43,9 @@ struct ShoppingListView: View {
         self.model = model
     }
 
-    private var categories: [ShoppingCategoryInfo] { environment.shoppingCategories.categories() }
+    private var categories: [ShoppingCategoryInfo] {
+        model.cachedCategories.isEmpty ? environment.shoppingCategories.categories() : model.cachedCategories
+    }
 
     private var siriTipDone: Binding<Bool> {
         let settings = environment.settings
@@ -275,7 +277,7 @@ struct ShoppingListView: View {
 
     private func sectionHeader(_ section: ShoppingSection) -> some View {
         HStack {
-            Text(title(of: section.categoryID))
+            Text(model.sectionTitle(for: section.categoryID))
                 .foregroundStyle(.secondaryText)
             Spacer()
             if section.categoryID == nil, environment.ai.isSignedIn {

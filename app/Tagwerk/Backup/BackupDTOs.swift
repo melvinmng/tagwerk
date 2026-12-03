@@ -744,6 +744,11 @@ struct NoteFolderBackup: BackupEntity {
     var createdAt: Date
     var roleRaw: String?
 
+    var info: NoteFolderInfo {
+        NoteFolderInfo(id: id, name: name, parentID: parentID, order: order,
+                       role: roleRaw.flatMap(NoteFolderRole.init(rawValue:)))
+    }
+
     init(_ record: NoteFolderRecord) {
         id = record.id
         name = record.name
@@ -1538,6 +1543,16 @@ struct AppSettingsBackup: Codable, Equatable {
     var voiceModeExplained: Bool
     /// Optional, so a file from before flexible reminders still opens (it restores the defaults derived from the lead time).
     var reminderDefaultsData: Data?
+    var quietHoursEnabled: Bool?
+    var quietHoursStartsAtBedtime: Bool?
+    var quietStartMinutes: Int?
+    var quietEndMinutes: Int?
+    var travelTimeEnabled: Bool?
+    var homeAddress: String?
+    var homeLatitude: Double?
+    var homeLongitude: Double?
+    var travelTransportRaw: String?
+    var travelShowsReturn: Bool?
 
     init(_ record: AppSettings) {
         reminderDefaultsData = record.reminderDefaultsData
@@ -1642,6 +1657,16 @@ struct AppSettingsBackup: Codable, Equatable {
         voiceModeSendDelay = record.voiceModeSendDelay
         voiceModeSilenceLimit = record.voiceModeSilenceLimit
         voiceModeExplained = record.voiceModeExplained
+        quietHoursEnabled = record.quietHoursEnabled
+        quietHoursStartsAtBedtime = record.quietHoursStartsAtBedtime
+        quietStartMinutes = record.quietStartMinutes
+        quietEndMinutes = record.quietEndMinutes
+        travelTimeEnabled = record.travelTimeEnabled
+        homeAddress = record.homeAddress
+        homeLatitude = record.homeLatitude
+        homeLongitude = record.homeLongitude
+        travelTransportRaw = record.travelTransportRaw
+        travelShowsReturn = record.travelShowsReturn
     }
 
     /// Writes the values into the one settings record the app already holds; it is never replaced.
@@ -1754,6 +1779,18 @@ struct AppSettingsBackup: Codable, Equatable {
         record.voiceModeSendDelay = voiceModeSendDelay
         record.voiceModeSilenceLimit = voiceModeSilenceLimit
         record.voiceModeExplained = voiceModeExplained
+        if let quietHoursEnabled { record.quietHoursEnabled = quietHoursEnabled }
+        if let quietHoursStartsAtBedtime { record.quietHoursStartsAtBedtime = quietHoursStartsAtBedtime }
+        if let quietStartMinutes { record.quietStartMinutes = quietStartMinutes }
+        if let quietEndMinutes { record.quietEndMinutes = quietEndMinutes }
+        if let travelTimeEnabled { record.travelTimeEnabled = travelTimeEnabled }
+        if travelTimeEnabled != nil || homeAddress != nil || homeLatitude != nil || homeLongitude != nil {
+            record.homeAddress = homeAddress
+            record.homeLatitude = homeLatitude
+            record.homeLongitude = homeLongitude
+        }
+        if let travelTransportRaw { record.travelTransportRaw = travelTransportRaw }
+        if let travelShowsReturn { record.travelShowsReturn = travelShowsReturn }
     }
 }
 
@@ -1894,8 +1931,14 @@ extension BackupEntities {
         weights = Self.fetch(WeightRecord.self, in: context).map(WeightBackup.init)
         shoppingCategories = Self.fetch(ShoppingCategory.self, in: context).map(ShoppingCategoryBackup.init)
         shoppingAssignments = Self.fetch(ShoppingAssignment.self, in: context).map(ShoppingAssignmentBackup.init)
-        notes = Self.fetch(NoteRecord.self, in: context).filter { includePrivate || $0.kind.isInDefaultBackup }.map(NoteBackup.init)
-        noteFolders = Self.fetch(NoteFolderRecord.self, in: context).filter { includePrivate || Self.isInDefaultBackup(folderRole: $0.role) }.map(NoteFolderBackup.init)
+        let allFolders = Self.fetch(NoteFolderRecord.self, in: context)
+        let privateFolderIDs = Self.privateBackupFolderIDs(in: allFolders.map(\.info))
+        notes = Self.fetch(NoteRecord.self, in: context)
+            .filter { includePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: privateFolderIDs) }
+            .map(NoteBackup.init)
+        noteFolders = allFolders
+            .filter { includePrivate || !privateFolderIDs.contains($0.id) }
+            .map(NoteFolderBackup.init)
         let keptNoteIDs = Set(notes.map(\.id))
         noteAttachments = attachments.map { store in
             store.records().filter { $0.noteID.map(keptNoteIDs.contains) ?? false }
@@ -1961,10 +2004,13 @@ extension BackupEntities {
     @MainActor
     private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, attachments: NoteAttachmentStore?,
                                  obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
+        let existingFolders = Self.fetch(NoteFolderRecord.self, in: context)
+        let existingPrivateFolders = Self.privateBackupFolderIDs(in: existingFolders.map(\.info))
         if let attachments {
             // The attachments of notes that stay on this device (private notes not in the file) stay too.
             let protectedNoteIDs = Set(Self.fetch(NoteRecord.self, in: context)
-                .filter { !replacePrivate && !$0.kind.isInDefaultBackup }.map(\.id))
+                .filter { !replacePrivate && !Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
+                .map(\.id))
             // Only the records go now; their files are removed once the replacement is saved.
             obsoleteAttachmentFiles = attachments.stageDelete(
                 ids: attachments.records().filter { $0.noteID.map { !protectedNoteIDs.contains($0) } ?? true }.map(\.id))
@@ -1993,8 +2039,8 @@ extension BackupEntities {
         if weights != nil { Self.delete(WeightRecord.self, in: context) { _ in true } }
         Self.delete(ShoppingCategory.self, in: context) { _ in true }
         Self.delete(ShoppingAssignment.self, in: context) { _ in true }
-        Self.delete(NoteRecord.self, in: context) { replacePrivate || $0.kind.isInDefaultBackup }
-        Self.delete(NoteFolderRecord.self, in: context) { replacePrivate || Self.isInDefaultBackup(folderRole: $0.role) }
+        Self.delete(NoteRecord.self, in: context) { replacePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
+        Self.delete(NoteFolderRecord.self, in: context) { replacePrivate || !existingPrivateFolders.contains($0.id) }
         if replacePrivate { Self.delete(BibleStudySessionRecord.self, in: context) { _ in true } }
         Self.delete(HabitRecord.self, in: context) { _ in true }
         Self.delete(HabitCheckRecord.self, in: context) { _ in true }
@@ -2038,10 +2084,17 @@ extension BackupEntities {
         for item in weights ?? [] { context.insert(item.makeRecord()) }
         for item in shoppingCategories { context.insert(item.makeRecord()) }
         for item in shoppingAssignments { context.insert(item.makeRecord()) }
-        for item in notes where replacePrivate || (NoteKind(rawValue: item.kindRaw) ?? .free).isInDefaultBackup { context.insert(item.makeRecord()) }
-        for item in noteFolders where replacePrivate || Self.isInDefaultBackup(folderRole: item.roleRaw.flatMap(NoteFolderRole.init(rawValue:))) { context.insert(item.makeRecord()) }
+        let incomingPrivateFolders = Self.privateBackupFolderIDs(in: noteFolders.map(\.info))
+        var restoredNoteIDs = Set<UUID>()
+        for item in notes where replacePrivate || Self.isInDefaultBackup(noteKind: NoteKind(rawValue: item.kindRaw) ?? .free, folderID: item.folderID, privateFolderIDs: incomingPrivateFolders) {
+            context.insert(item.makeRecord())
+            restoredNoteIDs.insert(item.id)
+        }
+        for item in noteFolders where replacePrivate || !incomingPrivateFolders.contains(item.id) {
+            context.insert(item.makeRecord())
+        }
         if let attachments {
-            for item in noteAttachments {
+            for item in noteAttachments where item.noteID.map(restoredNoteIDs.contains) ?? true {
                 writtenAttachmentFiles.append(
                     try attachments.restore(id: item.id, noteID: item.noteID, fileName: item.fileName, typeIdentifier: item.typeIdentifier,
                                             createdAt: item.createdAt, data: item.data, roleRaw: item.roleRaw ?? "",
@@ -2063,6 +2116,18 @@ extension BackupEntities {
         for item in foods ?? [] { context.insert(item.makeRecord()) }
         for item in taskActivities ?? [] { context.insert(item.makeRecord()) }
         try context.save()
+    }
+
+    static func privateBackupFolderIDs(in folders: [NoteFolderInfo]) -> Set<UUID> {
+        var result = Set<UUID>()
+        for folder in folders where !isInDefaultBackup(folderRole: folder.role) {
+            result.formUnion(NoteFolderRules.subtreeIDs(of: folder.id, in: folders))
+        }
+        return result
+    }
+
+    static func isInDefaultBackup(noteKind: NoteKind, folderID: UUID?, privateFolderIDs: Set<UUID>) -> Bool {
+        noteKind.isInDefaultBackup && !(folderID.map(privateFolderIDs.contains) ?? false)
     }
 
     /// Whether a note folder is part of a backup written without the switch "Tagebuch und Bible Study einschließen": the

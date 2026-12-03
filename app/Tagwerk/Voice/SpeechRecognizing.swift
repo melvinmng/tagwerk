@@ -89,8 +89,12 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
     private enum Phase {
         case idle
         /// Preparing; `abort` is set by a `stop()` (`.finished`) or `cancel()` (nil) that arrived meanwhile.
-        case starting(continuation: AsyncStream<RecognitionEvent>.Continuation, abort: RecognitionEvent??)
+        case starting(id: UUID, continuation: AsyncStream<RecognitionEvent>.Continuation, abort: RecognitionEvent??)
         case running(Session)
+    }
+
+    private enum TapError: Error {
+        case invalidAudioFormat
     }
 
     private let phase = Mutex(Phase.idle)
@@ -104,6 +108,7 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         var resultsTask: Task<Void, Never>?
         var observers: [NSObjectProtocol] = []
         var tapInstalled = false
+        var isClosed = false
         let lock = NSLock()
         var lastLevel = Date.distantPast
 
@@ -119,6 +124,25 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
     init(kind: TranscriberKind = .dictation, audio: VoiceAudioSession = SystemVoiceAudioSession.shared) {
         self.kind = kind
         self.audio = audio
+    }
+
+    deinit {
+        let current = phase.withLock { phase -> Phase in
+            defer { phase = .idle }
+            return phase
+        }
+        switch current {
+        case .idle:
+            break
+        case .starting(_, let continuation, _):
+            continuation.finish()
+        case .running(let session):
+            stopAudio(session)
+            session.input.finish()
+            session.resultsTask?.cancel()
+            audio.deactivate(.recording)
+            session.events.finish()
+        }
     }
 
     /// The module for `language`, or nil when the device does not support it.
@@ -138,13 +162,14 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
     func start(language: VoiceLanguage) async -> AsyncStream<RecognitionEvent> {
         await cancel()
         let (events, continuation) = AsyncStream<RecognitionEvent>.makeStream()
-        phase.withLock { $0 = .starting(continuation: continuation, abort: nil) }
+        let startID = UUID()
+        phase.withLock { $0 = .starting(id: startID, continuation: continuation, abort: nil) }
         /// Ends the start with `event` (a failure) unless a stop or cancel arrived; those decide the last event.
         func give(up event: RecognitionEvent) -> AsyncStream<RecognitionEvent> {
             let abort = phase.withLock { phase -> RecognitionEvent?? in
-                defer { phase = .idle }
-                if case .starting(_, let abort) = phase { return abort }
-                return nil
+                guard case .starting(let id, _, let abort) = phase, id == startID else { return nil }
+                phase = .idle
+                return abort
             }
             switch abort {
             case .some(.some(let final)): continuation.yield(final)
@@ -156,7 +181,7 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         }
         var aborted: Bool {
             phase.withLock { phase in
-                if case .starting(_, let abort) = phase { return abort != nil }
+                if case .starting(let id, _, let abort) = phase, id == startID { return abort != nil }
                 return true
             }
         }
@@ -193,27 +218,48 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         }
         do {
             try audio.activate(.recording)
-            Self.installTap(on: session)
+            try Self.installTap(on: session)
             session.tapInstalled = true
             try session.engine.start()
         } catch {
             await teardown(session, cancelAnalysis: true)
             return give(up: .failed(.engine(String(describing: error).prefix(160).description)))
         }
-        observeInterruptions(of: session)
-        session.resultsTask = Task { [weak self] in
-            if let failure = await Self.readResults(of: module, into: continuation) {
-                await self?.end(reporting: failure)
+        enum PublishState {
+            case running
+            case aborted(RecognitionEvent?)
+            case superseded
+        }
+        let publish: PublishState = phase.withLock { phase in
+            guard case .starting(let id, _, let abort) = phase, id == startID else { return .superseded }
+            if let abort {
+                phase = .idle
+                return .aborted(abort)
             }
+            phase = .running(session)
+            return .running
         }
-        // Publish the session; a stop or cancel that arrived during the last steps is carried out now.
-        let abort = phase.withLock { phase -> RecognitionEvent?? in
-            defer { phase = .running(session) }
-            if case .starting(_, let abort) = phase { return abort }
-            return nil
-        }
-        if let abort {
-            if let final = abort { await end(reporting: final) } else { await cancel() }
+        switch publish {
+        case .superseded:
+            await teardown(session, cancelAnalysis: true)
+            continuation.finish()
+        case .aborted(let final):
+            await teardown(session, cancelAnalysis: true)
+            if let final { continuation.yield(final) }
+            continuation.finish()
+        case .running:
+            observeInterruptions(of: session)
+            let task = Task { [weak self] in
+                if let failure = await Self.readResults(of: module, into: continuation) {
+                    await self?.end(reporting: failure)
+                }
+            }
+            let closed = session.lock.withLock {
+                if session.isClosed { return true }
+                session.resultsTask = task
+                return false
+            }
+            if closed { task.cancel() }
         }
         return events
     }
@@ -233,8 +279,8 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
     /// While starting, records the stop or cancel for `start()` to carry out. Returns true when it did.
     private func markAbort(_ abort: RecognitionEvent??) -> Bool {
         phase.withLock { phase in
-            guard case .starting(let continuation, let existing) = phase else { return false }
-            if existing == nil { phase = .starting(continuation: continuation, abort: abort) }
+            guard case .starting(let id, let continuation, let existing) = phase else { return false }
+            if existing == nil { phase = .starting(id: id, continuation: continuation, abort: abort) }
             return true
         }
     }
@@ -255,7 +301,8 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         for input in rest { session.input.yield(input) }
         session.input.finish()
         try? await session.analyzer.finalizeAndFinishThroughEndOfInput()
-        if final == .finished { await session.resultsTask?.value } else { session.resultsTask?.cancel() }
+        let resultsTask = session.lock.withLock { session.resultsTask }
+        if final == .finished { await resultsTask?.value } else { resultsTask?.cancel() }
         audio.deactivate(.recording)
         session.events.yield(final)
         session.events.finish()
@@ -265,16 +312,24 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         stopAudio(session)
         session.input.finish()
         if cancelAnalysis { await session.analyzer.cancelAndFinishNow() }
-        session.resultsTask?.cancel()
+        session.lock.withLock { session.resultsTask }?.cancel()
         audio.deactivate(.recording)
     }
 
     private func stopAudio(_ session: Session) {
-        session.observers.forEach(NotificationCenter.default.removeObserver)
-        session.observers = []
-        if session.tapInstalled {
-            session.engine.inputNode.removeTap(onBus: 0)
+        let (observers, resultsTask, shouldRemoveTap) = session.lock.withLock {
+            session.isClosed = true
+            let obs = session.observers
+            session.observers = []
+            let task = session.resultsTask
+            let tap = session.tapInstalled
             session.tapInstalled = false
+            return (obs, task, tap)
+        }
+        observers.forEach(NotificationCenter.default.removeObserver)
+        _ = resultsTask
+        if shouldRemoveTap {
+            session.engine.inputNode.removeTap(onBus: 0)
         }
         session.engine.stop()
     }
@@ -284,7 +339,7 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         let center = NotificationCenter.default
         let names: [Notification.Name] = [AVAudioSession.interruptionNotification, AVAudioSession.routeChangeNotification,
                                           .AVAudioEngineConfigurationChange, UIApplication.didEnterBackgroundNotification]
-        session.observers = names.map { name in
+        let observers = names.map { name in
             center.addObserver(forName: name, object: name == .AVAudioEngineConfigurationChange ? session.engine : nil,
                                queue: nil) { [weak self] notification in
                 if name == AVAudioSession.interruptionNotification,
@@ -299,13 +354,25 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
                 Task { await self?.end(reporting: .failed(.interrupted)) }
             }
         }
+        let closed = session.lock.withLock {
+            if session.isClosed { return true }
+            session.observers = observers
+            return false
+        }
+        if closed {
+            observers.forEach(center.removeObserver)
+        }
     }
 
     /// The tap runs on the audio thread; it must not touch the main actor.
-    private nonisolated static func installTap(on session: Session) {
+    private nonisolated static func installTap(on session: Session) throws {
         let node = session.engine.inputNode
         let format = node.outputFormat(forBus: 0)
-        node.installTap(onBus: 0, bufferSize: 4096, format: format) { @Sendable buffer, time in
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw TapError.invalidAudioFormat
+        }
+        node.installTap(onBus: 0, bufferSize: 4096, format: format) { @Sendable [weak session] buffer, time in
+            guard let session else { return }
             session.lock.lock()
             let inputs = (try? session.converter.convert(buffer, at: time)) ?? []
             let now = Date()

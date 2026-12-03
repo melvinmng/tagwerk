@@ -19,6 +19,9 @@ struct TaskEditorView: View {
     let planning: PlanningModel?
     let onShowDay: ((PlanDay) -> Void)?
     @State private var plannedEdit: PlannedEdit?
+    @State private var planningApplied = false
+    @State private var cachedSuggestedMinutes: Int
+    @State private var isRecurringItem: Bool
     @State private var saveQuestion: TaskEditorModel.SaveQuestion?
     @State private var labelText = ""
     @State private var confirmsDelete = false
@@ -36,6 +39,8 @@ struct TaskEditorView: View {
         self.onDelete = onDelete
         self.planning = planning
         _plannedEdit = State(initialValue: planning?.plannedEdit(for: item))
+        _cachedSuggestedMinutes = State(initialValue: planning?.suggestedBlockMinutes(for: item) ?? 30)
+        _isRecurringItem = State(initialValue: planning.map { $0.recurringItem(for: item, on: $0.today) != nil } ?? false)
         self.onShowDay = onShowDay
         _model = State(initialValue: TaskEditorModel(item: item, provider: provider, addComment: addComment,
                                                          viewerLogin: gitHub?.login))
@@ -135,15 +140,15 @@ struct TaskEditorView: View {
 
                 if let planning, plannedEdit != nil {
                     PlannedSection(edit: plannedBinding, calendar: calendar,
-                                   isRecurring: planning.recurringItem(for: model.original, on: planning.today) != nil,
+                                   isRecurring: isRecurringItem,
                                    onShowDay: onShowDay.map { show in { day in
                                        dismiss()
                                        show(day)
                                    } },
-                                   suggestedMinutes: planning.suggestedBlockMinutes(for: model.original),
+                                   suggestedMinutes: cachedSuggestedMinutes,
                                    suggestedStart: { day in
                                        suggestedBlockStart(on: day, hours: planning.workHours(on: day),
-                                                           minutes: planning.suggestedBlockMinutes(for: model.original),
+                                                           minutes: cachedSuggestedMinutes,
                                                            now: planning.now(), calendar: calendar)
                                    })
                 }
@@ -174,8 +179,12 @@ struct TaskEditorView: View {
                 // After the user's own comment, the list needs the new version however the sheet closes.
                 if let refreshed = model.refreshed { onSaved(refreshed, []) }
                 // The task was written although its reminders were not: the list must know the new version.
-                if model.reminderFailureAfterSave, let saved = model.saved { onSaved(saved, model.requestedAssignees) }
+                if model.reminderFailureAfterSave, let saved = model.saved {
+                    onSaved(saved, model.requestedAssignees)
+                    applyPendingPlanning()
+                }
             }
+            .onChange(of: planning?.days) { _, _ in refreshPlanningState() }
             .task { await loadAssignable() }
             .task { prepareReminders() }
             .onChange(of: model.draft.due) { _, due in reminders?.dueChanged(to: due) }
@@ -190,6 +199,7 @@ struct TaskEditorView: View {
             .onAppear { labelText = (model.draft.labels ?? []).joined(separator: ", ") }
             .onChange(of: model.original.version) { _, _ in
                 labelText = (model.draft.labels ?? []).joined(separator: ", ")
+                refreshPlanningState()
             }
             .navigationBarTitleDisplayMode(.inline)
             // One dialog for everything asked before saving (effort reach and blocks off the series).
@@ -350,17 +360,26 @@ struct TaskEditorView: View {
             environment.taskList.refreshReminderMarks()
         }
         if let saved = model.saved { onSaved(saved, model.requestedAssignees) }
-        // A handed-over issue leaves the plan; its planning edits must not create a day or block again.
-        if model.savedIsListed, let planning, let plannedEdit, plannedEdit != planning.plannedEdit(for: model.original) {
-            let task = model.saved ?? model.original
-            Task { await planning.applyPlanning(plannedEdit, for: task) }
-        }
+        applyPendingPlanning()
         dismiss()
     }
 
-    private var isRecurring: Bool {
-        planning.map { $0.recurringItem(for: model.original, on: $0.today) != nil } ?? false
+    private func applyPendingPlanning() {
+        // A handed-over issue leaves the plan; its planning edits must not create a day or block again.
+        guard !planningApplied, model.savedIsListed, let planning, let plannedEdit,
+              plannedEdit != planning.plannedEdit(for: model.original) else { return }
+        planningApplied = true
+        let task = model.saved ?? model.original
+        Task { await planning.applyPlanning(plannedEdit, for: task) }
     }
+
+    private func refreshPlanningState() {
+        guard let planning else { return }
+        cachedSuggestedMinutes = planning.suggestedBlockMinutes(for: model.original)
+        isRecurringItem = planning.recurringItem(for: model.original, on: planning.today) != nil
+    }
+
+    private var isRecurring: Bool { isRecurringItem }
 
     private var recurringMinutes: Binding<Int?> {
         Binding(get: { plannedEdit?.recurringMinutes }, set: { plannedEdit?.recurringMinutes = $0 })

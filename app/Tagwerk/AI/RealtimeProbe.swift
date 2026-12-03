@@ -120,7 +120,13 @@ enum RealtimeProbe {
             let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
                 let message = try await withThrowingTaskGroup(of: URLSessionWebSocketTask.Message?.self) { group in
-                    group.addTask { try await socket.receive() }
+                    group.addTask {
+                        try await withTaskCancellationHandler {
+                            try await socket.receive()
+                        } onCancel: {
+                            socket.cancel(with: .goingAway, reason: nil)
+                        }
+                    }
                     group.addTask { try await Task.sleep(for: .seconds(max(0.1, deadline.timeIntervalSinceNow))); return nil }
                     let first = try await group.next() ?? nil
                     group.cancelAll()

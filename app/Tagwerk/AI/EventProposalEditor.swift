@@ -79,12 +79,17 @@ final class EventProposalEditor: ProposalEditor {
             draft.start = moment("start", fallbackMinutes: 9 * 60)
             draft.end = moment("end", fallbackMinutes: 10 * 60)
         case .updateEvent:
-            draft.allDay = base["all_day"] as? Bool ?? false
+            let explicitAllDay = base["all_day"] as? Bool
+            draft.allDay = explicitAllDay ?? false
             func moment(_ key: String) -> ProposalDue? {
                 ProposalArguments.dayAndTime(text(key)).map { ProposalDue(day: $0.day, minutes: draft.allDay ? nil : $0.minutes) }
             }
             draft.start = moment("start")
             draft.end = moment("end")
+            if explicitAllDay == nil, draft.start?.minutes == nil, draft.end?.minutes == nil,
+               draft.start != nil || draft.end != nil {
+                draft.allDay = true
+            }
         case .timeBlock:
             draft.blockDay = ProposalArguments.dayAndTime(text("day"))?.day ?? today
             draft.blockStart = text("start").flatMap(AIPlanner.minutes) ?? 9 * 60

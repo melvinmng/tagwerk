@@ -44,7 +44,8 @@ struct RootView: View {
     private var hasOpenSheet: Bool {
         editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
-            || environment.focus.pendingStart != nil
+            || environment.focus.pendingStart != nil || endingBibleSession != nil
+            || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
     }
 
     struct RecurringEdit: Identifiable {
@@ -245,6 +246,7 @@ struct RootView: View {
 
     /// "Aufgabe zeigen": the task list with the task scrolled into view and marked (design §13.8 G3).
     private func showTask(_ id: TaskID) {
+        environment.tasksPath = []
         selectedTab = 1
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))  // let a sheet close and the tab appear first
@@ -262,10 +264,16 @@ struct RootView: View {
         environment.routines.sheet = nil
         environment.closeSearch()
         environment.assistant.isPresented = false
+        environment.focus.isPresented = false
+        environment.focus.pendingStart = nil
+        endingBibleSession = nil
+        environment.goalPlanning.dismissed()
         environment.shareInbox.dismissCurrent()
         switch route {
         case .task(let id): showTask(id)
-        case .tasksTab: selectedTab = 1
+        case .tasksTab:
+            environment.tasksPath = []
+            selectedTab = 1
         case .day(let day): showDay(day)
         }
     }
@@ -274,7 +282,9 @@ struct RootView: View {
     private func openRouterTarget() {
         guard let request = environment.router.takeRequest(setupCompleted: environment.settings.setupCompleted) else { return }
         let hadOpenSheet = editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
-            || environment.isSearchPresented || environment.assistant.isPresented || environment.shareInbox.current != nil
+            || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
+            || environment.focus.pendingStart != nil || endingBibleSession != nil
+            || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
         environment.shareInbox.dismissCurrent()
         editingTask = nil
         openEvent = nil
@@ -282,6 +292,10 @@ struct RootView: View {
         environment.routines.sheet = nil
         environment.closeSearch()
         environment.assistant.isPresented = false
+        environment.focus.isPresented = false
+        environment.focus.pendingStart = nil
+        endingBibleSession = nil
+        environment.goalPlanning.dismissed()
         switch request.route {
         case .planToday: showDay(environment.planning.today)
         case .capture, .captureMeal, .captureWorkout, .review: selectedTab = 3

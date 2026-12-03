@@ -17,6 +17,7 @@ struct TaskListView: View {
     @State private var pickingDateFor: TaskItem?
     @State private var editing: TaskItem?
     @State private var editingContainers: [TaskContainer] = []
+    @State private var openingTaskID: TaskID?
     @State private var gitHubLogin: GitHubLoginModel?
     @State private var deleting: TaskItem?
     @State private var showsOfflineInfo = false
@@ -29,6 +30,7 @@ struct TaskListView: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
+        let sections = model.sections
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
@@ -71,7 +73,7 @@ struct TaskListView: View {
                 if !isSelecting { TasksEntrySection() }
 
                 // A row instead of an overlay: the entry section above always has rows the overlay would cover.
-                if model.sections.isEmpty && problemSources.isEmpty {
+                if sections.isEmpty && problemSources.isEmpty {
                     Group {
                         if !model.loadingSources.isDisjoint(with: model.filter.sources) {
                             ProgressView("Aufgaben werden geladen …")
@@ -86,7 +88,7 @@ struct TaskListView: View {
                     .listRowSeparator(.hidden)
                 }
 
-                ForEach(model.sections, id: \.0) { section, items in
+                ForEach(sections, id: \.0) { section, items in
                     Section(section.title) {
                         ForEach(items) { item in
                             row(item, section: section)
@@ -140,7 +142,7 @@ struct TaskListView: View {
                 }
                 if isSelecting {
                     ToolbarItem(placement: .topBarLeading) {
-                        let all = Set(model.sections.flatMap { $0.1 }.map(\.id))
+                        let all = Set(sections.flatMap { $0.1 }.map(\.id))
                         Button(selection == all ? "Keine" : "Alle") { selection = selection == all ? [] : all }
                     }
                 }
@@ -234,9 +236,12 @@ struct TaskListView: View {
                 if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
                 return
             }
+            openingTaskID = item.id
             Task {
-                editingContainers = item.editableFields.contains(.container)
+                let containers = item.editableFields.contains(.container)
                     ? await model.containers(for: item.id.source) : []
+                guard openingTaskID == item.id else { return }
+                editingContainers = containers
                 editing = item
             }
         }

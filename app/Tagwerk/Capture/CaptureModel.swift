@@ -316,8 +316,9 @@ final class CaptureModel {
     /// The weight figures from own entries and, once the group "body" was asked, the measurements of other apps.
     func refreshWeightOverview() async {
         let today = self.today
+        let start = today.adding(days: -44, calendar: calendar).startDate(in: calendar)
         let end = today.adding(days: 1, calendar: calendar).startDate(in: calendar)
-        let days = await weights.dayValues(in: DateInterval(start: end.addingTimeInterval(-45 * 86_400), end: end))
+        let days = await weights.dayValues(in: DateInterval(start: start, end: end))
         weightOverview = WeightOverview.make(days, today: today, calendar: calendar)
     }
 
@@ -415,7 +416,7 @@ final class CaptureModel {
             .startDate(in: calendar))
         let meals = store.meals(on: target, calendar: calendar)
         let drinks = store.drinks(on: target, calendar: calendar)
-        let foreign = healthCache.map { $0.interval.contains(weekStart) ? $0.foreign : [] } ?? []
+        let foreign = healthCache.map { weekInterval.start >= $0.interval.start && weekInterval.end <= $0.interval.end ? $0.foreign : [] } ?? []
         let weekWorkouts = store.workouts(in: weekInterval) + foreign.filter { weekInterval.contains($0.start) }
         let workouts = weekWorkouts.filter { $0.start >= dayStart && $0.start < dayEnd }.sorted { $0.start < $1.start }
         let steps = target == today ? todaySteps : healthCache?.steps[target]
@@ -472,8 +473,9 @@ final class CaptureModel {
         day = next
         // The Health numbers of the neighbouring days were read after the last reload; without them (or beyond that
         // window) the steps and Health workouts of another day arrive with the reload.
-        let nextWeek = IntakeRules.weekStart(containing: next.startDate(in: calendar), calendar: calendar)
-        if let cache = healthCache, cache.interval.contains(nextWeek) {
+        let nextWeekStart = IntakeRules.weekStart(containing: next.startDate(in: calendar), calendar: calendar)
+        let nextWeekEnd = PlanDay(date: nextWeekStart, calendar: calendar).adding(days: 7, calendar: calendar).startDate(in: calendar)
+        if let cache = healthCache, nextWeekStart >= cache.interval.start && nextWeekEnd <= cache.interval.end {
             weekForeign = cache.foreign
             steps = next == today ? todaySteps : cache.steps[next]
         } else {
@@ -493,8 +495,12 @@ final class CaptureModel {
     var entryDate: Date {
         let current = now()
         guard !isToday else { return current }
-        let offset = current.timeIntervalSince(PlanDay(date: current, calendar: calendar).startDate(in: calendar))
-        return day.startDate(in: calendar).addingTimeInterval(offset)
+        let parts = calendar.dateComponents([.hour, .minute, .second], from: current)
+        let hour = parts.hour ?? 0
+        let minute = parts.minute ?? 0
+        let second = parts.second ?? 0
+        return calendar.date(bySettingHour: hour, minute: minute, second: second, of: day.startDate(in: calendar))
+            ?? day.date(wallMinutes: hour * 60 + minute, calendar: calendar)
     }
 
     // MARK: Entries
@@ -559,8 +565,9 @@ final class CaptureModel {
 
     /// The newest known weight for the start of a new entry: an own one or one that another app wrote in the last 90 days.
     func latestKnownKilograms() async -> Double? {
-        let end = now().addingTimeInterval(86_400)
-        let measurements = await weights.measurements(in: DateInterval(start: end.addingTimeInterval(-91 * 86_400), end: end))
+        let end = today.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        let start = today.adding(days: -90, calendar: calendar).startDate(in: calendar)
+        let measurements = await weights.measurements(in: DateInterval(start: start, end: end))
         return measurements.last?.kilograms
     }
 

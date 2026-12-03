@@ -1867,4 +1867,100 @@ struct BackupTests {
         }
         #expect(backup.safetyCopies().count == BackupRules.keptSafetyCopies)
     }
+
+    @Test func quietHoursAndTravelSettings_roundTripAndPreserveLegacyRestore() throws {
+        sourceSettings.quietHoursEnabled = true
+        sourceSettings.quietHoursStartsAtBedtime = false
+        sourceSettings.quietStartMinutes = 1320
+        sourceSettings.quietEndMinutes = 390
+        sourceSettings.travelTimeEnabled = false
+        sourceSettings.homeAddress = "Musterstraße 1"
+        sourceSettings.homeLatitude = 48.7758
+        sourceSettings.homeLongitude = 9.1829
+        sourceSettings.travelTransportRaw = "transit"
+        sourceSettings.travelShowsReturn = true
+
+        let target = try makeTarget()
+        let encoded = try backup.makeBackupData()
+        try target.service.restore(try target.service.inspectFile(encoded))
+        #expect(target.settings.quietHoursEnabled == true)
+        #expect(target.settings.quietHoursStartsAtBedtime == false)
+        #expect(target.settings.quietStartMinutes == 1320)
+        #expect(target.settings.quietEndMinutes == 390)
+        #expect(target.settings.travelTimeEnabled == false)
+        #expect(target.settings.homeAddress == "Musterstraße 1")
+        #expect(target.settings.homeLatitude == 48.7758)
+        #expect(target.settings.homeLongitude == 9.1829)
+        #expect(target.settings.travelTransportRaw == "transit")
+        #expect(target.settings.travelShowsReturn == true)
+
+        // Older backups without these keys leave the device's address untouched.
+        var object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        var settings = try #require(entities["settings"] as? [String: Any])
+        for key in ["quietHoursEnabled", "quietHoursStartsAtBedtime", "quietStartMinutes", "quietEndMinutes",
+                    "travelTimeEnabled", "homeAddress", "homeLatitude", "homeLongitude", "travelTransportRaw", "travelShowsReturn"] {
+            settings.removeValue(forKey: key)
+        }
+        entities["settings"] = settings
+        object["entities"] = entities
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        try target.service.restore(try target.service.inspectFile(legacyData))
+        #expect(target.settings.homeAddress == "Musterstraße 1")
+        #expect(target.settings.homeLatitude == 48.7758)
+
+        // Clearing home address on source clears target on restore from a newer backup.
+        sourceSettings.homeAddress = nil
+        sourceSettings.homeLatitude = nil
+        sourceSettings.homeLongitude = nil
+        try target.service.restore(try target.service.inspectFile(try backup.makeBackupData()))
+        #expect(target.settings.homeAddress == nil)
+        #expect(target.settings.homeLatitude == nil)
+        #expect(target.settings.homeLongitude == nil)
+    }
+
+    @Test func privateSubfolderNotesAndAttachments_excludedFromDefaultBackup_dreamLogKept() throws {
+        let context = source.mainContext
+        let beforeCounts = backup.currentCounts()
+        let folders = try context.fetch(FetchDescriptor<NoteFolderRecord>())
+        let journal = try #require(folders.first { $0.role == .journal })
+        let dream = try #require(folders.first { $0.role == .dreamLog })
+        let subfolder = NoteFolderRecord(name: "Unterordner", parentID: journal.id, now: clock.now)
+        context.insert(subfolder)
+
+        let secretSubNote = NoteRecord(text: "Im Unterordner", kind: .free, now: clock.now)
+        secretSubNote.folderID = subfolder.id
+        context.insert(secretSubNote)
+        let secretAttachment = try sourceFiles.addData(Data([1, 2, 3, 4]), fileName: "geheim.png", type: .png, role: .drawing,
+                                                       to: secretSubNote.id)
+        let dreamNote = try #require(try context.fetch(FetchDescriptor<NoteRecord>()).first { $0.kind == .dream })
+        dreamNote.folderID = dream.id
+        try context.save()
+
+        sourceSettings.backupIncludesPrivateNotes = false
+        let counts = backup.currentCounts()
+        #expect(counts.privateNotes == beforeCounts.privateNotes + 1)
+
+        let defaultInspection = try backup.inspectFile(try backup.makeBackupData(includePrivate: false))
+        #expect(!defaultInspection.entities.noteFolders.contains { $0.id == subfolder.id })
+        #expect(!defaultInspection.entities.notes.contains { $0.id == secretSubNote.id })
+        #expect(!defaultInspection.entities.noteAttachments.contains { $0.id == secretAttachment.id })
+        #expect(defaultInspection.entities.noteFolders.contains { $0.id == dream.id })
+        #expect(defaultInspection.entities.notes.contains { $0.id == dreamNote.id })
+
+        let fullInspection = try backup.inspectFile(try backup.makeBackupData(includePrivate: true))
+        #expect(fullInspection.counts.privateNotes == beforeCounts.privateNotes + 1)
+        #expect(fullInspection.entities.notes.contains { $0.id == secretSubNote.id })
+        #expect(fullInspection.entities.noteAttachments.contains { $0.id == secretAttachment.id })
+
+        // A non-private restore onto source preserves the private subfolder, note, and attachment.
+        let emptyTarget = try makeTarget()
+        let emptyDefault = try backup.inspectFile(try emptyTarget.service.makeBackupData(includePrivate: false))
+        try backup.restore(emptyDefault)
+        let remainingFolders = try context.fetch(FetchDescriptor<NoteFolderRecord>())
+        let remainingNotes = try context.fetch(FetchDescriptor<NoteRecord>())
+        #expect(remainingFolders.contains { $0.id == subfolder.id })
+        #expect(remainingNotes.contains { $0.id == secretSubNote.id })
+        #expect(sourceFiles.record(id: secretAttachment.id) != nil)
+    }
 }

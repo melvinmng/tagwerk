@@ -40,7 +40,11 @@ final class BackupService {
         var meals: Int { entities.meals.count }
         /// The numbers of the comparison sheet: notes of the daily routine apart from journal and Bible Study.
         var counts: Counts {
-            let privateNotes = entities.notes.filter { !(NoteKind(rawValue: $0.kindRaw) ?? .free).isInDefaultBackup }.count
+            let privateFolders = BackupEntities.privateBackupFolderIDs(in: entities.noteFolders.map(\.info))
+            let privateNotes = entities.notes.filter {
+                !BackupEntities.isInDefaultBackup(noteKind: NoteKind(rawValue: $0.kindRaw) ?? .free, folderID: $0.folderID,
+                                                  privateFolderIDs: privateFolders)
+            }.count
             return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, privateNotes: privateNotes)
         }
     }
@@ -97,6 +101,11 @@ final class BackupService {
     /// Whether the device can check its owner (a passcode is set). A restore that brings locked notes turns the protection on
     /// only when it can; the settings of the lock are not part of a backup.
     @ObservationIgnored private let canProtectNotes: @MainActor () -> Bool
+    @ObservationIgnored private var cachedFolderBookmark: Data?
+    @ObservationIgnored private var cachedFolderName: String?
+
+    /// Whether the key of the backup password is in the Keychain of this iPhone.
+    private(set) var hasKey: Bool
 
     init(context: ModelContext, settings: AppSettings, calendar: Calendar = .tagwerk, appVersion: String? = nil,
          now: @escaping () -> Date = Date.init, attachments: NoteAttachmentStore? = nil, keyStore: BackupKeyStore = BackupKeyStore(),
@@ -112,6 +121,7 @@ final class BackupService {
         self.calendar = calendar
         self.now = now
         self.appVersion = appVersion ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
+        self.hasKey = keyStore.material() != nil
     }
 
     /// Number and total size of the attachments a full backup holds (for the backup page).
@@ -120,7 +130,11 @@ final class BackupService {
     /// What is on this device right now, counted like `Inspection` counts a file.
     func currentCounts() -> Counts {
         let notes = (try? context.fetch(FetchDescriptor<NoteRecord>())) ?? []
-        let privateNotes = notes.filter { !$0.kind.isInDefaultBackup }.count
+        let folders = (try? context.fetch(FetchDescriptor<NoteFolderRecord>())) ?? []
+        let privateFolders = BackupEntities.privateBackupFolderIDs(in: folders.map(\.info))
+        let privateNotes = notes.filter {
+            !BackupEntities.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: privateFolders)
+        }.count
         return Counts(tasks: (try? context.fetchCount(FetchDescriptor<LocalTask>())) ?? 0, notes: notes.count - privateNotes,
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0, privateNotes: privateNotes)
@@ -130,13 +144,16 @@ final class BackupService {
 
     var suggestedFileName: String { BackupRules.fileName(for: now(), calendar: calendar, encrypted: settings.backupEncryptionEnabled) }
 
-    /// Whether the key of the backup password is in the Keychain of this iPhone.
-    var hasKey: Bool { keyStore.material() != nil }
+    /// Syncs the cached Keychain status after external changes (e.g. when returning to settings).
+    func refreshKeyStatus() {
+        hasKey = keyStore.material() != nil
+    }
 
     /// The password is set: the key goes into the Keychain and encryption is on from now on. Older files keep the password they
     /// were written with.
     func enableEncryption(with material: BackupCrypto.KeyMaterial) throws {
         try keyStore.save(material)
+        hasKey = true
         settings.backupEncryptionEnabled = true
         if settings.lastBackupError == Self.message(for: .keyMissing) { settings.lastBackupError = nil }
         try? context.save()
@@ -145,6 +162,7 @@ final class BackupService {
     /// Removes the key and switches encryption off; files that exist stay as they are.
     func disableEncryption() throws {
         try keyStore.remove()
+        hasKey = false
         settings.backupEncryptionEnabled = false
         if settings.lastBackupError == Self.message(for: .keyMissing) { settings.lastBackupError = nil }
         try? context.save()
@@ -154,7 +172,11 @@ final class BackupService {
     /// never written unencrypted while the user asked for encryption.
     private func writingKey() throws -> BackupCrypto.KeyMaterial? {
         guard settings.backupEncryptionEnabled else { return nil }
-        guard let material = keyStore.material() else { throw BackupError.keyMissing }
+        guard let material = keyStore.material() else {
+            hasKey = false
+            throw BackupError.keyMissing
+        }
+        if !hasKey { hasKey = true }
         return material
     }
 
@@ -218,7 +240,10 @@ final class BackupService {
 
     /// The key of this device when its salt and iteration count are the ones of the file.
     private func deviceKey(for header: (salt: Data, iterations: Int)) -> Data? {
-        guard let material = keyStore.material(), material.salt == header.salt, material.iterations == header.iterations else { return nil }
+        let material = keyStore.material()
+        let present = material != nil
+        if hasKey != present { hasKey = present }
+        guard let material, material.salt == header.salt, material.iterations == header.iterations else { return nil }
         return material.key
     }
 
@@ -351,15 +376,26 @@ final class BackupService {
     func chooseFolder(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        settings.backupFolderBookmark = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        settings.backupFolderBookmark = data
+        cachedFolderBookmark = data
+        cachedFolderName = url.lastPathComponent
         settings.lastBackupError = nil
         try? context.save()
     }
 
     var folderName: String? {
-        guard let bookmark = settings.backupFolderBookmark else { return nil }
+        guard let bookmark = settings.backupFolderBookmark else {
+            cachedFolderBookmark = nil
+            cachedFolderName = nil
+            return nil
+        }
+        if bookmark == cachedFolderBookmark { return cachedFolderName }
         var stale = false
-        return (try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))?.lastPathComponent
+        let resolved = (try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale))?.lastPathComponent
+        cachedFolderBookmark = bookmark
+        cachedFolderName = resolved
+        return resolved
     }
 
     /// Own backup files in the chosen folder (only names that follow the pattern of `BackupRules.isOwnFile`): their number and
@@ -387,6 +423,8 @@ final class BackupService {
 
     func clearFolder() {
         settings.backupFolderBookmark = nil
+        cachedFolderBookmark = nil
+        cachedFolderName = nil
         settings.lastBackupError = nil
         try? context.save()
     }

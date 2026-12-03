@@ -29,6 +29,7 @@ final class RecognitionSession {
     private let now: () -> Date
     private var recognizer: SpeechRecognizing?
     private var listening: Task<Void, Never>?
+    private var cancelling: Task<Void, Never>?
     private var stoppingSince: Date?
     /// Events of older recognizers carry an old generation and are dropped.
     private var generation = 0
@@ -40,6 +41,8 @@ final class RecognitionSession {
 
     func start(_ language: VoiceLanguage) {
         let previous = recognizer
+        let previousCancel = cancelling
+        cancelling = nil
         listening?.cancel()
         generation += 1
         let current = generation
@@ -50,6 +53,7 @@ final class RecognitionSession {
         listening = Task { [weak self] in
             // The old recording must be gone before the new one takes the microphone.
             await previous?.cancel()
+            await previousCancel?.value
             let events = await recognizer.start(language: language)
             guard let self, current == self.generation, !Task.isCancelled else {
                 // Cancelled while starting: release the microphone.
@@ -83,7 +87,11 @@ final class RecognitionSession {
         reset()
         listening?.cancel()
         listening = nil
-        Task { await recognizer?.cancel() }
+        let previous = cancelling
+        cancelling = Task {
+            await previous?.value
+            await recognizer?.cancel()
+        }
     }
 
     /// Gives up a stop that takes longer than `stopTimeout`; the text so far counts as final.
@@ -92,7 +100,11 @@ final class RecognitionSession {
         let recognizer = recognizer
         listening?.cancel()
         listening = nil
-        Task { await recognizer?.cancel() }
+        let previous = cancelling
+        cancelling = Task {
+            await previous?.value
+            await recognizer?.cancel()
+        }
         end(.finished)
     }
 

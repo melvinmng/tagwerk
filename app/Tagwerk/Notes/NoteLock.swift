@@ -78,6 +78,8 @@ final class NoteLock {
 
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let authenticator: any DeviceOwnerAuthenticating
+    /// Incremented whenever the session closes, so an in-flight prompt cannot unlock a closed session.
+    @ObservationIgnored private var lockGeneration = 0
     /// The check that runs right now; a second request waits for it instead of asking again.
     @ObservationIgnored private var pending: Task<Bool, Never>?
     /// Runs when the lock closes (`lockNow`, the app leaving the foreground).
@@ -112,14 +114,16 @@ final class NoteLock {
         if isUnlocked { return true }
         guard canAuthenticate else { return false }
         if let pending { return await pending.value }
+        let generation = lockGeneration
         let task = Task { [authenticator] in
             let succeeded = await authenticator.authenticate(reason: reason)
-            if succeeded { self.isUnlocked = true }
-            return succeeded
+            guard succeeded, !Task.isCancelled, self.lockGeneration == generation else { return false }
+            self.isUnlocked = true
+            return true
         }
         pending = task
         let succeeded = await task.value
-        pending = nil
+        if self.lockGeneration == generation { pending = nil }
         return succeeded
     }
 
@@ -131,6 +135,9 @@ final class NoteLock {
 
     /// Closes the session; tells `onSessionClosed` only when it was open.
     private func closeSession() {
+        lockGeneration &+= 1
+        pending?.cancel()
+        pending = nil
         let wasOpen = isUnlocked
         isUnlocked = false
         if wasOpen { onSessionClosed?() }
@@ -188,7 +195,7 @@ final class NoteLock {
 
     func isProtected(_ note: NoteRecord, in store: NoteStore) -> Bool {
         guard protection.isActive else { return false }
-        return isProtected(note, privateFolderIDs: NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info)))
+        return isProtected(note, privateFolderIDs: store.privateFolderIDs())
     }
 
     /// Protected content that is not unlocked: it shows the lock screen and no text, preview, picture or count.
@@ -198,7 +205,7 @@ final class NoteLock {
 
     func isConcealed(_ note: NoteRecord, in store: NoteStore) -> Bool {
         guard !isUnlocked, protection.isActive else { return false }
-        return isConcealed(note, privateFolderIDs: NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info)))
+        return isConcealed(note, privateFolderIDs: store.privateFolderIDs())
     }
 
     /// Whether "Sperren" is offered for the note (rule 6).

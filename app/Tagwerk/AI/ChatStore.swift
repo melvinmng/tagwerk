@@ -28,7 +28,9 @@ final class ChatStore {
     static let notesKey = "notes"
     /// The chat "Ziele planen"; its stored form holds no measured values (decision PV3b).
     static let goalsKey = "goals"
+    static let maxSavedHistoryItems = 200
     private let context: ModelContext
+    private var droppedCounts: [String: Int] = [:]
 
     init(context: ModelContext) {
         self.context = context
@@ -45,12 +47,14 @@ final class ChatStore {
     }
 
     func save(_ history: [InputItem], actionTimes: [String: Date], for key: String, now: Date) {
+        let (capped, dropped) = Self.trimmedHistory(history, limit: Self.maxSavedHistoryItems)
+        droppedCounts[key] = dropped
         let record = record(key) ?? {
             let created = ChatThreadRecord(key: key)
             context.insert(created)
             return created
         }()
-        record.historyData = (try? JSONEncoder().encode(history)) ?? Data()
+        record.historyData = (try? JSONEncoder().encode(capped)) ?? Data()
         record.actionTimesData = (try? JSONEncoder().encode(actionTimes)) ?? Data()
         record.updatedAt = now
         try? context.save()
@@ -63,11 +67,35 @@ final class ChatStore {
 
     func saveSpokenMarks(_ marks: [SpokenMark], for key: String) {
         guard let record = record(key) else { return }
-        record.spokenData = (try? JSONEncoder().encode(marks)) ?? Data()
+        let dropped = droppedCounts[key] ?? 0
+        let shifted = dropped > 0
+            ? marks.compactMap { $0.index >= dropped ? SpokenMark(index: $0.index - dropped, prefix: $0.prefix) : nil }
+            : marks
+        record.spokenData = (try? JSONEncoder().encode(shifted)) ?? Data()
         try? context.save()
     }
 
+    static func trimmedHistory(_ history: [InputItem], limit: Int = maxSavedHistoryItems) -> (items: [InputItem], droppedCount: Int) {
+        guard history.count > limit else { return (history, 0) }
+        let candidateStart = history.count - limit
+        if let start = (candidateStart..<history.count).first(where: { isUserItem(history[$0]) }) {
+            return (Array(history[start...]), start)
+        }
+        if let start = (0..<candidateStart).last(where: { isUserItem(history[$0]) }) {
+            return (Array(history[start...]), start)
+        }
+        return (history, 0)
+    }
+
+    private static func isUserItem(_ item: InputItem) -> Bool {
+        switch item {
+        case .user, .userImage, .userImages: true
+        case .assistant, .functionCall, .functionOutput: false
+        }
+    }
+
     func delete(_ key: String) {
+        droppedCounts.removeValue(forKey: key)
         if let record = record(key) { context.delete(record) }
         try? context.save()
     }
@@ -88,6 +116,11 @@ struct SpokenMark: Codable, Equatable, Sendable {
     init(index: Int, text: String) {
         self.index = index
         prefix = String(text.prefix(40))
+    }
+
+    init(index: Int, prefix: String) {
+        self.index = index
+        self.prefix = prefix
     }
 
     func matches(index: Int, text: String) -> Bool { self.index == index && prefix == String(text.prefix(40)) }

@@ -17,6 +17,7 @@ struct ProposalAdjustSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var editor: (any ProposalEditor)?
     @State private var followUp = FollowUpModel()
+    @State private var revisionTask: Task<Void, Never>?
     @FocusState private var focused: Bool
 
     /// What the follow-up line keeps while the sheet is open; nothing of it is stored.
@@ -47,6 +48,7 @@ struct ProposalAdjustSheet: View {
             Form {
                 if let editor {
                     editor.fields
+                        .disabled(followUp.state == .sending)
                     Section {} footer: {
                         Text("Geändert wird nur der Vorschlag. Ausgeführt wird erst, wenn du die Karte bestätigst.")
                     }
@@ -56,6 +58,7 @@ struct ProposalAdjustSheet: View {
                                 assistant.resetAdjustment(call)
                                 dismiss()
                             }
+                            .disabled(followUp.state == .sending)
                         }
                     }
                     followUpSection(editor)
@@ -71,12 +74,16 @@ struct ProposalAdjustSheet: View {
                         if let editor { assistant.adjust(call, arguments: editor.arguments(), mark: showsAnswer ? .byAssistant : .byUser) }
                         dismiss()
                     }
-                    .disabled(editor?.isValid != true)
+                    .disabled(editor?.isValid != true || followUp.state == .sending)
                 }
             }
             .task {
                 if editor == nil { editor = assistant.proposalEditor(for: call) }
                 await editor?.load()
+            }
+            .onDisappear {
+                revisionTask?.cancel()
+                revisionTask = nil
             }
         }
         .presentationDetents([.large])
@@ -106,25 +113,32 @@ struct ProposalAdjustSheet: View {
 
     private func send(_ message: String) {
         guard let editor, !message.isEmpty else { return }
+        revisionTask?.cancel()
         followUp.lastMessage = message
         followUp.state = .sending
         let current = editor.arguments()
-        Task {
+        revisionTask = Task {
             do {
                 let answer = try await assistant.reviseCard(call, current: current, comment: message)
+                guard !Task.isCancelled else { return }
                 followUp.reply = answer.message
                 if answer.changed, let revised = assistant.proposalEditor(for: call, arguments: answer.arguments) {
+                    await revised.load()
+                    guard !Task.isCancelled else { return }
                     followUp.undoEditor = editor
                     followUp.answerArguments = revised.arguments()
                     self.editor = revised
-                    await revised.load()
                 } else {
                     // Nothing changed: the sentence tells why, the fields and an earlier "Rückgängig" stay as they are.
                 }
                 followUp.state = .ready
+            } catch is CancellationError {
+                return
             } catch let failure as CardReviser.Failure {
+                guard !Task.isCancelled else { return }
                 followUp.state = .failed(failure.message)
             } catch {
+                guard !Task.isCancelled else { return }
                 followUp.state = .failed(CardReviser.Failure.failed.message)
             }
         }
