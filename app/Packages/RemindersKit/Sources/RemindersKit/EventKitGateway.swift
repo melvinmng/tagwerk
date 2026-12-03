@@ -81,7 +81,7 @@ public final class EventKitGateway: ReminderStore {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: calendars)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map { Self.record($0, calendar: calendar) })
+                continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
     }
@@ -113,7 +113,7 @@ public final class EventKitGateway: ReminderStore {
                                                              calendars: calendars)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map { Self.record($0, calendar: calendar) })
+                continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
     }
@@ -299,6 +299,12 @@ public final class EventKitGateway: ReminderStore {
         guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { return nil }
         reminder.refresh()
         return reminder
+    }
+
+    /// The snapshots of a fetch result. A named nonisolated function, because a closure literal written inside this main-actor class
+    /// is checked against the main actor when EventKit calls it on its own queue, which traps.
+    nonisolated static func records(_ reminders: [EKReminder]?, calendar: Calendar) -> [ReminderRecord] {
+        (reminders ?? []).map { record($0, calendar: calendar) }
     }
 
     nonisolated static func record(_ reminder: EKReminder, calendar: Calendar = defaultCalendar) -> ReminderRecord {
