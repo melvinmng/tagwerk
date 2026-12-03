@@ -15,6 +15,9 @@ struct EntrySheet: View {
     /// The alarms of the open event or block while its page "Erinnerungen" is edited (plan KE1b); loaded once per opened event.
     @State private var eventReminders: EventReminderModel?
     @State private var showingReminders = false
+    /// The event the model above was loaded for: coming back from the page runs `.task` again and must not replace the model
+    /// (a write that is still running would be shown as the old list).
+    @State private var eventRemindersEventID: String?
     @State private var askingReminderReach = false
     /// Why the last write of the alarms failed; the change stays in the model for a second attempt.
     @State private var reminderError: String?
@@ -252,8 +255,11 @@ struct EntrySheet: View {
     private func loadEventReminders(for event: CalendarEvent) {
         guard showsEventReminders(event) else {
             eventReminders = nil
+            eventRemindersEventID = nil
             return
         }
+        guard eventRemindersEventID != event.id || eventReminders == nil else { return }
+        eventRemindersEventID = event.id
         eventReminders = EventReminderModel(event: event, alarms: model.alarms(ofEvent: event.id))
     }
 
@@ -268,6 +274,11 @@ struct EntrySheet: View {
             }
         }
         .foregroundStyle(.primary)
+        // One element for VoiceOver: "Erinnerungen, 15 Minuten vorher + 1 weitere, Taste".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Erinnerungen")
+        .accessibilityValue(reminders.rowSummary(calendar: model.calendar))
+        .accessibilityIdentifier(AccessibilityID.EventReminders.row)
     }
 
     /// Called when the page is left: nothing without changes, the question for the reach for a series, else the write.

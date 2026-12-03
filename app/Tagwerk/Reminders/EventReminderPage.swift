@@ -16,9 +16,10 @@ struct EventReminderPage: View {
                 ReminderSelectionRows(model: model.calendarAlarms, subject: .event, defaultSwitchTitle: nil, calendar: calendar,
                                       calendarAlarmStart: start)
             } header: {
-                Text("Hinweise im Kalender")
+                Text("Hinweise im Kalender").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Erinnerungen")

@@ -9,9 +9,18 @@ final class EventReminderUITests: UITestCase {
         return AuditAllowlist.fixedClockArguments + largeText
     }
 
-    /// The row of the detail sheet; its label is "Erinnerungen, <short form>".
+    /// The row of the detail sheet: the label is "Erinnerungen", the value the short form of the alarms.
     private var reminderRow: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erinnerungen")).firstMatch
+        app.descendants(matching: .any).matching(identifier: AccessibilityID.EventReminders.row).firstMatch
+    }
+
+    /// The short form the row shows ("Keine", "15 Minuten vorher").
+    private var rowValue: String { reminderRow.value as? String ?? "" }
+
+    /// The sheet opens half high and the list builds the row only when it comes near the screen: drag the sheet up until the row can be hit.
+    private func revealReminderRow(file: StaticString = #filePath, line: UInt = #line) {
+        dragUpUntilHittable(reminderRow)
+        XCTAssertTrue(reminderRow.exists && reminderRow.isHittable, "The row \"Erinnerungen\" is missing", file: file, line: line)
     }
 
     /// Opens the detail sheet of the demo appointment "Sprechstunde" from the day view.
@@ -20,7 +29,8 @@ final class EventReminderUITests: UITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sprechstunde")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The appointment is not in the day", file: file, line: line)
         entry.tap()
-        XCTAssertTrue(reminderRow.waitForExistence(timeout: Self.timeout), "The row \"Erinnerungen\" is missing", file: file, line: line)
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
+        revealReminderRow(file: file, line: line)
     }
 
     private func closeSheet() {
@@ -38,18 +48,18 @@ final class EventReminderUITests: UITestCase {
 
     func testEventRowOpensThePageAndStoresAChoice() {
         openSprechstunde()
-        XCTAssertTrue(reminderRow.label.hasSuffix("Keine"), "A new appointment should show no reminder: \(reminderRow.label)")
+        XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
         tapButton("15 Minuten vorher")
         XCTAssertTrue(app.buttons["15 Minuten vorher"].firstMatch.isSelected, "The choice is not marked as selected")
         leavePage()
-        eventually("The row does not show the stored choice") { self.reminderRow.label.hasSuffix("15 Minuten vorher") }
+        eventually("The row does not show the stored choice") { self.rowValue == "15 Minuten vorher" }
 
         // Closing and opening the sheet again reads the alarm from the calendar.
         closeSheet()
         openSprechstunde()
-        eventually("The stored alarm is gone after reopening") { self.reminderRow.label.hasSuffix("15 Minuten vorher") }
+        eventually("The stored alarm is gone after reopening") { self.rowValue == "15 Minuten vorher" }
     }
 
     func testOwnDistanceKeepsThePageOpenAndIsStoredOnce() {
@@ -65,7 +75,7 @@ final class EventReminderUITests: UITestCase {
         XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.isSelected, "The new distance is not selected")
         leavePage()
-        eventually("The row does not show the own distance") { self.reminderRow.label.hasSuffix("1 Stunde vorher") }
+        eventually("The row does not show the own distance") { self.rowValue == "1 Stunde vorher" }
     }
 
     /// A reminder at a time of day is stored as a distance to the start (KE6b): "1 Tag vorher um 18:00" for the appointment at 15:00
@@ -89,7 +99,7 @@ final class EventReminderUITests: UITestCase {
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
         leavePage()
-        XCTAssertTrue(reminderRow.label.hasSuffix("Keine"), "Leaving the page without a tap changed the row: \(reminderRow.label)")
+        XCTAssertEqual(rowValue, "Keine", "Leaving the page without a tap changed the row")
         XCTAssertFalse(app.buttons["Nur diesen Termin"].exists, "A question for the reach appeared without a change")
     }
 
@@ -122,14 +132,25 @@ final class EventReminderUITests: UITestCase {
         XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
         block.tap()
         XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
-        XCTAssertTrue(reminderRow.waitForExistence(timeout: Self.timeout), "The time block has no row \"Erinnerungen\"")
-        XCTAssertTrue(reminderRow.label.hasSuffix("Keine"))
+        revealReminderRow()
+        XCTAssertEqual(rowValue, "Keine")
+    }
+
+    /// Pulls the half high sheet up to its full height: at half height the day view shows through above it, and the audit would
+    /// measure its texts and report them as elements it cannot resolve.
+    private func expandSheet(file: StaticString = #filePath, line: UInt = #line) {
+        let bar = app.navigationBars["Erinnerungen"]
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page is not open", file: file, line: line)
+        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        eventually("The sheet did not reach its full height", file: file, line: line) { bar.frame.minY < 150 }
     }
 
     private func auditPage(prefix: String, types: XCUIAccessibilityAuditType) throws {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        expandSheet()
         try AuditAllowlist.audit(app, screen: prefix + "Termin › Erinnerungen", for: types)
     }
 

@@ -18,6 +18,11 @@ enum AccessibilityID {
         static let planButton = "focus.planButton"
     }
 
+    enum EventReminders {
+        /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
+        static let row = "eventReminders.row"
+    }
+
     enum Shopping {
         /// The entries "Erledigte entfernen (N)" and "Liste leeren (N) …" of the menu; the number in the title changes.
         static let removeCompleted = "shopping.removeCompleted"
