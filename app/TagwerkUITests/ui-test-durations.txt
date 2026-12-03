@@ -41,6 +41,7 @@ NowMarkerUITests 29
 PlanUITests 465
 ProjectProgressPageUITests 482
 ProjectProgressUITests 483
+ReminderDefaultsUITests 45
 RoutineUITests 296
 SearchUITests 178
 SettingsNavigationUITests 156
@@ -54,3 +55,4 @@ AccessibilityAuditEveningLargeTextUITests 100
 PlanHeaderLayoutUITests 85
 PlanOverlapUITests 60
 TravelContrastUITests 60
+ReminderDefaultsLargeTextUITests 60

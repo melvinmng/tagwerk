@@ -2,8 +2,9 @@ import SwiftUI
 import TagwerkCore
 
 /// "Standard-Erinnerungen" (plan P4, ER7b): when Tagwerk reminds by default. The page is the overview with one row per kind
-/// (calendar events, Apple reminders, GitHub issues, local tasks, deadlines) and the short form of its list with a time of day;
-/// a kind opens a page with its two lists, each opening the selection page. Opening the pages writes nothing; only a change is stored.
+/// (calendar events, time blocks, Apple reminders, GitHub issues, local tasks, deadlines) and the short form of its list with a time
+/// of day; a kind opens a page with its two lists, each opening the selection page. Time blocks have only one list and open the
+/// selection page directly. Opening the pages writes nothing; only a change is stored.
 struct ReminderDefaultsView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var model: ReminderDefaultsModel?
@@ -14,14 +15,20 @@ struct ReminderDefaultsView: View {
                 Section {
                     ForEach(ReminderKind.allCases, id: \.self) { kind in
                         NavigationLink {
-                            ReminderDefaultsKindPage(model: model, kind: kind)
+                            if kind == .timeBlock {
+                                ReminderSelectionPage(model: model.list(.init(kind: kind, isAllDay: false)), subject: kind.subject,
+                                                      title: "Zeitblöcke", defaultSwitchTitle: nil, calendar: .tagwerk,
+                                                      footer: String(localized: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."))
+                            } else {
+                                ReminderDefaultsKindPage(model: model, kind: kind)
+                            }
                         } label: {
                             LabeledContent(ReminderDefaultsModel.kindTitle(kind),
                                            value: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
                         }
                     }
                 } footer: {
-                    Text("Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine nur beim Anlegen in Tagwerk.")
+                    Text("Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -66,6 +73,8 @@ struct ReminderDefaultsKindPage: View {
     private static func footer(for kind: ReminderKind) -> LocalizedStringKey {
         switch kind {
         case .event: "Wird beim Anlegen eines Termins in Tagwerk übernommen. Bestehende Termine bleiben unverändert."
+        // Time blocks open the selection page directly (see the overview); this page is never shown for them.
+        case .timeBlock: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."
         case .appleReminder: "Gilt für alle Apple Erinnerungen ohne eigene Erinnerungen."
         case .githubIssue: "Gilt für alle GitHub-Issues ohne eigene Erinnerungen."
         case .localTask: "Gilt für alle lokalen Aufgaben ohne eigene Erinnerungen."
