@@ -85,13 +85,16 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         XCTAssertTrue(atStart.waitForExistence(timeout: Self.timeout), "The row \"Zum Beginn\" is missing")
         atStart.tap()
         eventually("\"Zum Beginn\" is not marked as selected") { atStart.isSelected }
-
+        // No way back to the overview first: the choice is written on the page itself (a covered page does not update, so it was lost
+        // when the user left the page by the tab bar).
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
         block.tap()
+        XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet of the block did not open")
+        // The sheet opens at the medium height: the action rows lie below the fold.
         let edit = app.buttons["Bearbeiten …"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout), "The sheet of the block did not open")
+        scrollTo(edit)
         edit.tap()
         XCTAssertTrue(app.staticTexts["Hinweise im Kalender"].waitForExistence(timeout: Self.timeout), "The section with the alarms is missing")
         let atStartOfBlock = app.buttons.matching(NSPredicate(format: "label == %@", "Zum Beginn")).firstMatch
