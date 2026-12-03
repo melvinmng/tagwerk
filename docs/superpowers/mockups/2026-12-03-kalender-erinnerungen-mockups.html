@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Erinnerungen an Kalendereinträgen und Zeitblöcken · Mockups KE</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 38px 0 4px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,.3); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .area { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 9px; background: #0a84ff; color: #fff; font: 800 14px system-ui; flex-shrink: 0; box-sizing: border-box; }
+  .area.g { background: #30d158; color: #000; }
+  .area.n { background: #8e8e93; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: var(--foreground, CanvasText); border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .code.r { background: #30d158; color: #000; }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .same { background: rgba(128,128,128,.28); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 16px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul, .box ol { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.neutral { border-color: rgba(128,128,128,.4); background: rgba(128,128,128,.07); }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+  .tablewrap { overflow-x: auto; }
+  table.sum { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.sum td, table.sum th { padding: 5px 14px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128,128,128,.22); }
+  table.sum th { font-size: 12px; color: var(--muted-foreground, #777); }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --sheet: #1c1c1e; --row: #2c2c2e;
+    --segon: #636366; --frame: #2a2a2c; --redbg: rgba(255,69,58,.16);
+    --glass: rgba(72,72,78,.62); --glassline: rgba(255,255,255,.16); --glassshadow: inset 0 1px 0 rgba(255,255,255,.18), 0 8px 24px rgba(0,0,0,.55);
+    background: var(--bg); color: var(--text); border-radius: 40px; padding: 14px 12px 12px;
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif; border: 6px solid var(--frame);
+    width: 390px; max-width: 100%; box-sizing: border-box; height: 760px;
+    display: flex; flex-direction: column; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --sheet: #f2f2f7; --row: #fff;
+    --segon: #fff; --frame: #c7c7cc; --redbg: rgba(255,59,48,.12);
+    --glass: rgba(255,255,255,.78); --glassline: rgba(0,0,0,.06); --glassshadow: inset 0 1px 0 rgba(255,255,255,.9), 0 4px 14px rgba(0,0,0,.14);
+  }
+  /* Cropped frame: only the upper part of the screen matters. */
+  .phone.crop { height: 430px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 0; }
+  .phone.crop::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: linear-gradient(transparent, var(--bg)); z-index: 4; pointer-events: none; }
+  .status { display: flex; justify-content: space-between; font: 600 13px system-ui; padding: 0 12px 10px; flex-shrink: 0; }
+  .glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    border: 1px solid var(--glassline); box-shadow: var(--glassshadow); }
+  .scr { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .scr > * { flex-shrink: 0; }
+
+  /* Head of "Planen" as built (PK2): date title in the bar, one control row below */
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; padding: 0 2px; margin-bottom: 6px; flex-shrink: 0; }
+  .nav .r { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .gb { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; flex-shrink: 0; color: var(--text); box-sizing: border-box; }
+  .gb.ai { background: rgba(175,82,222,.86); color: #fff; border-color: rgba(255,255,255,.22); font-size: 18px; }
+  .seg { display: flex; background: var(--card2); border-radius: 99px; padding: 2px; }
+  .seg span { flex: 1; text-align: center; padding: 9px 2px; font-size: 13px; border-radius: 99px; color: var(--dim); white-space: nowrap; }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+  .ttl { min-width: 0; padding-left: 6px; line-height: 1.15; }
+  .ttl b { display: block; font: 700 19px system-ui; letter-spacing: -.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttl small { display: block; font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); }
+  .ttl small.now { color: var(--blue); }
+  .car { font-size: .72em; color: var(--sub); vertical-align: .25em; margin-left: 2px; }
+  .row2 { display: flex; align-items: center; gap: 8px; padding: 0 2px; margin-bottom: 10px; flex-shrink: 0; }
+  .row2 .seg { flex: 1; min-width: 0; }
+  .today { color: var(--blue); font: 600 14px system-ui; padding: 0 6px; }
+  .stepper { display: flex; border-radius: 99px; flex-shrink: 0; height: 44px; box-sizing: border-box; }
+  .stepper span { width: 44px; display: grid; place-items: center; font-size: 19px; }
+  .stepper span + span { border-left: 1px solid var(--glassline); }
+  .tb { margin: 8px auto 0; width: 96%; display: flex; border-radius: 99px; padding: 5px; font-size: 10px; color: var(--dim); text-align: center; box-sizing: border-box; flex-shrink: 0; position: relative; z-index: 3; }
+  .tb span { flex: 1; padding: 4px 0 3px; border-radius: 99px; }
+  .tb .on { color: var(--blue); background: rgba(128,128,128,.22); font-weight: 600; }
+  .ico { font-size: 17px; display: block; font-style: normal; line-height: 20px; }
+
+  /* Deadline card (DeadlineCard as built: red tint, flag, title, kind line, relative day) */
+  .dlc { background: var(--redbg); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; }
+  .dlc .h { color: var(--red); font: 700 12px system-ui; margin-bottom: 6px; }
+  .dl { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; }
+  .dl .f { color: var(--red); font-size: 12px; width: 12px; flex-shrink: 0; }
+  .dl .t { flex: 1; min-width: 0; font: 600 14px system-ui; }
+  .dl .t small { display: block; font: 400 12px system-ui; color: var(--sub); margin-top: 1px; }
+  .dl .w { color: var(--red); font: 600 12px system-ui; white-space: nowrap; }
+  .dl.gone .t, .dl.gone .f { color: var(--sub); }
+  .dl.gone .w { color: var(--sub); }
+  .mk { display: inline-block; font: 700 10px system-ui; color: var(--red); border: 1px solid var(--red); border-radius: 99px; padding: 0 6px; margin-right: 4px; vertical-align: 1px; }
+  .lk { display: inline-block; font: 600 10.5px system-ui; color: var(--red); background: var(--redbg); border-radius: 99px; padding: 1px 7px; margin-top: 3px; }
+  .btns { display: flex; gap: 8px; margin: 6px 0 2px 20px; }
+  .btn { font: 600 12px system-ui; border-radius: 99px; padding: 5px 11px; background: var(--card2); color: var(--blue); }
+  .btn.d { color: var(--red); }
+  .btn.p { background: var(--red); color: #fff; }
+
+  /* Capacity stub, timeline grid, list rows */
+  .cap { background: var(--card); border-radius: 16px; padding: 9px 12px; margin: 0 0 8px; font-size: 13px; }
+  .cap b { font-size: 15px; display: block; }
+  .cap i { display: block; height: 5px; border-radius: 99px; background: var(--green); margin: 6px 0 2px; }
+  .cap small { color: var(--sub); font-size: 11.5px; }
+  .abl { display: flex; justify-content: space-between; align-items: center; color: var(--sub); font: 600 12px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 4px 8px 12px; }
+  .abl span { text-transform: none; letter-spacing: 0; color: var(--blue); font-size: 13px; }
+  .hg { position: relative; margin: 2px 0 6px 44px; border-left: 1px solid var(--sep); height: 340px; }
+  .hg .hl { position: absolute; left: -44px; right: 0; border-top: 1px solid var(--sep); font: 11px ui-monospace, monospace; color: var(--sub); padding-left: 2px; height: 0; }
+  .hg .hl span { position: relative; top: -8px; background: var(--bg); padding-right: 4px; }
+  .hg .ev { position: absolute; left: 4px; right: 4px; border-radius: 9px; padding: 4px 8px; font-size: 12.5px; box-sizing: border-box; overflow: hidden; }
+  .hg .ev small { color: var(--sub); font-size: 11px; display: block; }
+  .hg .ev.e { background: rgba(10,132,255,.22); border-left: 4px solid var(--blue); }
+  .hg .ev.p { background: rgba(48,209,88,.2); border-left: 4px solid var(--green); }
+  .hg .ev.d { background: rgba(255,69,58,.24); border-left: 4px solid var(--red); font-weight: 600; }
+  .hg .ev.d small { font-weight: 400; }
+  .list { background: var(--card); border-radius: 18px; overflow: hidden; margin-bottom: 8px; }
+  .tl { display: flex; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .tl:last-child { border-bottom: 0; }
+  .tl .tm { font: 11.5px ui-monospace, monospace; color: var(--sub); width: 42px; flex-shrink: 0; padding-top: 2px; }
+  .tl .bar { width: 4px; border-radius: 2px; background: var(--blue); flex-shrink: 0; }
+  .tl .bar.d { background: var(--red); }
+  .tl .bar.p { background: var(--green); }
+  .tl .tx { flex: 1; min-width: 0; }
+  .tl .tx small { display: block; color: var(--sub); font-size: 12px; margin-top: 1px; }
+  .tl.hot { background: var(--card2); }
+  .section { color: var(--sub); font: 600 12px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 8px 4px; }
+  .wkrow { background: var(--card); border-radius: 14px; padding: 9px 12px; margin-bottom: 6px; font-size: 13.5px; }
+  .wkrow .hd { display: flex; justify-content: space-between; font: 600 13px system-ui; margin-bottom: 4px; }
+  .wkrow .hd span { color: var(--sub); font-weight: 400; font-size: 12px; }
+  .wkrow .dd { color: var(--red); padding: 2px 0; }
+  .wkrow .ta { padding: 2px 0; }
+  .wkrow .no { color: var(--sub); }
+
+  /* Sheet ("Termin", EntrySheet as built: grouped form) */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); z-index: 5; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; top: 64px; background: var(--sheet); border-radius: 30px 30px 0 0; z-index: 6; padding: 8px 14px 0; overflow: hidden; }
+  .phone:not(.light) .sheet { background: #111113; }
+  .sheet .grab { width: 36px; height: 5px; border-radius: 99px; background: var(--sub); opacity: .5; margin: 0 auto 6px; }
+  .sheet .bar { display: flex; justify-content: center; position: relative; font: 600 15px system-ui; padding: 4px 0 10px; }
+  .sheet .bar span { position: absolute; right: 2px; color: var(--blue); }
+  .fs { background: var(--row); border-radius: 14px; margin-bottom: 4px; overflow: hidden; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .v { color: var(--sub); text-align: right; font-size: 13px; }
+  .fr.col { display: block; }
+  .fr.col small { display: block; color: var(--sub); font-size: 12px; margin-top: 1px; }
+  .fr.a { color: var(--blue); }
+  .fr.x { color: var(--red); }
+  .fr.new { box-shadow: inset 3px 0 0 #ffd60a; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 12px 4px; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 3px 12px 8px; }
+  .tog { width: 46px; height: 28px; border-radius: 99px; background: rgba(120,120,128,.36); position: relative; flex-shrink: 0; }
+  .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .tog.on { background: var(--green); }
+  .tog.on::after { left: 20px; }
+  .seg2 { display: flex; background: var(--card2); border-radius: 9px; padding: 2px; flex: 1; }
+  .seg2 span { flex: 1; text-align: center; padding: 5px 2px; font-size: 13px; border-radius: 7px; color: var(--dim); }
+  .seg2 span.on { background: var(--segon); color: var(--text); font-weight: 600; }
+
+  /* Context menu and dialogs */
+  .menu { position: absolute; z-index: 8; width: 262px; border-radius: 16px; overflow: hidden; font-size: 15px; }
+  .menu div { display: flex; justify-content: space-between; padding: 11px 14px; border-bottom: 1px solid var(--glassline); }
+  .menu div:last-child { border-bottom: 0; }
+  .menu div.new { box-shadow: inset 3px 0 0 #ffd60a; }
+  .menu div.x { color: var(--red); }
+  .dialog { position: absolute; z-index: 9; left: 14px; right: 14px; bottom: 16px; border-radius: 22px; padding: 12px 14px 8px; font-size: 14px; }
+  .dialog b { display: block; text-align: center; font-size: 13px; color: var(--sub); font-weight: 600; margin-bottom: 8px; line-height: 1.4; }
+  .dialog div { text-align: center; padding: 11px 0; border-top: 1px solid var(--glassline); color: var(--blue); font-size: 16px; }
+  .dialog div.x { color: var(--red); }
+  .sug { background: var(--card); border: 1px dashed var(--red); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; font-size: 13.5px; }
+  .sug small { display: block; color: var(--sub); font-size: 12px; margin: 2px 0 8px; }
+  .sug .btns { margin-left: 0; }
+
+  /* Lock screen notification and widget */
+  .lock { text-align: center; padding: 26px 0 14px; }
+  .lock b { display: block; font: 300 64px/1 system-ui; }
+  .lock span { color: var(--dim); font-size: 15px; }
+  .note { border-radius: 20px; padding: 10px 12px; margin: 0 2px 10px; font-size: 13.5px; }
+  .note .a { display: flex; justify-content: space-between; color: var(--dim); font-size: 11.5px; margin-bottom: 2px; }
+  .note b { display: block; }
+  .wdg { background: var(--card); border-radius: 22px; padding: 12px 14px; margin: 0 2px; font-size: 13px; }
+  .wdg .d { color: var(--red); font: 700 11px system-ui; text-transform: uppercase; }
+  .wdg .rw { display: flex; gap: 8px; padding: 4px 0; }
+  .wdg .rw i { width: 3px; border-radius: 2px; background: var(--blue); font-style: normal; }
+  .wdg .rw i.d { background: var(--red); }
+  .wdg .rw small { color: var(--sub); display: block; font-size: 11px; }
+  .wdg .ft { color: var(--red); font: 600 12px system-ui; margin-top: 4px; }
+
+  /* Annotations */
+  .zone { position: absolute; border: 1.5px dashed #ffd60a; border-radius: 12px; z-index: 7; pointer-events: none; box-sizing: border-box; }
+  .zone.bad { border-color: #ff453a; }
+  .zl { position: absolute; z-index: 8; font: 700 10px system-ui; color: #ffd60a; background: rgba(0,0,0,.82); border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
+  .zl.bad { color: #ff8a82; }
+
+  /* Additions for phase 7: Erfassen head, habit rows, routine cards, action cards, text fields */
+  .big { font: 800 30px system-ui; letter-spacing: -.4px; padding: 0 8px 8px; flex-shrink: 0; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--sep); font-size: 14.5px; }
+  .item:last-child { border-bottom: 0; }
+  .item .t { flex: 1; min-width: 0; }
+  .item .s { color: var(--sub); font-size: 12px; margin-top: 1px; }
+  .item .v { color: var(--sub); font-size: 13px; white-space: nowrap; }
+  .item .ch { color: var(--sub); font-size: 13px; }
+  .item.new, .list.new { box-shadow: inset 3px 0 0 #ffd60a; }
+  .section span { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .sm { padding: 10px 12px; border-bottom: 1px solid var(--sep); }
+  .sm .k { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--sub); }
+  .sm .k b { font: 600 17px system-ui; color: var(--text); }
+  .pg { height: 4px; border-radius: 99px; background: var(--card2); margin: 6px 0 2px; overflow: hidden; }
+  .pg i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+  .pg.cy i { background: #32ade6; }
+  .mt { display: flex; gap: 16px; margin-top: 8px; }
+  .mt > div { flex: 1; }
+  .mt small { display: block; color: var(--sub); font-size: 11.5px; }
+  .mt b { font: 600 13.5px system-ui; }
+  .qe { padding: 10px 12px; }
+  .qe .r1, .qe .r2 { display: flex; gap: 8px; }
+  .qe .r1 span { flex: 1; text-align: center; background: var(--card2); border-radius: 12px; padding: 8px 0; font: 600 13px system-ui; color: var(--blue); }
+  .qe .r2 { margin-top: 8px; }
+  .qe .r2 span { flex: 1; text-align: center; background: rgba(50,173,230,.18); color: #32ade6; border-radius: 99px; padding: 6px 0; font: 500 13px system-ui; }
+  .ck { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; flex-shrink: 0; display: grid; place-items: center; font: 800 13px system-ui; color: transparent; }
+  .ck.on { background: var(--green); border-color: var(--green); color: #000; }
+  .ck.auto { background: transparent; border-color: var(--green); color: var(--green); }
+  .ck.sq { border-radius: 7px; }
+  .au { display: inline-block; font: 600 10.5px system-ui; color: var(--green); border: 1px solid var(--green); border-radius: 99px; padding: 0 6px; margin-left: 4px; vertical-align: 1px; }
+  .star { color: var(--orange); }
+  .rc { background: var(--card); border-radius: 16px; padding: 10px 12px; margin: 0 0 8px; font-size: 13.5px; }
+  .rc.new { box-shadow: inset 3px 0 0 #ffd60a; }
+  .rc .h { display: flex; justify-content: space-between; align-items: center; font: 700 12px system-ui; color: var(--sub); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 6px; }
+  .rc .h span { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--blue); }
+  .rc .ln { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  .rc .ln .t { flex: 1; min-width: 0; }
+  .rc .ln small { display: block; color: var(--sub); font-size: 12px; }
+  .rc .go { background: var(--blue); color: #fff; font: 600 12.5px system-ui; border-radius: 99px; padding: 6px 12px; white-space: nowrap; }
+  .rc .x { color: var(--sub); font-size: 15px; padding: 0 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 500 12.5px system-ui; border-radius: 99px; padding: 5px 10px; background: var(--card2); color: var(--dim); }
+  .chip.on { background: rgba(48,209,88,.22); color: var(--green); font-weight: 600; }
+  .il { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--sub); margin: 0 6px 8px; }
+  .il b { color: var(--text); font-weight: 600; }
+  .txt { background: var(--row); border-radius: 12px; padding: 9px 12px; font-size: 14px; min-height: 20px; margin-bottom: 4px; position: relative; line-height: 1.4; }
+  .txt.ph { color: var(--sub); }
+  .txt .mic { position: absolute; right: 10px; bottom: 8px; color: var(--sub); font-size: 15px; }
+  .ac { background: var(--row); border: 1px dashed var(--purple); border-radius: 14px; padding: 9px 12px; margin-bottom: 6px; font-size: 13.5px; }
+  .ac .c { color: var(--purple); font-size: 11.5px; margin-bottom: 3px; }
+  .ac b { display: block; font-size: 14px; }
+  .ac small { display: block; color: var(--sub); font-size: 13px; margin: 1px 0 7px; }
+  .ac .bt { display: flex; justify-content: space-between; }
+  .ac .bt span { font: 600 13px system-ui; border-radius: 99px; padding: 5px 12px; background: var(--card2); color: var(--blue); }
+  .ac .bt span.p { background: var(--blue); color: #fff; }
+  .ac.done { border: 0; }
+  .ac.done .c { color: var(--green); }
+  .pbtn { background: var(--blue); color: #fff; text-align: center; font: 600 15px system-ui; border-radius: 14px; padding: 12px 0; margin: 8px 0 4px; }
+  .pbtn.pu { background: rgba(175,82,222,.9); }
+  .pbtn.sec { background: transparent; color: var(--blue); font-weight: 400; padding: 6px 0; }
+  .pt { display: flex; gap: 10px; font-size: 13.5px; line-height: 1.4; margin: 8px 2px; }
+  .pt i { font-style: normal; color: var(--blue); width: 22px; flex-shrink: 0; text-align: center; }
+  .sheet.tall { top: 44px; }
+  .sheet.mid { top: 250px; }
+  .home { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 6px 4px; }
+  .wdg.sm2 { margin: 0; min-height: 150px; box-sizing: border-box; }
+  .wdg .hb { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+  .wdg .hb .ck { width: 20px; height: 20px; font-size: 11px; }
+  .wdg .q { font: 700 26px system-ui; }
+  .bars7 { display: flex; gap: 3px; margin-top: 4px; }
+  .bars7 i { flex: 1; height: 6px; border-radius: 2px; background: var(--card2); }
+  .bars7 i.y { background: var(--green); }
+  .bars7 i.p { background: repeating-linear-gradient(45deg, var(--card2), var(--card2) 2px, transparent 2px, transparent 4px); }
+  .stp { display: inline-flex; border-radius: 8px; background: var(--card2); overflow: hidden; }
+  .stp span { padding: 3px 12px; font-size: 16px; }
+  .stp span + span { border-left: 1px solid var(--sep); }
+  .wd { display: flex; gap: 5px; }
+  .wd span { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 600 12px system-ui; background: var(--card2); color: var(--dim); }
+  .wd span.on { background: var(--blue); color: #fff; }
+  .tb.five span { font-size: 9px; }
+
+  /* Additions for group 1 (Planen, Fokus, Erinnerungen, Ruhezeiten) */
+  h3.q { font-size: 15px; margin: 30px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .phone.snip { height: auto; border-radius: 28px; padding: 14px 12px; }
+  .hg .ev.run { box-shadow: inset 0 0 0 2px var(--green); }
+  .hg .ev.past { opacity: .45; }
+  .hg .ev.tv { background: repeating-linear-gradient(135deg, rgba(142,142,147,.36) 0 1px, rgba(142,142,147,.13) 1px 7px); color: var(--sub); font: 600 11px system-ui; padding: 2px 6px; border-radius: 5px; }
+  .hg .ev.tv.tight { color: var(--orange); background: repeating-linear-gradient(135deg, rgba(255,159,10,.45) 0 1px, rgba(255,159,10,.14) 1px 7px); }
+  .hg .ev.att { background: rgba(10,132,255,.1); border-left: 4px solid rgba(10,132,255,.45); border-bottom: 1px dashed rgba(10,132,255,.5); border-radius: 9px 9px 0 0; color: var(--sub); font: 600 11px system-ui; padding: 2px 8px; }
+  .hg .ev.ghost { background: transparent; border: 1.5px dashed var(--sub); }
+  .hg .ev .go { position: absolute; right: 6px; top: 6px; background: var(--blue); color: #fff; border-radius: 99px; font: 700 11px system-ui; padding: 4px 9px; }
+  .kn { display: inline-block; font: 700 10px system-ui; color: #000; background: var(--orange); border-radius: 99px; padding: 0 6px; margin-left: 4px; }
+  .nl { position: absolute; left: -44px; right: 0; height: 0; border-top: 1px solid var(--red); z-index: 3; }
+  .nl b { position: absolute; left: 0; top: -8px; font: 700 10.5px ui-monospace, monospace; color: var(--red); background: var(--bg); padding-right: 3px; }
+  .nl i { position: absolute; left: 41px; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  .nl.cap { border-top-width: 2px; }
+  .nl.cap b { background: var(--red); color: #fff; border-radius: 99px; padding: 1px 5px; top: -9px; left: -3px; }
+  .nl.cap i { display: none; }
+  .nl.blue { border-color: var(--blue); }
+  .nl.blue b { background: var(--blue); }
+  .nowr { display: flex; align-items: center; gap: 8px; padding: 3px 12px; color: var(--red); font: 700 11.5px ui-monospace, monospace; }
+  .nowr i { flex: 1; height: 1px; background: var(--red); }
+  .lv { color: var(--green); font-weight: 600; }
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 15px system-ui; padding: 2px 6px 10px; }
+  .nb span { color: var(--blue); font-weight: 400; min-width: 76px; }
+  .nb span:last-child { text-align: right; }
+  .ctr { text-align: center; }
+  .sub { color: var(--sub); font-size: 13px; }
+  .clock { font: 600 60px ui-rounded, "SF Pro Rounded", system-ui; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: -1px; line-height: 1.15; }
+  .ring { width: 196px; height: 196px; border-radius: 50%; margin: 12px auto 10px; display: grid; place-items: center; background: conic-gradient(var(--blue) 0 62%, var(--card2) 0); }
+  .ring > div { width: 172px; height: 172px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; align-content: center; text-align: center; }
+  .ring .clock { font-size: 42px; }
+  .ring.s { width: 120px; height: 120px; }
+  .ring.s > div { width: 104px; height: 104px; }
+  .ring.s .clock { font-size: 27px; }
+  .rbs { display: flex; justify-content: center; gap: 26px; margin: 10px 0 6px; text-align: center; font-size: 11.5px; color: var(--sub); }
+  .rb { width: 56px; height: 56px; border-radius: 50%; background: var(--card2); display: grid; place-items: center; font-size: 20px; color: var(--text); margin: 0 auto 4px; }
+  .rb.p { background: var(--blue); color: #fff; }
+  .rb.x { color: var(--red); }
+  .fbar { margin: 6px auto 0; width: 96%; border-radius: 24px; padding: 8px 14px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; box-sizing: border-box; position: relative; z-index: 3; }
+  .fbar .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fbar small { display: block; color: var(--sub); font-size: 11.5px; }
+  .fbar .c { font: 600 15px ui-rounded, system-ui; font-variant-numeric: tabular-nums; }
+  .mr { display: inline-block; vertical-align: middle; width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; background: conic-gradient(#0a84ff 0 62%, rgba(128,128,128,.4) 0); -webkit-mask: radial-gradient(circle, transparent 5.5px, #000 6px); mask: radial-gradient(circle, transparent 5.5px, #000 6px); }
+  .la { background: rgba(44,44,48,.94); color: #fff; border-radius: 24px; padding: 13px 16px; margin: 0 2px 10px; font-size: 13.5px; }
+  .la .r { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .la .big2 { font: 600 34px ui-rounded, system-ui; font-variant-numeric: tabular-nums; }
+  .la small { color: #aeaeb2; }
+  .la .bt { display: inline-block; background: rgba(255,255,255,.16); border-radius: 99px; padding: 5px 11px; font: 600 12px system-ui; margin: 8px 6px 0 0; }
+  .la .bt.p { background: #0a84ff; }
+  .la .pg { background: rgba(255,255,255,.18); margin: 8px 0 0; }
+  .la .pg i { background: #0a84ff; }
+  .cap2 { color: var(--sub); font: 600 10.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 8px 6px 4px; }
+  .di { background: #000; color: #fff; border: 1px solid #2c2c2e; border-radius: 99px; height: 36px; width: 236px; margin: 0 auto 8px; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; font: 600 13px ui-rounded, system-ui; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+  .di.min { width: 36px; padding: 0; justify-content: center; }
+  .di.exp { border-radius: 36px; height: auto; width: auto; display: block; padding: 16px 18px; margin: 0 2px 4px; }
+  .di .ac2 { color: #0a84ff; }
+  .dirow { display: flex; justify-content: center; gap: 10px; }
+  .pcs { display: flex; flex-wrap: wrap; gap: 9px; font-size: 25px; padding: 10px 12px; }
+  .pcs .w { filter: grayscale(1); opacity: .45; }
+  .pcs .n { width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font: 700 14px system-ui; }
+  .pcs .n.w { background: transparent; border: 2px solid var(--sub); color: var(--sub); box-sizing: border-box; filter: none; opacity: 1; }
+  .wall { display: flex; gap: 6px; align-items: flex-end; height: 132px; padding: 10px 12px 4px; }
+  .wall > div { flex: 1; display: flex; flex-direction: column-reverse; gap: 3px; }
+  .wall b { display: block; border-radius: 4px; background: var(--blue); }
+  .wall b.o { background: transparent; border: 1.5px dashed var(--sub); box-sizing: border-box; }
+  .wd7 { display: flex; gap: 6px; padding: 0 12px 10px; color: var(--sub); font-size: 11px; text-align: center; }
+  .wd7 span { flex: 1; }
+  .dv { position: relative; height: 8px; background: var(--card2); border-radius: 99px; margin: 7px 0 3px; }
+  .dv::before { content: ""; position: absolute; left: 33.3%; top: -4px; bottom: -4px; width: 2px; background: var(--sub); }
+  .dv i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: var(--orange); }
+  .dv i.less { background: var(--blue); }
+  .dvs { display: flex; justify-content: space-between; color: var(--sub); font-size: 10.5px; }
+  .day24 { position: relative; height: 14px; border-radius: 99px; background: var(--card2); margin: 4px 0; overflow: hidden; }
+  .day24 i { position: absolute; top: 0; bottom: 0; background: var(--purple); }
+  .bell { color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .sugg { padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .sugg small { display: block; color: var(--sub); font-size: 12px; }
+  .ckm { color: var(--blue); font-weight: 700; }
+  .tlx { position: relative; height: 62px; margin: 4px 0 10px; font-size: 10.5px; color: var(--sub); }
+  .tlx .ax { position: absolute; left: 0; right: 0; top: 24px; height: 10px; background: var(--card2); border-radius: 99px; }
+  .tlx .sp { position: absolute; top: 24px; height: 10px; border-radius: 99px; }
+  .tlx .sp.f { background: var(--purple); }
+  .tlx .sp.q { background: #5e5ce6; }
+  .tlx .m { position: absolute; top: 16px; width: 2px; height: 26px; background: var(--orange); }
+  .tlx .m.ok { background: var(--green); }
+  .tlx .m.bad { background: var(--red); }
+  .tlx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; color: var(--text); font-weight: 600; }
+  .tlx em { position: absolute; top: 46px; font-style: normal; transform: translateX(-50%); white-space: nowrap; }
+  .swipe { display: flex; align-items: stretch; }
+  .swipe .act { background: var(--blue); color: #fff; font: 600 12px system-ui; display: grid; place-items: center; padding: 0 14px; }
+  .fr .v .tog { display: inline-block; vertical-align: middle; }
+  .pages { display: flex; width: 200%; transform: translateX(-27%); gap: 10px; }
+  .pages > div { width: 50%; }
+</style>
+</head>
+<body>
+
+<h1>Tagwerk · Erinnerungen an Kalendereinträgen und Zeitblöcken · Befund, Entscheidungen und Mockups (KE)</h1>
+<p class="lead">Anlass: der Wunsch, bei Kalendereinträgen und bei den in den Kalender eingeplanten Aufgaben selbst einzustellen, wann erinnert wird (eine Woche vorher, einen Tag vorher, eine Stunde, eigene Angabe). Ein großer Teil davon ist seit #151 gebaut; diese Datei trennt deshalb zuerst den Befund von den offenen Fragen. Jede offene Frage hat ein Kürzel, drei Varianten und eine markierte Empfehlung mit Begründung und Folgen. Die Variante mit der Marke „heute“ zeigt den gebauten Stand, nachgezeichnet aus dem Quelltext. Gelb markiert ist, worauf es in einem Bild ankommt. Die Ausschnitte zeigen nur den betroffenen Teil des Bildschirms, hell und dunkel im Wechsel. Alle Daten sind erfunden, Stichtag ist Donnerstag, 3. Dezember 2026. Die Bilder sind statisches HTML und nicht maßstabsgetreu. <b>Außer den „heute“-Varianten ist nichts davon gebaut.</b> Es gelten die Entscheidungen ER1b bis ER9b aus <code>2026-11-20-g1-planen-fokus-erinnerungen-mockups.html</code>: eine Zeile mit Kurzform, Auswahlseite mit Häkchen als Seite im Navigationsstapel, kein Blatt auf Blatt, „Zum Beginn“ für Termine, „Hinweise im Kalender“ als Name der Kalenderalarme.</p>
+<div class="box warn"><h3>Befund: Was heute geht (aus dem Quelltext gelesen, Pfade unter <code>app/Tagwerk/</code> bzw. <code>app/Packages/</code>)</h3><div class="tablewrap"><table class="sum"><tr><th>Eintrag</th><th>Heute einstellbar</th><th>Weg</th></tr>
+<tr><td><b>Termin in schreibbarem Kalender</b></td><td>Beliebig viele Hinweise als EKAlarm: fünf Vorgaben, eigene Abstände, „N Tage vorher um HH:MM“. Neue Termine starten mit dem Standard „Kalendertermine“ (Vorgabe: keine).</td><td>Antippen → „Bearbeiten …“ → Abschnitt „Hinweise im Kalender“ → Zeile → „Sichern“ (<code>Planning/EventEditSheet.swift</code> Z. 66–73)</td></tr>
+<tr><td><b>Zeitblock einer Aufgabe</b></td><td>Dasselbe, über dasselbe Blatt (der Block ist ein Termin im Tagwerk-Kalender). Kein Standard, neue Blöcke immer ohne Hinweis.</td><td>Wie oben; das Blatt heißt „Termin bearbeiten“ (<code>Planning/EntrySheet.swift</code> Z. 170–171)</td></tr>
+<tr><td><b>Abonnierter Kalender, Einladung</b></td><td>Nichts. Umweg: „Als Deadline markieren“, dann Tagwerk-Mitteilungen; Kalenderhinweise nur lesbar.</td><td><code>EntrySheet.swift</code> Z. 117, 170, 221; <code>Reminders/DeadlineReminderModel.swift</code> Z. 39–46</td></tr>
+<tr><td><b>Serie</b></td><td>Wie Termin; „Sichern“ fragt „Nur diesen Termin“ / „Diesen und alle folgenden“. Die Frage gilt für alle Änderungen des Blatts gemeinsam.</td><td><code>EventEditSheet.swift</code> Z. 88, 93–96</td></tr>
+<tr><td><b>Deadline-Termin</b></td><td>Zeile „Erinnerungen“ direkt im Detailblatt, zwei Listen (Tagwerk-Mitteilungen und Kalenderhinweise).</td><td><code>EntrySheet.swift</code> Z. 117–119, 238–250</td></tr></table></div>
+<p style="margin:8px 0 0"><b>Die Lücke</b> ist für Termine und Zeitblöcke die Auffindbarkeit, nicht die Funktion (KE1). Echte Funktionslücken sind: kein Standard für Zeitblöcke (KE3), nichts für schreibgeschützte Termine (KE4), Hinweise gehen beim Duplizieren und Neuplanen verloren (KE5), und die Uhrzeit-Form hält bei Einträgen mit Uhrzeit nicht, was sie anzeigt (KE6).</p></div>
+<div class="box neutral"><h3>Entscheidungen auf einen Blick</h3><div class="tablewrap"><table class="sum"><tr><th>Kürzel</th><th>Frage</th><th>Varianten</th><th>Empfehlung</th></tr><tr><td><b>KE1</b></td><td>Zugang zur Erinnerung eines Termins oder Zeitblocks</td><td>KE1a Nur in „Termin bearbeiten“ · KE1b Zeile im Detailblatt, Auswahl als Unterseite · KE1c Zusätzlich Schnellmenü</td><td><span class="code r">KE1b</span> Schließt die Lücke der Auffindbarkeit mit gebauten Bausteinen, drei statt vier bis sechs Tipps.</td></tr><tr><td><b>KE2</b></td><td>Vorgaben auf der Auswahlseite</td><td>KE2a Fünf Vorgaben und „Eigene …“ · KE2b Neun Vorgaben · KE2c Fünf und „Zuletzt verwendet“</td><td><span class="code r">KE2a</span> Die gewünschten Abstände sind vorhanden; eine längere Liste kostet Übersicht bei großer Schrift.</td></tr><tr><td><b>KE3</b></td><td>Standard-Erinnerung für Zeitblöcke</td><td>KE3a Kein Standard · KE3b Eigene Art „Zeitblöcke“, Vorgabe „Keine“ · KE3c Standard „Kalendertermine“ mitnutzen</td><td><span class="code r">KE3b</span> Trennt Termine und Arbeitsblöcke und ändert ohne Zutun nichts.</td></tr><tr><td><b>KE4</b></td><td>Schreibgeschützte Kalender und Einladungen</td><td>KE4a Keine Zeile · KE4b Tagwerk-Mitteilung statt Kalenderhinweis · KE4c Gesperrte Zeile mit Grund</td><td><span class="code r">KE4b</span> Nur so gilt der Wunsch für alle Kalendereinträge; kostet Kontingent nur für Termine mit eigener Liste.</td></tr><tr><td><b>KE5</b></td><td>Hinweise beim Duplizieren und Neuplanen</td><td>KE5a Neue Blöcke ohne Hinweis · KE5b Kopie erbt, neue Blöcke bekommen den Standard · KE5c Hinweis gehört zur Aufgabe</td><td><span class="code r">KE5b</span> Zwei Regeln ohne neuen Speicher; Verschieben behält die Hinweise schon heute.</td></tr><tr><td><b>KE6</b></td><td>„N Tage vorher um HH:MM“ bei Einträgen mit Uhrzeit</td><td>KE6a Ohne Erklärung · KE6b Vorschau nennt den gespeicherten Abstand · KE6c Tagwerk stellt die Uhrzeit nach</td><td><span class="code r">KE6b</span> Behebt die falsche Erwartung mit einem Satz.</td></tr></table></div></div>
+<h2><span class="area">1</span> Zugang</h2><p class="lead">Wo die Erinnerung eines Termins oder Zeitblocks zu finden ist.</p>
+<h3 class="q"><span class="code">KE1</span>Zugang: Wo ist die Erinnerung eines Termins oder Zeitblocks erreichbar?</h3><p class="lead">Heute: Das Detailblatt (<code>EntrySheet.swift</code>) zeigt eine Zeile „Erinnerungen“ nur für Deadline-Termine (Z. 117–119, 238–250). Für alle anderen Termine und für Zeitblöcke führt der Weg über „Bearbeiten …“ am Ende des Blatts (Z. 170–171) zum Abschnitt „Hinweise im Kalender“ unterhalb von „Notiz“ (<code>EventEditSheet.swift</code> Z. 66–73). Das sind vier Tipps und zweimal Scrollen für eine Vorgabe, sechs und mehr für einen eigenen Abstand. Die Funktion ist vorhanden, aber nicht auffindbar.</p><div class="grid"><div><p class="label"><span class="code">KE1a</span><b>Nur im Blatt „Termin bearbeiten“</b><span class="same">heute</span></p><div class="phone snip"><div class="nb"><span></span>Zeitblock<span>Fertig</span></div><div class="fs"><div class="fr col"><b>Steuererklärung vorbereiten</b><small>Freitag, 4. Dezember 2026 um 09:00 – 10:30</small></div><div class="fr "><span>Kalender</span><span class="v">Tagwerk</span></div></div><div class="fs"><div class="fr "><span>Beginn</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">09:00</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Dauer</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1 h 30 min</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div></div><div class="fs"><div class="fr"><span>Zählt als</span><div class="seg2" style="max-width:190px"><span class="on">Belegt</span><span>Frei</span></div></div></div><div class="ff">… Deadline, Vorbereitung, Aufgabe …</div><div class="fs"><div class="fr a"><span>Fokus starten</span><span class="v"></span></div><div class="fr a"><span>Duplizieren</span><span class="v">10:45 · 45 min</span></div><div class="fr a"><span>Auf anderen Tag …</span><span class="v"></span></div><div class="fr a new"><span>Bearbeiten …</span><span class="v"></span></div><div class="fr x"><span>Zeitblock löschen</span><span class="v"></span></div><div class="fr a"><span>Im Kalender öffnen</span><span class="v"></span></div></div></div><p class="pc">Der Einstieg heißt „Bearbeiten …“ und steht in der letzten Gruppe; im halbhohen Blatt liegt er unter der Falz. Nichts im Blatt verrät, ob der Eintrag überhaupt erinnert.</p></div><div><p class="label"><span class="code r">KE1b</span><b>Zeile „Erinnerungen“ im Detailblatt, Auswahl als Unterseite</b><span class="rec">Empfehlung</span></p><div class="phone snip light"><div class="nb"><span></span>Zeitblock<span>Fertig</span></div><div class="fs"><div class="fr col"><b>Steuererklärung vorbereiten</b><small>Freitag, 4. Dezember 2026 um 09:00 – 10:30</small></div><div class="fr "><span>Kalender</span><span class="v">Tagwerk</span></div></div><div class="fs"><div class="fr "><span>Beginn</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">09:00</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Dauer</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1 h 30 min</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr new"><span>Erinnerungen</span><span class="v">15 Minuten vorher ›</span></div></div><div class="fs"><div class="fr"><span>Zählt als</span><div class="seg2" style="max-width:190px"><span class="on">Belegt</span><span>Frei</span></div></div></div><div class="fh">Unterseite (Push im selben Blatt)</div><div class="nb"><span>‹ Zeitblock</span>Erinnerungen<span></span></div><div class="fh">Hinweise im Kalender</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div><div class="ff">Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.</div></div><p class="pc">Dieselbe Form wie bei Aufgaben (ER1b/ER2b): eine Zeile mit Kurzform, die Auswahl als Seite im Navigationsstapel des Blatts, kein Blatt auf Blatt. Drei Tipps bis zur Vorgabe. Ohne Hinweis steht „Keine“; „Standard ·“ entfällt, weil ein bestehender Termin keinem Standard folgt. <b>Annahme:</b> geschrieben wird einmal beim Verlassen der Unterseite; bei Serien fragt dann der Dialog aus ER8b („Nur am 4. Dez.“ / „Ab 4. Dez. für alle folgenden“), der am Formular hängt, nicht an der Zeile (PR #202).</p></div><div><p class="label"><span class="code">KE1c</span><b>Zusätzlich Schnellmenü am Eintrag</b></p><div class="phone snip"><div class="list"><div class="tl hot"><span class="tm">09:00</span><span class="bar p"></span><div class="tx">Steuererklärung vorbereiten<small>1 h 30 min · Zeitblock</small></div></div><div class="tl"><span class="tm">11:00</span><span class="bar"></span><div class="tx">Zahnarzt<small>1 h · Privat</small></div></div></div><div class="menu glass" style="position:relative;margin:6px 0 0 40px"><div>Öffnen<span>›</span></div><div class="new">Erinnern<span>15 min ›</span></div><div>Als Deadline markieren<span>⚑</span></div><div>Auf Frei setzen<span>◌</span></div></div><div class="ff">Untermenü „Erinnern“: Keine · Zum Beginn · 15 Minuten · 1 Stunde · 1 Tag · 1 Woche · Eigene …</div></div><p class="pc">Zwei Tipps nach langem Druck. Geht aber nur in der Listen- und Wochenansicht: Im Stundenraster ist langes Halten das Verschieben (<code>TimelineCanvas.swift</code> Z. 381), ein Kontextmenü gibt es dort nicht, und Zeitblock-Zeilen haben heute gar kein Menü. Ein Untermenü kann keine Mehrfachauswahl offen halten; „Eigene …“ müsste doch das Blatt öffnen.</p></div></div><div class="box"><h3>Empfehlung KE1b</h3>Sie schließt die eigentliche Lücke (Auffindbarkeit) mit vorhandenen Bausteinen: <code>ReminderSelectionRows</code>, <code>ReminderListModel</code> und <code>EventDraft.alarms</code> sind gebaut, <code>EntrySheet</code> hat bereits einen <code>NavigationStack</code> mit Unterseiten („Mit Aufgabe verknüpfen …“). Das Blatt „Termin bearbeiten“ behält seinen Abschnitt. <b>Folgen:</b> kein Mitteilungskontingent (EKAlarm); der Hinweis ist in Apple Kalender, auf Mac und Watch sichtbar und änderbar; eine Zeile mehr im Detailblatt, bei großer Schrift bricht die Kurzform unter das Etikett um (wie die Deadline-Zeile heute). KE1c wäre ein späterer Zusatz, kein Ersatz.</div>
+<h3 class="q"><span class="code">KE1</span>Ergänzung: Serienfrage und großer Schriftgrad für KE1b</h3><p class="lead">Kein eigener Entscheid, nur die Darstellung zweier Folgen von KE1b.</p><div class="grid"><div><p class="label"><b>Serientermin: Frage beim Verlassen der Unterseite (Wortlaut ER8b)</b></p><div class="phone snip"><div class="nb"><span>‹ Termin</span>Erinnerungen<span></span></div><div class="fh">Hinweise im Kalender</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"><span class="ckm">✓</span></span></div></div><div class="dialog glass" style="position:relative;left:0;right:0;bottom:0;margin-top:10px"><b>Erinnerungen für welche Termine ändern?</b><div>Nur am 7. Dez.</div><div>Ab 7. Dez. für alle folgenden</div><div style="font-weight:600">Abbrechen</div></div></div><p class="pc">Heute fragt „Sichern“ im Bearbeiten-Blatt „Dieser Termin wiederholt sich“ mit „Nur diesen Termin“ / „Diesen und alle folgenden“. Für die neue Zeile gilt der Wortlaut mit Datum aus ER8b. „Abbrechen“ verwirft die Änderung. <b>Hinweis:</b> EventKit speichert für „alle folgenden“ einen Abstand für die ganze Serie; über eine Zeitumstellung hinweg kann ein Uhrzeit-Hinweis eine Stunde abweichen (<code>AlarmMapping.swift</code> Z. 32–34).</p></div><div><p class="label"><b>Größte Schriftstufe: Kurzform bricht unter das Etikett</b></p><div class="phone snip light" style="font-size:21px"><div class="fs"><div class="fr col" style="font-size:21px">Erinnerungen<small style="font-size:19px">15 Minuten vorher + 1 weitere ›</small></div></div></div><p class="pc">Wie die Deadline-Zeile heute (<code>LabeledContent</code>): Etikett und Wert stehen untereinander, nichts wird abgeschnitten. VoiceOver liest „Erinnerungen, 15 Minuten vorher + 1 weitere, Taste“. Die Häkchen der Auswahlseite tragen das Merkmal „ausgewählt“ (<code>ReminderSelection.swift</code> Z. 70), nicht nur die Farbe.</p></div></div>
+<h2><span class="area">2</span> Auswahl</h2><p class="lead">Welche Abstände die Auswahlseite anbietet.</p>
+<h3 class="q"><span class="code">KE2</span>Vorgaben auf der Auswahlseite</h3><p class="lead">Heute bietet die Seite mit Uhrzeit „Zum Beginn“, 15 Minuten, 1 Stunde, 1 Tag und 1 Woche, ganztägig „Am Tag selbst“, 1 Tag und 1 Woche (<code>ReminderChoices.swift</code> Z. 6–12), dazu jede gesetzte eigene Erinnerung als Zeile und „Eigene …“ bzw. „Hinweis hinzufügen“ (<code>ReminderSelection.swift</code> Z. 48–77). Mehrfachauswahl ist gebaut. Die im Wunsch genannten Beispiele (1 Woche, 1 Tag, 1 Stunde, eigene) sind damit alle vorhanden. Die Liste gilt für Aufgaben, Deadlines und Termine gemeinsam.</p><div class="grid"><div><p class="label"><span class="code r">KE2a</span><b>Fünf Vorgaben und „Eigene …“</b><span class="rec">Empfehlung</span></p><div class="phone snip light"><div class="nb"><span>‹ Termin</span>Erinnerungen<span></span></div><div class="fh">Hinweise im Kalender</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>3 Tage vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div><div class="ff">„3 Tage vorher“ ist eine eigene Erinnerung; gesetzt erscheint sie als Zeile.</div></div><p class="pc">Der gebaute Stand (ER2b). Kurz genug, um auch in der größten Schriftstufe ohne langes Scrollen zu passen; jeder eigene Abstand wird nach dem Setzen selbst zur Zeile.</p></div><div><p class="label"><span class="code">KE2b</span><b>Neun Vorgaben wie in Apple Kalender</b></p><div class="phone snip"><div class="nb"><span>‹ Termin</span>Erinnerungen<span></span></div><div class="fh">Hinweise im Kalender</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr new"><span>5 Minuten vorher</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr new"><span>30 Minuten vorher</span><span class="v"></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"></span></div><div class="fr new"><span>2 Stunden vorher</span><span class="v"></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr new"><span>2 Tage vorher</span><span class="v"></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div></div><p class="pc">Seltener „Eigene …“ nötig. Die Liste wird fast doppelt so lang und gälte ohne Sonderfall auch für Aufgaben und Deadlines; bei großer Schrift rutscht „Eigene …“ aus dem ersten Bildschirm.</p></div><div><p class="label"><span class="code">KE2c</span><b>Fünf Vorgaben und „Zuletzt verwendet“</b></p><div class="phone snip light"><div class="nb"><span>‹ Termin</span>Erinnerungen<span></span></div><div class="fh">Hinweise im Kalender</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fh">Zuletzt verwendet</div><div class="fs"><div class="fr new"><span>3 Tage vorher</span><span class="v"></span></div><div class="fr new"><span>2 Stunden vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div></div><p class="pc">Passt sich an die eigenen Gewohnheiten an. Braucht einen neuen Speicher für die letzten eigenen Abstände und eine Regel, wann sie verfallen; das ist heute nicht vorhanden.</p></div></div><div class="box"><h3>Empfehlung KE2a (nichts ändern)</h3>Die Auswahl ist nicht die Lücke. „Eigene …“ deckt 0–999 Minuten, Stunden, Tage oder Wochen vorher und „N Tage vorher um HH:MM“ ab (<code>ReminderOffsetPicker.swift</code> Z. 32–48, Grenzen in <code>ReminderOffset.swift</code> Z. 30–31). KE2b lohnt nur, wenn 5 und 30 Minuten oder 2 Tage regelmäßig gebraucht werden; das weiß nur der Nutzer (siehe offene Fragen).</div>
+<h2><span class="area">3</span> Standard für Zeitblöcke</h2><p class="lead">Ob eingeplante Aufgaben von sich aus erinnern.</p>
+<h3 class="q"><span class="code">KE3</span>Standard-Erinnerung für Zeitblöcke</h3><p class="lead">Heute entstehen Zeitblöcke immer ohne Hinweis: <code>BlockDraft</code> kennt keine Alarme (<code>CalendarStore.swift</code> Z. 5–17), <code>createBlock</code> setzt keine (<code>EventKitGateway.swift</code> Z. 397–410). Der Standard „Kalendertermine“ gilt nur für Termine, die im Blatt „Neuer Termin“ entstehen (<code>EventEditSheet.swift</code> Z. 32), nicht für Zeitblöcke. Eine Art für Zeitblöcke gibt es nicht (<code>ReminderDefaults.swift</code> Z. 5–9). Alle Wege zum Zeitblock (Planen-Ansicht, KI-Plan, Assistent, Duplizieren, Reste verteilen) laufen durch <code>BlockPlanner.createBlock</code> (<code>BlockPlanner.swift</code> Z. 37), ein Standard ließe sich also an einer Stelle setzen.</p><div class="grid"><div><p class="label"><span class="code">KE3a</span><b>Kein Standard, Hinweis nur von Hand</b><span class="same">heute</span></p><div class="phone snip"><div class="nb"><span>‹ Zurück</span>Standard-Erinnerungen<span></span></div><div class="fs"><div class="fr "><span>Kalendertermine</span><span class="v">15 Minuten vorher ›</span></div><div class="fr "><span>Apple Erinnerungen</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>GitHub-Issues</span><span class="v">1 Tag vorher um 18:00 ›</span></div><div class="fr "><span>Lokale Aufgaben</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>Deadline-Termine</span><span class="v">1 Woche vorher + 2 weitere ›</span></div></div><div class="ff">Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine nur beim Anlegen in Tagwerk.</div></div><p class="pc">Kein unerwarteter Ton. Wer an jeden Block erinnert werden will, setzt den Hinweis bei jedem Block neu, auch nach jedem KI-Plan.</p></div><div><p class="label"><span class="code r">KE3b</span><b>Eigene Art „Zeitblöcke“, Vorgabe „Keine“</b><span class="rec">Empfehlung</span></p><div class="phone snip light"><div class="nb"><span>‹ Zurück</span>Standard-Erinnerungen<span></span></div><div class="fs"><div class="fr "><span>Kalendertermine</span><span class="v">15 Minuten vorher ›</span></div><div class="fr new"><span>Zeitblöcke</span><span class="v">Keine ›</span></div><div class="fr "><span>Apple Erinnerungen</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>GitHub-Issues</span><span class="v">1 Tag vorher um 18:00 ›</span></div><div class="fr "><span>Lokale Aufgaben</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>Deadline-Termine</span><span class="v">1 Woche vorher + 2 weitere ›</span></div></div><div class="fh">Unterseite „Zeitblöcke“</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div><div class="ff">Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.</div></div><p class="pc">Sechste Zeile in der Übersicht aus ER7b. Zeitblöcke haben immer eine Uhrzeit, die Unterseite ist deshalb direkt die Auswahl (keine Zwischenseite „Mit Uhrzeit / Ganztägig“). Mit der Vorgabe „Keine“ ändert sich ohne Zutun nichts.</p></div><div><p class="label"><span class="code">KE3c</span><b>Zeitblöcke übernehmen „Kalendertermine“</b></p><div class="phone snip"><div class="nb"><span>‹ Zurück</span>Standard-Erinnerungen<span></span></div><div class="fs"><div class="fr "><span>Kalendertermine</span><span class="v">15 Minuten vorher ›</span></div><div class="fr "><span>Apple Erinnerungen</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>GitHub-Issues</span><span class="v">1 Tag vorher um 18:00 ›</span></div><div class="fr "><span>Lokale Aufgaben</span><span class="v">Zur Fälligkeit ›</span></div><div class="fr "><span>Deadline-Termine</span><span class="v">1 Woche vorher + 2 weitere ›</span></div></div><div class="ff">Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine <b style="color:var(--text)">und Zeitblöcke</b> beim Anlegen in Tagwerk.</div></div><p class="pc">Keine neue Einstellung. Koppelt aber zwei verschiedene Dinge: Wer 15 Minuten vor Terminen erinnert werden will, bekäme das auch vor jedem der Zeitblöcke eines KI-Plans.</p></div></div><div class="box"><h3>Empfehlung KE3b</h3>Termine mit anderen und eigene Arbeitsblöcke haben verschiedene Dringlichkeit; eine eigene Art hält das getrennt und folgt dem Muster „jede Art ihr Standard“. <b>Folgen:</b> Als EKAlarm belastet der Standard das Kontingent von 64 Mitteilungen nicht (<code>NotificationBudget.swift</code>); die Hinweise erscheinen auf allen Geräten mit dem Tagwerk-Kalender und umgehen die Ruhezeiten von Tagwerk. Ein KI-Plan mit acht Blöcken erzeugt acht Hinweise am Tag; das ist gewollt zu bestätigen. <code>ReminderKind</code> bekommt einen Fall, die Sicherung trägt die Standards als Datenblock (<code>BackupDTOs.swift</code> Z. 1540), ältere Sicherungen bleiben lesbar; eine ältere App-Version überliest die neue Art still (<code>ReminderDefaults.swift</code> Z. 46). <b>Nicht belegt:</b> ob iOS neuen, per EventKit angelegten Terminen den Standardhinweis aus den iOS-Kalendereinstellungen von sich aus mitgibt; das ist am Gerät zu prüfen, sonst käme ein doppelter Hinweis.</div>
+<h2><span class="area">4</span> Schreibgeschützte Termine</h2><p class="lead">Abonnierte Kalender, Feiertage, Einladungen.</p>
+<h3 class="q"><span class="code">KE4</span>Schreibgeschützte Kalender und Einladungen</h3><p class="lead">Heute fehlt bei abonnierten Kalendern und Einladungen „Bearbeiten …“ (<code>EntrySheet.swift</code> Z. 170), der Schreibweg lehnt sie ab (<code>CalendarBlockRules.checkEditable</code>, <code>EventKitGateway.swift</code> Z. 442). Eine Erinnerung ist nur über einen Umweg möglich: „Als Deadline markieren“ (gilt nur in Tagwerk, Z. 221) blendet die Zeile „Erinnerungen“ ein; deren Blatt bietet Tagwerk-Mitteilungen und zeigt die Kalenderhinweise nur lesbar mit Grund (<code>DeadlineReminderSheet.swift</code> Z. 38–57, <code>DeadlineReminderModel.swift</code> Z. 39–46). Tagwerk-Mitteilungen für gewöhnliche Termine gibt es nicht: Der Mitteilungsplan kennt nur Aufgaben und Deadline-Termine (<code>NotificationPlan.swift</code> Z. 118–124).</p><div class="grid"><div><p class="label"><span class="code">KE4a</span><b>Keine Zeile</b><span class="same">heute</span></p><div class="phone snip light"><div class="nb"><span></span>Termin<span>Fertig</span></div><div class="fs"><div class="fr col"><b>Vorlesung Statistik</b><small>Montag, 7. Dezember 2026 um 10:15 – 11:45</small></div><div class="fr "><span>Kalender</span><span class="v">Uni (abonniert) 🔒</span></div></div><div class="fs"><div class="fr "><span>Beginn</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">10:15</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Dauer</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1 h 30 min</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div></div><div class="ff">Abonnierter oder schreibgeschützter Kalender: Zeit und Titel sind hier nicht änderbar.</div></div><p class="pc">Wer an eine Vorlesung aus einem abonnierten Kalender erinnert werden will, muss sie als Deadline markieren. Das färbt sie rot und zählt sie zu den Deadlines.</p></div><div><p class="label"><span class="code r">KE4b</span><b>Zeile sichtbar, Tagwerk-Mitteilung statt Kalenderhinweis</b><span class="rec">Empfehlung</span></p><div class="phone snip"><div class="nb"><span></span>Termin<span>Fertig</span></div><div class="fs"><div class="fr col"><b>Vorlesung Statistik</b><small>Montag, 7. Dezember 2026 um 10:15 – 11:45</small></div><div class="fr "><span>Kalender</span><span class="v">Uni (abonniert) 🔒</span></div></div><div class="fs"><div class="fr "><span>Beginn</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">10:15</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Dauer</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1 h 30 min</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr new"><span>Erinnerungen</span><span class="v">1 Stunde vorher ›</span></div></div><div class="fh">Unterseite</div><div class="nb"><span>‹ Termin</span>Erinnerungen<span></span></div><div class="fh">🔔 Tagwerk-Mitteilungen</div><div class="fs"><div class="fr "><span>Zum Beginn</span><span class="v"></span></div><div class="fr "><span>15 Minuten vorher</span><span class="v"></span></div><div class="fr "><span>1 Stunde vorher</span><span class="v"><span class="ckm">✓</span></span></div><div class="fr "><span>1 Tag vorher</span><span class="v"></span></div><div class="fr "><span>1 Woche vorher</span><span class="v"></span></div></div><div class="fs"><div class="fr a"><span>Eigene …</span><span class="v">›</span></div></div><div class="ff">Kommen als Mitteilung von Tagwerk, nur auf diesem Gerät. Ruhezeiten und Fokus-Filter gelten.</div><div class="fh">⏰ Hinweise im Kalender (Apple)</div><div class="fs"><div class="fr "><span><span style="color:var(--sub)">Keine</span></span><span class="v"></span></div></div><div class="ff">Dieser Kalender ist schreibgeschützt.</div></div><p class="pc">Die zwei benannten Abschnitte aus ER5b, hier mit vertauschten Rollen: änderbar ist nur die Tagwerk-Mitteilung. Der Termin bleibt ein gewöhnlicher Termin.</p></div><div><p class="label"><span class="code">KE4c</span><b>Zeile sichtbar, aber gesperrt mit Grund</b></p><div class="phone snip light"><div class="nb"><span></span>Termin<span>Fertig</span></div><div class="fs"><div class="fr col"><b>Vorlesung Statistik</b><small>Montag, 7. Dezember 2026 um 10:15 – 11:45</small></div><div class="fr "><span>Kalender</span><span class="v">Uni (abonniert) 🔒</span></div></div><div class="fs"><div class="fr "><span>Beginn</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">10:15</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Dauer</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1 h 30 min</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span><span style="color:var(--sub)">Erinnerungen</span></span><span class="v">Keine 🔒</span></div></div><div class="ff">Abonnierter oder schreibgeschützter Kalender: Zeit, Titel und Hinweise sind hier nicht änderbar.</div></div><p class="pc">Ehrlich und ohne neue Technik, löst den Wunsch für diese Termine aber nicht.</p></div></div><div class="box"><h3>Empfehlung KE4b</h3>Nur so ist „bei Kalendereinträgen selbst einstellen“ für alle Einträge erfüllt. <b>Folgen:</b> Diese Mitteilungen zählen zum Anteil „Aufgaben und Deadlines“ (44 von 64, <code>NotificationBudget.swift</code>); weil es keinen Standard gibt, zählen nur Termine mit eigener Liste. Sie erscheinen nicht in Apple Kalender und nicht auf anderen Geräten. Nötig sind ein neuer Schlüssel in <code>ReminderOverride</code> für Termine und ein dritter Eingang im Mitteilungsplan; beides ist neu, kein Umbau. <b>Annahme, am Gerät zu prüfen:</b> Bei Einladungen in schreibbaren Konten lässt Apple Kalender eigene Hinweise zu; ob EventKit das Speichern eines Alarms an einer Einladung erlaubt, ist im Code nicht belegt (Tagwerk sperrt Einladungen heute pauschal). Trifft es zu, könnten Einladungen statt KE4b den normalen Kalenderhinweis bekommen.</div>
+<h2><span class="area">5</span> Verschieben, Duplizieren, Neuplanen</h2><p class="lead">Was mit gesetzten Hinweisen passiert, wenn sich der Plan ändert.</p>
+<h3 class="q"><span class="code">KE5</span>Hinweise beim Verschieben, Duplizieren und Neuplanen von Zeitblöcken</h3><p class="lead">Befund: <b>Verschieben behält die Hinweise.</b> Alle Wege (Ziehen, ±15 min, „Auf anderen Tag …“, Arbeitstag ändern mit „Zeitblöcke mitverschieben“, KI-Zuordnung, Kürzen beim Abhaken) schreiben über <code>moveBlock</code> mit <code>alarms == nil</code>, und <code>nil</code> lässt die Alarme stehen (<code>CalendarStore.swift</code> Z. 83–89, <code>EventKitGateway.swift</code> Z. 476); relative Hinweise wandern mit dem Beginn. <b>Verloren gehen sie überall, wo ein Block neu entsteht:</b> „Duplizieren“ (<code>PlanningModel.swift</code> Z. 1684–1689), Löschen und Neuanlegen beim Arbeitstagwechsel ohne Mitverschieben (Z. 644, 742) und jeder vom KI-Plan angelegte Block (<code>AIPlanner.swift</code> Z. 491–501). Ein „Teilen“ von Blöcken gibt es im Code nicht.</p><div class="grid"><div><p class="label"><span class="code">KE5a</span><b>Neue Blöcke ohne Hinweis</b><span class="same">heute</span></p><div class="phone snip"><div class="list"><div class="tl"><span class="tm">09:00</span><span class="bar p"></span><div class="tx">Steuererklärung vorbereiten<small>1 h 30 min · Zeitblock</small></div><span class="bell">🔔 15 min</span></div><div class="tl"><span class="tm">10:45</span><span class="bar p"></span><div class="tx">Steuererklärung vorbereiten<small>45 min · Zeitblock · Kopie</small></div></div></div></div><p class="pc">Die Kopie und jeder neu geplante Block starten leer. Solange es keinen Standard gibt (KE3a), ist das folgerichtig, aber nach jedem KI-Plan sind die Hinweise weg.</p></div><div><p class="label"><span class="code r">KE5b</span><b>Kopie erbt, neue Blöcke bekommen den Standard</b><span class="rec">Empfehlung</span></p><div class="phone snip light"><div class="list"><div class="tl"><span class="tm">09:00</span><span class="bar p"></span><div class="tx">Steuererklärung vorbereiten<small>1 h 30 min · Zeitblock</small></div><span class="bell">🔔 15 min</span></div><div class="tl"><span class="tm">10:45</span><span class="bar p"></span><div class="tx">Steuererklärung vorbereiten<small>45 min · Zeitblock · Kopie</small></div><span class="bell">🔔 15 min</span></div></div><div class="ff">„Duplizieren“ übernimmt die Hinweise des Originals. Vom KI-Plan oder von Hand neu angelegte Blöcke bekommen den Standard „Zeitblöcke“ (KE3b).</div></div><p class="pc">Zwei einfache Regeln ohne neuen Speicher. Ein von Hand gesetzter Hinweis überlebt Verschieben und Duplizieren, nicht aber Löschen und Neuplanen; dort greift der Standard.</p></div><div><p class="label"><span class="code">KE5c</span><b>Hinweis gehört zur Aufgabe, nicht zum Block</b></p><div class="phone snip"><div class="fs"><div class="fr "><span>Fällig</span><span class="v">Fr., 11. Dez., 18:00</span></div><div class="fr "><span>Erinnerungen</span><span class="v">Standard · 1 Tag vorher um 18:00 ›</span></div><div class="fr new"><span>Vor Zeitblöcken</span><span class="v">15 Minuten vorher ›</span></div></div><div class="ff">Im Aufgaben-Editor. Gilt für jeden Zeitblock dieser Aufgabe, auch nach dem Neuplanen.</div></div><p class="pc">Übersteht jedes Löschen und Neuplanen. Braucht einen neuen Speicher je Aufgabe, eine zweite Zeile im Editor und eine Regel, was gilt, wenn ein einzelner Block abweicht.</p></div></div><div class="box"><h3>Empfehlung KE5b</h3>Sie setzt KE3b voraus und kommt mit der Erweiterung von <code>BlockDraft</code> um Alarme aus. Die Glocke in den Zeilen oben dient nur der Erklärung; ob Zeitblöcke und Termine in Liste und Raster ein Glockensymbol tragen sollen, ist eine eigene Frage (ER4b regelt bisher nur Aufgabenzeilen) und steht bei den offenen Fragen.</div>
+<h2><span class="area">6</span> Uhrzeit-Hinweise</h2><p class="lead">Eine Abweichung zwischen Anzeige und Verhalten im gebauten Stand.</p>
+<h3 class="q"><span class="code">KE6</span>„N Tage vorher um HH:MM“ bei Terminen und Zeitblöcken mit Uhrzeit</h3><p class="lead">Heute bietet „Eigene …“ die Form „Zu einer Uhrzeit“ für jede Art an (<code>ReminderOffsetPicker.swift</code> Z. 43–47). EventKit speichert für einen Termin aber nur den Abstand zum Beginn (<code>AlarmMapping.swift</code> Z. 32–40). Zwei Folgen: Beim nächsten Öffnen steht dort „16 Stunden vorher“ statt „1 Tag vorher um 18:00“ (so im Plan P4, Z. 225, festgehalten), und wird der Termin oder Zeitblock von 10:00 auf 14:00 verschoben, meldet sich der Hinweis um 22:00 statt um 18:00. Für Zeitblöcke, die häufig verschoben werden, ist das eine Falle. Ganztägige Termine sind nicht betroffen.</p><div class="grid"><div><p class="label"><span class="code">KE6a</span><b>Angeboten, ohne Erklärung</b><span class="same">heute</span></p><div class="phone snip light"><div class="nb"><span>‹ Erinnerungen</span>Eigene Erinnerung<span>Hinzufügen</span></div><div class="fs"><div class="fr"><div class="seg2"><span>Vorher</span><span class="on">Zu einer Uhrzeit</span></div></div><div class="fr "><span>Tage vorher</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Uhrzeit</span><span class="v">18:00</span></div></div><div class="fh">Vorschau</div><div class="fs"><div class="fr "><span>1 Tag vorher um 18:00</span><span class="v"></span></div></div></div><p class="pc">Die Vorschau verspricht eine Uhrzeit, gespeichert wird ein Abstand. Der Hinweis stimmt, solange der Termin nicht verschoben wird.</p></div><div><p class="label"><span class="code r">KE6b</span><b>Angeboten, die Vorschau nennt den Abstand</b><span class="rec">Empfehlung</span></p><div class="phone snip"><div class="nb"><span>‹ Erinnerungen</span>Eigene Erinnerung<span>Hinzufügen</span></div><div class="fs"><div class="fr"><div class="seg2"><span>Vorher</span><span class="on">Zu einer Uhrzeit</span></div></div><div class="fr "><span>Tage vorher</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Uhrzeit</span><span class="v">18:00</span></div></div><div class="fh">Vorschau</div><div class="fs"><div class="fr "><span>1 Tag vorher um 18:00</span><span class="v"></span></div></div><div class="ff"><span style="color:var(--orange)">Der Kalender speichert das als „16 Stunden vorher“. Verschiebst du den Termin, verschiebt sich der Hinweis mit.</span></div></div><p class="pc">Ein Satz, der nur bei Einträgen mit Uhrzeit erscheint. Kein neuer Speicher, keine falsche Erwartung. Der Text steht nicht allein in Farbe: Der Wortlaut trägt die Aussage, VoiceOver liest ihn mit der Vorschau.</p></div><div><p class="label"><span class="code">KE6c</span><b>Tagwerk merkt sich die Uhrzeit und stellt nach</b></p><div class="phone snip light"><div class="nb"><span>‹ Erinnerungen</span>Eigene Erinnerung<span>Hinzufügen</span></div><div class="fs"><div class="fr"><div class="seg2"><span>Vorher</span><span class="on">Zu einer Uhrzeit</span></div></div><div class="fr "><span>Tage vorher</span><span class="v"><span style="color:var(--blue)">−</span>&nbsp;&nbsp;<b style="color:var(--text)">1</b>&nbsp;&nbsp;<span style="color:var(--blue)">＋</span></span></div><div class="fr "><span>Uhrzeit</span><span class="v">18:00</span></div></div><div class="fh">Vorschau</div><div class="fs"><div class="fr "><span>1 Tag vorher um 18:00</span><span class="v"></span></div></div><div class="ff">Bleibt bei 18:00, auch wenn du den Termin in Tagwerk verschiebst.</div></div><p class="pc">Das erwartete Verhalten. Tagwerk müsste die gemeinte Uhrzeit selbst speichern und den Alarm bei jeder Verschiebung neu schreiben; Verschiebungen in Apple Kalender bekäme es erst beim nächsten Laden mit und müsste dann ungefragt in den Kalender schreiben. <b>Annahme:</b> machbar über <code>ReminderOverride</code> mit <code>storage: .eventKit</code>, aber nicht entworfen.</p></div></div><div class="box"><h3>Empfehlung KE6b</h3>Kleinster Eingriff, der die Abweichung zwischen Anzeige und Verhalten behebt. KE6c ist die bessere Funktion, aber ein eigenes Vorhaben mit Schreibzugriffen ohne Nutzeraktion; erst sinnvoll, wenn Uhrzeit-Hinweise an Zeitblöcken tatsächlich genutzt werden.</div>
+<h2><span class="area n">7</span> Randbedingungen, Annahmen, Abgrenzung</h2>
+<div class="box neutral"><h3>Geprüft, angenommen, offen</h3><ul>
+<li><b>Im Quelltext gelesen:</b> <code>EntrySheet.swift</code>, <code>EventEditSheet.swift</code>, <code>Reminders/*</code>, <code>ReminderChoices.swift</code>, <code>ReminderDefaults.swift</code>, <code>ReminderOffset.swift</code>, <code>AlarmMapping.swift</code>, <code>CalendarStore.swift</code>, <code>EventKitGateway.swift</code> (Termine und Alarme), <code>BlockPlanner.swift</code>, die Block-Funktionen in <code>PlanningModel.swift</code>, <code>AIPlanner.swift</code> (Anlegen und Zuordnen), <code>NotificationBudget.swift</code>, der Kopf von <code>NotificationPlan.swift</code>, <code>ReminderDefaultsView.swift</code>, <code>DeadlineReminderSheet.swift</code>.</li>
+<li><b>Nicht geprüft:</b> das Verhalten am Gerät. Nichts in dieser Datei wurde gebaut oder ausgeführt; die „heute“-Bilder sind aus dem Quelltext nachgezeichnet.</li>
+<li><b>Annahmen:</b> (1) Schreiben beim Verlassen der Unterseite in KE1b. (2) EventKit erlaubt oder verweigert Alarme an Einladungen; im Code nicht belegt (KE4). (3) iOS ergänzt per EventKit angelegte Termine nicht um den Standardhinweis der iOS-Kalendereinstellungen (KE3). (4) KE6c ist über <code>ReminderOverride</code> umsetzbar.</li>
+<li><b>Mechanismus bei Zeitblöcken:</b> Alle Varianten bleiben beim Kalenderhinweis (EKAlarm), wie bei Terminen. Eine Tagwerk-Mitteilung vor dem Zeitblock (mit Ruhezeiten und möglicher Aktion „Fokus starten“) wäre ein eigenes Vorhaben und ginge zulasten der 44 Plätze für Aufgaben und Deadlines; sie ist hier nicht entworfen.</li>
+<li><b>Bestehender Stand, nicht Teil dieser Runde:</b> Die Deadline-Zeile im Detailblatt öffnet ihre Erinnerungen heute als zweites Blatt über dem Detailblatt (<code>EntrySheet.swift</code> Z. 191). Ob sie mit KE1b auf eine Unterseite umzieht, steht bei den offenen Fragen.</li>
+</ul></div>
+
+</body>
+</html>
