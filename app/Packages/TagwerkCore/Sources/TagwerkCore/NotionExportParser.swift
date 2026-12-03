@@ -360,8 +360,23 @@ public enum NotionImportPlanner {
         return base.isEmpty ? imported : base + "\n\n" + block
     }
 
+    /// Appends `id` to a space-separated `importSourceID` marker while preserving spaces inside fallback title IDs.
+    public static func addingMarker(_ id: String, to marker: String?) -> String {
+        let encoded = encodeMarkerID(id)
+        guard let marker, !marker.isEmpty else { return encoded }
+        return marker + " " + encoded
+    }
+
     /// The ids in a stored marker ("id1 id2").
     public static func markerIDs(_ marker: String?) -> Set<String> {
-        Set((marker ?? "").split(separator: " ").map(String.init))
+        Set((marker ?? "").split(separator: " ").map { decodeMarkerID(String($0)) })
+    }
+
+    private static func encodeMarkerID(_ id: String) -> String {
+        id.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: " ", with: "%20")
+    }
+
+    private static func decodeMarkerID(_ token: String) -> String {
+        token.replacingOccurrences(of: "%20", with: " ").replacingOccurrences(of: "%25", with: "%")
     }
 }

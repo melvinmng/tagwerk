@@ -316,6 +316,8 @@ public final class Conversation {
     /// (it ends a note session without ending the chat). Does nothing while a turn is running.
     public func reduceToStoredForm() {
         guard !isBusy else { return }
+        closeOpenCalls(output: Self.declinedOutput)
+        if state == .waitingForConfirmation { state = .idle }
         history = storableHistory
     }
 
@@ -375,10 +377,18 @@ public final class Conversation {
                     break
                 }
             }
+        } catch is CancellationError {
+            streamingText = ""
+            state = .idle
+            return
+        } catch let error as URLError where error.code == .cancelled {
+            streamingText = ""
+            state = .idle
+            return
         } catch {
             // Half answers and half calls are discarded; the user can retry.
             streamingText = ""
-            state = .failed(error as? ChatGPTError ?? .network)
+            state = Task.isCancelled ? .idle : .failed(error as? ChatGPTError ?? .network)
             return
         }
 
@@ -446,7 +456,12 @@ public final class Conversation {
     static func truncated(_ history: [InputItem]) -> [InputItem] {
         guard history.count > maxInputItems else { return history }
         let earliest = history.count - maxInputItems
-        let userIndices = history.indices.filter { if case .user = history[$0] { true } else { false } }
+        let userIndices = history.indices.filter {
+            switch history[$0] {
+            case .user, .userImage, .userImages: true
+            default: false
+            }
+        }
         if let start = userIndices.first(where: { $0 >= earliest }) {
             return Array(history[start...])
         }

@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 import TagwerkCore
@@ -70,5 +71,51 @@ struct AlarmMappingTests {
     @Test func absolute_staysAbsolute() {
         let fixed = ReminderOffset.absolute(date(19, 8))
         #expect(AlarmMapping.relativeOffset(for: fixed, anchor: date(20, 14), isAllDay: false, calendar: calendar) == nil)
+    }
+
+    @Test func applyDraft_onAllDayTransition_removesPreviousRelativeAlarms() {
+        let store = EKEventStore()
+        let event = EKEvent(eventStore: store)
+        event.startDate = date(20, 10)
+        event.endDate = date(20, 11)
+        event.isAllDay = false
+        event.addAlarm(EKAlarm(relativeOffset: -15 * 60))
+
+        var draft = EventDraft(
+            title: "All Day",
+            start: date(20, 0),
+            end: date(21, 0),
+            isAllDay: true,
+            calendarID: "cal",
+            notes: nil,
+            location: nil,
+            url: nil
+        )
+        draft.alarms = [ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)]
+        EventKitGateway.apply(draft, to: event, calendar: calendar)
+
+        #expect(event.alarms?.count == 1)
+        #expect(event.alarms?.first?.relativeOffset == TimeInterval(-6 * 3600))
+    }
+
+    @Test @MainActor func applyAlarmChanges_preservesAbsoluteAlarmsWhenRemovingMatchingOffset() {
+        let store = EKEventStore()
+        let reminder = EKReminder(eventStore: store)
+        let anchor = date(20, 14)
+        reminder.addAlarm(EKAlarm(absoluteDate: anchor.addingTimeInterval(-15 * 60)))
+        reminder.addAlarm(EKAlarm(relativeOffset: -15 * 60))
+
+        EventKitGateway.applyAlarmChanges(
+            to: reminder,
+            anchor: anchor,
+            isAllDay: false,
+            removing: [.before(amount: 15, unit: .minutes)],
+            adding: [.before(amount: 1, unit: .hours)],
+            calendar: calendar
+        )
+
+        #expect(reminder.alarms?.count == 2)
+        #expect(reminder.alarms?.contains(where: { $0.absoluteDate == anchor.addingTimeInterval(-15 * 60) }) == true)
+        #expect(reminder.alarms?.contains(where: { $0.relativeOffset == -3600 }) == true)
     }
 }

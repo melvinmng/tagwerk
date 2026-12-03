@@ -50,16 +50,20 @@ public final class GitHubTaskProvider: TaskProvider {
             // An unreadable keychain throws here and shows the cache below; only missing credentials sign out.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             let result = try await api.openProjectIssues()
+            // Check credentials before committing fetched state in case the user signed out while the request ran.
+            guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
             login = result.login
             projects = result.projects
             remember(visible)
-            // A sign-out during the request already cleared the cache; do not write it back.
-            guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             cache.store(visible, fetchedAt: now())
             offlineSince = nil
             offlineReason = nil
             return displayed()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             // Any read failure except an ended sign-in shows the cache (design §9: "Offline / Fehler").
             let mapped = Self.taskError(error)
@@ -80,6 +84,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let record = try await api.issue(nodeID: id.rawValue) else { return nil }
             records[record.issueID] = record
             return GitHubMapping.taskItem(record)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch GitHubAPIError.network {
             return records[id.rawValue].map(GitHubMapping.taskItem)
         } catch {
@@ -135,7 +143,12 @@ public final class GitHubTaskProvider: TaskProvider {
         guard let record = records[id.rawValue] else { throw TaskWriteError.notFound }
         struct Comment: Encodable, Sendable { let body: String }
         do {
-            try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/comments", body: Comment(body: body))
+            let repository = try GitHubAPI.checked(record.repository)
+            try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/comments", body: Comment(body: body))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -166,11 +179,16 @@ public final class GitHubTaskProvider: TaskProvider {
                 records[fresh.issueID] = fresh
             }
             offlineSince = nil
+            offlineReason = nil
             let full = GitHubMapping.taskItem(fresh)
             // A listed issue comes back as the list shows it (placements of the selection only). An issue that left
             // the lists keeps all placements, so the capsule can name the other projects.
             guard unlistedReason(full) == nil else { return full }
             return displayedItem(fresh, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs) ?? full
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -192,6 +210,10 @@ public final class GitHubTaskProvider: TaskProvider {
                 try await writer.setField(placement, fieldName: GitHubMapping.statusField, value: .singleSelect(done))
             }
             records[current.issueID] = nil
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -208,6 +230,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             records[fresh.issueID] = fresh
             return unchanged ? GitHubMapping.taskItem(fresh) : nil
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -242,6 +268,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
             if GitHubMapping.isVisible(fresh, login: viewer) { records[fresh.issueID] = fresh }
             return GitHubMapping.taskItem(fresh)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -360,6 +390,10 @@ public final class GitHubTaskProvider: TaskProvider {
     public func repositories() async throws -> [String] {
         do {
             return try await api.accessibleRepositories()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -478,10 +512,8 @@ public final class GitHubTaskProvider: TaskProvider {
         var shown = record
         shown.placements = record.placements.filter { selection.contains($0.project.id) }
         guard shown.placements.contains(where: { !GitHubMapping.isDone($0.status) }) else { return nil }
-        var item = GitHubMapping.taskItem(shown)
         // The version must describe the whole issue, because writes compare against all its items.
-        item.version = GitHubMapping.version(record)
-        return item
+        return GitHubMapping.taskItem(shown, versionOverride: GitHubMapping.version(record))
     }
 
     static func projects(in records: [GitHubIssueRecord]) -> [ProjectInfo] {

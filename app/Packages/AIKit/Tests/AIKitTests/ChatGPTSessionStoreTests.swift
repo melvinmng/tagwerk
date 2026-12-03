@@ -138,10 +138,13 @@ struct ChatGPTSessionStoreTests {
 
         let pending = Task { try await session.validAccessToken() }
         try await transport.entered.waitOrFail()
+        let joiner = Task { try await session.validAccessToken() }
+        await Task.yield()
         try await session.signOut()
         transport.release()
 
         await #expect(throws: ChatGPTError.notSignedIn) { try await pending.value }
+        await #expect(throws: ChatGPTError.notSignedIn) { try await joiner.value }
         #expect(store.tokens == nil)
         #expect(await session.isSignedIn == false)
     }

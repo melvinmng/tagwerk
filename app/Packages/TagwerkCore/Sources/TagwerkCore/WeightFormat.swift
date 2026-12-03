@@ -3,11 +3,8 @@ import Foundation
 /// The texts of the body weight: values, changes, the projection and the line of the morning start. Numbers follow `locale`.
 public enum WeightFormat {
     private static func number(_ value: Double, fractionDigits: Int = 1, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.minimumFractionDigits = fractionDigits
-        formatter.maximumFractionDigits = fractionDigits
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+        FormatterCache.format(value, locale: locale, style: .none, usesGroupingSeparator: false,
+                              minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits) ?? String(value)
     }
 
     /// "81,9 kg"

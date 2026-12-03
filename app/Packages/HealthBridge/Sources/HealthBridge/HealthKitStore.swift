@@ -214,31 +214,54 @@ public final class HealthKitStore: HealthStoring, Sendable {
         return true
     }
 
-    /// Workouts cannot be replaced by sync version reliably, so the old one (and its energy sample) is removed first.
+    /// Builds and finishes the new workout first, then deletes prior samples belonging to `workout.id` so a failed save never drops old data.
     public func save(_ workout: HealthWorkout) async throws -> Bool {
         guard mayWrite(.workouts) else { return false }
-        _ = try await deleteEntry(id: workout.id, kind: .workout)
+        var previousUUIDs: [(type: HKSampleType, uuids: Set<UUID>)] = []
+        for shareKind in HealthEntryKind.workout.shareKinds where mayWrite(shareKind) {
+            let type = Self.type(of: shareKind)
+            let existing = try await sampleUUIDs(of: type, entryID: workout.id)
+            if !existing.isEmpty { previousUUIDs.append((type, existing)) }
+        }
         let configuration = HKWorkoutConfiguration()
         configuration.activityType = HealthMapping.activityType(workout.activity)
         if workout.activity == .swimming { configuration.swimmingLocationType = .unknown }
         let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
         try await builder.beginCollection(at: workout.start)
+        var savedUUIDs: Set<UUID> = []
         // Denied calories are left out; the workout itself counts as mirrored and is not rebuilt on every run.
         if let kilocalories = workout.kilocalories, kilocalories > 0, mayWrite(.activeEnergy) {
-                let identifier = HealthMapping.syncIdentifier(.workout, id: workout.id, part: "energy")
-                let metadata = HealthMapping.metadata(syncIdentifier: identifier, entryID: workout.id, version: workout.version,
-                                                      estimated: false, userEntered: true)
-                let energy = HKQuantitySample(type: HKQuantityType(.activeEnergyBurned),
-                                              quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kilocalories),
-                                              start: workout.start, end: workout.end, metadata: metadata)
+            let identifier = HealthMapping.syncIdentifier(.workout, id: workout.id, part: "energy")
+            let metadata = HealthMapping.metadata(syncIdentifier: identifier, entryID: workout.id, version: workout.version,
+                                                  estimated: false, userEntered: true)
+            let energy = HKQuantitySample(type: HKQuantityType(.activeEnergyBurned),
+                                          quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kilocalories),
+                                          start: workout.start, end: workout.end, metadata: metadata)
+            savedUUIDs.insert(energy.uuid)
             try await builder.addSamples([energy])
         }
         let identifier = HealthMapping.syncIdentifier(.workout, id: workout.id)
         try await builder.addMetadata(HealthMapping.metadata(syncIdentifier: identifier, entryID: workout.id,
                                                              version: workout.version, estimated: false, userEntered: true))
         try await builder.endCollection(at: workout.end)
-        guard try await builder.finishWorkout() != nil else { throw HealthBridgeError.workoutNotSaved }
+        guard let savedWorkout = try await builder.finishWorkout() else { throw HealthBridgeError.workoutNotSaved }
+        savedUUIDs.insert(savedWorkout.uuid)
+        for (type, uuids) in previousUUIDs {
+            let stale = uuids.subtracting(savedUUIDs)
+            guard !stale.isEmpty else { continue }
+            try await delete(type: type, predicate: HKQuery.predicateForObjects(with: stale))
+        }
         return true
+    }
+
+    private func sampleUUIDs(of type: HKSampleType, entryID: UUID) async throws -> Set<UUID> {
+        let predicate = HKQuery.predicateForObjects(withMetadataKey: HealthMapping.entryIDKey, allowedValues: [entryID.uuidString])
+        let descriptor = HKSampleQueryDescriptor(predicates: [.sample(type: type, predicate: predicate)], sortDescriptors: [])
+        do {
+            return Set(try await descriptor.result(for: store).map(\.uuid))
+        } catch let error as HKError where error.code == .errorNoData || error.code == .errorAuthorizationNotDetermined {
+            return []
+        }
     }
 
     // MARK: Deleting
@@ -255,7 +278,10 @@ public final class HealthKitStore: HealthStoring, Sendable {
     }
 
     private func delete(type: HKSampleType, key: String, value: String) async throws {
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: key, allowedValues: [value])
+        try await delete(type: type, predicate: HKQuery.predicateForObjects(withMetadataKey: key, allowedValues: [value]))
+    }
+
+    private func delete(type: HKSampleType, predicate: NSPredicate) async throws {
         do {
             _ = try await store.deleteObjects(of: type, predicate: predicate)
         } catch let error as HKError where error.code == .errorNoData {
@@ -265,10 +291,15 @@ public final class HealthKitStore: HealthStoring, Sendable {
 
     // MARK: Reading
 
+    static func samplePeriodPredicate(in interval: DateInterval) -> NSPredicate? {
+        guard interval.end > interval.start else { return nil }
+        return HKQuery.predicateForSamples(withStart: interval.start, end: interval.end, options: .strictStartDate)
+    }
+
     public func foreignWorkouts(in interval: DateInterval) async throws -> [ForeignWorkout] {
-        guard Self.isAvailable else { return [] }
+        guard Self.isAvailable, let period = Self.samplePeriodPredicate(in: interval) else { return [] }
         let descriptor = HKSampleQueryDescriptor(
-            predicates: [.workout(HKQuery.predicateForSamples(withStart: interval.start, end: interval.end))],
+            predicates: [.workout(period)],
             sortDescriptors: [SortDescriptor(\.startDate)])
         let workouts: [HKWorkout]
         do {
@@ -293,11 +324,10 @@ public final class HealthKitStore: HealthStoring, Sendable {
 
 extension HealthKitStore {
     public func foreignWeights(in interval: DateInterval) async throws -> [ForeignWeight] {
-        guard Self.isAvailable else { return [] }
+        guard Self.isAvailable, let period = Self.samplePeriodPredicate(in: interval) else { return [] }
         // Own samples are excluded in the predicate (by marker and by the own source). The same test runs on the result as well:
         // whether HealthKit takes the negated source predicate in a sample query is checked on a device, and the second test is the
         // fallback.
-        let period = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end)
         let foreign = HealthMapping.foreignPredicate(ownSource: HealthMapping.ownSourcePredicate())
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [period, foreign])
         let massDescriptor = HKSampleQueryDescriptor(
@@ -333,10 +363,10 @@ extension HealthKitStore {
     /// source order, so Tagwerk never adds up single samples. A denied read gives no statistics, like a day without data.
     private func dailySums(of identifier: HKQuantityTypeIdentifier, unit: HKUnit, in interval: DateInterval,
                            calendar: Calendar) async throws -> [(start: Date, value: Double?)] {
-        guard Self.isAvailable else { return [] }
+        guard Self.isAvailable, let period = Self.samplePeriodPredicate(in: interval) else { return [] }
         let predicate = HKSamplePredicate.quantitySample(
             type: HKQuantityType(identifier),
-            predicate: HKQuery.predicateForSamples(withStart: interval.start, end: interval.end))
+            predicate: period)
         let descriptor = HKStatisticsCollectionQueryDescriptor(predicate: predicate, options: .cumulativeSum,
                                                                anchorDate: calendar.startOfDay(for: interval.start),
                                                                intervalComponents: DateComponents(day: 1))
@@ -347,7 +377,11 @@ extension HealthKitStore {
             return []
         }
         var sums: [(start: Date, value: Double?)] = []
-        collection.enumerateStatistics(from: interval.start, to: interval.end) { statistics, _ in
+        collection.enumerateStatistics(from: interval.start, to: interval.end) { statistics, stop in
+            guard statistics.startDate < interval.end else {
+                stop.pointee = true
+                return
+            }
             sums.append((statistics.startDate, statistics.sumQuantity()?.doubleValue(for: unit)))
         }
         return sums
@@ -357,9 +391,9 @@ extension HealthKitStore {
     /// is read first; if it is missing for a day with sources, the sum over the single sources is the fallback. Needs the group
     /// `foreignNutrition` to be asked, otherwise nothing is queried.
     public func dailyForeignNutrition(in interval: DateInterval, calendar: Calendar) async throws -> [DailyForeignNutrition] {
-        guard Self.isAvailable, await groupAccess(.foreignNutrition) == .asked else { return [] }
+        guard Self.isAvailable, let time = Self.samplePeriodPredicate(in: interval),
+              await groupAccess(.foreignNutrition) == .asked else { return [] }
         let foreign = HealthMapping.foreignPredicate(ownSource: HealthMapping.ownSourcePredicate())
-        let time = HKQuery.predicateForSamples(withStart: interval.start, end: interval.end)
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [time, foreign])
         var series: [HealthMapping.ForeignSeries] = []
         for type in HealthMapping.ForeignType.allCases {
@@ -374,7 +408,11 @@ extension HealthKitStore {
                 continue
             }
             var days: [(start: Date, value: Double?, sources: [String])] = []
-            collection.enumerateStatistics(from: interval.start, to: interval.end) { statistics, _ in
+            collection.enumerateStatistics(from: interval.start, to: interval.end) { statistics, stop in
+                guard statistics.startDate < interval.end else {
+                    stop.pointee = true
+                    return
+                }
                 let sources = statistics.sources ?? []
                 let merged = statistics.sumQuantity()?.doubleValue(for: type.unit)
                 let bySource = sources.compactMap { statistics.sumQuantity(for: $0)?.doubleValue(for: type.unit) }

@@ -114,11 +114,15 @@ public enum GitHubMapping {
     /// Shown when the issue is open, assigned to `login`, and not "Done" in at least one project.
     public static func isVisible(_ record: GitHubIssueRecord, login: String) -> Bool {
         record.isOpen
-            && record.assignees.contains(login)
+            && AssigneeRules.contains(record.assignees, login)
             && record.placements.contains { !isDone($0.status) }
     }
 
     public static func taskItem(_ record: GitHubIssueRecord) -> TaskItem {
+        taskItem(record, versionOverride: nil)
+    }
+
+    static func taskItem(_ record: GitHubIssueRecord, versionOverride: String? = nil) -> TaskItem {
         let placements = record.placements.sorted { $0.project.number < $1.project.number }
         let due = placements.compactMap(\.due).min { lhs, rhs in
             (lhs.year, lhs.month, lhs.day, lhs.hour ?? 0, lhs.minute ?? 0) < (rhs.year, rhs.month, rhs.day, rhs.hour ?? 0, rhs.minute ?? 0)
@@ -141,7 +145,7 @@ public enum GitHubMapping {
             isCompleted: !record.isOpen,
             container: TaskContainer(id: record.repository, name: record.repository, colorHex: nil),
             url: record.url,
-            version: version(record),
+            version: versionOverride ?? version(record),
             editableFields: editable,
             subContainers: placements.filter(\.project.canWrite)
                 .map { TaskContainer(id: $0.project.id, name: $0.project.title, colorHex: nil) },
@@ -161,9 +165,8 @@ public enum GitHubMapping {
 
     /// Changes whenever the issue or any of its project items changes.
     static func version(_ record: GitHubIssueRecord) -> String {
-        let formatter = ISO8601DateFormatter()
-        let items = record.placements.sorted { $0.itemID < $1.itemID }.map { formatter.string(from: $0.itemUpdatedAt) }
-        return ([formatter.string(from: record.updatedAt)] + items).joined(separator: "|")
+        let items = record.placements.sorted { $0.itemID < $1.itemID }.map { $0.itemUpdatedAt.formatted(.iso8601) }
+        return ([record.updatedAt.formatted(.iso8601)] + items).joined(separator: "|")
     }
 
     /// Projects selected by default: those holding at least one visible issue (design §12.1).

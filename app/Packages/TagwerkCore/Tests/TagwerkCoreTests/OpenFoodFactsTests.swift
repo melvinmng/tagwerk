@@ -181,4 +181,13 @@ struct OpenFoodFactsTests {
         #expect(food.id != result.food.id)
         #expect(result.food(retrievedOn: date).id != food.id, "taking it over twice gives two entries")
     }
+
+    @Test func readSearch_zeroPageSizeOrNonFinitePage_doesNotLoopOrTrap() throws {
+        let json = Data(#"{"count":100,"page":"1","page_size":0,"products":[]}"#.utf8)
+        let page = try OpenFoodFactsAPI.readSearch(json, page: 1)
+        #expect(!page.hasMore)
+        let inf = Data(#"{"count":"inf","page":1,"page_size":20,"products":[]}"#.utf8)
+        let page2 = try OpenFoodFactsAPI.readSearch(inf, page: 1)
+        #expect(page2.total == nil && !page2.hasMore)
+    }
 }

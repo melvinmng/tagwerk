@@ -38,7 +38,8 @@ public struct GitHubAPI: Sendable {
         var projectsByID = Dictionary(ownProjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var issues: [GitHubIssueRecord] = []
         var cursor: String?
-        repeat {
+        let maxPages = 100
+        for _ in 0..<maxPages {
             let data: ProjectsQuery.SearchData = try await query(
                 ProjectsQuery.assignedIssues, variables: CursorVariables(cursor: cursor), allowPartial: true
             )
@@ -54,8 +55,9 @@ public struct GitHubAPI: Sendable {
                 guard !placements.isEmpty, let record = node.content.record(placements: placements) else { continue }
                 issues.append(record)
             }
-            cursor = data.search.pageInfo.hasNextPage ? data.search.pageInfo.endCursor : nil
-        } while cursor != nil
+            guard data.search.pageInfo.hasNextPage, let next = data.search.pageInfo.endCursor, next != cursor else { break }
+            cursor = next
+        }
         let projects = projectsByID.values.sorted { ($0.number, $0.id) < ($1.number, $1.id) }
         return (login, projects, issues)
     }
@@ -132,7 +134,8 @@ public struct GitHubAPI: Sendable {
     /// Logins that can be assigned to issues of `repository` ("owner/name"). Only the first page of 100.
     public func assignableUsers(repository: String) async throws -> [String] {
         struct User: Decodable { let login: String }
-        let data = try await rest("GET", "repos/\(repository)/assignees", query: [
+        let checkedRepository = try Self.checked(repository)
+        let data = try await rest("GET", "repos/\(checkedRepository)/assignees", query: [
             URLQueryItem(name: "per_page", value: "100"),
         ])
         do {
@@ -200,6 +203,10 @@ public struct GitHubAPI: Sendable {
         if body != nil { request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         do {
             return try await transport.send(request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw GitHubAPIError.network(error.localizedDescription)
         }

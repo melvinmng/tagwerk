@@ -142,4 +142,11 @@ struct BackupCryptoTests {
         let text = String(decoding: file, as: UTF8.self).replacingOccurrences(of: "\"version\":1", with: "\"version\":7")
         #expect(throws: BackupCrypto.CryptoError.unsupportedVersion(7)) { try BackupCrypto.decrypt(Data(text.utf8), key: key.key) }
     }
+
+    @Test func deriveKey_emptyPasswordOrSalt_doesNotTrap() {
+        let emptyPass = BackupCrypto.deriveKey(password: "", salt: Data("salt".utf8), iterations: 1)
+        let emptySalt = BackupCrypto.deriveKey(password: "passwd", salt: Data(), iterations: 1)
+        #expect(emptyPass.count == BackupCrypto.keyLength)
+        #expect(emptySalt.count == BackupCrypto.keyLength)
+    }
 }

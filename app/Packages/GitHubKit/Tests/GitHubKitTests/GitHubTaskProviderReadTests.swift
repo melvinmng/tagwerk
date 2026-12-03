@@ -141,6 +141,21 @@ struct GitHubTaskProviderReadTests {
         #expect(Set(item.subContainers.map(\.id)) == ["PVT_1", "PVT_2"])
         #expect(provider.defaultSelectedProjectIDs == ["PVT_1", "PVT_2", "PVT_foreign"])
     }
+
+    @Test func openTasks_cancelled_propagatesCancellationInsteadOfReturningCache() async {
+        cache.snapshot = ([makeRecord(placements: [makePlacement(makeProject(1))])], fixedNow)
+        transport.enqueue("/graphql", .failure(.cancelled))
+        let provider = makeProvider()
+        await #expect(throws: CancellationError.self) {
+            try await provider.openTasks()
+        }
+    }
+
+    @Test func isVisible_matchesLoginCaseInsensitively() {
+        var record = makeRecord(placements: [makePlacement(makeProject(1))])
+        record.assignees = ["Octo"]
+        #expect(GitHubMapping.isVisible(record, login: "octo"))
+    }
 }
 
 import Observation

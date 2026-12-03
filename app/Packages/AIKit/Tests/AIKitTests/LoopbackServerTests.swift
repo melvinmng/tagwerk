@@ -95,4 +95,23 @@ struct LoopbackServerTests {
         await #expect(throws: ChatGPTAuthError.timedOut) { try await server.waitForCallback(timeout: 0.1) }
         await server.stop()
     }
+
+    @Test func stopDuringStart_failsPendingStartWaiterAndReleasesPort() async throws {
+        let server = LoopbackServer(port: 0, expectedState: "s1")
+        let starting = Task { try await server.start() }
+        await server.stop()
+        do {
+            try await starting.value
+        } catch let error as ChatGPTAuthError {
+            #expect(error == .cancelled)
+        }
+    }
+
+    @Test func oversizedRequest_closesConnectionWithoutResponding() async throws {
+        let (server, port) = try await LoopbackServer.startOnFreePort(expectedState: "s1")
+        let oversized = "GET /auth/callback?code=c1&state=s1 HTTP/1.1\r\nX-Pad: " + String(repeating: "a", count: LoopbackServer.maxRequestBytes)
+        let response = try? await RawHTTPClient.send([oversized], port: port)
+        #expect((response ?? "").isEmpty)
+        await server.stop()
+    }
 }

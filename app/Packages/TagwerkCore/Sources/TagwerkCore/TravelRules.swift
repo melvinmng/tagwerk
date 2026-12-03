@@ -249,6 +249,7 @@ public enum TravelRules {
                                 on day: PlanDay, calendar: Calendar) -> [TravelSegment] {
         let dayStart = day.startDate(in: calendar)
         let dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        let dayLength = Int(dayEnd.timeIntervalSince(dayStart) / 60)
         let byID = Dictionary(events.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         func segment(eventID: String, time: Date, travel: Int, origin: TravelLeg.Origin, source: TravelSegment.Source,
@@ -265,7 +266,7 @@ public enum TravelRules {
                 return TravelSegment(eventID: eventID, range: from..<minute, minutes: minute - from, origin: origin,
                                      overlapMinutes: overlap, source: source, transport: transport)
             case .returnHome:
-                let until = min(24 * 60, minute + travel)
+                let until = min(dayLength, minute + travel)
                 guard minute >= 0, minute < until else { return nil }
                 return TravelSegment(eventID: eventID, range: minute..<until, minutes: until - minute, origin: origin,
                                      source: source, direction: .returnHome, transport: transport)

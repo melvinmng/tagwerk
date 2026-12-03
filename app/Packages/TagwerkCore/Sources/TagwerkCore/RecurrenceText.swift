@@ -70,10 +70,7 @@ public enum RecurrenceText {
 
     /// "3." in German, "3rd" in English.
     private static func ordinalText(_ number: Int, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .ordinal
-        return formatter.string(from: NSNumber(value: number)) ?? "\(number)."
+        FormatterCache.format(number, locale: locale, style: .ordinal) ?? "\(number)."
     }
 
     /// "18. November" / "November 18", optionally with the year.

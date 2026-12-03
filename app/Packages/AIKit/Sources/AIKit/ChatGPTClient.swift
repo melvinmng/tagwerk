@@ -87,14 +87,22 @@ public final class ChatGPTClient: Sendable {
                         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                        let (lines, response) = try await self.send { try await self.transport.lines(for: request) }
-                        guard response.statusCode == 200 else {
-                            // Errors come as a JSON body, also on the stream endpoint.
-                            var text = ""
-                            for try await line in lines { text += line + "\n" }
-                            return .failure(status: response.statusCode, body: Data(text.utf8))
+                        return try await self.send {
+                            let (lines, response) = try await self.transport.lines(for: request)
+                            guard response.statusCode == 200 else {
+                                // Errors come as a JSON body, also on the stream endpoint, bounded to avoid unbounded memory growth.
+                                var data = Data()
+                                for try await line in lines {
+                                    let bytes = line.utf8
+                                    guard data.count < 65_536 else { break }
+                                    let room = 65_536 - data.count
+                                    data.append(contentsOf: bytes.prefix(room))
+                                    if data.count < 65_536 { data.append(0x0A) }
+                                }
+                                return .failure(status: response.statusCode, body: data)
+                            }
+                            return .success(LineStream(lines: lines))
                         }
-                        return .success(LineStream(lines: lines))
                     }
                     var parser = ResponsesStreamParser()
                     do {
@@ -159,7 +167,9 @@ public final class ChatGPTClient: Sendable {
     /// Used by the voice endpoints and their diagnostics.
     public func post(_ url: URL, body: Data, contentType: String) async throws -> Reply {
         // The plan token goes only to OpenAI's own hosts.
-        guard url.scheme == "https", let host = url.host(), Self.tokenHosts.contains(host) else { throw ChatGPTError.server(0, "host_not_allowed") }
+        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased(), Self.tokenHosts.contains(host) else {
+            throw ChatGPTError.server(0, "host_not_allowed")
+        }
         let accountID = await session.accountID
         return try await withAuthorization { token -> Attempt<Reply> in
             var request = URLRequest(url: url)

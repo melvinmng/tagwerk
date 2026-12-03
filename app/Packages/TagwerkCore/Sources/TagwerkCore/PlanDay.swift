@@ -37,6 +37,27 @@ public struct PlanDay: Sendable, Hashable, Codable, Comparable {
         calendar.component(.weekday, from: startDate(in: calendar))
     }
 
+    /// Length of this calendar day in minutes (1380 on spring-forward, 1500 on fall-back, 1440 otherwise).
+    public func dayLengthMinutes(in calendar: Calendar) -> Int {
+        Int(adding(days: 1, calendar: calendar).startDate(in: calendar).timeIntervalSince(startDate(in: calendar)) / 60)
+    }
+
+    /// Instant on `self` corresponding to wall-clock `wallMinutes` since midnight (handles DST gaps/folds cleanly).
+    public func date(wallMinutes: Int, calendar: Calendar) -> Date {
+        if wallMinutes <= 0 { return startDate(in: calendar) }
+        if wallMinutes >= 24 * 60 { return adding(days: 1, calendar: calendar).startDate(in: calendar) }
+        return calendar.date(from: DateComponents(year: year, month: month, day: day,
+                                                  hour: wallMinutes / 60, minute: wallMinutes % 60))
+            ?? startDate(in: calendar).addingTimeInterval(TimeInterval(wallMinutes * 60))
+    }
+
+    /// Elapsed minutes from `startDate(in:)` to the instant for `wallMinutes`, clamped to `0...dayLengthMinutes(in:)`.
+    public func elapsedMinutes(forWallMinutes wallMinutes: Int, calendar: Calendar) -> Int {
+        let dayStart = startDate(in: calendar)
+        let dayLength = dayLengthMinutes(in: calendar)
+        return min(max(0, Int(date(wallMinutes: wallMinutes, calendar: calendar).timeIntervalSince(dayStart) / 60)), dayLength)
+    }
+
     public static func < (lhs: PlanDay, rhs: PlanDay) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }

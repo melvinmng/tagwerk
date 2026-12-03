@@ -58,9 +58,11 @@ public enum WeightTrend {
     /// already, or when the line would need more than `maximumProjectionDays`. It is an extrapolation, not a forecast.
     public static func projection(mean: Double, trendPerWeek: Double, target: Double, today: PlanDay, calendar: Calendar) -> Projection? {
         let remaining = target - mean
-        guard abs(remaining) >= 0.05, trendPerWeek != 0, (remaining > 0) == (trendPerWeek > 0) else { return nil }
-        let days = Int((remaining / trendPerWeek * 7).rounded(.up))
-        guard days <= maximumProjectionDays else { return nil }
+        guard remaining.isFinite, trendPerWeek.isFinite, abs(remaining) >= 0.05, trendPerWeek != 0,
+              (remaining > 0) == (trendPerWeek > 0) else { return nil }
+        let rawDays = (remaining / trendPerWeek * 7).rounded(.up)
+        guard rawDays.isFinite, rawDays >= 0, rawDays <= Double(maximumProjectionDays) else { return nil }
+        let days = Int(rawDays)
         return Projection(day: today.adding(days: days, calendar: calendar), daysAhead: days)
     }
 

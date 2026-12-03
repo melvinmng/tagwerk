@@ -181,6 +181,12 @@ struct WeightTrendTests {
         #expect(none.remainingToTarget == nil)
     }
 
+    @Test func projection_tinyTrend_returnsNilWithoutOverflow() {
+        let day = PlanDay(year: 2026, month: 11, day: 18)
+        #expect(WeightTrend.projection(mean: 80, trendPerWeek: -1e-20, target: 75, today: day, calendar: calendar) == nil)
+        #expect(WeightTrend.projection(mean: 80, trendPerWeek: .nan, target: 75, today: day, calendar: calendar) == nil)
+    }
+
     @Test func weekFigures_emptyWeek_isAllUnknown() {
         let figures = WeightTrend.weekFigures([:], weekStart: monday, today: afterTheWeek, targetKg: 78, calendar: calendar)
         #expect(figures.mean == nil)
