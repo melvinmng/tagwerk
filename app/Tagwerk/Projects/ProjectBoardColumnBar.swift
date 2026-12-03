@@ -58,26 +58,27 @@ struct ProjectBoardColumnBar: View {
     private func entry(_ column: ProjectBoardColumn) -> some View {
         let isSelected = column.key == selection
         let title = ProjectBoardTexts.columnTitle(column, fieldName: fieldName)
-        return Button { selection = column.key } label: {
-            HStack(spacing: 6) {
-                if let color = column.color { OptionColorDot(color: color) }
-                Text(verbatim: title).lineLimit(1)
-                Text("\(column.count)").monospacedDigit().fontWeight(.semibold)
-            }
-            .font(.subheadline)
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            // The chosen entry is marked by a fill and an outline, not by colour alone.
-            .background(Capsule().fill(isSelected ? Color(.systemFill) : Color(.quaternarySystemFill)))
-            .overlay(Capsule().strokeBorder(Color.primary, lineWidth: isSelected ? 1.5 : 0))
-            // The outline of a drop target is the sign itself, not a colour: dashed, in the accent colour.
-            .overlay(Capsule().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
-                .opacity(targeted == column.key && isDropTarget(column) ? 1 : 0))
-            .contentShape(Capsule())
+        // One element: a `Button` with the label and the value set from outside left the texts of its label as a second element ("Ready"
+        // and "Ready, 2"), and so did `.ignore` on a plain view (the text of the name stayed as a static text of its own). The entry is a
+        // plain view with a tap gesture whose texts are combined into one element; the label and the value replace the combined text.
+        return HStack(spacing: 6) {
+            if let color = column.color { OptionColorDot(color: color) }
+            Text(verbatim: title).lineLimit(1)
+            Text("\(column.count)").monospacedDigit().fontWeight(.semibold)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
+        .font(.subheadline)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 44)
+        // The chosen entry is marked by a fill and an outline, not by colour alone.
+        .background(Capsule().fill(isSelected ? Color(.systemFill) : Color(.quaternarySystemFill)))
+        .overlay(Capsule().strokeBorder(Color.primary, lineWidth: isSelected ? 1.5 : 0))
+        // The outline of a drop target is the sign itself, not a colour: dashed, in the accent colour.
+        .overlay(Capsule().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
+            .opacity(targeted == column.key && isDropTarget(column) ? 1 : 0))
+        .contentShape(Capsule())
+        .onTapGesture { selection = column.key }
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(title)
         .accessibilityValue(ProjectBoardTexts.columnValue(count: column.count))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
