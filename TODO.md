@@ -184,6 +184,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [ ] [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) {status: In progress; prio: P2 (High); aufwand: 6h}
 - [x] [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü {status: Done; prio: P3 (Medium); aufwand: 4h}
 - [ ] [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen {status: In progress; prio: P3 (Medium)}
+- [ ] [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke {status: In progress; prio: P3 (Medium); fällig: 2026-12-05; start: 2026-12-03; aufwand: 16h}
 
 ## Notizen
 
@@ -197,10 +198,11 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
 - [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng · Prio P4 (Low)
 
-### In Arbeit (3)
+### In Arbeit (4)
 - [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können · @melvinmng · Prio P3 (Medium) · 1h
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng · Prio P2 (High) · 6h
 - [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng · Prio P3 (Medium)
+- [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke · @melvinmng · Prio P3 (Medium) · fällig 2026-12-05 · 16h
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
