@@ -148,6 +148,8 @@ struct ProjectProgressDetailView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(AccessibilityID.ProjectProgress.figures)
+            // Outside the combined element of the figures: it is a link of its own.
+            if let load = store.facts(of: reference) { ProjectBoardEntryRow(reference: reference, load: load) }
             if reference.kind == .gitHubRepository, let url = URL(string: "https://github.com/\(reference.id)") {
                 Link(destination: url) { Label("Auf GitHub öffnen", systemImage: "arrow.up.forward.square") }
             }

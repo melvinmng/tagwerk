@@ -18,6 +18,18 @@ enum ProjectsQuery {
     } }
     """
 
+    /// The field values of the items of a project as the board reads them (#355): every field type of the project with the IDs and the
+    /// colour of the option. Used by `projectItems` only; the task list keeps the cheaper `fieldValuesSelection`.
+    static let boardFieldValuesSelection = """
+    fieldValues(first: 50) { nodes {
+      ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { id name } } }
+      ... on ProjectV2ItemFieldSingleSelectValue { name optionId color field { ... on ProjectV2FieldCommon { id name } } }
+      ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { id name } } }
+      ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { id name } } }
+      ... on ProjectV2ItemFieldIterationValue { title iterationId field { ... on ProjectV2FieldCommon { id name } } }
+    } }
+    """
+
     static let issueSelection = """
     id number title body state updatedAt url
     repository { nameWithOwner }
@@ -107,11 +119,37 @@ enum ProjectsQuery {
     }
 
     struct FieldValueNode: Decodable {
-        struct FieldName: Decodable { let name: String? }
+        struct FieldName: Decodable { let id: String?; let name: String? }
         let date: String?
         let name: String?
         let number: Double?
         let field: FieldName?
+        // Only `boardFieldValuesSelection` asks for these.
+        let optionId: String?
+        let color: String?
+        let iterationId: String?
+        let title: String?
+        let text: String?
+
+        /// The value as a field of the project with its IDs; `nil` for a node of another type or without a field.
+        var fieldRecord: ProjectItemFieldRecord? {
+            guard let fieldID = field?.id, let fieldName = field?.name else { return nil }
+            let content: ProjectItemFieldRecord.Content
+            if let optionId, let name {
+                content = .option(id: optionId, name: name, color: color)
+            } else if let iterationId, let title {
+                content = .iteration(id: iterationId, title: title)
+            } else if let number {
+                content = .number(number)
+            } else if let due = date.flatMap(ProjectsQuery.dueDate) {
+                content = .date(due)
+            } else if let text {
+                content = .text(text)
+            } else {
+                return nil
+            }
+            return ProjectItemFieldRecord(fieldID: fieldID, fieldName: fieldName, content: content)
+        }
     }
 
     struct IssueContent: Decodable {

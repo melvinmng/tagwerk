@@ -3393,5 +3393,43 @@
     "other": "%lld tasks without a time · %@"
   },
   "%@ ohne Uhrzeit": "%@ without a time",
-  "%@ ohne Uhrzeit (%@ zu viel)": "%1$@ without a time (%2$@ over)"
+  "%@ ohne Uhrzeit (%@ zu viel)": "%1$@ without a time (%2$@ over)",
+  "%lld Karte(n)": {
+    "one": "%lld card",
+    "other": "%lld cards"
+  },
+  "%lld nicht geplante(s) Issue(s) ausgeblendet": {
+    "one": "%lld issue closed as not planned is hidden",
+    "other": "%lld issues closed as not planned are hidden"
+  },
+  "Board": "Board",
+  "Board nicht geladen": "Board not loaded",
+  "Das Issue ist geschlossen, steht aber noch in „%@“. Bitte prüfe es auf GitHub.": "The issue is closed but still sits in “%@”. Please check it on GitHub.",
+  "Das Issue steht in „%@“, ist aber noch geschlossen. Bitte prüfe es auf GitHub.": "The issue sits in “%@” but is still closed. Please check it on GitHub.",
+  "Die Karte wurde nicht verschoben.": "The card was not moved.",
+  "Dieses Projekt hat kein Feld „Status“. Das Board zeigt offene und erledigte Issues.": "This project has no “Status” field. The board shows open and completed issues.",
+  "Ein Repository hat keinen Status. Das Board zeigt offene und erledigte Issues.": "A repository has no status. The board shows open and completed issues.",
+  "Keine Karten in „%@“": "No cards in “%@”",
+  "Keine Verbindung. Die Karte wurde nicht verschoben.": "No connection. The card was not moved.",
+  "Keine Verbindung. Dieses Projekt wurde auf diesem Gerät noch nicht geladen.": "No connection. This project has not been loaded on this device yet.",
+  "Nach „%@“ verschieben": "Move to “%@”",
+  "Nach „%@“ verschoben": "Moved to “%@”",
+  "Nach „%@“ verschoben, Issue geschlossen": "Moved to “%@”, issue closed",
+  "Nach „%@“ verschoben, Issue wieder geöffnet": "Moved to “%@”, issue reopened",
+  "Nummer %lld": "Number %lld",
+  "Nur lesbar: In diesem Projekt darfst du keine Einträge ändern.": "Read-only: you may not change items in this project.",
+  "Ohne %@": "No %@",
+  "Schätzung %@": "Estimate %@",
+  "Spalte %@": "Column %@",
+  "Spalten und Felder wie in der Ansicht „%@“ auf GitHub.": "Columns and fields as in the view “%@” on GitHub.",
+  "Verschieben geht erst wieder mit Verbindung.": "Moving works again once you are connected.",
+  "Verschieben nach": "Move to",
+  "Verschieben nicht möglich": "Could not move the card",
+  "Verschieben …": "Move …",
+  "Wähle bei einer Karte „Verschieben nach“, um sie hierher zu legen.": "Choose “Move to” on a card to put it here.",
+  "Ziehe eine Karte auf die Spalte oder wähle „Verschieben nach“.": "Drag a card onto the column or choose “Move to”.",
+  "Zum Schließen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": "You lack the permission to close this issue in the repository “%@”. The card was not moved.",
+  "Zum Öffnen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": "You lack the permission to reopen this issue in the repository “%@”. The card was not moved.",
+  "zugewiesen an %@": "assigned to %@",
+  "Überfällig: Frist %@": "Overdue: due %@"
 }

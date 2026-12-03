@@ -67,7 +67,10 @@ final class TaskFlowUITests: UITestCase {
         created.press(forDuration: 1.0)
         // The menu entry names the planned minutes; the start sheet follows.
         onScreen(label: "Fokus starten · 25 min").tap()
-        onScreen(label: "Starten").tap()
+        // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
+        let start = app.buttons[AccessibilityID.Focus.startSheetStart]
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        start.tap()
 
         // The task list behind the sheet has its own "Erledigt" buttons, so the sheet's buttons are found by identifier.
         let done = app.buttons[AccessibilityID.Focus.done]
@@ -93,7 +96,10 @@ final class TaskFlowUITests: UITestCase {
         scrollTo(created)
         created.press(forDuration: 1.0)
         onScreen(label: "Fokus starten · 25 min").tap()
-        onScreen(label: "Starten").tap()
+        // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
+        let start = app.buttons[AccessibilityID.Focus.startSheetStart]
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        start.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Focus.pause].waitForExistence(timeout: Self.timeout))
         onScreen(label: "Schließen").tap()
 

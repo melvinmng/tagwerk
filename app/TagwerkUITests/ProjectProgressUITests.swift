@@ -174,6 +174,33 @@ extension UITestCase {
         return false
     }
 
+    /// Chooses a column of the board: an entry of the bar (it scrolls sideways and keeps the chosen entry in the middle, so an entry outside
+    /// the screen is brought into view first), or at accessibility text sizes the entry of the picker "Spalte".
+    func chooseBoardColumn(_ id: String, pickerEntry: String, file: StaticString = #filePath, line: UInt = #line) {
+        let picker = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.columnPicker].firstMatch
+        let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.column(id)].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 2) || entry.waitForExistence(timeout: Self.timeout),
+                      "The board has neither the bar nor the picker of the columns", file: file, line: line)
+        if picker.exists {
+            picker.tap()
+            let item = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ AND identifier == ''", pickerEntry)).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The picker has no entry \(pickerEntry)", file: file, line: line)
+            item.tap()
+            return
+        }
+        let bar = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.columnBar].firstMatch
+        let screen = app.windows.firstMatch.frame
+        var drags = 0
+        while !screen.insetBy(dx: 8, dy: 0).contains(entry.frame), drags < 6 {
+            let towardsRight = entry.frame.minX < 0
+            bar.coordinate(withNormalizedOffset: CGVector(dx: towardsRight ? 0.2 : 0.8, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: towardsRight ? 0.8 : 0.2, dy: 0.5)))
+            drags += 1
+        }
+        entry.tap()
+        eventually("The column \(id) was not chosen", file: file, line: line) { entry.isSelected }
+    }
+
     /// The overview of the project progress and the page of its first project, in the two screens the audits cover.
     func auditProjectProgress(_ audit: (String) throws -> Void) throws {
         tab("Aufgaben")
@@ -208,6 +235,24 @@ extension UITestCase {
         scrollPageClearOfBarEdges()
         waitUntilScreenIsStable()
         try audit("Projektseite Änderungen")
+        // The board of the project: the row "Board" lies at the head of the page, the chosen column "Erledigt" shows the cards with a check mark.
+        let boardRow = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
+        // The page is scrolled down: drag it back to the head, where the row stands (more steps than the other pages need at AX5).
+        var backSteps = 0
+        while !(boardRow.exists && boardRow.isHittable), backSteps < 40 {
+            dragPage(towardsTop: true)
+            backSteps += 1
+        }
+        XCTAssertTrue(boardRow.exists && boardRow.isHittable, "The row Board of the project page is not reachable by scrolling")
+        boardRow.tap()
+        XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
+        waitUntilScreenIsStable()
+        try audit("Projekt-Board")
+        chooseBoardColumn("option:O_done", pickerEntry: "Done (4)")
+        waitUntilScreenIsStable()
+        try audit("Projekt-Board Erledigt")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Beispiel-Projekt"].waitForExistence(timeout: Self.timeout), "The project page did not come back")
         // Back to the overview, then the page of the local tasks: its toolbar shows the "+" (a GitHub project has none without an account).
         app.navigationBars.buttons.firstMatch.tap()
         let local = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.row("Lokal")].firstMatch

@@ -18,6 +18,10 @@ struct ProjectProgressStoreTests {
         var clock = testNow()
         var gate: Gate?
         var activity: [TaskActivityEntry] = []
+        /// The moves that reached the source, the reason a move fails with, and a gate that holds a move in the source.
+        var moves: [ProjectBoardMove] = []
+        var moveFailure: Error?
+        var moveGate: Gate?
 
         func sources() -> ProjectProgressSources {
             ProjectProgressSources(
@@ -31,7 +35,12 @@ struct ProjectProgressStoreTests {
                     case nil: throw ProjectLoadFailure.other
                     }
                 },
-                activity: { self.activity })
+                activity: { self.activity },
+                move: { _, move, _ in
+                    self.moves.append(move)
+                    if let gate = self.moveGate { await gate.wait() }
+                    if let failure = self.moveFailure { throw failure }
+                })
         }
     }
 
@@ -39,8 +48,8 @@ struct ProjectProgressStoreTests {
         ProjectFactsLoad(facts: facts, fetchedAt: date)
     }
 
-    private func makeStore(_ recorder: Recorder) -> ProjectProgressStore {
-        ProjectProgressStore(sources: recorder.sources(), now: { recorder.clock })
+    private func makeStore(_ recorder: Recorder, cache: ProjectProgressCache? = nil) -> ProjectProgressStore {
+        ProjectProgressStore(sources: recorder.sources(), cache: cache, now: { recorder.clock })
     }
 
     @Test func load_storesTheFacts() async {
@@ -154,6 +163,422 @@ struct ProjectProgressStoreTests {
         let subtitle = store.entrySubtitle(calendar: calendar)
         #expect(subtitle?.contains("2") == true)
         #expect(subtitle?.contains("1") == true)
+    }
+
+    // MARK: Stored state
+
+    private let repository = ProjectProgressReference(kind: .gitHubRepository, id: "beispiel/app", title: "beispiel/app")
+    private let local = ProjectProgressReference(kind: .local, id: "local", title: "Lokal")
+
+    @Test(.timeLimit(.minutes(1))) func load_showsTheStoredStateBeforeTheSourceAnswers() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "old", title: "Old")], at: recorder.clock.addingTimeInterval(-ProjectProgressStore.maxAge - 60))
+        let cache = MemoryProjectProgressCache([github.key: stored])
+        let gate = Gate()
+        recorder.gate = gate
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "new", title: "New")], at: recorder.clock))
+        let store = makeStore(recorder, cache: cache)
+        async let loading: Void = store.load(github)
+        await gate.waitUntilEntered()
+        #expect(store.state(of: github) == .loading(stale: stored))
+        #expect(store.facts(of: github) == stored, "the page shows the stored state while the request runs")
+        gate.open()
+        await loading
+        #expect(store.facts(of: github)?.facts.map(\.id) == ["new"])
+    }
+
+    @Test func load_keepsAStoredStateYoungerThanMaxAgeWithoutARequest() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-ProjectProgressStore.maxAge + 1))
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github)
+        #expect(recorder.loads[github.key] == nil)
+        #expect(store.state(of: github) == .loaded(stored))
+    }
+
+    @Test func load_forceReloadsAFreshStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock)
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "b", title: "B")], at: recorder.clock))
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github, force: true)
+        #expect(recorder.loads[github.key] == 1)
+        #expect(store.facts(of: github)?.facts.map(\.id) == ["b"])
+    }
+
+    /// A restart is a new store on the same cache; the source has no connection.
+    @Test func load_failureKeepsTheStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-3_600))
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache([github.key: stored]))
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: stored))
+        #expect(store.facts(of: github) == stored)
+    }
+
+    @Test func load_failureWithoutAnyStateHasNone() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder, cache: MemoryProjectProgressCache())
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: nil))
+    }
+
+    @Test func load_successIsStored() async {
+        let recorder = Recorder()
+        let result = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock)
+        recorder.answers[github.key] = .success(result)
+        recorder.answers[repository.key] = .success(result)
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.load(github)
+        await store.load(repository)
+        #expect(cache.entries == [github.key: result, repository.key: result])
+    }
+
+    @Test func load_failureDoesNotOverwriteTheStoredState() async {
+        let recorder = Recorder()
+        let stored = load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock.addingTimeInterval(-3_600))
+        let cache = MemoryProjectProgressCache([github.key: stored])
+        recorder.answers[github.key] = .failure(.rateLimited)
+        let store = makeStore(recorder, cache: cache)
+        await store.load(github)
+        #expect(cache.entries[github.key] == stored)
+        #expect(cache.storeCount == 0)
+    }
+
+    @Test func load_doesNotStoreRemindersAndLocal() async {
+        let recorder = Recorder()
+        recorder.answers[list.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        recorder.answers[local.key] = .success(load([], at: recorder.clock))
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.load(list)
+        await store.load(local)
+        #expect(cache.storeCount == 0)
+        #expect(cache.loadCount == 0, "reminders and local tasks are read from the device and never from the stored state")
+    }
+
+    @Test func reloadCatalog_removesStoredProjectsThatLeftTheCatalog() async {
+        let recorder = Recorder()
+        let other = ProjectProgressReference(kind: .gitHubProject, id: "PVT_gone", title: "Gone")
+        let cache = MemoryProjectProgressCache([github.key: load(), other.key: load()])
+        recorder.catalog = ProjectCatalog(references: [github], gitHubConnected: true, remindersAccess: true)
+        let store = makeStore(recorder, cache: cache)
+        await store.reloadCatalog()
+        #expect(cache.keys() == [github.key])
+    }
+
+    @Test func reloadCatalog_withoutGitHubKeepsTheStoredProjects() async {
+        let recorder = Recorder()
+        let cache = MemoryProjectProgressCache([github.key: load()])
+        recorder.catalog = ProjectCatalog(references: [list], gitHubConnected: false, remindersAccess: true)
+        let store = makeStore(recorder, cache: cache)
+        await store.reloadCatalog()
+        #expect(cache.keys() == [github.key], "no GitHub connection says nothing about the projects")
+    }
+
+    @Test func clearGitHub_dropsStatesAndStoredEntries() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github, list]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        recorder.answers[list.key] = .success(load([ProjectItemFact(id: "b", title: "B")], at: recorder.clock))
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        await store.loadAll()
+        #expect(cache.entries.count == 1)
+        store.clearGitHub()
+        #expect(store.state(of: github) == .idle)
+        #expect(store.facts(of: list)?.facts.map(\.id) == ["b"], "reminder lists stay")
+        #expect(cache.entries.isEmpty)
+        #expect(store.catalog.references == [list])
+        #expect(!store.catalog.gitHubConnected)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func clearGitHub_duringALoadKeepsItsResultOut() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "a", title: "A")], at: recorder.clock))
+        let gate = Gate()
+        recorder.gate = gate
+        let cache = MemoryProjectProgressCache()
+        let store = makeStore(recorder, cache: cache)
+        async let loading: Void = store.load(github)
+        await gate.waitUntilEntered()
+        store.clearGitHub()
+        gate.open()
+        await loading
+        #expect(store.state(of: github) == .idle, "a load that started before the sign-out must not show its result")
+        #expect(cache.entries.isEmpty, "and must not store it")
+    }
+
+    @Test func withoutACacheTheStoreBehavesAsBefore() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .failure(.offline)
+        let store = makeStore(recorder)
+        await store.load(github)
+        #expect(store.state(of: github) == .failed(.offline, stale: nil))
+        recorder.answers[github.key] = .success(load([], at: recorder.clock))
+        await store.load(github, force: true)
+        if case .loaded = store.state(of: github) {} else { Issue.record("expected loaded") }
+        store.clearGitHub()
+        #expect(store.state(of: github) == .idle)
+    }
+
+    // MARK: Moving a card
+
+    private static let ready = ProjectBoardOption(id: "O_ready", name: "Ready", color: .blue)
+    private static let inProgress = ProjectBoardOption(id: "O_progress", name: "In progress", color: .yellow)
+    private static let done = ProjectBoardOption(id: "O_done", name: "Done", color: .green)
+    private static let statusField = ProjectBoardColumnField(id: "F_status", name: "Status", kind: .singleSelect, isStatus: true,
+                                                             options: [ready, inProgress, done])
+    private var boardLayout: ProjectBoardLayout { ProjectBoardLayout(kind: .field(Self.statusField), canMove: true) }
+    private static let completionLayout = ProjectBoardLayout(kind: .completion, canMove: true)
+
+    private func card(_ id: String, in option: ProjectBoardOption = ProjectProgressStoreTests.ready, state: ProjectItemState = .open,
+                      canClose: Bool = true) -> ProjectItemFact {
+        ProjectItemFact(id: id, title: id, state: state, status: option.name, projectItemID: "PVTI_\(id)",
+                        values: [ProjectCardValue(fieldID: "F_status", content: .option(id: option.id, name: option.name, color: option.color))],
+                        canClose: canClose, canReopen: true)
+    }
+
+    private func status(of id: String, in store: ProjectProgressStore, _ reference: ProjectProgressReference? = nil) -> String? {
+        store.facts(of: reference ?? github)?.facts.first { $0.id == id }?.status
+    }
+
+    /// A store with the project loaded as a board with the given cards.
+    private func boardStore(_ recorder: Recorder, cards: [ProjectItemFact], layout: ProjectBoardLayout? = nil,
+                            cache: ProjectProgressCache? = nil, truncated: Bool = false) async -> ProjectProgressStore {
+        recorder.answers[github.key] = .success(ProjectFactsLoad(facts: cards, isTruncated: truncated, fetchedAt: recorder.clock,
+                                                                 layout: layout ?? boardLayout))
+        let store = makeStore(recorder, cache: cache)
+        await store.load(github)
+        return store
+    }
+
+    @Test(.timeLimit(.minutes(1))) func move_showsTheCardInTheTargetAtOnce() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        recorder.moveGate = gate
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        async let result = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await gate.waitUntilEntered()
+        #expect(status(of: "a", in: store) == "In progress", "the card is in the target before the source answered")
+        #expect(status(of: "b", in: store) == "Ready")
+        #expect(store.movingIDs == ["a"])
+        gate.open()
+        #expect(await result == nil)
+        #expect(store.movingIDs.isEmpty)
+        #expect(recorder.moves.map(\.fact.id) == ["a"] && recorder.moves.first?.stateChange == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func move_toDoneShowsTheIssueClosedAtOnce() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        recorder.moveGate = gate
+        let store = await boardStore(recorder, cards: [card("a")])
+        async let result = store.move(card("a"), in: github, to: .option(id: "O_done"))
+        await gate.waitUntilEntered()
+        let shown = store.facts(of: github)?.facts.first
+        #expect(shown?.state == .completed && shown?.closedAt == recorder.clock && shown?.status == "Done")
+        gate.open()
+        #expect(await result == nil)
+        #expect(recorder.moves.first?.stateChange == .close)
+    }
+
+    @Test func move_keepsFetchedAtTruncationAndLayout() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")], truncated: true)
+        let before = store.facts(of: github)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == nil)
+        let after = store.facts(of: github)
+        #expect(after?.fetchedAt == before?.fetchedAt && after?.isTruncated == true && after?.layout == before?.layout)
+        if case .loaded = store.state(of: github) {} else { Issue.record("expected loaded") }
+    }
+
+    @Test func move_successIsStoredOnTheDevice() async {
+        let recorder = Recorder()
+        let cache = MemoryProjectProgressCache()
+        let store = await boardStore(recorder, cards: [card("a")], cache: cache)
+        cache.entries = [:]
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == nil)
+        #expect(cache.entries[github.key]?.facts.first?.status == "In progress")
+    }
+
+    @Test func move_failureRestoresOnlyThisCardAndReturnsTheReason() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        recorder.moveFailure = ProjectMoveFailure.offline
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == .offline)
+        #expect(status(of: "a", in: store) == "Ready" && status(of: "b", in: store) == "Ready")
+        #expect(store.facts(of: github)?.facts.first?.values.first?.content == .option(id: "O_ready", name: "Ready", color: .blue))
+        #expect(store.movingIDs.isEmpty)
+        #expect(recorder.loads[github.key] == 1, "a plain failure does not read the project again")
+        // Another card moved meanwhile stays where it is: only this card goes back.
+        recorder.moveFailure = nil
+        #expect(await store.move(card("b"), in: github, to: .option(id: "O_progress")) == nil)
+        recorder.moveFailure = ProjectMoveFailure.offline
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_done")) == .offline)
+        #expect(status(of: "a", in: store) == "Ready" && status(of: "b", in: store) == "In progress")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func move_failureKeepsAReloadThatArrivedMeanwhile() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        recorder.moveGate = gate
+        recorder.moveFailure = ProjectMoveFailure.offline
+        async let result = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await gate.waitUntilEntered()
+        // A reload of the project arrives while the write is under way.
+        let newer = ProjectFactsLoad(facts: [card("a", in: Self.inProgress), card("b", in: Self.done), card("c")],
+                                     fetchedAt: recorder.clock.addingTimeInterval(60), layout: boardLayout)
+        recorder.answers[github.key] = .success(newer)
+        await store.load(github, force: true)
+        gate.open()
+        #expect(await result == .offline)
+        #expect(store.facts(of: github) == newer, "the newer state is kept as it is")
+    }
+
+    @Test func move_deniedByTheRulesSendsNothing() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a", canClose: false)])
+        let before = store.state(of: github)
+        #expect(await store.move(card("a", canClose: false), in: github, to: .option(id: "O_done")) == .cannotClose)
+        #expect(recorder.moves.isEmpty && store.state(of: github) == before)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_ready")) == .notAllowed, "the card is in this column already")
+        #expect(recorder.moves.isEmpty)
+    }
+
+    @Test func move_inAReadOnlyBoardSendsNothing() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")], layout: ProjectBoardLayout(kind: .field(Self.statusField), canMove: false))
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == .notAllowed)
+        #expect(recorder.moves.isEmpty)
+    }
+
+    @Test func move_withStateChangeReloadsTheProjectAfterwards() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")])
+        // A workflow of the project put the card in "Review" after closing: the project is read again and shows that.
+        let server = ProjectFactsLoad(facts: [card("a", in: Self.done, state: .completed)], fetchedAt: recorder.clock.addingTimeInterval(30),
+                                      layout: boardLayout)
+        recorder.answers[github.key] = .success(server)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_done")) == nil)
+        #expect(recorder.loads[github.key] == 2)
+        #expect(store.facts(of: github) == server)
+    }
+
+    @Test func move_withoutStateChangeDoesNotReload() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")])
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == nil)
+        #expect(recorder.loads[github.key] == 1)
+    }
+
+    @Test func move_inTheCompletionLayoutReadsTheProjectAgain() async {
+        // A repeating reminder stays open and moves on: the source does not say so, so the project is read again.
+        let recorder = Recorder()
+        recorder.answers[list.key] = .success(ProjectFactsLoad(facts: [ProjectItemFact(id: "r1", title: "R")], fetchedAt: recorder.clock,
+                                                               layout: Self.completionLayout))
+        let store = makeStore(recorder)
+        await store.load(list)
+        #expect(await store.move(ProjectItemFact(id: "r1", title: "R"), in: list, to: .done) == nil)
+        #expect(recorder.moves.first?.to == .done)
+        #expect(recorder.loads[list.key] == 2)
+    }
+
+    @Test func move_halfWrittenReloadsAndReturnsTheReason() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")])
+        let server = ProjectFactsLoad(facts: [card("a", in: Self.ready, state: .completed)], fetchedAt: recorder.clock.addingTimeInterval(30),
+                                      layout: boardLayout)
+        recorder.answers[github.key] = .success(server)
+        recorder.moveFailure = ProjectMoveFailure.closedButNotMoved
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_done")) == .closedButNotMoved)
+        #expect(recorder.loads[github.key] == 2)
+        #expect(store.facts(of: github) == server, "what GitHub holds is shown, not a guess")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func move_whileTheCardIsMovingIsIgnored() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        recorder.moveGate = gate
+        let store = await boardStore(recorder, cards: [card("a")])
+        async let first = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await gate.waitUntilEntered()
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_done")) == .notAllowed)
+        gate.open()
+        #expect(await first == nil)
+        #expect(recorder.moves.count == 1)
+    }
+
+    @Test func moveTargets_listTheOtherColumnsOfALoadedBoard() async {
+        let recorder = Recorder()
+        let store = await boardStore(recorder, cards: [card("a")])
+        let columns = ProjectBoardRules.columns(facts: store.facts(of: github)?.facts ?? [], layout: boardLayout)
+        #expect(store.moveTargets(for: card("a"), in: github, columns: columns) == [.option(id: "O_progress"), .option(id: "O_done")])
+    }
+
+    @Test func moveTargets_areEmptyForAReadOnlyBoardAndForACardWithoutAnItem() async {
+        let recorder = Recorder()
+        let readOnly = await boardStore(recorder, cards: [card("a")], layout: ProjectBoardLayout(kind: .field(Self.statusField), canMove: false))
+        let columns = ProjectBoardRules.columns(facts: readOnly.facts(of: github)?.facts ?? [], layout: readOnly.layout(of: github) ?? boardLayout)
+        #expect(readOnly.moveTargets(for: card("a"), in: github, columns: columns).isEmpty)
+        let writable = await boardStore(Recorder(), cards: [ProjectItemFact(id: "x", title: "X")])
+        let writableColumns = ProjectBoardRules.columns(facts: writable.facts(of: github)?.facts ?? [], layout: boardLayout)
+        #expect(writable.moveTargets(for: ProjectItemFact(id: "x", title: "X"), in: github, columns: writableColumns).isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func moveTargets_areEmptyWhileLoadingAfterAFailedLoadAndWhileTheCardIsWritten() async {
+        let recorder = Recorder()
+        let moveGate = Gate()
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        func targets(_ id: String) -> [ProjectBoardColumn.Key] {
+            let columns = ProjectBoardRules.columns(facts: store.facts(of: github)?.facts ?? [], layout: boardLayout)
+            return store.moveTargets(for: card(id), in: github, columns: columns)
+        }
+        #expect(!targets("a").isEmpty)
+        // While the card is written it takes no further move; its neighbour still does.
+        recorder.moveGate = moveGate
+        async let moving = store.move(card("a"), in: github, to: .option(id: "O_progress"))
+        await moveGate.waitUntilEntered()
+        #expect(targets("a").isEmpty && !targets("b").isEmpty)
+        moveGate.open()
+        #expect(await moving == nil)
+        recorder.moveGate = nil
+        // While the project loads.
+        let loadGate = Gate()
+        recorder.gate = loadGate
+        async let loading: Void = store.load(github, force: true)
+        await loadGate.waitUntilEntered()
+        #expect(targets("b").isEmpty, "loading")
+        loadGate.open()
+        await loading
+        recorder.gate = nil
+        // After a failed load with an older state.
+        recorder.answers[github.key] = .failure(.offline)
+        await store.load(github, force: true)
+        #expect(targets("b").isEmpty, "failed, with an older state")
+    }
+
+    @Test(.timeLimit(.minutes(1))) func move_whileTheProjectIsNotLoadedReturnsNotAllowed() async {
+        let recorder = Recorder()
+        let gate = Gate()
+        recorder.answers[github.key] = .success(ProjectFactsLoad(facts: [card("a")], fetchedAt: recorder.clock, layout: boardLayout))
+        let store = makeStore(recorder)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == .notAllowed, "idle")
+        recorder.gate = gate
+        async let loading: Void = store.load(github)
+        await gate.waitUntilEntered()
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == .notAllowed, "loading")
+        gate.open()
+        await loading
+        recorder.gate = nil
+        recorder.answers[github.key] = .failure(.offline)
+        await store.load(github, force: true)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == .notAllowed, "failed, with an older state")
+        #expect(recorder.moves.isEmpty)
     }
 
     // MARK: Status history
