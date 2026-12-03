@@ -27,7 +27,8 @@ class ReminderDefaultsScreensCase: UITestCase {
 }
 
 final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
-    override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
+    // The audit uses the clock of every audit; planning a block needs a plain morning (the next block starts at 10:00 on a working day).
+    override var extraLaunchArguments: [String] { name.contains("Audit") ? AuditAllowlist.fixedClockArguments : Self.morningClockArguments }
 
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
@@ -49,6 +50,53 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Standard-Erinnerungen"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(timeBlocksRow().label.contains("Zum Beginn"), "The overview does not show the choice")
+    }
+
+    /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then "Planen" (see `PlanUITests`, from which this
+    /// is taken: the row lies at the edge of the tab bar, so the tap is retried when the editor did not open).
+    private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
+        tab("Aufgaben", file: file, line: line)
+        let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
+        dragPage(towardsTop: false)
+        let save = app.buttons["Sichern"].firstMatch
+        var attempts = 0
+        while !save.exists && attempts < 3 {
+            if !task.isHittable { dragPage(towardsTop: false) }
+            if task.isHittable { task.tap() }
+            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            attempts += 1
+        }
+        XCTAssertTrue(save.exists, "The task editor did not open", file: file, line: line)
+        let addBlock = app.buttons["Zeitblock hinzufügen"].firstMatch
+        scrollTo(addBlock, file: file, line: line)
+        addBlock.tap()
+        tapButton("Sichern", file: file, line: line)
+        tab("Planen", file: file, line: line)
+    }
+
+    /// The default for time blocks is set before the block is planned: the new block carries it. The way over "Bearbeiten …" keeps the
+    /// test independent of the row "Erinnerungen" in the sheet of an entry (plan strand A).
+    func testNewBlockCarriesTheDefault() {
+        openReminderDefaults()
+        timeBlocksRow().tap()
+        XCTAssertTrue(app.navigationBars["Zeitblöcke"].waitForExistence(timeout: Self.timeout))
+        let atStart = app.buttons.matching(NSPredicate(format: "label == %@", "Zum Beginn")).firstMatch
+        XCTAssertTrue(atStart.waitForExistence(timeout: Self.timeout), "The row \"Zum Beginn\" is missing")
+        atStart.tap()
+        eventually("\"Zum Beginn\" is not marked as selected") { atStart.isSelected }
+
+        addTimeBlockToTheLiteratureTask()
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        block.tap()
+        let edit = app.buttons["Bearbeiten …"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout), "The sheet of the block did not open")
+        edit.tap()
+        XCTAssertTrue(app.staticTexts["Hinweise im Kalender"].waitForExistence(timeout: Self.timeout), "The section with the alarms is missing")
+        let atStartOfBlock = app.buttons.matching(NSPredicate(format: "label == %@", "Zum Beginn")).firstMatch
+        scrollTo(atStartOfBlock)
+        XCTAssertTrue(atStartOfBlock.isSelected, "The new block does not carry the default reminder \"Zum Beginn\"")
     }
 
     func testAuditReminderDefaults() throws {

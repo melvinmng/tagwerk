@@ -39,6 +39,47 @@ struct BlockPlannerTests {
         #expect(planStore.assignment(for: github.id) == PlanDay(year: 2026, month: 11, day: 19))
     }
 
+    // MARK: Default reminder for time blocks (KE3b)
+
+    private func setTimeBlockDefault(_ offsets: [ReminderOffset]) {
+        var defaults = settings.reminderDefaults
+        defaults.set(offsets, for: .timeBlock, isAllDay: false)
+        settings.reminderDefaults = defaults
+    }
+
+    @Test func createBlock_defaultNone_writesNoAlarms() throws {
+        let block = try planner().createBlock(for: issue, start: at(19, 10), minutes: 60)
+        #expect(calendarStore.alarms(ofEvent: block.id).isEmpty)
+    }
+
+    @Test func createBlock_withDefault_writesTheDefault() throws {
+        setTimeBlockDefault([.before(amount: 0, unit: .minutes), .before(amount: 15, unit: .minutes)])
+        let block = try planner().createBlock(for: issue, start: at(19, 10), minutes: 60)
+        #expect(Set(calendarStore.alarms(ofEvent: block.id)) == [.before(amount: 0, unit: .minutes), .before(amount: 15, unit: .minutes)])
+    }
+
+    @Test func createBlock_explicitEmptyList_writesNoneDespiteTheDefault() throws {
+        setTimeBlockDefault([.before(amount: 15, unit: .minutes)])
+        let block = try planner().createBlock(for: issue, start: at(19, 10), minutes: 60, alarms: [])
+        #expect(calendarStore.alarms(ofEvent: block.id).isEmpty)
+    }
+
+    @Test func createBlock_explicitList_winsOverTheDefault() throws {
+        setTimeBlockDefault([.before(amount: 15, unit: .minutes)])
+        let block = try planner().createBlock(for: issue, start: at(19, 10), minutes: 60, alarms: [.before(amount: 1, unit: .hours)])
+        #expect(calendarStore.alarms(ofEvent: block.id) == [.before(amount: 1, unit: .hours)])
+    }
+
+    /// Moving goes through `updateEvent` with a draft without alarms, which leaves them as they are.
+    @Test func moveBlock_keepsTheAlarms() throws {
+        setTimeBlockDefault([.before(amount: 15, unit: .minutes)])
+        let sut = planner()
+        let block = try sut.createBlock(for: issue, start: at(19, 14, 30), minutes: 60)
+        try sut.moveFutureBlocks(of: issue.id, to: PlanDay(year: 2026, month: 11, day: 24), after: at(18, 12))
+        #expect(calendarStore.event(id: block.id)?.start == at(24, 14, 30))
+        #expect(calendarStore.alarms(ofEvent: block.id) == [.before(amount: 15, unit: .minutes)])
+    }
+
     @Test func createBlock_withoutPlanCalendar_throws() {
         settings.planCalendarID = nil
         #expect(!planner().canWriteBlocks)

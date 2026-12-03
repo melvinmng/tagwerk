@@ -195,6 +195,21 @@ struct AIPlannerTests {
         #expect(local.appliedEdits.last.map { if case .set(90) = $0.edit.estimateMinutes { true } else { false } } == true)
     }
 
+    @Test func appliedSuggestion_getsTheTimeBlockDefault() async throws {
+        var defaults = settings.reminderDefaults
+        defaults.set([.before(amount: 10, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        settings.reminderDefaults = defaults
+        responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00", 90), estimates: #"{"taskId":"local:Fahrrad","minutes":90}"#))
+        let (planner, planning) = await make()
+        await planner.plan(scope: .day, anchor: today)
+        let suggestion = try #require(planning.days.first?.suggestions.first)
+
+        await planner.accept(suggestion)
+
+        let block = try #require(calendarStore.storedEvents.first)
+        #expect(calendarStore.alarms(ofEvent: block.id) == [.before(amount: 10, unit: .minutes)])
+    }
+
     @Test func accept_githubTask_doesNotWriteEstimateToSource() async throws {
         responder.enqueue(Self.dayAnswer(Self.block("github:Login", "14:00"), estimates: #"{"taskId":"github:Login","minutes":60}"#))
         let (planner, planning) = await make()

@@ -32,14 +32,18 @@ final class BlockPlanner {
         return task.title
     }
 
-    /// Creates a block and sets the task's planned day to the block's day (design §11.3).
+    /// Creates a block and sets the task's planned day to the block's day (design §11.3). Without `alarms` (nil) the block gets
+    /// the default for time blocks from the settings; a list, also an empty one, is written as given. Every way of planning a block
+    /// runs through here, so this is the one place that applies the default.
     @discardableResult
-    func createBlock(for task: TaskItem, start: Date, minutes: Int) throws -> CalendarEvent {
+    func createBlock(for task: TaskItem, start: Date, minutes: Int, alarms: [ReminderOffset]? = nil) throws -> CalendarEvent {
         guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
             throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))
         }
         let end = start.addingTimeInterval(TimeInterval(minutes * 60))
-        let block = try store.createBlock(BlockDraft(title: Self.blockTitle(for: task), start: start, end: end, taskID: task.id),
+        let blockAlarms = alarms ?? settings.reminderDefaults.offsets(for: .timeBlock, isAllDay: false)
+        let block = try store.createBlock(BlockDraft(title: Self.blockTitle(for: task), start: start, end: end, taskID: task.id,
+                                                     alarms: blockAlarms),
                                           in: calendarID)
         planStore.assign(task.id, to: PlanDay(date: start, calendar: calendar))
         return block
