@@ -346,7 +346,7 @@ final class PlanningModel {
         let overrides = planStore.overrides(in: range)
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
-        let travelOverrides = scope != .month && settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
         let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
@@ -364,7 +364,7 @@ final class PlanningModel {
                                recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
                                deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
                                occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
-                               includeTravel: scope != .month)
+                               includeTravel: true)
             plan.suggestions = suggestionsByDay[day] ?? []
             result.append(plan)
             day = day.adding(days: 1, calendar: calendar)
@@ -470,7 +470,7 @@ final class PlanningModel {
         let overrides = planStore.overrides(in: range)
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
-        let travelOverrides = scope != .month && settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
         let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
@@ -482,7 +482,7 @@ final class PlanningModel {
                                   recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
                                   deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
                                   occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
-                                  includeTravel: scope != .month))
+                                  includeTravel: true))
             day = day.adding(days: 1, calendar: calendar)
         }
         return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:])
@@ -1487,11 +1487,14 @@ final class PlanningModel {
     /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
     func moveTask(_ id: TaskID, to day: PlanDay) async {
-        await moveTaskWithoutReload(id, to: day)
+        var taken: [Range<Int>] = []
+        await moveTaskWithoutReload(id, to: day, taken: &taken)
         await reload()
     }
 
-    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay) async {
+    /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
+    /// array to every call, because the plan of the target day is only read again after the last move.
+    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>]) async {
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
@@ -1499,7 +1502,6 @@ final class PlanningModel {
             let origin = previous.startDate(in: calendar)
             let originEnd = previous.adding(days: 1, calendar: calendar).startDate(in: calendar)
             let target = days.first { $0.day == day }?.planInput
-            var taken: [Range<Int>] = []
             for block in blocks.futureBlocks(for: id, after: max(current, origin)) where block.start < originEnd {
                 let length = Int(block.end.timeIntervalSince(block.start) / 60)
                 let startParts = calendar.dateComponents([.hour, .minute], from: block.start)
@@ -1593,8 +1595,9 @@ final class PlanningModel {
     /// "Alle auf morgen": moves every task like `moveTask` (blocks go along) with one undo for all.
     func moveTasks(_ ids: [TaskID], to day: PlanDay) async {
         var moves: [DayMove] = []
+        var taken: [Range<Int>] = []
         for id in ids {
-            await moveTaskWithoutReload(id, to: day)
+            await moveTaskWithoutReload(id, to: day, taken: &taken)
             if let move = lastMove { moves.append(move) }
         }
         lastMove = nil

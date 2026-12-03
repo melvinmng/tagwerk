@@ -1387,6 +1387,23 @@ struct BackupTests {
         #expect(try context.fetch(FetchDescriptor<NoteFolderRecord>()).contains { $0.role == .journal })
     }
 
+    @Test func restoringAFileWithoutPrivateContent_neitherDuplicatesNorOverwritesANoteMovedIntoTheJournal() throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let inspection = try target.service.inspect(try backup.makeBackupData(includePrivate: false))
+        let sharedID = try #require(inspection.entities.notes.first { $0.kindRaw == "free" }?.id)
+        let folder = NoteFolderRecord(name: "Tagebuch mit Gott", role: .journal, now: clock.now)
+        context.insert(folder)
+        let moved = NoteRecord(text: "Jetzt im Tagebuch", now: clock.now)
+        moved.id = sharedID
+        moved.folderID = folder.id
+        context.insert(moved)
+        try context.save()
+        try target.service.restore(inspection)
+        let sameID = try context.fetch(FetchDescriptor<NoteRecord>()).filter { $0.id == sharedID }
+        #expect(sameID.count == 1 && sameID[0].text == "Jetzt im Tagebuch")
+    }
+
     @Test func restoringAFileWithPrivateContent_replacesTheExistingJournal() throws {
         let target = try makeTarget()
         let context = target.container.mainContext

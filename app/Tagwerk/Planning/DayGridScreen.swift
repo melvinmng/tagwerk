@@ -33,7 +33,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var askingSeriesFree: Bool?
     @State private var pendingSeriesCommit: CanvasCommit?
     @State private var localClearToken = 0
-    @State private var plannedHeaderMinutes = 0
     @State private var lunchChanged = false
     /// The break as just set by dragging (shown before the model has reloaded).
     @State private var changedLunch: Range<Int>?
@@ -324,15 +323,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             .offset(y: dragging && panelExpanded ? panelBodyHeight : 0)
             // Measure outside the drag offset so `panelBodyHeight` is never double-added into `dropLimitY`.
             .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("screen")).minY } action: { panelHeaderMinY = $0 }
-            .task(id: planned.map(\.id)) {
-                plannedHeaderMinutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
-            }
             .animation(.snappy(duration: 0.2), value: dragging)
         }
     }
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
-        let minutes = plannedHeaderMinutes
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {

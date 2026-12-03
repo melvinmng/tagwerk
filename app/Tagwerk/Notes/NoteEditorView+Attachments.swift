@@ -35,7 +35,7 @@ extension NoteEditorView {
             let pdf = await Task.detached(priority: .userInitiated) {
                 ScanPDFBuilder.pdf(pages: pages)
             }.value
-            guard !Task.isCancelled, !wasDeleted else { return }
+            guard !Task.isCancelled, !wasDeleted, isLoaded else { return }
             var scanID: UUID?
             run { () throws -> NoteAttachmentRecord in
                 let record = try attachments.addData(pdf, fileName: name, type: .pdf, role: .scan, to: noteID, pageCount: pageCount)

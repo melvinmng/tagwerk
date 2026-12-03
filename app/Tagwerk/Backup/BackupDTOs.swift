@@ -2006,6 +2006,12 @@ extension BackupEntities {
                                  obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
         let existingFolders = Self.fetch(NoteFolderRecord.self, in: context)
         let existingPrivateFolders = Self.privateBackupFolderIDs(in: existingFolders.map(\.info))
+        // Private notes and folders that stay on this device keep their IDs: a file that holds the same ID (a note moved into the
+        // journal after the backup was written) must not insert a second record or overwrite the private one.
+        let keptNoteIDs = Set(Self.fetch(NoteRecord.self, in: context)
+            .filter { !(replacePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders)) }
+            .map(\.id))
+        let keptFolderIDs: Set<UUID> = replacePrivate ? [] : existingPrivateFolders
         if let attachments {
             // The attachments of notes that stay on this device (private notes not in the file) stay too.
             let protectedNoteIDs = Set(Self.fetch(NoteRecord.self, in: context)
@@ -2086,11 +2092,12 @@ extension BackupEntities {
         for item in shoppingAssignments { context.insert(item.makeRecord()) }
         let incomingPrivateFolders = Self.privateBackupFolderIDs(in: noteFolders.map(\.info))
         var restoredNoteIDs = Set<UUID>()
-        for item in notes where replacePrivate || Self.isInDefaultBackup(noteKind: NoteKind(rawValue: item.kindRaw) ?? .free, folderID: item.folderID, privateFolderIDs: incomingPrivateFolders) {
+        for item in notes where !keptNoteIDs.contains(item.id)
+            && (replacePrivate || Self.isInDefaultBackup(noteKind: NoteKind(rawValue: item.kindRaw) ?? .free, folderID: item.folderID, privateFolderIDs: incomingPrivateFolders)) {
             context.insert(item.makeRecord())
             restoredNoteIDs.insert(item.id)
         }
-        for item in noteFolders where replacePrivate || !incomingPrivateFolders.contains(item.id) {
+        for item in noteFolders where !keptFolderIDs.contains(item.id) && (replacePrivate || !incomingPrivateFolders.contains(item.id)) {
             context.insert(item.makeRecord())
         }
         if let attachments {

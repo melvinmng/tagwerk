@@ -279,8 +279,7 @@ final class IntakeStore {
     @discardableResult
     func markMealsWithFurtherNutrientsUnsynced() -> Int {
         var count = 0
-        let descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.healthSynced == true })
-        for record in (try? context.fetch(descriptor)) ?? [] {
+        for record in (try? context.fetch(FetchDescriptor<MealRecord>())) ?? [] {
             let meal = record.value
             guard Nutrient.allCases.contains(where: { meal.nutrient($0) != nil }) else { continue }
             record.healthVersion += 1

@@ -242,8 +242,10 @@ _tagwerk_lock_is_live() {
   kill -0 "$holder" 2>/dev/null || return 1
   if [[ -f "$lock/lstart" ]]; then
     expected_lstart=$(cat "$lock/lstart" 2>/dev/null || true)
+    # The owner creates the file before it writes the start time into it; an empty file is an owner that is still starting.
+    [[ -z "$expected_lstart" ]] && return 0
     actual_lstart=$(_tagwerk_lstart_of "$holder")
-    [[ -n "$expected_lstart" && -n "$actual_lstart" && "$expected_lstart" == "$actual_lstart" ]] || return 1
+    [[ -n "$actual_lstart" && "$expected_lstart" == "$actual_lstart" ]] || return 1
   fi
   return 0
 }

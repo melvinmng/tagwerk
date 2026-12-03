@@ -54,8 +54,10 @@ final class RecognitionSession {
             // The old recording must be gone before the new one takes the microphone.
             await previous?.cancel()
             await previousCancel?.value
+            // A start or cancel that came in while the old recorder was shut down wins; the microphone stays closed.
+            guard let self, current == self.generation, !Task.isCancelled else { return }
             let events = await recognizer.start(language: language)
-            guard let self, current == self.generation, !Task.isCancelled else {
+            guard current == self.generation, !Task.isCancelled else {
                 // Cancelled while starting: release the microphone.
                 await recognizer.cancel()
                 return
