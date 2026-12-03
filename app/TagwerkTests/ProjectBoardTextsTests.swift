@@ -114,12 +114,13 @@ struct ProjectBoardTextsTests {
         #expect(ProjectBoardTexts.cardMeta(fact, layout: both) == "#1 · 1 h 30")
     }
 
-    @Test func cardTags_showTheDueDateOnlyWhenTheViewDoes() {
+    @Test func cardTags_showTheDueDateAlsoWhenTheViewDoesNot() {
         let due = DueDate(year: 2026, month: 11, day: 25)
         let fact = ProjectItemFact(id: "a", title: "A", due: due)
         let shown = ProjectBoardTexts.cardTags(fact, layout: layout([ProjectBoardCardField(kind: .due, name: "Due date")]), now: now, calendar: calendar, locale: locale)
         #expect(shown == [ProjectBoardTexts.CardTag(text: "Frist \(DueText.text(due, now: now, calendar: calendar, locale: locale))")])
-        #expect(ProjectBoardTexts.cardTags(fact, layout: layout([]), now: now, calendar: calendar, locale: locale).isEmpty)
+        #expect(ProjectBoardTexts.cardTags(fact, layout: layout([]), now: now, calendar: calendar, locale: locale) == shown)
+        #expect(ProjectBoardTexts.cardTags(ProjectItemFact(id: "b", title: "B"), layout: layout([]), now: now, calendar: calendar, locale: locale).isEmpty)
     }
 
     @Test func cardTags_anOverdueOpenCardIsOrangeAndSaysSo() {
@@ -176,7 +177,12 @@ struct ProjectBoardTextsTests {
                                    linkedPullRequests: [41, 44])
         let texts = fieldCard(fields, fact).map(\.text)
         #expect(texts == ["Parent issue: #12 Epos", "Sub-issues progress: 3 von 5", "Linked pull requests: #41, #44", "Sprint: Sprint 5",
-                          "Points: 2,5", "Target: \(DueText.text(target, now: now, calendar: calendar, locale: locale))", "Note: später"])
+                          "Points: 2,5", "Note: später"], "date fields are marks, not fields")
+        let tags = ProjectBoardTexts.cardTags(ProjectItemFact(id: "c", title: "C", due: DueDate(year: 2026, month: 12, day: 20), values: fact.values),
+                                              layout: layout(fields), now: now, calendar: calendar, locale: locale).map(\.text)
+        #expect(tags == ["Target: \(DueText.text(target, now: now, calendar: calendar, locale: locale))",
+                         "Frist \(DueText.text(DueDate(year: 2026, month: 12, day: 20), now: now, calendar: calendar, locale: locale))"],
+                "the start date and the due date stand together, the start first")
         #expect(fieldCard([ProjectBoardCardField(kind: .value, name: "Points", fieldID: "F_points")],
                           ProjectItemFact(id: "b", title: "B", values: [ProjectCardValue(fieldID: "F_points", content: .number(3))])).map(\.text)
                 == ["Points: 3"], "no needless decimals")

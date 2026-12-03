@@ -161,8 +161,11 @@ struct ProjectBoardFlowLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let result = arrange(width: bounds.width, subviews: subviews)
+        // Placed with the same width they were measured with: an unspecified proposal lets a long mark keep its single-line width,
+        // so it runs past the card while its row keeps the height of the wrapped text (an empty gap below it).
+        let proposal = ProposedViewSize(width: bounds.width, height: nil)
         for (subview, origin) in zip(subviews, result.origins) {
-            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: .unspecified)
+            subview.place(at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y), proposal: proposal)
         }
     }
 

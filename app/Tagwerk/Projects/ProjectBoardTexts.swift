@@ -203,12 +203,18 @@ enum ProjectBoardTexts {
         return assignees.count > 2 ? names + " +\(assignees.count - 2)" : names
     }
 
-    /// The marks of a card: the due date ("Frist 12. Dez."; overdue in orange with the word) when the view shows it, and the state
-    /// "blockiert", which does not depend on the view.
+    /// The marks of a card, in this order: the date fields of the view ("Start date: 23. Nov."), the due date ("Frist 12. Dez.";
+    /// overdue in orange with the word) and the state "blockiert". The dates stand together at the front, before the other fields.
+    /// The due date is shown whatever fields the view shows: the cards are sorted by it, so it has to be visible.
     static func cardTags(_ fact: ProjectItemFact, layout: ProjectBoardLayout, now: Date, calendar: Calendar,
                          locale: Locale = .current) -> [CardTag] {
         var tags: [CardTag] = []
-        if layout.cardFields.contains(where: { $0.kind == .due }), let due = fact.due {
+        for field in layout.cardFields where field.kind == .value {
+            guard let id = field.fieldID, let value = fact.values.first(where: { $0.fieldID == id }),
+                  case .date(let date) = value.content else { continue }
+            tags.append(CardTag(text: "\(field.name): \(DueText.text(date, now: now, calendar: calendar, locale: locale))"))
+        }
+        if let due = fact.due {
             let day = DueText.text(due, now: now, calendar: calendar, locale: locale)
             if fact.isOpen, isOverdue(due, now: now, calendar: calendar) {
                 tags.append(CardTag(text: String(localized: "Überfällig: Frist \(day)"), isWarning: true))
@@ -226,8 +232,8 @@ enum ProjectBoardTexts {
         due.startDate(in: calendar) < (due.hasTime ? now : calendar.startOfDay(for: now))
     }
 
-    /// The fields of the view that are not in the second line or among the marks, in the order of the view (rule 14). A field without a
-    /// value is left out. A label is a mark of its own; every other field reads "Feldname: Wert".
+    /// The fields of the view that are not in the second line or among the marks, in the order of the view (rule 14). Date fields are
+    /// among the marks (`cardTags`). A field without a value is left out. A label is a mark of its own; every other field reads "Feldname: Wert".
     static func cardFields(_ fact: ProjectItemFact, layout: ProjectBoardLayout, now: Date, calendar: Calendar,
                            locale: Locale = .current) -> [CardFieldText] {
         var result: [CardFieldText] = []
@@ -255,7 +261,7 @@ enum ProjectBoardTexts {
                 case .option(_, let name, let color): result.append(CardFieldText(text: "\(field.name): \(name)", color: color))
                 case .iteration(_, let title): result.append(named(title))
                 case .number(let number): result.append(named(number.formatted(.number.locale(locale))))
-                case .date(let date): result.append(named(DueText.text(date, now: now, calendar: calendar, locale: locale)))
+                case .date: continue
                 case .text(let text): if !text.isEmpty { result.append(named(text)) }
                 }
             }
