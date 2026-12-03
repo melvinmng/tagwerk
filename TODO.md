@@ -169,7 +169,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#310](https://github.com/melvinmng/tagwerk/issues/310) Leistung: App läuft nicht mehr flüssig {status: Done; prio: P2 (High)}
 - [x] [#311](https://github.com/melvinmng/tagwerk/issues/311) Release-Build bricht beim Linken ab (ProposalRevision.State) {status: Done; prio: P2 (High)}
 - [x] [#312](https://github.com/melvinmng/tagwerk/issues/312) Fokus: Nachholer geht verloren, wenn er während eines zweiten Fokus fällig wird {status: Done; prio: P3 (Medium)}
-- [ ] [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import {status: Ready; prio: P3 (Medium)}
+- [x] [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import {status: Done; prio: P3 (Medium)}
 - [x] [#314](https://github.com/melvinmng/tagwerk/issues/314) Health: Einwilligung wird doppelt und endlos abgefragt {status: Done; prio: P1 (Very High); epic: #254}
 - [x] [#315](https://github.com/melvinmng/tagwerk/issues/315) Open Food Facts: Suche meldet „not accepting requests right now“ {status: Done; prio: P2 (High); epic: #254}
 - [x] [#316](https://github.com/melvinmng/tagwerk/issues/316) Gewicht in Health zurückschreiben {status: Done; prio: P2 (High); epic: #254}
@@ -177,13 +177,13 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#318](https://github.com/melvinmng/tagwerk/issues/318) Erfassen: Nährwerte über „Verlauf und Ziele“ anzeigen {status: Done; prio: P3 (Medium); epic: #254}
 - [x] [#319](https://github.com/melvinmng/tagwerk/issues/319) Strichcode-Scan für Lebensmittel (E6) {status: Done; prio: P3 (Medium); epic: #254}
 - [x] [#320](https://github.com/melvinmng/tagwerk/issues/320) Wochenrückblick: Zahlen zu Gewicht und Ernährung (C4) {status: Done; prio: P3 (Medium); epic: #254}
-- [ ] [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT {status: In progress}
+- [x] [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT {status: Done}
 - [x] [#331](https://github.com/melvinmng/tagwerk/issues/331) Suchfunktion für Einstellungen und repositories/projects (v. a. auch bei der Erstellung von issues) hinzufügen oder diese in der bisherigen Suche integrieren {status: Done; prio: P3 (Medium)}
 - [x] [#332](https://github.com/melvinmng/tagwerk/issues/332) Projektfortschritt: Übersicht über alle Projekte und detaillierte Verlaufs- und Trendanalyse pro Projekt {status: Done; prio: P3 (Medium)}
-- [ ] [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können {status: Backlog; prio: P3 (Medium); aufwand: 1h}
+- [ ] [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können {status: In progress; prio: P3 (Medium); aufwand: 1h}
 - [ ] [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) {status: In progress; prio: P2 (High); aufwand: 6h}
 - [x] [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü {status: Done; prio: P3 (Medium); aufwand: 4h}
-- [ ] [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen {status: Ready; prio: P3 (Medium)}
+- [ ] [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen {status: In progress; prio: P3 (Medium)}
 
 ## Notizen
 
@@ -192,19 +192,15 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 
 _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeugt. Nicht von Hand bearbeiten; Aufgaben oben unter den Personen pflegen._
 
-### Backlog (4)
+### Backlog (3)
 - [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
 - [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng · Prio P4 (Low)
+
+### In Arbeit (3)
 - [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können · @melvinmng · Prio P3 (Medium) · 1h
-
-### Bereit (2)
-- [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import · @melvinmng · Prio P3 (Medium)
-- [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng · Prio P3 (Medium)
-
-### In Arbeit (2)
-- [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT · @melvinmng
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng · Prio P2 (High) · 6h
+- [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng · Prio P3 (Medium)
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
@@ -212,6 +208,8 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
+- [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT · @melvinmng
+- [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import · @melvinmng
 - [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü · @melvinmng
 - [#332](https://github.com/melvinmng/tagwerk/issues/332) Projektfortschritt: Übersicht über alle Projekte und detaillierte Verlaufs- und Trendanalyse pro Projekt · @melvinmng
 - [#331](https://github.com/melvinmng/tagwerk/issues/331) Suchfunktion für Einstellungen und repositories/projects (v. a. auch bei der Erstellung von issues) hinzufügen oder diese in der bisherigen Suche integrieren · @melvinmng
@@ -220,6 +218,4 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#315](https://github.com/melvinmng/tagwerk/issues/315) Open Food Facts: Suche meldet „not accepting requests right now“ · @melvinmng
 - [#310](https://github.com/melvinmng/tagwerk/issues/310) Leistung: App läuft nicht mehr flüssig · @melvinmng
 - [#305](https://github.com/melvinmng/tagwerk/issues/305) Bible Study: laufende Sitzung wirft beim Schreiben aus der Notiz · @melvinmng
-- [#309](https://github.com/melvinmng/tagwerk/issues/309) Sprache: heruntergeladene Stimmen wieder auswählbar machen · @melvinmng
-- [#318](https://github.com/melvinmng/tagwerk/issues/318) Erfassen: Nährwerte über „Verlauf und Ziele“ anzeigen · @melvinmng
 <!-- t3gh:end -->
