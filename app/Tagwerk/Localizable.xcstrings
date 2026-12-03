@@ -6056,6 +6056,16 @@
         }
       }
     },
+    "Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to set or remove. iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them."
+          }
+        }
+      }
+    },
     "Antwort": {
       "localizations": {
         "en": {

@@ -2341,6 +2341,7 @@
   "Am Tag selbst um %@": "On the day at %@",
   "Standard · %@": "Default · %@",
   "Antippen setzt oder entfernt eine Erinnerung.": "Tap to add or remove a reminder.",
+  "Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": "Tap to set or remove. iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them.",
   "Braucht eine Fälligkeit": "Needs a due date",
   "Eigene Erinnerung": "Custom reminder",
   "Eigene …": "Custom …",
