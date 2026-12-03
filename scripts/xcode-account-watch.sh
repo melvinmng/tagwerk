@@ -56,7 +56,7 @@ log() {
 
 notify() {
   [[ "${TAGWERK_QUIET:-0}" == "1" ]] && return 0
-  /usr/bin/osascript -e "display notification \"$1\" with title \"Tagwerk\"" >/dev/null 2>&1 || true
+  /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Tagwerk"' -e 'end run' -- "$1" >/dev/null 2>&1 || true
 }
 
 # record_evidence <folder>: everything that can point to the process that emptied the account list.
@@ -79,7 +79,10 @@ record_evidence() {
     > "$dir/unified-log.txt" 2>&1 &
   local log_pid=$!
   ( sleep 120; kill $log_pid 2>/dev/null ) &
+  local killer_pid=$!
   wait $log_pid 2>/dev/null
+  kill "$killer_pid" 2>/dev/null || true
+  wait "$killer_pid" 2>/dev/null || true
 }
 
 current=$(account_count "$XCODE_PREFS")

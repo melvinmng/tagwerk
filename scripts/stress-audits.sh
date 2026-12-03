@@ -87,7 +87,7 @@ for iteration in {1..$ITERATIONS}; do
   # A failing run is expected data here: the exit code is not evaluated, the log is.
   xcodebuild test-without-building -project "$APP_DIR/Tagwerk.xcodeproj" -scheme TagwerkUITests -destination "$DESTINATION" \
     -derivedDataPath "$TAGWERK_TEST_DERIVED" -testLanguage de -testRegion DE "${ONLY_ARGUMENTS[@]}" > "$log" 2>&1 || true
-  echo "    iteration $iteration/$ITERATIONS: $((SECONDS - started)) s, $(grep -c "^Test Case .* failed" "$log" || true) failed test(s)"
+  echo "    iteration $iteration/$ITERATIONS: $((SECONDS - started)) s, $(grep -Ec "^Test [Cc]ase '.*' failed" "$log" || true) failed test(s)"
 done
 
 echo "==> report"
@@ -100,9 +100,23 @@ import sys
 
 run_dir, collect, all_classes, collect_all = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "1", sys.argv[4] == "1"
 logs = sorted(glob.glob(os.path.join(run_dir, "iteration-*.log")), key=lambda path: int(re.findall(r"\d+", os.path.basename(path))[0]))
-start_pattern = re.compile(r"^Test Case '-\[(?:\S+\.)?(\S+) (\S+)\]' started\.")
-case_pattern = re.compile(r"^Test Case '-\[(?:\S+\.)?(\S+) (\S+)\]' (passed|failed) \(([\d.]+) seconds\)")
-error_pattern = re.compile(r"error: -\[(?:\S+\.)?(\S+) (\S+)\] : (.*)")
+def normalize_test_name(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("-[") and raw.endswith("]"):
+        inner = raw[2:-1]
+        cls, _, method = inner.partition(" ")
+        return f"{cls.rsplit('.', 1)[-1]}/{method}"
+    if raw.endswith("()"):
+        raw = raw[:-2]
+    parts = raw.rsplit(".", 1)
+    if len(parts) == 2:
+        cls, method = parts
+        return f"{cls.rsplit('.', 1)[-1]}/{method}"
+    return raw
+
+start_pattern = re.compile(r"^Test [Cc]ase '([^']+)' started\.")
+case_pattern = re.compile(r"^Test [Cc]ase '([^']+)' (passed|failed).*?\(([\d.]+) seconds\)")
+error_pattern = re.compile(r"error: (?:-?\[(?:\S+\.)?(\S+) (\S+)\]|([^:\s]+\.[^():\s]+(?:\(\))?)) : (.*)")
 
 runs = collections.Counter()
 aborted = collections.Counter()
@@ -116,20 +130,24 @@ for path in logs:
         for line in handle:
             match = start_pattern.match(line)
             if match:
-                starts[f"{match.group(1)}/{match.group(2)}"] += 1
+                starts[normalize_test_name(match.group(1))] += 1
                 continue
             match = case_pattern.match(line)
             if match:
-                name = f"{match.group(1)}/{match.group(2)}"
+                name = normalize_test_name(match.group(1))
                 runs[name] += 1
-                seconds[name] += float(match.group(4))
-                if match.group(3) == "failed":
+                seconds[name] += float(match.group(3))
+                if match.group(2) == "failed":
                     failures[name] += 1
                 continue
             match = error_pattern.search(line)
             if match:
-                text = re.sub(r"0x[0-9a-f]+|\d+(\.\d+)?", "N", match.group(3))[:200]
-                messages[f"{match.group(1)}/{match.group(2)}"][text] += 1
+                if match.group(1) is not None:
+                    err_name = f"{match.group(1)}/{match.group(2)}"
+                else:
+                    err_name = normalize_test_name(match.group(3))
+                text = re.sub(r"0x[0-9a-f]+|\d+(\.\d+)?", "N", match.group(4))[:200]
+                messages[err_name][text] += 1
             if "Accessibility audit timed out" in line:
                 timeouts += 1
 
@@ -176,11 +194,15 @@ if collect:
                     if pattern not in patterns[int(index)]:
                         patterns[int(index)].append(pattern)
                     continue
-                accepted = re.search(r" accepted=(rule|\d+:.*)$", line.rstrip("\n"))
+                accepted = re.search(r" accepted=(?!-)(.+)$", line.rstrip("\n"))
                 if accepted:
-                    index, _, pattern = accepted.group(1).partition(":")
+                    raw = accepted.group(1)
+                    index, sep, pattern = raw.partition(":")
                     screen = line.split(" | ", 1)[0]
-                    covered_key = (int(index) if pattern else -1, screen, pattern)
+                    if sep and index.isdigit():
+                        covered_key = (int(index), screen, pattern)
+                    else:
+                        covered_key = (-1, screen, raw)
                     covered[covered_key][iteration] += 1
                     covered_iterations[covered_key].add(iteration)
                     continue

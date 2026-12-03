@@ -22,7 +22,14 @@ kill_pattern='app/test-all\.sh|ui-watchdog\.py|ui-hang-sampler\.py|xcodebuild|xc
 while [[ "${1:-}" == --* ]]; do
   case "$1" in
     --force) force=1; shift ;;
-    --kill-pattern) kill_pattern="$2"; shift 2 ;;
+    --kill-pattern)
+      if (( $# < 2 )); then
+        echo "Missing value for --kill-pattern" >&2
+        exit 64
+      fi
+      kill_pattern="$2"
+      shift 2
+      ;;
     *) echo "Unknown option $1" >&2; exit 64 ;;
   esac
 done
@@ -100,13 +107,18 @@ fi
 # tar exits with 1 when a file changed while it was read; the archive is still usable then.
 tar_status=0
 relative_folders=()
-for folder in "${existing[@]}"; do relative_folders+=("${folder#/}"); done
+for folder in "${existing[@]}"; do
+  abs_folder="${folder:A}"
+  relative_folders+=("${abs_folder#/}")
+done
 tar -czf "$archive" -C / "${relative_folders[@]}" 2> "$archive.errors" || tar_status=$?
 if (( tar_status > 1 )); then
   echo "tar failed with status $tar_status:" >&2
   cat "$archive.errors" >&2
+  rm -f "$archive"
+else
+  echo "Packed ${existing[*]} into $archive ($(du -h "$archive" 2> /dev/null | cut -f1))"
 fi
 rm -f "$archive.errors"
-echo "Packed ${existing[*]} into $archive ($(du -h "$archive" 2> /dev/null | cut -f1))"
 [[ -z "${GITHUB_OUTPUT:-}" ]] || echo "diagnostics=$diagnostics" >> "$GITHUB_OUTPUT"
 exit 0

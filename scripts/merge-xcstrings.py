@@ -35,6 +35,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import catalog_format
 
 MISSING = object()
@@ -134,8 +135,10 @@ def _conflict_merge(base, ours, theirs, ours_path, ours_text, file_format, marke
         for choice, text in documents.items():
             paths[choice] = str(Path(directory) / choice)
             _write_text(paths[choice], text)
-        _text_merge(paths["base"], paths["ours"], paths["theirs"], marker_size)
-        _write_text(ours_path, _read_text(paths["ours"]))
+        merge_status = _text_merge(paths["base"], paths["ours"], paths["theirs"], marker_size)
+        if merge_status in (0, 1):
+            _write_text(ours_path, _read_text(paths["ours"]))
+        return merge_status
 
 
 def looks_like_string_catalog(document):
@@ -161,14 +164,15 @@ def run(base_path, ours_path, theirs_path, display_path, file_format, marker_siz
 
     `file_format` is "xcstrings", "ordered-json" or "auto" (decided from the content once the files are parsed).
     """
-    ours_text = _read_text(ours_path)
     try:
+        ours_text = _read_text(ours_path)
         base = json.loads(_read_text(base_path))
         ours = json.loads(ours_text)
         theirs = json.loads(_read_text(theirs_path))
-    except ValueError as error:
-        print(f"merge-xcstrings: {display_path}: not valid JSON ({error}); falling back to the text merge", file=sys.stderr)
-        return 1 if _text_merge(base_path, ours_path, theirs_path, marker_size) != 0 else 0
+    except (UnicodeDecodeError, ValueError) as error:
+        print(f"merge-xcstrings: {display_path}: not valid UTF-8 JSON ({error}); falling back to the text merge", file=sys.stderr)
+        status = _text_merge(base_path, ours_path, theirs_path, marker_size)
+        return 0 if status == 0 else (1 if status == 1 else 2)
 
     file_format = resolve_format(file_format, display_path, (ours, theirs, base))
     merged, conflicts = merge_documents(base, ours, theirs)
@@ -177,8 +181,8 @@ def run(base_path, ours_path, theirs_path, display_path, file_format, marker_siz
         for path, ours_value, theirs_value in conflicts:
             print(f"  {_describe(path)}\n    ours:   {_shorten(ours_value)}\n    theirs: {_shorten(theirs_value)}",
                   file=sys.stderr)
-        _conflict_merge(base, ours, theirs, ours_path, ours_text, file_format, marker_size)
-        return 1
+        status = _conflict_merge(base, ours, theirs, ours_path, ours_text, file_format, marker_size)
+        return 1 if status is None or status in (0, 1) else 2
 
     if not _same(merged, ours):
         style = catalog_format.detect_style(ours_text)

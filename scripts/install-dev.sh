@@ -25,7 +25,10 @@ mkdir -p "$LOG_DIR" "$STATE_DIR"
 
 # Removes the device identifier from any text passed through the pipe.
 redact_device_id() {
-  sed "s/$DEVICE_ID/<device>/g"
+  local line
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    print -r -- "${line//$DEVICE_ID/<device>}"
+  done
 }
 
 echo "==> Generating Xcode project"
