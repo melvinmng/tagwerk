@@ -96,8 +96,14 @@ enum ProjectBoardTexts {
 
     /// What the board says about itself: a project that is read-only (Z4), why a project or repository only has two columns (Q2), the
     /// closed-as-not-planned issues the two columns leave out, and the view of GitHub the board mirrors.
-    static func notes(layout: ProjectBoardLayout, kind: ProjectProgressReference.Kind, hiddenNotPlanned: Int) -> Notes {
+    /// `truncatedProject` is the title of a project whose items were not all loaded (the load hit its limit); it gets the sentence the
+    /// overview of the projects uses for that case.
+    static func notes(layout: ProjectBoardLayout, kind: ProjectProgressReference.Kind, hiddenNotPlanned: Int,
+                      truncatedProject: String? = nil) -> Notes {
         var notes = Notes()
+        if let truncatedProject {
+            notes.leading.append(String(localized: "Bei „\(truncatedProject)“ wurden nicht alle Einträge geladen."))
+        }
         switch layout.kind {
         case .field:
             if !layout.canMove { notes.leading.append(readOnlyNote) }

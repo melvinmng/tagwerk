@@ -228,6 +228,14 @@ struct ProjectBoardTextsTests {
         #expect(several.leading == ["3 nicht geplante Issues ausgeblendet"])
     }
 
+    @Test func notes_sayWhenNotAllItemsWereLoaded() {
+        let writable = layout([], canMove: true)
+        let truncated = ProjectBoardTexts.notes(layout: writable, kind: .gitHubProject, hiddenNotPlanned: 0, truncatedProject: "Beispiel-Projekt")
+        #expect(truncated.leading == ["Bei „Beispiel-Projekt“ wurden nicht alle Einträge geladen."])
+        #expect(ProjectBoardTexts.notes(layout: writable, kind: .gitHubProject, hiddenNotPlanned: 0) == ProjectBoardTexts.Notes(),
+                "a complete load adds no note")
+    }
+
     @Test func failureText_forEveryFailure() {
         func text(_ failure: ProjectMoveFailure, repository: String? = "beispiel/app") -> String {
             ProjectBoardTexts.failureText(failure, repository: repository, from: "Ready", to: "Done")

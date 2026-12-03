@@ -77,7 +77,8 @@ struct ProjectBoardView: View {
         let fieldName = ProjectBoardTexts.fieldName(of: layout)
         let key = ProjectBoardTexts.shownColumn(selected: selected, in: columns)
         let notes = ProjectBoardTexts.notes(layout: layout, kind: reference.kind,
-                                            hiddenNotPlanned: ProjectBoardRules.hiddenNotPlanned(facts: load.facts, layout: layout))
+                                            hiddenNotPlanned: ProjectBoardRules.hiddenNotPlanned(facts: load.facts, layout: layout),
+                                            truncatedProject: load.isTruncated ? reference.title : nil)
         List {
             if case .failed(let failure, _) = state {
                 Section {
