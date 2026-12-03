@@ -68,6 +68,22 @@ final class EventReminderUITests: UITestCase {
         eventually("The row does not show the own distance") { self.reminderRow.label.hasSuffix("1 Stunde vorher") }
     }
 
+    /// A reminder at a time of day is stored as a distance to the start (KE6b): "1 Tag vorher um 18:00" for the appointment at 15:00
+    /// is 21 hours, and the preview says so in text.
+    func testPreviewNamesTheStoredDistanceForATimeOfDay() {
+        openSprechstunde()
+        reminderRow.tap()
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        tapButton("Eigene …")
+        XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert")).firstMatch.exists,
+                       "A distance before has no note")
+        selectSegment("Zu einer Uhrzeit")
+        let note = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert das als „21 Stunden vorher“")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "The preview does not name the stored distance")
+        XCTAssertTrue(app.buttons["Hinzufügen"].firstMatch.isEnabled)
+    }
+
     func testOpeningAndLeavingThePageChangesNothing() {
         openSprechstunde()
         reminderRow.tap()

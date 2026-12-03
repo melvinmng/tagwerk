@@ -207,7 +207,7 @@ struct EntrySheet: View {
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .sheet(isPresented: $editingReminders) { DeadlineReminderSheet(event: event, calendar: model.calendar, planning: model) }
                 .navigationDestination(isPresented: $showingReminders) {
-                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar) }
+                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start) }
                 }
                 .task(id: event.id) { loadEventReminders(for: event) }
                 .onChange(of: showingReminders) { _, showing in if !showing { finishEditingReminders() } }

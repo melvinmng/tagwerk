@@ -14,6 +14,33 @@ struct AlarmMappingTests {
         calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
     }
 
+    /// The sentence under the preview of a reminder at a time of day (plan KE6b) and the row after the write must say the same.
+    @Test func storedDistance_matchesWhatIsReadBack() {
+        let anchor = date(20, 10)
+        let offsets: [ReminderOffset] = [.at(daysBefore: 1, hour: 18, minute: 0), .at(daysBefore: 1, hour: 10, minute: 0),
+                                         .at(daysBefore: 2, hour: 9, minute: 30), .at(daysBefore: 7, hour: 10, minute: 0),
+                                         .at(daysBefore: 0, hour: 9, minute: 45), .at(daysBefore: 0, hour: 10, minute: 0)]
+        for offset in offsets {
+            let seconds = AlarmMapping.relativeOffset(for: offset, anchor: anchor, isAllDay: false, calendar: calendar)
+            let readBack = AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false)
+            #expect(ReminderStoredDistance.of(offset, start: anchor, isAllDay: false, calendar: calendar) == readBack.map { .distance($0) })
+        }
+        // Across the daylight-saving change the real distance counts as well.
+        let changeDay = date(25, 10, month: 10)
+        let offset = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        let seconds = AlarmMapping.relativeOffset(for: offset, anchor: changeDay, isAllDay: false, calendar: calendar)
+        #expect(ReminderStoredDistance.of(offset, start: changeDay, isAllDay: false, calendar: calendar)
+            == AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false).map { .distance($0) })
+    }
+
+    @Test func storedDistance_afterTheStart_isWhatTheMappingCannotRead() {
+        let anchor = date(20, 10)
+        let offset = ReminderOffset.at(daysBefore: 0, hour: 18, minute: 0)
+        let seconds = AlarmMapping.relativeOffset(for: offset, anchor: anchor, isAllDay: false, calendar: calendar)
+        #expect(AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false) == nil)
+        #expect(ReminderStoredDistance.of(offset, start: anchor, isAllDay: false, calendar: calendar) == .afterStart)
+    }
+
     @Test func relativeOffset_roundTripsWholeUnits() {
         let anchor = date(20, 14)
         for offset in [ReminderOffset.before(amount: 15, unit: .minutes), .before(amount: 2, unit: .hours),

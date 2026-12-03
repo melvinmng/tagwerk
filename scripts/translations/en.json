@@ -91,6 +91,8 @@
   "Vorschlag überarbeitet.": "Proposal revised.",
   "Wasser": "Water",
   "Der Termin wurde inzwischen geändert.": "The event has been changed in the meantime.",
+  "Der Kalender speichert das als „%@“. Verschiebst du den Termin, verschiebt sich der Hinweis mit.": "The calendar stores this as “%@”. If you move the event, the alert moves with it.",
+  "Liegt nach dem Beginn. Der Kalender kann das nicht als Hinweis vor dem Termin speichern.": "This is after the start. The calendar can’t store this as an alert before the event.",
   "Der Rückweg gilt nach dem letzten Termin des Tages und vor Pausen von mehr als drei Stunden. Er zählt wie die Hinfahrt als belegte Zeit.": "The way home applies after the last event of the day and before breaks of more than three hours. It counts as busy time like the way there.",
   "Dieser Kalender kann nicht geändert werden.": "This calendar can’t be edited.",
   "Dieser Termin kann in Tagwerk nicht geändert werden.": "This event can’t be edited in Tagwerk.",

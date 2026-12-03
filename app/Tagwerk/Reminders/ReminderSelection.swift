@@ -17,6 +17,8 @@ struct ReminderSelectionRows: View {
     /// The moment the reminders count from and the quiet hours; without them no hint is shown (default settings, alarms of
     /// Calendar and Reminders, where quiet hours do not apply). Plan g1, RH6c.
     var quietContext: (anchor: Date, quietHours: QuietHours?)? = nil
+    /// The start of the entry when the list is written as calendar alarms; `nil` for Tagwerk notifications and defaults (KE6b).
+    var calendarAlarmStart: Date? = nil
 
     /// When quiet hours deliver the reminder `offset` later than its own moment: "kommt 07:00".
     private func quietDelivery(of offset: ReminderOffset) -> Date? {
@@ -71,7 +73,8 @@ struct ReminderSelectionRows: View {
             .accessibilityHint(model.isUsingDefault ? Text("Standard") : Text(verbatim: ""))
         }
         NavigationLink {
-            ReminderOffsetPicker(isAllDay: model.isAllDay, subject: subject, calendar: calendar) { model.add($0) }
+            ReminderOffsetPicker(isAllDay: model.isAllDay, subject: subject, calendar: calendar,
+                                 calendarAlarmStart: calendarAlarmStart) { model.add($0) }
         } label: {
             Text(customTitle)
         }
@@ -92,12 +95,14 @@ struct ReminderSelectionPage: View {
     var footer: String?
     /// See `ReminderSelectionRows.quietContext`.
     var quietContext: (anchor: Date, quietHours: QuietHours?)? = nil
+    /// See `ReminderSelectionRows.calendarAlarmStart`.
+    var calendarAlarmStart: Date? = nil
 
     var body: some View {
         Form {
             Section {
                 ReminderSelectionRows(model: model, subject: subject, defaultSwitchTitle: defaultSwitchTitle, calendar: calendar,
-                                      quietContext: quietContext)
+                                      quietContext: quietContext, calendarAlarmStart: calendarAlarmStart)
             } footer: {
                 Text(footerText)
             }

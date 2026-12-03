@@ -7,11 +7,14 @@ import TagwerkCore
 struct EventReminderPage: View {
     let model: EventReminderModel
     var calendar: Calendar = .tagwerk
+    /// The start of the event or block: a reminder at a time of day is stored as a distance to it.
+    let start: Date
 
     var body: some View {
         Form {
             Section {
-                ReminderSelectionRows(model: model.calendarAlarms, subject: .event, defaultSwitchTitle: nil, calendar: calendar)
+                ReminderSelectionRows(model: model.calendarAlarms, subject: .event, defaultSwitchTitle: nil, calendar: calendar,
+                                      calendarAlarmStart: start)
             } header: {
                 Text("Hinweise im Kalender")
             } footer: {
