@@ -1684,9 +1684,15 @@ final class PlanningModel {
     func duplicateBlock(_ block: CalendarEvent) async {
         guard let task = linkedTask(eventID: block.id), let target = duplicateTarget(for: block) else { return }
         let dayStart = PlanDay(date: block.start, calendar: calendar).startDate(in: calendar)
+        // The copy inherits the alarms of the original, also an empty list (a block without an alarm stays without one, whatever
+        // the default for time blocks says). Fixed moments are left out: on a copy at another time they make no sense.
+        let inheritedAlarms = calendarStore.alarms(ofEvent: block.id).filter { offset in
+            if case .absolute = offset { return false }
+            return true
+        }
         do {
             lastDuplicate = try blocks.createBlock(for: task, start: dayStart.addingTimeInterval(TimeInterval(target.lowerBound * 60)),
-                                                   minutes: target.count)
+                                                   minutes: target.count, alarms: inheritedAlarms)
         } catch {
             lastError = TaskListModel.message(for: error)
         }
