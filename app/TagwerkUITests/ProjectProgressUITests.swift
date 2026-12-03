@@ -235,6 +235,24 @@ extension UITestCase {
         scrollPageClearOfBarEdges()
         waitUntilScreenIsStable()
         try audit("Projektseite Änderungen")
+        // The board of the project: the row "Board" lies at the head of the page, the chosen column "Erledigt" shows the cards with a check mark.
+        let boardRow = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
+        // The page is scrolled down: drag it back to the head, where the row stands (more steps than the other pages need at AX5).
+        var backSteps = 0
+        while !(boardRow.exists && boardRow.isHittable), backSteps < 40 {
+            dragPage(towardsTop: true)
+            backSteps += 1
+        }
+        XCTAssertTrue(boardRow.exists && boardRow.isHittable, "The row Board of the project page is not reachable by scrolling")
+        boardRow.tap()
+        XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
+        waitUntilScreenIsStable()
+        try audit("Projekt-Board")
+        chooseBoardColumn("option:O_done", pickerEntry: "Done (4)")
+        waitUntilScreenIsStable()
+        try audit("Projekt-Board Erledigt")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Beispiel-Projekt"].waitForExistence(timeout: Self.timeout), "The project page did not come back")
         // Back to the overview, then the page of the local tasks: its toolbar shows the "+" (a GitHub project has none without an account).
         app.navigationBars.buttons.firstMatch.tap()
         let local = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.row("Lokal")].firstMatch
