@@ -171,7 +171,9 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
         XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
         let target = column(progress)
         XCTAssertTrue(target.waitForExistence(timeout: Self.timeout))
-        source.press(forDuration: 1.0, thenDragTo: target)
+        // Slow and with a hold over the target: on a loaded runner a fast drag ends before the drag session has lifted the card
+        // or before the bar entry reports itself as targeted, so the drop never happens.
+        source.press(forDuration: 1.5, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry In progress does not show 2 cards") { self.count(of: self.progress).contains("2") }
     }
