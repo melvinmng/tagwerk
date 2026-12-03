@@ -349,7 +349,10 @@ final class AppEnvironment {
             },
             markedDeadlines: MarkedDeadlineSource(calendarIDs: { Set(deadlineMarks.marks().map(\.calendarID)) },
                                                   markedIDs: { deadlineMarks.markedIDs(in: $0) }),
-            settings: settings, reminderOverrides: reminderOverrides)
+            settings: settings, reminderOverrides: reminderOverrides,
+            eventsWithReminders: { interval in
+                gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: nil) : nil
+            })
         let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)

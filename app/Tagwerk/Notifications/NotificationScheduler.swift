@@ -38,6 +38,8 @@ final class NotificationScheduler {
     /// Events of the given deadline calendars in the interval; `nil` without calendar access.
     @ObservationIgnored private let deadlineEvents: (DateInterval, Set<String>) -> [CalendarEvent]?
     @ObservationIgnored private let markedDeadlines: MarkedDeadlineSource
+    /// Events of all calendars in the interval; `nil` without calendar access. Only read while a list for an event exists.
+    @ObservationIgnored private let eventsWithReminders: (DateInterval) -> [CalendarEvent]?
     @ObservationIgnored private let settings: AppSettings
     /// Per-entry reminder lists (plan P4); `nil` plans every entry with the defaults.
     @ObservationIgnored private let reminderOverrides: ReminderOverrideStore?
@@ -55,8 +57,10 @@ final class NotificationScheduler {
          deadlineEvents: @escaping (DateInterval, Set<String>) -> [CalendarEvent]?,
          markedDeadlines: MarkedDeadlineSource = .none,
          settings: AppSettings, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
-         locale: @escaping () -> Locale = { .current }, reminderOverrides: ReminderOverrideStore? = nil) {
+         locale: @escaping () -> Locale = { .current }, reminderOverrides: ReminderOverrideStore? = nil,
+         eventsWithReminders: @escaping (DateInterval) -> [CalendarEvent]? = { _ in [] }) {
         self.reminderOverrides = reminderOverrides
+        self.eventsWithReminders = eventsWithReminders
         self.center = center
         self.taskList = taskList
         self.deadlineEvents = deadlineEvents
@@ -126,10 +130,13 @@ final class NotificationScheduler {
             default: return false
             }
         })
+        let storedLists = reminderOverrides?.overrides() ?? [:]
         let events = currentDeadlineEvents(now: current)
+        let listedEvents = currentEventsWithLists(lists: storedLists, now: current)
         let kept = ours.filter { request in
             guard let fireDate = request.fireDate, fireDate > current else { return false }
-            if request.id.hasPrefix(PlannedNotification.eventIdentifierPrefix) { return events == nil }
+            // Without calendar access the events are unknown: pending event notifications stay as they are.
+            if request.id.hasPrefix(PlannedNotification.eventIdentifierPrefix) { return events == nil || listedEvents == nil }
             return !replaceable.contains { request.id.hasPrefix(PlannedNotification.identifierPrefix(for: $0)) }
         }
 
@@ -141,20 +148,20 @@ final class NotificationScheduler {
 
         // Planned without the margin: a request that fires within the next minute stays when it is still wanted
         // unchanged, but nothing new is added that close (it could be in the past once iOS receives it).
-        // Occurrences of a recurring deadline share the overrides of their series.
+        // Occurrences of a recurring event share the overrides of their series.
         var seriesKey: [String: String] = [:]
-        for event in events ?? [] { seriesKey[event.id] = seriesIdentifier(of: event.id) }
+        for event in (events ?? []) + (listedEvents ?? []) { seriesKey[event.id] = seriesIdentifier(of: event.id) }
         let rules = NotificationRules(leadTimeMinutes: settings.leadTimeMinutes,
                                       includesDeadlineCalendars: settings.deadlineCalendarNotifications,
                                       taskSources: enabled,
                                       limit: max(0, Self.limit - kept.count), minimumDelay: 0,
                                       quietHours: quietHours, focusHold: focusHold, focusCatchUp: catchUp,
-                                      defaults: settings.reminderDefaults, overrides: reminderOverrides?.overrides() ?? [:],
+                                      defaults: settings.reminderDefaults, overrides: storedLists,
                                       seriesKey: seriesKey)
         let tasks = taskList.items.filter { replaceable.contains($0.id.source) }
         let locale = locale()
-        let result = notificationPlanResult(tasks: tasks, deadlineEvents: events ?? [], rules: rules, now: current, calendar: calendar,
-                                            locale: locale)
+        let result = notificationPlanResult(tasks: tasks, deadlineEvents: events ?? [], eventReminders: listedEvents ?? [],
+                                            rules: rules, now: current, calendar: calendar, locale: locale)
         let wanted = result.notifications
         // More wanted than the budget holds: the later ones follow when earlier ones have fired (rolling plan).
         if result.omittedCount > 0, let last = wanted.last {
@@ -196,6 +203,16 @@ final class NotificationScheduler {
         let prefix = PlannedNotification.identifierPrefix(for: source)
         let ids = await center.pendingRequests().map(\.id).filter { $0.hasPrefix(prefix) }
         if !ids.isEmpty { await center.removePending(ids) }
+    }
+
+    /// Events of the next days that carry a Tagwerk notification list of their own (plan KE4b); `[]` while no such list
+    /// exists (the calendars are not read then), `nil` without calendar access.
+    private func currentEventsWithLists(lists: [String: [ReminderOverride]], now: Date) -> [CalendarEvent]? {
+        let prefix = ReminderOverride.key(eventSeries: "")
+        guard lists.keys.contains(where: { $0.hasPrefix(prefix) }) else { return [] }
+        let end = calendar.date(byAdding: .day, value: Self.eventHorizonDays, to: now) ?? now
+        guard let events = eventsWithReminders(DateInterval(start: now, end: end)) else { return nil }
+        return events.filter { lists[ReminderOverride.key(eventSeries: seriesIdentifier(of: $0.id))] != nil }
     }
 
     /// Deadline events of the next days (deadline calendars and marked events, one switch for both); `[]` when
