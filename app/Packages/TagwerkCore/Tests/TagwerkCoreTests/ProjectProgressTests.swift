@@ -23,6 +23,36 @@ struct ProjectProgressTests {
         ProjectProgress.summary(facts: facts, period: period, now: now, calendar: calendar)
     }
 
+    // MARK: Persistence
+
+    @Test func itemFact_roundTripsThroughJSON() throws {
+        let withTime = ProjectItemFact(
+            id: "I_1", title: "Fix the widget", number: 12, createdAt: date(11, 1), closedAt: date(11, 9), state: .completed,
+            due: DueDate(year: 2026, month: 12, day: 4, hour: 9, minute: 30), status: "Done", assignees: ["octo", "lea-m"],
+            url: URL(string: "https://github.com/beispiel/app/issues/12"), openBlockedByCount: 2, openBlockingCount: 1,
+            taskKey: "github:I_1", estimateMinutes: 90)
+        let dateOnly = ProjectItemFact(id: "I_2", title: "Plain", state: .closedNotPlanned, due: DueDate(year: 2026, month: 12, day: 5))
+        for fact in [withTime, dateOnly, ProjectItemFact(id: "I_3", title: "Minimal")] {
+            let decoded = try JSONDecoder().decode(ProjectItemFact.self, from: JSONEncoder().encode(fact))
+            #expect(decoded == fact)
+        }
+    }
+
+    @Test func itemFact_roundTripsTheBoardFieldsThroughJSON() throws {
+        let fact = ProjectItemFact(
+            id: "I_1", title: "Card", projectItemID: "PVTI_1", isArchived: true, priorityRank: 2,
+            values: [ProjectCardValue(fieldID: "F1", content: .option(id: "O1", name: "Ready", color: .blue)),
+                     ProjectCardValue(fieldID: "F2", content: .option(id: "O2", name: "Plain", color: nil)),
+                     ProjectCardValue(fieldID: "F3", content: .iteration(id: "IT", title: "Sprint 4")),
+                     ProjectCardValue(fieldID: "F4", content: .number(1.5)),
+                     ProjectCardValue(fieldID: "F5", content: .date(DueDate(year: 2026, month: 12, day: 24))),
+                     ProjectCardValue(fieldID: "F6", content: .text("Sven"))],
+            repository: "octo/repo", labels: ["bug"], milestone: "M", issueType: "Task", parent: ProjectIssueLink(number: 9, title: "Epic"),
+            subIssues: ProjectSubIssueProgress(total: 5, completed: 3), linkedPullRequests: [41, 44], canClose: true, canReopen: true)
+        let decoded = try JSONDecoder().decode(ProjectItemFact.self, from: JSONEncoder().encode(fact))
+        #expect(decoded == fact)
+    }
+
     // MARK: Counts
 
     @Test func summary_countsOpenCompletedAndNotPlanned() {

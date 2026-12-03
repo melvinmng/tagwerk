@@ -268,6 +268,12 @@ final class TaskListModel {
         }
     }
 
+    /// The text of the last error, which is cleared: a caller that reports the reason itself keeps the list from reporting it a second time.
+    func takeLastError() -> String? {
+        defer { lastError = nil }
+        return lastError
+    }
+
     /// Reopens the task completed last ("Rückgängig").
     func undoComplete() async {
         guard let completed = lastCompleted else { return }

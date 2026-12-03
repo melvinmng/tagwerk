@@ -504,3 +504,107 @@ public final class GitHubTaskProvider: TaskProvider {
         }
     }
 }
+
+// MARK: Board moves (#355)
+
+/// One move of a card on the board of a project (#355): the column field of the item and, for the Status field, the state of the issue.
+public struct ProjectItemMove: Sendable, Equatable {
+    public enum Value: Sendable, Equatable { case singleSelectOption(String), iteration(String) }
+
+    public let projectID: String
+    public let itemID: String
+    public let issueID: String
+    public let fieldID: String
+    public let value: Value
+    /// The value before the move, to take a half-written move back; `nil` when the item had none.
+    public let previous: Value?
+    /// `.close` or `.reopen`; `nil` writes the field only.
+    public let stateChange: IssueStateChange?
+
+    public init(projectID: String, itemID: String, issueID: String, fieldID: String, value: Value, previous: Value?,
+                stateChange: IssueStateChange?) {
+        self.projectID = projectID
+        self.itemID = itemID
+        self.issueID = issueID
+        self.fieldID = fieldID
+        self.value = value
+        self.previous = previous
+        self.stateChange = stateChange
+    }
+}
+
+/// A move that was written half and could not be taken back.
+public enum ProjectItemMoveError: Error, Equatable, Sendable {
+    /// The issue is closed, but the field was not written.
+    case closedButNotMoved
+    /// The field was written, but the issue is still closed.
+    case movedButStillClosed
+}
+
+extension GitHubTaskProvider {
+    /// Writes the move in the order of rule 10 of the plan and takes a half-written move back: into "Done" the issue is closed first and
+    /// the field written second, out of "Done" the field first and the issue reopened second, so a failing first step leaves nothing to
+    /// take back and the state "open and Done" never exists. This deliberately does not follow the rule of
+    /// `apply(_:to:expectedVersion:)` (#27: close only when "Done" in every writable project): a move on the board closes and reopens
+    /// the issue directly. The method reads neither the catalog nor `records`; it works with the IDs it is given.
+    /// Throws `TaskWriteError`, or `ProjectItemMoveError` when taking the move back failed as well.
+    public func moveProjectItem(_ move: ProjectItemMove) async throws {
+        let writer = GitHubWriter(api: api)
+        func writeField(_ value: ProjectItemMove.Value?) async throws {
+            if let value {
+                try await writer.setFieldValue(projectID: move.projectID, itemID: move.itemID, fieldID: move.fieldID, value: value)
+            } else {
+                try await writer.clearFieldValue(projectID: move.projectID, itemID: move.itemID, fieldID: move.fieldID)
+            }
+        }
+        do {
+            switch move.stateChange {
+            case nil:
+                try await writeField(move.value)
+            case .close?, .closeNotPlanned?:
+                try await Self.changeState(writer, issueID: move.issueID, close: true, notPlanned: move.stateChange == .closeNotPlanned)
+                do {
+                    try await writeField(move.value)
+                } catch {
+                    do {
+                        try await Self.changeState(writer, issueID: move.issueID, close: false)
+                    } catch {
+                        throw ProjectItemMoveError.closedButNotMoved
+                    }
+                    throw error
+                }
+            case .reopen?:
+                try await writeField(move.value)
+                do {
+                    try await Self.changeState(writer, issueID: move.issueID, close: false)
+                } catch {
+                    do {
+                        try await writeField(move.previous)
+                    } catch {
+                        throw ProjectItemMoveError.movedButStillClosed
+                    }
+                    throw error
+                }
+            }
+        } catch let error as ProjectItemMoveError {
+            throw error
+        } catch {
+            throw Self.taskError(error)
+        }
+    }
+
+    /// Closes or reopens the issue. When GitHub answers with a GraphQL error and the issue already has the target state (a workflow of
+    /// the project or another person was faster), the step counts as done.
+    private static func changeState(_ writer: GitHubWriter, issueID: String, close: Bool, notPlanned: Bool = false) async throws {
+        do {
+            if close {
+                try await writer.closeIssue(id: issueID, notPlanned: notPlanned)
+            } else {
+                try await writer.reopenIssue(id: issueID)
+            }
+        } catch GitHubAPIError.graphQL(let message) {
+            if let isOpen = try? await writer.issueIsOpen(id: issueID), isOpen == !close { return }
+            throw GitHubAPIError.graphQL(message)
+        }
+    }
+}

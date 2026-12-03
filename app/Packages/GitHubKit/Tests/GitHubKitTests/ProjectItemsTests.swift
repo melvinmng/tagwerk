@@ -14,7 +14,8 @@ struct ProjectItemsTests {
     }
 
     private static func issue(_ number: Int, state: String = "OPEN", reason: String? = nil, closedAt: String? = nil,
-                              blockedBy: Int = 0, blocking: Int = 0, assignees: [String] = [], withType: Bool = true) -> String {
+                              blockedBy: Int = 0, blocking: Int = 0, assignees: [String] = [], withType: Bool = true,
+                              extra: String = "") -> String {
         let reasonJSON = reason.map { #""\#($0)""# } ?? "null"
         let closedJSON = closedAt.map { #""\#($0)""# } ?? "null"
         let people = assignees.map { #"{"login":"\#($0)"}"# }.joined(separator: ",")
@@ -23,17 +24,18 @@ struct ProjectItemsTests {
         {\(type)"id":"I_\(number)","number":\(number),"title":"Issue \(number)","url":"https://github.com/octo/repo/issues/\(number)",\
         "state":"\(state)","stateReason":\(reasonJSON),"createdAt":"2026-11-01T09:00:00Z","closedAt":\(closedJSON),\
         "updatedAt":"2026-11-02T09:00:00Z","repository":{"nameWithOwner":"octo/repo"},"assignees":{"nodes":[\(people)]},\
-        "issueDependenciesSummary":{"blockedBy":\(blockedBy),"blocking":\(blocking)}}
+        "issueDependenciesSummary":{"blockedBy":\(blockedBy),"blocking":\(blocking)}\(extra)}
         """
     }
 
     private static func item(_ content: String, archived: Bool = false, status: String? = nil, due: String? = nil,
-                             estimate: (field: String, value: Double)? = nil) -> String {
-        var values: [String] = []
+                             estimate: (field: String, value: Double)? = nil, id: String? = nil, rawValues: [String] = []) -> String {
+        var values: [String] = rawValues
         if let estimate { values.append(#"{"number":\#(estimate.value),"field":{"name":"\#(estimate.field)"}}"#) }
         if let status { values.append(#"{"name":"\#(status)","field":{"name":"Status"}}"#) }
         if let due { values.append(#"{"date":"\#(due)","field":{"name":"Due date"}}"#) }
-        return #"{"isArchived":\#(archived),"fieldValues":{"nodes":[\#(values.joined(separator: ","))]},"content":\#(content)}"#
+        let itemID = id.map { #""id":"\#($0)","# } ?? ""
+        return #"{\#(itemID)"isArchived":\#(archived),"fieldValues":{"nodes":[\#(values.joined(separator: ","))]},"content":\#(content)}"#
     }
 
     private static func projectPage(_ items: [String], hasNext: Bool = false, cursor: String? = nil) -> String {
@@ -176,6 +178,124 @@ struct ProjectItemsTests {
         transport.enqueueJSON("/graphql", Self.projectPage([Self.item(Self.issue(1))], hasNext: true, cursor: "C1"))
         transport.enqueueJSON("/graphql", status: 502, "{}")
         await #expect(throws: GitHubAPIError.http(502)) { try await makeAPI().projectItems(projectID: "PVT_1") }
+    }
+
+    // MARK: Board fields (#355)
+
+    private static func collapsed(_ query: String) -> String {
+        query.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    @Test func projectItems_readsTheItemID() async throws {
+        transport.enqueueJSON("/graphql", Self.projectPage([Self.item(Self.issue(1), id: "PVTI_1"), Self.item(Self.issue(2), id: "PVTI_2")]))
+        let result = try await makeAPI().projectItems(projectID: "PVT_1")
+        #expect(result.items.map(\.itemID) == ["PVTI_1", "PVTI_2"])
+        // The item node asks for its own ID: "nodes { id isArchived", not only the ID of the issue inside `content`.
+        #expect(Self.collapsed(ProjectsQuery.projectItems).contains("nodes { id isArchived"))
+    }
+
+    @Test func projectItems_readsEveryFieldValueType() async throws {
+        let values = [
+            #"{"name":"In progress","optionId":"OPT_ip","color":"YELLOW","field":{"id":"F_status","name":"Status"}}"#,
+            #"{"title":"Sprint 4","iterationId":"IT_4","field":{"id":"F_sprint","name":"Sprint"}}"#,
+            #"{"number":3.5,"field":{"id":"F_points","name":"Points"}}"#,
+            #"{"date":"2026-12-24","field":{"id":"F_due","name":"Due date"}}"#,
+            #"{"text":"Sven","field":{"id":"F_owner","name":"Owner"}}"#,
+            "{}",
+        ]
+        transport.enqueueJSON("/graphql", Self.projectPage([Self.item(Self.issue(1), id: "PVTI_1", rawValues: values)]))
+        let item = try #require(try await makeAPI().projectItems(projectID: "PVT_1").items.first)
+        #expect(item.fieldValues == [
+            ProjectItemFieldRecord(fieldID: "F_status", fieldName: "Status", content: .option(id: "OPT_ip", name: "In progress", color: "YELLOW")),
+            ProjectItemFieldRecord(fieldID: "F_sprint", fieldName: "Sprint", content: .iteration(id: "IT_4", title: "Sprint 4")),
+            ProjectItemFieldRecord(fieldID: "F_points", fieldName: "Points", content: .number(3.5)),
+            ProjectItemFieldRecord(fieldID: "F_due", fieldName: "Due date", content: .date(DueDate(year: 2026, month: 12, day: 24))),
+            ProjectItemFieldRecord(fieldID: "F_owner", fieldName: "Owner", content: .text("Sven")),
+        ])
+        #expect(item.status == "In progress")
+        #expect(item.due == DueDate(year: 2026, month: 12, day: 24))
+        let query = Self.collapsed(ProjectsQuery.projectItems)
+        for fragment in ["optionId", "color", "iterationId", "ProjectV2ItemFieldTextValue", "ProjectV2ItemFieldIterationValue"] {
+            #expect(query.contains(fragment), "the query must ask for \(fragment)")
+        }
+    }
+
+    @Test func projectItems_readsThePriorityOption() async throws {
+        let value = #"{"name":"P2 (High)","optionId":"OPT_p2","color":"ORANGE","field":{"id":"F_prio","name":"Priority"}}"#
+        transport.enqueueJSON("/graphql", Self.projectPage([
+            Self.item(Self.issue(1), id: "PVTI_1", rawValues: [value]),
+            Self.item(Self.issue(2), id: "PVTI_2"),
+        ]))
+        let items = try await makeAPI().projectItems(projectID: "PVT_1").items
+        #expect(items[0].priority == "P2 (High)" && items[0].priorityOptionID == "OPT_p2")
+        #expect(items[1].priority == nil && items[1].priorityOptionID == nil)
+    }
+
+    @Test func projectItems_readsIssueSideFields() async throws {
+        let extra = """
+        ,"labels":{"nodes":[{"name":"bug"},{"name":"ui"}]},"milestone":{"title":"Release 1.2"},"issueType":{"name":"Task"},\
+        "parent":{"number":9,"title":"Epic"},"subIssuesSummary":{"total":5,"completed":3},\
+        "closedByPullRequestsReferences":{"nodes":[{"number":41},{"number":44}]},"viewerCanClose":true,"viewerCanReopen":false
+        """
+        transport.enqueueJSON("/graphql", Self.projectPage([
+            Self.item(Self.issue(1, extra: extra), id: "PVTI_1"),
+            Self.item(Self.issue(2, extra: #","subIssuesSummary":{"total":0,"completed":0},"milestone":null,"issueType":null,"parent":null"#), id: "PVTI_2"),
+        ]))
+        let items = try await makeAPI().projectItems(projectID: "PVT_1").items
+        #expect(items[0].labels == ["bug", "ui"])
+        #expect(items[0].milestone == "Release 1.2" && items[0].issueType == "Task")
+        #expect(items[0].parentNumber == 9 && items[0].parentTitle == "Epic")
+        #expect(items[0].subIssuesTotal == 5 && items[0].subIssuesCompleted == 3)
+        #expect(items[0].linkedPullRequests == [41, 44])
+        #expect(items[1].subIssuesTotal == nil && items[1].subIssuesCompleted == nil, "an issue without sub-issues has no progress")
+        #expect(items[1].milestone == nil && items[1].issueType == nil && items[1].parentNumber == nil)
+        for fragment in ["labels(first: 10)", "milestone { title }", "issueType { name }", "parent { number title }",
+                         "subIssuesSummary { total completed }", "closedByPullRequestsReferences(first: 5)"] {
+            #expect(Self.collapsed(ProjectsQuery.progressIssueSelection).contains(fragment), "the issue selection must ask for \(fragment)")
+        }
+    }
+
+    @Test func projectItems_readsClosePermissions() async throws {
+        transport.enqueueJSON("/graphql", Self.projectPage([
+            Self.item(Self.issue(1, extra: #","viewerCanClose":true,"viewerCanReopen":false"#), id: "PVTI_1"),
+            Self.item(Self.issue(2, state: "CLOSED", extra: #","viewerCanClose":false,"viewerCanReopen":true"#), id: "PVTI_2"),
+            Self.item(Self.issue(3), id: "PVTI_3"),
+        ]))
+        let items = try await makeAPI().projectItems(projectID: "PVT_1").items
+        #expect(items.map(\.viewerCanClose) == [true, false, false])
+        #expect(items.map(\.viewerCanReopen) == [false, true, false], "a missing permission counts as not allowed")
+        #expect(ProjectsQuery.progressIssueSelection.contains("viewerCanClose viewerCanReopen"))
+    }
+
+    @Test func projectItems_oldFixturesStillDecode() async throws {
+        // No item ID, no field IDs, none of the new issue fields.
+        transport.enqueueJSON("/graphql", Self.projectPage([Self.item(Self.issue(1), status: "Ready")]))
+        let item = try #require(try await makeAPI().projectItems(projectID: "PVT_1").items.first)
+        #expect(item.itemID == nil && item.status == "Ready")
+        #expect(item.fieldValues.isEmpty && item.labels.isEmpty && item.linkedPullRequests.isEmpty)
+        #expect(!item.viewerCanClose && !item.viewerCanReopen)
+    }
+
+    @Test func repositoryIssues_readIssueSideFieldsWithoutItemValues() async throws {
+        let extra = #","labels":{"nodes":[{"name":"bug"}]},"milestone":{"title":"M"},"viewerCanClose":true,"viewerCanReopen":true"#
+        transport.enqueueJSON("/graphql", Self.repositoryPage([Self.issue(7, withType: false, extra: extra)]))
+        let item = try #require(try await makeAPI().repositoryIssues("octo/repo").items.first)
+        #expect(item.labels == ["bug"] && item.milestone == "M")
+        #expect(item.viewerCanClose && item.viewerCanReopen)
+        #expect(item.itemID == nil && item.fieldValues.isEmpty && item.priority == nil)
+    }
+
+    /// The task list reads issues with these selections; a richer selection would make every refresh more expensive.
+    @Test func assignedIssuesQuery_isUnchanged() {
+        for selection in [ProjectsQuery.fieldValuesSelection, ProjectsQuery.fieldsSelection] {
+            for fragment in ["optionId", "views", "iterationId", "color", "ProjectV2ItemFieldTextValue"] {
+                #expect(!selection.contains(fragment), "the task list must not ask for \(fragment)")
+            }
+        }
+        for query in [ProjectsQuery.assignedIssues, ProjectsQuery.issueNode, ProjectsQuery.viewerProjects] {
+            #expect(!query.contains("boardFieldValues") && !query.contains("fieldValues(first: 50)"))
+            #expect(!query.contains("viewerCanClose") && !query.contains("optionId"))
+        }
     }
 
     @Test func repositoryIssues_splitsTheNameAndReadsIssuesWithoutAType() async throws {
