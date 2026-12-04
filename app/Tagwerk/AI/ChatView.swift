@@ -276,6 +276,7 @@ struct ChatView: View {
                            onConfirm: { if card.asksTwice { confirmingGoal = call } else { Task { await assistant.confirm(call) } } },
                            onDecline: { Task { await assistant.decline(call) } },
                            canConfirm: !card.blocksConfirmation,
+                           isBusy: conversation?.isBusy == true,
                            proposal: proposalPosition(of: call),
                            onShowDetail: card.detail == nil ? nil : { noteDetail = NoteDetailRequest(call: call, card: card) },
                            onAdjust: status == .pending && card.canAdjust ? { adjusting = call } : nil)
@@ -314,6 +315,7 @@ struct ChatView: View {
             Text("Alle bestätigen (\(batch))").frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
+        .disabled(conversation?.isBusy == true)
     }
 
     /// The reference of the next message, above the input: "Zu allen 3 Vorschlägen ✕", with what "Senden" sends below.
@@ -419,6 +421,8 @@ struct ActionCardView: View {
     let onDecline: () -> Void
     /// False while the card lacks something the user has to choose first: "Bestätigen" is then disabled.
     var canConfirm = true
+    /// True while a conversation turn is already running, so action buttons are temporarily disabled.
+    var isBusy = false
     /// A row below the change text, e.g. the target of an issue suggested from a note.
     var accessory: AnyView? = nil
     /// The place of a note card among several open ones: "Vorschlag 2 von 3 · noch nicht ausgeführt".
@@ -511,11 +515,11 @@ struct ActionCardView: View {
     }
 
     private var declineButton: some View {
-        Button("Verwerfen", action: onDecline).buttonStyle(.bordered)
+        Button("Verwerfen", action: onDecline).buttonStyle(.bordered).disabled(isBusy)
     }
 
     private func adjustButton(_ action: @escaping () -> Void) -> some View {
-        Button("Anpassen", action: action).buttonStyle(.bordered)
+        Button("Anpassen", action: action).buttonStyle(.bordered).disabled(isBusy)
     }
 
     private var confirmButton: some View {
@@ -524,7 +528,7 @@ struct ActionCardView: View {
         }
         .buttonStyle(.borderedProminent)
         .tint(card.isDestructive ? .red : nil)
-        .disabled(!canConfirm)
+        .disabled(!canConfirm || isBusy)
     }
 
     @ViewBuilder

@@ -6,6 +6,7 @@ import TagwerkCore
 /// user's first choice, so opening the page never rewrites a rule.
 struct RecurrenceEditorView: View {
     @State private var model: RecurrenceEditorModel
+    @State private var offSeriesBlocks: [CalendarEvent] = []
     /// The rule saved at the source, shown as "Bisher" once the user changes it.
     let previous: Recurrence?
     /// The due date the series starts on; `nil` when the form has none yet (it is set with the first rule).
@@ -47,9 +48,19 @@ struct RecurrenceEditorView: View {
                 Button("Fertig") { dismiss() }
             }
         }
+        .task(id: model.recurrence) { updateOffSeriesBlocks() }
+        .onChange(of: model.isChanged) { _, _ in updateOffSeriesBlocks() }
         .onChange(of: model.recurrence) { _, recurrence in
             if model.isChanged { onChange(recurrence) }
         }
+    }
+
+    private func updateOffSeriesBlocks() {
+        guard model.isChanged, let recurrence = model.recurrence else {
+            offSeriesBlocks = []
+            return
+        }
+        offSeriesBlocks = blocksOffSeries?(recurrence) ?? []
     }
 
     // MARK: Sections
@@ -210,8 +221,8 @@ struct RecurrenceEditorView: View {
             if model.suggestedDue != nil {
                 Text("Das Fälligkeitsdatum ist kein Termin dieser Regel.")
             }
-            if model.isChanged, let recurrence = model.recurrence, let blocks = blocksOffSeries?(recurrence), !blocks.isEmpty {
-                Text("Geplante Blöcke an Tagen ohne Termin der Serie bleiben im Kalender: \(BlockListText.text(blocks, calendar: calendar))")
+            if !offSeriesBlocks.isEmpty {
+                Text("Geplante Blöcke an Tagen ohne Termin der Serie bleiben im Kalender: \(BlockListText.text(offSeriesBlocks, calendar: calendar))")
             }
         }
     }
@@ -253,11 +264,16 @@ struct RecurrenceEditorView: View {
         }
     }
 
-    /// "3." in German, "3rd" in English.
-    private func ordinalText(_ number: Int) -> String {
+    private static let ordinalFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .ordinal
-        return formatter.string(from: NSNumber(value: number)) ?? "\(number)."
+        return formatter
+    }()
+
+    /// "3." in German, "3rd" in English.
+    private func ordinalText(_ number: Int) -> String {
+        Self.ordinalFormatter.locale = .current
+        return Self.ordinalFormatter.string(from: NSNumber(value: number)) ?? "\(number)."
     }
 
     private func weekdayName(_ weekday: Int) -> String {

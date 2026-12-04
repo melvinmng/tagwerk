@@ -32,6 +32,8 @@ public protocol ReminderStore: AnyObject {
     func setAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws
     /// Removes the alarms at exactly these distances and keeps every other alarm, such as those made in the Reminders app.
     func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws
+    /// Removes `removing` and adds `adding` alarms, preferring one store transaction when supported.
+    func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws
 }
 
 extension ReminderStore {
@@ -49,4 +51,10 @@ extension ReminderStore {
 
     /// Stores without alarm support ignore the request.
     public func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {}
+
+    /// Default sequential fallback when a store does not override with a single atomic save.
+    public func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws {
+        if !removing.isEmpty { try removeAlarms(removing, forReminder: id) }
+        if !adding.isEmpty { try setAlarms(adding, forReminder: id) }
+    }
 }

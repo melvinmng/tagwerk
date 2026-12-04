@@ -133,10 +133,11 @@ final class EffortTracker {
         let current = now()
         let samples = samples(until: current.addingTimeInterval(1))
         guard !samples.isEmpty else { return [:] }
+        let groups = EffortStats.groups(samples, now: current)
         var result: [String: Int] = [:]
         for task in tasks {
             guard let estimate = task.estimateMinutes, estimate > 0 else { continue }
-            let factor = EffortStats.factor(source: task.id.source, labels: task.labels ?? [], samples: samples, now: current)
+            let factor = EffortStats.factor(source: task.id.source, labels: task.labels ?? [], groups: groups)
             guard factor != 1 else { continue }
             result[task.id.key] = EffortStats.expectedMinutes(estimate: estimate, factor: factor)
         }

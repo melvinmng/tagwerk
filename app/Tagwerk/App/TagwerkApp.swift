@@ -110,8 +110,11 @@ struct TagwerkApp: App {
                             await environment.capture.syncPending()
                         }
                     case .background:
+                        // Flush pending debounced edits before locking, taking a snapshot, or starting backup.
+                        environment.notes.flushPendingEdits()
                         // Everything protected is closed again, before anything else runs.
                         environment.noteLock.appDidEnterBackground()
+                        environment.notes.attachments?.cleanupExports()
                         // Directly, not debounced: the app may be suspended before a delayed run starts.
                         // The snapshot reads the store directly, so it is written first, before any await.
                         environment.writeSnapshot()

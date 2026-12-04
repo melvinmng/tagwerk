@@ -47,7 +47,7 @@ struct ProposalMomentRow: View {
 
     var body: some View {
         DatePicker(title, selection: Binding(
-            get: { moment.day.startDate(in: calendar).addingTimeInterval(TimeInterval((moment.minutes ?? 0) * 60)) },
+            get: { moment.day.date(wallMinutes: moment.minutes ?? 0, calendar: calendar) },
             set: { date in
                 let parts = calendar.dateComponents([.hour, .minute], from: date)
                 moment = ProposalDue(day: PlanDay(date: date, calendar: calendar),

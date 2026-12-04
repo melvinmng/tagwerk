@@ -9,6 +9,8 @@ final class FocusActivityController: FocusActivityControlling {
 
     /// Identifier of the activity of the running session.
     private var activityID: String?
+    /// Incremented on every `end()` so an in-flight `start(_:)` aborts before requesting an activity.
+    private var generation = 0
 
     static func state(for content: FocusActivityContent) -> FocusActivityAttributes.ContentState {
         let kind: FocusActivityAttributes.ContentState.Kind = switch content.kind {
@@ -45,8 +47,10 @@ final class FocusActivityController: FocusActivityControlling {
 
     func start(_ content: FocusActivityContent) async {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let current = generation
         // Never two: a leftover activity ends before the new one starts.
         await Self.end(only: nil)
+        guard generation == current else { return }
         let attributes = FocusActivityAttributes(title: content.title, isPomodoro: content.isPomodoro, hasTask: content.hasTask)
         activityID = (try? Activity.request(attributes: attributes, content: activityContent(content), pushType: nil))?.id
     }
@@ -57,6 +61,7 @@ final class FocusActivityController: FocusActivityControlling {
     }
 
     func end() async {
+        generation += 1
         await Self.end(only: nil)
         activityID = nil
     }

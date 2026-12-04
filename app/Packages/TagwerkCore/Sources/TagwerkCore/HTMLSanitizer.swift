@@ -157,17 +157,22 @@ public struct HTMLSanitizer: Sendable {
     /// whitespace and control characters that browsers ignore inside a scheme are removed before the scheme is read, so
     /// "java&#9;script:" is not a way around the list. Relative targets have nothing to point to and are refused.
     public static func allowedLinkTarget(_ raw: String) -> String? {
-        let target = String(String.UnicodeScalarView(MarkdownText.decodeEntities(raw).unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }))
-        guard let colon = target.firstIndex(of: ":") else { return nil }
-        let scheme = target[..<colon].lowercased()
+        let withoutControls = String(String.UnicodeScalarView(
+            MarkdownText.decodeEntities(raw).unicodeScalars.filter { $0.value >= 0x20 && $0.value != 0x7F }
+        ))
+        let trimmed = withoutControls.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let colon = trimmed.firstIndex(of: ":") else { return nil }
+        let scheme = String(String.UnicodeScalarView(
+            trimmed[..<colon].unicodeScalars.filter { $0.value > 0x20 && $0.value != 0x7F }
+        )).lowercased()
         guard let first = scheme.unicodeScalars.first, first.isASCII, CharacterSet.letters.contains(first),
               scheme.unicodeScalars.allSatisfy({ $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "+-.".unicodeScalars.contains($0)) }),
               linkSchemes.contains(scheme) else { return nil }
         if scheme == MarkdownText.attachmentScheme {
-            guard let id = attachmentID(inReference: target) else { return nil }
+            guard let id = attachmentID(inReference: trimmed) else { return nil }
             return "\(MarkdownText.attachmentScheme):\(id.uuidString)"
         }
-        return target
+        return scheme + String(trimmed[colon...])
     }
 
     /// The ID in `attachment:<UUID>` (case-insensitive scheme), or `nil`.

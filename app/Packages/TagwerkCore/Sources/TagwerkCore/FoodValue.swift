@@ -129,8 +129,17 @@ public struct FoodValue: Sendable, Hashable, Codable, Identifiable {
         self.sourceNote = sourceNote
     }
 
-    /// A food needs a name and a non-negative energy value.
-    public var isValid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && kcal >= 0 }
+    /// A food needs a name and a non-negative finite energy value (and finite non-negative optional nutrients).
+    public var isValid: Bool {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              kcal.isFinite, kcal >= 0 else { return false }
+        let optionals: [Double?] = [protein, carbs, fat, reference.pieceGrams,
+                                    nutrients.fiber, nutrients.sugar, nutrients.saturatedFat, nutrients.salt]
+        return optionals.allSatisfy { value in
+            guard let value else { return true }
+            return value.isFinite && value >= 0
+        }
+    }
 
     /// At least one of the macronutrients or further nutrients has no value.
     public var hasGaps: Bool { protein == nil || carbs == nil || fat == nil || Nutrient.allCases.contains { nutrients[$0] == nil } }
@@ -205,11 +214,7 @@ public struct FoodValue: Sendable, Hashable, Codable, Identifiable {
 
     /// A number without trailing zeros, at most one decimal place: "250", "1,5".
     static func number(_ value: Double, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.maximumFractionDigits = 1
-        formatter.minimumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+        FormatterCache.format(value, locale: locale, style: .none, minimumFractionDigits: 0, maximumFractionDigits: 1) ?? "\(value)"
     }
 }
 

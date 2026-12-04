@@ -16,12 +16,15 @@ final class FocusNotificationScheduler: FocusNotificationScheduling {
     static let identifier = "focus.phaseEnd"
 
     private let center: FocusNotificationCenter
+    private var generation = 0
 
     init(center: FocusNotificationCenter? = nil) {
         self.center = center ?? SystemFocusNotificationCenter()
     }
 
     func schedule(_ notice: FocusPhaseNotice) async {
+        generation += 1
+        let current = generation
         guard notice.fireDate > .now else {
             await cancel()
             return
@@ -35,10 +38,15 @@ final class FocusNotificationScheduler: FocusNotificationScheduling {
         var userInfo: [String: String] = [:]
         if let key = notice.taskKey { userInfo["taskKey"] = key }
         await center.remove(identifiers: [Self.identifier])
+        guard generation == current else { return }
         await center.add(identifier: Self.identifier, title: title, body: notice.taskTitle ?? "", fireDate: notice.fireDate, userInfo: userInfo)
+        if generation != current {
+            await center.remove(identifiers: [Self.identifier])
+        }
     }
 
     func cancel() async {
+        generation += 1
         await center.remove(identifiers: [Self.identifier])
     }
 }

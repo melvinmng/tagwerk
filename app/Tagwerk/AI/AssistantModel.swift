@@ -236,10 +236,19 @@ final class AssistantModel {
         let revises = (composesRevision || (spoken && onTurnFinished != nil)) && !conversation.pendingActions.isEmpty
         composesRevision = false
         if revises {
-            await conversation.revise(comment: trimmed)
+            let pendingNoteCalls = conversation.pendingActions.filter { NoteChatTools.noteWriteTools.contains($0.name) }
+            if !pendingNoteCalls.isEmpty && !hasNoteConsent() {
+                endNoteSession()
+            }
+            if !conversation.pendingActions.isEmpty {
+                await conversation.revise(comment: trimmed)
+            } else {
+                await conversation.send(trimmed)
+            }
         } else {
             await conversation.send(trimmed)
         }
+        guard !Task.isCancelled else { return }
         // `send` may first close open calls; the user message is the first `.user` item from `start` on.
         let index = conversation.history.indices.dropFirst(start).first { conversation.history[$0] == .user(trimmed) } ?? start
         if spoken {
@@ -422,7 +431,7 @@ final class AssistantModel {
     /// - Parameter acknowledgedWarning: the user confirmed a goal card a second time after its warning. A goal card that is blocked never
     ///   runs, and one with a warning runs only with this flag; the interface asks for it, and the model enforces it.
     func confirm(_ call: ToolCall, acknowledgedWarning: Bool = false) async {
-        guard let conversation else { return }
+        guard let conversation, !conversation.isBusy else { return }
         // The card may come from the stored form of the history (no note text in its arguments); the call that runs is the open one.
         let call = conversation.pendingActions.first { $0.id == call.id } ?? call
         if GoalCards.isGoalCall(call.name) {
@@ -485,7 +494,7 @@ final class AssistantModel {
 
     /// "Alle bestätigen (N)" (mockup e).
     func confirmAll() async {
-        guard let conversation else { return }
+        guard let conversation, !conversation.isBusy else { return }
         syncNoteConsent()
         syncGoalConsent()
         let index = conversation.history.count
@@ -508,10 +517,11 @@ final class AssistantModel {
     }
 
     func decline(_ call: ToolCall) async {
-        let call = conversation?.pendingActions.first { $0.id == call.id } ?? call
+        guard let conversation, !conversation.isBusy else { return }
+        let call = conversation.pendingActions.first { $0.id == call.id } ?? call
         syncNoteConsent()
-        let index = conversation?.history.count ?? 0
-        await conversation?.decline(call)
+        let index = conversation.history.count
+        await conversation.decline(call)
         persist()
         reportTurn(after: index - 1, executed: false, fallback: speechFallback)
     }

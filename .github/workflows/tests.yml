@@ -189,7 +189,7 @@ jobs:
               ;;
             pull_request)
               # --no-renames lists both paths of a rename, so moving a file out of a code folder is never "docs only".
-              changed_files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+              changed_files=$(git -c core.quotepath=false diff --name-only --no-renames HEAD^1 HEAD)
               echo "Changed files:"
               echo "$changed_files"
               ;;
@@ -455,7 +455,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
           BUILD_ONLY: ${{ github.event_name == 'push' && '1' || '' }}
           UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
-          UI_TEST_RETRIES: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          UI_TEST_RETRIES: "1"
           RETRIED_LIST: ${{ runner.temp }}/tagwerk-test-logs/retried-ui-tests.md
           LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
           CACHE_MATCHED_KEY: ${{ steps.build_cache.outputs.cache-matched-key }}

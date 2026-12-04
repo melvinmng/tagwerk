@@ -57,7 +57,6 @@ extension NoteEditorView {
             selection = TextSelection(insertionPoint: updated.index(updated.startIndex, offsetBy: offset))
         }
         saveText()
-        refreshShareURLs()
     }
 
     private func insertTable(_ table: MarkdownTable) {
@@ -68,7 +67,6 @@ extension NoteEditorView {
         selection = TextSelection(insertionPoint: text.index(text.startIndex, offsetBy: result.cursorOffset))
         mode = .edit
         saveText()
-        refreshShareURLs()
         // The text field exists only after this update; focusing it then brings up the keyboard at the cursor.
         Task { @MainActor in isTextFocused = true }
     }

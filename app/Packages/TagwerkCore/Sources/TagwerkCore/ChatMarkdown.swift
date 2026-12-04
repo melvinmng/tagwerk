@@ -167,15 +167,18 @@ public enum ChatMarkdown {
 
         // MARK: HTML blocks
 
+        private static let listItemPattern = try! NSRegularExpression(pattern: #"<li(\s[^>]*)?>"#)  // swiftlint:disable:this force_try
+        private static let lineBreakPattern = try! NSRegularExpression(pattern: #"<br\s*/?>|</(?:p|div|li|h[1-6]|tr|blockquote|pre|ul|ol|table|details|summary)>"#)  // swiftlint:disable:this force_try
+        private static let cellEndPattern = try! NSRegularExpression(pattern: #"</t[dh]>"#)  // swiftlint:disable:this force_try
+        private static let anyTagPattern = try! NSRegularExpression(pattern: #"<[^>]*>"#)  // swiftlint:disable:this force_try
+
         /// The text of sanitized HTML: block ends become line breaks, list items get a bullet, every other tag goes.
         /// Formatting inside an HTML block is not kept; the block stays readable and nothing in it can act.
         static func flatten(_ sanitized: String) -> AttributedString? {
             var text = sanitized
-            text = text.replacingOccurrences(of: #"<li(\s[^>]*)?>"#, with: "• ", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"<br\s*/?>|</(?:p|div|li|h[1-6]|tr|blockquote|pre|ul|ol|table|details|summary)>"#,
-                                             with: "\n", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"</t[dh]>"#, with: "  ", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"<[^>]*>"#, with: "", options: .regularExpression)
+            for (regex, template) in [(listItemPattern, "• "), (lineBreakPattern, "\n"), (cellEndPattern, "  "), (anyTagPattern, "")] {
+                text = regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
+            }
             text = MarkdownText.decodeEntities(text)
             let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             return lines.isEmpty ? nil : AttributedString(lines.joined(separator: "\n"))

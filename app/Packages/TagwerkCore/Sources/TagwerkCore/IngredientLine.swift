@@ -160,14 +160,8 @@ public struct IngredientLine: Sendable, Hashable {
     }
 
     static func format(_ value: Decimal, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        formatter.usesGroupingSeparator = false
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 1
-        formatter.roundingMode = .halfUp
-        return formatter.string(from: value as NSDecimalNumber) ?? "\(value)"
+        FormatterCache.format(value, locale: locale, style: .decimal, usesGroupingSeparator: false,
+                              minimumFractionDigits: 0, maximumFractionDigits: 1, roundingMode: .halfUp) ?? "\(value)"
     }
 }
 

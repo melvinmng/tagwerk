@@ -18,6 +18,11 @@ public final class LoopbackServer: Sendable {
     /// take many seconds, and returning earlier leaves the port bound.
     static let closeGuard: TimeInterval = 20
 
+    private struct StartWaiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Void, Error>
+    }
+
     private struct Waiter {
         let id: UUID
         let continuation: CheckedContinuation<URL, Error>
@@ -54,6 +59,7 @@ public final class LoopbackServer: Sendable {
         var capturedURL: URL?
         /// Set once the server cannot deliver a callback any more (stopped or failed).
         var terminalError: ChatGPTAuthError?
+        var startWaiter: StartWaiter?
         var waiter: Waiter?
     }
 
@@ -93,47 +99,85 @@ public final class LoopbackServer: Sendable {
             throw Self.map(error)
         }
         listener.newConnectionHandler = { [weak self] connection in self?.accept(connection) }
-        state.withLock { $0.listener = listener; $0.listenerClosed = false; $0.stopWasClean = nil }
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let pending = Mutex<CheckedContinuation<Void, Error>?>(continuation)
-            let resume: @Sendable (Result<Void, Error>) -> Void = { result in
-                pending.withLock { $0.take() }?.resume(with: result)
-            }
-            listener.stateUpdateHandler = { [weak self] newState in
-                switch newState {
-                case .ready:
-                    self?.state.withLock { state in
-                        state.isReady = true
-                        state.boundPort = listener.port?.rawValue
-                    }
-                    resume(.success(()))
-                case .failed(let error), .waiting(let error):
-                    let mapped = Self.map(error)
-                    resume(.failure(mapped))
-                    self?.fail(with: mapped)
-                    listener.cancel()
-                case .cancelled:
-                    self?.markListenerClosed()
-                    resume(.failure(ChatGPTAuthError.cancelled))
-                default:
-                    break
+        let startID = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let immediate: Result<Void, Error>? = state.withLock { state in
+                    if Task.isCancelled { return .failure(CancellationError()) }
+                    if state.isStopped { return .failure(ChatGPTAuthError.cancelled) }
+                    if state.listener != nil { return .failure(ChatGPTAuthError.serverFailed("Server already started")) }
+                    state.listener = listener
+                    state.listenerClosed = false
+                    state.stopWasClean = nil
+                    state.startWaiter = StartWaiter(id: startID, continuation: continuation)
+                    return nil
                 }
+                if let immediate {
+                    continuation.resume(with: immediate)
+                    return
+                }
+                listener.stateUpdateHandler = { [weak self] newState in
+                    guard let self else { return }
+                    switch newState {
+                    case .ready:
+                        let waiter = self.state.withLock { state -> StartWaiter? in
+                            state.isReady = true
+                            state.boundPort = listener.port?.rawValue
+                            return state.startWaiter?.id == startID ? state.startWaiter.take() : nil
+                        }
+                        waiter?.continuation.resume()
+                    case .failed(let error), .waiting(let error):
+                        let mapped = Self.map(error)
+                        let waiter = self.state.withLock { state -> StartWaiter? in
+                            if state.listener === listener { state.listener = nil }
+                            return state.startWaiter?.id == startID ? state.startWaiter.take() : nil
+                        }
+                        waiter?.continuation.resume(throwing: mapped)
+                        self.fail(with: mapped)
+                        listener.cancel()
+                    case .cancelled:
+                        let waiter = self.state.withLock { state -> StartWaiter? in
+                            if state.listener === listener { state.listener = nil }
+                            state.listenerClosed = true
+                            return state.startWaiter?.id == startID ? state.startWaiter.take() : nil
+                        }
+                        self.notifyDrained()
+                        waiter?.continuation.resume(throwing: ChatGPTAuthError.cancelled)
+                    default:
+                        break
+                    }
+                }
+                listener.start(queue: queue)
             }
-            listener.start(queue: queue)
+        } onCancel: {
+            let (waiter, activeListener) = state.withLock { state -> (StartWaiter?, NWListener?) in
+                guard state.startWaiter?.id == startID else { return (nil, nil) }
+                state.isReady = false
+                state.isStopped = true
+                let waiter = state.startWaiter.take()
+                return (waiter, state.listener)
+            }
+            if waiter != nil || activeListener != nil {
+                waiter?.continuation.resume(throwing: CancellationError())
+                fail(with: .cancelled)
+                activeListener?.cancel()
+            }
         }
     }
 
     /// Stops listening, closes open connections and fails a pending wait. Returns once the port is released,
     /// which means the listening socket and every accepted socket reported `.cancelled`.
     public func stop() async {
-        let (listener, connections) = state.withLock { state -> (NWListener?, [NWConnection]) in
+        let (listener, connections, startWaiter) = state.withLock { state -> (NWListener?, [NWConnection], StartWaiter?) in
             state.isStopped = true
             state.isReady = false
+            let startWaiter = state.startWaiter.take()
             defer { state.listener = nil; state.connections = [:] }
             state.listenerClosed = state.listener == nil
-            return (state.listener, Array(state.connections.values))
+            return (state.listener, Array(state.connections.values), startWaiter)
         }
+        startWaiter?.continuation.resume(throwing: ChatGPTAuthError.cancelled)
         fail(with: .cancelled)
         connections.forEach { $0.cancel() }
         if let listener {
@@ -197,25 +241,37 @@ public final class LoopbackServer: Sendable {
     /// Waits for the callback request with the expected `state`.
     public func waitForCallback(timeout: TimeInterval = 300) async throws -> URL {
         let id = UUID()
-        return try await withCheckedThrowingContinuation { continuation in
-            let (immediate, registered) = state.withLock { state -> (Result<URL, Error>?, (@Sendable () -> Void)?) in
-                if let url = state.capturedURL { return (.success(url), nil) }
-                if let error = state.terminalError { return (.failure(error), nil) }
-                state.waiter = Waiter(id: id, continuation: continuation)
-                return (nil, state.onWaiterRegistered)
-            }
-            if let immediate {
-                continuation.resume(with: immediate)
-                return
-            }
-            registered?()
-            queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
-                let waiter = self?.state.withLock { state -> Waiter? in
-                    guard state.waiter?.id == id else { return nil }
-                    return state.waiter.take()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let (immediate, superseded, registered) = state.withLock {
+                    state -> (Result<URL, Error>?, Waiter?, (@Sendable () -> Void)?) in
+                    if Task.isCancelled { return (.failure(CancellationError()), nil, nil) }
+                    if let url = state.capturedURL { return (.success(url), nil, nil) }
+                    if let error = state.terminalError { return (.failure(error), nil, nil) }
+                    let previous = state.waiter.take()
+                    state.waiter = Waiter(id: id, continuation: continuation)
+                    return (nil, previous, state.onWaiterRegistered)
                 }
-                waiter?.continuation.resume(throwing: ChatGPTAuthError.timedOut)
+                superseded?.continuation.resume(throwing: ChatGPTAuthError.cancelled)
+                if let immediate {
+                    continuation.resume(with: immediate)
+                    return
+                }
+                registered?()
+                queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
+                    let waiter = self?.state.withLock { state -> Waiter? in
+                        guard state.waiter?.id == id else { return nil }
+                        return state.waiter.take()
+                    }
+                    waiter?.continuation.resume(throwing: ChatGPTAuthError.timedOut)
+                }
             }
+        } onCancel: {
+            let waiter = state.withLock { state -> Waiter? in
+                guard state.waiter?.id == id else { return nil }
+                return state.waiter.take()
+            }
+            waiter?.continuation.resume(throwing: CancellationError())
         }
     }
 
@@ -250,13 +306,18 @@ public final class LoopbackServer: Sendable {
 
     /// Reads until the end of the request headers, which may arrive in several chunks.
     private func receive(on connection: NWConnection, buffer: Data) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.maxRequestBytes) { [weak self] data, _, isComplete, error in
+        let remaining = Self.maxRequestBytes - buffer.count
+        guard remaining > 0 else {
+            close(connection)
+            return
+        }
+        connection.receive(minimumIncompleteLength: 1, maximumLength: max(1, remaining)) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             var buffer = buffer
             if let data { buffer.append(data) }
             if buffer.range(of: Data("\r\n\r\n".utf8)) != nil {
                 self.respond(to: buffer, on: connection)
-            } else if isComplete || error != nil || buffer.count > Self.maxRequestBytes {
+            } else if isComplete || error != nil || buffer.count >= Self.maxRequestBytes {
                 self.close(connection)
             } else {
                 self.receive(on: connection, buffer: buffer)

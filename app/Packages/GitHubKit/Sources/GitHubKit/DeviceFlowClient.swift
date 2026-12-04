@@ -119,6 +119,10 @@ public struct DeviceFlowClient: Sendable {
         let response: HTTPURLResponse
         do {
             (data, response) = try await transport.send(.formPost(url, fields))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw GitHubAuthError.network(error.localizedDescription)
         }

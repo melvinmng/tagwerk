@@ -9,16 +9,36 @@ final class FoodStore {
     private let context: ModelContext
     private let logger = Logger(subsystem: "local.tagwerk", category: "food")
     private let now: () -> Date
+    private var foodsCache: [FoodValue]?
+    nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
     init(context: ModelContext, now: @escaping () -> Date = { Date() }) {
         self.context = context
         self.now = now
+        self.didSaveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: nil) { [weak self] _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.invalidateCache() }
+            } else {
+                Task { @MainActor in self?.invalidateCache() }
+            }
+        }
+    }
+
+    deinit {
+        if let didSaveObserver { NotificationCenter.default.removeObserver(didSaveObserver) }
+    }
+
+    private func invalidateCache() {
+        foodsCache = nil
     }
 
     /// All foods, sorted by name.
     func foods() -> [FoodValue] {
+        if let foodsCache { return foodsCache }
         let records = (try? context.fetch(FetchDescriptor<FoodRecord>())) ?? []
-        return records.map(\.value).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let sorted = records.map(\.value).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        foodsCache = sorted
+        return sorted
     }
 
     /// The foods whose name contains every word of `query`; all foods for an empty query.
@@ -30,7 +50,8 @@ final class FoodStore {
     /// several foods carry the same code, the one created last wins. `nil` for an unknown or invalid code.
     func food(barcode: String) -> FoodValue? {
         guard let key = Barcode.comparisonKey(barcode) else { return nil }
-        let records = (try? context.fetch(FetchDescriptor<FoodRecord>())) ?? []
+        let descriptor = FetchDescriptor<FoodRecord>(predicate: #Predicate { $0.barcode != nil })
+        let records = (try? context.fetch(descriptor)) ?? []
         return records
             .filter { $0.barcode.flatMap(Barcode.comparisonKey) == key }
             .max { $0.createdAt < $1.createdAt }?
@@ -68,6 +89,7 @@ final class FoodStore {
     private func persist() -> Bool {
         do {
             try context.save()
+            foodsCache = nil
             return true
         } catch {
             logger.error("Saving foods failed: \(error.localizedDescription, privacy: .public)")

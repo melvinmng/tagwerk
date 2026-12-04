@@ -105,14 +105,20 @@ final class DayBudgets {
         guard energy != nil || foreign != nil else { return }
         let today = self.today
         var day = PlanDay(date: interval.start, calendar: calendar)
+        let storedByDay = Dictionary(
+            dayHealth.values(from: day, to: min(PlanDay(date: interval.end, calendar: calendar), today)).map { ($0.day, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        var pending: [(reading: DayHealth, isToday: Bool)] = []
         while day.startDate(in: calendar) < interval.end, day <= today {
             defer { day = day.adding(days: 1, calendar: calendar) }
-            let stored = dayHealth.value(on: day)
+            let stored = storedByDay[day]
             let activeKcal = energy.map { $0[day] } ?? stored?.activeKcal
             let foreignValue = foreign.map { $0[day] ?? ForeignIntake() } ?? stored?.foreign ?? ForeignIntake()
             if stored == nil, activeKcal == nil, !foreignValue.hasValues { continue }
-            dayHealth.record(DayHealth(day: day, activeKcal: activeKcal, creditPercent: settings.activityCreditPercent,
-                                       foreign: foreignValue), isToday: day == today)
+            pending.append((DayHealth(day: day, activeKcal: activeKcal, creditPercent: settings.activityCreditPercent,
+                                      foreign: foreignValue), day == today))
         }
+        dayHealth.record(pending)
     }
 }

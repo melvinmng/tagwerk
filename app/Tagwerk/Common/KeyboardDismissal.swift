@@ -55,11 +55,10 @@ final class KeyboardKeepZones {
 final class KeyboardDismissalController: NSObject, UIGestureRecognizerDelegate {
     static let shared = KeyboardDismissalController()
 
-    private let recognizer = UITapGestureRecognizer()
+    private let recognizers = NSMapTable<UIWindow, UITapGestureRecognizer>.weakToStrongObjects()
     private let keepZones: KeyboardKeepZones
     private var isKeyboardVisible = false
-    private weak var installedWindow: UIWindow?
-    private var observers: [any NSObjectProtocol] = []
+    nonisolated(unsafe) private var observers: [any NSObjectProtocol] = []
     /// Runs the closing of the keyboard after the current touch sequence; replaced in tests.
     private let schedule: (@escaping @MainActor () -> Void) -> Void
     private let endEditing: (UIWindow) -> Void
@@ -71,10 +70,6 @@ final class KeyboardDismissalController: NSObject, UIGestureRecognizerDelegate {
         self.schedule = schedule
         self.endEditing = endEditing
         super.init()
-        recognizer.addTarget(self, action: #selector(handleTap(_:)))
-        recognizer.cancelsTouchesInView = false
-        recognizer.delaysTouchesBegan = false
-        recognizer.delegate = self
         let center = NotificationCenter.default
         observers = [
             center.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil, queue: .main) { [weak self] _ in
@@ -86,17 +81,24 @@ final class KeyboardDismissalController: NSObject, UIGestureRecognizerDelegate {
         ]
     }
 
-    /// Attaches the recognizer to the window; calling it again for the same window does nothing.
+    deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// Attaches a recognizer to `window`; calling it again for the same window does nothing.
     func install(on window: UIWindow) {
-        guard installedWindow !== window else { return }
-        installedWindow?.removeGestureRecognizer(recognizer)
+        guard recognizers.object(forKey: window) == nil else { return }
+        let recognizer = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesBegan = false
+        recognizer.delegate = self
         window.addGestureRecognizer(recognizer)
-        installedWindow = window
+        recognizers.setObject(recognizer, forKey: window)
     }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         guard recognizer.state == .ended else { return }
-        dismissKeyboardAfterTouchSequence()
+        dismissKeyboardAfterTouchSequence(in: recognizer.view as? UIWindow)
     }
 
     /// Closes the keyboard one run loop turn after the tap, not synchronously. The recognizer ends before the touched control gets
@@ -105,8 +107,22 @@ final class KeyboardDismissalController: NSObject, UIGestureRecognizerDelegate {
     /// (Bible Study book search, meal sheet segment). One turn later the touch sequence is complete and the control has acted.
     func dismissKeyboardAfterTouchSequence() {
         schedule { [weak self] in
-            guard let window = self?.installedWindow else { return }
-            self?.endEditing(window)
+            guard let self else { return }
+            let windows = (self.recognizers.keyEnumerator().allObjects as? [UIWindow]) ?? []
+            for window in windows {
+                self.endEditing(window)
+            }
+        }
+    }
+
+    private func dismissKeyboardAfterTouchSequence(in window: UIWindow?) {
+        guard let window else {
+            dismissKeyboardAfterTouchSequence()
+            return
+        }
+        schedule { [weak self, weak window] in
+            guard let self, let window else { return }
+            self.endEditing(window)
         }
     }
 

@@ -5,7 +5,7 @@ import TagwerkCore
 /// the way to the weight. `planning` is the place for the entries of the goal planning (strand G): they come below the weight, so this
 /// page needs no change when they arrive.
 struct TrendView<Planning: View>: View {
-    @Bindable var model: TrendModel
+    @State var model: TrendModel
     @ViewBuilder var planning: () -> Planning
 
     var body: some View {

@@ -243,7 +243,7 @@ final class TravelTimeService {
                 }
             }
         }
-        if changesCache { cache.save() }
+        if changesCache { await cache.saveAsync() }
         if changesPlan { revision += 1 }
         return changesPlan
     }

@@ -57,10 +57,11 @@ public actor ChatGPTSessionStore {
 
     public func save(_ tokens: ChatGPTTokens) throws {
         session += 1
+        refreshTask?.cancel()
         refreshTask = nil
+        try store.saveTokens(tokens)
         self.tokens = tokens
         didLoad = true
-        try store.saveTokens(tokens)
     }
 
     /// Deletes the tokens. The registered client and host ID stay for the next sign-in.
@@ -106,6 +107,10 @@ public actor ChatGPTSessionStore {
         let response: HTTPURLResponse
         do {
             (data, response) = try await transport.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw ChatGPTAuthError.network
         }
@@ -144,20 +149,42 @@ public actor ChatGPTSessionStore {
         let transport = self.transport
         let now = self.now
         let startedIn = session
-        let task = Task { try await Self.refresh(old, transport: transport, now: now) }
-        refreshTask = task
-        defer { if session == startedIn { refreshTask = nil } }
-        do {
-            let fresh = try await task.value
-            guard session == startedIn else { throw ChatGPTError.notSignedIn }
-            // Keep the rotated tokens in memory even if the keychain write fails: the old refresh token is spent.
-            tokens = fresh
-            try store.saveTokens(fresh)
-            return fresh
-        } catch ChatGPTError.notSignedIn {
-            if session == startedIn { try? clear() }
-            throw ChatGPTError.notSignedIn
+        // Commit or rollback runs inside the shared task so concurrent joiners see the exact same outcome.
+        let task = Task<ChatGPTTokens, Error> {
+            do {
+                let fresh = try await Self.refresh(old, transport: transport, now: now)
+                try await self.commitRefresh(fresh, startedIn: startedIn)
+                return fresh
+            } catch ChatGPTError.notSignedIn {
+                await self.clearAfterRejectedRefresh(startedIn: startedIn)
+                throw ChatGPTError.notSignedIn
+            } catch {
+                let signedOut = await self.finishFailedRefresh(startedIn: startedIn)
+                throw signedOut ? ChatGPTError.notSignedIn : error
+            }
         }
+        refreshTask = task
+        return try await task.value
+    }
+
+    private func commitRefresh(_ fresh: ChatGPTTokens, startedIn: Int) throws {
+        guard session == startedIn else { throw ChatGPTError.notSignedIn }
+        refreshTask = nil
+        // Keep the rotated tokens in memory even if the keychain write fails: the old refresh token is spent.
+        tokens = fresh
+        try store.saveTokens(fresh)
+    }
+
+    private func clearAfterRejectedRefresh(startedIn: Int) {
+        guard session == startedIn else { return }
+        refreshTask = nil
+        try? clear()
+    }
+
+    private func finishFailedRefresh(startedIn: Int) -> Bool {
+        guard session == startedIn else { return true }
+        refreshTask = nil
+        return false
     }
 
     /// Calls the token endpoint. Throws `.notSignedIn` when the server rejects the refresh token
@@ -169,6 +196,10 @@ public actor ChatGPTSessionStore {
         let response: HTTPURLResponse
         do {
             (data, response) = try await transport.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw ChatGPTError.network
         }

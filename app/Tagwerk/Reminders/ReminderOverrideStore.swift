@@ -24,7 +24,9 @@ final class ReminderOverrideStore {
     }
 
     func overrides(for itemKey: String) -> [ReminderOverride] {
-        overrides()[itemKey] ?? []
+        let descriptor = FetchDescriptor<ReminderOverrideRecord>(predicate: #Predicate { $0.itemKey == itemKey })
+        let records = (try? context.fetch(descriptor)) ?? []
+        return records.compactMap(\.override)
     }
 
     /// Stores the override, replacing one with the same item and scope.

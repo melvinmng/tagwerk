@@ -1,6 +1,7 @@
 import Foundation
 import GitHubKit
 import Observation
+import Synchronization
 
 /// The device-flow steps the login needs; `DeviceFlowClient` is the real implementation.
 protocol DeviceLogin: Sendable {
@@ -27,7 +28,8 @@ final class GitHubLoginModel {
     private let tokens: TokenManager
     private let onSignedIn: () async -> String?
     private let onSignedOut: () async -> Void
-    @ObservationIgnored private var loginTask: Task<Void, Never>?
+    @ObservationIgnored private let loginTask = Mutex<Task<Void, Never>?>(nil)
+    @ObservationIgnored private var attemptID = 0
 
     init(login: any DeviceLogin, tokens: TokenManager,
          onSignedIn: @escaping () async -> String?, onSignedOut: @escaping () async -> Void) {
@@ -37,17 +39,30 @@ final class GitHubLoginModel {
         self.onSignedOut = onSignedOut
     }
 
+    deinit {
+        loginTask.withLock { $0?.cancel() }
+    }
+
     /// Runs the whole device flow; returns when signed in, failed or cancelled.
     func start() async {
-        loginTask?.cancel()
-        let task = Task { await runLogin() }
-        loginTask = task
-        await task.value
+        loginTask.withLock { $0 }?.cancel()
+        attemptID += 1
+        let attempt = attemptID
+        let task = Task { await runLogin(attempt: attempt) }
+        loginTask.withLock { $0 = task }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     func cancel() {
-        loginTask?.cancel()
-        loginTask = nil
+        attemptID += 1
+        loginTask.withLock {
+            $0?.cancel()
+            $0 = nil
+        }
         phase = .idle
     }
 
@@ -57,19 +72,23 @@ final class GitHubLoginModel {
         phase = .idle
     }
 
-    private func runLogin() async {
+    private func runLogin(attempt: Int) async {
+        guard attempt == attemptID else { return }
         phase = .requestingCode
         do {
             let code = try await login.requestCode()
+            guard attempt == attemptID, !Task.isCancelled else { return }
             phase = .showingCode(code)
             let credentials = try await login.pollForToken(code)
+            guard attempt == attemptID, !Task.isCancelled else { return }
             try await tokens.store(credentials)
             let name = await onSignedIn()
+            guard attempt == attemptID, !Task.isCancelled else { return }
             phase = .signedIn(name ?? "GitHub")
         } catch is CancellationError {
-            phase = .idle
+            if attempt == attemptID { phase = .idle }
         } catch {
-            guard !Task.isCancelled else { return }
+            guard attempt == attemptID, !Task.isCancelled else { return }
             phase = .failed(Self.message(for: error))
         }
     }

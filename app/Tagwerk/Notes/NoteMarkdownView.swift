@@ -50,7 +50,9 @@ struct NoteMarkdownView: UIViewRepresentable {
     }
 
     func makeUIView(context: Context) -> WKWebView {
-        let configuration = Self.makeConfiguration(attachments: attachments)
+        let handler = AttachmentSchemeHandler(attachments: attachments)
+        context.coordinator.attachmentHandler = handler
+        let configuration = Self.makeConfiguration(handler: handler)
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -70,6 +72,14 @@ struct NoteMarkdownView: UIViewRepresentable {
         return webView
     }
 
+    private static func makeConfiguration(handler: AttachmentSchemeHandler) -> WKWebViewConfiguration {
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.setURLSchemeHandler(handler, forURLScheme: HTMLSanitizer.imageScheme)
+        return configuration
+    }
+
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onToggleCheckbox = onToggleCheckbox
         context.coordinator.onOpenAttachment = onOpenAttachment
@@ -77,6 +87,16 @@ struct NoteMarkdownView: UIViewRepresentable {
         context.coordinator.onUnansweredTap = onUnansweredTap
         context.coordinator.onEditTable = onEditTable
         context.coordinator.contextMenu = contextMenu
+        context.coordinator.attachmentHandler?.allowedAttachmentIDs = Set(attachmentDisplays.keys)
+        let key = Coordinator.RenderKey(
+            markdown: markdown,
+            attachmentDisplays: attachmentDisplays,
+            editLinks: onEdit != nil,
+            tableLinks: onEditTable != nil,
+            dynamicTypeSize: dynamicTypeSize
+        )
+        guard key != context.coordinator.lastRenderKey else { return }
+        context.coordinator.lastRenderKey = key
         let options = NoteHTMLRenderer.RenderOptions(attachments: attachmentDisplays, editLinks: onEdit != nil, tableLinks: onEditTable != nil)
         let body = NoteHTMLRenderer.html(markdown: markdown, options: options)
         context.coordinator.show(NoteHTMLRenderer.page(body: body, textScale: Self.textScale(for: dynamicTypeSize)))
@@ -122,12 +142,25 @@ struct NoteMarkdownView: UIViewRepresentable {
         /// How long a tap waits for the page to answer it with a link navigation.
         static let unansweredTapDelay: Duration = .milliseconds(150)
 
+        struct RenderKey: Equatable {
+            var markdown: String
+            var attachmentDisplays: [UUID: NoteAttachmentDisplay]
+            var editLinks: Bool
+            var tableLinks: Bool
+            var dynamicTypeSize: DynamicTypeSize
+        }
+
+        private static var cachedRules: WKContentRuleList?
+        private static var cachedRulesTask: Task<WKContentRuleList?, Never>?
+
         var onToggleCheckbox: (Int) -> Void
         var onOpenAttachment: (UUID) -> Void
         var onEdit: ((Int?) -> Void)?
         var onUnansweredTap: ((Double) -> Void)?
         var onEditTable: ((Int) -> Void)?
         var contextMenu: ((URL) -> UIMenu?)?
+        var attachmentHandler: AttachmentSchemeHandler?
+        var lastRenderKey: RenderKey?
         weak var webView: WKWebView?
         private var rulesReady = false
         private var pendingPage: String?
@@ -223,8 +256,22 @@ struct NoteMarkdownView: UIViewRepresentable {
 
         /// The page is loaded only after the rule list is in place, so there is no moment without it.
         func installRules(on controller: WKUserContentController) {
+            if let cached = Self.cachedRules {
+                controller.add(cached)
+                rulesReady = true
+                if let page = pendingPage { pendingPage = nil; show(page) }
+                return
+            }
+            let task = Self.cachedRulesTask ?? Task { @MainActor in
+                guard let store = WKContentRuleListStore.default() else { return nil }
+                let compiled = try? await store.compileContentRuleList(forIdentifier: "TagwerkNoteRules", encodedContentRuleList: NoteMarkdownView.contentRules)
+                Self.cachedRules = compiled
+                return compiled
+            }
+            Self.cachedRulesTask = task
             Task { @MainActor in
-                let list = try? await WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "TagwerkNoteRules", encodedContentRuleList: NoteMarkdownView.contentRules)
+                let list = await task.value
+                if Self.cachedRules == nil { Self.cachedRulesTask = nil }
                 if let list { controller.add(list) }
                 // Without rules the page stays empty: the CSP alone is not what we want to rely on.
                 rulesReady = list != nil
@@ -287,8 +334,13 @@ struct NoteMarkdownView: UIViewRepresentable {
     @MainActor
     final class AttachmentSchemeHandler: NSObject, WKURLSchemeHandler {
         private let attachments: NoteAttachmentStore?
+        var allowedAttachmentIDs: Set<UUID>?
 
-        init(attachments: NoteAttachmentStore?) { self.attachments = attachments }
+        init(attachments: NoteAttachmentStore?) {
+            self.attachments = attachments
+            super.init()
+            self.previews.totalCostLimit = 20 * 1024 * 1024
+        }
 
         /// The first page of a PDF as it is shown in the page (the longer side in pixels).
         static let pdfPreviewEdge: CGFloat = 1024
@@ -296,7 +348,9 @@ struct NoteMarkdownView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
             let url = urlSchemeTask.request.url
-            guard let url, let host = url.host(), let id = UUID(uuidString: host), let record = attachments?.record(id: id),
+            guard let url, let host = url.host(), let id = UUID(uuidString: host),
+                  allowedAttachmentIDs?.contains(id) ?? true,
+                  let record = attachments?.record(id: id),
                   let type = UTType(record.typeIdentifier), let served = served(id: id, record: record, type: type) else {
                 fail(urlSchemeTask, url: url)
                 return
@@ -321,7 +375,7 @@ struct NoteMarkdownView: UIViewRepresentable {
             let key = "\(id.uuidString)-\(record.byteCount)" as NSString
             if let cached = previews.object(forKey: key) { return (cached as Data, "image/jpeg") }
             guard let page = attachments?.thumbnail(for: id, edge: Self.pdfPreviewEdge), let jpeg = page.jpegData(compressionQuality: 0.8) else { return nil }
-            previews.setObject(jpeg as NSData, forKey: key)
+            previews.setObject(jpeg as NSData, forKey: key, cost: jpeg.count)
             return (jpeg, "image/jpeg")
         }
 

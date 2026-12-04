@@ -10,8 +10,9 @@ public enum DateText {
 
     /// The same for minutes since midnight (a position in the day grid).
     public static func time(minutes: Int, calendar: Calendar, locale: Locale = .current) -> String {
+        let clamped = min(max(0, minutes), 24 * 60 - 1)
         let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
-        let date = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: midnight) ?? midnight
+        let date = calendar.date(bySettingHour: clamped / 60, minute: clamped % 60, second: 0, of: midnight) ?? midnight
         return time(date, calendar: calendar, locale: locale)
     }
 

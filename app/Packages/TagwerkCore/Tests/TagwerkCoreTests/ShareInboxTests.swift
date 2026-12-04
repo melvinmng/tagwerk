@@ -168,4 +168,28 @@ final class ShareInboxTests {
         let values = try inboxDirectory.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == true)
     }
+
+    @Test func dotJsonAndNonUuidFiles_doNotDeleteInboxOrSiblings() throws {
+        let currentNow = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
+        let inbox = ShareInbox(directory: inboxDirectory, now: { currentNow })
+        let stored = try inbox.write(item("keep", at: currentNow), copying: [ShareInboxSource(url: try makeSourceFile("keep.txt"), name: "keep.txt", typeIdentifier: "public.plain-text")])
+        let siblingFolder = inboxDirectory.appending(path: "other", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: siblingFolder, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: inboxDirectory.appending(path: ".json"))
+        try Data("{}".utf8).write(to: inboxDirectory.appending(path: "other.json"))
+        let pending = inbox.pending()
+        #expect(pending == [stored])
+        #expect(!FileManager.default.fileExists(atPath: inboxDirectory.appending(path: ".json").path))
+        #expect(!FileManager.default.fileExists(atPath: inboxDirectory.appending(path: "other.json").path))
+        #expect(FileManager.default.fileExists(atPath: siblingFolder.path))
+    }
+
+    @Test func fileURL_rejectsPathTraversalOutsideItemFolder() throws {
+        let inbox = makeInbox()
+        let stored = try inbox.write(item("one"), copying: [ShareInboxSource(url: try makeSourceFile("a.txt"), name: "a.txt", typeIdentifier: "public.plain-text")])
+        let outside = root.appending(path: "secret.txt")
+        try Data("secret".utf8).write(to: outside)
+        let evil = ShareInboxFile(name: "secret.txt", relativePath: "../secret.txt", typeIdentifier: "public.plain-text", byteCount: 6)
+        #expect(inbox.fileURL(for: evil, in: stored) == nil)
+    }
 }

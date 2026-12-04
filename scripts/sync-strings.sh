@@ -34,7 +34,14 @@ while (( $# > 0 )); do
   case "$1" in
     --check) CHECK=1 ;;
     --no-build) BUILD=0 ;;
-    --derived-data) shift; DERIVED="$1" ;;
+    --derived-data)
+      if (( $# < 2 )); then
+        echo "Missing value for --derived-data" >&2
+        exit 2
+      fi
+      shift
+      DERIVED="$1"
+      ;;
     --sync-one) shift; SYNC_ONE=("$@"); break ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
@@ -66,11 +73,21 @@ sync_catalog() {
   local target="$folder/${catalog:t}"
   cp "$catalog" "$target"
   local arguments=()
-  for file in "$@"; do
-    # Incremental builds keep .stringsdata of deleted sources; they would hide keys that are no longer used.
-    if /usr/bin/python3 -c 'import json, os, sys; sys.exit(0 if os.path.exists(json.load(open(sys.argv[1]))["source"]) else 1)' "$file"; then
-      arguments+=(--stringsdata "$file")
-    fi
+  # Incremental builds keep .stringsdata of deleted sources; filter them out in one Python invocation.
+  local valid_files=()
+  valid_files=(${(f)"$(/usr/bin/python3 -I -c '
+import json, os, sys
+for path in sys.argv[1:]:
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            src = json.load(handle).get("source", "")
+        if src and os.path.exists(src):
+            print(path)
+    except (OSError, ValueError, TypeError):
+        pass
+' "$@")"})
+  for file in "${valid_files[@]}"; do
+    [[ -n "$file" ]] && arguments+=(--stringsdata "$file")
   done
   if (( ${#arguments} == 0 )); then
     # A catalog without any extracted text means the build output is missing, not that everything matches.

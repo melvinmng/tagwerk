@@ -109,15 +109,23 @@ final class TaskReminderModel {
             if let previous {
                 // Only the alarms Tagwerk wrote; alarms made in the Reminders app stay.
                 try reminderStore.removeAlarms(previous.offsets, forReminder: id)
-                try overrides.remove(itemKey: key, scope: .always)
+                do {
+                    try overrides.remove(itemKey: key, scope: .always)
+                } catch {
+                    try? reminderStore.setAlarms(previous.offsets, forReminder: id)
+                    throw error
+                }
             }
         case .custom(let offsets):
-            if let previous {
-                let dropped = previous.offsets.filter { old in !offsets.contains { $0.isEquivalent(to: old) } }
-                if !dropped.isEmpty { try reminderStore.removeAlarms(dropped, forReminder: id) }
+            let dropped = previous?.offsets.filter { old in !offsets.contains { $0.isEquivalent(to: old) } } ?? []
+            try reminderStore.replaceAlarms(removing: dropped, adding: offsets, forReminder: id)
+            do {
+                try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: offsets))
+            } catch {
+                let added = offsets.filter { new in !(previous?.offsets.contains { $0.isEquivalent(to: new) } ?? false) }
+                try? reminderStore.replaceAlarms(removing: added, adding: previous?.offsets ?? [], forReminder: id)
+                throw error
             }
-            if !offsets.isEmpty { try reminderStore.setAlarms(offsets, forReminder: id) }
-            try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: offsets))
         }
     }
 }

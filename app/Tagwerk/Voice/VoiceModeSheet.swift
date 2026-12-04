@@ -12,6 +12,7 @@ struct VoiceModePanel: View {
     var showsExchange = true
     /// "Verlauf": pull the sheet to full height.
     let onShowHistory: () -> Void
+    @State private var confirmingGoal: ToolCall?
 
     private var mode: VoiceModeController { environment.voiceMode }
 
@@ -32,6 +33,12 @@ struct VoiceModePanel: View {
         }
         .padding()
         .accessibilityElement(children: .contain)
+        .confirmationDialog("Trotzdem übernehmen?", isPresented: Binding(get: { confirmingGoal != nil }, set: { if !$0 { confirmingGoal = nil } }),
+                            titleVisibility: .visible, presenting: confirmingGoal) { call in
+            Button("Trotzdem übernehmen", role: .destructive) { Task { await assistant.confirm(call, acknowledgedWarning: true) } }
+        } message: { call in
+            Text(assistant.goalCardContent(for: call)?.warning ?? "")
+        }
     }
 
     private var header: some View {
@@ -140,10 +147,14 @@ struct VoiceModePanel: View {
 
     @ViewBuilder
     private var pendingCards: some View {
+        let busy = assistant.conversation?.isBusy == true
         ForEach(assistant.conversation?.pendingActions ?? [], id: \.id) { call in
-            ActionCardView(card: assistant.describe(call), status: .pending, time: nil,
-                           onConfirm: { Task { await assistant.confirm(call) } },
-                           onDecline: { Task { await assistant.decline(call) } })
+            let card = assistant.describe(call, isOpen: true)
+            ActionCardView(card: card, status: .pending, time: nil,
+                           onConfirm: { if card.asksTwice { confirmingGoal = call } else { Task { await assistant.confirm(call) } } },
+                           onDecline: { Task { await assistant.decline(call) } },
+                           canConfirm: !card.blocksConfirmation && !busy,
+                           isBusy: busy)
         }
     }
 

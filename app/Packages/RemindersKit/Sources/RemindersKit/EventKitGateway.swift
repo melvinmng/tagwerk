@@ -7,14 +7,22 @@ import TagwerkCore
 /// crosses threads; reminders are converted to `ReminderRecord` snapshots at the boundary.
 @MainActor
 public final class EventKitGateway: ReminderStore {
+    public nonisolated static var defaultCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        return calendar
+    }
+
     private let store = EKEventStore()
+    private let calendar: Calendar
 
     /// Emits whenever EventKit reports a change in reminders or events.
     public let changes: AsyncStream<Void>
     private let changesContinuation: AsyncStream<Void>.Continuation
     private var observer: (any NSObjectProtocol)?
 
-    public init() {
+    public init(calendar: Calendar = EventKitGateway.defaultCalendar) {
+        self.calendar = calendar
         (changes, changesContinuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let continuation = changesContinuation
         observer = NotificationCenter.default.addObserver(
@@ -69,10 +77,11 @@ public final class EventKitGateway: ReminderStore {
             if selected.isEmpty { return [] }
             calendars = selected
         }
+        let calendar = self.calendar
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: calendars)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map(Self.record))
+                continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
     }
@@ -99,11 +108,12 @@ public final class EventKitGateway: ReminderStore {
         guard accessState == .fullAccess else { return [] }
         let calendars = store.calendars(for: .reminder).filter { listIDs.contains($0.calendarIdentifier) }
         if calendars.isEmpty { return [] }
+        let calendar = self.calendar
         let predicate = store.predicateForCompletedReminders(withCompletionDateStarting: interval.start, ending: interval.end,
                                                              calendars: calendars)
         return await withCheckedContinuation { continuation in
             store.fetchReminders(matching: predicate) { reminders in
-                continuation.resume(returning: (reminders ?? []).map(Self.record))
+                continuation.resume(returning: Self.records(reminders, calendar: calendar))
             }
         }
     }
@@ -114,14 +124,14 @@ public final class EventKitGateway: ReminderStore {
 
     public func reminder(id: String) -> ReminderRecord? {
         guard let reminder = ekReminder(id: id) else { return nil }
-        return Self.record(reminder)
+        return Self.record(reminder, calendar: calendar)
     }
 
     /// Writes only the fields of `record` that differ from the freshly loaded reminder, and the repetition
     /// only when `recurrence` is `.set`.
     public func save(_ record: ReminderRecord, recurrence: FieldChange<Recurrence?>) throws -> ReminderRecord {
         guard let reminder = ekReminder(id: record.id) else { throw TaskWriteError.notFound }
-        let current = Self.record(reminder)
+        let current = Self.record(reminder, calendar: calendar)
         if record.title != current.title { reminder.title = record.title }
         if record.notes != current.notes { reminder.notes = record.notes }
         if record.due != current.due {
@@ -137,7 +147,7 @@ public final class EventKitGateway: ReminderStore {
         // After the due date, so a new rule is checked against the due date that will be saved.
         if case .set(let newRecurrence) = recurrence { try replaceRecurrence(of: reminder, with: newRecurrence) }
         try store.save(reminder, commit: true)
-        return Self.record(reminder)
+        return Self.record(reminder, calendar: calendar)
     }
 
     public func delete(id: String) throws {
@@ -151,7 +161,7 @@ public final class EventKitGateway: ReminderStore {
         reminder.title = title
         reminder.notes = notes
         reminder.dueDateComponents = Self.components(due)
-        if let alarmDate = ReminderMapping.alarmDate(for: due, calendar: .current) {
+        if let alarmDate = ReminderMapping.alarmDate(for: due, calendar: calendar) {
             reminder.addAlarm(EKAlarm(absoluteDate: alarmDate))
         }
         reminder.priority = ekPriority
@@ -161,44 +171,58 @@ public final class EventKitGateway: ReminderStore {
         reminder.calendar = list
         if recurrence != nil { try replaceRecurrence(of: reminder, with: recurrence) }
         try store.save(reminder, commit: true)
-        return Self.record(reminder)
+        return Self.record(reminder, calendar: calendar)
     }
 
     // MARK: Alarms
 
     public func setAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {
+        try replaceAlarms(removing: [], adding: offsets, forReminder: id)
+    }
+
+    public func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {
+        try replaceAlarms(removing: offsets, adding: [], forReminder: id)
+    }
+
+    public func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws {
         guard let reminder = ekReminder(id: id) else { throw TaskWriteError.notFound }
-        guard let (anchor, isAllDay) = Self.alarmAnchor(of: reminder) else {
-            throw TaskWriteError.failed(String(localized: "Erinnerungen brauchen ein Fälligkeitsdatum.", bundle: .module))
+        guard let (anchor, isAllDay) = Self.alarmAnchor(of: reminder, calendar: calendar) else {
+            guard adding.isEmpty else {
+                throw TaskWriteError.failed(String(localized: "Erinnerungen brauchen ein Fälligkeitsdatum.", bundle: .module))
+            }
+            return
         }
-        let calendar = Calendar.current
-        for offset in offsets {
+        Self.applyAlarmChanges(to: reminder, anchor: anchor, isAllDay: isAllDay, removing: removing, adding: adding, calendar: calendar)
+        try store.save(reminder, commit: true)
+    }
+
+    nonisolated static func applyAlarmChanges(to reminder: EKReminder, anchor: Date, isAllDay: Bool,
+                                            removing: [ReminderOffset], adding: [ReminderOffset], calendar: Calendar) {
+        if !removing.isEmpty {
+            for alarm in reminder.alarms ?? [] where removing.contains(where: {
+                alarmMatches(alarm, offset: $0, anchor: anchor, isAllDay: isAllDay, calendar: calendar, includingAbsolute: false)
+            }) {
+                reminder.removeAlarm(alarm)
+            }
+        }
+        for offset in adding {
             let exists = (reminder.alarms ?? []).contains {
-                Self.alarm($0, matches: offset, anchor: anchor, isAllDay: isAllDay, calendar: calendar, includingAbsolute: true)
+                alarmMatches($0, offset: offset, anchor: anchor, isAllDay: isAllDay, calendar: calendar, includingAbsolute: true)
             }
             if !exists, let alarm = Self.alarm(for: offset, anchor: anchor, isAllDay: isAllDay, calendar: calendar) {
                 reminder.addAlarm(alarm)
             }
         }
-        try store.save(reminder, commit: true)
     }
 
-    public func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {
-        guard let reminder = ekReminder(id: id) else { throw TaskWriteError.notFound }
-        guard let (anchor, isAllDay) = Self.alarmAnchor(of: reminder) else { return }
-        let calendar = Calendar.current
-        for alarm in reminder.alarms ?? [] where offsets.contains(where: {
-            Self.alarm(alarm, matches: $0, anchor: anchor, isAllDay: isAllDay, calendar: calendar, includingAbsolute: false)
-        }) {
-            reminder.removeAlarm(alarm)
-        }
-        try store.save(reminder, commit: true)
+    private nonisolated static func alarmMatches(_ alarm: EKAlarm, offset: ReminderOffset, anchor: Date, isAllDay: Bool,
+                                                 calendar: Calendar, includingAbsolute: Bool) -> Bool {
+        Self.alarm(alarm, matches: offset, anchor: anchor, isAllDay: isAllDay, calendar: calendar, includingAbsolute: includingAbsolute)
     }
 
     /// The moment relative alarms of a reminder count from, and whether its due date has no time.
-    nonisolated static func alarmAnchor(of reminder: EKReminder) -> (Date, Bool)? {
+    nonisolated static func alarmAnchor(of reminder: EKReminder, calendar: Calendar = defaultCalendar) -> (Date, Bool)? {
         guard let due = dueDate(reminder.dueDateComponents) else { return nil }
-        let calendar = Calendar.current
         return (due.startDate(in: calendar), !due.hasTime)
     }
 
@@ -249,7 +273,7 @@ public final class EventKitGateway: ReminderStore {
         var newRule: EKRecurrenceRule?
         if let recurrence {
             guard reminder.dueDateComponents != nil else { throw ReminderMapping.recurrenceNeedsDue }
-            guard let rule = RecurrenceMapping.ekRule(for: recurrence, calendar: .current) else {
+            guard let rule = RecurrenceMapping.ekRule(for: recurrence, calendar: calendar) else {
                 throw ReminderMapping.invalidRecurrence
             }
             newRule = rule
@@ -260,7 +284,6 @@ public final class EventKitGateway: ReminderStore {
 
     /// Moves absolute alarms that equal the old due time (see `ReminderMapping.movedAlarmDates`).
     private func moveAlarms(of reminder: EKReminder, from oldDue: DueDate?, to newDue: DueDate?) {
-        let calendar = Calendar.current
         let oldMoment = ReminderMapping.alarmDate(for: oldDue, calendar: calendar)
         let newMoment = ReminderMapping.alarmDate(for: newDue, calendar: calendar)
         guard let oldMoment, let newMoment, let alarms = reminder.alarms else { return }
@@ -278,8 +301,14 @@ public final class EventKitGateway: ReminderStore {
         return reminder
     }
 
-    nonisolated static func record(_ reminder: EKReminder) -> ReminderRecord {
-        let anchor = alarmAnchor(of: reminder)
+    /// The snapshots of a fetch result. A named nonisolated function, because a closure literal written inside this main-actor class
+    /// is checked against the main actor when EventKit calls it on its own queue, which traps.
+    nonisolated static func records(_ reminders: [EKReminder]?, calendar: Calendar) -> [ReminderRecord] {
+        (reminders ?? []).map { record($0, calendar: calendar) }
+    }
+
+    nonisolated static func record(_ reminder: EKReminder, calendar: Calendar = defaultCalendar) -> ReminderRecord {
+        let anchor = alarmAnchor(of: reminder, calendar: calendar)
         return ReminderRecord(
             id: reminder.calendarItemIdentifier,
             title: reminder.title ?? "",
@@ -289,7 +318,7 @@ public final class EventKitGateway: ReminderStore {
             isCompleted: reminder.isCompleted,
             listID: reminder.calendar?.calendarIdentifier ?? "",
             lastModified: reminder.lastModifiedDate,
-            recurrence: recurrence(reminder),
+            recurrence: recurrence(reminder, calendar: calendar),
             createdAt: reminder.creationDate,
             completedAt: reminder.completionDate,
             alarms: offsets(of: reminder.alarms, anchor: anchor?.0, isAllDay: anchor?.1 ?? false)
@@ -297,9 +326,9 @@ public final class EventKitGateway: ReminderStore {
     }
 
     /// Maps the first EventKit rule (see `RecurrenceMapping`); Tagwerk reads only one rule per reminder.
-    nonisolated static func recurrence(_ reminder: EKReminder) -> Recurrence? {
+    nonisolated static func recurrence(_ reminder: EKReminder, calendar: Calendar = defaultCalendar) -> Recurrence? {
         guard let rule = reminder.recurrenceRules?.first, let due = dueDate(reminder.dueDateComponents) else { return nil }
-        return RecurrenceMapping.recurrence(from: rule, due: due, calendar: .current)
+        return RecurrenceMapping.recurrence(from: rule, due: due, calendar: calendar)
     }
 
     nonisolated static func dueDate(_ components: DateComponents?) -> DueDate? {
@@ -433,12 +462,12 @@ extension EventKitGateway: CalendarStore {
     }
 
     public func createEvent(_ draft: EventDraft) throws -> CalendarEvent {
-        guard let calendar = store.calendar(withIdentifier: draft.calendarID), calendar.allowsContentModifications else {
+        guard let ekCalendar = store.calendar(withIdentifier: draft.calendarID), ekCalendar.allowsContentModifications else {
             throw TaskWriteError.failed(String(localized: "Dieser Kalender kann nicht geändert werden.", bundle: .module))
         }
         let event = EKEvent(eventStore: store)
-        event.calendar = calendar
-        apply(draft, to: event)
+        event.calendar = ekCalendar
+        Self.apply(draft, to: event, calendar: calendar)
         try store.save(event, span: .thisEvent, commit: true)
         return Self.calendarEvent(event)
     }
@@ -454,7 +483,7 @@ extension EventKitGateway: CalendarStore {
             }
             event.calendar = target
         }
-        apply(draft, to: event)
+        Self.apply(draft, to: event, calendar: calendar)
         try store.save(event, span: Self.ekSpan(span), commit: true)
         return Self.calendarEvent(event)
     }
@@ -472,7 +501,11 @@ extension EventKitGateway: CalendarStore {
         try store.remove(event, span: Self.ekSpan(span), commit: true)
     }
 
-    private func apply(_ draft: EventDraft, to event: EKEvent) {
+    /// Removes replaceable alarms before `event.isAllDay` changes because EventKit mutates existing relative alarms inside the `isAllDay` setter.
+    nonisolated static func apply(_ draft: EventDraft, to event: EKEvent, calendar: Calendar = defaultCalendar) {
+        if draft.alarms != nil {
+            removeReplaceableAlarms(of: event, isAllDay: event.isAllDay)
+        }
         event.title = draft.title
         event.isAllDay = draft.isAllDay
         event.startDate = draft.start
@@ -480,16 +513,19 @@ extension EventKitGateway: CalendarStore {
         event.notes = draft.notes
         event.location = draft.location
         event.url = draft.url
-        if let alarms = draft.alarms { replaceAlarms(of: event, with: alarms) }
+        if let alarms = draft.alarms {
+            addNormalizedAlarms(alarms, to: event, calendar: calendar)
+        }
     }
 
-    /// Replaces the alarms Tagwerk can show; alarms after the start and location alarms stay as they are.
-    private func replaceAlarms(of event: EKEvent, with offsets: [ReminderOffset]) {
-        let calendar = Calendar.current
+    private nonisolated static func removeReplaceableAlarms(of event: EKEvent, isAllDay: Bool) {
         for alarm in event.alarms ?? [] where alarm.structuredLocation == nil
-            && (alarm.absoluteDate != nil || AlarmMapping.offset(relativeOffset: alarm.relativeOffset, isAllDay: event.isAllDay) != nil) {
+            && (alarm.absoluteDate != nil || AlarmMapping.offset(relativeOffset: alarm.relativeOffset, isAllDay: isAllDay) != nil) {
             event.removeAlarm(alarm)
         }
+    }
+
+    private nonisolated static func addNormalizedAlarms(_ offsets: [ReminderOffset], to event: EKEvent, calendar: Calendar) {
         for offset in ReminderOffset.normalized(offsets, isAllDay: event.isAllDay) {
             if let alarm = Self.alarm(for: offset, anchor: event.startDate, isAllDay: event.isAllDay, calendar: calendar) {
                 event.addAlarm(alarm)
@@ -512,14 +548,23 @@ extension EventKitGateway: CalendarStore {
             event?.refresh()
             return event
         }
-        let calendars = calendarID.flatMap { store.calendar(withIdentifier: $0) }.map { [$0] }
+        let calendars: [EKCalendar]?
+        if let calendarID {
+            guard let calendar = store.calendar(withIdentifier: calendarID) else { return nil }
+            calendars = [calendar]
+        } else {
+            calendars = nil
+        }
+        func find(windowDays: Double) -> EKEvent? {
+            let predicate = store.predicateForEvents(withStart: occurrence.addingTimeInterval(-windowDays * 86_400),
+                                                     end: occurrence.addingTimeInterval(windowDays * 86_400), calendars: calendars)
+            return store.events(matching: predicate).first {
+                $0.eventIdentifier == identifier && abs(($0.occurrenceDate ?? $0.startDate).timeIntervalSince(occurrence)) < 1
+            }
+        }
         // One occurrence of a series: `occurrenceDate` keeps the original time even after the occurrence was
         // moved on its own, so search a wide window around it.
-        let predicate = store.predicateForEvents(withStart: occurrence.addingTimeInterval(-60 * 86_400),
-                                                 end: occurrence.addingTimeInterval(60 * 86_400), calendars: calendars)
-        return store.events(matching: predicate).first {
-            $0.eventIdentifier == identifier && abs(($0.occurrenceDate ?? $0.startDate).timeIntervalSince(occurrence)) < 1
-        }
+        return find(windowDays: 60) ?? find(windowDays: 730)
     }
 
     nonisolated static func calendarEvent(_ event: EKEvent) -> CalendarEvent {
