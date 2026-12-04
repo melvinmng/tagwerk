@@ -371,18 +371,21 @@ struct CapacityCard: View {
 
     /// "ab jetzt · 13:20 bis 18:00 · ganzer Tag …", or "Arbeitszeit vorbei" after the end of work.
     private func remainingDetail(_ hours: WorkHours) -> String {
-        let nowMinutes = Int(model.now().timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
+        let current = model.now()
+        let nowMinutes = Int(current.timeIntervalSince(plan.day.startDate(in: model.calendar)) / 60)
+        let elapsedStart = plan.day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: model.calendar)
+        let elapsedEnd = plan.day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: model.calendar)
         let summary = CapacityText.summary(plan.capacity)
         let end = clock(hours.endMinutes)
-        if nowMinutes >= hours.endMinutes { return String(localized: "Arbeitszeit vorbei · ganzer Tag \(summary)") }
-        if nowMinutes > hours.startMinutes {
-            return String(localized: "ab jetzt · \(clock(nowMinutes)) bis \(end) · ganzer Tag \(summary)")
+        if nowMinutes >= elapsedEnd { return String(localized: "Arbeitszeit vorbei · ganzer Tag \(summary)") }
+        if nowMinutes > elapsedStart {
+            return String(localized: "ab jetzt · \(DateText.time(current, calendar: model.calendar)) bis \(end) · ganzer Tag \(summary)")
         }
         return String(localized: "ab \(clock(hours.startMinutes)) bis \(end) · ganzer Tag \(summary)")
     }
 
     private func clock(_ minutes: Int) -> String {
-        plan.day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(minutes * 60)).formatted(date: .omitted, time: .shortened)
+        DateText.time(minutes: minutes, calendar: model.calendar)
     }
 }
 

@@ -8,6 +8,13 @@
 # The earlier weights came from run 45456069245 (two shards, 3325 s and 2576 s) and run 45193805665 (one job, 4619 s).
 # BibleStudyUITests (1024 s) and ProjectProgressUITests (965 s) were split into two classes each to balance the shards; the halves
 # are estimates (est.: half of the measured sum each, 512 + 512 and 482 + 483 s) until a run measures them.
+# Project board (#355, est.): ProjectBoardUITests 590 s = 277 s measured locally for its 9 tests (one run, no retries) times 2.14, the
+# ratio of the CI run (965 s) to the local run of the 14 tests of the two ProjectProgress classes (452 s, same machine and day).
+# The two audit screens of the board were added to AccessibilityAuditUITests and AccessibilityAuditLargeTextUITests without a measured
+# difference (locally two audits of 2.0 to 2.8 s each plus navigation); their weights are unchanged and about 60 to 120 s too low (est.).
+# Replace all three by the measured values of the first CI run.
+# Default reminders (#358, est.): ReminderDefaultsUITests 260 s = about 120 s measured locally for its 3 tests (one run, without app launches) times
+# 2.14 (ratio as for the board above); ReminderDefaultsLargeTextUITests 80 s (est., nightly only). Replace by the first CI measurement.
 # Estimates (no measurement in that run, marked "est."): classes that are nightly-only.
 #
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
@@ -25,6 +32,7 @@ BackupUITests 88
 BibleStudyTasksUITests 512
 BibleStudyUITests 512
 CaptureUITests 401
+EventReminderUITests 240
 FoodLookupUITests 361
 GitHubProjectPickerUITests 48
 GitHubRepositoryPickerUITests 69
@@ -39,8 +47,10 @@ NoteLockUITests 307
 NotesUITests 209
 NowMarkerUITests 29
 PlanUITests 465
+ProjectBoardUITests 590
 ProjectProgressPageUITests 482
 ProjectProgressUITests 483
+ReminderDefaultsUITests 260
 RoutineUITests 296
 SearchUITests 178
 SettingsNavigationUITests 156
@@ -54,3 +64,4 @@ AccessibilityAuditEveningLargeTextUITests 100
 PlanHeaderLayoutUITests 85
 PlanOverlapUITests 60
 TravelContrastUITests 60
+ReminderDefaultsLargeTextUITests 80

@@ -87,7 +87,9 @@ extension AppTools {
             item["matchedIn"] = row.match.matchedFields.map(\.rawValue)
             if row.isCompleted {
                 item["completed"] = true
-                if let date = row.completedAt { item["completedAt"] = date.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)) }
+                if let date = row.completedAt {
+                    item["completedAt"] = date.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day().time(includingFractionalSeconds: false))
+                }
             }
             return item
         }

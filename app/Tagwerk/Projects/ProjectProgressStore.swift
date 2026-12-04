@@ -12,11 +12,31 @@ struct ProjectCatalog: Equatable {
 }
 
 /// The items of one project as loaded, with the time of loading.
-struct ProjectFactsLoad: Equatable {
+struct ProjectFactsLoad: Equatable, Codable {
     var facts: [ProjectItemFact]
     /// The source stopped at its page limit; older or later items are missing.
     var isTruncated = false
     var fetchedAt: Date
+    /// The columns and card fields of the board and whether cards may be moved (#355).
+    var layout = ProjectBoardLayout.readOnlyCompletion
+
+    init(facts: [ProjectItemFact], isTruncated: Bool = false, fetchedAt: Date, layout: ProjectBoardLayout = .readOnlyCompletion) {
+        self.facts = facts
+        self.isTruncated = isTruncated
+        self.fetchedAt = fetchedAt
+        self.layout = layout
+    }
+
+    private enum CodingKeys: String, CodingKey { case facts, isTruncated, fetchedAt, layout }
+
+    /// A state stored by an earlier version has no layout: it reads as a board that cannot be moved until the next load.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        facts = try container.decode([ProjectItemFact].self, forKey: .facts)
+        isTruncated = try container.decodeIfPresent(Bool.self, forKey: .isTruncated) ?? false
+        fetchedAt = try container.decode(Date.self, forKey: .fetchedAt)
+        layout = try container.decodeIfPresent(ProjectBoardLayout.self, forKey: .layout) ?? .readOnlyCompletion
+    }
 }
 
 /// Why the items of a project could not be loaded.
@@ -26,6 +46,25 @@ enum ProjectLoadFailure: Error, Equatable {
     case offline
     case rateLimited
     case other
+}
+
+extension ProjectProgressReference.Kind {
+    /// GitHub projects and repositories: the sources whose loaded state is kept on the device.
+    var isGitHub: Bool { self == .gitHubProject || self == .gitHubRepository }
+}
+
+/// Keeps the loaded items of the GitHub projects and repositories on the device, so the project progress shows them after a restart
+/// without a connection. Reminders and local tasks are read on the device anyway and never stored here.
+@MainActor
+protocol ProjectProgressCache: AnyObject {
+    /// The stored state of a project (`ProjectProgressReference.key`); `nil` when none was stored or it cannot be read any more.
+    func load(key: String) -> ProjectFactsLoad?
+    /// Replaces the stored state of a project.
+    func store(_ load: ProjectFactsLoad, key: String)
+    func remove(key: String)
+    /// The keys of all stored projects.
+    func keys() -> Set<String>
+    func clear()
 }
 
 /// Where the project progress gets its data: the list of projects and the items of one project. Closures, so the store runs without
@@ -38,6 +77,9 @@ struct ProjectProgressSources {
     var time: @MainActor (Set<String>, ProjectRange) -> ProjectTimeInputs = { _, _ in ProjectTimeInputs() }
     /// The local activity log: what the user changed through Tagwerk on this device. Without a source the log is empty.
     var activity: @MainActor () -> [TaskActivityEntry] = { [] }
+    /// Writes the move of one card (#355). Throws `ProjectMoveFailure`; anything else is mapped to one.
+    var move: @MainActor (ProjectProgressReference, ProjectBoardMove, ProjectBoardLayout) async throws -> Void
+        = { _, _, _ in throw ProjectMoveFailure.notAllowed }
 }
 
 /// Loads and keeps the items of the projects for the overview and the project pages. One instance lives in the app environment, so a
@@ -47,17 +89,18 @@ struct ProjectProgressSources {
 final class ProjectProgressStore {
     enum LoadState: Equatable {
         case idle
-        case loading
+        /// A load is running; `stale` is what the device or an earlier load had, if anything.
+        case loading(stale: ProjectFactsLoad?)
         case loaded(ProjectFactsLoad)
         /// Loading failed; `stale` is the earlier result, if there is one.
         case failed(ProjectLoadFailure, stale: ProjectFactsLoad?)
 
-        /// The items to show: the loaded ones, or the earlier ones after a failed reload.
+        /// The items to show: the loaded ones, or the earlier ones while a load runs or after a failed reload.
         var load: ProjectFactsLoad? {
             switch self {
             case .loaded(let load): load
-            case .failed(_, let stale): stale
-            case .idle, .loading: nil
+            case .failed(_, let stale), .loading(let stale): stale
+            case .idle: nil
             }
         }
     }
@@ -70,12 +113,18 @@ final class ProjectProgressStore {
     private(set) var catalog = ProjectCatalog()
     private(set) var isCatalogLoaded = false
     private(set) var states: [String: LoadState] = [:]
+    /// The cards (`ProjectItemFact.id`) whose move is being written; they show a progress indicator and take no further move.
+    private(set) var movingIDs: Set<String> = []
     @ObservationIgnored private let sources: ProjectProgressSources
+    @ObservationIgnored private let cache: ProjectProgressCache?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+    /// Counts the sign-outs: a load that was started before one must neither show nor store its result.
+    @ObservationIgnored private var signOutCount = 0
 
-    init(sources: ProjectProgressSources, now: @escaping () -> Date = Date.init) {
+    init(sources: ProjectProgressSources, cache: ProjectProgressCache? = nil, now: @escaping () -> Date = Date.init) {
         self.sources = sources
+        self.cache = cache
         self.now = now
     }
 
@@ -99,7 +148,28 @@ final class ProjectProgressStore {
     func reloadCatalog() async {
         catalog = await sources.catalog()
         isCatalogLoaded = true
+        // A project that left the list (closed, no longer chosen) takes its stored state with it. Without a GitHub connection the list
+        // has no GitHub projects at all, which says nothing about them.
+        if catalog.gitHubConnected, let cache {
+            for key in cache.keys().subtracting(catalog.references.map(\.key)) { cache.remove(key: key) }
+        }
     }
+
+    /// Forgets everything of GitHub after signing out: the loaded states, the stored states and the GitHub entries of the list.
+    func clearGitHub() {
+        signOutCount += 1
+        for key in Array(states.keys) where Self.isGitHubKey(key) { states[key] = nil }
+        catalog.references.removeAll { $0.kind.isGitHub }
+        catalog.gitHubConnected = false
+        cache?.clear()
+    }
+
+    private static func isGitHubKey(_ key: String) -> Bool {
+        ProjectProgressReference.Kind.allCases.contains { $0.isGitHub && key.hasPrefix($0.rawValue + ":") }
+    }
+
+    /// The layout of the board of a project; `nil` while nothing is known of it.
+    func layout(of reference: ProjectProgressReference) -> ProjectBoardLayout? { state(of: reference).load?.layout }
 
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
     func load(_ reference: ProjectProgressReference, force: Bool = false) async {
@@ -108,15 +178,33 @@ final class ProjectProgressStore {
             await task.value
             return
         }
+        var stale = state(of: reference).load
+        // The first load of a GitHub project after a start begins with what the device kept: it counts like an earlier result, so it is
+        // shown at once, loaded again when older than `maxAge`, and stays when the load fails.
+        if case .idle = state(of: reference), reference.kind.isGitHub, let stored = cache?.load(key: key) {
+            if !force, now().timeIntervalSince(stored.fetchedAt) < Self.maxAge {
+                states[key] = .loaded(stored)
+                return
+            }
+            stale = stored
+        }
         if !force, case .loaded(let load) = state(of: reference), now().timeIntervalSince(load.fetchedAt) < Self.maxAge { return }
-        let stale = state(of: reference).load
-        states[key] = .loading
+        states[key] = .loading(stale: stale)
+        let signOutCount = signOutCount
         let task = Task { @MainActor [sources] in
             do {
-                self.states[key] = .loaded(try await sources.facts(reference))
+                let result = try await sources.facts(reference)
+                guard signOutCount == self.signOutCount else { return }
+                self.states[key] = .loaded(result)
+                if reference.kind.isGitHub { self.cache?.store(result, key: key) }
+            } catch is CancellationError {
+                guard signOutCount == self.signOutCount else { return }
+                self.states[key] = stale.map { .loaded($0) }
             } catch let failure as ProjectLoadFailure {
+                guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .failed(failure, stale: stale)
             } catch {
+                guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .failed(.other, stale: stale)
             }
         }
@@ -125,13 +213,96 @@ final class ProjectProgressStore {
         running[key] = nil
     }
 
+    // MARK: Moving a card
+
+    /// The columns a card can be moved to right now: what the rules allow for the board, and none while `move` would refuse the card
+    /// (the project is loading or shows an older state after a failed load, or the card is being written). The menu, the VoiceOver
+    /// actions and the dragging of a card all ask this, so no way offers a move the store rejects.
+    func moveTargets(for fact: ProjectItemFact, in reference: ProjectProgressReference, columns: [ProjectBoardColumn]) -> [ProjectBoardColumn.Key] {
+        guard case .loaded(let load) = state(of: reference), !movingIDs.contains(fact.id) else { return [] }
+        return ProjectBoardRules.targets(for: fact, in: columns, layout: load.layout)
+    }
+
+    /// Moves a card to another column (#355). The card changes its column at once and is locked while the source writes. Returns `nil`
+    /// when the move is written, otherwise the reason; then only this card is put back, and nothing else of the project changes. A
+    /// move that GitHub took half (closed but not moved, moved but still closed) reads the project again instead.
+    ///
+    /// Only a project in the state `.loaded` takes a move: not during a load and not with an old state after a failed load (rule 8).
+    /// After a move that changes the state of the issue, and after every move in the completion layout (a repeating reminder stays
+    /// open and moves on), the project is read again, because workflows of the project can change the status.
+    func move(_ fact: ProjectItemFact, in reference: ProjectProgressReference, to target: ProjectBoardColumn.Key) async -> ProjectMoveFailure? {
+        let key = reference.key
+        guard case .loaded(let before) = state(of: reference), !movingIDs.contains(fact.id) else { return .notAllowed }
+        let original = before.facts.first { $0.id == fact.id } ?? fact
+        let move: ProjectBoardMove
+        do {
+            move = try ProjectBoardRules.move(original, to: target, layout: before.layout)
+        } catch {
+            return ProjectMoveFailure(error)
+        }
+        guard move.route(reference: reference, layout: before.layout) != nil else { return .notAllowed }
+
+        var shown = before
+        shown.facts = ProjectBoardRules.applying(move, to: before.facts, layout: before.layout, now: now())
+        states[key] = .loaded(shown)
+        movingIDs.insert(fact.id)
+        var failure: ProjectMoveFailure?
+        do {
+            try await sources.move(reference, move, before.layout)
+        } catch {
+            failure = ProjectMoveFailure(error)
+        }
+        movingIDs.remove(fact.id)
+
+        if let failure {
+            if failure.isHalfWritten {
+                await reloadAfterWrite(reference)
+            } else {
+                // Only this card goes back, and only while the shown state is the one of the move: a load that arrived meanwhile wins.
+                updateLoad(of: key) { load in
+                    guard load.fetchedAt == before.fetchedAt, let index = load.facts.firstIndex(where: { $0.id == original.id }) else { return }
+                    load.facts[index] = original
+                }
+            }
+            return failure
+        }
+        if reference.kind.isGitHub, case .loaded(let load) = states[key] { cache?.store(load, key: key) }
+        var isCompletion = false
+        if case .completion = before.layout.kind { isCompletion = true }
+        if move.stateChange != nil || isCompletion { await reloadAfterWrite(reference) }
+        return nil
+    }
+
+    /// Reads the project again after a write. A load that started before the write could still answer with the old state, so a
+    /// running one is awaited first.
+    private func reloadAfterWrite(_ reference: ProjectProgressReference) async {
+        if let task = running[reference.key] { await task.value }
+        await load(reference, force: true)
+    }
+
+    /// Changes the items that are shown for a project, whatever the state: the loaded ones or the older ones while a load runs.
+    private func updateLoad(of key: String, _ change: (inout ProjectFactsLoad) -> Void) {
+        switch states[key] {
+        case .loaded(var load)?:
+            change(&load)
+            states[key] = .loaded(load)
+        case .loading(var stale?)?:
+            change(&stale)
+            states[key] = .loading(stale: stale)
+        case .failed(let failure, var stale?)?:
+            change(&stale)
+            states[key] = .failed(failure, stale: stale)
+        default: break
+        }
+    }
+
     /// Reads the catalog and loads every project, `concurrentLoads` at a time. Projects without a connection fail fast and show
     /// their reason in the row.
     func loadAll(force: Bool = false) async {
         await reloadCatalog()
         let references = catalog.references
         var index = 0
-        while index < references.count {
+        while index < references.count && !Task.isCancelled {
             let batch = references[index..<min(index + Self.concurrentLoads, references.count)]
             let tasks = batch.map { reference in Task { await self.load(reference, force: force) } }
             for task in tasks { await task.value }

@@ -12,13 +12,10 @@ public enum NotionDate {
         value = value.trimmingCharacters(in: .whitespaces)
         guard !value.isEmpty else { return nil }
         for (pattern, localeID) in patterns {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: localeID)
-            formatter.calendar = Calendar(identifier: .gregorian)
-            formatter.timeZone = timeZone
-            formatter.isLenient = false
-            formatter.dateFormat = pattern
-            if let date = formatter.date(from: value) { return date }
+            if let date = FormatterCache.parseDate(value, pattern: pattern, localeIdentifier: localeID,
+                                                  timeZone: timeZone, isLenient: false) {
+                return date
+            }
         }
         return nil
     }

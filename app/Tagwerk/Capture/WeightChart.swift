@@ -29,7 +29,7 @@ struct WeightChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 2.5))
             }
             ForEach(Array(targets.enumerated()), id: \.offset) { index, segment in
-                RuleMark(xStart: .value("Von", date(segment.first)), xEnd: .value("Bis", date(segment.last).addingTimeInterval(86_400)),
+                RuleMark(xStart: .value("Von", date(segment.first)), xEnd: .value("Bis", date(segment.last.adding(days: 1, calendar: calendar))),
                          y: .value("Ziel", segment.kilograms))
                     .foregroundStyle(Color.green)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))

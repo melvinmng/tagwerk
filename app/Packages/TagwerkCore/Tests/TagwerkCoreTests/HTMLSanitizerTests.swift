@@ -120,4 +120,9 @@ struct HTMLSanitizerTests {
         }
         #expect(!HTMLSanitizer.clean("<a class=\"e\" href=\"tagwerk-edit:3\">x</a>").contains("class"))
     }
+
+    @Test func sanitizer_keepsSpacesInMailtoQuery() {
+        let raw = "mailto:a@example.com?subject=Hallo Welt"
+        #expect(HTMLSanitizer.allowedLinkTarget(raw) == raw)
+    }
 }

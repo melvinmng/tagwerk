@@ -164,6 +164,13 @@ final class DrawingCanvasModel: NSObject, PKCanvasViewDelegate {
 private struct CanvasRepresentable: UIViewRepresentable {
     let model: DrawingCanvasModel
 
+    final class Coordinator {
+        let model: DrawingCanvasModel
+        init(model: DrawingCanvasModel) { self.model = model }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(model: model) }
+
     func makeUIView(context: Context) -> PKCanvasView {
         let canvas = model.canvas
         model.toolPicker.addObserver(canvas)
@@ -174,4 +181,9 @@ private struct CanvasRepresentable: UIViewRepresentable {
     }
 
     func updateUIView(_ canvas: PKCanvasView, context: Context) {}
+
+    static func dismantleUIView(_ canvas: PKCanvasView, coordinator: Coordinator) {
+        coordinator.model.toolPicker.setVisible(false, forFirstResponder: canvas)
+        coordinator.model.toolPicker.removeObserver(canvas)
+    }
 }

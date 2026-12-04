@@ -127,6 +127,8 @@ final class PlanningModel {
     var anchor: PlanDay
     /// Bumped by "Heute" and by a return after `NowMarker.realignAfter`; the day views align to "now" when it changes.
     private(set) var nowAlignmentToken = 0
+    /// Bumped whenever the model finishes a reload or rejects a write, clearing pending grid commits.
+    private(set) var pendingClearToken = 0
     /// Bumped when a day is opened by a jump (date picker, month, "Zeigen"), never by paging.
     private(set) var dayOpeningToken = 0
     /// The day a jump opened, until its day view took it over to scroll to the first entry (`openingHandled()`).
@@ -338,11 +340,16 @@ final class PlanningModel {
         let deadlines = importantDeadlines(tasks: open, events: events,
                                            deadlineCalendarIDs: Set(settings.deadlineCalendarIDs ?? []),
                                            markedEventIDs: marked, in: range, calendar: calendar)
-        let assignments = planStore.assignments(in: range)
-        let overrides = planStore.overrides(in: range)
-        let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
         let allAssignments = planStore.assignments(in: everything)
+        let assignments = allAssignments.filter { range.contains($0.value) }
+        let overrides = planStore.overrides(in: range)
+        let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let lunches = marks.lunches(in: range)
+        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let effortSnapshot = efforts.snapshot()
+        let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
+                                           uniquingKeysWith: { first, _ in first })
 
         suggestionBatches = suggestionStore?.batches(in: range) ?? []
         // A move shows on the day the task leaves, where the user decides about it.
@@ -353,14 +360,17 @@ final class PlanningModel {
         var day = range.lowerBound
         while day <= range.upperBound {
             var plan = dayPlan(day, events: events, links: links, deadlines: deadlines, assignments: assignments,
-                               overrides: overrides, tasksByID: tasksByID, series: series,
+                               overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
                                recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
-                               deadlineIDs: deadlineIDs)
+                               deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
+                               occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
+                               includeTravel: true)
             plan.suggestions = suggestionsByDay[day] ?? []
             result.append(plan)
             day = day.adding(days: 1, calendar: calendar)
         }
         days = result
+        pendingClearToken &+= 1
 
         // Left over from a past day ("liegen geblieben") counts as unplanned again, also in week and month.
         unplanned = open.filter { task in allAssignments[task.id].map { $0 < self.today } ?? true }
@@ -375,7 +385,7 @@ final class PlanningModel {
             if let due { return due < today }
             return allAssignments[task.id].map { $0 < today } ?? false
         }, calendar: calendar)
-        await updateEvening(open: open, allAssignments: allAssignments, recurringIDs: recurringIDs)
+        await updateEvening(open: open, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series)
         scheduleBackgroundLoads()
     }
 
@@ -390,9 +400,11 @@ final class PlanningModel {
 
     /// The AI view of days outside the shown range (e.g. the next week as targets for moving tasks away
     /// from a full day). Computed like `reload()` without changing what is shown.
-    func planInputs(in range: ClosedRange<PlanDay>) async -> [PlanInputDay] {
+    func planInputs(in range: ClosedRange<PlanDay>, preloadedSeries: [RecurringSeries]? = nil,
+                    preloadedAssignments: [TaskID: PlanDay]? = nil) async -> [PlanInputDay] {
         let open = taskList.items.filter { !$0.isCompleted }
-        let series = await recurringSeries(open: open)
+        let series: [RecurringSeries]
+        if let preloadedSeries { series = preloadedSeries } else { series = await recurringSeries(open: open) }
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
@@ -402,18 +414,24 @@ final class PlanningModel {
         let deadlineIDs = deadlineIDs(in: events, marked: marked)
         let links = Dictionary(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map { ($0.eventID, $0.taskID) },
                                uniquingKeysWith: { first, _ in first })
-        let assignments = planStore.assignments(in: range)
+        let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
+        let allAssignments = preloadedAssignments ?? planStore.assignments(in: everything)
+        let assignments = allAssignments.filter { range.contains($0.value) }
         let overrides = planStore.overrides(in: range)
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
-        let allAssignments = planStore.assignments(in: everything)
+        let lunches = marks.lunches(in: range)
+        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let effortSnapshot = efforts.snapshot()
+        let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
+                                           uniquingKeysWith: { first, _ in first })
         var result: [PlanInputDay] = []
         var day = range.lowerBound
         while day <= range.upperBound {
             let plan = dayPlan(day, events: events, links: links, deadlines: [], assignments: assignments,
-                               overrides: overrides, tasksByID: tasksByID, series: series,
+                               overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
                                recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
-                               deadlineIDs: deadlineIDs)
+                               deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
+                               occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides, includeTravel: true)
             if let input = plan.planInput { result.append(input) }
             day = day.adding(days: 1, calendar: calendar)
         }
@@ -446,18 +464,25 @@ final class PlanningModel {
             ? importantDeadlines(tasks: open, events: events, deadlineCalendarIDs: Set(settings.deadlineCalendarIDs ?? []),
                                  markedEventIDs: marked, in: range, calendar: calendar)
             : []
-        let assignments = planStore.assignments(in: range)
-        let overrides = planStore.overrides(in: range)
-        let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
         let allAssignments = planStore.assignments(in: everything)
+        let assignments = allAssignments.filter { range.contains($0.value) }
+        let overrides = planStore.overrides(in: range)
+        let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let lunches = marks.lunches(in: range)
+        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let effortSnapshot = efforts.snapshot()
+        let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
+                                           uniquingKeysWith: { first, _ in first })
         var result: [DayPlan] = []
         var day = range.lowerBound
         while day <= range.upperBound {
             result.append(dayPlan(day, events: events, links: links, deadlines: deadlines, assignments: assignments,
-                                  overrides: overrides, tasksByID: tasksByID, series: series,
+                                  overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
                                   recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
-                                  deadlineIDs: deadlineIDs))
+                                  deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
+                                  occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
+                                  includeTravel: true))
             day = day.adding(days: 1, calendar: calendar)
         }
         return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:])
@@ -527,6 +552,14 @@ final class PlanningModel {
         if let selectedDay, inMonth(selectedDay) { return selectedDay }
         if inMonth(today) { return today }
         return PlanDay(year: anchor.year, month: anchor.month, day: 1)
+    }
+
+    /// Count of unplanned tasks due within the shown range without sorting.
+    var unplannedDueInRangeCount: Int {
+        let range = self.range
+        return unplanned.reduce(0) { count, task in
+            count + ((task.due.map { range.contains(PlanDay($0)) } ?? false) ? 1 : 0)
+        }
     }
 
     /// Unplanned tasks for the drawer (mockup D1): due within the shown range first, then the rest
@@ -633,6 +666,21 @@ final class PlanningModel {
         }
         planStore.assign(id, to: day)
         await reload()
+    }
+
+    /// Assigns multiple tasks to `day` in one batch and reloads once.
+    func assignTasks(_ ids: [TaskID], to day: PlanDay) async {
+        let current = now()
+        var assignedAny = false
+        for id in ids {
+            if !blocks.futureBlocks(for: id, after: current).isEmpty {
+                pendingBlockDecision = PendingBlockDecision(taskID: id, day: day)
+                continue
+            }
+            planStore.assign(id, to: day)
+            assignedAny = true
+        }
+        if assignedAny { await reload() }
     }
 
     /// Assigns with a decision made beforehand (editor switch "Zeitblöcke mitverschieben").
@@ -774,13 +822,15 @@ final class PlanningModel {
     /// The time block of `plan` that carries the focus button now (FO4b): the running one with a linked task, else the
     /// next that starts after now; `nil` on another day than today.
     func focusBlockID(in plan: DayPlan) -> String? {
+        let current = now()
+        guard PlanDay(date: current, calendar: calendar) == plan.day else { return nil }
         let candidates = plan.blocks.filter { plan.links[$0.id] != nil && !$0.isAllDay }
         let dayStart = plan.day.startDate(in: calendar)
         let ranges = candidates.map { block -> Range<Int> in
             let start = max(0, Int(block.start.timeIntervalSince(dayStart) / 60))
             return start..<max(start + 1, Int(block.end.timeIntervalSince(dayStart) / 60))
         }
-        let nowMinutes = NowMarker.minutes(now: now(), day: plan.day, calendar: calendar)
+        let nowMinutes = max(0, Int(current.timeIntervalSince(dayStart) / 60))
         return NowMarker.focusBlockIndex(blockRanges: ranges, nowMinutes: nowMinutes).map { candidates[$0].id }
     }
 
@@ -932,6 +982,7 @@ final class PlanningModel {
             _ = try calendarStore.updateEvent(id: event.id, with: draft, span: span, expectedVersion: event.version)
         } catch {
             lastError = TaskListModel.message(for: error)
+            pendingClearToken &+= 1
         }
         await reload()
     }
@@ -1316,6 +1367,7 @@ final class PlanningModel {
             }
         } catch {
             lastError = TaskListModel.message(for: error)
+            pendingClearToken &+= 1
         }
         await reload()
     }
@@ -1331,6 +1383,7 @@ final class PlanningModel {
                                             expectedVersion: block.version)
         } catch {
             lastError = TaskListModel.message(for: error)
+            pendingClearToken &+= 1
         }
         await reload()
     }
@@ -1346,6 +1399,7 @@ final class PlanningModel {
                                             end: block.end, expectedVersion: block.version)
         } catch {
             lastError = TaskListModel.message(for: error)
+            pendingClearToken &+= 1
         }
         await reload()
     }
@@ -1433,31 +1487,55 @@ final class PlanningModel {
     /// Sets the work day by dragging (user rule 2026-11-18): only the blocks on the former day that still lie
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
     func moveTask(_ id: TaskID, to day: PlanDay) async {
+        var taken: [Range<Int>] = []
+        await moveTaskWithoutReload(id, to: day, taken: &taken)
+        await reload()
+    }
+
+    /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
+    /// array to every call, because the plan of the target day is only read again after the last move.
+    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>]) async {
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
-            let now = now()
+            let current = now()
             let origin = previous.startDate(in: calendar)
             let originEnd = previous.adding(days: 1, calendar: calendar).startDate(in: calendar)
             let target = days.first { $0.day == day }?.planInput
-            var taken: [Range<Int>] = []
-            for block in blocks.futureBlocks(for: id, after: max(now, origin)) where block.start < originEnd {
+            for block in blocks.futureBlocks(for: id, after: max(current, origin)) where block.start < originEnd {
                 let length = Int(block.end.timeIntervalSince(block.start) / 60)
-                let startMinutes = minutes(block.start, from: origin)
-                var slot = startMinutes..<(startMinutes + length)
+                let startParts = calendar.dateComponents([.hour, .minute], from: block.start)
+                let sourceWallMinutes = (startParts.hour ?? 0) * 60 + (startParts.minute ?? 0)
+                var targetStart = day.date(wallMinutes: sourceWallMinutes, calendar: calendar)
+                var reservedSlot: Range<Int>?
                 if var input = target {
+                    let targetWallHours = workHours(on: day)
+                    let targetElapsedHours = targetWallHours.map {
+                        WorkHours(startMinutes: day.elapsedMinutes(forWallMinutes: $0.startMinutes, calendar: calendar),
+                                  endMinutes: day.elapsedMinutes(forWallMinutes: $0.endMinutes, calendar: calendar))
+                    }
+                    let targetElapsedStart = day.elapsedMinutes(forWallMinutes: sourceWallMinutes, calendar: calendar)
+                    var slot = targetElapsedStart..<(targetElapsedStart + length)
+                    input.hours = targetElapsedHours
+                    input.lunch = input.lunch.map { lunch in
+                        let start = day.elapsedMinutes(forWallMinutes: lunch.lowerBound, calendar: calendar)
+                        return start..<(start + lunch.count)
+                    }
                     input.blocks += taken
-                    let free = freeGaps(input, fromMinutes: day == today ? minutes(now, from: day.startDate(in: calendar)) : nil)
+                    let free = freeGaps(input, fromMinutes: day == today ? minutes(current, from: day.startDate(in: calendar)) : nil)
                     if !free.contains(where: { $0.contains(slot.lowerBound) && $0.upperBound >= slot.upperBound }),
-                       let next = nextFreeSlot(input, after: input.hours?.startMinutes ?? 0, minutes: length, fromMinutes: nil),
+                       let next = nextFreeSlot(input, after: targetElapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: nil),
                        next.count >= length {
                         slot = next
+                        targetStart = day.startDate(in: calendar).addingTimeInterval(TimeInterval(slot.lowerBound * 60))
                     }
+                    reservedSlot = slot
                 }
                 do {
-                    try blocks.moveBlock(block, to: day.startDate(in: calendar).addingTimeInterval(TimeInterval(slot.lowerBound * 60)))
+                    try blocks.moveBlock(block, to: targetStart)
                     moved.append((block.id, block.start))
-                    taken.append(slot)
+                    // Only a block that was written holds its stretch for the next ones.
+                    if let reservedSlot { taken.append(reservedSlot) }
                 } catch {
                     lastError = TaskListModel.message(for: error)
                 }
@@ -1465,7 +1543,6 @@ final class PlanningModel {
         }
         planStore.assign(id, to: day)
         lastMove = DayMove(taskID: id, previousDay: previous, blocks: moved)
-        await reload()
     }
 
     // MARK: Planning tomorrow (plan-tomorrow, MP2)
@@ -1512,21 +1589,23 @@ final class PlanningModel {
     /// afternoon (`LeftoverPreview.showsLeftoverLine`). The overbooking is the one of the card (`capacity(_:)`).
     func showsLeftoverLine(overbooked: Bool) -> Bool {
         let today = self.today
-        let endMinutes = workHours(on: today)?.endMinutes ?? 0
+        let elapsedEnd = workHours(on: today).map { today.elapsedMinutes(forWallMinutes: $0.endMinutes, calendar: calendar) } ?? 0
         return LeftoverPreview.showsLeftoverLine(leftoverCount: openFromToday.count, isOverCapacity: overbooked,
                                                  minutesOfDay: minutes(now(), from: today.startDate(in: calendar)),
-                                                 workdayEndMinutes: endMinutes)
+                                                 workdayEndMinutes: elapsedEnd)
     }
 
     /// "Alle auf morgen": moves every task like `moveTask` (blocks go along) with one undo for all.
     func moveTasks(_ ids: [TaskID], to day: PlanDay) async {
         var moves: [DayMove] = []
+        var taken: [Range<Int>] = []
         for id in ids {
-            await moveTask(id, to: day)
+            await moveTaskWithoutReload(id, to: day, taken: &taken)
             if let move = lastMove { moves.append(move) }
         }
         lastMove = nil
         lastMoveGroup = moves.isEmpty ? nil : moves
+        await reload()
     }
 
     /// What "In den nächsten freien Block" did.
@@ -1598,7 +1677,8 @@ final class PlanningModel {
     func undoMoveGroup() async {
         guard let moves = lastMoveGroup else { return }
         lastMoveGroup = nil
-        for move in moves.reversed() { await undo(move) }
+        for move in moves.reversed() { await undoWithoutReload(move) }
+        await reload()
     }
 
     /// Free time after accepting the day's block suggestions (mockup V1): every block takes its minutes. The tasks of the
@@ -1613,27 +1693,32 @@ final class PlanningModel {
     }
 
     /// Recomputes the evening state from the real today; independent of the shown range.
-    private func updateEvening(open: [TaskItem], allAssignments: [TaskID: PlanDay], recurringIDs: Set<TaskID>) async {
+    private func updateEvening(open: [TaskItem], allAssignments: [TaskID: PlanDay], recurringIDs: Set<TaskID>,
+                               series: [RecurringSeries]) async {
+        let currentRange = range
         let today = self.today
         let current = now()
         let nowMinutes = minutes(current, from: today.startDate(in: calendar))
         if let hours = workHours(on: today), hours.minutes > 0 {
-            isTodayOver = nowMinutes >= hours.endMinutes
+            let elapsedEnd = today.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar)
+            isTodayOver = nowMinutes >= elapsedEnd
         } else {
             isTodayOver = true
         }
         nextPlanDay = (1...5).lazy.map { today.adding(days: $0, calendar: self.calendar) }
             .first { (self.workHours(on: $0)?.minutes ?? 0) > 0 }
+        let futureBlocks = blocks.blocksByTask(after: current)
         openFromToday = sortedTasks(open.filter { task in
             if recurringIDs.contains(task.id) { return false }
             let planned = allAssignments[task.id]
             let dueToday = task.due.map { PlanDay($0) == today } ?? false
             guard planned == today || (dueToday && (planned.map { $0 <= today } ?? true)) else { return false }
-            return blocks.futureBlocks(for: task.id, after: current).isEmpty
+            return (futureBlocks[task.id] ?? []).isEmpty
         }, calendar: calendar)
         leftFromToday = isTodayOver ? openFromToday : []
         if scope == .day, anchor == today, isTodayOver, let next = nextPlanDay,
-           let input = await planInputs(in: next...next).first {
+           let input = await planInputs(in: next...next, preloadedSeries: series, preloadedAssignments: allAssignments).first {
+            guard scope == .day, anchor == today, self.range == currentRange else { return }
             eveningEntry = EveningEntry(day: next, freeMinutes: max(0, input.freeMinutes),
                                         leftCount: leftFromToday.count)
         } else {
@@ -1649,6 +1734,11 @@ final class PlanningModel {
 
     /// Takes a move back: created blocks are deleted, moved blocks go to their former start, the task to its former day.
     func undo(_ move: DayMove) async {
+        await undoWithoutReload(move)
+        await reload()
+    }
+
+    private func undoWithoutReload(_ move: DayMove) async {
         for id in move.createdBlockIDs {
             guard let block = calendarStore.event(id: id) else { continue }
             try? calendarStore.deleteBlock(id: block.id, expectedVersion: block.version)
@@ -1658,7 +1748,6 @@ final class PlanningModel {
             try? blocks.moveBlock(block, to: start)
         }
         if let previous = move.previousDay { planStore.restore(move.taskID, to: previous) } else { planStore.unassign(move.taskID) }
-        await reload()
     }
 
     func clearMoveUndo() {
@@ -1684,9 +1773,15 @@ final class PlanningModel {
     func duplicateBlock(_ block: CalendarEvent) async {
         guard let task = linkedTask(eventID: block.id), let target = duplicateTarget(for: block) else { return }
         let dayStart = PlanDay(date: block.start, calendar: calendar).startDate(in: calendar)
+        // The copy inherits the alarms of the original, also an empty list (a block without an alarm stays without one, whatever
+        // the default for time blocks says). Fixed moments are left out: on a copy at another time they make no sense.
+        let inheritedAlarms = calendarStore.alarms(ofEvent: block.id).filter { offset in
+            if case .absolute = offset { return false }
+            return true
+        }
         do {
             lastDuplicate = try blocks.createBlock(for: task, start: dayStart.addingTimeInterval(TimeInterval(target.lowerBound * 60)),
-                                                   minutes: target.count)
+                                                   minutes: target.count, alarms: inheritedAlarms)
         } catch {
             lastError = TaskListModel.message(for: error)
         }
@@ -1715,12 +1810,26 @@ final class PlanningModel {
 
     /// Free stretches of the day for dropping tasks (today from now on), around events, blocks, lunch and buffer.
     func gaps(for plan: DayPlan) -> [Range<Int>] {
-        guard let hours = workHours(on: plan.day) else { return [] }
+        guard let wallHours = workHours(on: plan.day) else { return [] }
+        let hours = elapsedWorkHours(wallHours, on: plan.day)
         let busy = busyIntervals(events: plan.events + plan.blocks, on: plan.day, calendar: calendar, excluding: [])
             + plan.travel.map(\.range)
-        let lunch = lunch(on: plan.day)
+        let lunch = lunch(on: plan.day).flatMap { elapsedRange($0, on: plan.day) }
         let from = plan.day == today ? minutes(now(), from: plan.day.startDate(in: calendar)) : nil
         return freeGaps(hours: hours, busy: busy, lunch: lunch, buffer: settings.bufferMinutes, from: from)
+    }
+
+    private func elapsedWorkHours(_ hours: WorkHours, on day: PlanDay) -> WorkHours {
+        WorkHours(
+            startMinutes: day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: calendar),
+            endMinutes: day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar)
+        )
+    }
+
+    private func elapsedRange(_ range: Range<Int>, on day: PlanDay) -> Range<Int>? {
+        let start = day.elapsedMinutes(forWallMinutes: range.lowerBound, calendar: calendar)
+        let end = day.elapsedMinutes(forWallMinutes: range.upperBound, calendar: calendar)
+        return start < end ? start..<end : nil
     }
 
     private func dayLength(_ day: PlanDay) -> Int {
@@ -1879,9 +1988,12 @@ final class PlanningModel {
     }
 
     private func dayPlan(_ day: PlanDay, events: [CalendarEvent], links taskLinks: [String: TaskID], deadlines: [ImportantDeadline],
-                         assignments: [TaskID: PlanDay], overrides: [PlanDay: DayOverride], tasksByID: [TaskID: TaskItem],
+                         assignments: [TaskID: PlanDay], overrides: [PlanDay: DayOverride],
+                         lunches: [PlanDay: (startMinutes: Int, minutes: Int)], tasksByID: [TaskID: TaskItem],
                          series: [RecurringSeries], recurringIDs: Set<TaskID>, open: [TaskItem],
-                         allAssignments: [TaskID: PlanDay], deadlineIDs: Set<String>) -> DayPlan {
+                         allAssignments: [TaskID: PlanDay], deadlineIDs: Set<String>,
+                         effortSnapshot: RecurringEffortStore.Snapshot, occurrencesByTask: [TaskID: Set<PlanDay>],
+                         travelOverrides: [TravelOverride], includeTravel: Bool) -> DayPlan {
         // A deadline event linked to a task is the task's anchor (AI, event sheet), not work on it: it stays an event,
         // counts as busy and is no time block (decision 5, plan deadline-marking Task 10).
         let links = taskLinks.filter { !deadlineIDs.contains($0.key) }
@@ -1924,19 +2036,23 @@ final class PlanningModel {
             untimedCount += 1
             counted[task.id.key, default: 0] += minutes
         }
-        let hours = TagwerkCore.workHours(on: day, schedule: settings.weekSchedule, overrides: overrides, calendar: calendar)
+        let wallHours = TagwerkCore.workHours(on: day, schedule: settings.weekSchedule, overrides: overrides, calendar: calendar)
+        let elapsedHours = wallHours.map { elapsedWorkHours($0, on: day) }
+        let lunchValue = lunches[day] ?? (settings.lunchStartMinutes, settings.lunchDurationMinutes)
+        let wallLunch = lunchValue.minutes > 0 ? lunchValue.startMinutes..<(lunchValue.startMinutes + lunchValue.minutes) : nil
+        let elapsedLunch = wallLunch.flatMap { elapsedRange($0, on: day) }
         let linkedIDs = Set(links.keys).union(copiesOfLinked(dayEvents, links: links))
-        let travel = travelSegments(for: day, events: dayEvents)
+        let travel = travelSegments(for: day, events: dayEvents, overrides: travelOverrides, includeTravel: includeTravel)
         var input = CapacityInput(
-            hours: hours,
-            lunchStartMinutes: lunch(on: day)?.lowerBound ?? 0, lunchMinutes: lunch(on: day)?.count ?? 0,
+            hours: elapsedHours,
+            lunchStartMinutes: elapsedLunch?.lowerBound ?? 0, lunchMinutes: elapsedLunch?.count ?? 0,
             bufferMinutes: settings.bufferMinutes,
             busyIntervals: busyIntervals(events: dayEvents, on: day, calendar: calendar, excluding: linkedIDs),
             untimedPlannedMinutes: untimedPlanned, estimatedCount: estimated, travelIntervals: travel.map(\.range),
             blockIntervals: blockIntervals, untimedCount: untimedCount
         )
         let planInput = PlanInputDay(
-            day: day, hours: hours, lunch: lunch(on: day), events: dayEvents, linkedEventIDs: linkedIDs,
+            day: day, hours: wallHours, lunch: wallLunch, events: dayEvents, linkedEventIDs: linkedIDs,
             deadlineCalendarIDs: Set(settings.deadlineCalendarIDs ?? []),
             blocks: blockIntervals, untimedPlannedMinutes: untimedPlanned,
             bufferMinutes: settings.bufferMinutes, calendar: calendar, countedTaskMinutes: counted,
@@ -1945,9 +2061,9 @@ final class PlanningModel {
         if day == today { input.nowMinutes = minutes(now(), from: start) }
         let pastDue = Set(assigned.filter { task in task.due.map { PlanDay($0) < day } ?? false }.map(\.id))
         let recurring = series.compactMap { item -> RecurringItem? in
-            guard !occurrences(of: item.recurrence, in: day...day, calendar: calendar).isEmpty,
-                  let minutes = efforts.minutes(for: item.id, on: day), minutes > 0 else { return nil }
-            return RecurringItem(taskID: item.id, title: item.title, minutes: minutes, isDone: efforts.isDone(task: item.id, day: day))
+            guard occurrencesByTask[item.id]?.contains(day) == true,
+                  let minutes = effortSnapshot.minutes(for: item.id, on: day), minutes > 0 else { return nil }
+            return RecurringItem(taskID: item.id, title: item.title, minutes: minutes, isDone: effortSnapshot.isDone(task: item.id, day: day))
         }
         // Merging only affects the display; capacity above used every event (overlaps are unified).
         // Merged copies were removed in `markedEvents` (only after the user's answer, design §13.15 M1).

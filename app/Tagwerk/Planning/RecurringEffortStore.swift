@@ -89,6 +89,33 @@ final class RecurringEffortStore {
         migrateBareReminderIDs()
     }
 
+    struct Snapshot {
+        let overridesByKey: [String: Int]
+        let valuesByTaskKey: [String: [RecurringEffortValue]]
+        let doneKeys: Set<String>
+
+        func minutes(for task: TaskID, on day: PlanDay) -> Int? {
+            let key = RecurringEffortOverride.key(task.key, day)
+            if let override = overridesByKey[key] { return override }
+            return valuesByTaskKey[task.key]?.filter { $0.from <= day }.max { $0.from < $1.from }?.minutes
+        }
+
+        func isDone(task: TaskID, day: PlanDay) -> Bool {
+            doneKeys.contains(RecurringEffortOverride.key(task.key, day))
+        }
+    }
+
+    func snapshot() -> Snapshot {
+        let overrides = (try? context.fetch(FetchDescriptor<RecurringEffortOverride>())) ?? []
+        let values = (try? context.fetch(FetchDescriptor<RecurringEffortValue>())) ?? []
+        let done = (try? context.fetch(FetchDescriptor<RecurringOccurrenceDone>())) ?? []
+        return Snapshot(
+            overridesByKey: Dictionary(overrides.map { ($0.key, $0.minutes) }, uniquingKeysWith: { first, _ in first }),
+            valuesByTaskKey: Dictionary(grouping: values, by: \.reminderID),
+            doneKeys: Set(done.map(\.key))
+        )
+    }
+
     /// Effort on `day`: a day override wins, otherwise the latest value valid from a day ≤ `day`.
     func minutes(for task: TaskID, on day: PlanDay) -> Int? {
         let key = RecurringEffortOverride.key(task.key, day)

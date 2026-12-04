@@ -16,6 +16,14 @@ enum AccessibilityID {
         static let done = "focus.done"
         /// "▶ Fokus" on a time block in the plan.
         static let planButton = "focus.planButton"
+        /// "Starten" of the start sheet. The day start card of "Planen" has a button "Starten" too (shown in the morning), so tests
+        /// find the sheet's button by identifier.
+        static let startSheetStart = "focus.startSheet.start"
+    }
+
+    enum EventReminders {
+        /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
+        static let row = "eventReminders.row"
     }
 
     enum Shopping {
@@ -70,6 +78,22 @@ enum AccessibilityID {
         static let retry = "projectProgress.retry"
         /// The "+" in the toolbar of the project page ("Issue anlegen" / "Aufgabe anlegen").
         static let newTask = "projectProgress.newTask"
+    }
+
+    enum ProjectBoard {
+        /// The row "Board" on the page of a project.
+        static let entryRow = "projectBoard.entryRow"
+        /// The bar of the columns, one entry of it, and the picker that replaces the bar at accessibility text sizes.
+        static let columnBar = "projectBoard.columnBar"
+        static func column(_ id: String) -> String { "projectBoard.column.\(id)" }
+        static let columnPicker = "projectBoard.columnPicker"
+        /// A card and its move menu; the title makes them unique.
+        static func card(_ title: String) -> String { "projectBoard.card.\(title)" }
+        static func cardMenu(_ title: String) -> String { "projectBoard.cardMenu.\(title)" }
+        /// The sentence of an empty column, the notes of the board and "Weitere zeigen".
+        static let emptyColumn = "projectBoard.emptyColumn"
+        static let note = "projectBoard.note"
+        static let showMore = "projectBoard.showMore"
     }
 
     enum Travel {

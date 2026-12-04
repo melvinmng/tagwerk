@@ -229,8 +229,10 @@ struct NotionImportPlannerTests {
         #expect(NotionImportPlanner.appending("Alt", to: "  ", locale: german) == "Alt")
     }
 
-    @Test func markerIDs_splitOnSpaces() {
+    @Test func markerIDs_splitOnSpacesAndPreserveSpacesInIDs() {
         #expect(NotionImportPlanner.markerIDs("a b") == ["a", "b"])
+        let combined = NotionImportPlanner.addingMarker("title:mein tag % 1", to: NotionImportPlanner.addingMarker("id1", to: nil))
+        #expect(NotionImportPlanner.markerIDs(combined) == ["id1", "title:mein tag % 1"])
         #expect(NotionImportPlanner.markerIDs(nil).isEmpty)
     }
 }

@@ -50,16 +50,20 @@ public final class GitHubTaskProvider: TaskProvider {
             // An unreadable keychain throws here and shows the cache below; only missing credentials sign out.
             guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             let result = try await api.openProjectIssues()
+            // Check credentials before committing fetched state in case the user signed out while the request ran.
+            guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             let visible = result.issues.filter { GitHubMapping.isVisible($0, login: result.login) }
             login = result.login
             projects = result.projects
             remember(visible)
-            // A sign-out during the request already cleared the cache; do not write it back.
-            guard try await tokens.hasCredentials() else { throw TaskWriteError.signedOut }
             cache.store(visible, fetchedAt: now())
             offlineSince = nil
             offlineReason = nil
             return displayed()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             // Any read failure except an ended sign-in shows the cache (design §9: "Offline / Fehler").
             let mapped = Self.taskError(error)
@@ -80,6 +84,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let record = try await api.issue(nodeID: id.rawValue) else { return nil }
             records[record.issueID] = record
             return GitHubMapping.taskItem(record)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch GitHubAPIError.network {
             return records[id.rawValue].map(GitHubMapping.taskItem)
         } catch {
@@ -135,7 +143,12 @@ public final class GitHubTaskProvider: TaskProvider {
         guard let record = records[id.rawValue] else { throw TaskWriteError.notFound }
         struct Comment: Encodable, Sendable { let body: String }
         do {
-            try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/comments", body: Comment(body: body))
+            let repository = try GitHubAPI.checked(record.repository)
+            try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/comments", body: Comment(body: body))
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -166,11 +179,16 @@ public final class GitHubTaskProvider: TaskProvider {
                 records[fresh.issueID] = fresh
             }
             offlineSince = nil
+            offlineReason = nil
             let full = GitHubMapping.taskItem(fresh)
             // A listed issue comes back as the list shows it (placements of the selection only). An issue that left
             // the lists keeps all placements, so the capsule can name the other projects.
             guard unlistedReason(full) == nil else { return full }
             return displayedItem(fresh, selection: selectedProjectIDs() ?? defaultSelectedProjectIDs) ?? full
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -192,6 +210,10 @@ public final class GitHubTaskProvider: TaskProvider {
                 try await writer.setField(placement, fieldName: GitHubMapping.statusField, value: .singleSelect(done))
             }
             records[current.issueID] = nil
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -208,6 +230,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let fresh = try await api.issue(nodeID: id.rawValue) else { throw TaskWriteError.notFound }
             records[fresh.issueID] = fresh
             return unchanged ? GitHubMapping.taskItem(fresh) : nil
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -242,6 +268,10 @@ public final class GitHubTaskProvider: TaskProvider {
             guard let fresh = try await api.issue(nodeID: issueID) else { throw TaskWriteError.notFound }
             if GitHubMapping.isVisible(fresh, login: viewer) { records[fresh.issueID] = fresh }
             return GitHubMapping.taskItem(fresh)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -360,6 +390,10 @@ public final class GitHubTaskProvider: TaskProvider {
     public func repositories() async throws -> [String] {
         do {
             return try await api.accessibleRepositories()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw Self.taskError(error)
         }
@@ -478,10 +512,8 @@ public final class GitHubTaskProvider: TaskProvider {
         var shown = record
         shown.placements = record.placements.filter { selection.contains($0.project.id) }
         guard shown.placements.contains(where: { !GitHubMapping.isDone($0.status) }) else { return nil }
-        var item = GitHubMapping.taskItem(shown)
         // The version must describe the whole issue, because writes compare against all its items.
-        item.version = GitHubMapping.version(record)
-        return item
+        return GitHubMapping.taskItem(shown, versionOverride: GitHubMapping.version(record))
     }
 
     static func projects(in records: [GitHubIssueRecord]) -> [ProjectInfo] {
@@ -501,6 +533,110 @@ public final class GitHubTaskProvider: TaskProvider {
         case GitHubAPIError.graphQL(let message): .failed(message)
         case GitHubAPIError.http(let status): .failed(String(localized: "GitHub antwortet mit Fehler \(status).", bundle: .module))
         default: .failed(error.localizedDescription)
+        }
+    }
+}
+
+// MARK: Board moves (#355)
+
+/// One move of a card on the board of a project (#355): the column field of the item and, for the Status field, the state of the issue.
+public struct ProjectItemMove: Sendable, Equatable {
+    public enum Value: Sendable, Equatable { case singleSelectOption(String), iteration(String) }
+
+    public let projectID: String
+    public let itemID: String
+    public let issueID: String
+    public let fieldID: String
+    public let value: Value
+    /// The value before the move, to take a half-written move back; `nil` when the item had none.
+    public let previous: Value?
+    /// `.close` or `.reopen`; `nil` writes the field only.
+    public let stateChange: IssueStateChange?
+
+    public init(projectID: String, itemID: String, issueID: String, fieldID: String, value: Value, previous: Value?,
+                stateChange: IssueStateChange?) {
+        self.projectID = projectID
+        self.itemID = itemID
+        self.issueID = issueID
+        self.fieldID = fieldID
+        self.value = value
+        self.previous = previous
+        self.stateChange = stateChange
+    }
+}
+
+/// A move that was written half and could not be taken back.
+public enum ProjectItemMoveError: Error, Equatable, Sendable {
+    /// The issue is closed, but the field was not written.
+    case closedButNotMoved
+    /// The field was written, but the issue is still closed.
+    case movedButStillClosed
+}
+
+extension GitHubTaskProvider {
+    /// Writes the move in the order of rule 10 of the plan and takes a half-written move back: into "Done" the issue is closed first and
+    /// the field written second, out of "Done" the field first and the issue reopened second, so a failing first step leaves nothing to
+    /// take back and the state "open and Done" never exists. This deliberately does not follow the rule of
+    /// `apply(_:to:expectedVersion:)` (#27: close only when "Done" in every writable project): a move on the board closes and reopens
+    /// the issue directly. The method reads neither the catalog nor `records`; it works with the IDs it is given.
+    /// Throws `TaskWriteError`, or `ProjectItemMoveError` when taking the move back failed as well.
+    public func moveProjectItem(_ move: ProjectItemMove) async throws {
+        let writer = GitHubWriter(api: api)
+        func writeField(_ value: ProjectItemMove.Value?) async throws {
+            if let value {
+                try await writer.setFieldValue(projectID: move.projectID, itemID: move.itemID, fieldID: move.fieldID, value: value)
+            } else {
+                try await writer.clearFieldValue(projectID: move.projectID, itemID: move.itemID, fieldID: move.fieldID)
+            }
+        }
+        do {
+            switch move.stateChange {
+            case nil:
+                try await writeField(move.value)
+            case .close?, .closeNotPlanned?:
+                try await Self.changeState(writer, issueID: move.issueID, close: true, notPlanned: move.stateChange == .closeNotPlanned)
+                do {
+                    try await writeField(move.value)
+                } catch {
+                    do {
+                        try await Self.changeState(writer, issueID: move.issueID, close: false)
+                    } catch {
+                        throw ProjectItemMoveError.closedButNotMoved
+                    }
+                    throw error
+                }
+            case .reopen?:
+                try await writeField(move.value)
+                do {
+                    try await Self.changeState(writer, issueID: move.issueID, close: false)
+                } catch {
+                    do {
+                        try await writeField(move.previous)
+                    } catch {
+                        throw ProjectItemMoveError.movedButStillClosed
+                    }
+                    throw error
+                }
+            }
+        } catch let error as ProjectItemMoveError {
+            throw error
+        } catch {
+            throw Self.taskError(error)
+        }
+    }
+
+    /// Closes or reopens the issue. When GitHub answers with a GraphQL error and the issue already has the target state (a workflow of
+    /// the project or another person was faster), the step counts as done.
+    private static func changeState(_ writer: GitHubWriter, issueID: String, close: Bool, notPlanned: Bool = false) async throws {
+        do {
+            if close {
+                try await writer.closeIssue(id: issueID, notPlanned: notPlanned)
+            } else {
+                try await writer.reopenIssue(id: issueID)
+            }
+        } catch GitHubAPIError.graphQL(let message) {
+            if let isOpen = try? await writer.issueIsOpen(id: issueID), isOpen == !close { return }
+            throw GitHubAPIError.graphQL(message)
         }
     }
 }

@@ -12,7 +12,7 @@ extension ProjectProgressSources {
     @MainActor
     static func live(taskList: TaskListModel, settings: AppSettings, reminderStore: any ReminderStore, gitHub: GitHubTaskProvider,
                      estimates: any EstimateStore, time: ProjectTimeReader, activity: @escaping @MainActor () -> [TaskActivityEntry],
-                     context: ModelContext,
+                     context: ModelContext, recordActivity: @escaping @MainActor ([TaskActivityEntry]) -> Void,
                      now: @escaping () -> Date = Date.init) -> ProjectProgressSources {
         ProjectProgressSources(
             catalog: {
@@ -49,11 +49,23 @@ extension ProjectProgressSources {
                     guard taskList.provider(for: .github) != nil else { throw ProjectLoadFailure.notConnected }
                     let keys = Set(taskList.items.filter { $0.id.source == .github }.map(\.id.key))
                     do {
-                        let result = reference.kind == .gitHubProject
-                            ? try await gitHub.api.projectItems(projectID: reference.id)
-                            : try await gitHub.api.repositoryIssues(reference.id)
+                        if reference.kind == .gitHubProject {
+                            // The items and the layout of the board come together: when one fails, the load fails and the older state stays.
+                            async let items = gitHub.api.projectItems(projectID: reference.id)
+                            async let config = gitHub.api.projectBoardConfig(projectID: reference.id)
+                            let (result, boardConfig) = try await (items, config)
+                            let priorityOptionIDs = ProjectFactsMapping.priorityOptionIDs(boardConfig)
+                            return ProjectFactsLoad(
+                                facts: result.items.map {
+                                    ProjectFactsMapping.fact($0, loadedTaskKeys: keys, priorityOptionIDs: priorityOptionIDs)
+                                },
+                                isTruncated: result.isTruncated, fetchedAt: now(), layout: ProjectFactsMapping.layout(boardConfig))
+                        }
+                        let result = try await gitHub.api.repositoryIssues(reference.id)
+                        // A repository has no status: it shows open and completed issues and takes no moves.
                         return ProjectFactsLoad(facts: result.items.map { ProjectFactsMapping.fact($0, loadedTaskKeys: keys) },
-                                                isTruncated: result.isTruncated, fetchedAt: now())
+                                                isTruncated: result.isTruncated, fetchedAt: now(),
+                                                layout: ProjectFactsMapping.completionLayout(for: .gitHubRepository, canMove: false))
                     } catch {
                         throw ProjectFactsMapping.failure(error)
                     }
@@ -64,13 +76,52 @@ extension ProjectProgressSources {
                     let open = await reminderStore.openReminders(in: [reference.id])
                     let completed = await reminderStore.completedReminders(in: interval, listIDs: [reference.id])
                     let facts = (open + completed).map { ProjectFactsMapping.fact($0, estimateMinutes: estimates.minutes(for: $0.id)) }
-                    return ProjectFactsLoad(facts: facts, fetchedAt: now())
+                    return ProjectFactsLoad(facts: facts, fetchedAt: now(),
+                                            layout: ProjectFactsMapping.completionLayout(for: .remindersList, canMove: true))
                 case .local:
                     let tasks = (try? context.fetch(FetchDescriptor<LocalTask>())) ?? []
-                    return ProjectFactsLoad(facts: tasks.map(ProjectFactsMapping.fact), fetchedAt: now())
+                    return ProjectFactsLoad(facts: tasks.map(ProjectFactsMapping.fact), fetchedAt: now(),
+                                            layout: ProjectFactsMapping.completionLayout(for: .local, canMove: true))
                 }
             },
             time: { taskKeys, range in time.inputs(taskKeys: taskKeys, range: range) },
-            activity: activity)
+            activity: activity,
+            move: { reference, move, layout in
+                guard let route = move.route(reference: reference, layout: layout) else { throw ProjectMoveFailure.notAllowed }
+                switch route {
+                case .gitHubItem(let itemMove):
+                    do {
+                        try await gitHub.moveProjectItem(itemMove)
+                    } catch {
+                        throw ProjectMoveFailure(error)
+                    }
+                    recordActivity(move.activityEntries(reference: reference, layout: layout, at: now()))
+                    // The list of tasks shows the issues assigned to the user; it follows the move without the board waiting for it.
+                    if let login = gitHub.login, move.fact.assignees.contains(where: { $0.caseInsensitiveCompare(login) == .orderedSame }) {
+                        Task { await taskList.reload(only: [.github]) }
+                    }
+                case .complete(let id):
+                    _ = taskList.takeLastError()  // an older message is not the reason of this move
+                    let completedBefore = taskList.lastCompleted
+                    await taskList.complete(id)
+                    // A repeating task stays open and moves on; both leave `lastCompleted` changed. Nothing changed: it failed, or the
+                    // task is not in the list.
+                    guard let completed = taskList.lastCompleted, completed.id == id, completed != completedBefore else {
+                        throw ProjectMoveFailure.other(taskList.takeLastError())
+                    }
+                    _ = taskList.takeLastError()
+                case .reopen(let id):
+                    guard let provider = taskList.provider(for: id.source) else { throw ProjectMoveFailure.notAllowed }
+                    _ = taskList.takeLastError()
+                    let item: TaskItem?
+                    do {
+                        item = try await provider.task(id: id)
+                    } catch {
+                        throw ProjectMoveFailure(error)
+                    }
+                    guard let item, await taskList.reopen(item) != nil else { throw ProjectMoveFailure.other(taskList.takeLastError()) }
+                    _ = taskList.takeLastError()
+                }
+            })
     }
 }

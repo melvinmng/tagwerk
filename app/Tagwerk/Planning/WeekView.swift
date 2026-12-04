@@ -114,7 +114,7 @@ struct WeekView: View {
                 }
                 .dropDestination(for: String.self) { keys, _ in
                     let ids = keys.compactMap(TaskID.init(key:))
-                    Task { for id in ids { await model.moveTask(id, to: plan.day) } }
+                    Task { await model.moveTasks(ids, to: plan.day) }
                     return !ids.isEmpty
                 } isTargeted: { targeted in
                     targetedDay = targeted ? plan.day : (targetedDay == plan.day ? nil : targetedDay)

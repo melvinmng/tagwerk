@@ -164,8 +164,8 @@ final class NotificationScheduler {
                                             rules: rules, now: current, calendar: calendar, locale: locale)
         let wanted = result.notifications
         // More wanted than the budget holds: the later ones follow when earlier ones have fired (rolling plan).
-        if result.omittedCount > 0, let last = wanted.last {
-            nextRefill = max(last.fireDate.addingTimeInterval(-Self.refillLead), current.addingTimeInterval(Self.minimumRefillDelay))
+        if result.omittedCount > 0, let lastFire = wanted.last?.fireDate ?? kept.compactMap(\.fireDate).max() {
+            nextRefill = max(lastFire.addingTimeInterval(-Self.refillLead), current.addingTimeInterval(Self.minimumRefillDelay))
         } else {
             nextRefill = nil
         }

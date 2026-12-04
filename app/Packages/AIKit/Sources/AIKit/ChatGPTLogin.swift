@@ -32,9 +32,9 @@ public final class ChatGPTLogin {
     public func signIn() async throws {
         let attempt = try await session.beginLogin()
         let server = LoopbackServer(port: port, expectedState: attempt.state)
-        try await server.start()
-        onListening?(server.listeningPort ?? port)
         do {
+            try await server.start()
+            onListening?(server.listeningPort ?? port)
             do {
                 try await authenticator.authenticate(url: attempt.url, callbackScheme: Self.callbackScheme)
             } catch {
@@ -67,23 +67,33 @@ public final class SystemWebAuthenticator: NSObject, WebAuthenticating, ASWebAut
             throw ChatGPTAuthError.serverFailed("The sign-in sheet could not be shown.")
         }
         defer { activeSession = nil }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            // The completion handler and a failed `start()` can both fire; the continuation must resume exactly once.
-            let resumeOnce = SingleShotResume(continuation)
-            let session = ASWebAuthenticationSession(url: url, callback: .customScheme(callbackScheme)) { _, error in
-                if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
-                    resumeOnce.resume(throwing: ChatGPTAuthError.cancelled)
-                } else if let error {
-                    resumeOnce.resume(throwing: ChatGPTAuthError.serverFailed(error.localizedDescription))
-                } else {
-                    resumeOnce.resume()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                // The completion handler and a failed `start()` can both fire; the continuation must resume exactly once.
+                let resumeOnce = SingleShotResume(continuation)
+                if Task.isCancelled {
+                    resumeOnce.resume(throwing: CancellationError())
+                    return
+                }
+                let session = ASWebAuthenticationSession(url: url, callback: .customScheme(callbackScheme)) { _, error in
+                    if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
+                        resumeOnce.resume(throwing: ChatGPTAuthError.cancelled)
+                    } else if let error {
+                        resumeOnce.resume(throwing: ChatGPTAuthError.serverFailed(error.localizedDescription))
+                    } else {
+                        resumeOnce.resume()
+                    }
+                }
+                session.presentationContextProvider = self
+                session.prefersEphemeralWebBrowserSession = false
+                activeSession = session
+                if !session.start() {
+                    resumeOnce.resume(throwing: ChatGPTAuthError.serverFailed("The sign-in sheet could not be shown."))
                 }
             }
-            session.presentationContextProvider = self
-            session.prefersEphemeralWebBrowserSession = false
-            activeSession = session
-            if !session.start() {
-                resumeOnce.resume(throwing: ChatGPTAuthError.serverFailed("The sign-in sheet could not be shown."))
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.activeSession?.cancel()
             }
         }
     }

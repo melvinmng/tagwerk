@@ -92,6 +92,20 @@ final class EventMarkStore {
         lunchRecord(day).map { ($0.startMinutes, $0.minutes) }
     }
 
+    func lunches(in range: ClosedRange<PlanDay>) -> [PlanDay: (startMinutes: Int, minutes: Int)] {
+        let records = (try? context.fetch(FetchDescriptor<DayLunchRecord>())) ?? []
+        var result: [PlanDay: (startMinutes: Int, minutes: Int)] = [:]
+        for record in records {
+            let parts = record.dayKey.split(separator: "-").compactMap { Int($0) }
+            guard parts.count == 3 else { continue }
+            let day = PlanDay(year: parts[0], month: parts[1], day: parts[2])
+            if range.contains(day) {
+                result[day] = (record.startMinutes, record.minutes)
+            }
+        }
+        return result
+    }
+
     func setLunch(startMinutes: Int, minutes: Int, on day: PlanDay) {
         if let record = lunchRecord(day) {
             record.startMinutes = startMinutes

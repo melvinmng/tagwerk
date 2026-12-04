@@ -7,8 +7,55 @@ public enum ProjectItemState: String, Sendable, Hashable, Codable {
     case closedNotPlanned
 }
 
+/// The named colours GitHub offers for the options of a single-select field.
+public enum ProjectOptionColor: String, Sendable, Hashable, Codable, CaseIterable {
+    case gray, blue, green, yellow, orange, red, pink, purple
+}
+
+/// The value of one project field of an item. Fields that live on the issue (labels, assignees, milestone) are properties of the fact.
+public struct ProjectCardValue: Sendable, Hashable, Codable {
+    public enum Content: Sendable, Hashable, Codable {
+        case option(id: String, name: String, color: ProjectOptionColor?)
+        case iteration(id: String, title: String)
+        case number(Double)
+        case date(DueDate)
+        case text(String)
+    }
+
+    /// Node ID of the project field.
+    public var fieldID: String
+    public var content: Content
+
+    public init(fieldID: String, content: Content) {
+        self.fieldID = fieldID
+        self.content = content
+    }
+}
+
+/// A reference to another issue, e.g. the parent of a sub-issue.
+public struct ProjectIssueLink: Sendable, Hashable, Codable {
+    public var number: Int
+    public var title: String
+
+    public init(number: Int, title: String) {
+        self.number = number
+        self.title = title
+    }
+}
+
+/// How many of the sub-issues of an issue are completed.
+public struct ProjectSubIssueProgress: Sendable, Hashable, Codable {
+    public var total: Int
+    public var completed: Int
+
+    public init(total: Int, completed: Int) {
+        self.total = total
+        self.completed = completed
+    }
+}
+
 /// One task of a project as the project progress counts it: only the fields the calculation needs, independent of the source.
-public struct ProjectItemFact: Sendable, Hashable, Identifiable {
+public struct ProjectItemFact: Sendable, Hashable, Identifiable, Codable {
     public let id: String
     public var title: String
     /// Issue number (GitHub); `nil` for reminders and local tasks.
@@ -33,11 +80,37 @@ public struct ProjectItemFact: Sendable, Hashable, Identifiable {
     /// The effort estimate in minutes; `nil` when the source has none (GitHub: the Estimate field of the project, local tasks and
     /// reminders: the estimate set in Tagwerk).
     public var estimateMinutes: Int?
+    /// Node ID of the item in the GitHub project; needed to write a field of the item.
+    public var projectItemID: String?
+    /// The item is archived on the board: it is not shown there, but it still counts in the progress.
+    public var isArchived: Bool
+    /// Rank of the priority, smaller is more important (the position of the option in the field "Priority" of the project, the number
+    /// of "P1" to "P5" without such a field, the EventKit priority of a reminder, `Priority.rawValue` of a local task); `nil` without one.
+    public var priorityRank: Int?
+    /// The values of the fields of the project (single select, iteration, number, date, text).
+    public var values: [ProjectCardValue]
+    /// "owner/name" of the repository of the issue.
+    public var repository: String?
+    public var labels: [String]
+    public var milestone: String?
+    public var issueType: String?
+    /// The parent issue.
+    public var parent: ProjectIssueLink?
+    /// The sub-issues; `nil` without any.
+    public var subIssues: ProjectSubIssueProgress?
+    /// Numbers of the pull requests that are linked to the issue.
+    public var linkedPullRequests: [Int]
+    /// The signed-in user may close or reopen the issue (`viewerCanClose`, `viewerCanReopen` of GitHub).
+    public var canClose: Bool
+    public var canReopen: Bool
 
     public init(id: String, title: String, number: Int? = nil, createdAt: Date? = nil, closedAt: Date? = nil,
                 state: ProjectItemState = .open, due: DueDate? = nil, status: String? = nil, assignees: [String] = [],
                 url: URL? = nil, openBlockedByCount: Int = 0, openBlockingCount: Int = 0, taskKey: String? = nil,
-                estimateMinutes: Int? = nil) {
+                estimateMinutes: Int? = nil, projectItemID: String? = nil, isArchived: Bool = false, priorityRank: Int? = nil,
+                values: [ProjectCardValue] = [], repository: String? = nil, labels: [String] = [], milestone: String? = nil,
+                issueType: String? = nil, parent: ProjectIssueLink? = nil, subIssues: ProjectSubIssueProgress? = nil,
+                linkedPullRequests: [Int] = [], canClose: Bool = false, canReopen: Bool = false) {
         self.id = id
         self.title = title
         self.number = number
@@ -52,6 +125,19 @@ public struct ProjectItemFact: Sendable, Hashable, Identifiable {
         self.openBlockingCount = openBlockingCount
         self.taskKey = taskKey
         self.estimateMinutes = estimateMinutes
+        self.projectItemID = projectItemID
+        self.isArchived = isArchived
+        self.priorityRank = priorityRank
+        self.values = values
+        self.repository = repository
+        self.labels = labels
+        self.milestone = milestone
+        self.issueType = issueType
+        self.parent = parent
+        self.subIssues = subIssues
+        self.linkedPullRequests = linkedPullRequests
+        self.canClose = canClose
+        self.canReopen = canReopen
     }
 
     public var isOpen: Bool { state == .open }

@@ -361,9 +361,18 @@ stage_failed() {
 source "$SCRIPT_DIR/../scripts/test-env.sh"
 # One run per checkout; a second run would share the derived data folder.
 tagwerk_acquire_run_lock || exit 2
-# At the end of the run (also after Ctrl-C or a termination signal) the UI stage lock, the pool slot and the run lock are
-# released and the pool simulator is shut down, unless TAGWERK_KEEP_SIMULATOR=1.
-trap tagwerk_cleanup_run EXIT
+WATCHDOG_PID=""
+cleanup_all() {
+  if [[ -n "${WATCHDOG_PID:-}" ]]; then
+    kill -TERM "$WATCHDOG_PID" 2>/dev/null || true
+    wait "$WATCHDOG_PID" 2>/dev/null || true
+    WATCHDOG_PID=""
+  fi
+  tagwerk_cleanup_run
+}
+# At the end of the run (also after Ctrl-C or a termination signal) stop the active watchdog first, then release locks and
+# shut down the pool simulator unless TAGWERK_KEEP_SIMULATOR=1.
+trap cleanup_all EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 # Takes a free pool slot (waits up to 30 minutes, then exits with code 2); TAGWERK_TEST_SIMULATOR bypasses the pool.
@@ -400,7 +409,10 @@ run_xcodebuild_watched() {
   local watched_status=0
   /usr/bin/python3 -I "$SCRIPT_DIR/../scripts/ui-watchdog.py" --phase "$phase" --log "$log" --diag-dir "$LOG_DIR" \
     --silence "$silence" --max-seconds "$max_seconds" --simulator-id "$simulator_id" "${options[@]}" \
-    -- xcodebuild "$verb" "$@" || watched_status=$?
+    -- xcodebuild "$verb" "$@" &
+  WATCHDOG_PID=$!
+  wait "$WATCHDOG_PID" || watched_status=$?
+  WATCHDOG_PID=""
   if (( watched_status == 124 )); then
     echo "STOPPED BY THE WATCHDOG in phase \"$phase\": see the diagnostics folder watchdog-* in $LOG_DIR" >&2
   fi

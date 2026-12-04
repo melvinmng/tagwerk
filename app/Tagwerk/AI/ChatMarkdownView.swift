@@ -15,8 +15,27 @@ struct ChatMarkdownView: View {
     /// The sentence being read aloud (prepared text); it is highlighted where the answer contains it.
     var spokenSentence: String?
 
+    private final class CachedBlocks {
+        let blocks: [ChatBlock]
+        init(_ blocks: [ChatBlock]) { self.blocks = blocks }
+    }
+
+    private static let blockCache: NSCache<NSString, CachedBlocks> = {
+        let cache = NSCache<NSString, CachedBlocks>()
+        cache.countLimit = 200
+        return cache
+    }()
+
+    private var parsedBlocks: [ChatBlock] {
+        let key = text as NSString
+        if let cached = Self.blockCache.object(forKey: key) { return cached.blocks }
+        let parsed = ChatMarkdown.blocks(text)
+        Self.blockCache.setObject(CachedBlocks(parsed), forKey: key)
+        return parsed
+    }
+
     var body: some View {
-        ChatBlocksView(blocks: ChatMarkdown.blocks(text), spokenSentence: spokenSentence, spacing: 8)
+        ChatBlocksView(blocks: parsedBlocks, spokenSentence: spokenSentence, spacing: 8)
     }
 }
 

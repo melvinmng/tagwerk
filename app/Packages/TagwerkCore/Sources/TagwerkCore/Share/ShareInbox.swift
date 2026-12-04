@@ -50,83 +50,122 @@ public final class ShareInbox {
     /// (with the file entries filled in). Files are copied, never moved: the provider owns the originals.
     @discardableResult
     public func write(_ item: ShareInboxItem, copying sources: [ShareInboxSource] = []) throws -> ShareInboxItem {
-        try prepareDirectory()
-        makeRoom()
-        var stored = item
-        stored.files = []
-        let folder = folderURL(for: item.id)
-        do {
-            if !sources.isEmpty {
-                try fileManager.createDirectory(at: folder, withIntermediateDirectories: true,
-                                                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        try coordinate {
+            try prepareDirectory()
+            makeRoomUnlocked()
+            var stored = item
+            stored.files = []
+            let folder = folderURL(for: item.id)
+            do {
+                if !sources.isEmpty {
+                    try fileManager.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                    attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+                }
+                var usedNames: Set<String> = []
+                for source in sources {
+                    guard fileManager.isReadableFile(atPath: source.url.path) else { throw Failure.unreadableSource }
+                    let name = Self.uniqueName(Self.safeName(source.name), used: &usedNames)
+                    let target = folder.appending(path: name)
+                    try fileManager.copyItem(at: source.url, to: target)
+                    try? fileManager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                                                   ofItemAtPath: target.path)
+                    let size = (try? target.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                    stored.files.append(ShareInboxFile(name: name, relativePath: "\(item.id.uuidString)/\(name)",
+                                                       typeIdentifier: source.typeIdentifier, byteCount: size))
+                }
+                try save(stored)
+            } catch {
+                try? fileManager.removeItem(at: folder)
+                throw error
             }
-            var usedNames: Set<String> = []
-            for source in sources {
-                guard fileManager.isReadableFile(atPath: source.url.path) else { throw Failure.unreadableSource }
-                let name = Self.uniqueName(Self.safeName(source.name), used: &usedNames)
-                let target = folder.appending(path: name)
-                try fileManager.copyItem(at: source.url, to: target)
-                try? fileManager.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                                               ofItemAtPath: target.path)
-                let size = (try? target.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                stored.files.append(ShareInboxFile(name: name, relativePath: "\(item.id.uuidString)/\(name)",
-                                                   typeIdentifier: source.typeIdentifier, byteCount: size))
-            }
-            try save(stored)
-        } catch {
-            try? fileManager.removeItem(at: folder)
-            throw error
+            return stored
         }
-        return stored
     }
 
     /// Counts one more offer of the item; does nothing for an unknown ID.
     public func markOffered(_ id: UUID) {
-        guard var item = load(id) else { return }
-        item.offeredCount += 1
-        try? save(item)
+        guard fileManager.fileExists(atPath: directory.path) else { return }
+        try? coordinate {
+            guard var item = load(id) else { return }
+            item.offeredCount += 1
+            try? save(item)
+        }
     }
 
     /// Starts the offers again ("Übernehmen" in the list of parked items); does nothing for an unknown ID.
     public func resetOffers(_ id: UUID) {
-        guard var item = load(id) else { return }
-        item.offeredCount = 0
-        try? save(item)
+        guard fileManager.fileExists(atPath: directory.path) else { return }
+        try? coordinate {
+            guard var item = load(id) else { return }
+            item.offeredCount = 0
+            try? save(item)
+        }
     }
 
     /// Deletes the item and its files.
     public func remove(_ id: UUID) {
-        try? fileManager.removeItem(at: jsonURL(for: id))
-        try? fileManager.removeItem(at: folderURL(for: id))
+        guard fileManager.fileExists(atPath: directory.path) else { return }
+        try? coordinate { removeUnlocked(id) }
     }
 
     // MARK: Reading
 
     /// All readable items, oldest first. Items that are too old, unreadable or of an unknown version are deleted.
     public func pending() -> [ShareInboxItem] {
+        guard fileManager.fileExists(atPath: directory.path) else { return [] }
+        return (try? coordinate { pendingUnlocked() }) ?? []
+    }
+
+    /// The location of a copied file, if it still exists and stays inside the item's folder.
+    public func fileURL(for file: ShareInboxFile, in item: ShareInboxItem) -> URL? {
+        guard !file.relativePath.isEmpty else { return nil }
+        let itemFolder = folderURL(for: item.id).standardizedFileURL
+        let url = directory.appending(path: file.relativePath).standardizedFileURL
+        let prefix = itemFolder.path.hasSuffix("/") ? itemFolder.path : itemFolder.path + "/"
+        guard url.path.hasPrefix(prefix) else { return nil }
+        return fileManager.fileExists(atPath: url.path) ? url : nil
+    }
+
+    // MARK: Coordination & unlocked helpers
+
+    private func coordinate<T>(_ body: () throws -> T) throws -> T {
+        var coordinatorError: NSError?
+        var result: Result<T, Error>?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(writingItemAt: directory, options: .forMerging, error: &coordinatorError) { _ in
+            result = Result { try body() }
+        }
+        if let coordinatorError { throw coordinatorError }
+        guard let result else { throw CocoaError(.fileReadUnknown) }
+        return try result.get()
+    }
+
+    private func removeUnlocked(_ id: UUID) {
+        try? fileManager.removeItem(at: jsonURL(for: id))
+        try? fileManager.removeItem(at: folderURL(for: id))
+    }
+
+    private func pendingUnlocked() -> [ShareInboxItem] {
         guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return [] }
         let cutoff = now().addingTimeInterval(-Self.maximumAge)
         var items: [ShareInboxItem] = []
         var knownFolders: Set<String> = []
         for name in names where name.hasSuffix(".json") {
             let stem = String(name.dropLast(".json".count))
-            knownFolders.insert(stem)
-            guard let id = UUID(uuidString: stem), let item = load(id), item.version == ShareInboxItem.currentVersion,
-                  item.createdAt >= cutoff else {
+            guard let id = UUID(uuidString: stem) else {
+                // Non-UUID metadata (including ".json" with an empty stem) never deletes a sibling path or `directory` itself.
                 try? fileManager.removeItem(at: directory.appending(path: name))
-                try? fileManager.removeItem(at: directory.appending(path: stem))
+                continue
+            }
+            knownFolders.insert(stem)
+            guard let item = load(id), item.version == ShareInboxItem.currentVersion, item.createdAt >= cutoff else {
+                removeUnlocked(id)
                 continue
             }
             items.append(item)
         }
         removeOrphanFolders(names: names, known: knownFolders)
         return items.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
-    }
-
-    /// The location of a copied file, if it still exists.
-    public func fileURL(for file: ShareInboxFile, in item: ShareInboxItem) -> URL? {
-        let url = directory.appending(path: file.relativePath)
-        return fileManager.fileExists(atPath: url.path) ? url : nil
     }
 
     // MARK: Files
@@ -160,15 +199,15 @@ public final class ShareInbox {
     }
 
     /// Drops the oldest items until one more fits.
-    private func makeRoom() {
-        let items = pending()
+    private func makeRoomUnlocked() {
+        let items = pendingUnlocked()
         guard items.count >= Self.maximumItems else { return }
-        for item in items.prefix(items.count - Self.maximumItems + 1) { remove(item.id) }
+        for item in items.prefix(items.count - Self.maximumItems + 1) { removeUnlocked(item.id) }
     }
 
     private func removeOrphanFolders(names: [String], known: Set<String>) {
         let cutoff = now().addingTimeInterval(-Self.orphanAge)
-        for name in names where !name.hasSuffix(".json") && !known.contains(name) {
+        for name in names where !name.hasSuffix(".json") && !known.contains(name) && UUID(uuidString: name) != nil {
             let url = directory.appending(path: name)
             let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let modified, modified < cutoff { try? fileManager.removeItem(at: url) }

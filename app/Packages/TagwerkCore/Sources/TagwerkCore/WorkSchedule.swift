@@ -52,21 +52,23 @@ public func suggestedBlockStart(on day: PlanDay, hours: WorkHours?, minutes: Int
     let dayStart = day.startDate(in: calendar)
     let today = PlanDay(date: now, calendar: calendar)
     let fallbackMinutes = 9 * 60
-    let minutesPerDay = 24 * 60
+    let dayLength = max(1, day.dayLengthMinutes(in: calendar))
     guard day == today else {
-        return dayStart.addingTimeInterval(TimeInterval((hours?.startMinutes ?? fallbackMinutes) * 60))
+        return day.date(wallMinutes: hours?.startMinutes ?? fallbackMinutes, calendar: calendar)
     }
-    let nowMinutes = Int(now.timeIntervalSince(dayStart) / 60)
+    let nowMinutes = max(0, Int(now.timeIntervalSince(dayStart) / 60))
     let nextFullHour = (nowMinutes / 60 + 1) * 60
     var start = nextFullHour
     if let hours {
-        let latest = max(hours.startMinutes, ((hours.endMinutes - minutes) / 60) * 60)
-        start = min(max(nextFullHour, hours.startMinutes), latest)
+        let workStart = day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: calendar)
+        let workEnd = day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar)
+        let latest = max(workStart, ((workEnd - minutes) / 60) * 60)
+        start = min(max(nextFullHour, workStart), latest)
         if start < nowMinutes { start = nextFullHour }
     }
-    if start >= minutesPerDay {
+    if start >= dayLength {
         let nextQuarterHour = (nowMinutes / 15 + 1) * 15
-        start = min(nextQuarterHour, minutesPerDay - 1)
+        start = min(nextQuarterHour, dayLength - 1)
     }
     return dayStart.addingTimeInterval(TimeInterval(start * 60))
 }

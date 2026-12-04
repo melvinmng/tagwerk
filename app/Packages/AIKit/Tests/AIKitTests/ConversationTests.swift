@@ -552,6 +552,43 @@ struct ConversationStoredFormTests {
         #expect(restored.history == conversation.storableHistory)
     }
 
+    @Test func reduceToStoredForm_whileWaitingForConfirmation_closesOpenCallsAndResetsState() async {
+        let conversation = makeConversation()
+        responder.enqueue(.events([call("c1", "create_task", #"{"title":"A"}"#), .completed(usage: nil)]))
+        await conversation.send("Lege A an")
+        #expect(conversation.state == .waitingForConfirmation)
+        #expect(conversation.pendingActions.count == 1)
+
+        conversation.reduceToStoredForm()
+
+        #expect(conversation.state == .idle)
+        #expect(conversation.pendingActions.isEmpty)
+        #expect(Conversation.openCallIDs(in: conversation.history).isEmpty)
+    }
+
+    @Test func cancellation_duringStreaming_resetsToIdle() async {
+        let gate = Gate()
+        let slow = SlowResponder(gate: gate)
+        let conversation = Conversation(responder: slow, tools: handler, model: { throw CancellationError() },
+                                        instructions: { "" }, history: [])
+        await conversation.send("Abbruch")
+        #expect(conversation.state == .idle)
+        #expect(conversation.streamingText.isEmpty)
+    }
+
+    @Test func truncated_treatsUserImagesAsTurnBoundary() {
+        var history: [InputItem] = [.user("Alt"), .assistant("ok"), .userImages(text: "Bild", jpegs: [Data([1])])]
+        for index in 0..<Conversation.maxInputItems {
+            history.append(.functionCall(callID: "c\(index)", name: "list_tasks", arguments: "{}"))
+            history.append(.functionOutput(callID: "c\(index)", output: "[]"))
+        }
+        let trimmed = Conversation.truncated(history)
+        guard case .userImages("Bild", _) = trimmed.first else {
+            Issue.record("truncation must start at the userImages boundary")
+            return
+        }
+    }
+
     @Test func messages_showActivityOnlyForOptedInReadTools() async {
         handler.activityTools = ["read_note"]
         responder.enqueue(.events([call("c1", "list_tasks"), call("c2", "read_note", #"{"note_ids":["note:1"]}"#), .completed(usage: nil)]))

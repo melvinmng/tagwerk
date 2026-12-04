@@ -1,3 +1,4 @@
+import EventKit
 import Foundation
 import Testing
 import TagwerkCore
@@ -12,6 +13,33 @@ struct AlarmMappingTests {
 
     private func date(_ day: Int, _ hour: Int = 0, month: Int = 11) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+    }
+
+    /// The sentence under the preview of a reminder at a time of day (plan KE6b) and the row after the write must say the same.
+    @Test func storedDistance_matchesWhatIsReadBack() {
+        let anchor = date(20, 10)
+        let offsets: [ReminderOffset] = [.at(daysBefore: 1, hour: 18, minute: 0), .at(daysBefore: 1, hour: 10, minute: 0),
+                                         .at(daysBefore: 2, hour: 9, minute: 30), .at(daysBefore: 7, hour: 10, minute: 0),
+                                         .at(daysBefore: 0, hour: 9, minute: 45), .at(daysBefore: 0, hour: 10, minute: 0)]
+        for offset in offsets {
+            let seconds = AlarmMapping.relativeOffset(for: offset, anchor: anchor, isAllDay: false, calendar: calendar)
+            let readBack = AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false)
+            #expect(ReminderStoredDistance.of(offset, start: anchor, isAllDay: false, calendar: calendar) == readBack.map { .distance($0) })
+        }
+        // Across the daylight-saving change the real distance counts as well.
+        let changeDay = date(25, 10, month: 10)
+        let offset = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        let seconds = AlarmMapping.relativeOffset(for: offset, anchor: changeDay, isAllDay: false, calendar: calendar)
+        #expect(ReminderStoredDistance.of(offset, start: changeDay, isAllDay: false, calendar: calendar)
+            == AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false).map { .distance($0) })
+    }
+
+    @Test func storedDistance_afterTheStart_isWhatTheMappingCannotRead() {
+        let anchor = date(20, 10)
+        let offset = ReminderOffset.at(daysBefore: 0, hour: 18, minute: 0)
+        let seconds = AlarmMapping.relativeOffset(for: offset, anchor: anchor, isAllDay: false, calendar: calendar)
+        #expect(AlarmMapping.offset(relativeOffset: seconds ?? 1, isAllDay: false) == nil)
+        #expect(ReminderStoredDistance.of(offset, start: anchor, isAllDay: false, calendar: calendar) == .afterStart)
     }
 
     @Test func relativeOffset_roundTripsWholeUnits() {
@@ -70,5 +98,51 @@ struct AlarmMappingTests {
     @Test func absolute_staysAbsolute() {
         let fixed = ReminderOffset.absolute(date(19, 8))
         #expect(AlarmMapping.relativeOffset(for: fixed, anchor: date(20, 14), isAllDay: false, calendar: calendar) == nil)
+    }
+
+    @Test func applyDraft_onAllDayTransition_removesPreviousRelativeAlarms() {
+        let store = EKEventStore()
+        let event = EKEvent(eventStore: store)
+        event.startDate = date(20, 10)
+        event.endDate = date(20, 11)
+        event.isAllDay = false
+        event.addAlarm(EKAlarm(relativeOffset: -15 * 60))
+
+        var draft = EventDraft(
+            title: "All Day",
+            start: date(20, 0),
+            end: date(21, 0),
+            isAllDay: true,
+            calendarID: "cal",
+            notes: nil,
+            location: nil,
+            url: nil
+        )
+        draft.alarms = [ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)]
+        EventKitGateway.apply(draft, to: event, calendar: calendar)
+
+        #expect(event.alarms?.count == 1)
+        #expect(event.alarms?.first?.relativeOffset == TimeInterval(-6 * 3600))
+    }
+
+    @Test @MainActor func applyAlarmChanges_preservesAbsoluteAlarmsWhenRemovingMatchingOffset() {
+        let store = EKEventStore()
+        let reminder = EKReminder(eventStore: store)
+        let anchor = date(20, 14)
+        reminder.addAlarm(EKAlarm(absoluteDate: anchor.addingTimeInterval(-15 * 60)))
+        reminder.addAlarm(EKAlarm(relativeOffset: -15 * 60))
+
+        EventKitGateway.applyAlarmChanges(
+            to: reminder,
+            anchor: anchor,
+            isAllDay: false,
+            removing: [.before(amount: 15, unit: .minutes)],
+            adding: [.before(amount: 1, unit: .hours)],
+            calendar: calendar
+        )
+
+        #expect(reminder.alarms?.count == 2)
+        #expect(reminder.alarms?.contains(where: { $0.absoluteDate == anchor.addingTimeInterval(-15 * 60) }) == true)
+        #expect(reminder.alarms?.contains(where: { $0.relativeOffset == -3600 }) == true)
     }
 }

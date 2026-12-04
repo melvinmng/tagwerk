@@ -5,6 +5,9 @@ import Foundation
 public enum ReminderKind: String, Codable, CaseIterable, Hashable, Sendable {
     /// Events of the calendars (Apple Calendar), applied when an event is created in Tagwerk.
     case event
+    /// Time blocks Tagwerk writes into the plan calendar, applied when a block is planned.
+    /// Declared after "event": the order of the cases is the order of the settings page.
+    case timeBlock
     case appleReminder, githubIssue, localTask
     case deadline
 
@@ -73,7 +76,7 @@ public struct ReminderDefaults: Codable, Hashable, Sendable {
 
     /// The defaults that behave like the fixed rules before reminders became flexible: tasks and deadlines with a time
     /// remind one lead time before (in hours or minutes, so the moment is the same as with the former fixed rule), tasks without a time at `dateOnlyHour` on their day, all-day deadlines at
-    /// `allDayEventHour` on the evening before; events remind nothing.
+    /// `allDayEventHour` on the evening before; events and time blocks remind nothing (time blocks have no all-day list).
     public static func legacy(leadTimeMinutes: Int, dateOnlyHour: Int = 9, allDayEventHour: Int = 18) -> ReminderDefaults {
         // At most hours: the old rule subtracted absolute minutes, while days count calendar days and would differ by an
         // hour on a day with a daylight-saving change.
@@ -81,7 +84,7 @@ public struct ReminderDefaults: Codable, Hashable, Sendable {
         let lead: ReminderOffset = minutes > 0 && minutes % 60 == 0 ? .before(amount: minutes / 60, unit: .hours)
             : .before(amount: minutes, unit: .minutes)
         return ReminderDefaults(
-            timed: tasks([lead]).merging([.deadline: [lead], .event: []]) { first, _ in first },
+            timed: tasks([lead]).merging([.deadline: [lead], .event: [], .timeBlock: []]) { first, _ in first },
             allDay: tasks([.at(daysBefore: 0, hour: dateOnlyHour, minute: 0)])
                 .merging([.deadline: [.at(daysBefore: 1, hour: allDayEventHour, minute: 0)], .event: []]) { first, _ in first })
     }

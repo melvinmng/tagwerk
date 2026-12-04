@@ -121,6 +121,9 @@ struct FoodValueTests {
         #expect(skyr().isValid)
         #expect(!FoodValue(name: "  ", reference: .per100g, kcal: 10).isValid)
         #expect(!FoodValue(name: "X", reference: .per100g, kcal: -1).isValid)
+        #expect(!FoodValue(name: "X", reference: .per100g, kcal: .infinity).isValid)
+        #expect(!FoodValue(name: "X", reference: .per100g, kcal: .nan).isValid)
+        #expect(!FoodValue(name: "X", reference: .per100g, kcal: 10, protein: .infinity).isValid)
         #expect(FoodValue(name: "Wasser", reference: .per100ml, kcal: 0).isValid)
     }
 

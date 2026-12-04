@@ -510,7 +510,8 @@ final class AppEnvironment {
         planStore.onDayMoveUndone = { id, undone, restored in
             taskActivity.removePlanDayMove(of: id, from: restored, to: undone)
         }
-        self.projectProgress = ProjectProgressStore(
+        // The UI test mode shows fixed demo data and keeps nothing on the device.
+        let projectProgress = ProjectProgressStore(
             sources: UITestMode.isActive
                 ? .demo(now: { UITestMode.now() })
                 : .live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
@@ -519,13 +520,16 @@ final class AppEnvironment {
                                                 blocks: { blockPlanner.blocks(forTaskKeys: $0, in: $1) },
                                                 calendarAvailable: { gateway.calendarAccessState == .fullAccess }),
                         activity: { taskActivity.entries() },
-                        context: context),
+                        context: context, recordActivity: { taskActivity.record($0) }),
+            cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
+        self.projectProgress = projectProgress
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {
                 cache.clear()
                 catalogStore.clear()
+                projectProgress.clearGitHub()
             }
         }
         // "Erledigt" on the Live Activity can start the app in the background, where no list is loaded yet: the tasks
@@ -536,7 +540,10 @@ final class AppEnvironment {
             await taskList.complete(id)
         }
         // Closing the lock rebuilds the rows of an open search, so no passage of a hidden note stays in the model (NL4a).
-        noteLock.onLock = { [weak self] in self?.activeSearch?.evaluate() }
+        noteLock.onLock = { [weak self] in
+            self?.notes.attachments?.cleanupExports()
+            self?.activeSearch?.evaluate()
+        }
         // A locked note is open to the assistant while the lock session is open (NoteStore.lockHoldsBack). When the session ends,
         // the assistant's note session ends with it, so no text of an unlocked note stays in the chat.
         noteLock.attach(to: noteStore, endingNoteSessionOf: assistant)
@@ -631,6 +638,7 @@ final class AppEnvironment {
     func deactivateGitHub() async {
         gitHubCache.clear()
         gitHubCatalogStore.clear()
+        projectProgress.clearGitHub()
         settings.selectedProjectIDs = nil
         await taskList.unregister(.github)
         // After a voluntary sign-out GitHub has no state, so the scheduler would keep its notifications.
@@ -870,10 +878,12 @@ final class AppEnvironment {
     }
 
     /// The text recognised in the scans of each note that has any, by note ID.
-    static func scanTexts(of notes: [NoteRecord], attachments: NoteAttachmentStore?) -> [UUID: String] {
+    static func scanTexts(of notes: [NoteRecord], attachments: NoteAttachmentStore?,
+                          isConcealed: (NoteRecord) -> Bool = { _ in false }) -> [UUID: String] {
         guard let attachments else { return [:] }
         let index = attachments.index()
         return notes.reduce(into: [:]) { result, note in
+            guard !isConcealed(note) else { return }
             let text = NoteAttachmentStore.scanText(text: note.text, index: index)
             if !text.isEmpty { result[note.id] = text }
         }
@@ -949,6 +959,18 @@ final class AppEnvironment {
     /// Wires a search model to the app's sources. Tasks are read from the loaded list, events through the
     /// search reader in the calendars "Planen" reads, completed reminders of the last 12 months and all
     /// completed local tasks on demand.
+    private struct NoteSearchCacheKey: Equatable {
+        var notesRevision: Int
+        var attachmentsRevision: Int
+        var routinesRevision: Int
+        var isUnlocked: Bool
+        var isEnabled: Bool
+        var locksPrivateFolders: Bool
+        var canAuthenticate: Bool
+        var calendarID: Calendar.Identifier
+        var timeZoneID: String
+    }
+
     func makeSearchModel() -> SearchModel {
         let planning = self.planning
         let taskList = self.taskList
@@ -964,21 +986,47 @@ final class AppEnvironment {
         let noteLock = self.noteLock
         let routines = self.routines
         let shopping = self.shopping
+        var cachedNoteKey: NoteSearchCacheKey?
+        var cachedNoteItems: [NoteSearchItem] = []
         var sources = SearchSources(
             openTasks: { sortedTasks(taskList.items, calendar: planning.calendar) },
             events: Self.searchEventSource(searcher: searcher, store: reminderStore, planning: planning, settings: settings),
             calendarNames: Self.searchCalendarNames(planning: planning),
             completedTasks: Self.searchCompletedSource(reminders: reminders, taskList: taskList),
             notes: {
+                let protection = noteLock.protection
+                let key = NoteSearchCacheKey(
+                    notesRevision: notes.revision,
+                    attachmentsRevision: notes.attachments?.revision ?? 0,
+                    routinesRevision: routines.revision,
+                    isUnlocked: noteLock.isUnlocked,
+                    isEnabled: protection.isEnabled,
+                    locksPrivateFolders: protection.locksPrivateFolders,
+                    canAuthenticate: protection.canAuthenticate,
+                    calendarID: planning.calendar.identifier,
+                    timeZoneID: planning.calendar.timeZone.identifier
+                )
+                if let cachedNoteKey, cachedNoteKey == key {
+                    return cachedNoteItems
+                }
                 // A note in a folder shows the folder name as its label; the trash is not searched. The gratitude of the
                 // morning routine is searched here and nowhere else (never by the assistant).
                 let folderNames = Self.folderNames(notes)
                 // Hidden notes are found by their title only, until the lock is open (NL4a).
-                let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: notes.folders().map(\.info))
+                let privateFolderIDs = notes.privateFolderIDs()
+                let isConcealed: (NoteRecord) -> Bool = { noteLock.isConcealed($0, privateFolderIDs: privateFolderIDs) }
                 let live = notes.notes()
-                return Self.appSearchNotes(live: live, folderNames: folderNames, gratitudeDays: routines.gratitudeDays(),
-                                           calendar: planning.calendar, scanTexts: Self.scanTexts(of: live, attachments: notes.attachments),
-                                           isConcealed: { noteLock.isConcealed($0, privateFolderIDs: privateFolderIDs) })
+                let items = Self.appSearchNotes(
+                    live: live,
+                    folderNames: folderNames,
+                    gratitudeDays: routines.gratitudeDays(),
+                    calendar: planning.calendar,
+                    scanTexts: Self.scanTexts(of: live, attachments: notes.attachments, isConcealed: isConcealed),
+                    isConcealed: isConcealed
+                )
+                cachedNoteKey = key
+                cachedNoteItems = items
+                return items
             },
             shopping: Self.searchShoppingSource(shopping: shopping),
             settings: { SettingsSearchIndex.searchItems(for: $0) },

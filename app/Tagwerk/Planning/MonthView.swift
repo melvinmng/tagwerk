@@ -87,7 +87,7 @@ struct MonthView: View {
                     .contextMenu { dayMenu(plan.day) }
                     .dropDestination(for: String.self) { keys, _ in
                         let ids = keys.compactMap(TaskID.init(key:))
-                        Task { for id in ids { await model.assign(id, to: plan.day) } }
+                        Task { await model.assignTasks(ids, to: plan.day) }
                         return !ids.isEmpty
                     }
             }

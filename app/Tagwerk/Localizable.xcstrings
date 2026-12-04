@@ -1975,6 +1975,46 @@
         }
       }
     },
+    "%lld Karte(n)": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Karte"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Karten"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld card"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld Kurzbefehle": {
       "localizations": {
         "en": {
@@ -3012,6 +3052,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld not scheduled"
+          }
+        }
+      }
+    },
+    "%lld nicht geplante(s) Issue(s) ausgeblendet": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nicht geplantes Issue ausgeblendet"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld nicht geplante Issues ausgeblendet"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld issue closed as not planned is hidden"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld issues closed as not planned are hidden"
+                }
+              }
+            }
           }
         }
       }
@@ -6056,6 +6136,16 @@
         }
       }
     },
+    "Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to set or remove. iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them."
+          }
+        }
+      }
+    },
     "Antwort": {
       "localizations": {
         "en": {
@@ -7986,6 +8076,26 @@
         }
       }
     },
+    "Board": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Board"
+          }
+        }
+      }
+    },
+    "Board nicht geladen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Board not loaded"
+          }
+        }
+      }
+    },
     "Brain Dump": {
       "localizations": {
         "en": {
@@ -8551,6 +8661,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The issue will then be assigned to no one."
+          }
+        }
+      }
+    },
+    "Das Issue ist geschlossen, steht aber noch in „%@“. Bitte prüfe es auf GitHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue is closed but still sits in “%@”. Please check it on GitHub."
+          }
+        }
+      }
+    },
+    "Das Issue steht in „%@“, ist aber noch geschlossen. Bitte prüfe es auf GitHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The issue sits in “%@” but is still closed. Please check it on GitHub."
           }
         }
       }
@@ -10004,6 +10134,16 @@
         }
       }
     },
+    "Die Karte wurde nicht verschoben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The card was not moved."
+          }
+        }
+      }
+    },
     "Die Kategorie gilt für jeden Artikel mit diesem Namen.": {
       "localizations": {
         "en": {
@@ -11055,6 +11195,16 @@
         }
       }
     },
+    "Dieses Projekt hat kein Feld „Status“. Das Board zeigt offene und erledigte Issues.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project has no “Status” field. The board shows open and completed issues."
+          }
+        }
+      }
+    },
     "Dieses Projekt steht nicht in der Liste von list_github_targets.": {
       "localizations": {
         "en": {
@@ -11494,6 +11644,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A folder can’t be moved into itself."
+          }
+        }
+      }
+    },
+    "Ein Repository hat keinen Status. Das Board zeigt offene und erledigte Issues.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A repository has no status. The board shows open and completed issues."
           }
         }
       }
@@ -12374,11 +12534,22 @@
       }
     },
     "Erinnerungen, Benachrichtigungen, Standard, Vorlauf": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Reminders, notifications, default, lead time"
+          }
+        }
+      }
+    },
+    "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders, notifications, default, lead time, time blocks, events"
           }
         }
       }
@@ -15261,11 +15432,22 @@
       }
     },
     "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine nur beim Anlegen in Tagwerk.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Applies to everything without reminders of its own. For calendar events only when created in Tagwerk."
+          }
+        }
+      }
+    },
+    "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk."
           }
         }
       }
@@ -17532,6 +17714,16 @@
         }
       }
     },
+    "Keine Karten in „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No cards in “%@”"
+          }
+        }
+      }
+    },
     "Keine Mahlzeiten erfasst": {
       "localizations": {
         "en": {
@@ -17732,6 +17924,16 @@
         }
       }
     },
+    "Keine Verbindung. Die Karte wurde nicht verschoben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No connection. The card was not moved."
+          }
+        }
+      }
+    },
     "Keine Verbindung. Die Schätzung braucht Internet.": {
       "localizations": {
         "en": {
@@ -17748,6 +17950,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No connection. The summary needs the internet."
+          }
+        }
+      }
+    },
+    "Keine Verbindung. Dieses Projekt wurde auf diesem Gerät noch nicht geladen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No connection. This project has not been loaded on this device yet."
           }
         }
       }
@@ -20185,6 +20397,46 @@
         }
       }
     },
+    "Nach „%@“ verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to “%@”"
+          }
+        }
+      }
+    },
+    "Nach „%@“ verschoben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to “%@”"
+          }
+        }
+      }
+    },
+    "Nach „%@“ verschoben, Issue geschlossen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to “%@”, issue closed"
+          }
+        }
+      }
+    },
+    "Nach „%@“ verschoben, Issue wieder geöffnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved to “%@”, issue reopened"
+          }
+        }
+      }
+    },
     "Nachher": {
       "localizations": {
         "en": {
@@ -21393,6 +21645,16 @@
         }
       }
     },
+    "Nummer %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Number %lld"
+          }
+        }
+      }
+    },
     "Nummer eingeben": {
       "localizations": {
         "en": {
@@ -21579,6 +21841,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read-only, GitHub offline"
+          }
+        }
+      }
+    },
+    "Nur lesbar: In diesem Projekt darfst du keine Einträge ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only: you may not change items in this project."
           }
         }
       }
@@ -21779,6 +22051,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline: Changes aren’t possible right now."
+          }
+        }
+      }
+    },
+    "Ohne %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No %@"
           }
         }
       }
@@ -23998,6 +24280,16 @@
         }
       }
     },
+    "Schätzung %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate %@"
+          }
+        }
+      }
+    },
     "Schätzung und Ist": {
       "extractionState": "stale",
       "localizations": {
@@ -24784,6 +25076,16 @@
         }
       }
     },
+    "Spalte %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %@"
+          }
+        }
+      }
+    },
     "Spalte links einfügen": {
       "localizations": {
         "en": {
@@ -24800,6 +25102,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete column"
+          }
+        }
+      }
+    },
+    "Spalten und Felder wie in der Ansicht „%@“ auf GitHub.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columns and fields as in the view “%@” on GitHub."
           }
         }
       }
@@ -27345,6 +27657,46 @@
         }
       }
     },
+    "Verschieben geht erst wieder mit Verbindung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moving works again once you are connected."
+          }
+        }
+      }
+    },
+    "Verschieben nach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to"
+          }
+        }
+      }
+    },
+    "Verschieben nicht möglich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not move the card"
+          }
+        }
+      }
+    },
+    "Verschieben …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move …"
+          }
+        }
+      }
+    },
     "Verschieben: %@ → %@": {
       "localizations": {
         "de": {
@@ -28970,6 +29322,16 @@
         }
       }
     },
+    "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged."
+          }
+        }
+      }
+    },
     "Wird beim ersten Sprechen geladen": {
       "localizations": {
         "en": {
@@ -29215,6 +29577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekday and day of the month come from the due date."
+          }
+        }
+      }
+    },
+    "Wähle bei einer Karte „Verschieben nach“, um sie hierher zu legen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose “Move to” on a card to put it here."
           }
         }
       }
@@ -29594,6 +29966,16 @@
         }
       }
     },
+    "Zeitblöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time blocks"
+          }
+        }
+      }
+    },
     "Zeitblöcke mitverschieben": {
       "localizations": {
         "en": {
@@ -29650,6 +30032,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Centered"
+          }
+        }
+      }
+    },
+    "Ziehe eine Karte auf die Spalte oder wähle „Verschieben nach“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag a card onto the column or choose “Move to”."
           }
         }
       }
@@ -30181,6 +30573,16 @@
         }
       }
     },
+    "Zum Schließen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You lack the permission to close this issue in the repository “%@”. The card was not moved."
+          }
+        }
+      }
+    },
     "Zum Schätzen sendet Tagwerk deine Beschreibung und, wenn du eines aufnimmst, das Foto der Mahlzeit an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.": {
       "extractionState": "stale",
       "localizations": {
@@ -30310,6 +30712,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "About the open proposal"
+          }
+        }
+      }
+    },
+    "Zum Öffnen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You lack the permission to reopen this issue in the repository “%@”. The card was not moved."
           }
         }
       }
@@ -32636,6 +33048,16 @@
         }
       }
     },
+    "zugewiesen an %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "assigned to %@"
+          }
+        }
+      }
+    },
     "zuletzt %@": {
       "localizations": {
         "en": {
@@ -33158,6 +33580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overdue"
+          }
+        }
+      }
+    },
+    "Überfällig: Frist %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue: due %@"
           }
         }
       }

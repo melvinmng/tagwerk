@@ -25,6 +25,7 @@ struct SearchSheet: View {
     @FocusState private var fieldFocused: Bool
     @State private var openTask: TaskItem?
     @State private var openContainers: [TaskContainer] = []
+    @State private var openingTaskID: TaskID?
     @State private var openEvent: CalendarEvent?
     @State private var openNote: NoteTarget?
     @State private var showsShopping = false
@@ -155,8 +156,11 @@ struct SearchSheet: View {
     }
 
     private func open(_ task: TaskItem) {
+        openingTaskID = task.id
         Task {
-            openContainers = task.editableFields.contains(.container) ? await environment.taskList.containers(for: task.id.source) : []
+            let containers = task.editableFields.contains(.container) ? await environment.taskList.containers(for: task.id.source) : []
+            guard openingTaskID == task.id else { return }
+            openContainers = containers
             openTask = task
         }
     }
@@ -404,8 +408,8 @@ struct SearchSheet: View {
         let store = environment.notes
         let lock = environment.noteLock
         guard lock.protection.isActive, !lock.isUnlocked else { return false }
-        let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
-        return store.notes(.all).contains { lock.isConcealed($0, privateFolderIDs: privateFolderIDs) }
+        let privateFolderIDs = store.privateFolderIDs()
+        return store.allNotes().contains { $0.deletedAt == nil && lock.isConcealed($0, privateFolderIDs: privateFolderIDs) }
     }
 
     @ViewBuilder private func sectionView(_ kind: SearchSectionKind) -> some View {

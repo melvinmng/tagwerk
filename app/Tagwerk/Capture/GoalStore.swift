@@ -12,20 +12,40 @@ final class GoalStore {
     private let settings: AppSettings?
     private let calendar: Calendar
     private let now: () -> Date
+    private var plansCache: [GoalPlan]?
+    nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
     init(context: ModelContext, settings: AppSettings? = nil, calendar: Calendar = .current, now: @escaping () -> Date = { Date() }) {
         self.context = context
         self.settings = settings
         self.calendar = calendar
         self.now = now
+        self.didSaveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: nil) { [weak self] _ in
+            if Thread.isMainThread {
+                MainActor.assumeIsolated { self?.invalidateCache() }
+            } else {
+                Task { @MainActor in self?.invalidateCache() }
+            }
+        }
+    }
+
+    deinit {
+        if let didSaveObserver { NotificationCenter.default.removeObserver(didSaveObserver) }
+    }
+
+    private func invalidateCache() {
+        plansCache = nil
     }
 
     // MARK: Reading
 
     /// All plans, oldest first.
     func plans() -> [GoalPlan] {
+        if let plansCache { return plansCache }
         let records = (try? context.fetch(FetchDescriptor<GoalPlanRecord>(sortBy: [SortDescriptor(\.validFromKey)]))) ?? []
-        return records.map(\.value)
+        let mapped = records.map(\.value)
+        plansCache = mapped
+        return mapped
     }
 
     var timeline: GoalTimeline { GoalTimeline(plans: plans()) }
@@ -122,5 +142,6 @@ final class GoalStore {
 
     private func save() {
         try? context.save()
+        plansCache = nil
     }
 }

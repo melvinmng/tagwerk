@@ -147,8 +147,17 @@ final class MealEstimator {
         return zip(answer, matches).map { item, id in
             guard let id, let old = current.first(where: { $0.id == id }) else { return item }
             func close(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.5 }
+            func closeOptional(_ a: Double?, _ b: Double?) -> Bool {
+                switch (a, b) {
+                case (nil, nil): true
+                case let (x?, y?): abs(x - y) < 0.05
+                default: false
+                }
+            }
             if old.name == item.name, old.amount == item.amount, close(old.kcal, item.kcal), close(old.kcalMin, item.kcalMin),
-               close(old.kcalMax, item.kcalMax), close(old.protein, item.protein), close(old.carbs, item.carbs), close(old.fat, item.fat) {
+               close(old.kcalMax, item.kcalMax), close(old.protein, item.protein), close(old.carbs, item.carbs), close(old.fat, item.fat),
+               closeOptional(old.fiber, item.fiber), closeOptional(old.sugar, item.sugar),
+               closeOptional(old.saturatedFat, item.saturatedFat), closeOptional(old.salt, item.salt) {
                 return old
             }
             var merged = item

@@ -217,14 +217,16 @@ final class ShoppingSorter {
     static func apply(_ proposal: Proposal, categories: ShoppingCategoryStore, model: ShoppingModel) {
         for name in proposal.newCategories { _ = try? categories.add(name: name) }
         let all = categories.categories()
+        var pending: [(nameKey: String, categoryID: UUID?, manual: Bool)] = []
         for change in proposal.changes {
             let target = change.toCategory.lowercased()
             if ShoppingBuiltinCategory.isOtherName(target) {
-                categories.assign(nameKey: change.id, to: nil, manual: false)
+                pending.append((nameKey: change.id, categoryID: nil, manual: false))
             } else if let category = all.first(where: { $0.name.lowercased() == target }) {
-                categories.assign(nameKey: change.id, to: category.id, manual: false)
+                pending.append((nameKey: change.id, categoryID: category.id, manual: false))
             }
         }
+        categories.assign(pending)
         model.refreshSections()
     }
 

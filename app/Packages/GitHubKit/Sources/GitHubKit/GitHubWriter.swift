@@ -24,7 +24,8 @@ struct GitHubWriter: Sendable {
                      state: IssueStateChange?) async throws {
         let patch = IssuePatch(title: title, body: body, labels: labels, state: state)
         guard !patch.isEmpty else { return }
-        try await api.rest("PATCH", "repos/\(record.repository)/issues/\(record.number)", body: patch)
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("PATCH", "repos/\(repository)/issues/\(record.number)", body: patch)
     }
 
     /// Sets or clears (`nil`) a field of one project item. Projects without the field are skipped,
@@ -54,7 +55,8 @@ struct GitHubWriter: Sendable {
     func createIssue(repository: String, title: String, body: String?, assignees: [String]) async throws -> String {
         struct NewIssue: Encodable, Sendable { let title: String; let body: String?; let assignees: [String] }
         struct Created: Decodable { let node_id: String }
-        let data = try await api.rest("POST", "repos/\(repository)/issues",
+        let checkedRepository = try GitHubAPI.checked(repository)
+        let data = try await api.rest("POST", "repos/\(checkedRepository)/issues",
                                       body: NewIssue(title: title, body: body, assignees: assignees))
         do {
             return try JSONDecoder().decode(Created.self, from: data).node_id
@@ -65,12 +67,14 @@ struct GitHubWriter: Sendable {
 
     /// Adds people to the assignees of an issue; the existing assignees stay.
     func addAssignees(_ record: GitHubIssueRecord, logins: [String]) async throws {
-        try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
     }
 
     /// Removes people from the assignees of an issue; everyone else stays.
     func removeAssignees(_ record: GitHubIssueRecord, logins: [String]) async throws {
-        try await api.rest("DELETE", "repos/\(record.repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("DELETE", "repos/\(repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
     }
 
     private struct AssigneeList: Encodable, Sendable { let assignees: [String] }
@@ -87,8 +91,62 @@ struct GitHubWriter: Sendable {
     }
 
     func addComment(_ record: GitHubIssueRecord, body: String) async throws {
-        try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/comments", body: ["body": body])
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/comments", body: ["body": body])
     }
+
+    // MARK: Board moves (#355)
+
+    /// Writes a field of a project item by IDs, without a `ProjectPlacement`.
+    func setFieldValue(projectID: String, itemID: String, fieldID: String, value: ProjectItemMove.Value) async throws {
+        let encoded: FieldValue
+        switch value {
+        case .singleSelectOption(let id): encoded = .option(id)
+        case .iteration(let id): encoded = .iteration(id)
+        }
+        let _: Ignored = try await api.query(Self.updateMutation, variables: FieldUpdate(
+            project: projectID, item: itemID, field: fieldID, value: encoded))
+    }
+
+    /// Clears a field of a project item by IDs.
+    func clearFieldValue(projectID: String, itemID: String, fieldID: String) async throws {
+        let _: Ignored = try await api.query(Self.clearMutation, variables: FieldTarget(project: projectID, item: itemID, field: fieldID))
+    }
+
+    /// Closes an issue (GraphQL, by node ID) as completed or as not planned.
+    func closeIssue(id: String, notPlanned: Bool = false) async throws {
+        let _: Ignored = try await api.query(notPlanned ? Self.closeNotPlannedMutation : Self.closeMutation, variables: ["id": id])
+    }
+
+    func reopenIssue(id: String) async throws {
+        let _: Ignored = try await api.query(Self.reopenMutation, variables: ["id": id])
+    }
+
+    /// Whether the issue is open now; `nil` when GitHub does not report a state.
+    func issueIsOpen(id: String) async throws -> Bool? {
+        struct Data: Decodable {
+            struct Node: Decodable { let state: String? }
+            let node: Node?
+        }
+        let data: Data = try await api.query(Self.issueStateQuery, variables: ["id": id])
+        return data.node?.state.map { $0 == "OPEN" }
+    }
+
+    static let closeMutation = """
+    mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: COMPLETED}) { issue { id } } }
+    """
+
+    static let closeNotPlannedMutation = """
+    mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: NOT_PLANNED}) { issue { id } } }
+    """
+
+    static let reopenMutation = """
+    mutation($id: ID!) { reopenIssue(input: {issueId: $id}) { issue { id } } }
+    """
+
+    static let issueStateQuery = """
+    query($id: ID!) { node(id: $id) { ... on Issue { state } } }
+    """
 
     // MARK: GraphQL
 
@@ -130,7 +188,7 @@ struct GitHubWriter: Sendable {
     }
 
     enum FieldValue: Encodable, Sendable {
-        case date(String), option(String), number(Double)
+        case date(String), option(String), number(Double), iteration(String)
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: Key.self)
@@ -138,10 +196,11 @@ struct GitHubWriter: Sendable {
             case .date(let text): try container.encode(text, forKey: .date)
             case .option(let id): try container.encode(id, forKey: .singleSelectOptionId)
             case .number(let number): try container.encode(number, forKey: .number)
+            case .iteration(let id): try container.encode(id, forKey: .iterationId)
             }
         }
 
-        enum Key: String, CodingKey { case date, singleSelectOptionId, number }
+        enum Key: String, CodingKey { case date, singleSelectOptionId, number, iterationId }
     }
 
     /// PATCH body that contains only the fields being changed.

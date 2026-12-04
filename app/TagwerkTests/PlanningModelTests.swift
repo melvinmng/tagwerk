@@ -715,6 +715,59 @@ struct PlanningModelTests {
         #expect(calendarStore.storedEvents.map(\.id) == [block.id])
     }
 
+    // MARK: Alarms of a duplicate (KE5b)
+
+    /// A task with room for a copy and its first block, written with `alarms`.
+    private func blockWithAlarms(_ alarms: [ReminderOffset]) async throws -> (model: PlanningModel, original: CalendarEvent) {
+        addTask("Lesen", estimate: 180)
+        await taskList.reload()
+        let lesen = try #require(taskList.items.first { $0.title == "Lesen" })
+        let block = try blocks.createBlock(for: lesen, start: at(18, 14), minutes: 60, alarms: alarms)
+        let model = await model()
+        return (model, try #require(calendarStore.event(id: block.id)))
+    }
+
+    private func copies(of original: CalendarEvent) -> [CalendarEvent] {
+        calendarStore.storedEvents.filter { $0.id != original.id }
+    }
+
+    @Test func duplicate_copiesTheAlarmsOfTheOriginal() async throws {
+        let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
+        await model.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(Set(calendarStore.alarms(ofEvent: copy.id)) == [.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
+        // The original keeps its alarms.
+        #expect(calendarStore.alarms(ofEvent: original.id).count == 2)
+    }
+
+    @Test func duplicate_ofABlockWithoutAlarms_staysWithoutDespiteTheDefault() async throws {
+        var defaults = settings.reminderDefaults
+        defaults.set([.before(amount: 10, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        settings.reminderDefaults = defaults
+        let (model, original) = try await blockWithAlarms([])
+        #expect(calendarStore.alarms(ofEvent: original.id).isEmpty)
+        await model.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(calendarStore.alarms(ofEvent: copy.id).isEmpty)
+    }
+
+    @Test func duplicate_dropsFixedMoments() async throws {
+        let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
+        // A fixed moment as the calendar app can set it; it would fire at the time of the original on the copy as well.
+        calendarStore.alarmsByEvent[original.id] = [.before(amount: 15, unit: .minutes), .absolute(at(18, 13, 30))]
+        await model.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
+    }
+
+    @Test func duplicate_keepsRelativeDistances_atTheNewStart() async throws {
+        let (model, original) = try await blockWithAlarms([.before(amount: 15, unit: .minutes)])
+        await model.duplicateBlock(original)
+        let copy = try #require(copies(of: original).first)
+        #expect(copy.start != original.start)
+        #expect(calendarStore.alarms(ofEvent: copy.id) == [.before(amount: 15, unit: .minutes)])
+    }
+
     @Test func duplicateBlock_fullyPlanned_usesDefaultDuration_andBuffer() async throws {
         settings.bufferMinutes = 10
         settings.defaultTaskMinutes = 30

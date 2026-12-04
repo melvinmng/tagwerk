@@ -50,6 +50,9 @@ enum AuditAllowlist {
         "Einstellungen › Datensicherung › Verschlüsselung", "Einstellungen › Datensicherung › Sicherheitskopien",
     ]
 
+    /// The pages "Standard-Erinnerungen" and its page "Zeitblöcke" in the default size (`ReminderDefaultsUITests`).
+    private static let reminderDefaultsScreens = ["Einstellungen › Standard-Erinnerungen", "Einstellungen › Standard-Erinnerungen › Zeitblöcke"]
+
     /// A screen name and its name in the large text run (AX5, dark mode).
     private static func withLargeText(_ screens: [String]) -> [String] { screens + screens.map { "AX5/dark " + $0 } }
     /// The screens on which the secondary texts of the first contrast entry were reported (collect runs of 2026-11-25), with
@@ -193,6 +196,28 @@ enum AuditAllowlist {
             + "(first run with that part, default size) like the note under the weekly chart. The note under the status history "
             + "(`projectProgress.statusNote`, the same `.footnote` style, three lines) was reported in both attempts of run 46036009837 "
             + "(default size) and not in the first attempt of run 46013173609 on the same view code."),
+        Entry(auditType: .dynamicType, labels: [
+            "Board", "[^·]+ \\d+( · [^·]+ \\d+)*",
+        ], screens: ["Projektseite"], reason:
+            "The title and the distribution line of the row \"Board\" at the head of the project page (#355, `ProjectBoardEntryRow`: `.body` and "
+            + "`.subheadline` texts in a `NavigationLink`, the same styles as the rows of the overview). Reported \"partially unsupported\" in both "
+            + "collect runs of 2026-12-03 on the commit with the row (`AccessibilityAuditUITests/testAuditProjectProgress`, default size; one "
+            + "finding for each of the two texts, always the same two frames) and in every run of 2026-12-02 that had the row; not in two "
+            + "runs of the commit before the row. Moving the `accessibilityElement` modifier (outside the link, inside it, as combine, hiding "
+            + "the texts and labelling the link), `fixedSize` on both texts and a height of the distribution bar that scales with the text size "
+            + "(collect run 2 of 2026-12-03) did not change it, so it is the mechanism of the rows of \"Aufgaben\" (entries above: title and "
+            + "second line of a `NavigationLink` row), not the wiring or a fixed height of the row. The AX5 run (collect run of 2026-12-03) "
+            + "checks the clipping and reports nothing for the page that is not already accepted. Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: [
+            "Spalten und Felder wie in der Ansicht „.+“ auf GitHub\\.", "Stand: .+",
+        ], screens: ["Projekt-Board", "Projekt-Board Erledigt"], reason:
+            "The two footnotes at the end of the board (#355): the line \"Spalten und Felder wie in der Ansicht … auf GitHub.\" and \"Stand: …\", "
+            + "both `.footnote` rows in `.secondaryText` of a section of their own, the same construction as the footer of the project page (`footerSection`) "
+            + "and the notes under the charts (entries above). Reported \"partially unsupported\" in both default-size collect runs of 2026-12-03 "
+            + "(`testAuditProjectProgress`: board with the column Ready in both runs, with the column Done in the second), always these two "
+            + "texts and no other element of the board (not the cards, the bar or the notes of other kinds). Putting them in a section footer "
+            + "instead of rows (collect run 2) did not change it. The AX5 run reports nothing for the board that is not already accepted (clipping and contrast; the "
+            + "page grows with the text size). Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: [
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
@@ -429,6 +454,25 @@ enum AuditAllowlist {
             + "footer of the list of safety copies, plain `Text` in a `Section` without a line limit, so they wrap. Not measured at AX5 for these "
             + "pages: device test list (Dynamic Type at the largest size on all four pages)."),
 
+        // MARK: Default reminders (KE3b)
+        Entry(auditType: .dynamicType, labels: [
+            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*", "Eigene …",
+        ], screens: reminderDefaultsScreens, reason:
+            "The two footers and the row \"Eigene …\" of the pages \"Standard-Erinnerungen\" and \"Zeitblöcke\" are plain `Text` in a `Section` footer "
+            + "and a `NavigationLink` label, both with text styles that scale; the audit still reports a partial lack of Dynamic Type support, as it "
+            + "does for the footers of the backup and recipe pages above. First run "
+            + "of this audit (2026-12-03, two repetitions, `ReminderDefaultsUITests.testAuditReminderDefaults`): these three patterns were the only "
+            + "Dynamic Type findings of the two pages. The AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) audits clipping and contrast."),
+        Entry(auditType: .textClipped, labels: [
+            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*",
+        ], screens: reminderDefaultsScreens, reason:
+            "The audit warns that the two footers \"may be clipped at larger Dynamic Type sizes\": plain `Text` in a `Section` footer without a "
+            + "line limit, so they wrap, as the long footers of the backup pages above. First run of this audit (2026-12-03, two repetitions): "
+            + "only these two footers were reported; the AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) checks them at the "
+            + "largest size."),
+
         // MARK: Barcode scan sheet (#319)
         Entry(auditType: .contrast, labels: ["Suchen", "Erneut scannen", "Selbst anlegen"],
               screens: ["AX5/dark Strichcode (Nummer eingeben)", "AX5/dark Strichcode (nicht gefunden)"], reason:
@@ -441,6 +485,21 @@ enum AuditAllowlist {
             "The cancel button of the navigation bar (system control) and the footer of the result form, plain `Text` styles; the audit reports a "
             + "partial lack of Dynamic Type support at the default size in 2 of 2 repetitions of a collect run on 2026-11-25, the same finding as for "
             + "\"Abbrechen\" and the footers of the recipe screens above. At AX5 the sheet is audited for clipping and contrast, and both texts grow and wrap."),
+
+        // Page "Erinnerungen" of the detail sheet of an event or time block (plan kalender-erinnerungen, task A2).
+        Entry(auditType: .dynamicType, labels: ["Eigene …", "Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
+              screens: ["Termin › Erinnerungen"], reason:
+            "The row \"Eigene …\" (a plain `Text` in a `NavigationLink`, the same row as on the other selection pages) and the footer of the selection "
+            + "list (plain `Text` in `.footnote`, no fixed frame, no line limit) report a partial lack of Dynamic Type support at the default size "
+            + "(run of 2026-12-03, all repetitions of the run, with the page at full sheet height): the same finding as for the footers of the "
+            + "barcode and recipe screens above. At AX5 the page is audited for clipping and contrast; both texts grow and wrap there."),
+        Entry(auditType: .textClipped, labels: ["Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
+              screens: ["Termin › Erinnerungen", "AX5/dark Termin › Erinnerungen"], reason:
+            "The footer of the selection list at the end of the page (three to five lines in `.footnote`, frame 370 × 62 pt at the default size): "
+            + "reported \"may be clipped at larger Dynamic Type sizes\" at the default size and at AX5 (run of 2026-12-03). The footer is a "
+            + "plain `Text` without a fixed frame or line limit in a list that grows with the text size, and nothing of it is cut in the "
+            + "screenshots of the run; the same mechanism as for the explanation lines under the time section of the project page above. "
+            + "Stays on the device test list (large text)."),
 
         // MARK: Hit area
         Entry(auditType: .hitRegion, labels: ["Eingabe löschen"], screens: ["Suche"], reason:
@@ -749,7 +808,10 @@ enum AuditAllowlist {
         // identifier, frame 0×0), seen in a local run of the audit class on 2026-11-27 and as "unconfirmed" in a CI run (reported by one
         // of the two passes that a finding needs); the section is a plain list of rows that grows with the text size and the AX5 run
         // checks the clipping of the page. Stays on the device test list (large text).
-        return currentScreen == "Projektseite Änderungen" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)"
+        // "Projektseite Zeit": the same finding in the collect runs of 2026-12-03: once in each of two runs with the row "Board" (#355) at the
+        // head of the page, and 7 times in a run in which the row was switched off, so the row does not cause it; the page is the same plain
+        // list and the AX5 run checks its clipping.
+        return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)"
             || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
             || (currentScreen == "Rezepte" && issue.detailedDescription.contains("UISearchBarTextField"))
     }

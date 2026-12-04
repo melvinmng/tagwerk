@@ -34,6 +34,8 @@ final class NoteStore {
     @ObservationIgnored let notesCache = NoteFetchCache<NoteRecord>()
     @ObservationIgnored let foldersCache = NoteFetchCache<NoteFolderRecord>()
     @ObservationIgnored let sessionsCache = NoteFetchCache<BibleStudySessionRecord>()
+    @ObservationIgnored private var privateFolderIDsCache: Set<UUID>?
+    @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
 
     /// Called after a Bible Study session was started or completed: the reminder names the next verse and drops the day of a
@@ -67,6 +69,27 @@ final class NoteStore {
         notesCache.invalidate()
         foldersCache.invalidate()
         sessionsCache.invalidate()
+        privateFolderIDsCache = nil
+    }
+
+    func registerFlush(id: UUID, _ action: @escaping @MainActor () -> Void) {
+        pendingFlushes[id] = action
+    }
+
+    func unregisterFlush(id: UUID) {
+        pendingFlushes.removeValue(forKey: id)
+    }
+
+    func flushPendingEdits() {
+        for action in pendingFlushes.values { action() }
+    }
+
+    func privateFolderIDs() -> Set<UUID> {
+        _ = revision
+        if let privateFolderIDsCache { return privateFolderIDsCache }
+        let ids = NoteFolderRules.privateFolderIDs(in: folders().map(\.info))
+        privateFolderIDsCache = ids
+        return ids
     }
 
     // MARK: Reading
@@ -128,7 +151,7 @@ final class NoteStore {
     /// assistant's note access, the suggestions, the translations and the recipe picker use (`NoteFolderRules.mayLeaveDevice`).
     func isPrivate(_ note: NoteRecord) -> Bool {
         !NoteFolderRules.mayLeaveDevice(kind: note.kind, folderID: note.folderID,
-                                        privateFolderIDs: NoteFolderRules.privateFolderIDs(in: folders().map(\.info)),
+                                        privateFolderIDs: privateFolderIDs(),
                                         isLocked: lockHoldsBack(note.isLocked))
     }
 
@@ -209,14 +232,23 @@ final class NoteStore {
     @discardableResult
     func duplicate(_ id: UUID, text: String) -> NoteRecord? {
         guard let original = note(id: id), original.deletedAt == nil, original.kind == .free else { return nil }
-        if let folderID = original.folderID, folder(id: folderID)?.role?.isPrivate == true { return nil }
+        guard !lockHoldsBack(original.isLocked) else { return nil }
+        if let folderID = original.folderID, privateFolderIDs().contains(folderID) { return nil }
         guard let copy = create(text: text, kind: .free, folderID: original.folderID) else { return nil }
-        guard let attachments else { return copy }
-        let referenced = MarkdownText.attachmentReferences(in: copy.text)
-        let mapping = attachments.duplicate(ids: referenced, to: copy.id)
-        guard !mapping.isEmpty else { return copy }
-        copy.text = MarkdownText.replacingAttachmentIDs(in: copy.text, with: mapping)
-        save()
+        var needsSave = false
+        if original.isLocked {
+            copy.isLocked = true
+            needsSave = true
+        }
+        if let attachments {
+            let referenced = MarkdownText.attachmentReferences(in: copy.text)
+            let mapping = attachments.duplicate(ids: referenced, to: copy.id)
+            if !mapping.isEmpty {
+                copy.text = MarkdownText.replacingAttachmentIDs(in: copy.text, with: mapping)
+                needsSave = true
+            }
+        }
+        if needsSave { save() }
         return copy
     }
 

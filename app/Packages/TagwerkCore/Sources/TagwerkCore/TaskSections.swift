@@ -50,14 +50,28 @@ public func groupedSections(_ items: [TaskItem], now: Date, calendar: Calendar) 
     let bySection = Dictionary(grouping: items) { section(for: $0, now: now, calendar: calendar) }
     return TaskSection.allCases.compactMap { section in
         guard let members = bySection[section], !members.isEmpty else { return nil }
-        return (section, members.sorted { isOrderedBefore($0, $1, calendar: calendar) })
+        return (section, sortedTasks(members, calendar: calendar))
     }
 }
 
 /// The app-wide task order: earliest due first (none last), then priority (P1 first, none last), then source
 /// (Reminders, GitHub, local), then title. Used by every list of tasks.
 public func sortedTasks(_ items: [TaskItem], calendar: Calendar) -> [TaskItem] {
-    items.sorted { isOrderedBefore($0, $1, calendar: calendar) }
+    guard items.count > 1 else { return items }
+    let keyed = items.map { item in
+        (
+            item: item,
+            due: item.due?.startDate(in: calendar) ?? .distantFuture,
+            priority: item.priority?.rawValue ?? Int.max,
+            source: TaskSource.allCases.firstIndex(of: item.id.source) ?? 0
+        )
+    }
+    return keyed.sorted { lhs, rhs in
+        if lhs.due != rhs.due { return lhs.due < rhs.due }
+        if lhs.priority != rhs.priority { return lhs.priority < rhs.priority }
+        if lhs.source != rhs.source { return lhs.source < rhs.source }
+        return lhs.item.title.localizedStandardCompare(rhs.item.title) == .orderedAscending
+    }.map(\.item)
 }
 
 public func isOrderedBefore(_ lhs: TaskItem, _ rhs: TaskItem, calendar: Calendar) -> Bool {

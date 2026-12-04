@@ -110,8 +110,9 @@ final class ShoppingModel {
 
     /// Sorts the open items into sections again, e.g. after categories or assignments changed.
     func refreshSections() {
+        let currentCategories = categories.categories()
         sections = ShoppingSections.make(open: openRecords.map(Self.item), assignments: categories.assignments(),
-                                         categories: categories.categories(), dictionary: dictionary)
+                                         categories: currentCategories, dictionary: dictionary)
         openItems = sections.flatMap(\.items)
     }
 
@@ -334,6 +335,9 @@ final class ShoppingModel {
         // Name key of every open item, carried along from rename to rename. Items that rename to the same name go together.
         var keyByID = Dictionary(openRecords.map { ($0.id, ShoppingName.key($0.title)) }, uniquingKeysWith: { first, _ in first })
         let targetByID = Dictionary(applicable.map { ($0.itemID, ShoppingName.key($0.newName)) }, uniquingKeysWith: { first, _ in first })
+        var assignments = categories.assignments()
+        let allCategories = categories.categories()
+        var pendingAssignments: [(nameKey: String, categoryID: UUID?, manual: Bool)] = []
         for change in applicable {
             let oldKey = ShoppingName.key(change.oldName)
             let newKey = ShoppingName.key(change.newName)
@@ -345,12 +349,15 @@ final class ShoppingModel {
                     report.skipped += 1
                     continue
                 }
-                let section = categoryToKeep(oldKey: oldKey, newKey: newKey)
+                let section = categoryToKeep(oldKey: oldKey, newKey: newKey, assignments: assignments, categories: allCategories)
                 record.title = String(change.newName.trimmingCharacters(in: .whitespacesAndNewlines)
                     .prefix(ShoppingInputParser.maxNameLength))
                 _ = try store.save(record, recurrence: .unchanged)
                 keyByID[change.itemID] = newKey
-                if let section { categories.assign(nameKey: newKey, to: section.id, manual: section.isManual) }
+                if let section {
+                    pendingAssignments.append((nameKey: newKey, categoryID: section.id, manual: section.isManual))
+                    assignments[newKey] = ShoppingAssignmentInfo(categoryID: section.id, isManual: section.isManual)
+                }
                 report.renamed.append(Renamed(id: change.itemID, oldName: change.oldName, newName: record.title))
             } catch TaskWriteError.notFound {
                 report.skipped += 1
@@ -359,16 +366,16 @@ final class ShoppingModel {
                 if report.errorMessage == nil { report.errorMessage = TaskListModel.message(for: error) }
             }
         }
+        categories.assign(pendingAssignments)
         await reload()
         return report
     }
 
     /// The category of `oldKey` to give `newKey`, when the new name would be filed under another one and has no assignment of
     /// its own: a translated item stays in its section.
-    private func categoryToKeep(oldKey: String, newKey: String) -> (id: UUID?, isManual: Bool)? {
-        let assignments = categories.assignments()
+    private func categoryToKeep(oldKey: String, newKey: String, assignments: [String: ShoppingAssignmentInfo],
+                                categories all: [ShoppingCategoryInfo]) -> (id: UUID?, isManual: Bool)? {
         guard assignments[newKey] == nil else { return nil }
-        let all = categories.categories()
         let oldCategory = ShoppingClassifier.categoryID(forKey: oldKey, assignments: assignments, categories: all, dictionary: dictionary)
         let newCategory = ShoppingClassifier.categoryID(forKey: newKey, assignments: assignments, categories: all, dictionary: dictionary)
         guard oldCategory != newCategory else { return nil }

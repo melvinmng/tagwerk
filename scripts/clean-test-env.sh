@@ -75,8 +75,20 @@ echo "Worktrees found: ${#live_keys}"
 run_is_active() {
   local holder
   holder=$(cat "$LOG_ROOT/$1/run.lock/pid" 2>/dev/null || true)
-  [[ -n "$holder" ]] && kill -0 "$holder" 2>/dev/null
+  [[ "$holder" =~ '^[1-9][0-9]*$' ]] && kill -0 "$holder" 2>/dev/null
 }
+
+simulators_json=""
+if ! simulators_json=$(xcrun simctl list devices available -j 2>/dev/null); then
+  echo "Failed to list available simulators (xcrun simctl)." >&2
+  exit 1
+fi
+simulators_lines=$(print -rn -- "$simulators_json" | /usr/bin/python3 -c '
+import json, sys
+for devices in json.load(sys.stdin)["devices"].values():
+    for device in devices:
+        print("|".join([device["udid"], device["state"], device["name"]]))
+') || exit 1
 
 failures=0
 simulators_listed=0
@@ -90,12 +102,7 @@ while IFS='|' read -r udid state name; do
   [[ "$name" == "Tagwerk Tests Slot "* ]] || continue
   echo "  $name ($state)"
   pool_found=1
-done < <(xcrun simctl list devices available -j 2>/dev/null | /usr/bin/python3 -c '
-import json, sys
-for devices in json.load(sys.stdin)["devices"].values():
-    for device in devices:
-        print("|".join([device["udid"], device["state"], device["name"]]))
-')
+done <<<"$simulators_lines"
 (( pool_found )) || echo "  none yet"
 
 echo
@@ -128,12 +135,7 @@ while IFS='|' read -r udid state name; do
   else
     echo "  would delete  $name ($udid, $reason)"
   fi
-done < <(xcrun simctl list devices available -j 2>/dev/null | /usr/bin/python3 -c '
-import json, sys
-for devices in json.load(sys.stdin)["devices"].values():
-    for device in devices:
-        print("|".join([device["udid"], device["state"], device["name"]]))
-')
+done <<<"$simulators_lines"
 (( simulators_listed > 0 )) || echo "  nothing to delete"
 
 echo

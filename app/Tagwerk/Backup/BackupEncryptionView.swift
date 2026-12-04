@@ -58,6 +58,7 @@ struct BackupEncryptionView: View {
         }
         .navigationTitle("Verschlüsselung")
         .navigationBarTitleDisplayMode(.inline)
+        .task { service.refreshKeyStatus() }
         .sheet(item: $passwordSheet) { purpose in
             PasswordSheet(purpose: purpose) { material in
                 do {

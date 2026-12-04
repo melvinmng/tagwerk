@@ -29,9 +29,12 @@ struct BlockDaySheet: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Verschieben") {
-                            let oldDay = PlanDay(date: block.start, calendar: model.calendar)
-                            let start = Int(block.start.timeIntervalSince(oldDay.startDate(in: model.calendar)) / 60)
-                            Task { await model.moveBlock(block, toStartMinutes: start, on: PlanDay(date: date, calendar: model.calendar)) }
+                            let calendar = model.calendar
+                            let parts = calendar.dateComponents([.hour, .minute], from: block.start)
+                            let wallStart = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+                            let targetDay = PlanDay(date: date, calendar: calendar)
+                            let targetElapsedStart = targetDay.elapsedMinutes(forWallMinutes: wallStart, calendar: calendar)
+                            Task { await model.moveBlock(block, toStartMinutes: targetElapsedStart, on: targetDay) }
                             dismiss()
                             onMoved()
                         }

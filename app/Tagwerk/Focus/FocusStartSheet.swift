@@ -74,6 +74,7 @@ struct FocusStartSheet: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                    .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
                     NavigationLink { FocusSettingsView() } label: {
                         Text("Fokus-Einstellungen").frame(maxWidth: .infinity)
                     }

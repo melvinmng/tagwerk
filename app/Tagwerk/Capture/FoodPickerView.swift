@@ -87,12 +87,12 @@ struct FoodPickerSection: View {
     var body: some View {
         // Reading the revision makes the list follow a save or a delete.
         let _ = coordinator.revision
-        let foods = environment.foods
-        let results = foods.search(query)
+        let allFoods = environment.foods.foods()
+        let results = FoodSearch.matching(allFoods, query: query)
         Section {
             if results.isEmpty {
-                Text(foods.isEmpty ? "Hier erscheinen Lebensmittel, die du anlegst: mit Werten je 100 g, je 100 ml oder je Stück."
-                                   : "Kein Lebensmittel passt zu deiner Suche.")
+                Text(allFoods.isEmpty ? "Hier erscheinen Lebensmittel, die du anlegst: mit Werten je 100 g, je 100 ml oder je Stück."
+                                      : "Kein Lebensmittel passt zu deiner Suche.")
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
             ForEach(results) { food in
@@ -110,7 +110,7 @@ struct FoodPickerSection: View {
                 .accessibilityIdentifier(AccessibilityID.Food.row)
                 .swipeActions {
                     Button(role: .destructive) {
-                        foods.delete(food.id)
+                        environment.foods.delete(food.id)
                         coordinator.listChanged()
                     } label: { Label("Löschen", systemImage: "trash") }
                     Button { coordinator.startEditing(food) } label: { Label("Bearbeiten", systemImage: "pencil") }

@@ -187,16 +187,32 @@ final class AppTools: ToolHandler {
 
     /// One event as the assistant sees it (`list_events` and `search`).
     func eventSummary(_ event: CalendarEvent, deadlineIDs: Set<String>) -> [String: Any] {
+        let calendar = planning.calendar
         var item: [String: Any] = ["id": event.id, "title": event.title, "allDay": event.isAllDay, "busy": event.isBusy,
                                    "calendarId": event.calendarID, "editable": event.isEditable && !event.isInvitation,
                                    "recurring": event.isRecurring]
         if let name = planning.calendarTitle(event.calendarID) { item["calendar"] = name }
         if let location = event.location, !location.isEmpty { item["location"] = location }
-        item["start"] = event.start.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
-        item["end"] = event.end.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
+        if event.isAllDay {
+            let startDay = PlanDay(date: event.start, calendar: calendar)
+            let endDate = max(event.start, event.end.addingTimeInterval(-1))
+            let endDay = PlanDay(date: endDate, calendar: calendar)
+            item["start"] = AIPlanner.dayString(startDay)
+            item["end"] = AIPlanner.dayString(endDay)
+        } else {
+            item["start"] = Self.localDateTime(event.start, calendar: calendar)
+            item["end"] = Self.localDateTime(event.end, calendar: calendar)
+        }
         if let task = planning.linkedTask(eventID: event.id) { item["linkedTask"] = task.id.key }
         if deadlineIDs.contains(event.id) { item["deadline"] = true }
         return item
+    }
+
+    private static func localDateTime(_ date: Date, calendar: Calendar) -> String {
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return String(format: "%04d-%02d-%02dT%02d:%02d",
+                      components.year ?? 0, components.month ?? 1, components.day ?? 1,
+                      components.hour ?? 0, components.minute ?? 0)
     }
 
     private func listEvents(from: PlanDay, to: PlanDay) throws -> String {
