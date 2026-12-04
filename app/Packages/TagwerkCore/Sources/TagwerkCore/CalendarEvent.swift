@@ -26,6 +26,9 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
     /// Coordinates of the event's structured location, when the calendar app resolved the address.
     public var latitude: Double?
     public var longitude: Double?
+    /// The alarms of the event that Tagwerk can show (no location alarms, none after the start), as the calendar read them
+    /// together with the event. Empty for an event without alarms. Editing reads them again through `CalendarStore.alarms(ofEvent:)`.
+    public var alarms: [ReminderOffset] = []
 
     public init(id: String, externalID: String?, calendarID: String, title: String, start: Date, end: Date,
                 isAllDay: Bool, url: URL?, isBusy: Bool, version: String) {
