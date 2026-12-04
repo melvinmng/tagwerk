@@ -237,13 +237,10 @@ extension UITestCase {
         try audit("Projektseite Änderungen")
         // The board of the project: the row "Board" lies at the head of the page, the chosen column "Erledigt" shows the cards with a check mark.
         let boardRow = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
-        // The page is scrolled down: drag it back to the head, where the row stands (more steps than the other pages need at AX5).
-        var backSteps = 0
-        while !(boardRow.exists && boardRow.isHittable), backSteps < 40 {
-            dragPage(towardsTop: true)
-            backSteps += 1
-        }
-        XCTAssertTrue(boardRow.exists && boardRow.isHittable, "The row Board of the project page is not reachable by scrolling")
+        // The page is scrolled down: drag it back to the head, where the row stands (more steps than the other pages need at AX5). The whole
+        // row has to lie between the bars: at 406 pt it is "hittable" while its middle is still behind the navigation bar, and the tap on
+        // that middle does not reach it.
+        dragUntilClearOfBars(boardRow, towardsTopWhileAbsent: true, what: "The row Board of the project page")
         boardRow.tap()
         XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
         waitUntilScreenIsStable()
