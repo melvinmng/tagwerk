@@ -128,9 +128,12 @@ extension UITestCase {
         onScreen(label: "Abbrechen").tap()
     }
 
-    /// One drag of a fixed length (no inertia) that moves the content of the page down (`towardsTop`) or up.
-    func dragPage(towardsTop: Bool) {
-        let from = towardsTop ? 0.35 : 0.7, to = towardsTop ? 0.65 : 0.4
+    /// One drag of a fixed length (no inertia) that moves the content of the page down (`towardsTop`) or up. `inUpperHalf` starts the
+    /// drag in the upper half of the screen, for pages with a panel over their lower half ("Ohne Uhrzeit" of the day plan, 270 pt high
+    /// in the largest text size): a drag that starts on the panel does not scroll the page.
+    func dragPage(towardsTop: Bool, inUpperHalf: Bool = false) {
+        let from = inUpperHalf ? (towardsTop ? 0.3 : 0.52) : (towardsTop ? 0.35 : 0.7)
+        let to = inUpperHalf ? (towardsTop ? 0.6 : 0.22) : (towardsTop ? 0.65 : 0.4)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
     }
@@ -145,12 +148,13 @@ extension UITestCase {
         }
     }
 
-    /// Drags the page in steps of the same length until the element can be hit (at most 40 steps): down while the element lies
-    /// above the screen, up otherwise.
+    /// Drags the page in steps of the same length until the element can be hit (at most 40 steps): down while the middle of the element
+    /// lies in the upper half of the screen (above it or behind the header), up otherwise. The drags start in the upper half of the
+    /// screen (see `dragPage`). A step (262 pt) is shorter than the band in which the middle of a row can be hit, so no step skips it.
     func dragUntilHittable(_ element: XCUIElement) {
         var steps = 0
         while !element.isHittable, steps < 40 {
-            dragPage(towardsTop: element.frame.maxY <= 0)
+            dragPage(towardsTop: element.frame.midY < app.frame.midY, inUpperHalf: true)
             steps += 1
         }
     }
