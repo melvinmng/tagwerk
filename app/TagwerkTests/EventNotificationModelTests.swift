@@ -146,4 +146,32 @@ struct EventNotificationModelTests {
                                             offsets: [oneHour]))
         #expect(offsets(event).isEmpty)
     }
+
+    @Test func save_thenLeavingAgainWithoutAChange_writesNothing() throws {
+        let event = single()
+        let reminders = model(event)
+        reminders.list.toggle(oneHour)
+        try reminders.save(reach: .onlyThis)
+        #expect(!reminders.hasChanges)
+        #expect(!reminders.asksReach)
+        let revision = overrides.revision
+        try reminders.save(reach: .onlyThis)
+        #expect(overrides.revision == revision)
+    }
+
+    @Test func discard_restoresTheLoadedList() throws {
+        let event = single()
+        let reminders = model(event)
+        reminders.list.toggle(oneHour)
+        reminders.discard()
+        #expect(reminders.list.offsets.isEmpty)
+        #expect(!reminders.hasChanges)
+
+        // After a save, discard goes back to the saved list, not to the first one.
+        reminders.list.toggle(oneHour)
+        try reminders.save(reach: .onlyThis)
+        reminders.list.toggle(oneDay)
+        reminders.discard()
+        #expect(reminders.list.offsets == [oneHour])
+    }
 }

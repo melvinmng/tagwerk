@@ -246,9 +246,10 @@ struct EntrySheet: View {
         environment.settings.deadlineCalendarNotifications && (model.isInDeadlineCalendar(event) || model.isMarkedDeadline(event))
     }
 
-    /// The row for the calendar alarms: for events the user can change; the deadline row takes its place for deadlines.
+    /// The row "Erinnerungen": for every event and block, the alarms of the calendar where the user can change them, else the
+    /// notifications of Tagwerk (KE4b). The deadline row takes its place for deadlines.
     private func showsEventReminders(_ event: CalendarEvent) -> Bool {
-        event.isEditable && !event.isInvitation && !showsDeadlineReminders(event)
+        !showsDeadlineReminders(event)
     }
 
     /// One EventKit read per opened event, not per drawing of the sheet.
@@ -260,7 +261,8 @@ struct EntrySheet: View {
         }
         guard eventRemindersEventID != event.id || eventReminders == nil else { return }
         eventRemindersEventID = event.id
-        eventReminders = EventReminderModel(event: event, alarms: model.alarms(ofEvent: event.id))
+        let notifications = EventNotificationModel(event: event, overrides: environment.reminderOverrides, calendar: model.calendar)
+        eventReminders = EventReminderModel(event: event, alarms: model.alarms(ofEvent: event.id), notifications: notifications)
     }
 
     /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
@@ -290,6 +292,8 @@ struct EntrySheet: View {
     /// Writes the alarms with the current state of the event, so a version changed in the meantime causes no conflict.
     private func saveReminders(span: EventSpan) {
         guard let reminders = eventReminders else { return }
+        let notificationsChanged = reminders.notificationsChanged
+        let addsNotifications = reminders.addsNotifications
         Task {
             do {
                 try await reminders.commit(span: span) { alarms, span in
@@ -299,10 +303,19 @@ struct EntrySheet: View {
                     _ = try await model.updateEventReportingErrors(fresh, with: draft, span: span)
                 }
                 reminderError = nil
+                if notificationsChanged { environment.notifications.scheduleSoon() }
+                if addsNotifications { Task { await askForNotificationPermission() } }
             } catch {
                 reminderError = TaskListModel.message(for: error)
             }
         }
+    }
+
+    /// The first notification of Tagwerk for an event asks iOS for the permission, as the other places that add notifications do.
+    /// This runs after the write and does not hold the page back: the system dialog waits for an answer.
+    private func askForNotificationPermission() async {
+        await environment.notifications.refreshAuthorization()
+        if environment.notifications.authorization == .notDetermined { await environment.notifications.requestAuthorization() }
     }
 
     // MARK: Deadline (DL2, DV1)

@@ -493,6 +493,12 @@ enum AuditAllowlist {
             + "list (plain `Text` in `.footnote`, no fixed frame, no line limit) report a partial lack of Dynamic Type support at the default size "
             + "(run of 2026-12-03, all repetitions of the run, with the page at full sheet height): the same finding as for the footers of the "
             + "barcode and recipe screens above. At AX5 the page is audited for clipping and contrast; both texts grow and wrap there."),
+        Entry(auditType: .dynamicType, labels: ["Eigene …", "Keine"], screens: ["Termin › Erinnerungen (schreibgeschützt)"], reason:
+            "The same page for an event of a read-only calendar (plan kalender-erinnerungen, task C3). \"Eigene …\" is the row of the selection list "
+            + "of the Tagwerk notifications (a plain `Text` in a `NavigationLink`, the same row as on the other selection pages and the entry "
+            + "above). \"Keine\" is the read-only list of the calendar alarms, a plain `Text` in `.secondaryText` without a fixed frame or line "
+            + "limit. Both report the generic partial lack of Dynamic Type support at the default size (run of 2026-12-04 and its retry, "
+            + "page at full sheet height). At AX5 the page is audited for clipping and contrast, and nothing is reported there."),
         Entry(auditType: .textClipped, labels: ["Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
               screens: ["Termin › Erinnerungen", "AX5/dark Termin › Erinnerungen"], reason:
             "The footer of the selection list at the end of the page (three to five lines in `.footnote`, frame 370 × 62 pt at the default size): "
