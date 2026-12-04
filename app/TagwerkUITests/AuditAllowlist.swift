@@ -567,6 +567,9 @@ enum AuditAllowlist {
             let outcomes: [(finding: AuditFinding, outcome: AuditConfirmation.Outcome)]
             do {
                 outcomes = try AuditConfirmation.judge(rejected) {
+                    // A pass that confirms a finding must not run in the same slow moment that produced it (the audit resizes the text
+                    // and reads the layout; on a starved runner that read comes too early), so the next pass waits until the app is quick.
+                    UITestCase.waitUntilAppAnswersQuickly(app)
                     guard try settled() else {
                         abandoned = true
                         throw ConfirmationAborted()
@@ -638,27 +641,48 @@ enum AuditAllowlist {
         return nsError.domain == "com.apple.xcode.xctest.accessibilityAudit" && nsError.code == -56
     }
 
-    /// Runs one audit pass and hands every issue to `collect`. The audit has no timeout setting, and it runs out of time when the
-    /// machine is loaded (several checkouts testing at once). Such a run reports nothing about the screen, so it is repeated
-    /// from scratch, up to three attempts; the issues of an aborted attempt are dropped, so no finding is lost or counted twice.
+    /// Runs one audit pass and hands every issue to `collect`. The audit has no timeout setting: on the CI runners (3 cores, 7 GB) it gave
+    /// up after about 17 s ("Audit failed to complete in time", runs 47226769500, 47241182247 and 47297406970 of 2026-12-04; the three
+    /// attempts of one call took 47 to 53 s together), on a Mac that is not busy the same pass of the same screens takes 2 to 5 s.
+    /// Such a call reports nothing about the screen, so it is repeated from scratch, up to three attempts; the issues of an aborted
+    /// attempt are dropped, so no finding is lost or counted twice. An attempt starts only when the app answers quickly again
+    /// (`UITestCase.waitUntilAppAnswersQuickly`): the audit that ran out of time may still be working in the app, and a second one on
+    /// top of it makes both slower (in two of the three runs the runner or the whole simulator hung after the repeated attempts).
     /// Every other error, and a timeout in the last attempt, still fails the test.
     private static func runAudit(_ app: XCUIApplication, for auditTypes: XCUIAccessibilityAuditType,
                                  attempts: Int = 3, collect: (XCUIAccessibilityAuditIssue) -> Void) throws {
         for attempt in 1...attempts {
+            if attempt > 1 { UITestCase.waitUntilAppAnswersQuickly(app) }
             var issues: [XCUIAccessibilityAuditIssue] = []
+            let started = Date()
             do {
                 try app.performAccessibilityAudit(for: auditTypes) { issue in
                     issues.append(issue)
                     return true
                 }
             } catch where isAuditTimeout(error) && attempt < attempts {
-                print("Accessibility audit timed out (attempt \(attempt) of \(attempts)), running it again")
+                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(UITestCase.hostLoad())), running it again")
                 continue
+            } catch {
+                if isAuditTimeout(error) {
+                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(UITestCase.hostLoad()))")
+                }
+                throw error
+            }
+            // The margin to the time limit, so a slow runner shows in the log before it turns into a failure.
+            let duration = Date().timeIntervalSince(started)
+            if duration > slowAuditSeconds {
+                print("Slow accessibility audit pass: \(seconds(since: started)) s (\(UITestCase.hostLoad()))")
             }
             issues.forEach(collect)
             return
         }
     }
+
+    /// A pass that takes longer than this is reported in the log (the limit of the audit is about 17 s).
+    private static let slowAuditSeconds: TimeInterval = 8
+
+    private static func seconds(since start: Date) -> String { String(format: "%.1f", Date().timeIntervalSince(start)) }
 
     private static func isAccepted(_ issue: XCUIAccessibilityAuditIssue, element: XCUIElement?) -> Bool {
         let coverage = coverage(of: issue, element: element)
