@@ -32,6 +32,7 @@ BackupUITests 88
 BibleStudyTasksUITests 512
 BibleStudyUITests 512
 CaptureUITests 401
+EventReminderUITests 240
 FoodLookupUITests 361
 GitHubProjectPickerUITests 48
 GitHubRepositoryPickerUITests 69

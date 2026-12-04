@@ -6,6 +6,9 @@ struct ReminderOffsetPicker: View {
     let isAllDay: Bool
     let subject: ReminderSubject
     var calendar: Calendar = .tagwerk
+    /// The start of the entry when the reminder is written as a calendar alarm; with it the preview names the distance the
+    /// calendar stores for a time of day. `nil` for Tagwerk notifications and the default settings.
+    var calendarAlarmStart: Date? = nil
     let onAdd: (ReminderOffset) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -17,10 +20,12 @@ struct ReminderOffsetPicker: View {
     @State private var daysBefore = 1
     @State private var time: Date
 
-    init(isAllDay: Bool, subject: ReminderSubject, calendar: Calendar = .tagwerk, onAdd: @escaping (ReminderOffset) -> Void) {
+    init(isAllDay: Bool, subject: ReminderSubject, calendar: Calendar = .tagwerk, calendarAlarmStart: Date? = nil,
+         onAdd: @escaping (ReminderOffset) -> Void) {
         self.isAllDay = isAllDay
         self.subject = subject
         self.calendar = calendar
+        self.calendarAlarmStart = calendarAlarmStart
         self.onAdd = onAdd
         _unit = State(initialValue: isAllDay ? .days : .hours)
         _time = State(initialValue: calendar.date(bySettingHour: 18, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_700_000_000)) ?? .now)
@@ -47,8 +52,12 @@ struct ReminderOffsetPicker: View {
                         .environment(\.timeZone, calendar.timeZone)
                 }
             }
-            Section("Vorschau") {
+            Section {
                 Text(preview)
+            } header: {
+                Text("Vorschau")
+            } footer: {
+                if let storedNote { Text(storedNote).foregroundStyle(Color.orangeText) }
             }
         }
         .navigationTitle("Eigene Erinnerung")
@@ -59,6 +68,7 @@ struct ReminderOffsetPicker: View {
                     onAdd(offset)
                     dismiss()
                 }
+                .disabled(storedDistance == .afterStart)
             }
         }
     }
@@ -74,6 +84,18 @@ struct ReminderOffsetPicker: View {
             let parts = calendar.dateComponents([.hour, .minute], from: time)
             return .at(daysBefore: daysBefore, hour: parts.hour ?? 0, minute: parts.minute ?? 0)
         }
+    }
+
+    /// What the calendar keeps of the reminder; only for a calendar alarm at a time of day.
+    private var storedDistance: ReminderStoredDistance? {
+        guard let calendarAlarmStart else { return nil }
+        return ReminderStoredDistance.of(offset, start: calendarAlarmStart, isAllDay: isAllDay, calendar: calendar)
+    }
+
+    /// The sentence under the preview: the stored distance, or why a moment after the start cannot be added.
+    private var storedNote: String? {
+        guard let calendarAlarmStart else { return nil }
+        return ReminderStoredDistance.note(for: offset, start: calendarAlarmStart, isAllDay: isAllDay, subject: subject, calendar: calendar)
     }
 
     private var preview: String { ReminderText.describe(offset, subject: subject, isAllDay: isAllDay, locale: .current, calendar: calendar) }

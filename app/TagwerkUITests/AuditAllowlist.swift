@@ -486,6 +486,21 @@ enum AuditAllowlist {
             + "partial lack of Dynamic Type support at the default size in 2 of 2 repetitions of a collect run on 2026-11-25, the same finding as for "
             + "\"Abbrechen\" and the footers of the recipe screens above. At AX5 the sheet is audited for clipping and contrast, and both texts grow and wrap."),
 
+        // Page "Erinnerungen" of the detail sheet of an event or time block (plan kalender-erinnerungen, task A2).
+        Entry(auditType: .dynamicType, labels: ["Eigene …", "Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
+              screens: ["Termin › Erinnerungen"], reason:
+            "The row \"Eigene …\" (a plain `Text` in a `NavigationLink`, the same row as on the other selection pages) and the footer of the selection "
+            + "list (plain `Text` in `.footnote`, no fixed frame, no line limit) report a partial lack of Dynamic Type support at the default size "
+            + "(run of 2026-12-03, all repetitions of the run, with the page at full sheet height): the same finding as for the footers of the "
+            + "barcode and recipe screens above. At AX5 the page is audited for clipping and contrast; both texts grow and wrap there."),
+        Entry(auditType: .textClipped, labels: ["Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
+              screens: ["Termin › Erinnerungen", "AX5/dark Termin › Erinnerungen"], reason:
+            "The footer of the selection list at the end of the page (three to five lines in `.footnote`, frame 370 × 62 pt at the default size): "
+            + "reported \"may be clipped at larger Dynamic Type sizes\" at the default size and at AX5 (run of 2026-12-03). The footer is a "
+            + "plain `Text` without a fixed frame or line limit in a list that grows with the text size, and nothing of it is cut in the "
+            + "screenshots of the run; the same mechanism as for the explanation lines under the time section of the project page above. "
+            + "Stays on the device test list (large text)."),
+
         // MARK: Hit area
         Entry(auditType: .hitRegion, labels: ["Eingabe löschen"], screens: ["Suche"], reason:
             "The clear button of the search field (`SearchSheet`) has a 44 × 44 pt frame around its 17 pt glyph, but the audit still "

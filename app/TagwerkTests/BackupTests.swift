@@ -725,6 +725,43 @@ struct BackupTests {
         }
     }
 
+    @Test func backup_keepsEventLists() throws {
+        let context = source.mainContext
+        let day = PlanDay(year: 2026, month: 11, day: 20)
+        context.insert(ReminderOverrideRecord(ReminderOverride(itemKey: "event:evt-9", scope: .seriesFrom(day), storage: .tagwerk,
+                                                               offsets: [.before(amount: 1, unit: .days), .before(amount: 15, unit: .minutes)]),
+                                              updatedAt: clock.now))
+        context.insert(ReminderOverrideRecord(ReminderOverride(itemKey: "event:evt-9", scope: .occurrence("evt-9|1800000000"), storage: .tagwerk,
+                                                               offsets: []), updatedAt: clock.now))
+        try context.save()
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let restored = try target.container.mainContext.fetch(FetchDescriptor<ReminderOverrideRecord>()).compactMap(\.override)
+            .filter { $0.itemKey == "event:evt-9" }
+        #expect(restored.count == 2)
+        let series = try #require(restored.first { $0.scope == .seriesFrom(day) })
+        #expect(series.storage == .tagwerk)
+        #expect(Set(series.offsets) == [.before(amount: 15, unit: .minutes), .before(amount: 1, unit: .days)])
+        let single = try #require(restored.first { $0.scope == .occurrence("evt-9|1800000000") })
+        #expect(single.offsets.isEmpty)
+    }
+
+    @Test func restore_backupWithoutEventLists_plansNoEventNotifications() throws {
+        // The fixture holds a deadline list but no event list, like every backup written before event lists existed.
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let restored = ReminderOverrideStore(context: target.container.mainContext).overrides()
+        #expect(!restored.keys.contains { $0.hasPrefix("event:") })
+        let start = clock.now.addingTimeInterval(86_400)
+        let event = CalendarEvent(id: "evt-9", externalID: nil, calendarID: "cal", title: "Termin", start: start,
+                                  end: start.addingTimeInterval(3600), isAllDay: false, url: nil, isBusy: true, version: "1")
+        let rules = NotificationRules(leadTimeMinutes: 120, includesDeadlineCalendars: false, minimumDelay: 0,
+                                      defaults: target.settings.reminderDefaults, overrides: restored)
+        let plan = notificationPlanResult(tasks: [], deadlineEvents: [], eventReminders: [event], rules: rules, now: clock.now,
+                                          calendar: .tagwerk)
+        #expect(plan.notifications.isEmpty)
+    }
+
     @Test func oldBackupWithoutReminderFields_restores() throws {
         let data = try backup.makeBackupData()
         var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

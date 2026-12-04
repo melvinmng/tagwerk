@@ -1824,8 +1824,6 @@
   "Gilt für alle GitHub-Issues ohne eigene Erinnerungen.": "Applies to all GitHub issues without reminders of their own.",
   "Gilt für alle lokalen Aufgaben ohne eigene Erinnerungen.": "Applies to all local tasks without reminders of their own.",
   "Wird beim Anlegen eines Termins in Tagwerk übernommen. Bestehende Termine bleiben unverändert.": "Applied when you create an event in Tagwerk. Existing events stay unchanged.",
-  "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged.",
-  "Zeitblöcke": "Time blocks",
   "Brain Dump": "Brain Dump",
   "Dream Log": "Dream Log",
   "Dankbar für: %@": "Grateful for: %@",
@@ -2349,7 +2347,6 @@
   "Apple Erinnerungen": "Apple Reminders",
   "Kalendertermine": "Calendar events",
   "Mit Uhrzeit": "With a time",
-  "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk.",
   "Erinnerungen für welche Fälligkeiten ändern?": "Change reminders for which due dates?",
   "Erinnerungen für welche Termine ändern?": "Change reminders for which events?",
   "Ab %@ für alle folgenden": "From %@ on, for all following",
@@ -3202,7 +3199,6 @@
   "Doppelte Termine, Duplikate, Zusammenfassen, Termine": "Duplicate events, duplicates, merge, events",
   "Einkauf, Kategorien, Rezepte, Übersetzen, Sortieren": "Shopping, categories, recipes, translate, sort",
   "Einrichtung, Willkommen, Neu starten": "Setup, welcome, restart",
-  "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events",
   "Ernährung, Kalorien, Wasser, Schritte, Gewicht, Health, Ziele, Lebensmittel": "Nutrition, calories, water, steps, weight, Health, goals, food",
   "Face ID, Code, Sperre, Privat": "Face ID, passcode, lock, private",
   "Foto, Schätzung, KI": "Photo, estimate, AI",
@@ -3394,6 +3390,12 @@
   },
   "%@ ohne Uhrzeit": "%@ without a time",
   "%@ ohne Uhrzeit (%@ zu viel)": "%1$@ without a time (%2$@ over)",
+  "Termin %@": "Event %@",
+  "Termin %@, ganztägig": "Event %@, all day",
+  "Termin hat %@ begonnen": "Event started %@",
+  "Der Kalender speichert das als „%@“. Verschiebst du den Termin, verschiebt sich der Hinweis mit.": "The calendar stores this as “%@”. If you move the event, the alert moves with it.",
+  "Liegt nach dem Beginn. Der Kalender kann das nicht als Hinweis vor dem Termin speichern.": "This is after the start. The calendar can’t store this as an alert before the event.",
+  "Antippen setzt oder entfernt. iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": "Tap to set or remove. iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them.",
   "%lld Karte(n)": {
     "one": "%lld card",
     "other": "%lld cards"
@@ -3431,5 +3433,9 @@
   "Zum Schließen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": "You lack the permission to close this issue in the repository “%@”. The card was not moved.",
   "Zum Öffnen dieses Issues fehlt dir das Recht im Repository „%@“. Die Karte wurde nicht verschoben.": "You lack the permission to reopen this issue in the repository “%@”. The card was not moved.",
   "zugewiesen an %@": "assigned to %@",
-  "Überfällig: Frist %@": "Overdue: due %@"
+  "Überfällig: Frist %@": "Overdue: due %@",
+  "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged.",
+  "Zeitblöcke": "Time blocks",
+  "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk.",
+  "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events"
 }

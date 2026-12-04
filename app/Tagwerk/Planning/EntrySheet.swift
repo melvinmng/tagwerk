@@ -12,6 +12,15 @@ struct EntrySheet: View {
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
     @State private var editingReminders = false
+    /// The alarms of the open event or block while its page "Erinnerungen" is edited (plan KE1b); loaded once per opened event.
+    @State private var eventReminders: EventReminderModel?
+    @State private var showingReminders = false
+    /// The event the model above was loaded for: coming back from the page runs `.task` again and must not replace the model
+    /// (a write that is still running would be shown as the old list).
+    @State private var eventRemindersEventID: String?
+    @State private var askingReminderReach = false
+    /// Why the last write of the alarms failed; the change stays in the model for a second attempt.
+    @State private var reminderError: String?
     @State private var editing = false
     @State private var movingDay = false
     @State private var askingDelete = false
@@ -44,6 +53,8 @@ struct EntrySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
+        // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
+        .interactiveDismissDisabled(eventReminders?.hasChanges == true)
         .presentationDetents([.medium, .large])
     }
 
@@ -102,6 +113,15 @@ struct EntrySheet: View {
             }
         }
 
+        if showsEventReminders(event), let eventReminders {
+            Section {
+                if let reminderError {
+                    Label(reminderError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+                }
+                eventRemindersRow(eventReminders)
+            }
+        }
+
         Section {
             Picker("Zählt als", selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) })) {
                 Text("Belegt").tag(true)
@@ -114,7 +134,7 @@ struct EntrySheet: View {
 
         deadlineSection(event)
         // Its own section: the dialogs of the deadline section hang on it and would be presented once per row.
-        if environment.settings.deadlineCalendarNotifications, model.isInDeadlineCalendar(event) || model.isMarkedDeadline(event) {
+        if showsDeadlineReminders(event) {
             Section { remindersRow(event) }
         }
         if let deadline {
@@ -189,6 +209,17 @@ struct EntrySheet: View {
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .sheet(isPresented: $editingReminders) { DeadlineReminderSheet(event: event, calendar: model.calendar, planning: model) }
+                .navigationDestination(isPresented: $showingReminders) {
+                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start) }
+                }
+                .task(id: event.id) { loadEventReminders(for: event) }
+                .onChange(of: showingReminders) { _, showing in if !showing { finishEditingReminders() } }
+                .confirmationDialog(ReminderReachText.title(.event), isPresented: $askingReminderReach, titleVisibility: .visible) {
+                    let day = PlanDay(date: event.start, calendar: model.calendar)
+                    Button(ReminderReachText.onlyThis(day, calendar: model.calendar)) { saveReminders(span: .thisEvent) }
+                    Button(ReminderReachText.fromThis(day, calendar: model.calendar)) { saveReminders(span: .futureEvents) }
+                    Button("Abbrechen", role: .cancel) { eventReminders?.discard() }
+                }
                 .confirmationDialog(event.isRecurring ? "Dieser Termin wiederholt sich" : "Löschen?", isPresented: $askingDelete,
                                     titleVisibility: .visible) {
                     if event.isRecurring {
@@ -205,6 +236,72 @@ struct EntrySheet: View {
                 }
         } else {
             content
+        }
+    }
+
+    // MARK: Reminders of an event or block (KE1b)
+
+    /// Whether the deadline row (the Tagwerk notifications of a deadline) is shown for this event.
+    private func showsDeadlineReminders(_ event: CalendarEvent) -> Bool {
+        environment.settings.deadlineCalendarNotifications && (model.isInDeadlineCalendar(event) || model.isMarkedDeadline(event))
+    }
+
+    /// The row for the calendar alarms: for events the user can change; the deadline row takes its place for deadlines.
+    private func showsEventReminders(_ event: CalendarEvent) -> Bool {
+        event.isEditable && !event.isInvitation && !showsDeadlineReminders(event)
+    }
+
+    /// One EventKit read per opened event, not per drawing of the sheet.
+    private func loadEventReminders(for event: CalendarEvent) {
+        guard showsEventReminders(event) else {
+            eventReminders = nil
+            eventRemindersEventID = nil
+            return
+        }
+        guard eventRemindersEventID != event.id || eventReminders == nil else { return }
+        eventRemindersEventID = event.id
+        eventReminders = EventReminderModel(event: event, alarms: model.alarms(ofEvent: event.id))
+    }
+
+    /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
+    private func eventRemindersRow(_ reminders: EventReminderModel) -> some View {
+        Button { showingReminders = true } label: {
+            LabeledContent("Erinnerungen") {
+                HStack(spacing: 4) {
+                    Text(reminders.rowSummary(calendar: model.calendar))
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .foregroundStyle(.primary)
+        // One element for VoiceOver: "Erinnerungen, 15 Minuten vorher + 1 weitere, Taste".
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Erinnerungen")
+        .accessibilityValue(reminders.rowSummary(calendar: model.calendar))
+        .accessibilityIdentifier(AccessibilityID.EventReminders.row)
+    }
+
+    /// Called when the page is left: nothing without changes, the question for the reach for a series, else the write.
+    private func finishEditingReminders() {
+        guard let reminders = eventReminders, reminders.hasChanges else { return }
+        if reminders.asksReach { askingReminderReach = true } else { saveReminders(span: .thisEvent) }
+    }
+
+    /// Writes the alarms with the current state of the event, so a version changed in the meantime causes no conflict.
+    private func saveReminders(span: EventSpan) {
+        guard let reminders = eventReminders else { return }
+        Task {
+            do {
+                try await reminders.commit(span: span) { alarms, span in
+                    guard case .event(let fresh, _) = current else { return }
+                    var draft = EventDraft(fresh)
+                    draft.alarms = alarms
+                    _ = try await model.updateEventReportingErrors(fresh, with: draft, span: span)
+                }
+                reminderError = nil
+            } catch {
+                reminderError = TaskListModel.message(for: error)
+            }
         }
     }
 

@@ -39,6 +39,10 @@ public struct ReminderOverride: Hashable, Sendable {
 
     /// Key of the overrides of a deadline series; `baseID` is the identifier of the series without the occurrence part.
     public static func key(deadlineSeries baseID: String) -> String { "deadline:\(baseID)" }
+
+    /// Key of the Tagwerk notifications of an ordinary calendar event; `baseID` is the identifier of the series without
+    /// the occurrence part. Result: "event:<baseID>".
+    public static func key(eventSeries baseID: String) -> String { "event:\(baseID)" }
 }
 
 /// The reminders an entry gets after applying its overrides.
