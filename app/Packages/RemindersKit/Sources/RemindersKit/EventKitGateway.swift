@@ -595,6 +595,10 @@ extension EventKitGateway: CalendarStore {
             result.latitude = coordinate.latitude
             result.longitude = coordinate.longitude
         }
+        // Same translation as `alarms(ofEvent:)`; the list is only read when the event has alarms at all.
+        if event.hasAlarms {
+            result.alarms = Self.offsets(of: event.alarms, anchor: event.startDate, isAllDay: event.isAllDay)
+        }
         return result
     }
 }

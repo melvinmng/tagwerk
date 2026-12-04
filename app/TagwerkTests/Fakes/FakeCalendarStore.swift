@@ -17,11 +17,19 @@ final class FakeCalendarStore: CalendarStore {
 
     func alarms(ofEvent id: String) -> [ReminderOffset] { alarmsByEvent[id] ?? [] }
 
-    func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
-        storedEvents.filter { $0.end > interval.start && $0.start < interval.end && (calendarIDs?.contains($0.calendarID) ?? true) }
+    /// The event as a read returns it: with the alarms of `alarmsByEvent`. `storedEvents` itself stays without alarms.
+    private func withAlarms(_ event: CalendarEvent) -> CalendarEvent {
+        var result = event
+        result.alarms = alarmsByEvent[event.id] ?? []
+        return result
     }
 
-    func event(id: String) -> CalendarEvent? { storedEvents.first { $0.id == id } }
+    func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
+        storedEvents.filter { $0.end > interval.start && $0.start < interval.end && (calendarIDs?.contains($0.calendarID) ?? true) }
+            .map(withAlarms)
+    }
+
+    func event(id: String) -> CalendarEvent? { storedEvents.first { $0.id == id }.map(withAlarms) }
 
     func planCalendar(id: String?) -> ListInfo? { calendars.first { $0.id == id } }
 
@@ -38,7 +46,7 @@ final class FakeCalendarStore: CalendarStore {
                                   isBusy: true, version: "v\(counter)")
         storedEvents.append(event)
         if !draft.alarms.isEmpty { alarmsByEvent[event.id] = draft.alarms }
-        return event
+        return withAlarms(event)
     }
 
     func writableCalendars() -> [ListInfo] { calendars }
@@ -54,7 +62,7 @@ final class FakeCalendarStore: CalendarStore {
         event.location = draft.location
         storedEvents.append(event)
         if let alarms = draft.alarms { alarmsByEvent[event.id] = alarms }
-        return event
+        return withAlarms(event)
     }
 
     /// `.futureEvents` applies the title and the time shift to every later occurrence of the same series ("<id>|<seconds>").
@@ -86,7 +94,7 @@ final class FakeCalendarStore: CalendarStore {
             storedEvents[position].version = "v\(counter)"
             if let alarms = draft.alarms { alarmsByEvent[storedEvents[position].id] = alarms }
         }
-        return storedEvents[index]
+        return withAlarms(storedEvents[index])
     }
 
     func deleteEvent(id: String, span: EventSpan, expectedVersion: String?) throws {
