@@ -68,7 +68,11 @@ final class AIPlanner {
 
     /// Plans the period of `scope` around `anchor`; with `taskID` only that task ("Mit KI planen").
     func plan(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil) async {
-        guard !isPlanning else { return }
+        guard !isPlanning, activeRunToken == nil else { return }
+        let token = UUID()
+        activeRunToken = token
+        state = .planning
+        defer { if activeRunToken == token { activeRunToken = nil } }
         lastRequest = (scope, anchor, taskID)
         notice = nil
         // An undo from before would bring old suggestions back next to the new ones.
@@ -79,8 +83,16 @@ final class AIPlanner {
             planning.anchor = anchor
         }
         await planning.reload()
+        guard !Task.isCancelled, activeRunToken == token else {
+            if activeRunToken == token { state = .idle }
+            return
+        }
         // Day plan: the next two working days (within five calendar days) as move targets and for working ahead.
         let targets = scope == .day ? await laterDays(after: anchor) : []
+        guard !Task.isCancelled, activeRunToken == token else {
+            if activeRunToken == token { state = .idle }
+            return
+        }
         // Suggestions the user moved by hand stay where they are (mockup VM1): their tasks are not planned
         // again, and their time is taken.
         let pinned = pinnedSuggestions(replacedBy: scope, days: Set(planning.days.map(\.day)))
@@ -95,17 +107,25 @@ final class AIPlanner {
             input.days[index].blocks.append(start..<(start + minutes))
         }
         guard !input.tasks.isEmpty, !input.days.isEmpty else {
+            state = .idle
             notice = Self.nothingToPlanMessage
             return
         }
-        state = .planning
         let started = Date()
         do {
             let model = try await model()
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             if consumeModelFallback() { notice = Self.modelFallbackMessage }
             let inputText = String(decoding: try input.modelJSON(), as: UTF8.self)
             let usesExpected = input.tasks.contains { $0.expectedMinutes != nil }
             let firstText = try await answer(model: model, scope: scope, input: [.user(inputText)], usesExpectedMinutes: usesExpected)
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             var (accepted, violations) = validate(try decode(firstText, scope: scope), input: input)
             let firstViolations = violations
             if !violations.isEmpty {
@@ -113,6 +133,10 @@ final class AIPlanner {
                 let retryText = try await answer(model: model, scope: scope, input: [
                     .user(inputText), .assistant(firstText), .user(Self.violationMessage(violations)),
                 ], usesExpectedMinutes: usesExpected)
+                guard !Task.isCancelled, activeRunToken == token else {
+                    if activeRunToken == token { state = .idle }
+                    return
+                }
                 (accepted, violations) = validate(try decode(retryText, scope: scope), input: input)
             }
             let beforeP1 = Self.blockCount(accepted)
@@ -123,17 +147,36 @@ final class AIPlanner {
                 violations: firstViolations + violations)
             var batch = makeBatch(scope: scope, input: input, output: accepted, violations: violations)
             batch.suggestions += pinned.map { var kept = $0; kept.dependsOn = nil; kept.previousPosition = nil; return kept }
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             store.replace(with: batch)
             await planning.reload()
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             state = .idle
         } catch is CancellationError {
-            state = .idle
+            if activeRunToken == token { state = .idle }
         } catch let error as ChatGPTError {
-            guard !Task.isCancelled else { state = .idle; return }
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             state = .failed(error.userMessage)
         } catch is DecodingError {
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             state = .failed(Self.invalidAnswerMessage)
         } catch {
+            guard !Task.isCancelled, activeRunToken == token else {
+                if activeRunToken == token { state = .idle }
+                return
+            }
             state = .failed(Self.invalidAnswerMessage)
         }
     }
@@ -335,6 +378,7 @@ final class AIPlanner {
 
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var runningID: UUID?
+    @ObservationIgnored private var activeRunToken: UUID?
 
     /// Starts planning without blocking the view; the result arrives even if the user switches views.
     func start(scope: PlanScope, anchor: PlanDay, taskID: TaskID? = nil) {
@@ -356,6 +400,7 @@ final class AIPlanner {
         running?.cancel()
         running = nil
         runningID = nil
+        activeRunToken = nil
         if isPlanning { state = .idle }
     }
 

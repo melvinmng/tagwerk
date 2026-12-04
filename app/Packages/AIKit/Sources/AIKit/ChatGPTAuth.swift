@@ -74,7 +74,7 @@ public enum ChatGPTAuth {
         }
         guard let code = value("code"), !code.isEmpty else { throw ChatGPTAuthError.missingCode }
         let clientID = value("client_id")
-        if isRegistration && (clientID == nil || clientID == registrationClientID) {
+        if isRegistration && (clientID?.isEmpty != false || clientID == registrationClientID) {
             throw ChatGPTAuthError.missingIssuedClientID
         }
         return ChatGPTCallback(code: code, clientID: clientID)

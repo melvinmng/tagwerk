@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Foundation
 import os
+import Synchronization
 
 /// The background app refresh (Phase 2 §8, §12.8): loads tasks (GitHub over the network or from the cache)
 /// and reschedules the notifications. It receives only loading and scheduling steps, never an AI feature (§8.4).
@@ -47,6 +48,7 @@ final class BackgroundRefresh {
         await Self.waitAtMost(loadBudget) {
             if await !prepare() { await reload() }
         }
+        guard !Task.isCancelled else { return }
         await reschedule()
         // The plan may have found more notifications than fit the budget: ask for a run before the planned ones are used up.
         if let refill = nextRefill(), refill < now().addingTimeInterval(Self.interval) { await submitNext() }
@@ -71,33 +73,76 @@ final class BackgroundRefresh {
         try await BGTaskScheduler.shared.submitTaskRequest(request)
     }
 
-    /// Runs `work` and returns when it finished or `budget` passed, whichever comes first. The work keeps running.
+    /// Runs `work` and returns when it finished or `budget` passed, whichever comes first.
     private static func waitAtMost(_ budget: Duration, _ work: @escaping @MainActor () async -> Void) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let resume = ResumeOnce(continuation)
-            Task { @MainActor in
-                await work()
-                resume.fire()
+        let state = Mutex(WaitState())
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let cancelledBeforeStart = state.withLock { s -> Bool in
+                    if s.cancelled { return true }
+                    s.continuation = continuation
+                    return false
+                }
+                if cancelledBeforeStart {
+                    continuation.resume()
+                    return
+                }
+                let workTask = Task { @MainActor in
+                    await work()
+                    let (cont, sleep) = state.withLock { s -> (CheckedContinuation<Void, Never>?, Task<Void, Never>?) in
+                        let c = s.continuation
+                        s.continuation = nil
+                        let st = s.sleepTask
+                        s.sleepTask = nil
+                        return (c, st)
+                    }
+                    sleep?.cancel()
+                    cont?.resume()
+                }
+                let sleepTask = Task { @MainActor in
+                    try? await Task.sleep(for: budget)
+                    let (cont, wt) = state.withLock { s -> (CheckedContinuation<Void, Never>?, Task<Void, Never>?) in
+                        let c = s.continuation
+                        s.continuation = nil
+                        let w = s.workTask
+                        s.workTask = nil
+                        return (c, w)
+                    }
+                    wt?.cancel()
+                    cont?.resume()
+                }
+                let cancelNow = state.withLock { s -> Bool in
+                    if s.cancelled || s.continuation == nil { return true }
+                    s.workTask = workTask
+                    s.sleepTask = sleepTask
+                    return false
+                }
+                if cancelNow {
+                    workTask.cancel()
+                    sleepTask.cancel()
+                }
             }
-            Task { @MainActor in
-                try? await Task.sleep(for: budget)
-                resume.fire()
+        } onCancel: {
+            let (cont, wt, st) = state.withLock { s -> (CheckedContinuation<Void, Never>?, Task<Void, Never>?, Task<Void, Never>?) in
+                s.cancelled = true
+                let c = s.continuation
+                s.continuation = nil
+                let w = s.workTask
+                s.workTask = nil
+                let st = s.sleepTask
+                s.sleepTask = nil
+                return (c, w, st)
             }
+            wt?.cancel()
+            st?.cancel()
+            cont?.resume()
         }
     }
 }
 
-/// Resumes a continuation exactly once; used on the main actor only.
-@MainActor
-private final class ResumeOnce {
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    init(_ continuation: CheckedContinuation<Void, Never>) {
-        self.continuation = continuation
-    }
-
-    func fire() {
-        continuation?.resume()
-        continuation = nil
-    }
+private struct WaitState: Sendable {
+    var continuation: CheckedContinuation<Void, Never>?
+    var workTask: Task<Void, Never>?
+    var sleepTask: Task<Void, Never>?
+    var cancelled = false
 }

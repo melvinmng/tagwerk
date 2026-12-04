@@ -223,6 +223,7 @@ struct NoteField: View {
     @State private var targetCardID: String?
     /// The card whose sheet "Vorschlag anpassen" is open.
     @State private var adjustingCardID: String?
+    @State private var flushID = UUID()
     @FocusState private var followUpFocused: Bool
 
     private var isDreamLog: Bool { model.kind == .dream }
@@ -270,10 +271,14 @@ struct NoteField: View {
             }
             .onAppear {
                 model.updateConcealment()
+                environment.notes.registerFlush(id: flushID) { model.flush() }
                 prepareVoice()
             }
             // A row of a form can scroll out of sight without the sheet closing, so only the text is saved here.
-            .onDisappear { model.flush() }
+            .onDisappear {
+                environment.notes.unregisterFlush(id: flushID)
+                model.flush()
+            }
             .onChange(of: environment.routines.sheet) { _, sheet in
                 guard sheet == nil else { return }
                 // The sheet closed: a recording ends, open cards expire and no answer may arrive for it later.

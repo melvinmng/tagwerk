@@ -54,10 +54,11 @@ struct ReminderDefaultsModelTests {
 
     @Test func kindTitle_forEveryKind() {
         let titles = ReminderKind.allCases.map { ReminderDefaultsModel.kindTitle($0) }
-        #expect(titles == ["Kalendertermine", "Apple Erinnerungen", "GitHub-Issues", "Lokale Aufgaben", "Deadline-Termine"])
+        #expect(titles == ["Kalendertermine", "Zeitblöcke", "Apple Erinnerungen", "GitHub-Issues", "Lokale Aufgaben", "Deadline-Termine"])
     }
 
     @Test func slotTitle_namesTheTimeOfDay() {
+        #expect(ReminderDefaultsModel.slotTitle(.init(kind: .timeBlock, isAllDay: false)) == "Mit Uhrzeit")
         #expect(ReminderDefaultsModel.slotTitle(.init(kind: .localTask, isAllDay: false)) == "Mit Uhrzeit")
         #expect(ReminderDefaultsModel.slotTitle(.init(kind: .localTask, isAllDay: true)) == "Ohne Uhrzeit")
         #expect(ReminderDefaultsModel.slotTitle(.init(kind: .event, isAllDay: true)) == "Ganztägig")
@@ -82,14 +83,42 @@ struct ReminderDefaultsModelTests {
         #expect(model.rowSummary(for: .init(kind: .event, isAllDay: true), locale: german) == "Am Tag selbst")
     }
 
-    @Test func changingOneList_keepsTheOtherNine() {
+    @Test func slots_timeBlock_hasOnlyTheTimedList() {
+        let slots = ReminderDefaultsModel.slots.filter { $0.kind == .timeBlock }
+        #expect(slots == [.init(kind: .timeBlock, isAllDay: false)])
+        #expect(ReminderDefaultsModel.slots.count == 11)
+    }
+
+    @Test func timeBlockList_startsEmptyAndIsWrittenIntoTheDefaults() {
+        let model = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 60))
+        let slot = ReminderDefaultsModel.Slot(kind: .timeBlock, isAllDay: false)
+        #expect(model.list(slot).offsets.isEmpty)
+        model.list(slot).add(.before(amount: 0, unit: .minutes))
+        #expect(model.defaults.offsets(for: .timeBlock, isAllDay: false) == [.before(amount: 0, unit: .minutes)])
+        // The list of the events stays as it is.
+        #expect(model.defaults.offsets(for: .event, isAllDay: false).isEmpty)
+    }
+
+    @Test func rowSummary_timeBlock_saysZumBeginn() {
+        var defaults = ReminderDefaults()
+        defaults.set([.before(amount: 0, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        let model = ReminderDefaultsModel(defaults: defaults)
+        #expect(model.rowSummary(for: .init(kind: .timeBlock, isAllDay: false), locale: german) == "Zum Beginn")
+    }
+
+    @Test func rowSummary_timeBlockWithoutList_saysKeine() {
+        let model = ReminderDefaultsModel(defaults: ReminderDefaults())
+        #expect(model.rowSummary(for: .init(kind: .timeBlock, isAllDay: false), locale: german) == "Keine")
+    }
+
+    @Test func changingOneList_keepsTheOtherTen() {
         let before = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let model = ReminderDefaultsModel(defaults: .legacy(leadTimeMinutes: 120))
         let changed = ReminderDefaultsModel.Slot(kind: .deadline, isAllDay: false)
         model.list(changed).toggle(.before(amount: 1, unit: .weeks))
         #expect(model.list(changed).offsets != before.list(changed).offsets)
         let others = ReminderDefaultsModel.slots.filter { $0 != changed }
-        #expect(others.count == 9)
+        #expect(others.count == 10)
         for slot in others { #expect(model.list(slot).offsets == before.list(slot).offsets) }
     }
 }

@@ -12534,11 +12534,22 @@
       }
     },
     "Erinnerungen, Benachrichtigungen, Standard, Vorlauf": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Reminders, notifications, default, lead time"
+          }
+        }
+      }
+    },
+    "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders, notifications, default, lead time, time blocks, events"
           }
         }
       }
@@ -15421,11 +15432,22 @@
       }
     },
     "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine nur beim Anlegen in Tagwerk.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Applies to everything without reminders of its own. For calendar events only when created in Tagwerk."
+          }
+        }
+      }
+    },
+    "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk."
           }
         }
       }
@@ -29300,6 +29322,16 @@
         }
       }
     },
+    "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged."
+          }
+        }
+      }
+    },
     "Wird beim ersten Sprechen geladen": {
       "localizations": {
         "en": {
@@ -29930,6 +29962,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time block …"
+          }
+        }
+      }
+    },
+    "Zeitblöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time blocks"
           }
         }
       }

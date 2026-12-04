@@ -66,10 +66,13 @@ public enum BackupCrypto {
     /// letters typed on another keyboard give the same key. `iterations` is limited to `1...maximumIterations`.
     public static func deriveKey(password: String, salt: Data, iterations: Int) -> Data {
         let passwordBytes = Array(password.precomposedStringWithCanonicalMapping.utf8)
+        let safePassword: [UInt8] = passwordBytes.isEmpty ? [0] : passwordBytes
+        let safeSalt = salt.isEmpty ? Data([0]) : salt
         var derived = [UInt8](repeating: 0, count: keyLength)
-        let status = salt.withUnsafeBytes { saltBuffer in
-            passwordBytes.withUnsafeBufferPointer { passwordBuffer in
-                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), passwordBuffer.baseAddress.map { UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self) },
+        let status = safeSalt.withUnsafeBytes { saltBuffer in
+            safePassword.withUnsafeBufferPointer { passwordBuffer in
+                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2),
+                                     passwordBuffer.baseAddress.map { UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self) },
                                      passwordBytes.count, saltBuffer.bindMemory(to: UInt8.self).baseAddress, salt.count,
                                      CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), UInt32(clampedIterations(iterations)), &derived, derived.count)
             }

@@ -223,7 +223,7 @@ final class DeadlineMarkStore {
     /// "übernehmen": the mark moves to the suggested event.
     func adopt(_ orphan: OrphanedMark, candidate: CalendarEvent) {
         guard let record = mark(key: orphan.eventKey) else { return }
-        follow(record, to: candidate)
+        follow(record, to: candidate, links: links(ofMark: record))
         try? context.save()
     }
 
@@ -241,6 +241,7 @@ final class DeadlineMarkStore {
                  matchesExternalID: Bool = true, now: Date) -> DeadlineMarkResolution {
         var resolution = DeadlineMarkResolution()
         var changed = false
+        let links = allLinks()
         for record in marks() {
             if record.isSeries {
                 let occurrences = events.filter { $0.calendarID == record.calendarID && seriesIdentifier(of: $0.id) == record.eventKey }
@@ -251,7 +252,7 @@ final class DeadlineMarkStore {
                 // The series got a new local identifier: follow the first recurring event with the same server ID.
                 if matchesExternalID, let externalID = record.externalID, !externalID.isEmpty,
                    let renamed = events.first(where: { $0.calendarID == record.calendarID && $0.externalID == externalID && $0.isRecurring }) {
-                    rewriteDeadlineKeys(from: record.eventKey, to: seriesIdentifier(of: renamed.id), series: true)
+                    rewriteDeadlineKeys(from: record.eventKey, to: seriesIdentifier(of: renamed.id), series: true, in: links)
                     record.eventKey = seriesIdentifier(of: renamed.id)
                     record.lastSeen = events.filter { seriesIdentifier(of: $0.id) == record.eventKey }.map(\.start).max()
                     changed = true
@@ -263,7 +264,7 @@ final class DeadlineMarkStore {
             case .exact(let event), .moved(let event):
                 if event.id != record.eventKey || event.start != record.start || event.title != record.title
                     || event.isAllDay != record.isAllDay {
-                    follow(record, to: event)
+                    follow(record, to: event, links: links)
                     changed = true
                 }
             case .candidate(let event):
@@ -274,7 +275,7 @@ final class DeadlineMarkStore {
                 break
             }
         }
-        for link in allLinks() where !link.isSeries {
+        for link in links where !link.isSeries {
             switch resolveEventReference(link.reference, in: events, readCalendarIDs: readCalendarIDs, window: window,
                                          matchesExternalID: matchesExternalID) {
             case .exact(let event), .moved(let event):
@@ -298,9 +299,9 @@ final class DeadlineMarkStore {
     }
 
     /// Moves a single-occurrence mark to `event` and keeps the links to its deadline.
-    private func follow(_ record: EventDeadlineMark, to event: CalendarEvent) {
+    private func follow(_ record: EventDeadlineMark, to event: CalendarEvent, links: [DeadlineEventLink]) {
         if event.id != record.eventKey, mark(key: event.id) == nil {
-            rewriteDeadlineKeys(from: record.eventKey, to: event.id, series: false)
+            rewriteDeadlineKeys(from: record.eventKey, to: event.id, series: false, in: links)
             record.eventKey = event.id
         }
         record.start = event.start
@@ -308,14 +309,14 @@ final class DeadlineMarkStore {
         record.isAllDay = event.isAllDay
         record.calendarID = event.calendarID
         record.externalID = event.externalID ?? record.externalID
-        for link in allLinks() where link.deadlineKey == "event:" + record.eventKey {
+        for link in links where link.deadlineKey == "event:" + record.eventKey {
             link.until = event.start
             link.deadlineTitle = event.title
         }
     }
 
-    private func rewriteDeadlineKeys(from old: String, to new: String, series: Bool) {
-        for link in allLinks() {
+    private func rewriteDeadlineKeys(from old: String, to new: String, series: Bool, in links: [DeadlineEventLink]) {
+        for link in links {
             if link.deadlineKey == "event:" + old {
                 relink(link, deadlineKey: "event:" + new, eventKey: link.eventKey)
             } else if series, link.deadlineKey.hasPrefix("event:" + old + "|") {
@@ -383,9 +384,20 @@ final class DeadlineMarkStore {
     func preparationTargets(for events: [CalendarEvent]) -> [String: PreparationTarget] {
         let links = allLinks()
         guard !links.isEmpty else { return [:] }
+        var singleLinksByEventID: [String: [DeadlineEventLink]] = [:]
+        var seriesLinksByKey: [String: [DeadlineEventLink]] = [:]
+        for link in links {
+            if link.isSeries {
+                seriesLinksByKey[link.eventKey, default: []].append(link)
+            } else {
+                singleLinksByEventID[link.eventKey, default: []].append(link)
+            }
+        }
         var result: [String: PreparationTarget] = [:]
         for event in events {
-            guard let nearest = links.filter({ $0.covers(event) }).min(by: { $0.until < $1.until }) else { continue }
+            let candidates = (singleLinksByEventID[event.id] ?? [])
+                + (seriesLinksByKey[seriesIdentifier(of: event.id)] ?? []).filter { $0.covers(event) }
+            guard let nearest = candidates.min(by: { $0.until < $1.until }) else { continue }
             result[event.id] = PreparationTarget(deadlineKey: nearest.deadlineKey, title: nearest.deadlineTitle, until: nearest.until)
         }
         return result

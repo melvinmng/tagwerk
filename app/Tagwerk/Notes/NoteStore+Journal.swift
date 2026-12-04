@@ -58,20 +58,25 @@ extension NoteStore {
         guard !entries.isEmpty else { return result }
         let folder = ensureJournalFolder()
         var known = importedSourceIDs
+        var existingByDay: [String: NoteRecord] = [:]
+        for note in notes(.all) where note.kind == .journal {
+            if let key = note.dayKey { existingByDay[key] = note }
+        }
         for entry in entries {
             guard !known.contains(entry.id) else { result.skipped += 1; continue }
-            if let existing = journalEntry(dayKey: entry.dayKey) {
+            if let existing = existingByDay[entry.dayKey] {
                 existing.text = JournalTemplate.isOnlyTemplate(existing.text)
                     ? entry.text : NotionImportPlanner.appending(entry.text, to: existing.text, locale: locale)
                 existing.updatedAt = now()
-                existing.importSourceID = Self.marker(adding: entry.id, to: existing.importSourceID)
+                existing.importSourceID = NotionImportPlanner.addingMarker(entry.id, to: existing.importSourceID)
                 result.appended += 1
             } else {
                 let stamp = entry.createdAt ?? now()
                 let record = NoteRecord(text: entry.text, kind: .journal, dayKey: entry.dayKey, now: stamp)
                 record.folderID = folder.id
-                record.importSourceID = entry.id
+                record.importSourceID = NotionImportPlanner.addingMarker(entry.id, to: nil)
                 context.insert(record)
+                existingByDay[entry.dayKey] = record
                 result.created += 1
             }
             known.insert(entry.id)
@@ -81,7 +86,6 @@ extension NoteStore {
     }
 
     static func marker(adding id: String, to marker: String?) -> String {
-        let existing = marker.map { $0.split(separator: " ").map(String.init) } ?? []
-        return (existing + [id]).joined(separator: " ")
+        NotionImportPlanner.addingMarker(id, to: marker)
     }
 }

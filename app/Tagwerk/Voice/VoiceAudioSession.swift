@@ -36,9 +36,11 @@ final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     var currentMode: VoiceAudioMode? { mode.withLock { $0 } }
 
     func activate(_ mode: VoiceAudioMode) throws {
-        guard Self.reconfigures(requested: mode, current: currentMode) else { return }
-        try configure(mode)
-        self.mode.withLock { $0 = mode }
+        try self.mode.withLock { current in
+            guard Self.reconfigures(requested: mode, current: current) else { return }
+            try configure(mode)
+            current = mode
+        }
     }
 
     /// Inside a conversation the other modes use the session as it is.
@@ -47,12 +49,11 @@ final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     }
 
     func deactivate(_ mode: VoiceAudioMode) {
-        let isCurrent = self.mode.withLock { current -> Bool in
-            guard current == mode else { return false }
+        self.mode.withLock { current in
+            guard current == mode else { return }
             current = nil
-            return true
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
-        if isCurrent { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 
     private func configure(_ mode: VoiceAudioMode) throws {

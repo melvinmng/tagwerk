@@ -31,18 +31,53 @@ final class DayHealthStore {
     /// `DayHealth.merged`). Returns the value that is stored afterwards.
     @discardableResult
     func record(_ reading: DayHealth, isToday: Bool) -> DayHealth {
+        let result = stage(reading, isToday: isToday)
+        if result.changed { persist() }
+        return result.merged
+    }
+
+    /// Batches multiple Health day updates into a single context save.
+    func record(_ readings: [(reading: DayHealth, isToday: Bool)]) {
+        guard !readings.isEmpty else { return }
+        var existingByKey: [String: DayHealthRecord] = [:]
+        if let minDay = readings.map(\.reading.day).min(), let maxDay = readings.map(\.reading.day).max() {
+            let lower = minDay.dayKey, upper = maxDay.dayKey
+            let descriptor = FetchDescriptor<DayHealthRecord>(predicate: #Predicate { $0.dayKey >= lower && $0.dayKey <= upper })
+            for record in (try? context.fetch(descriptor)) ?? [] {
+                existingByKey[record.dayKey] = record
+            }
+        }
+        var anyChanged = false
+        for (reading, isToday) in readings {
+            if let existing = existingByKey[reading.day.dayKey] {
+                let merged = existing.value.merged(with: reading, overwritingUnknown: isToday)
+                if merged != existing.value {
+                    existing.apply(merged)
+                    existing.updatedAt = now()
+                    anyChanged = true
+                }
+            } else {
+                let created = DayHealthRecord(reading, updatedAt: now())
+                context.insert(created)
+                existingByKey[reading.day.dayKey] = created
+                anyChanged = true
+            }
+        }
+        if anyChanged { persist() }
+    }
+
+    private func stage(_ reading: DayHealth, isToday: Bool) -> (merged: DayHealth, changed: Bool) {
         if let existing = record(on: reading.day) {
             let merged = existing.value.merged(with: reading, overwritingUnknown: isToday)
             if merged != existing.value {
                 existing.apply(merged)
                 existing.updatedAt = now()
-                persist()
+                return (merged, true)
             }
-            return merged
+            return (merged, false)
         }
         context.insert(DayHealthRecord(reading, updatedAt: now()))
-        persist()
-        return reading
+        return (reading, true)
     }
 
     private func persist() {

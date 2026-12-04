@@ -37,6 +37,7 @@ final class FakeCalendarStore: CalendarStore {
                                   start: draft.start, end: draft.end, isAllDay: false, url: TaskLinkURL.make(draft.taskID),
                                   isBusy: true, version: "v\(counter)")
         storedEvents.append(event)
+        if !draft.alarms.isEmpty { alarmsByEvent[event.id] = draft.alarms }
         return event
     }
 

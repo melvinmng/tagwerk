@@ -103,12 +103,14 @@ final class HabitStore {
     /// Removes the habit and its manual checks.
     func delete(_ id: UUID) {
         if let record = record(id) { context.delete(record) }
-        for check in checkRecords() where check.habitID == id { context.delete(check) }
+        let checkDescriptor = FetchDescriptor<HabitCheckRecord>(predicate: #Predicate { $0.habitID == id })
+        for check in (try? context.fetch(checkDescriptor)) ?? [] { context.delete(check) }
         try? context.save()
     }
 
     func reorder(_ ids: [UUID]) {
-        for (index, id) in ids.enumerated() { record(id)?.order = index }
+        let byID = Dictionary(records().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (index, id) in ids.enumerated() { byID[id]?.order = index }
         try? context.save()
     }
 
@@ -130,8 +132,11 @@ final class HabitStore {
 
     /// The days with a manual check inside `range`, per habit.
     func checks(in range: ClosedRange<PlanDay>) -> [UUID: Set<PlanDay>] {
+        let lowerYear = range.lowerBound.year
+        let upperYear = range.upperBound.year
+        let descriptor = FetchDescriptor<HabitCheckRecord>(predicate: #Predicate { $0.year >= lowerYear && $0.year <= upperYear })
         var result: [UUID: Set<PlanDay>] = [:]
-        for check in checkRecords() where range.contains(check.planDay) {
+        for check in (try? context.fetch(descriptor)) ?? [] where range.contains(check.planDay) {
             result[check.habitID, default: []].insert(check.planDay)
         }
         return result
@@ -140,7 +145,11 @@ final class HabitStore {
     /// Sets or removes the manual check; `false` when nothing changed.
     @discardableResult
     func setCheck(_ id: UUID, on day: PlanDay, checked: Bool, at date: Date) -> Bool {
-        let existing = checkRecords().filter { $0.habitID == id && $0.planDay == day }
+        let y = day.year, m = day.month, d = day.day
+        let descriptor = FetchDescriptor<HabitCheckRecord>(predicate: #Predicate {
+            $0.habitID == id && $0.year == y && $0.month == m && $0.day == d
+        })
+        let existing = (try? context.fetch(descriptor)) ?? []
         if checked {
             guard existing.isEmpty else { return false }
             context.insert(HabitCheckRecord(habitID: id, day: day, checkedAt: date))
@@ -157,10 +166,8 @@ final class HabitStore {
     }
 
     private func record(_ id: UUID) -> HabitRecord? {
-        records().first { $0.id == id }
-    }
-
-    private func checkRecords() -> [HabitCheckRecord] {
-        (try? context.fetch(FetchDescriptor<HabitCheckRecord>())) ?? []
+        var descriptor = FetchDescriptor<HabitRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first
     }
 }

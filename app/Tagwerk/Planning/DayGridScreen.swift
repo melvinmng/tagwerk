@@ -32,6 +32,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var selection: Set<String>?
     @State private var askingSeriesFree: Bool?
     @State private var pendingSeriesCommit: CanvasCommit?
+    @State private var localClearToken = 0
     @State private var lunchChanged = false
     /// The break as just set by dragging (shown before the model has reloaded).
     @State private var changedLunch: Range<Int>?
@@ -127,7 +128,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             presenting: pendingSeriesCommit) { commit in
             Button("Nur diesen Termin") { write(commit, span: .thisEvent) }
             Button("Diesen und alle folgenden") { write(commit, span: .futureEvents) }
-            Button("Abbrechen", role: .cancel) { Task { await model.reload() } }
+            Button("Abbrechen", role: .cancel) {
+                localClearToken += 1
+                pendingSeriesCommit = nil
+            }
         }
         // Outermost, so the grid and the bottom bar measure in the same space.
         .coordinateSpace(.named("screen"))
@@ -234,7 +238,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private var canvas: TimelineCanvas {
         TimelineCanvas(model: model, plan: plan, entries: entries, selectingIDs: selection, taskPreview: taskPreview,
-                       onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging)
+                       onTap: onOpenEntry, onToggleSelection: toggle, onCommit: commit, isDragging: $isDragging,
+                       clearToken: model.pendingClearToken + localClearToken)
     }
 
     private func commit(_ change: CanvasCommit) {
@@ -250,11 +255,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func write(_ change: CanvasCommit, span: EventSpan) {
         guard case .event(let event, _) = change.entry else { return }
+        pendingSeriesCommit = nil
         Task { await model.setTime(of: event, startMinutes: change.range.lowerBound, endMinutes: change.range.upperBound, span: span) }
     }
 
     private var hasSeriesCommit: Binding<Bool> {
-        Binding(get: { pendingSeriesCommit != nil }, set: { if !$0 { pendingSeriesCommit = nil } })
+        Binding(get: { pendingSeriesCommit != nil }, set: {
+            if !$0 {
+                if pendingSeriesCommit != nil { localClearToken += 1 }
+                pendingSeriesCommit = nil
+            }
+        })
     }
 
     // MARK: Panel "Ohne Uhrzeit" (D1)
@@ -280,7 +291,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             let dragging = taskDrag != nil
             VStack(spacing: 0) {
                 panelHeader(planned)
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("screen")).minY } action: { panelHeaderMinY = $0 }
                 if panelExpanded {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
@@ -311,12 +321,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             // While dragging, the panel slides down to its header so the grid behind is free; the dragged row
             // stays in the hierarchy so its gesture keeps running.
             .offset(y: dragging && panelExpanded ? panelBodyHeight : 0)
+            // Measure outside the drag offset so `panelBodyHeight` is never double-added into `dropLimitY`.
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("screen")).minY } action: { panelHeaderMinY = $0 }
             .animation(.snappy(duration: 0.2), value: dragging)
         }
     }
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
-        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1) }
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {

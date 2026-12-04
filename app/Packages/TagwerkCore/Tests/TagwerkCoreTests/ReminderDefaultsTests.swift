@@ -98,6 +98,81 @@ struct ReminderDefaultsTests {
         #expect(decoded.offsets(for: .appleReminder, isAllDay: false) == [.before(amount: 5, unit: .minutes)])
     }
 
+    // MARK: Time blocks (plan KE3b)
+
+    @Test func timeBlock_withoutStoredList_isEmpty() {
+        let defaults = ReminderDefaults()
+        #expect(defaults.offsets(for: .timeBlock, isAllDay: false).isEmpty)
+        #expect(defaults.offsets(for: .timeBlock, isAllDay: true).isEmpty)
+    }
+
+    @Test func legacy_hasNoTimeBlockReminders() {
+        let defaults = ReminderDefaults.legacy(leadTimeMinutes: 120)
+        #expect(defaults.offsets(for: .timeBlock, isAllDay: false).isEmpty)
+        #expect(defaults.offsets(for: .timeBlock, isAllDay: true).isEmpty)
+    }
+
+    @Test func roundTrip_keepsTheTimeBlockList() {
+        var defaults = ReminderDefaults.legacy(leadTimeMinutes: 60)
+        defaults.set([.before(amount: 0, unit: .minutes), .before(amount: 15, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        let decoded = ReminderDefaults.decode(defaults.encoded(), leadTimeMinutes: 999)
+        #expect(decoded == defaults)
+        #expect(decoded.offsets(for: .timeBlock, isAllDay: false) == [.before(amount: 15, unit: .minutes), .before(amount: 0, unit: .minutes)])
+        // The other kinds are untouched by the new one.
+        #expect(decoded.offsets(for: .localTask, isAllDay: false) == [.before(amount: 1, unit: .hours)])
+    }
+
+    @Test func timeBlockList_doesNotChangeTheListOfEvents() {
+        var defaults = ReminderDefaults()
+        defaults.set([.before(amount: 0, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        #expect(defaults.offsets(for: .event, isAllDay: false).isEmpty)
+        defaults.set([.before(amount: 1, unit: .days)], for: .event, isAllDay: false)
+        #expect(defaults.offsets(for: .timeBlock, isAllDay: false) == [.before(amount: 0, unit: .minutes)])
+    }
+
+    /// Stored JSON of a settings file written before the kind existed: it has no key "timeBlock" and reads as before.
+    @Test func decode_dataFromBeforeTheKind_readsAsBefore() {
+        let stored = Data("""
+        {"allDay":{"deadline":[{"at":{"daysBefore":1,"hour":18,"minute":0}}],"event":[]},\
+        "timed":{"deadline":[{"before":{"amount":2,"unit":"hours"}}],"event":[{"before":{"amount":15,"unit":"minutes"}}]}}
+        """.utf8)
+        let decoded = ReminderDefaults.decode(stored, leadTimeMinutes: 1)
+        #expect(decoded.offsets(for: .event, isAllDay: false) == [.before(amount: 15, unit: .minutes)])
+        #expect(decoded.offsets(for: .deadline, isAllDay: false) == [.before(amount: 2, unit: .hours)])
+        #expect(decoded.offsets(for: .deadline, isAllDay: true) == [.at(daysBefore: 1, hour: 18, minute: 0)])
+        #expect(decoded.offsets(for: .timeBlock, isAllDay: false).isEmpty)
+        #expect(decoded.offsets(for: .timeBlock, isAllDay: true).isEmpty)
+    }
+
+    /// Older app versions rely on this: a key that names no kind is skipped, not an error.
+    @Test func decode_unknownKind_isIgnored() {
+        let stored = Data("""
+        {"allDay":{},"timed":{"futureKind":[{"before":{"amount":5,"unit":"minutes"}}],\
+        "event":[{"before":{"amount":15,"unit":"minutes"}}]}}
+        """.utf8)
+        let decoded = ReminderDefaults.decode(stored, leadTimeMinutes: 1)
+        #expect(decoded.offsets(for: .event, isAllDay: false) == [.before(amount: 15, unit: .minutes)])
+        #expect(!String(decoding: decoded.encoded(), as: UTF8.self).contains("futureKind"))
+    }
+
+    /// The stored keys are the raw values; renaming one would lose the lists of every existing installation.
+    @Test func existingRawValues_areUnchanged() {
+        #expect(ReminderKind.event.rawValue == "event")
+        #expect(ReminderKind.appleReminder.rawValue == "appleReminder")
+        #expect(ReminderKind.githubIssue.rawValue == "githubIssue")
+        #expect(ReminderKind.localTask.rawValue == "localTask")
+        #expect(ReminderKind.deadline.rawValue == "deadline")
+        #expect(ReminderKind.timeBlock.rawValue == "timeBlock")
+    }
+
+    @Test func timeBlock_countsFromTheStartLikeAnEvent() {
+        #expect(ReminderKind.timeBlock.subject == .event)
+    }
+
+    @Test func settingsPageOrder_putsTimeBlocksAfterEvents() {
+        #expect(ReminderKind.allCases == [.event, .timeBlock, .appleReminder, .githubIssue, .localTask, .deadline])
+    }
+
     /// The defaults of a settings file from before the split behave the same as the settings of today.
     @Test func decode_formerLegacyData_equalsTheLegacyDefaults() {
         let legacy = ReminderDefaults.legacy(leadTimeMinutes: 90)

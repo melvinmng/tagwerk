@@ -254,6 +254,19 @@ class DriverFilesTests(unittest.TestCase):
             self.assertIn(f'"{key}"', before + after)
             self.assertNotIn(f'"{key}"', conflict_block)
 
+    def test_two_separate_conflicts_keep_both_marker_blocks(self):
+        base = catalog(Mid=entry("Mid", "m"))
+        ours, theirs = copy.deepcopy(base), copy.deepcopy(base)
+        for key in ("A conflict", "Z conflict"):
+            ours["strings"][key] = entry(key, "ours value")
+            theirs["strings"][key] = entry(key, "theirs value")
+        ours["strings"]["OnlyOurs"] = entry("OnlyOurs", "x")
+        style = Style(": ", True)
+        result, merged_text = self.run_driver(*(catalog_format.serialize(side, style) for side in (base, ours, theirs)))
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(merged_text.count("<<<<<<< ours"), 2)
+        self.assertIn('"OnlyOurs"', merged_text)
+
     def test_en_json_conflict_has_markers_around_the_conflicting_entry_only(self):
         base = {"Alt": "old"}
         ours = {**base, "Neu": "ours", "Nur ours": "o"}

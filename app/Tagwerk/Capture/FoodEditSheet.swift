@@ -99,15 +99,15 @@ struct FoodEditSheet: View {
         var food = original ?? FoodValue(name: "", reference: .per100g, kcal: 0)
         food.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         food.reference = reference
-        food.kcal = kcal ?? 0
-        food.protein = protein
-        food.carbs = carbs
-        food.fat = fat
+        food.kcal = kcal.flatMap { $0.isFinite ? $0 : nil } ?? 0
+        food.protein = protein.flatMap { $0.isFinite ? $0 : nil }
+        food.carbs = carbs.flatMap { $0.isFinite ? $0 : nil }
+        food.fat = fat.flatMap { $0.isFinite ? $0 : nil }
         food.nutrients = nutrients
         return food
     }
 
-    private var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && kcal != nil }
+    private var canSave: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (kcal?.isFinite == true) }
 
     var body: some View {
         NavigationStack {

@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import TagwerkCore
 
-/// Edit state of the default reminders (plan P4, Task 11): ten lists, one per kind with and without a time of day.
+/// Edit state of the default reminders (plan P4, Task 11): eleven lists, one per kind with and without a time of day; time blocks
+/// have only the list with a time of day (a block always has a start and an end).
 @MainActor
 @Observable
 final class ReminderDefaultsModel {
@@ -13,8 +14,11 @@ final class ReminderDefaultsModel {
         var id: String { "\(kind.rawValue)-\(isAllDay)" }
     }
 
-    /// The lists in the order of the page: events, Apple reminders, GitHub issues, local tasks, deadlines; each with a time of day first.
-    static let slots: [Slot] = ReminderKind.allCases.flatMap { [Slot(kind: $0, isAllDay: false), Slot(kind: $0, isAllDay: true)] }
+    /// The lists in the order of the page: events, time blocks, Apple reminders, GitHub issues, local tasks, deadlines; each with a
+    /// time of day first. Time blocks have no all-day list.
+    static let slots: [Slot] = ReminderKind.allCases.flatMap { kind in
+        kind == .timeBlock ? [Slot(kind: kind, isAllDay: false)] : [Slot(kind: kind, isAllDay: false), Slot(kind: kind, isAllDay: true)]
+    }
 
     private(set) var lists: [Slot: ReminderListModel]
 
@@ -39,6 +43,7 @@ final class ReminderDefaultsModel {
     static func kindTitle(_ kind: ReminderKind) -> String {
         switch kind {
         case .event: String(localized: "Kalendertermine")
+        case .timeBlock: String(localized: "Zeitblöcke")
         case .appleReminder: String(localized: "Apple Erinnerungen")
         case .githubIssue: String(localized: "GitHub-Issues")
         case .localTask: String(localized: "Lokale Aufgaben")
@@ -50,7 +55,7 @@ final class ReminderDefaultsModel {
     static func slotTitle(_ slot: Slot) -> String {
         guard slot.isAllDay else { return String(localized: "Mit Uhrzeit") }
         switch slot.kind {
-        case .event, .deadline: return String(localized: "Ganztägig")
+        case .event, .timeBlock, .deadline: return String(localized: "Ganztägig")
         case .appleReminder, .githubIssue, .localTask: return String(localized: "Ohne Uhrzeit")
         }
     }

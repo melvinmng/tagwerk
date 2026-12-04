@@ -72,4 +72,15 @@ struct BlockStartTests {
     @Test func today_at2259_stillTakesTheFullHour() {
         #expect(suggestedBlockStart(on: today, hours: hours, minutes: 60, now: at(18, 22, 59), calendar: calendar) == at(18, 23))
     }
+
+    @Test func dstDays_keepWallClockWorkStart() {
+        let berlin = makeCalendar("Europe/Berlin")
+        let spring = PlanDay(year: 2026, month: 3, day: 29)
+        let fall = PlanDay(year: 2026, month: 10, day: 25)
+        let before = Date(timeIntervalSince1970: 1_770_000_000)
+        let springStart = suggestedBlockStart(on: spring, hours: hours, minutes: 60, now: before, calendar: berlin)
+        let fallStart = suggestedBlockStart(on: fall, hours: hours, minutes: 60, now: before, calendar: berlin)
+        #expect(berlin.component(.hour, from: springStart) == 9)
+        #expect(berlin.component(.hour, from: fallStart) == 9)
+    }
 }

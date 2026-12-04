@@ -101,8 +101,6 @@ final class WeekPlanningModel {
 
     /// The numbers and the reflection of the reviewed week, and the deadlines of the planned week.
     func load() async {
-        // The review starts on the running week: load its stored reflection first, so moving on saves that, not an empty one.
-        await weekReview.reload()
         await weekReview.go(toWeekOf: reviewedWeek)
         isLoaded = true
         await reloadDeadlines()

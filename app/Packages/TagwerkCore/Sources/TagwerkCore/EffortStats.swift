@@ -75,7 +75,11 @@ public enum EffortStats {
     /// Correction factor for a task: the label of the task with the most samples (of at least `minimumSamples`),
     /// otherwise its source, otherwise 1. Kept between 0.5 and 2.0.
     public static func factor(source: TaskSource, labels: [String], samples: [EffortSample], now: Date) -> Double {
-        let all = groups(samples, now: now)
+        factor(source: source, labels: labels, groups: groups(samples, now: now))
+    }
+
+    /// Correction factor for a task using precomputed `groups`.
+    public static func factor(source: TaskSource, labels: [String], groups all: [EffortGroup]) -> Double {
         let usableLabel = all.compactMap { group -> (count: Int, label: String, ratio: Double)? in
             guard case .label(let label) = group.kind, labels.contains(label), let ratio = group.medianRatio else { return nil }
             return (group.count, label, ratio)

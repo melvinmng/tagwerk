@@ -62,7 +62,10 @@ final class ShareModel {
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         do {
             let result = try await ShareExtractor.extract(from: items)
-            guard var classified = SharePayload.classify(result.parts) else { throw ShareExtractionError.nothingShared }
+            guard var classified = SharePayload.classify(result.parts) else {
+                try? FileManager.default.removeItem(at: result.directory)
+                throw ShareExtractionError.nothingShared
+            }
             classified.mail = result.mail
             if let mail = result.mail, !mail.subject.isEmpty { classified.title = mail.subject }
             extracted = result

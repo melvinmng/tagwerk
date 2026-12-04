@@ -57,6 +57,7 @@ final class FocusTimerModel {
     /// A link of the Live Activity arrived before the session was restored; the sheet opens once it is.
     @ObservationIgnored var showsWhenRestored = false
     @ObservationIgnored private var wake: Task<Void, Never>?
+    @ObservationIgnored private var outputGeneration = 0
 
     init(store: FocusStore, settings: @escaping () -> FocusTimerSettings, activity: FocusActivityControlling,
          notifications: FocusNotificationScheduling, now: @escaping () -> Date = Date.init, wakesAtPhaseEnd: Bool = true,
@@ -120,12 +121,20 @@ final class FocusTimerModel {
         session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
         lastPiece = nil
         isPresented = true
-        if let content = currentContent() { await activity.start(content) }
+        _ = bumpOutputGeneration()
+        if let content = currentContent() {
+            await activity.start(content)
+            guard session?.id == new.id else {
+                await activity.end()
+                return
+            }
+        }
         await syncOutputs()
     }
 
     func pause() async {
         guard var current = session, current.state.pausedSince == nil, snapshot(at: now())?.phase != .finished else { return }
+        _ = bumpOutputGeneration()
         current.state.pausedSince = now()
         update(current)
         await syncOutputs()
@@ -133,6 +142,7 @@ final class FocusTimerModel {
 
     func resume() async {
         guard var current = session, let since = current.state.pausedSince else { return }
+        _ = bumpOutputGeneration()
         current.state.pauses.append(DateInterval(start: since, end: max(since, now())))
         current.state.pausedSince = nil
         update(current)
@@ -142,6 +152,7 @@ final class FocusTimerModel {
     /// Ends a running break at once; the next work phase starts now.
     func skipBreak() async {
         guard session != nil, let snap = snapshot(at: now()), snap.phase.isBreak else { return }
+        _ = bumpOutputGeneration()
         if snap.isPaused { await resume() }
         guard var current = session else { return }
         current.state.skips.append(now())
@@ -235,8 +246,20 @@ final class FocusTimerModel {
         record = new
         session = Session(id: new.id, taskKey: new.taskKey, blockEventID: new.blockEventID, title: new.title, state: state)
         isPresented = true
-        if let content = currentContent() { await activity.start(content) }
+        _ = bumpOutputGeneration()
+        if let content = currentContent() {
+            await activity.start(content)
+            guard session?.id == new.id else {
+                await activity.end()
+                return
+            }
+        }
         await syncOutputs()
+    }
+
+    private func bumpOutputGeneration() -> Int {
+        outputGeneration += 1
+        return outputGeneration
     }
 
     private func update(_ changed: Session) {
@@ -267,8 +290,11 @@ final class FocusTimerModel {
 
     private func syncOutputs() async {
         defer { publishControlState() }
+        let generation = bumpOutputGeneration()
         guard let session, let snap = snapshot(at: now()), let content = currentContent() else { return }
+        let sessionID = session.id
         await activity.update(content)
+        guard outputGeneration == generation, self.session?.id == sessionID else { return }
         if let phaseEnd = snap.phaseEnd {
             let kind = FocusActivityContent(title: "", state: session.state, snapshot: snap).kind
             await notifications.schedule(FocusPhaseNotice(endingKind: kind, fireDate: phaseEnd,
@@ -276,6 +302,7 @@ final class FocusTimerModel {
         } else {
             await notifications.cancel()
         }
+        guard outputGeneration == generation, self.session?.id == sessionID else { return }
         scheduleWake(at: snap.phaseEnd)
     }
 
@@ -294,6 +321,7 @@ final class FocusTimerModel {
     /// Ends the running session with `outcome` and removes the Live Activity and the notification.
     private func end(_ outcome: FocusOutcome) async {
         guard let record else { return }
+        _ = bumpOutputGeneration()
         close(record, at: now(), as: outcome)
         wake?.cancel()
         session = nil

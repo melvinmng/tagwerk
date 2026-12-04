@@ -30,11 +30,17 @@ final class SystemTonePlayer: NSObject, ToneSounding, AVAudioPlayerDelegate {
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor [weak self] in self?.finish() }
+        Task { @MainActor [weak self, weak player] in
+            guard let self, let player, self.player === player else { return }
+            self.finish()
+        }
     }
 
     nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        Task { @MainActor [weak self] in self?.finish() }
+        Task { @MainActor [weak self, weak player] in
+            guard let self, let player, self.player === player else { return }
+            self.finish()
+        }
     }
 
     private func finish() {

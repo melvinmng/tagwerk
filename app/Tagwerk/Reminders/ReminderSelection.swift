@@ -90,6 +90,8 @@ struct ReminderSelectionRows: View {
 struct ReminderSelectionPage: View {
     @Bindable var model: ReminderListModel
     let subject: ReminderSubject
+    /// The title of the page; "Erinnerungen" unless the page belongs to a named list (the default for time blocks).
+    var title: LocalizedStringKey = "Erinnerungen"
     var defaultSwitchTitle: LocalizedStringKey? = "Standard verwenden"
     var calendar: Calendar = .tagwerk
     var footer: String?
@@ -105,9 +107,10 @@ struct ReminderSelectionPage: View {
                                       quietContext: quietContext, calendarAlarmStart: calendarAlarmStart)
             } footer: {
                 Text(footerText)
+                    .foregroundStyle(.secondaryText)
             }
         }
-        .navigationTitle("Erinnerungen")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 

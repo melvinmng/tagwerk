@@ -124,4 +124,31 @@ struct GitHubAPITests {
         let result = try await makeAPI().openProjectIssues()
         #expect(result.issues.map(\.issueID) == ["I_2"])
     }
+
+    @Test func assignableUsers_rejectsInvalidRepository() async {
+        await #expect(throws: GitHubAPIError.invalidRepository) {
+            try await makeAPI().assignableUsers(repository: "../evil")
+        }
+        await #expect(throws: GitHubAPIError.invalidRepository) {
+            try await makeAPI().assignableUsers(repository: "noslash")
+        }
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test func openProjectIssues_stopsWhenCursorRepeats() async throws {
+        transport.enqueueJSON("/graphql", Fixtures.viewerProjects)
+        transport.enqueueJSON("/graphql", Fixtures.assignedPage1)
+        transport.enqueueJSON("/graphql", Fixtures.assignedPage1)
+        let result = try await makeAPI().openProjectIssues()
+        // 1 viewerProjects + 2 assignedPage requests (2 issues per page); stops once endCursor repeats "CURSOR_1".
+        #expect(result.issues.count == 4)
+        #expect(transport.requests(to: "/graphql").count == 3)
+    }
+
+    @Test func transportCancelled_propagatesCancellationError() async {
+        transport.enqueue("/graphql", .failure(.cancelled))
+        await #expect(throws: CancellationError.self) {
+            try await makeAPI().openProjectIssues()
+        }
+    }
 }

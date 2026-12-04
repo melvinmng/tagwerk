@@ -118,7 +118,11 @@ public enum OpenFoodFactsAPI {
         let page = integer(root["page"]) ?? requestedPage
         let total = integer(root["count"])
         let size = integer(root["page_size"]) ?? pageSize
-        let hasMore = total.map { page * size < $0 } ?? false
+        let hasMore = total.map { total in
+            guard size > 0 else { return false }
+            let (seen, overflow) = page.multipliedReportingOverflow(by: size)
+            return !overflow && seen < total
+        } ?? false
         return ProductPage(candidates: products, page: page, total: total, hasMore: hasMore)
     }
 
@@ -225,7 +229,11 @@ public enum OpenFoodFactsAPI {
         }
     }
 
-    private static func integer(_ value: Any?) -> Int? { number(value).map { Int($0) } }
+    private static func integer(_ value: Any?) -> Int? {
+        guard let double = number(value), double.isFinite,
+              double >= Double(Int.min), double <= Double(Int.max) else { return nil }
+        return Int(double)
+    }
 
     private static func text(_ value: Any?) -> String? {
         let result: String?

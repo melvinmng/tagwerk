@@ -143,8 +143,21 @@ public struct GoalDataSummary: Sendable, Hashable {
     ///   - workoutMinutesPerWeek: the mean over the weeks of the period; `nil` without a reading.
     public static func make(periodDays: Int, days: [GoalDataDay], profile: BodyProfile, year: Int, weight: GoalDataWeight,
                             workoutMinutesPerWeek: Double?, plan: GoalPlan?) -> GoalDataSummary {
-        func mean(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
-        func rounded(_ value: Double?) -> Int? { value.map { Int($0.rounded()) } }
+        func mean(_ values: [Double]) -> Double? {
+            let finite = values.filter(\.isFinite)
+            return finite.isEmpty ? nil : finite.reduce(0, +) / Double(finite.count)
+        }
+        func rounded(_ value: Double?) -> Int? {
+            guard let value, value.isFinite else { return nil }
+            let rounded = value.rounded()
+            guard rounded >= Double(Int.min), rounded <= Double(Int.max) else { return nil }
+            return Int(rounded)
+        }
+        func finiteTenth(_ value: Double?) -> Double? {
+            guard let value, value.isFinite else { return nil }
+            let scaled = (value * 10).rounded() / 10
+            return scaled.isFinite ? scaled : nil
+        }
         let eaten = days.compactMap(\.eatenKcal)
         let water = days.compactMap(\.waterMilliliters)
         let nutrition = Nutrition(kcal: rounded(mean(eaten)), proteinGrams: rounded(mean(days.compactMap(\.proteinGrams))),
@@ -153,9 +166,9 @@ public struct GoalDataSummary: Sendable, Hashable {
             periodDays: periodDays,
             body: Body(heightCm: profile.height.value, ageYears: profile.ageYears(inYear: year), sex: profile.sex.value,
                        missing: profile.missingFields),
-            weight: Weight(kilograms: weight.kilograms.map { ($0 * 10).rounded() / 10 },
-                           trendKgPerWeek: weight.trendKgPerWeek.map { ($0 * 10).rounded() / 10 },
-                           startKilograms: weight.startKilograms.map { ($0 * 10).rounded() / 10 }),
+            weight: Weight(kilograms: finiteTenth(weight.kilograms),
+                           trendKgPerWeek: finiteTenth(weight.trendKgPerWeek),
+                           startKilograms: finiteTenth(weight.startKilograms)),
             nutrition: nutrition,
             activity: Activity(steps: rounded(mean(days.compactMap(\.steps))), activeKcal: rounded(mean(days.compactMap(\.activeKcal))),
                                workoutMinutesPerWeek: rounded(workoutMinutesPerWeek)),
@@ -184,9 +197,9 @@ public struct GoalDataSummary: Sendable, Hashable {
         }
         if let weight {
             var part: [String: Any] = [:]
-            if let value = weight.kilograms { part["kg"] = value }
-            if let value = weight.trendKgPerWeek { part["trend_kg_per_week"] = value }
-            if let value = weight.startKilograms { part["start_kg"] = value }
+            if let value = weight.kilograms, value.isFinite { part["kg"] = value }
+            if let value = weight.trendKgPerWeek, value.isFinite { part["trend_kg_per_week"] = value }
+            if let value = weight.startKilograms, value.isFinite { part["start_kg"] = value }
             object[GoalDataGroup.weight.jsonKey] = part
         }
         if let nutrition {
@@ -217,8 +230,8 @@ public struct GoalDataSummary: Sendable, Hashable {
             if let value = goals.fatGrams { part["fat_g"] = value }
             if let value = goals.fiberGrams { part["fiber_g"] = value }
             if let value = goals.sugarLimitGrams { part["sugar_limit_g"] = value }
-            if let value = goals.targetWeightKg { part["target_weight_kg"] = value }
-            if let value = goals.paceKgPerWeek { part["pace_kg_per_week"] = value }
+            if let value = goals.targetWeightKg, value.isFinite { part["target_weight_kg"] = value }
+            if let value = goals.paceKgPerWeek, value.isFinite { part["pace_kg_per_week"] = value }
             object[GoalDataGroup.goals.jsonKey] = part
         }
         return object

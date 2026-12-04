@@ -197,6 +197,9 @@ final class ProjectProgressStore {
                 guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .loaded(result)
                 if reference.kind.isGitHub { self.cache?.store(result, key: key) }
+            } catch is CancellationError {
+                guard signOutCount == self.signOutCount else { return }
+                self.states[key] = stale.map { .loaded($0) }
             } catch let failure as ProjectLoadFailure {
                 guard signOutCount == self.signOutCount else { return }
                 self.states[key] = .failed(failure, stale: stale)
@@ -299,7 +302,7 @@ final class ProjectProgressStore {
         await reloadCatalog()
         let references = catalog.references
         var index = 0
-        while index < references.count {
+        while index < references.count && !Task.isCancelled {
             let batch = references[index..<min(index + Self.concurrentLoads, references.count)]
             let tasks = batch.map { reference in Task { await self.load(reference, force: force) } }
             for task in tasks { await task.value }

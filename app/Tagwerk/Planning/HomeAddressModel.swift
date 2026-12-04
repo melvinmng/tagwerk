@@ -76,10 +76,14 @@ final class HomeAddressModel {
             return
         }
         status = .searching
-        try? await Task.sleep(for: debounce)
-        guard mine == generation else { return }
+        do {
+            try await Task.sleep(for: debounce)
+        } catch {
+            return
+        }
+        guard !Task.isCancelled, mine == generation else { return }
         let found = await suggester.suggestions(for: text)
-        guard mine == generation else { return }
+        guard !Task.isCancelled, mine == generation else { return }
         suggestions = found
         status = found.isEmpty ? .noSuggestions : .idle
     }

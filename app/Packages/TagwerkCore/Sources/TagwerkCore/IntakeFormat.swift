@@ -30,10 +30,8 @@ public enum IntakeFormat {
 
     /// Quantity factor of an item: "×1,5", "×2".
     public static func factor(_ value: Double, locale: Locale = .current) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.maximumFractionDigits = 1
-        let number = formatter.string(from: NSNumber(value: value)) ?? "1"
+        let number = FormatterCache.format(value, locale: locale, style: .none, usesGroupingSeparator: false,
+                                           minimumFractionDigits: 0, maximumFractionDigits: 1) ?? "1"
         return String(localized: "×\(number)", bundle: .module)
     }
 
@@ -65,12 +63,11 @@ public enum IntakeFormat {
     public static func nutrient(_ nutrient: Nutrient, sum: NutrientSum, goal: Double? = nil, isLimitGoal: Bool = false,
                                 locale: Locale = .current) -> String {
         guard let value = sum.value else { return "–" }
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.minimumFractionDigits = nutrient.fractionDigits
-        formatter.maximumFractionDigits = nutrient.fractionDigits
-        formatter.roundingMode = .halfUp
-        func number(_ amount: Double) -> String { formatter.string(from: NSNumber(value: amount)) ?? "\(amount)" }
+        func number(_ amount: Double) -> String {
+            FormatterCache.format(amount, locale: locale, style: .none, usesGroupingSeparator: false,
+                                  minimumFractionDigits: nutrient.fractionDigits, maximumFractionDigits: nutrient.fractionDigits,
+                                  roundingMode: .halfUp) ?? "\(amount)"
+        }
         let figures = goal.map { goal -> String in
             let goalText = isLimitGoal ? String(localized: "max. \(number(goal))", bundle: .module) : number(goal)
             return "\(number(value)) / \(goalText)"
@@ -103,11 +100,8 @@ public enum IntakeFormat {
 
     /// "1,2", "0,25", without the unit.
     public static func litersNumber(_ milliliters: Int, locale: Locale = .current) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.minimumFractionDigits = 1
-        formatter.maximumFractionDigits = 2
-        return formatter.string(from: NSNumber(value: Double(milliliters) / 1000)) ?? "0"
+        FormatterCache.format(Double(milliliters) / 1000, locale: locale, style: .none, usesGroupingSeparator: false,
+                              minimumFractionDigits: 1, maximumFractionDigits: 2) ?? "0"
     }
 
     /// Value of the settings row "Erfassen": "2.300 kcal · 2,0 l · 2 h 30 min"; without the training part when its goal is 0.
@@ -151,9 +145,6 @@ public enum IntakeFormat {
 
     /// Digit grouping of the locale: 2300 → "2.300" (German), "2,300" (English).
     public static func grouped(_ value: Int, locale: Locale = .current) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.numberStyle = .decimal
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+        FormatterCache.format(value, locale: locale, style: .decimal) ?? String(value)
     }
 }

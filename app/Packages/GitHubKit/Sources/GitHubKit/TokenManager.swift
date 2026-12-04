@@ -91,21 +91,42 @@ public actor TokenManager {
         guard let refreshToken = credentials?.refreshToken else { throw GitHubAuthError.signedOut }
         let client = self.client
         let startedIn = session
-        let task = Task { try await client.refresh(refreshToken) }
-        refreshTask = task
-        defer { if session == startedIn { refreshTask = nil } }
-        do {
-            let fresh = try await task.value
-            guard session == startedIn else { throw GitHubAuthError.signedOut }
-            // Keep the rotated tokens in memory even if the keychain write fails: the old refresh token is spent.
-            credentials = fresh
-            try store.save(fresh)
-            return fresh
-        } catch GitHubAuthError.server(let code) where Self.signOutErrors.contains(code) {
-            // A stale refresh from an earlier session must not wipe credentials stored in the meantime.
-            if session == startedIn { try? clear() }
-            throw GitHubAuthError.signedOut
+        // Commit or rollback inside the shared task so joiners never receive discarded tokens.
+        let task = Task<GitHubCredentials, Error> {
+            do {
+                let fresh = try await client.refresh(refreshToken)
+                try await self.commitRefresh(fresh, startedIn: startedIn)
+                return fresh
+            } catch GitHubAuthError.server(let code) where Self.signOutErrors.contains(code) {
+                await self.clearAfterRejectedRefresh(startedIn: startedIn)
+                throw GitHubAuthError.signedOut
+            } catch {
+                let signedOut = await self.finishFailedRefresh(startedIn: startedIn)
+                throw signedOut ? GitHubAuthError.signedOut : error
+            }
         }
+        refreshTask = task
+        return try await mapRefreshErrors { try await task.value }
+    }
+
+    private func commitRefresh(_ fresh: GitHubCredentials, startedIn: Int) throws {
+        guard session == startedIn else { throw GitHubAuthError.signedOut }
+        refreshTask = nil
+        // Keep the rotated tokens in memory even if the keychain write fails: the old refresh token is spent.
+        credentials = fresh
+        try store.save(fresh)
+    }
+
+    private func clearAfterRejectedRefresh(startedIn: Int) {
+        guard session == startedIn else { return }
+        refreshTask = nil
+        try? clear()
+    }
+
+    private func finishFailedRefresh(startedIn: Int) -> Bool {
+        guard session == startedIn else { return true }
+        refreshTask = nil
+        return false
     }
 
     /// Callers that joined a running refresh see the same outcome as the caller that started it.

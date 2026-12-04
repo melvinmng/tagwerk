@@ -107,9 +107,9 @@ def balanced_end(text, start, opening, closing):
         if char == '"':
             index += 1
             while index < len(text) and text[index] != '"':
-                if text[index] == "\\" and text[index + 1] == "(":
+                if text[index] == "\\" and index + 1 < len(text) and text[index + 1] == "(":
                     index = balanced_end(text, index + 1, "(", ")")
-                elif text[index] == "\\":
+                elif text[index] == "\\" and index + 1 < len(text):
                     index += 1
                 index += 1
         elif char == opening:
@@ -125,7 +125,7 @@ def balanced_end(text, start, opening, closing):
 def modifier_chain_end(text, index):
     """End of the modifier chain (`.font(...)`, `.foregroundStyle(...)`, ...) that follows a call ending before `index`."""
     while True:
-        match = re.match(r"\s*\.[a-zA-Z]+", text[index:])
+        match = re.match(r"\s*\.[a-zA-Z_][a-zA-Z0-9_]*\s*", text[index:])
         if not match:
             return index
         index += match.end()
