@@ -37,7 +37,8 @@ struct DeadlineReminderSheet: View {
                     Section {
                         if model.canEditCalendarAlarms {
                             ReminderSelectionRows(model: model.calendarAlarms, subject: .deadline, defaultSwitchTitle: nil,
-                                                  customTitle: "Hinweis hinzufügen", calendar: calendar)
+                                                  customTitle: "Hinweis hinzufügen", calendar: calendar,
+                                                  calendarAlarmStart: event.start)
                         } else {
                             ForEach(model.calendarAlarms.offsets, id: \.self) { offset in
                                 Text(ReminderText.describe(offset, subject: .deadline, isAllDay: event.isAllDay, locale: .current,

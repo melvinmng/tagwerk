@@ -65,7 +65,7 @@ struct EventEditSheet: View {
                 }
                 Section {
                     ReminderSelectionRows(model: reminderList, subject: .event, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
-                                          calendar: model.calendar)
+                                          calendar: model.calendar, calendarAlarmStart: draft.start)
                 } header: {
                     Text("Hinweise im Kalender")
                 } footer: {
