@@ -1,8 +1,11 @@
 import XCTest
 
 /// Automatic accessibility audit (`performAccessibilityAudit`) of the core screens in the default text size.
-/// The screens are split across three focused tests (`testAuditDefaultSizeCoreTabs`, `testAuditDefaultSizeListsAndSearch` and
-/// `testAuditProjectProgress`) so no single launch runs long enough to hit the XCTest/audit timeout on the CI runners.
+/// The screens are split across focused tests (`testAuditDefaultSizeCoreTabs`, `testAuditLists`, `testAuditBarcodeScan`, `testAuditSearch`
+/// and `testAuditProjectProgress`), each with a fresh launch, so no single launch runs long enough to hit the XCTest/audit timeout on the
+/// CI runners: one audit call gives up after about 17 s there ("Audit failed to complete in time"), and a long test leaves more sheets,
+/// pushed pages and pending work in the app for each later screen (runs 47226769500 and 47297406970 of 2026-12-04 lost the test at the
+/// fourth to sixth screen of one launch). A test of one or two screens takes about 100 s on a CI runner instead of 300 s.
 /// Findings must be fixed or sit on `AuditAllowlist` with a reason.
 final class AccessibilityAuditUITests: UITestCase {
     // A fixed time of day: the hour grid of "Planen" scrolls to the current time, so without it the audited part of the
@@ -54,8 +57,8 @@ final class AccessibilityAuditUITests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
     }
 
-    /// Lists, barcode scan and search: Einkaufsliste, Notizenliste, Strichcode and Suche.
-    func testAuditDefaultSizeListsAndSearch() throws {
+    /// Einkaufsliste and Notizenliste.
+    func testAuditLists() throws {
         waitFor("Sprechstunde")
 
         openShoppingList()
@@ -76,10 +79,17 @@ final class AccessibilityAuditUITests: UITestCase {
         allNotes.tap()
         XCTAssertTrue(app.navigationBars["Alle Notizen"].waitForExistence(timeout: Self.timeout))
         try audit("Notizenliste")
+    }
 
+    /// The barcode scan sheet: the field for the digits and the result of an unknown code (Strichcode).
+    func testAuditBarcodeScan() throws {
+        waitFor("Sprechstunde")
         try auditBarcodeScan(audit)
+    }
 
-        tab("Planen")
+    /// The search sheet (Suche), opened from "Planen".
+    func testAuditSearch() throws {
+        waitFor("Sprechstunde")
         // The return key closes the keyboard, so its suggestion bar is not part of the audit.
         openSearch(typing: "Pretest\n")
         waitFor("Pretest vorbereiten", timeout: 20)
@@ -164,8 +174,14 @@ extension UITestCase {
 class EveningAuditCase: UITestCase {
     override var extraLaunchArguments: [String] { UITestCase.eveningClockArguments }
 
-    /// "Planen" (capacity card with the leftover row) and "Tagesabschluss" (leftover section).
+    /// "Planen" (capacity card with the leftover row) and "Tagesabschluss" (leftover section) in one launch.
     func auditLeftovers(planScreen: String, eveningScreen: String, audit: (String) throws -> Void) throws {
+        try auditLeftoverPlan(screen: planScreen, audit: audit)
+        try auditLeftoverWrapUp(screen: eveningScreen, audit: audit)
+    }
+
+    /// "Planen" with the capacity card and its leftover row.
+    func auditLeftoverPlan(screen: String, audit: (String) throws -> Void) throws {
         // The hour grid scrolls to "now" (19:30), which moves the capacity card with the leftover row above the visible part:
         // the row exists in the tree but is not on screen, and the audit only sees what is shown. The page is moved down in drags
         // of a fixed length (a swipe ends in inertia that differs from run to run, which showed other parts of the grid each time).
@@ -174,8 +190,11 @@ class EveningAuditCase: UITestCase {
         waitUntilScreenIsStable()
         dragUntilHittable(row)
         XCTAssertTrue(row.isHittable, "The leftover row cannot be scrolled into view")
-        try audit(planScreen)
+        try audit(screen)
+    }
 
+    /// "Tagesabschluss" with the section of the leftover tasks.
+    func auditLeftoverWrapUp(screen: String, audit: (String) throws -> Void) throws {
         tab("Erfassen")
         // In the large text size the entry lies below the fold of the list. "Planen" and "Erfassen" keep copies of the
         // neighbouring pages in the tree, so only a hittable match counts.
@@ -192,15 +211,20 @@ class EveningAuditCase: UITestCase {
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling")
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
         waitFor("Unerledigt von heute")
-        try audit(eveningScreen)
+        try audit(screen)
     }
 }
 
+/// The two screens of the evening run are tests of their own, each with a fresh launch: the audit of "Planen" at 19:30 gave up after about 17 s
+/// ("Audit failed to complete in time", run 47241182247 of 2026-12-04) and the audit of "Tagesabschluss" should not inherit the
+/// state of that run.
 final class AccessibilityAuditEveningUITests: EveningAuditCase {
     func testAuditLeftoversInTheEvening() throws {
-        try auditLeftovers(planScreen: "Planen (Abend)", eveningScreen: "Tagesabschluss (Abend)") {
-            try AuditAllowlist.audit(app, screen: $0, for: .all)
-        }
+        try auditLeftoverPlan(screen: "Planen (Abend)") { try AuditAllowlist.audit(app, screen: $0, for: .all) }
+    }
+
+    func testAuditWrapUpInTheEvening() throws {
+        try auditLeftoverWrapUp(screen: "Tagesabschluss (Abend)") { try AuditAllowlist.audit(app, screen: $0, for: .all) }
     }
 }
 

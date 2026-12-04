@@ -225,6 +225,43 @@ class UITestCase: XCTestCase {
         return lines
     }
 
+    /// The load average of the machine, for log lines that explain a slow step.
+    static func hostLoad() -> String {
+        var loads = [Double](repeating: 0, count: 3)
+        guard getloadavg(&loads, 3) == 3 else { return "load unknown" }
+        return "host load " + loads.map { String(format: "%.1f", $0) }.joined(separator: " ")
+    }
+
+    /// Waits until the app hands out a snapshot of its accessibility tree quickly (under `threshold` seconds, twice in a row), at most
+    /// `timeout` seconds. A snapshot needs the main thread of the app, so a slow one means that the app is still busy (an accessibility
+    /// audit that ran out of time keeps working in it) or that the machine is starved. It is a wait for a condition, not a `sleep`;
+    /// when the condition does not come, the test goes on and says so in the log (the next step then fails with its own message).
+    static func waitUntilAppAnswersQuickly(_ app: XCUIApplication, threshold: TimeInterval = 1.5, timeout: TimeInterval = 90) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var quickInARow = 0
+        var slowest: TimeInterval = 0
+        let started = Date()
+        while Date() < deadline {
+            let snapshotStarted = Date()
+            let took: TimeInterval
+            if (try? app.snapshot()) != nil {
+                took = Date().timeIntervalSince(snapshotStarted)
+            } else {
+                took = threshold
+            }
+            slowest = max(slowest, took)
+            quickInARow = took < threshold ? quickInARow + 1 : 0
+            if quickInARow >= 2 { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+        let waited = Date().timeIntervalSince(started)
+        if quickInARow < 2 {
+            print("The app did not answer quickly within \(Int(timeout)) s (slowest snapshot \(String(format: "%.1f", slowest)) s, \(hostLoad()))")
+        } else if slowest >= threshold {
+            print("Waited \(String(format: "%.1f", waited)) s until the app answered quickly (slowest snapshot \(String(format: "%.1f", slowest)) s, \(hostLoad()))")
+        }
+    }
+
     /// Waits until the element is gone.
     func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval = UITestCase.timeout,
                        file: StaticString = #filePath, line: UInt = #line) {
