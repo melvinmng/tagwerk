@@ -55,7 +55,10 @@ name: Tests
 # call runs under scripts/ui-watchdog.py (see app/test-all.sh). The job log shows the test progress and a heartbeat; a call that
 # writes nothing for TAGWERK_UI_SILENCE_SECONDS (UI test run, 600 s) or TAGWERK_STAGE_SILENCE_SECONDS (builds and other calls, 900 s),
 # or exceeds its run time limit (TAGWERK_UI_MAX_SECONDS, TAGWERK_STAGE_MAX_SECONDS), is stopped after diagnostics were written
-# (watchdog-*/ in the log folder: ps, simctl, samples of the app, the runner, xcodebuild and testmanagerd, the simulator log).
+# (watchdog-*/ in the log folder: host.txt with load, memory and swap, ps, simctl, samples of the app, the runner, xcodebuild and
+# testmanagerd, the simulator log). The heartbeat line shows the load and the swap of the host. A UI test run is also stopped when
+# TAGWERK_UI_QUERY_TIMEOUT_STREAK (3) tests in a row fail with "Timed out while evaluating UI query" and none passes in between: in
+# run 47241182247 every test after an audit timeout needed 5 minutes to fail that way until the 3600 s limit ended the job.
 # The simulator boot has its own limit (TAGWERK_BOOT_TIMEOUT_SECONDS). The hang sampler (hang-*.txt) stays as it was.
 # Artifacts: after the test step, "Stop leftover processes and pack the logs" stops what a timeout or a cancel left running
 # (xcodebuild, runner, sampler; they kept writing while the artifact was zipped, which broke the upload of a hung run) and packs

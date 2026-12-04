@@ -7,8 +7,12 @@ that log and
     `passed` and `failed` line, plus a heartbeat line every --heartbeat seconds (phase, elapsed time, time since the last log
     output, test counts, current test);
   - stops the run when the log stays silent for --silence seconds (a hang before or between tests, which the hang sampler
-    cannot see) or the run takes longer than --max-seconds. Before it stops anything it collects diagnostics into
-    <diag-dir>/watchdog-<phase>-<time>/: summary.txt (reason and the last log lines), ps.txt (`ps auxww`), simctl-booted.txt
+    cannot see), the run takes longer than --max-seconds, or --query-timeout-streak tests in a row fail with "Timed out while
+    evaluating UI query" and no test passed in between (the simulator or the app no longer answers: a test that hits it needs
+    about 5 minutes, so the rest of a shard would take an hour and fail test after test; run 47241182247 of 2026-12-04). Before it
+    stops anything it collects diagnostics into
+    <diag-dir>/watchdog-<phase>-<time>/: summary.txt (reason and the last log lines), host.txt (load, memory, swap and the busiest
+    processes of the host, taken first because the other tools need a responsive host), ps.txt (`ps auxww`), simctl-booted.txt
     (`xcrun simctl list devices booted`), sample-<name>-<pid>.txt (`sample` of the app, the UI test runner, xcodebuild and
     testmanagerd of the run), simulator-log.txt (`simctl spawn <udid> log show --last 10m`). Then it terminates the process group
     of the command and its other descendants (TERM, then KILL after --grace seconds) and, with --shutdown-simulator, shuts the
@@ -18,7 +22,7 @@ Exit status: the status of the command (128 + n for a signal); 124 when the watc
 the reason); 143 when the watchdog itself was terminated (the command is stopped as well).
 
 Usage: ui-watchdog.py --phase NAME --log LOG --diag-dir DIR [--append] [--silence S] [--max-seconds S] [--heartbeat S]
-                      [--simulator-id UDID] [--shutdown-simulator] [--grace S] [--poll S] -- COMMAND [ARGS...]
+                      [--query-timeout-streak N] [--simulator-id UDID] [--shutdown-simulator] [--grace S] [--poll S] -- COMMAND [ARGS...]
 `sample`, `ps`, `pgrep` and `xcrun` are looked up in PATH.
 """
 import argparse
@@ -32,6 +36,8 @@ import time
 from pathlib import Path
 
 TEST_LINE = re.compile(r"Test [Cc]ase '([^']+)' (started|passed|failed)")
+# XCTest reports a query that the app did not answer in time with this text (after three attempts of 30 s each).
+QUERY_TIMEOUT_LINE = re.compile(r"Timed out while evaluating UI query")
 # Processes that are sampled when the run hangs: the app, the UI test runner and the test daemon of the simulator, filtered by the
 # simulator id; xcodebuild and its children are taken from the process tree of the command.
 SAMPLE_PATTERNS = [
@@ -90,6 +96,20 @@ def run_capture(command, target, timeout):
         Path(target).write_text(f"could not run {' '.join(command)}: {error}\n")
 
 
+def host_state():
+    """One line about the host for the heartbeat: load average and swap in use (a starved host explains slow UI queries)."""
+    load = " ".join(f"{value:.1f}" for value in os.getloadavg())
+    swap = "n/a"
+    try:
+        result = subprocess.run(["sysctl", "-n", "vm.swapusage"], capture_output=True, text=True, timeout=5)
+        match = re.search(r"used = (\S+)", result.stdout)
+        if match:
+            swap = match.group(1)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return f"load {load}, swap used {swap}"
+
+
 def safe_name(text):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("_")[:60] or "x"
 
@@ -104,6 +124,9 @@ class Watchdog:
         self.recent_lines = []
         self.passed = self.failed = 0
         self.current_test = ""
+        # Tests in a row that failed with a query timeout, and whether the running test has seen one yet.
+        self.query_timeout_streak = 0
+        self.current_test_timed_out = False
         self.process = None
         self.interrupted = False
         self.initial_ppid = os.getppid()
@@ -117,21 +140,27 @@ class Watchdog:
     def handle_line(self, line):
         self.recent_lines.append(line)
         del self.recent_lines[:-60]
+        if QUERY_TIMEOUT_LINE.search(line):
+            self.current_test_timed_out = True
         match = TEST_LINE.search(line)
         if not match:
             return
         name, outcome = match.groups()
         if outcome == "started":
             self.current_test = name
+            self.current_test_timed_out = False
         elif outcome == "passed":
             self.passed += 1
+            self.query_timeout_streak = 0
         else:
             self.failed += 1
+            # Any other failure (a failed assertion, an audit finding) ends the streak: only the same symptom in a row counts.
+            self.query_timeout_streak = self.query_timeout_streak + 1 if self.current_test_timed_out else 0
         log(f"{self.prefix()} {outcome:7} {name}")
 
     def heartbeat(self, now):
         log(f"{self.prefix()} running; last log output {int(now - self.last_activity)} s ago; "
-            f"tests: {self.passed} passed, {self.failed} failed; current: {self.current_test or '-'}")
+            f"tests: {self.passed} passed, {self.failed} failed; current: {self.current_test or '-'}; host: {host_state()}")
 
     def run(self):
         arguments = self.arguments
@@ -187,6 +216,10 @@ class Watchdog:
                 return self.trigger(f"no log output for {int(silent)} s (limit {arguments.silence} s)")
             if arguments.max_seconds > 0 and now - self.started >= arguments.max_seconds:
                 return self.trigger(f"run time limit of {arguments.max_seconds} s reached")
+            if arguments.query_timeout_streak > 0 and self.query_timeout_streak >= arguments.query_timeout_streak:
+                return self.trigger(f"{self.query_timeout_streak} tests in a row failed with \"Timed out while evaluating UI query\" "
+                                    f"and none passed in between: the simulator or the app no longer answers "
+                                    f"(limit {arguments.query_timeout_streak}); the rest of the run would fail the same way")
             if arguments.heartbeat > 0 and now - self.last_heartbeat >= arguments.heartbeat:
                 self.last_heartbeat = now
                 self.heartbeat(now)
@@ -225,6 +258,9 @@ class Watchdog:
                 summary.write(f"  {pid} {commands.get(pid, '')[:200]}\n")
             summary.write("\nlast log lines:\n" + "\n".join(self.recent_lines[-40:]) + "\n")
 
+        # The host state first and on its own: these commands are cheap, and they are the evidence for a starved host when the
+        # heavier ones below run into their time limits (run 47241182247: ps, simctl and sample all stopped after their limit).
+        self.write_host_state(folder / "host.txt")
         jobs = [threading.Thread(target=run_capture, args=(["ps", "auxww"], folder / "ps.txt", 30), daemon=True)]
         jobs.append(threading.Thread(target=run_capture, args=(["xcrun", "simctl", "list", "devices", "booted"],
                                                                folder / "simctl-booted.txt", 60), daemon=True))
@@ -244,6 +280,30 @@ class Watchdog:
             job.start()
         for job in jobs:
             job.join()
+
+    @staticmethod
+    def write_host_state(target):
+        """host.txt: load, memory and swap, and the busiest processes at the moment of the diagnostics. The commands run side by side
+        and each has its own limit, so a starved host costs at most that limit, not the sum of them."""
+        sections = [("uptime", ["uptime"]), ("sysctl vm.swapusage", ["sysctl", "vm.swapusage"]), ("memory_pressure", ["memory_pressure"]),
+                    ("vm_stat", ["vm_stat"]), ("top by cpu", ["top", "-l", "1", "-n", "15", "-o", "cpu", "-stats", "pid,command,cpu,mem,state"])]
+        outputs = {}
+
+        def capture(title, command):
+            try:
+                result = subprocess.run(command, capture_output=True, text=True, timeout=20)
+                outputs[title] = result.stdout + result.stderr
+            except (OSError, subprocess.SubprocessError) as error:
+                outputs[title] = f"not available: {error}\n"
+
+        threads = [threading.Thread(target=capture, args=section, daemon=True) for section in sections]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=25)
+        with open(target, "w") as handle:
+            for title, _ in sections:
+                handle.write(f"== {title}\n{outputs.get(title, 'no answer within the limit')}\n")
 
     def processes_to_sample(self, table, below):
         """(pid, label) of the processes worth a stack sample: xcodebuild below the command, and the processes of the simulator."""
@@ -309,6 +369,8 @@ def main(argv):
     parser.add_argument("--silence", type=int, default=0, help="seconds without log output before the run is stopped (0 = off)")
     parser.add_argument("--max-seconds", type=int, default=0, help="run time limit in seconds (0 = off)")
     parser.add_argument("--heartbeat", type=int, default=300)
+    parser.add_argument("--query-timeout-streak", type=int, default=0,
+                        help="stop the run when this many tests in a row fail with a UI query timeout and none passes (0 = off)")
     parser.add_argument("--simulator-id", default="")
     parser.add_argument("--shutdown-simulator", action="store_true")
     parser.add_argument("--grace", type=float, default=10.0)

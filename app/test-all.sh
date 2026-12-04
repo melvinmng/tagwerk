@@ -62,6 +62,9 @@
 #   TAGWERK_UI_SILENCE_SECONDS     seconds without a new log line before the UI test run is stopped (default 600)
 #   TAGWERK_UI_MAX_SECONDS         run time limit of one UI test call, in seconds (default 0 = off: a full local run under load
 #                                  takes well over an hour; CI sets 3600)
+#   TAGWERK_UI_QUERY_TIMEOUT_STREAK  number of tests in a row that fail with "Timed out while evaluating UI query" (and none passes in
+#                                  between) before the UI test run is stopped (default 3, 0 = off). That state means the simulator or
+#                                  the app no longer answers, and each further test would take about 5 minutes to fail the same way.
 #   TAGWERK_STAGE_SILENCE_SECONDS  the same silence limit for builds and the other test calls (default 900)
 #   TAGWERK_STAGE_MAX_SECONDS      run time limit of one build or other test call (default 0 = off; CI sets 1800 to 2700)
 #   TAGWERK_HEARTBEAT_SECONDS      interval of the heartbeat line (default 300)
@@ -399,6 +402,7 @@ run_xcodebuild_watched() {
   if [[ "$verb" == "test-without-building" && "$CURRENT_STAGE" == "app UI tests" ]]; then
     silence="${TAGWERK_UI_SILENCE_SECONDS:-600}"
     max_seconds="${TAGWERK_UI_MAX_SECONDS:-0}"
+    options+=(--query-timeout-streak "${TAGWERK_UI_QUERY_TIMEOUT_STREAK:-3}")
   fi
   [[ "$mode" == "append" ]] && options+=(--append)
   # Only the stages that use the simulator get its diagnostics; a simulator chosen with TAGWERK_TEST_SIMULATOR is never shut down.
