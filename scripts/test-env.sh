@@ -18,11 +18,14 @@
 #   TAGWERK_UI_LOCK_WAIT_SECONDS  how long to wait for the UI stage lock (default 3600)
 #   TAGWERK_LOCK_POLL_SECONDS  polling interval while waiting for a lock (default 5)
 #   TAGWERK_BOOT_TIMEOUT_SECONDS  how long the simulator may take to finish booting for the UI tests (default 600)
+#   TAGWERK_SIMULATOR_QUIET    0 keeps all background services of the simulator running (default 1, see tagwerk_quiet_simulator)
 #
 # Sets: TAGWERK_CHECKOUT_KEY, TAGWERK_TEST_DERIVED, TAGWERK_TEST_LOG_DIR
 # Provides: tagwerk_test_destination (prints the xcodebuild destination; takes a pool slot and creates its simulator if
 #             needed),
-#           tagwerk_prepare_ui_simulator (boots the simulator and grants the UI test permissions),
+#           tagwerk_prepare_ui_simulator (boots the simulator, stops the background services the tests do not need and grants the
+#             UI test permissions),
+#           tagwerk_quiet_simulator (stops those services in a booted simulator),
 #           tagwerk_acquire_run_lock / tagwerk_release_run_lock (one test run per checkout),
 #           tagwerk_acquire_simulator_slot / tagwerk_release_simulator_slot (pool slots, machine-wide),
 #           tagwerk_acquire_ui_lock / tagwerk_release_ui_lock (one UI test stage on the machine),
@@ -118,6 +121,38 @@ tagwerk_test_destination() {
   print -r -- "platform=iOS Simulator,id=$udid"
 }
 
+# Background services of the iOS system that no UI test needs (launchd labels in the user domain of the simulator). A freshly booted
+# iOS 27.2 simulator starts about 280 processes and keeps a 10-core Mac at a load of 50 to 60 for the first minutes; on the 3-core CI
+# runner the load stayed at 300 to 540 during whole UI test runs and the tests failed with "Timed out while evaluating UI query".
+# Per process CPU time after the boot (measured, see the commit message): the widget host (chronod) with about 23 widget extensions of
+# the system apps, the wallpaper host (PosterBoard) with about 16 poster extensions, the advertising platform, Apple Intelligence
+# context services, the Watch companion services and the news, fitness and health app helpers. Calendar and reminders access
+# (calaccessd, remindd, eventkitsyncd), Contacts, the HealthKit daemon, notifications and the logging daemons stay untouched.
+TAGWERK_SIMULATOR_IDLE_SERVICES=(
+  com.apple.chronod com.apple.PosterBoard com.apple.contacts.postersyncd
+  com.apple.amsengagementd
+  com.apple.intelligenceplatformd com.apple.intelligenceflowd com.apple.intelligencecontextd com.apple.intelligencetasksd
+  com.apple.fitnessintelligenced com.apple.fitnesscoachingd com.apple.healthappd
+  com.apple.companionappd com.apple.companiond com.apple.companionmessagesd com.apple.companionfindlocallyd
+  com.apple.NPKCompanionAgent com.apple.nanotimekitcompaniond com.apple.nanonewscd com.apple.nanomapscd
+  com.apple.brook.brookcompaniond com.apple.bulletindistributord com.apple.pairedsyncd com.apple.security.otpaird
+  com.apple.newsd com.apple.icloudmailagent com.apple.SafariBookmarksSyncAgent com.apple.gamed com.apple.homed
+  com.apple.callintelligenced
+)
+
+# Stops the services of TAGWERK_SIMULATOR_IDLE_SERVICES in a booted simulator (launchctl bootout in its user domain; the removed
+# services are not started again for the rest of the boot, and their child processes end with them). One launchctl call per
+# service, eight at a time. A service that is not there (not started yet, or gone already) is not an error. Prints the number of
+# services that were stopped. Usage: tagwerk_quiet_simulator UDID
+tagwerk_quiet_simulator() {
+  local udid="$1" service stopped=0 results
+  [[ "${TAGWERK_SIMULATOR_QUIET:-1}" != "0" ]] || return 0
+  results=$(print -rl -- "${TAGWERK_SIMULATOR_IDLE_SERVICES[@]}" \
+    | xargs -P 8 -I {} /bin/sh -c 'xcrun simctl spawn "$1" launchctl bootout "user/501/$2" > /dev/null 2>&1 && echo stopped' sh "$udid" {})
+  stopped=$(print -r -- "$results" | grep -c '^stopped$' || true)
+  print -r -- "$stopped"
+}
+
 # Boots the simulator of the destination and grants calendar and reminders access to the app, so no system dialog can
 # interrupt a UI test. The simulator stays booted until the end of the run (tagwerk_cleanup_run). Usage: tagwerk_prepare_ui_simulator DESTINATION PROJECT_PATH
 tagwerk_prepare_ui_simulator() {
@@ -145,6 +180,9 @@ tagwerk_prepare_ui_simulator() {
     xcrun simctl list devices >&2 || true
     return 1
   fi
+  # The services go as early as possible: most of them start during the boot, and the boot is where the load peaks.
+  local stopped_early
+  stopped_early=$(tagwerk_quiet_simulator "$simulator")
   boot_status=0
   # bootstatus -b waits until the boot has finished and shows its progress; a simulator that never gets there is a failure with
   # a message, not a silent wait until the step limit of the CI job (bootstatus itself has no time limit).
@@ -159,6 +197,10 @@ tagwerk_prepare_ui_simulator() {
     return 1
   fi
   echo "    simulator $simulator: ready after $(( SECONDS - started )) s"
+  if [[ "${TAGWERK_SIMULATOR_QUIET:-1}" != "0" ]]; then
+    # A second pass catches the services that started after the first one.
+    echo "    simulator $simulator: stopped $stopped_early background services during the boot and $(tagwerk_quiet_simulator "$simulator") after it"
+  fi
   local service
   for service in calendar reminders; do
     # Right after a slow boot the privacy service of the simulator can take minutes to answer (seen on CI: more than 120 s
