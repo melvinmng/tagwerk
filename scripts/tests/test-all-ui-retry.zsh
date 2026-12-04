@@ -2,6 +2,8 @@
 # Tests for the retry of failed UI tests in app/test-all.sh (run: zsh scripts/tests/test-all-ui-retry.zsh).
 # xcodebuild, xcodegen and xcrun are replaced by stubs: the first UI test call reports the tests named in STUB_FIRST_FAILURES
 # as failed, a call with -only-testing reports the tests named in STUB_RETRY_FAILURES as failed and every other one as passed.
+# The tests named in STUB_FIRST_LOST are lost with the test runner in the first call: they get a "started" line and no result line,
+# xcodebuild restarts the run, the summary reads "0 failures" and only the block "Failing tests:" names them.
 # No build, simulator or test runs.
 set -u
 ROOT="${0:A:h:h:h}"
@@ -33,8 +35,17 @@ case "$*" in
       if (( ${#failed} > 0 )); then report failed $failed; print "Executed ${#tests} tests, with ${#failed} failures (0 unexpected) in 1.0 (1.0) seconds"; exit 65; fi
       print "Executed ${#tests} tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds"
     else
-      local failed=(${=STUB_FIRST_FAILURES:-})
+      local failed=(${=STUB_FIRST_FAILURES:-}) lost=(${=STUB_FIRST_LOST:-}) name
       report passed StableUITests/testStable
+      if (( ${#lost} > 0 )); then
+        for name in $lost; do print "Test Case '-[TagwerkUITests.${name%%/*} ${name##*/}]' started."; done
+        print "Restarting after unexpected exit, crash, or test timeout; summary will include totals from previous launches."
+        report passed StableUITests/testStableAfterRestart
+        print "Executed 3 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds"
+        print "Failing tests:"
+        for name in $lost; do print "\t${name%%/*}.${name##*/}()"; done
+        exit 65
+      fi
       if (( ${#failed} > 0 )); then report failed $failed; print "Executed 3 tests, with ${#failed} failures (0 unexpected) in 1.0 (1.0) seconds"; exit 65; fi
       print "Executed 3 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds"
     fi ;;
@@ -58,7 +69,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_RETRY_FAILURES
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks"
@@ -86,6 +97,16 @@ check "a test that fails twice: red" "rc=1" "$(run_ui_stage 'STUB_FIRST_FAILURES
 check "a test that fails twice: both were run again" "2" "$(test_calls)"
 check "a test that fails twice: only the one that failed twice is not reported as retried" $'RETRIED UI TESTS\n  - FlakyUITests/testFlaky' "$(cat "$WORK_DIR/logs/retried-ui-tests.md")"
 check "a test that fails twice: the failure is named" "1" "$(grep -c '^TESTS FAILED in stage: app UI tests$' "$WORK_DIR/output.txt")"
+
+check "a test lost with the test runner: the second call runs it and the stage is green" "rc=0" \
+  "$(run_ui_stage 'STUB_FIRST_LOST=AuditUITests/testLost')"
+check "a test lost with the test runner: two test calls" "2" "$(test_calls)"
+check "a test lost with the test runner: the second call selects that test only" "-only-testing:TagwerkUITests/AuditUITests/testLost" \
+  "$(grep '^test-without-building ' "$WORK_DIR/calls.txt" | tail -n 1 | grep -o -- '-only-testing:[^ ]*')"
+check "a test lost with the test runner: nothing is reported as unreadable" "0" "$(grep -c 'no failed test could be read' "$WORK_DIR/output.txt")"
+check "a test lost with the test runner: the report lists it" $'RETRIED UI TESTS\n  - AuditUITests/testLost' "$(cat "$WORK_DIR/logs/retried-ui-tests.md")"
+check "a test lost with the test runner and lost again: red" "rc=1" \
+  "$(run_ui_stage 'STUB_FIRST_LOST=AuditUITests/testLost' 'STUB_RETRY_FAILURES=AuditUITests/testLost')"
 
 check "more than five failed tests: red, not retried" "rc=1" \
   "$(run_ui_stage 'STUB_FIRST_FAILURES=A/testA B/testB C/testC D/testD E/testE F/testF')"
