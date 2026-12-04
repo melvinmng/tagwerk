@@ -9,7 +9,7 @@ extension ReminderKind {
     /// What reminders of this kind count from.
     public var subject: ReminderSubject {
         switch self {
-        case .event: .event
+        case .event, .timeBlock: .event
         case .deadline: .deadline
         case .appleReminder, .githubIssue, .localTask: .task
         }

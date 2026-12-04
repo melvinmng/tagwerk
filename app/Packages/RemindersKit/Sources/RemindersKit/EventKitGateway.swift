@@ -434,6 +434,13 @@ extension EventKitGateway: CalendarStore {
         event.endDate = draft.end
         event.url = TaskLinkURL.make(draft.taskID)
         event.notes = CalendarBlockRules.blockNotes
+        // The alarms count from the start of the block; normalized as in `replaceAlarms`. An empty list adds none.
+        let calendarForAlarms = Calendar.current
+        for offset in ReminderOffset.normalized(draft.alarms, isAllDay: false) {
+            if let alarm = Self.alarm(for: offset, anchor: draft.start, isAllDay: false, calendar: calendarForAlarms) {
+                event.addAlarm(alarm)
+            }
+        }
         try store.save(event, span: .thisEvent, commit: true)
         return Self.calendarEvent(event)
     }

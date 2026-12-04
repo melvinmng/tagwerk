@@ -125,7 +125,7 @@ struct ReminderListModelTests {
 
     @Test func choiceRows_listTheCommonDistancesAndTheSetOnes() {
         let model = ReminderListModel(offsets: [.at(daysBefore: 1, hour: 18, minute: 0)], defaultOffsets: defaults, isAllDay: false)
-        #expect(model.choiceRows.count == 6)
+        #expect(model.choiceRows.count == 8)
         #expect(model.choiceRows.contains(.at(daysBefore: 1, hour: 18, minute: 0)))
     }
 

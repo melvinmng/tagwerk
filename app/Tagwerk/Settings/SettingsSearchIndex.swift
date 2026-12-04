@@ -154,7 +154,7 @@ enum SettingsSearchIndex {
         .init(page: .notes, keywords: "Sortieren, Gruppieren, Notion, Sperre, Ordner"),
         .init(page: .backup, keywords: "Backup, Sicherung, Passwort, Verschlüsseln, Wiederherstellen, Export"),
         .init(page: .focus, keywords: "Pomodoro, Pause, Runden, Konzentration, Timer, Sammlung"),
-        .init(page: .reminderDefaults, keywords: "Erinnerungen, Benachrichtigungen, Standard, Vorlauf"),
+        .init(page: .reminderDefaults, keywords: "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine"),
         .init(page: .quietHours, keywords: "Nicht stören, Stille, Nacht, Fokus-Filter, Benachrichtigungen"),
     ]
 

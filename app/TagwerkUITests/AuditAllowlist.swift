@@ -50,6 +50,9 @@ enum AuditAllowlist {
         "Einstellungen › Datensicherung › Verschlüsselung", "Einstellungen › Datensicherung › Sicherheitskopien",
     ]
 
+    /// The pages "Standard-Erinnerungen" and its page "Zeitblöcke" in the default size (`ReminderDefaultsUITests`).
+    private static let reminderDefaultsScreens = ["Einstellungen › Standard-Erinnerungen", "Einstellungen › Standard-Erinnerungen › Zeitblöcke"]
+
     /// A screen name and its name in the large text run (AX5, dark mode).
     private static func withLargeText(_ screens: [String]) -> [String] { screens + screens.map { "AX5/dark " + $0 } }
     /// The screens on which the secondary texts of the first contrast entry were reported (collect runs of 2026-11-25), with
@@ -450,6 +453,25 @@ enum AuditAllowlist {
             "The audit warns that these texts \"may be clipped at larger Dynamic Type sizes\": a long footer of the password page and the header and "
             + "footer of the list of safety copies, plain `Text` in a `Section` without a line limit, so they wrap. Not measured at AX5 for these "
             + "pages: device test list (Dynamic Type at the largest size on all four pages)."),
+
+        // MARK: Default reminders (KE3b)
+        Entry(auditType: .dynamicType, labels: [
+            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*", "Eigene …",
+        ], screens: reminderDefaultsScreens, reason:
+            "The two footers and the row \"Eigene …\" of the pages \"Standard-Erinnerungen\" and \"Zeitblöcke\" are plain `Text` in a `Section` footer "
+            + "and a `NavigationLink` label, both with text styles that scale; the audit still reports a partial lack of Dynamic Type support, as it "
+            + "does for the footers of the backup and recipe pages above. First run "
+            + "of this audit (2026-12-03, two repetitions, `ReminderDefaultsUITests.testAuditReminderDefaults`): these three patterns were the only "
+            + "Dynamic Type findings of the two pages. The AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) audits clipping and contrast."),
+        Entry(auditType: .textClipped, labels: [
+            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*",
+        ], screens: reminderDefaultsScreens, reason:
+            "The audit warns that the two footers \"may be clipped at larger Dynamic Type sizes\": plain `Text` in a `Section` footer without a "
+            + "line limit, so they wrap, as the long footers of the backup pages above. First run of this audit (2026-12-03, two repetitions): "
+            + "only these two footers were reported; the AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) checks them at the "
+            + "largest size."),
 
         // MARK: Barcode scan sheet (#319)
         Entry(auditType: .contrast, labels: ["Suchen", "Erneut scannen", "Selbst anlegen"],

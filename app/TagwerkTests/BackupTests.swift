@@ -1885,6 +1885,32 @@ struct BackupTests {
         #expect(backup.safetyCopies().count == BackupRules.keptSafetyCopies)
     }
 
+    // MARK: Default reminder for time blocks (KE3b)
+
+    @Test func backup_keepsTheTimeBlockDefault() throws {
+        var defaults = ReminderDefaults.legacy(leadTimeMinutes: 90)
+        defaults.set([.before(amount: 15, unit: .minutes)], for: .timeBlock, isAllDay: false)
+        sourceSettings.reminderDefaultsData = defaults.encoded()
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        #expect(target.settings.reminderDefaults.offsets(for: .timeBlock, isAllDay: false) == [.before(amount: 15, unit: .minutes)])
+        #expect(target.settings.reminderDefaults == defaults)
+    }
+
+    @Test func restore_backupWithoutTimeBlock_hasNone() throws {
+        // The stored defaults of a backup from before the kind existed have no key "timeBlock".
+        let former = Data("""
+        {"allDay":{"deadline":[{"at":{"daysBefore":1,"hour":18,"minute":0}}]},\
+        "timed":{"deadline":[{"before":{"amount":2,"unit":"hours"}}],"event":[]}}
+        """.utf8)
+        #expect(!String(decoding: former, as: UTF8.self).contains("timeBlock"))
+        sourceSettings.reminderDefaultsData = former
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        #expect(target.settings.reminderDefaults.offsets(for: .timeBlock, isAllDay: false).isEmpty)
+        #expect(target.settings.reminderDefaults.offsets(for: .deadline, isAllDay: false) == [.before(amount: 2, unit: .hours)])
+    }
+
     @Test func quietHoursAndTravelSettings_roundTripAndPreserveLegacyRestore() throws {
         sourceSettings.quietHoursEnabled = true
         sourceSettings.quietHoursStartsAtBedtime = false
