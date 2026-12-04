@@ -7,6 +7,7 @@ import contextlib
 import importlib.util
 import io
 import os
+import signal
 import stat
 import subprocess
 import sys
@@ -129,6 +130,47 @@ class WatchdogTests(unittest.TestCase):
         self.assertIn("running; last log output", result.stdout)
         self.assertIn("tests: 0 passed, 0 failed", result.stdout)
 
+    @staticmethod
+    def test_case_script(*cases):
+        """A shell script that prints `Test Case` lines: (name, outcome) with outcome "passed", "failed" or "timeout" (a failure that
+        comes with the XCTest message for a UI query that the app did not answer)."""
+        lines = []
+        for name, outcome in cases:
+            lines.append(f"echo \"Test Case '-[UI.A {name}]' started.\"")
+            if outcome == "timeout":
+                lines.append("echo \"UITestCase.swift:256: error: -[UI.A x] : Failed to get matching snapshots: "
+                             "Timed out while evaluating UI query.\"")
+            lines.append(f"echo \"Test Case '-[UI.A {name}]' {'passed' if outcome == 'passed' else 'failed'} (1.0 seconds).\"")
+        return "; ".join(lines) + "; sleep 60"
+
+    def test_testsInARowThatFailWithQueryTimeouts_stopTheRun(self):
+        started = time.monotonic()
+        script = self.test_case_script(("testA", "passed"), ("testB", "timeout"), ("testC", "timeout"), ("testD", "timeout"))
+        result = self.run_watchdog(["/bin/sh", "-c", script], "--query-timeout-streak", "3")
+        self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
+        self.assertLess(time.monotonic() - started, 40)
+        self.assertIn("3 tests in a row failed with \"Timed out while evaluating UI query\"", result.stderr)
+        summary = (self.diagnostics_folder() / "summary.txt").read_text()
+        self.assertIn("reason: 3 tests in a row failed with", summary)
+        self.assertTrue((self.diagnostics_folder() / "host.txt").exists())
+
+    def test_queryTimeoutStreak_isBrokenByAPassedTestOrAnotherFailure(self):
+        script = self.test_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "passed"), ("t4", "timeout"), ("t5", "timeout"),
+                                       ("t6", "failed"), ("t7", "timeout"), ("t8", "timeout"))
+        script = script.replace("; sleep 60", "")
+        result = self.run_watchdog(["/bin/sh", "-c", script], "--query-timeout-streak", "3")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.diag.exists())
+
+    def test_queryTimeoutStreak_isOffByDefault(self):
+        script = self.test_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "timeout"), ("t4", "timeout")).replace("; sleep 60", "")
+        result = self.run_watchdog(["/bin/sh", "-c", script])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_heartbeatShowsTheHostState(self):
+        result = self.run_watchdog(["/bin/sh", "-c", "sleep 2.5"], "--heartbeat", "1")
+        self.assertRegex(result.stdout, r"host: load [0-9.]+ [0-9.]+ [0-9.]+, swap used \S+")
+
     def test_missingCommand_isReported(self):
         result = self.run_watchdog(["/nonexistent/xcodebuild"])
         self.assertEqual(result.returncode, 127)
@@ -136,7 +178,7 @@ class WatchdogTests(unittest.TestCase):
     @staticmethod
     def in_process_arguments(**overrides):
         values = dict(phase="ui tests", log="", diag_dir="", append=False, silence=0, max_seconds=0, heartbeat=0,
-                      simulator_id="", shutdown_simulator=False, grace=1.0, poll=0.05)
+                      query_timeout_streak=0, simulator_id="", shutdown_simulator=False, grace=1.0, poll=0.05)
         values.update(overrides)
         return argparse.Namespace(**values)
 
@@ -206,13 +248,9 @@ class WatchdogTests(unittest.TestCase):
         self.assertTrue(marker.exists(), "the descendant was killed before its grace period ended")
 
     def test_max_seconds_enforced_under_continuous_fast_output(self) -> None:
-        import subprocess
-        import sys
-        import tempfile
-        from pathlib import Path
-
-        watchdog_script = Path(__file__).resolve().parents[1] / "ui-watchdog.py"
+        token = f"flood-{os.getpid()}-{time.monotonic_ns()}"
         flood_script = (
+            f"# {token}\n"
             "import sys\n"
             "try:\n"
             "    while True:\n"
@@ -220,35 +258,31 @@ class WatchdogTests(unittest.TestCase):
             "except BrokenPipeError:\n"
             "    pass\n"
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    str(watchdog_script),
-                    "--phase",
-                    "flood-test",
-                    "--log",
-                    str(tmp_path / "run.log"),
-                    "--diag-dir",
-                    str(tmp_path / "diag"),
-                    "--max-seconds",
-                    "1",
-                    "--grace",
-                    "1",
-                    "--poll",
-                    "0.05",
-                    "--",
-                    sys.executable,
-                    "-u",
-                    "-c",
-                    flood_script,
-                ],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            self.assertEqual(result.returncode, 124, msg=result.stderr)
+        arguments = [sys.executable, str(WATCHDOG), "--phase", "flood-test", "--log", str(self.log), "--diag-dir", str(self.diag),
+                     "--max-seconds", "1", "--grace", "1", "--poll", "0.05", "--", sys.executable, "-u", "-c", flood_script]
+        # The stubs of the other tests are used (the real `sample` would sample the apps of other test runs on this machine), and
+        # the whole process group is killed at the end: the flooding child writes until it is killed, so a watchdog that is stopped
+        # from outside (a timeout of this test) must not leave it behind (two such children ran for half an hour and kept the load
+        # of the machine above 200).
+        process = subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self.environment,
+                                   start_new_session=True)
+        # The command runs in a session of its own, so killing the group of the watchdog would not reach it: it is found by its token.
+        self.addCleanup(lambda: subprocess.run(["pkill", "-9", "-f", token]))
+        self.addCleanup(lambda: self.kill_group(process))
+        try:
+            _, stderr = process.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            self.kill_group(process)
+            self.fail("the watchdog did not stop the flooding command in 60 s")
+        self.assertEqual(process.returncode, 124, msg=stderr)
+
+    @staticmethod
+    def kill_group(process):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        process.wait()
 
 
 if __name__ == "__main__":

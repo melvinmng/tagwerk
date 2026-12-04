@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Tests for the watchdog of app/test-all.sh (run: zsh scripts/tests/test-all-watchdog.zsh).
-# xcodebuild, xcodegen and xcrun are replaced by stubs: with STUB_HANG=1 the UI test call prints one line and then stays silent.
+# xcodebuild, xcodegen and xcrun are replaced by stubs: with STUB_HANG=1 the UI test call prints one line and then stays silent;
+# with STUB_QUERY_TIMEOUTS=N, N tests fail with the XCTest message for a UI query that was not answered, and the call then stays silent.
 # No build, simulator or test runs.
 set -u
 ROOT="${0:A:h:h:h}"
@@ -23,7 +24,12 @@ case "$*" in
   test-without-building*-scheme\ TagwerkUITests*)
     print "Test Case '-[TagwerkUITests.StableUITests testStable]' started."
     print "Test Case '-[TagwerkUITests.StableUITests testStable]' passed (1.0 seconds)."
-    if [[ -n "${STUB_HANG:-}" ]]; then
+    for index in {1..${STUB_QUERY_TIMEOUTS:-0}}; do
+      print "Test Case '-[TagwerkUITests.SlowUITests testSlow$index]' started."
+      print "UITestCase.swift:256: error: -[TagwerkUITests.SlowUITests testSlow$index] : Failed to get matching snapshots: Timed out while evaluating UI query."
+      print "Test Case '-[TagwerkUITests.SlowUITests testSlow$index]' failed (300.0 seconds)."
+    done
+    if [[ -n "${STUB_HANG:-}" || -n "${STUB_QUERY_TIMEOUTS:-}" ]]; then
       print "Test Case '-[TagwerkUITests.HangUITests testHang]' started."
       sleep 4242
     fi
@@ -39,7 +45,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_HANG
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_HANG STUB_QUERY_TIMEOUTS TAGWERK_UI_QUERY_TIMEOUT_STREAK
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks" TAGWERK_HEARTBEAT_SECONDS=1
@@ -66,6 +72,14 @@ check "a test run that was never stopped by the watchdog is not marked as a hang
 
 check "a run time limit stops the run as well" "rc=1" "$(run_ui_stage STUB_HANG=1 TAGWERK_UI_SILENCE_SECONDS=0 TAGWERK_UI_MAX_SECONDS=2)"
 check "the run time limit is named" "1" "$(grep -c 'run time limit of 2 s reached' "$WORK_DIR/errors.txt")"
+
+check "three query timeouts in a row stop the run early: red" "rc=1" "$(run_ui_stage STUB_QUERY_TIMEOUTS=3)"
+check "the early stop names the symptom" "1" "$(grep -c '3 tests in a row failed with "Timed out while evaluating UI query"' "$WORK_DIR/errors.txt")"
+check "the early stop is reported as a hang" "1" "$(grep -c '^HUNG in stage: app UI tests' "$WORK_DIR/errors.txt")"
+check "the early stop is not retried" "1" "$(grep -c '^test-without-building ' "$WORK_DIR/calls.txt")"
+check "the early stop writes the host state" "1" "$([[ -s "$(ls -d "$WORK_DIR"/logs/watchdog-*/host.txt | head -n 1)" ]] && print 1 || print 0)"
+check "two query timeouts are not enough: the run ends by the silence limit instead" "1" "$(run_ui_stage STUB_QUERY_TIMEOUTS=2 TAGWERK_UI_SILENCE_SECONDS=2 >/dev/null; grep -c 'stopped: no log output for' "$WORK_DIR/errors.txt")"
+check "the limit can be switched off" "1" "$(run_ui_stage STUB_QUERY_TIMEOUTS=3 TAGWERK_UI_QUERY_TIMEOUT_STREAK=0 TAGWERK_UI_SILENCE_SECONDS=2 >/dev/null; grep -c 'stopped: no log output for' "$WORK_DIR/errors.txt")"
 
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"
