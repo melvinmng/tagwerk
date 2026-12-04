@@ -69,7 +69,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks"
@@ -115,6 +115,12 @@ check "more than five failed tests: one test call" "1" "$(test_calls)"
 check "retries off with 0: red, one test call" $'rc=1\n1' "$(run_ui_stage 'TAGWERK_UI_TEST_RETRIES=0' 'STUB_FIRST_FAILURES=FlakyUITests/testFlaky'; test_calls)"
 check "retries off when empty: red, one test call" $'rc=1\n1' "$(run_ui_stage 'TAGWERK_UI_TEST_RETRIES=' 'STUB_FIRST_FAILURES=FlakyUITests/testFlaky'; test_calls)"
 check "no retry argument of xcodebuild is used" "0" "$(grep -c -- '-retry-tests-on-failure\|-test-iterations' "$WORK_DIR/calls.txt")"
+
+check "too little of the run budget is left for a retry: red, one test call" $'rc=1\n1' \
+  "$(run_ui_stage 'TAGWERK_RUN_BUDGET_SECONDS=500' 'STUB_FIRST_FAILURES=FlakyUITests/testFlaky'; test_calls)"
+check "too little of the run budget is left for a retry: the reason is named" "1" "$(grep -c 'the failed UI tests are not retried: .* of the run budget (500 s) are left, a retry needs 600 s' "$WORK_DIR/output.txt")"
+check "enough of the run budget is left for a retry: green, two test calls" $'rc=0\n2' \
+  "$(run_ui_stage 'TAGWERK_RUN_BUDGET_SECONDS=5000' 'STUB_FIRST_FAILURES=FlakyUITests/testFlaky'; test_calls)"
 
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"

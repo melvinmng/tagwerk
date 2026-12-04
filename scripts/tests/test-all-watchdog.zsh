@@ -45,7 +45,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_HANG STUB_QUERY_TIMEOUTS TAGWERK_UI_QUERY_TIMEOUT_STREAK
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_HANG STUB_QUERY_TIMEOUTS TAGWERK_UI_QUERY_TIMEOUT_STREAK TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks" TAGWERK_HEARTBEAT_SECONDS=1
@@ -80,6 +80,25 @@ check "the early stop is not retried" "1" "$(grep -c '^test-without-building ' "
 check "the early stop writes the host state" "1" "$([[ -s "$(ls -d "$WORK_DIR"/logs/watchdog-*/host.txt | head -n 1)" ]] && print 1 || print 0)"
 check "two query timeouts are not enough: the run ends by the silence limit instead" "1" "$(run_ui_stage STUB_QUERY_TIMEOUTS=2 TAGWERK_UI_SILENCE_SECONDS=2 >/dev/null; grep -c 'stopped: no log output for' "$WORK_DIR/errors.txt")"
 check "the limit can be switched off" "1" "$(run_ui_stage STUB_QUERY_TIMEOUTS=3 TAGWERK_UI_QUERY_TIMEOUT_STREAK=0 TAGWERK_UI_SILENCE_SECONDS=2 >/dev/null; grep -c 'stopped: no log output for' "$WORK_DIR/errors.txt")"
+
+# The run budget: the whole script has a time budget, and a call is limited to what is left of it.
+check "the run budget stops a silent test run without any other limit: red" "rc=1" \
+  "$(run_ui_stage STUB_HANG=1 TAGWERK_UI_SILENCE_SECONDS=0 TAGWERK_UI_MAX_SECONDS=0 TAGWERK_RUN_BUDGET_SECONDS=8 TAGWERK_MIN_CALL_BUDGET_SECONDS=1)"
+check "the call got the rest of the budget as its time limit" "1" "$(grep -cE 'run time limit of [1-8] s reached' "$WORK_DIR/errors.txt")"
+check "the message says that the limit was the run budget" "1" "$(grep -c 'its time limit was the rest of the run budget (TAGWERK_RUN_BUDGET_SECONDS=8)' "$WORK_DIR/errors.txt")"
+check "the budget stop is reported as a hang with diagnostics" "1" "$(grep -c '^HUNG in stage: app UI tests' "$WORK_DIR/errors.txt")"
+check "the budget stop is not retried" "1" "$(grep -c '^test-without-building ' "$WORK_DIR/calls.txt")"
+check "the stopped command is gone after the budget stop" "" "$(pgrep -f 'sleep 4242' || true)"
+
+check "a call limit below the budget stays in force" "1" \
+  "$(run_ui_stage STUB_HANG=1 TAGWERK_UI_SILENCE_SECONDS=0 TAGWERK_UI_MAX_SECONDS=2 TAGWERK_RUN_BUDGET_SECONDS=3000 >/dev/null; grep -c 'run time limit of 2 s reached' "$WORK_DIR/errors.txt")"
+check "a call limit below the budget is not reported as the budget" "0" "$(grep -c 'rest of the run budget' "$WORK_DIR/errors.txt")"
+
+check "an exhausted budget starts no call: red" "rc=1" "$(run_ui_stage TAGWERK_RUN_BUDGET_SECONDS=1 TAGWERK_MIN_CALL_BUDGET_SECONDS=30)"
+check "an exhausted budget is named" "1" "$(grep -c '^RUN BUDGET EXHAUSTED before' "$WORK_DIR/errors.txt")"
+check "an exhausted budget runs no xcodebuild test call" "0" "$(grep -c '^test-without-building ' "$WORK_DIR/calls.txt")"
+
+check "a budget that is large enough does not disturb a healthy run" "rc=0" "$(run_ui_stage TAGWERK_RUN_BUDGET_SECONDS=3000)"
 
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"
