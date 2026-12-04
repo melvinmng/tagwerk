@@ -46,6 +46,14 @@ final class EventReminderUITests: UITestCase {
         waitUntilGone(app.navigationBars["Erinnerungen"])
     }
 
+    /// "Eigene …" is the last row of the selection list; with seven presets it lies below the fold of the sheet and the list only
+    /// builds it when it comes near the screen.
+    private func openOwnReminder(file: StaticString = #filePath, line: UInt = #line) {
+        let own = app.buttons["Eigene …"].firstMatch
+        scrollTo(own, file: file, line: line)
+        own.tap()
+    }
+
     func testEventRowOpensThePageAndStoresAChoice() {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
@@ -66,7 +74,7 @@ final class EventReminderUITests: UITestCase {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
-        tapButton("Eigene …")
+        openOwnReminder()
         XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout), "The page for an own distance did not open")
         // The picker starts at "1 Stunde".
         tapButton("Hinzufügen")
@@ -84,7 +92,7 @@ final class EventReminderUITests: UITestCase {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
-        tapButton("Eigene …")
+        openOwnReminder()
         XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Der Kalender speichert")).firstMatch.exists,
                        "A distance before has no note")
