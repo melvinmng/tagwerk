@@ -2774,6 +2774,36 @@
         }
       }
     },
+    "Termin %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event %@"
+          }
+        }
+      }
+    },
+    "Termin %@, ganztägig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event %@, all day"
+          }
+        }
+      }
+    },
+    "Termin hat %@ begonnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event started %@"
+          }
+        }
+      }
+    },
     "Tiefkühl": {
       "localizations": {
         "en": {

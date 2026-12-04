@@ -130,6 +130,13 @@ struct ReminderOverrideTests {
         #expect(ReminderMark.of(task: item, overrides: other, defaults: defaults) == .custom(count: 1))
     }
 
+    @Test func key_eventSeries() {
+        #expect(ReminderOverride.key(eventSeries: "ABC") == "event:ABC")
+        // The three key spaces never collide for the same identifier.
+        let keys = [ReminderOverride.key(eventSeries: "x"), ReminderOverride.key(deadlineSeries: "x"), ReminderOverride.key(task: TaskID(source: .local, rawValue: "x"))]
+        #expect(Set(keys).count == 3)
+    }
+
     @Test func mark_onlyThisDueDate_endsWithTheDueDate() {
         let item = task()
         let itemKey = ReminderOverride.key(task: item.id)
