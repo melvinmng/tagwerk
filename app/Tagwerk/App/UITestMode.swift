@@ -1,5 +1,6 @@
 import Foundation
 import GitHubKit
+import RemindersKit
 import SwiftUI
 import TagwerkCore
 
@@ -29,6 +30,9 @@ enum UITestMode {
     static let scanArgument = "-TagwerkUITestScan"
     /// `-TagwerkUITestGitHubCatalog`: the search finds invented repositories and projects, as if GitHub were connected.
     static let githubCatalogArgument = "-TagwerkUITestGitHubCatalog"
+    /// `-TagwerkUITestReadOnlyCalendar <title>`: the events of the calendar with that title count as read-only (the app cannot
+    /// create a read-only calendar, but the page for subscribed calendars and invitations needs one to be tested).
+    static let readOnlyCalendarArgument = "-TagwerkUITestReadOnlyCalendar"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
@@ -89,6 +93,15 @@ enum UITestMode {
         return Int(arguments[index + 1]).map { min(max($0, 1), 10) }
     }
 
+    /// The calendar store the planning model reads: the real one, or with `-TagwerkUITestReadOnlyCalendar` one that reports the
+    /// events of the named calendar as read-only.
+    @MainActor
+    static func calendarStore(wrapping store: CalendarStore) -> CalendarStore {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isActive, let index = arguments.firstIndex(of: readOnlyCalendarArgument), index + 1 < arguments.count else { return store }
+        return ReadOnlyCalendarStore(wrapping: store, calendarTitle: arguments[index + 1])
+    }
+
     /// The invented repositories and projects of `-TagwerkUITestGitHubCatalog` (UI tests have no GitHub account), `nil` without it.
     static var githubCatalog: GitHubCatalog? {
         guard isActive, ProcessInfo.processInfo.arguments.contains(githubCatalogArgument) else { return nil }
@@ -109,6 +122,8 @@ enum UITestMode {
     static var screen: UITestScreen? { nil }
     static var scanPageCount: Int? { nil }
     static var githubCatalog: GitHubCatalog? { nil }
+    @MainActor
+    static func calendarStore(wrapping store: CalendarStore) -> CalendarStore { store }
     #endif
 
     /// The date that a value of `-TagwerkUITestNow` names: "HH:mm" is that time on `today`, "yyyy-MM-ddTHH:mm" is that time on that date.

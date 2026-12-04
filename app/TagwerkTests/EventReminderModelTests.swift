@@ -1,5 +1,6 @@
 import Foundation
 import RemindersKit
+import SwiftData
 import Testing
 import TagwerkCore
 @testable import Tagwerk
@@ -8,10 +9,18 @@ import TagwerkCore
 @MainActor
 struct EventReminderModelTests {
     private let calendar = testCalendar()
+    /// The container must outlive the store: a context without its container crashes the test host.
+    private let container: ModelContainer
+    private let overrides: ReminderOverrideStore
 
-    private func event(recurring: Bool = false, editable: Bool = true, invitation: Bool = false, allDay: Bool = false) -> CalendarEvent {
+    init() throws {
+        container = try ModelContainerFactory.make(inMemory: true)
+        overrides = ReminderOverrideStore(context: container.mainContext)
+    }
+
+    private func event(id: String = "event|1", recurring: Bool = false, editable: Bool = true, invitation: Bool = false, allDay: Bool = false) -> CalendarEvent {
         let start = calendar.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 10))!
-        var event = CalendarEvent(id: "event|1", externalID: nil, calendarID: "work", title: "Sprechstunde", start: start,
+        var event = CalendarEvent(id: id, externalID: nil, calendarID: "work", title: "Sprechstunde", start: start,
                                   end: start.addingTimeInterval(3600), isAllDay: allDay, url: nil, isBusy: true, version: "1")
         event.isRecurring = recurring
         event.isEditable = editable
@@ -153,5 +162,162 @@ struct EventReminderModelTests {
         let model = EventReminderModel(event: event(), alarms: [])
         model.calendarAlarms.toggle(fifteen)
         #expect(model.rowSummary(calendar: calendar, locale: Locale(identifier: "de")) == "15 Minuten vorher")
+    }
+
+    // MARK: Read-only events and invitations (KE4b)
+
+    private func notificationModel(for event: CalendarEvent, overrides: ReminderOverrideStore) -> EventNotificationModel {
+        EventNotificationModel(event: event, overrides: overrides, calendar: calendar)
+    }
+
+
+    private func makeModel(_ event: CalendarEvent, alarms: [ReminderOffset] = [], overrides: ReminderOverrideStore) -> EventReminderModel {
+        EventReminderModel(event: event, alarms: alarms, notifications: notificationModel(for: event, overrides: overrides))
+    }
+
+    private func storedLists(of event: CalendarEvent, in overrides: ReminderOverrideStore) -> [ReminderOverride] {
+        overrides.overrides(for: ReminderOverride.key(eventSeries: seriesIdentifier(of: event.id)))
+    }
+
+    @Test func readOnlyEvent_rowSummary_usesTheNotificationList() throws {
+        let readOnly = event(editable: false)
+        let locale = Locale(identifier: "de")
+        let model = makeModel(readOnly, alarms: [fifteen], overrides: overrides)
+        // The alarms of the calendar are shown read-only below; the row speaks for what Tagwerk itself will send.
+        #expect(model.rowSummary(calendar: calendar, locale: locale) == "Keine")
+        model.notifications?.list.toggle(hour)
+        #expect(model.rowSummary(calendar: calendar, locale: locale) == "1 Stunde vorher")
+        model.notifications?.list.toggle(fifteen)
+        #expect(model.rowSummary(calendar: calendar, locale: locale) == "1 Stunde vorher + 1 weitere")
+    }
+
+    @Test func invitation_rowSummary_usesTheNotificationList() throws {
+        let invitation = event(invitation: true)
+        let model = makeModel(invitation, overrides: overrides)
+        model.notifications?.list.toggle(hour)
+        #expect(model.rowSummary(calendar: calendar, locale: Locale(identifier: "de")) == "1 Stunde vorher")
+    }
+
+    @Test func writableEventWithANotificationList_showsBothSections() throws {
+        let writable = event()
+        // Without a list of its own a writable event keeps the page as it was: calendar alarms only.
+        #expect(!makeModel(writable, overrides: overrides).showsNotifications)
+        let creating = notificationModel(for: writable, overrides: overrides)
+        creating.list.toggle(hour)
+        try creating.save(reach: .onlyThis)
+
+        let reopened = makeModel(writable, alarms: [fifteen], overrides: overrides)
+        #expect(reopened.showsNotifications)
+        #expect(reopened.canEditCalendarAlarms)
+        // The row names both: the alarm of the calendar and the notification of Tagwerk.
+        #expect(reopened.rowSummary(calendar: calendar, locale: Locale(identifier: "de")) == "1 Stunde vorher + 1 weitere")
+
+        // Taking the last tick away on the page does not remove the section while the page is open.
+        reopened.notifications?.list.toggle(hour)
+        #expect(reopened.showsNotifications)
+    }
+
+    @Test func readOnlyEventAndInvitation_alwaysShowTheNotificationSection() throws {
+        #expect(makeModel(event(editable: false), overrides: overrides).showsNotifications)
+        #expect(makeModel(event(invitation: true), overrides: overrides).showsNotifications)
+    }
+
+    @Test func calendarAlarmsReadOnlyReason_namesTheCause() throws {
+        #expect(makeModel(event(editable: false), overrides: overrides).calendarAlarmsReadOnlyReason == "Dieser Kalender ist schreibgeschützt.")
+        #expect(makeModel(event(invitation: true), overrides: overrides).calendarAlarmsReadOnlyReason == "Einladungen lassen sich hier nicht ändern.")
+        #expect(makeModel(event(), overrides: overrides).calendarAlarmsReadOnlyReason == nil)
+    }
+
+    @Test func readOnlyEvent_commit_storesTheNotificationListAndWritesNoAlarms() async throws {
+        let readOnly = event(editable: false)
+        let model = makeModel(readOnly, alarms: [fifteen], overrides: overrides)
+        #expect(!model.hasChanges)
+        model.notifications?.list.toggle(hour)
+        #expect(model.hasChanges)
+        let writes = Writes()
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.isEmpty)
+        let list = try #require(storedLists(of: readOnly, in: overrides).first)
+        #expect(list.storage == .tagwerk)
+        #expect(list.offsets == [hour])
+        #expect(!model.hasChanges)
+    }
+
+    @Test func commit_leavingAgainWithoutAChange_writesNothing() async throws {
+        let readOnly = event(recurring: true, editable: false)
+        let model = makeModel(readOnly, overrides: overrides)
+        model.notifications?.list.toggle(hour)
+        try await model.commit(span: .thisEvent, write: Writes().write)
+        let revision = overrides.revision
+        #expect(!model.hasChanges)
+        #expect(!model.asksReach, "A second visit without a tap must not ask for the reach again")
+        try await model.commit(span: .thisEvent, write: Writes().write)
+        #expect(overrides.revision == revision)
+    }
+
+    @Test func readOnlyRepeatingEvent_asksReach_andMapsTheSpanToTheNotificationReach() async throws {
+        let readOnly = event(recurring: true, editable: false)
+        let model = makeModel(readOnly, overrides: overrides)
+        #expect(!model.asksReach)
+        model.notifications?.list.toggle(hour)
+        #expect(model.asksReach)
+        try await model.commit(span: .futureEvents, write: Writes().write)
+        let list = try #require(storedLists(of: readOnly, in: overrides).first)
+        #expect(list.scope == .seriesFrom(PlanDay(date: readOnly.start, calendar: calendar)))
+
+        let other = event(id: "other|1", recurring: true, editable: false)
+        let onlyThis = makeModel(other, overrides: overrides)
+        onlyThis.notifications?.list.toggle(hour)
+        try await onlyThis.commit(span: .thisEvent, write: Writes().write)
+        #expect(try #require(storedLists(of: other, in: overrides).first).scope == .occurrence(other.id))
+    }
+
+    @Test func writableEvent_commit_writesTheAlarmsAndTheNotificationList() async throws {
+        let writable = event()
+        let creating = notificationModel(for: writable, overrides: overrides)
+        creating.list.toggle(hour)
+        try creating.save(reach: .onlyThis)
+
+        let model = makeModel(writable, overrides: overrides)
+        model.calendarAlarms.toggle(fifteen)
+        model.notifications?.list.toggle(hour)
+        #expect(model.notificationsChanged)
+        let writes = Writes()
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.map(\.alarms) == [[fifteen]])
+        #expect(storedLists(of: writable, in: overrides).isEmpty, "An emptied list is removed")
+        #expect(!model.hasChanges)
+    }
+
+    @Test func alarmFailure_keepsTheNotificationChangeForARetry() async throws {
+        let writable = event()
+        let model = makeModel(writable, overrides: overrides)
+        model.calendarAlarms.toggle(fifteen)
+        model.notifications?.list.toggle(hour)
+        let writes = Writes()
+        writes.failures = 1
+        await #expect(throws: TestFailure.self) { try await model.commit(span: .thisEvent, write: writes.write) }
+        #expect(storedLists(of: writable, in: overrides).isEmpty, "The calendar refused: Tagwerk stores nothing yet")
+        #expect(model.hasChanges)
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(storedLists(of: writable, in: overrides).first?.offsets == [hour])
+        #expect(writes.calls.count == 1)
+    }
+
+    @Test func discard_alsoRestoresTheNotificationList() throws {
+        let model = makeModel(event(editable: false), overrides: overrides)
+        model.notifications?.list.toggle(hour)
+        model.discard()
+        #expect(model.notifications?.list.offsets.isEmpty == true)
+        #expect(!model.hasChanges)
+    }
+
+    @Test func wantsNotificationPermission_onlyForANewNonEmptyList() throws {
+        let model = makeModel(event(editable: false), overrides: overrides)
+        #expect(!model.addsNotifications)
+        model.notifications?.list.toggle(hour)
+        #expect(model.addsNotifications)
+        model.notifications?.list.toggle(hour)
+        #expect(!model.addsNotifications)
     }
 }

@@ -15,7 +15,8 @@ final class EventNotificationModel {
     @ObservationIgnored private let event: CalendarEvent
     @ObservationIgnored private let overrides: ReminderOverrideStore
     @ObservationIgnored private let calendar: Calendar
-    @ObservationIgnored private let initial: ReminderListResult
+    /// What the list held when it was loaded or last saved.
+    @ObservationIgnored private var initial: ReminderListResult
 
     init(event: CalendarEvent, overrides: ReminderOverrideStore, calendar: Calendar) {
         self.event = event
@@ -26,6 +27,11 @@ final class EventNotificationModel {
     }
 
     var hasChanges: Bool { list.result != initial }
+
+    /// Puts the list back to what was loaded or last saved.
+    func discard() {
+        if case .custom(let offsets) = initial { list.setList(offsets) }
+    }
 
     /// Saving asks "Nur dieser Termin" / "Dieser und alle folgenden" for a repeating event.
     var asksReach: Bool { event.isRecurring && hasChanges }
@@ -46,10 +52,16 @@ final class EventNotificationModel {
         ReminderOverride.key(eventSeries: seriesIdentifier(of: event.id))
     }
 
-    /// Writes the list. An event that does not repeat gets a list for its own occurrence ID: calendars can share an
-    /// identifier, and the series part of the key would then reach several events. Opening the page without a change writes nothing.
+    /// Writes the list and takes it as the new starting point, so leaving the page again without a change writes nothing. An event
+    /// that does not repeat gets a list for its own occurrence ID: calendars can share an identifier, and the series part of the key
+    /// would then reach several events. Opening the page without a change writes nothing.
     func save(reach: Reach) throws {
         guard hasChanges else { return }
+        try write(reach: reach)
+        initial = list.result
+    }
+
+    private func write(reach: Reach) throws {
         let key = Self.itemKey(for: event)
         let day = PlanDay(date: event.start, calendar: calendar)
         let scope: ReminderOverride.Scope = !event.isRecurring || reach == .onlyThis ? .occurrence(event.id) : .seriesFrom(day)
