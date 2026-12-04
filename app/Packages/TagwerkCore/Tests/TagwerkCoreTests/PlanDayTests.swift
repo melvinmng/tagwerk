@@ -23,6 +23,22 @@ struct PlanDayTests {
         #expect(PlanDay(year: 2026, month: 11, day: 30) < PlanDay(year: 2026, month: 12, day: 1))
         #expect(PlanDay(DueDate(year: 2026, month: 11, day: 20, hour: 9, minute: 0)) == PlanDay(year: 2026, month: 11, day: 20))
     }
+
+    @Test func planDay_dstDayLengthAndWallMinutes() {
+        let berlin = makeCalendar("Europe/Berlin")
+        let spring = PlanDay(year: 2026, month: 3, day: 29)
+        let fall = PlanDay(year: 2026, month: 10, day: 25)
+        let normal = PlanDay(year: 2026, month: 11, day: 18)
+        #expect(spring.dayLengthMinutes(in: berlin) == 23 * 60)
+        #expect(fall.dayLengthMinutes(in: berlin) == 25 * 60)
+        #expect(normal.dayLengthMinutes(in: berlin) == 24 * 60)
+        // 09:00 wall clock on spring-forward day is 8 elapsed hours after midnight, not 9.
+        #expect(spring.elapsedMinutes(forWallMinutes: 9 * 60, calendar: berlin) == 8 * 60)
+        #expect(berlin.component(.hour, from: spring.date(wallMinutes: 9 * 60, calendar: berlin)) == 9)
+        // 09:00 wall clock on fall-back day is 10 elapsed hours after midnight.
+        #expect(fall.elapsedMinutes(forWallMinutes: 9 * 60, calendar: berlin) == 10 * 60)
+        #expect(berlin.component(.hour, from: fall.date(wallMinutes: 9 * 60, calendar: berlin)) == 9)
+    }
 }
 
 struct WorkScheduleTests {

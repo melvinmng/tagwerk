@@ -33,8 +33,11 @@ extension NoteEditorView {
                 } label: { Label("Übersetzen …", systemImage: "globe") }
             }
             ShareLink(item: text) { Label("Teilen", systemImage: "square.and.arrow.up") }
-            if !shareURLs.isEmpty {
-                ShareLink(items: shareURLs) { Label("Anhänge teilen", systemImage: "paperclip") }
+            if store.attachments?.hasShareableAttachments(of: noteID, text: text) == true {
+                Button {
+                    let urls = store.attachments?.shareableURLs(of: noteID, text: text) ?? []
+                    if !urls.isEmpty { inserts.sharing = NoteInsertState.Sharing(urls: urls) }
+                } label: { Label("Anhänge teilen", systemImage: "paperclip") }
             }
             // The trash is the way back, so deleting does not ask.
             Button(role: .destructive) {
@@ -54,7 +57,7 @@ extension NoteEditorView {
     @ViewBuilder
     func lockItems(_ note: NoteRecord) -> some View {
         let lock = environment.noteLock
-        let privateFolders = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
+        let privateFolders = store.privateFolderIDs()
         if note.isLocked {
             Button {
                 saveText()

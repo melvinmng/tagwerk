@@ -43,9 +43,14 @@ final class WidgetSnapshotWriter {
     /// Writes atomically and reloads the widgets only when the content (without the creation time) changed,
     /// to spare the reload budget. Without a container nothing happens.
     func write(_ snapshot: WidgetSnapshot) {
-        guard var directory, let data = try? snapshot.encoded() else { return }
+        guard var directory else { return }
         let fingerprint = snapshot.contentFingerprint()
         let previous = lastFingerprint ?? current()?.contentFingerprint()
+        if let fingerprint, fingerprint == previous {
+            lastFingerprint = fingerprint
+            return
+        }
+        guard let data = try? snapshot.encoded() else { return }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
@@ -58,6 +63,6 @@ final class WidgetSnapshotWriter {
             return
         }
         lastFingerprint = fingerprint
-        if fingerprint != previous { reload() }
+        reload()
     }
 }

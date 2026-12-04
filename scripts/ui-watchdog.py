@@ -80,7 +80,10 @@ def run_capture(command, target, timeout):
             try:
                 process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 process.wait()
                 handle.write(f"\n[watchdog] stopped after {timeout} s\n".encode())
     except OSError as error:
@@ -103,6 +106,7 @@ class Watchdog:
         self.current_test = ""
         self.process = None
         self.interrupted = False
+        self.initial_ppid = os.getppid()
 
     def elapsed(self):
         return int(time.monotonic() - self.started)
@@ -146,9 +150,11 @@ class Watchdog:
 
     def install_signal_handlers(self):
         def stop(signum, _frame):
+            if self.interrupted:
+                return
             self.interrupted = True
             self.terminate_command()
-            sys.exit(143)
+            sys.exit(128 + signum)
         if threading.current_thread() is threading.main_thread():
             for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
                 signal.signal(signum, stop)
@@ -165,7 +171,6 @@ class Watchdog:
                 *lines, pending = pending.split(b"\n")
                 for line in lines:
                     self.handle_line(line.decode(errors="replace"))
-                continue
             code = self.process.poll()
             if code is not None:
                 # Read what the command wrote last.
@@ -174,6 +179,9 @@ class Watchdog:
                     if line:
                         self.handle_line(line.decode(errors="replace"))
                 return 128 - code if code < 0 else code
+            if self.initial_ppid > 1 and os.getppid() == 1:
+                self.terminate_command()
+                return 143
             silent = now - self.last_activity
             if arguments.silence > 0 and silent >= arguments.silence:
                 return self.trigger(f"no log output for {int(silent)} s (limit {arguments.silence} s)")
@@ -182,7 +190,8 @@ class Watchdog:
             if arguments.heartbeat > 0 and now - self.last_heartbeat >= arguments.heartbeat:
                 self.last_heartbeat = now
                 self.heartbeat(now)
-            time.sleep(arguments.poll)
+            if not chunk:
+                time.sleep(arguments.poll)
 
     def trigger(self, reason):
         arguments = self.arguments
@@ -216,20 +225,21 @@ class Watchdog:
                 summary.write(f"  {pid} {commands.get(pid, '')[:200]}\n")
             summary.write("\nlast log lines:\n" + "\n".join(self.recent_lines[-40:]) + "\n")
 
-        jobs = [threading.Thread(target=run_capture, args=(["ps", "auxww"], folder / "ps.txt", 30))]
+        jobs = [threading.Thread(target=run_capture, args=(["ps", "auxww"], folder / "ps.txt", 30), daemon=True)]
         jobs.append(threading.Thread(target=run_capture, args=(["xcrun", "simctl", "list", "devices", "booted"],
-                                                               folder / "simctl-booted.txt", 60)))
+                                                               folder / "simctl-booted.txt", 60), daemon=True))
         if arguments.simulator_id:
             jobs.append(threading.Thread(target=run_capture, args=(
                 ["xcrun", "simctl", "spawn", arguments.simulator_id, "log", "show", "--last", "10m", "--style", "compact"],
-                folder / "simulator-log.txt", 90)))
+                folder / "simulator-log.txt", 90), daemon=True))
         targets = []
         for pid, label in self.processes_to_sample(table, below):
             targets.append((pid, label))
         for pid, label in targets[:MAX_SAMPLED_PROCESSES]:
             target = folder / f"sample-{safe_name(label)}-{pid}.txt"
             jobs.append(threading.Thread(target=run_capture, args=(
-                ["sample", str(pid), "3", "-file", str(target)], folder / f"sample-{safe_name(label)}-{pid}.out", 30)))
+                ["sample", str(pid), "3", "-file", str(target)], folder / f"sample-{safe_name(label)}-{pid}.out", 30),
+                daemon=True))
         for job in jobs:
             job.start()
         for job in jobs:
@@ -258,6 +268,8 @@ class Watchdog:
             return
         below = descendants(process_table(), process.pid)
         for send in (signal.SIGTERM, signal.SIGKILL):
+            if send == signal.SIGKILL:
+                below = [pid for pid in below if alive(pid)]
             try:
                 os.killpg(process.pid, send)
             except OSError:

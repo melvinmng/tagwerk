@@ -84,7 +84,7 @@ extension GitHubAPI {
                     id: node.id, closedAt: closedAt, isCompleted: node.stateReason == nil || node.stateReason == "COMPLETED",
                     projectIDs: Set((node.projectItems?.nodes ?? []).compactMap { $0.project?.id })))
             }
-            guard data.search.pageInfo.hasNextPage, let next = data.search.pageInfo.endCursor else { break }
+            guard data.search.pageInfo.hasNextPage, let next = data.search.pageInfo.endCursor, next != cursor else { break }
             cursor = next
         }
         return issues

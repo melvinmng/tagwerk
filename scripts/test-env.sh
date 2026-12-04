@@ -53,7 +53,9 @@ TAGWERK_TEST_LOG_DIR="${TAGWERK_TEST_LOG_DIR:-${TMPDIR:-/tmp}/tagwerk-tests/$TAG
 
 # Prints the UDID of the available simulator with exactly this name (nothing if there is none). Prefers the newest runtime.
 _tagwerk_simulator_udid() {
-  xcrun simctl list devices available -j | /usr/bin/python3 -c '
+  local json_out
+  json_out=$(xcrun simctl list devices available -j) || return 1
+  print -rn -- "$json_out" | /usr/bin/python3 -c '
 import json, sys
 name = sys.argv[1]
 devices = json.load(sys.stdin)["devices"]
@@ -122,15 +124,7 @@ tagwerk_prepare_ui_simulator() {
   local destination="$1" project="$2" simulator bundle_id
   simulator="${destination##*id=}"
   if [[ "$destination" != *"id="* ]]; then
-    simulator=$(xcrun simctl list devices available -j | /usr/bin/python3 -c '
-import json, sys
-name = sys.argv[1]
-for devices in json.load(sys.stdin)["devices"].values():
-    for device in devices:
-        if device["name"] == name:
-            print(device["udid"])
-            sys.exit(0)
-' "${destination##*name=}") || return 1
+    simulator=$(_tagwerk_simulator_udid "${destination##*name=}") || return 1
   fi
   echo "    resolving the bundle ID (limit 180 s)"
   local build_settings_file
@@ -189,23 +183,77 @@ for devices in json.load(sys.stdin)["devices"].values():
 # Runs a command with a time limit (macOS has no timeout command). Returns the status of the command, or 124 when the limit was
 # reached (TERM first, KILL after two seconds). Usage: _tagwerk_run_limited SECONDS COMMAND...
 _tagwerk_run_limited() {
-  local limit="$1" command_pid deadline command_status=0
+  local limit="$1"
   shift
-  "$@" &
-  command_pid=$!
-  deadline=$(( SECONDS + limit ))
-  while kill -0 "$command_pid" 2>/dev/null; do
-    if (( SECONDS >= deadline )); then
-      kill -TERM "$command_pid" 2>/dev/null || true
-      sleep 2
-      kill -KILL "$command_pid" 2>/dev/null || true
-      wait "$command_pid" 2>/dev/null || true
-      return 124
-    fi
-    sleep 1
-  done
-  wait "$command_pid" || command_status=$?
-  return $command_status
+  /usr/bin/python3 -I -c '
+import os, signal, subprocess, sys
+
+limit = float(sys.argv[1])
+cmd = sys.argv[2:]
+try:
+    proc = subprocess.Popen(cmd, start_new_session=True)
+except FileNotFoundError:
+    sys.exit(127)
+
+def forward(signum, _frame):
+    try:
+        os.killpg(proc.pid, signum)
+    except OSError:
+        pass
+    sys.exit(128 + signum)
+
+signal.signal(signal.SIGTERM, forward)
+signal.signal(signal.SIGINT, forward)
+
+try:
+    rc = proc.wait(timeout=limit)
+    sys.exit(128 - rc if rc < 0 else rc)
+except subprocess.TimeoutExpired:
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except OSError:
+        pass
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.wait()
+    sys.exit(124)
+' "$limit" "$@"
+}
+
+_tagwerk_lstart_of() {
+  ps -o lstart= -p "$1" 2>/dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' || true
+}
+
+_tagwerk_lock_is_live() {
+  local lock="$1" holder modified expected_lstart actual_lstart
+  [[ -d "$lock" ]] || return 1
+  holder=$(cat "$lock/pid" 2>/dev/null || true)
+  if [[ -z "$holder" ]]; then
+    modified=$(stat -f %m "$lock" 2>/dev/null || date +%s)
+    (( $(date +%s) - modified < 10 )) && return 0
+    return 1
+  fi
+  [[ "$holder" =~ '^[1-9][0-9]*$' ]] || return 1
+  kill -0 "$holder" 2>/dev/null || return 1
+  if [[ -f "$lock/lstart" ]]; then
+    expected_lstart=$(cat "$lock/lstart" 2>/dev/null || true)
+    # The owner creates the file before it writes the start time into it; an empty file is an owner that is still starting.
+    [[ -z "$expected_lstart" ]] && return 0
+    actual_lstart=$(_tagwerk_lstart_of "$holder")
+    [[ -n "$actual_lstart" && "$expected_lstart" == "$actual_lstart" ]] || return 1
+  fi
+  return 0
+}
+
+_tagwerk_write_lock_owner() {
+  local lock="$1"
+  print -r -- "$$" > "$lock/pid"
+  _tagwerk_lstart_of "$$" > "$lock/lstart" || true
 }
 
 # One test run per checkout: two runs would share the simulator and the derived data folder. The lock is a folder that
@@ -213,28 +261,42 @@ _tagwerk_run_limited() {
 # Returns 2 when another run is active. Callers release the lock with `trap tagwerk_release_run_lock EXIT`.
 tagwerk_acquire_run_lock() {
   mkdir -p "$TAGWERK_TEST_LOG_DIR"
-  local lock="$TAGWERK_TEST_LOG_DIR/run.lock" holder
+  local lock="$TAGWERK_TEST_LOG_DIR/run.lock" reap="$TAGWERK_TEST_LOG_DIR/run.lock.reap" holder reap_mod
   if ! mkdir "$lock" 2>/dev/null; then
-    holder=$(cat "$lock/pid" 2>/dev/null || true)
-    if [[ -n "$holder" ]]; then
-      if kill -0 "$holder" 2>/dev/null; then
-        echo "Another test run (process $holder) is active in this checkout; wait for it to finish (lock: $lock)." >&2
-        return 2
-      fi
-    else
-      # A lock folder without a process ID file younger than 10 seconds belongs to an owner that is still starting.
-      local modified
-      modified=$(stat -f %m "$lock" 2>/dev/null || date +%s)
-      if (( $(date +%s) - modified < 10 )); then
+    if ! mkdir "$reap" 2>/dev/null; then
+      reap_mod=$(stat -f %m "$reap" 2>/dev/null || date +%s)
+      if (( $(date +%s) - reap_mod >= 30 )); then
+        rm -rf "$reap" 2>/dev/null || true
+        mkdir "$reap" 2>/dev/null || return 2
+      else
         echo "Another test run is starting in this checkout; wait for it to finish (lock: $lock)." >&2
         return 2
       fi
     fi
-    echo "Taking over the stale test run lock (process ${holder:-unknown} no longer exists)." >&2
-    rm -rf "$lock"
-    mkdir "$lock" || return 2
+    if [[ -d "$lock" ]] && _tagwerk_lock_is_live "$lock"; then
+      holder=$(cat "$lock/pid" 2>/dev/null || true)
+      rmdir "$reap" 2>/dev/null || true
+      if [[ -n "$holder" ]]; then
+        echo "Another test run (process $holder) is active in this checkout; wait for it to finish (lock: $lock)." >&2
+      else
+        echo "Another test run is starting in this checkout; wait for it to finish (lock: $lock)." >&2
+      fi
+      return 2
+    fi
+    holder=$(cat "$lock/pid" 2>/dev/null || true)
+    if [[ -d "$lock" ]]; then
+      echo "Taking over the stale test run lock (process ${holder:-unknown} no longer exists)." >&2
+      rm -rf "$lock"
+    fi
+    if ! mkdir "$lock" 2>/dev/null; then
+      rmdir "$reap" 2>/dev/null || true
+      return 2
+    fi
+    _tagwerk_write_lock_owner "$lock"
+    rmdir "$reap" 2>/dev/null || true
+    return 0
   fi
-  print -r -- "$$" > "$lock/pid"
+  _tagwerk_write_lock_owner "$lock"
 }
 
 # Removes the lock if this process owns it.
@@ -250,21 +312,36 @@ tagwerk_release_run_lock() {
 # with a message; a lock folder without a process ID file younger than 10 seconds belongs to an owner that is still
 # starting and counts as held.
 _tagwerk_try_lock() {
-  local lock="$1" holder modified
+  local lock="$1" reap="${1}.reap" holder reap_mod
   mkdir -p "${lock:h}" || return 1
   if ! mkdir "$lock" 2>/dev/null; then
-    holder=$(cat "$lock/pid" 2>/dev/null || true)
-    if [[ -n "$holder" ]]; then
-      kill -0 "$holder" 2>/dev/null && return 1
-    else
-      modified=$(stat -f %m "$lock" 2>/dev/null || date +%s)
-      (( $(date +%s) - modified < 10 )) && return 1
+    if ! mkdir "$reap" 2>/dev/null; then
+      reap_mod=$(stat -f %m "$reap" 2>/dev/null || date +%s)
+      if (( $(date +%s) - reap_mod >= 30 )); then
+        rm -rf "$reap" 2>/dev/null || true
+        mkdir "$reap" 2>/dev/null || return 1
+      else
+        return 1
+      fi
     fi
-    echo "Taking over the stale lock ${lock:t} (process ${holder:-unknown} no longer exists)." >&2
-    rm -rf "$lock"
-    mkdir "$lock" 2>/dev/null || return 1
+    if [[ -d "$lock" ]] && _tagwerk_lock_is_live "$lock"; then
+      rmdir "$reap" 2>/dev/null || true
+      return 1
+    fi
+    holder=$(cat "$lock/pid" 2>/dev/null || true)
+    if [[ -d "$lock" ]]; then
+      echo "Taking over the stale lock ${lock:t} (process ${holder:-unknown} no longer exists)." >&2
+      rm -rf "$lock"
+    fi
+    if ! mkdir "$lock" 2>/dev/null; then
+      rmdir "$reap" 2>/dev/null || true
+      return 1
+    fi
+    _tagwerk_write_lock_owner "$lock"
+    rmdir "$reap" 2>/dev/null || true
+    return 0
   fi
-  print -r -- "$$" > "$lock/pid"
+  _tagwerk_write_lock_owner "$lock"
 }
 
 # Removes the lock folder <lock> if this process owns it.

@@ -80,13 +80,22 @@ public func isPlaceholderTitle(_ title: String) -> Bool {
 /// `excluding` (deadline calendars) and the events in `excludingEventIDs` (marked as deadlines) never take part.
 public func mergeSuggestions(_ events: [CalendarEvent], excluding: Set<String> = [],
                              excludingEventIDs: Set<String> = []) -> [MergeSuggestion] {
+    struct TimeKey: Hashable {
+        let start: Date
+        let end: Date
+        let isAllDay: Bool
+    }
     let candidates = events.filter { !excluding.contains($0.calendarID) && !excludingEventIDs.contains($0.id) }
+    var byTime: [TimeKey: [CalendarEvent]] = [:]
+    for event in candidates {
+        byTime[TimeKey(start: event.start, end: event.end, isAllDay: event.isAllDay), default: []].append(event)
+    }
     var result: [MergeSuggestion] = []
     var hidden = Set<String>()
     for event in candidates where !hidden.contains(event.id) {
-        let sameTime = candidates.filter { other in
+        let bucket = byTime[TimeKey(start: event.start, end: event.end, isAllDay: event.isAllDay)] ?? []
+        let sameTime = bucket.filter { other in
             other.id != event.id && other.calendarID != event.calendarID && !hidden.contains(other.id)
-                && other.start == event.start && other.end == event.end && other.isAllDay == event.isAllDay
         }
         if isPlaceholderTitle(event.title) {
             guard let kept = sameTime.first(where: { !isPlaceholderTitle($0.title) }) else { continue }

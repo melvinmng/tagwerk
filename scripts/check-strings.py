@@ -267,6 +267,9 @@ def same(first, second):
 
 def main(arguments):
     if arguments[:1] == ["--same"]:
+        if len(arguments) != 3:
+            print("Usage: check-strings.py --same FIRST SECOND", file=sys.stderr)
+            return 2
         return same(arguments[1], arguments[2])
     require_english = "--require-english" in arguments
     problems = []

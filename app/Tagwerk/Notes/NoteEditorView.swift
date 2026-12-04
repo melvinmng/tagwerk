@@ -32,10 +32,10 @@ struct NoteEditorView: View {
     @State var isTakingPhoto = false
     @State var isChoosingFile = false
     @State var previewURL: URL?
-    @State var shareURLs: [URL] = []
     @State var failureText: String?
     @State var isAddingToShopping = false
     @State var translation: RecipeTranslationModel?
+    @State private var flushID = UUID()
     /// A hint after an action that ends in a sheet ("Als „…“ gesichert.", the result of the shopping list).
     @State var notice: String?
     /// The note waits for the explanation before its first lock (`NoteLockIntroSheet`).
@@ -146,6 +146,10 @@ struct NoteEditorView: View {
                 }
             }
             .onAppear {
+                store.registerFlush(id: flushID) {
+                    guard isLoaded, !wasDeleted else { return }
+                    saveText()
+                }
                 guard !isLoaded else { return }
                 text = note?.text ?? ""
                 lastSavedText = text
@@ -159,7 +163,6 @@ struct NoteEditorView: View {
                 mode = isRunningSession || isUntouched ? .edit : .view
                 // A running Bible Study session starts with the cursor below its new section.
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
-                refreshShareURLs()
                 resumeTextRecognition()
             }
             // Debounced saving: every keystroke restarts the wait.
@@ -173,22 +176,27 @@ struct NoteEditorView: View {
             .onChange(of: store.revision) { adoptStoredText() }
             .onDisappear {
                 NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.tasksPath.contains(.note(noteID)))
+                store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }
                 saveText()
+                let savedText = text
+                // Behind the lock the page keeps no text; it loads the stored text again when it appears, even if a temporary
+                // cover (camera, Quick Look, insert sheet) interrupted disappearance.
+                let isConcealed = store.note(id: noteID).map { environment.noteLock.isConcealed($0, in: store) } ?? false
+                defer {
+                    if isConcealed {
+                        text = ""
+                        lastSavedText = ""
+                        selection = nil
+                        isLoaded = false
+                    }
+                }
                 // The camera and Quick Look cover this page; SwiftUI may report that as the page going away. The note is
                 // neither an empty one to remove nor an attachment list to trim while one of them is open.
                 guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting else { return }
                 store.deleteIfEmpty(noteID)
                 // An attachment goes only when its reference is gone from the saved text, not while the user is still writing.
-                if store.note(id: noteID) != nil { store.attachments?.removeUnreferenced(noteID: noteID, text: text) }
-                // Behind the lock the page keeps no text; it loads the stored text again when it appears. Only then: a tab switch
-                // also ends in here and must not drop the writing mode and the cursor of an ordinary note.
-                if let note = store.note(id: noteID), environment.noteLock.isConcealed(note, in: store) {
-                    text = ""
-                    lastSavedText = ""
-                    selection = nil
-                    isLoaded = false
-                }
+                if store.note(id: noteID) != nil { store.attachments?.removeUnreferenced(noteID: noteID, text: savedText) }
             }
     }
 
@@ -283,7 +291,6 @@ struct NoteEditorView: View {
             }
             text = stored
             lastSavedText = stored
-            refreshShareURLs()
         case .close:
             NotesNavigationLog.editorClosed(noteID: noteID, reason: note == nil ? "note missing" : "note in the trash")
             wasDeleted = true
@@ -329,7 +336,6 @@ struct NoteEditorView: View {
         saveText()
         isTextFocused = false
         mode = .view
-        refreshShareURLs()
     }
 
     /// Stage C: the pencil button of the bar.

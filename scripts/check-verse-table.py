@@ -82,6 +82,9 @@ def main():
         print("STRUCTURE ERROR: the table needs 66 books and no empty chapter")
         failed = True
 
+    def book_name(book):
+        return NAMES[book - 1] if 1 <= book <= len(NAMES) else f"Book {book}"
+
     for name in SOURCES:
         path = os.path.join(DATA, name)
         if not os.path.exists(path):
@@ -92,11 +95,11 @@ def main():
         found = list(differences(table, counts))
         print(f"\n{name}  ({document['source']}): {len(found)} difference(s)")
         for book, chapter, mine, theirs in found:
-            print(f"  {NAMES[book - 1]} {chapter}: table {mine}, source {theirs}")
+            print(f"  {book_name(book)} {chapter}: table {mine}, source {theirs}")
         failed = failed or bool(found)
         gaps = [(book["book"], chapter, verses) for book in document["books"] for chapter, verses in book["gaps"].items()]
         for book, chapter, missing in gaps:
-            print(f"  gap in the verse sequence of the source: {NAMES[book - 1]} {chapter}, missing {missing}")
+            print(f"  gap in the verse sequence of the source: {book_name(book)} {chapter}, missing {missing}")
 
     for key in arguments.reference:
         path = os.path.join(DATA, REFERENCES[key])
@@ -107,7 +110,7 @@ def main():
         found = list(differences(table, counts))
         print(f"\nreference {key}  ({document['source']}): {len(found)} difference(s), informational")
         for book, chapter, mine, theirs in found:
-            print(f"  {NAMES[book - 1]} {chapter}: table {mine}, {key} {theirs}")
+            print(f"  {book_name(book)} {chapter}: table {mine}, {key} {theirs}")
 
     print("\nRESULT:", "FAILED" if failed else "table equals all sources")
     return 1 if failed else 0

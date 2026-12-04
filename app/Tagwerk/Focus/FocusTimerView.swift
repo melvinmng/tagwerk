@@ -145,11 +145,12 @@ struct FocusTimerView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Danach").font(.headline)
                     ForEach(rows) { row in
+                        let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(DateText.time(minutes: row.startMinutes, calendar: calendar))
+                            Text(DateText.time(startDate, calendar: calendar))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondaryText)
-                            rowText(row, calendar: calendar)
+                            rowText(row, dayStart: dayStart, calendar: calendar)
                             Spacer(minLength: 0)
                         }
                         .accessibilityElement(children: .combine)
@@ -162,7 +163,7 @@ struct FocusTimerView: View {
     }
 
     @ViewBuilder
-    private func rowText(_ row: FocusUpNextRow, calendar: Calendar) -> some View {
+    private func rowText(_ row: FocusUpNextRow, dayStart: Date, calendar: Calendar) -> some View {
         switch row.kind {
         case .blockEnd(let title):
             VStack(alignment: .leading, spacing: 2) {
@@ -172,9 +173,11 @@ struct FocusTimerView: View {
         case .departure(let minutes):
             Label("Losfahren · \(minutes) min", systemImage: "car.fill")
         case .entry(let title, let endMinutes):
+            let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
+            let endDate = dayStart.addingTimeInterval(TimeInterval(endMinutes * 60))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(DateText.time(minutes: row.startMinutes, calendar: calendar))–\(DateText.time(minutes: endMinutes, calendar: calendar))")
+                Text("\(DateText.time(startDate, calendar: calendar))–\(DateText.time(endDate, calendar: calendar))")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }

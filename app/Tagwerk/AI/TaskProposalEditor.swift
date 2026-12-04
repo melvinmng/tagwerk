@@ -246,7 +246,7 @@ private struct TaskProposalFields: View {
         Binding(
             get: {
                 guard let due = editor.due else { return editor.context.now() }
-                return due.day.startDate(in: calendar).addingTimeInterval(TimeInterval((due.minutes ?? 0) * 60))
+                return due.day.date(wallMinutes: due.minutes ?? 0, calendar: calendar)
             },
             set: { date in
                 let hasTime = editor.due?.minutes != nil

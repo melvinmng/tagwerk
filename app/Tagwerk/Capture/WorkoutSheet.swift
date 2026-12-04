@@ -102,7 +102,7 @@ struct WorkoutSheet: View {
 
     /// The ID is fixed per sheet, so a second tap can never create a second workout.
     private func makeWorkout() -> WorkoutValue {
-        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil }
+        let kilocalories = Double(kilocaloriesText.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         return WorkoutValue(id: workoutID, activity: activity, start: start, minutes: minutes,
                             kilocalories: kilocalories, sourceName: nil, isOwn: true)
     }

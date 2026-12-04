@@ -18,10 +18,12 @@ public struct SecureStore: Sendable {
     /// Stores `value` for `account`: updates an existing item, otherwise adds a new one.
     public func set(_ value: String, for account: String) throws {
         let data = Data(value.utf8)
-        let updateStatus = SecItemUpdate(
-            baseQuery(account) as CFDictionary,
-            [kSecValueData as String: data] as CFDictionary
-        )
+        let query = baseQuery(account) as CFDictionary
+        let updateAttributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]
+        let updateStatus = SecItemUpdate(query, updateAttributes as CFDictionary)
         switch updateStatus {
         case errSecSuccess:
             return
@@ -30,6 +32,11 @@ public struct SecureStore: Sendable {
             attributes[kSecValueData as String] = data
             attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             let addStatus = SecItemAdd(attributes as CFDictionary, nil)
+            if addStatus == errSecDuplicateItem {
+                let retryStatus = SecItemUpdate(query, updateAttributes as CFDictionary)
+                guard retryStatus == errSecSuccess else { throw SecureStoreError.unexpectedStatus(retryStatus) }
+                return
+            }
             guard addStatus == errSecSuccess else { throw SecureStoreError.unexpectedStatus(addStatus) }
         default:
             throw SecureStoreError.unexpectedStatus(updateStatus)

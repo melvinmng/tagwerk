@@ -62,8 +62,18 @@ final class FocusStore {
     /// Sessions that ended inside `interval` and left a piece of the collection or not, newest first.
     func finishedSessions(in interval: DateInterval? = nil) -> [FocusSessionRecord] {
         _ = revision
-        let all = (try? context.fetch(FetchDescriptor<FocusSessionRecord>(
-            predicate: #Predicate { $0.endedAt != nil }, sortBy: [SortDescriptor(\.start, order: .reverse)]))) ?? []
+        let descriptor: FetchDescriptor<FocusSessionRecord>
+        if let interval {
+            let end = interval.end
+            descriptor = FetchDescriptor<FocusSessionRecord>(
+                predicate: #Predicate { $0.endedAt != nil && $0.start <= end },
+                sortBy: [SortDescriptor(\.start, order: .reverse)])
+        } else {
+            descriptor = FetchDescriptor<FocusSessionRecord>(
+                predicate: #Predicate { $0.endedAt != nil },
+                sortBy: [SortDescriptor(\.start, order: .reverse)])
+        }
+        let all = (try? context.fetch(descriptor)) ?? []
         guard let interval else { return all }
         return all.filter { interval.contains($0.endedAt ?? .distantPast) }
     }

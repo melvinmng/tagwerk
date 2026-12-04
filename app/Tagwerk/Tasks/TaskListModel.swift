@@ -93,6 +93,8 @@ final class TaskListModel {
     private var signedOutSources: Set<TaskSource> = []
     /// Load generation per source; results of older loads are discarded.
     @ObservationIgnored private var generations: [TaskSource: Int] = [:]
+    /// Active load generations per source so stale loads still clear `loadingSources` in `defer`.
+    @ObservationIgnored private var activeLoads: [TaskSource: Set<Int>] = [:]
     /// Called once when a source reports that its sign-in ended.
     @ObservationIgnored var onSignedOut: ((TaskSource) -> Void)?
     /// Called after a task was completed (`true`) or reopened (`false`) through Tagwerk.
@@ -175,7 +177,15 @@ final class TaskListModel {
 
     private func load(_ provider: any TaskProvider, generation: Int) async {
         let source = provider.source
+        activeLoads[source, default: []].insert(generation)
         loadingSources.insert(source)
+        defer {
+            activeLoads[source]?.remove(generation)
+            if activeLoads[source]?.isEmpty ?? true {
+                activeLoads[source] = nil
+                loadingSources.remove(source)
+            }
+        }
         if !items.contains(where: { $0.id.source == source }) {
             items += provider.cachedTasks  // show the last known state while loading
         }
@@ -187,7 +197,6 @@ final class TaskListModel {
         }
         // A newer load or a write to this source started meanwhile: this snapshot is stale.
         guard generations[source] == generation else { return }
-        loadingSources.remove(source)
 
         switch result {
         case .success(let loaded):

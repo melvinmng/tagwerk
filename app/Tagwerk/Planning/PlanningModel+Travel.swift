@@ -15,9 +15,10 @@ extension PlanningModel {
     /// come from the times already in the cache (any age) and, for trips that could not be asked because the device
     /// is offline, from provisional estimates. A trip without any of them has no block yet; it appears after
     /// `refreshTravelTimes()`. Empty while the setting "Fahrzeit berücksichtigen" is off.
-    func travelSegments(for day: PlanDay, events: [CalendarEvent]) -> [TravelSegment] {
-        guard settings.travelTimeEnabled else { return [] }
-        let choices = travelChoices(for: events)
+    func travelSegments(for day: PlanDay, events: [CalendarEvent], overrides storedOverrides: [TravelOverride]? = nil,
+                        includeTravel: Bool = true) -> [TravelSegment] {
+        guard includeTravel, settings.travelTimeEnabled else { return [] }
+        let choices = travelChoices(for: events, overrides: storedOverrides)
         let overrides = choices.compactMapValues { $0.mode == .automatic ? nil : $0.mode }
         let legs = TravelRules.legs(events: events, on: day, home: settings.homePlace, calendar: calendar, choices: choices,
                                     includesReturn: settings.travelShowsReturn)
@@ -67,8 +68,8 @@ extension PlanningModel {
     }
 
     /// The decisions for these events by event ID; events without any decision (the default) are left out.
-    func travelChoices(for events: [CalendarEvent]) -> [String: TravelChoice] {
-        let stored = TravelOverrideStore(context: marks.modelContext).all()
+    func travelChoices(for events: [CalendarEvent], overrides preloaded: [TravelOverride]? = nil) -> [String: TravelChoice] {
+        let stored = preloaded ?? TravelOverrideStore(context: marks.modelContext).all()
         guard !stored.isEmpty else { return [:] }
         var result: [String: TravelChoice] = [:]
         for event in events where result[event.id] == nil {

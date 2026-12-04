@@ -60,6 +60,14 @@ final class DayHoursProposalEditor: ProposalEditor {
         draft.hasLunch = minutes > 0
         draft.lunchMinutes = minutes > 0 ? minutes : 30
         draft.scope = (base["scope"] as? String).flatMap(PlanScope.init(rawValue:)) ?? .day
+        switch kind {
+        case .dayHours where !draft.off:
+            if draft.start == nil { draft.start = 8 * 60 }
+            if draft.end == nil { draft.end = 17 * 60 }
+        case .lunch where draft.hasLunch:
+            if draft.start == nil { draft.start = 12 * 60 }
+        default: break
+        }
         initial = draft
         day = draft.day
         off = draft.off

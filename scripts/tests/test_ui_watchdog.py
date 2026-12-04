@@ -205,6 +205,51 @@ class WatchdogTests(unittest.TestCase):
         watchdog.terminate_command()
         self.assertTrue(marker.exists(), "the descendant was killed before its grace period ended")
 
+    def test_max_seconds_enforced_under_continuous_fast_output(self) -> None:
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        watchdog_script = Path(__file__).resolve().parents[1] / "ui-watchdog.py"
+        flood_script = (
+            "import sys\n"
+            "try:\n"
+            "    while True:\n"
+            "        sys.stdout.write('0123456789abcdef0123456789abcdef\\n')\n"
+            "except BrokenPipeError:\n"
+            "    pass\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(watchdog_script),
+                    "--phase",
+                    "flood-test",
+                    "--log",
+                    str(tmp_path / "run.log"),
+                    "--diag-dir",
+                    str(tmp_path / "diag"),
+                    "--max-seconds",
+                    "1",
+                    "--grace",
+                    "1",
+                    "--poll",
+                    "0.05",
+                    "--",
+                    sys.executable,
+                    "-u",
+                    "-c",
+                    flood_script,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(result.returncode, 124, msg=result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

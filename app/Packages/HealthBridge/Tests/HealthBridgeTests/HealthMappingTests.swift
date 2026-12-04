@@ -518,4 +518,10 @@ struct BodyProfileMappingTests {
         #expect(!HealthAccess.notDetermined.allowsWriting(.energy))
         #expect(!HealthAccess.unavailable.allowsWriting(.energy))
     }
+
+    @Test func samplePeriodPredicate_rejectsEmptyInterval() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(HealthKitStore.samplePeriodPredicate(in: DateInterval(start: start, end: start)) == nil)
+        #expect(HealthKitStore.samplePeriodPredicate(in: DateInterval(start: start, end: start.addingTimeInterval(3600))) != nil)
+    }
 }

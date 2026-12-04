@@ -219,5 +219,67 @@ wait "$TRAPPED_PID" 2>/dev/null
 check "after SIGTERM the slot is free" "none" "$(holder_of slot-1.lock)"
 check "after SIGTERM the simulator was shut down" "1" "$(grep -c 'simctl shutdown UDID-SLOT-1' "$STUB_XCRUN_CALLS")"
 
+for bad_pid in "0" "-1" "not-a-pid"; do
+  rm -rf "$TAGWERK_LOCK_DIR"/slot-*.lock(N) "$TAGWERK_LOCK_DIR"/slot-*.lock.reap(N)
+  mkdir -p "$TAGWERK_LOCK_DIR/slot-1.lock"
+  print -r -- "$bad_pid" > "$TAGWERK_LOCK_DIR/slot-1.lock/pid"
+  acquired_slot=$(tagwerk_acquire_simulator_slot 2>/dev/null)
+  check "invalid PID ($bad_pid) is treated as stale and acquires slot 1" "1" "$acquired_slot"
+  check "invalid PID ($bad_pid) sets current shell as owner" "$$" "$(holder_of slot-1.lock)"
+  tagwerk_release_simulator_slot
+done
+
+# Concurrent stale-lock takeover: slots 2 and 3 are live, slot 1 is stale; only one racer may win slot 1.
+rm -rf "$TAGWERK_LOCK_DIR"/slot-*.lock(N) "$TAGWERK_LOCK_DIR"/slot-*.lock.reap(N)
+( : ) &
+DEAD_SLOT_PID=$!
+wait "$DEAD_SLOT_PID" 2>/dev/null || true
+sleep 30 &
+LIVE_SLOT2_PID=$!
+sleep 30 &
+LIVE_SLOT3_PID=$!
+mkdir -p "$TAGWERK_LOCK_DIR/slot-1.lock" "$TAGWERK_LOCK_DIR/slot-2.lock" "$TAGWERK_LOCK_DIR/slot-3.lock"
+print -r -- "$DEAD_SLOT_PID" > "$TAGWERK_LOCK_DIR/slot-1.lock/pid"
+print -r -- "$LIVE_SLOT2_PID" > "$TAGWERK_LOCK_DIR/slot-2.lock/pid"
+print -r -- "$LIVE_SLOT3_PID" > "$TAGWERK_LOCK_DIR/slot-3.lock/pid"
+
+RACER_OUT_DIR=$(mktemp -d)
+RACER_SCRIPT='
+  source "$1"
+  export TAGWERK_LOCK_DIR="$2"
+  export TAGWERK_SLOT_WAIT_SECONDS=0
+  slot=$(tagwerk_acquire_simulator_slot 2>/dev/null)
+  rc=$?
+  print -r -- "$$ $rc ${slot:-none}" > "$3"
+  (( rc == 0 )) && sleep 1
+  exit 0
+'
+TEST_ENV_PATH="$(cd "$(dirname "$0")/.." && pwd)/test-env.sh"
+zsh -c "$RACER_SCRIPT" _ "$TEST_ENV_PATH" "$TAGWERK_LOCK_DIR" "$RACER_OUT_DIR/a" &
+RACER_A_BG=$!
+zsh -c "$RACER_SCRIPT" _ "$TEST_ENV_PATH" "$TAGWERK_LOCK_DIR" "$RACER_OUT_DIR/b" &
+RACER_B_BG=$!
+wait "$RACER_A_BG" "$RACER_B_BG" 2>/dev/null || true
+kill "$LIVE_SLOT2_PID" "$LIVE_SLOT3_PID" 2>/dev/null || true
+wait "$LIVE_SLOT2_PID" "$LIVE_SLOT3_PID" 2>/dev/null || true
+
+read -r RACER_A_PID RACER_A_RC RACER_A_SLOT < "$RACER_OUT_DIR/a"
+read -r RACER_B_PID RACER_B_RC RACER_B_SLOT < "$RACER_OUT_DIR/b"
+rm -rf "$RACER_OUT_DIR"
+
+if [[ "$RACER_A_RC" == "0" && "$RACER_B_RC" == "2" ]]; then
+  CONCURRENT_RESULT="one-winner"
+  CONCURRENT_WINNER="$RACER_A_PID"
+elif [[ "$RACER_B_RC" == "0" && "$RACER_A_RC" == "2" ]]; then
+  CONCURRENT_RESULT="one-winner"
+  CONCURRENT_WINNER="$RACER_B_PID"
+else
+  CONCURRENT_RESULT="a=${RACER_A_RC},b=${RACER_B_RC}"
+  CONCURRENT_WINNER="none"
+fi
+check "concurrent stale-lock takeover produces one winner (0) and one loser (2)" "one-winner" "$CONCURRENT_RESULT"
+check "concurrent stale-lock winner owns slot-1.lock" "$CONCURRENT_WINNER" "$(holder_of slot-1.lock)"
+rm -rf "$TAGWERK_LOCK_DIR"/slot-*.lock(N) "$TAGWERK_LOCK_DIR"/slot-*.lock.reap(N)
+
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"

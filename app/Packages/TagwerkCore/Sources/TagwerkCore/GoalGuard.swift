@@ -167,7 +167,8 @@ public enum GoalGuard {
 
     /// The lowest daily protein in grams that raises no warning; `nil` without weight, height or age.
     public static func minimumProteinGrams(weightKg: Double?, heightCm: Int?, ageYears: Int?) -> Double? {
-        guard let weightKg, let heightCm, let ageYears else { return nil }
+        guard let weightKg, let heightCm, let ageYears,
+              weightKg.isFinite, weightKg > 0, heightCm > 0 else { return nil }
         let metres = Double(heightCm) / 100
         let bmi = weightKg / (metres * metres)
         let reference = bmi > GoalGuardConstants.overweightBmi ? GoalGuardConstants.referenceBmi * metres * metres : weightKg
@@ -305,11 +306,7 @@ public enum GoalGuard {
 
     /// One decimal place in the number format of `locale`: "14,6", "1,2".
     private static func decimal(_ value: Double, locale: Locale) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = locale
-        formatter.minimumFractionDigits = 1
-        formatter.maximumFractionDigits = 1
-        return formatter.string(from: NSNumber(value: value)) ?? String(value)
+        FormatterCache.format(value, locale: locale, style: .none, minimumFractionDigits: 1, maximumFractionDigits: 1) ?? String(value)
     }
 
     private static func proteinPerKilogramText(age: Int?, locale: Locale) -> String {

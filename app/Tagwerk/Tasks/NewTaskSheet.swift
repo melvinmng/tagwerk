@@ -70,6 +70,8 @@ struct NewTaskSheet: View {
     @State private var reminders: NewTaskReminders?
     /// Set when the task was created but its reminders could not be written: the sheet then only offers to close.
     @State private var remindersError: String?
+    @State private var saveError: String?
+    @State private var isSaving = false
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
 
@@ -94,7 +96,7 @@ struct NewTaskSheet: View {
     }
 
     private var canSave: Bool {
-        guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        guard !isSaving, !title.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         // A GitHub issue needs a repository; a project is optional (#153).
         return target != .github || repository != nil
     }
@@ -121,6 +123,10 @@ struct NewTaskSheet: View {
                         Label(remindersError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                     } footer: {
                         Text("Die Aufgabe ist angelegt. Die Erinnerungen kannst du im Editor setzen.")
+                    }
+                } else if let saveError {
+                    Section {
+                        Label(saveError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                     }
                 }
                 if targets.count > 1 {
@@ -257,6 +263,9 @@ struct NewTaskSheet: View {
     }
 
     private func save() async {
+        guard !isSaving else { return }
+        isSaving = true
+        saveError = nil
         let draft = TaskDraft(
             title: title.trimmingCharacters(in: .whitespaces),
             notes: notes.isEmpty ? nil : notes,
@@ -271,7 +280,8 @@ struct NewTaskSheet: View {
             startStatus: target == .github && !projectIDs.isEmpty ? startStatus : nil
         )
         guard let created = await model.create(draft, in: target) else {
-            dismiss()
+            isSaving = false
+            saveError = model.lastError
             return
         }
         onCreated?()
@@ -281,8 +291,10 @@ struct NewTaskSheet: View {
                 environment.notifications.scheduleSoon()
                 environment.taskList.refreshReminderMarks()
             }
+            isSaving = false
             dismiss()
         } catch {
+            isSaving = false
             remindersError = TaskListModel.message(for: error)
         }
     }

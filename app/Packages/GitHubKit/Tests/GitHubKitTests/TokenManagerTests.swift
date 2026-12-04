@@ -166,9 +166,12 @@ struct TokenManagerSignOutRaceTests {
 
         let refreshing = Task { try await manager.validAccessToken() }
         await transport.gate.waitUntilEntered()
+        let joiner = Task { try await manager.validAccessToken() }
+        await Task.yield()
         try await manager.signOut()
         await transport.gate.release()
-        _ = try? await refreshing.value
+        await #expect(throws: GitHubAuthError.signedOut) { try await refreshing.value }
+        await #expect(throws: GitHubAuthError.signedOut) { try await joiner.value }
 
         #expect(store.current == nil)
         #expect(await manager.isSignedIn == false)

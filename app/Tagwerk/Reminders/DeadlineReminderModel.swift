@@ -80,10 +80,16 @@ final class DeadlineReminderModel {
     /// Tagwerk. A series gets the alarms for this occurrence or for it and all following ones, as asked.
     func saveAll(reach: Reach, writeAlarms: (_ alarms: [ReminderOffset], _ span: EventSpan) async throws -> Void) async throws {
         guard hasChanges else { return }
+        let span: EventSpan = event.isRecurring && reach == .allFollowing ? .futureEvents : .thisEvent
         if alarmsChanged {
-            try await writeAlarms(calendarAlarms.offsets, event.isRecurring && reach == .allFollowing ? .futureEvents : .thisEvent)
+            try await writeAlarms(calendarAlarms.offsets, span)
         }
-        try save(reach: reach)
+        do {
+            try save(reach: reach)
+        } catch {
+            if alarmsChanged { try? await writeAlarms(initialAlarms, span) }
+            throw error
+        }
     }
 
     /// Writes the notifications of Tagwerk. Without a repetition they count for the deadline itself.

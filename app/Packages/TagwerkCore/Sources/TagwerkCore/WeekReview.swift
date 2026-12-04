@@ -183,12 +183,10 @@ public struct WeekReview: Sendable, Hashable {
         let start = weekStart.startDate(in: calendar)
         let endDay = weekStart.adding(days: 6, calendar: calendar)
         let week = iso.component(.weekOfYear, from: start)
-        let month = DateFormatter()
-        month.locale = locale
-        month.timeZone = calendar.timeZone
-        month.dateFormat = "MMM"
-        let startMonth = month.string(from: start).replacingOccurrences(of: ".", with: "")
-        let endMonth = month.string(from: endDay.startDate(in: calendar)).replacingOccurrences(of: ".", with: "")
+        let startMonth = FormatterCache.formatDate(start, pattern: "MMM", locale: locale, timeZone: calendar.timeZone)
+            .replacingOccurrences(of: ".", with: "")
+        let endMonth = FormatterCache.formatDate(endDay.startDate(in: calendar), pattern: "MMM", locale: locale,
+                                                 timeZone: calendar.timeZone).replacingOccurrences(of: ".", with: "")
         let firstDay = weekStart.day, lastDay = endDay.day
         return startMonth == endMonth
             ? String(localized: "KW \(week) · \(firstDay).–\(lastDay). \(endMonth)", bundle: .module)

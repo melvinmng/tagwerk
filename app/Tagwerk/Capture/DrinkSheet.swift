@@ -75,7 +75,10 @@ struct DrinkSheet: View {
     private func dateOnDay(_ time: Date) -> Date {
         let calendar = model.calendar
         let parts = calendar.dateComponents([.hour, .minute], from: time)
-        return model.day.startDate(in: calendar).addingTimeInterval(TimeInterval((parts.hour ?? 0) * 3600 + (parts.minute ?? 0) * 60))
+        let hour = parts.hour ?? 0
+        let minute = parts.minute ?? 0
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: model.day.startDate(in: calendar))
+            ?? model.day.date(wallMinutes: hour * 60 + minute, calendar: calendar)
     }
 }
 

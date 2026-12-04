@@ -379,9 +379,9 @@ struct EntrySheet: View {
 
     /// The start of the lunch break as a time of day for the time picker; a change moves the break and keeps its length.
     private func lunchStart(_ range: Range<Int>, on day: PlanDay) -> Binding<Date> {
-        let calendar = Calendar.tagwerk
+        let calendar = model.calendar
         return Binding(
-            get: { calendar.date(bySettingHour: range.lowerBound / 60, minute: range.lowerBound % 60, second: 0, of: .now) ?? .now },
+            get: { day.date(wallMinutes: range.lowerBound, calendar: calendar) },
             set: { date in
                 let parts = calendar.dateComponents([.hour, .minute], from: date)
                 let start = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)

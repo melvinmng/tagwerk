@@ -71,7 +71,9 @@ final class SearchModel {
     @ObservationIgnored private var visibleCounts: [SearchSectionKind: Int] = [:]
     @ObservationIgnored private var debounceTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var refetchTask: Task<Void, Never>?
     @ObservationIgnored private var completedTask: Task<Void, Never>?
+    @ObservationIgnored private var refetchGeneration = 0
     @ObservationIgnored private var refetchRequested = false
     @ObservationIgnored private var onlineGeneration = 0
 
@@ -170,7 +172,9 @@ final class SearchModel {
     func eventStoreChanged() {
         guard !isClosed else { return }
         switch eventState {
-        case .loaded: Task { await refetchEvents() }
+        case .loaded:
+            refetchTask?.cancel()
+            refetchTask = Task { await refetchEvents() }
         case .loading: refetchRequested = true
         case .idle, .noAccess: break
         }
@@ -185,14 +189,22 @@ final class SearchModel {
     }
 
     private func refetchEvents() async {
+        refetchGeneration += 1
+        let generation = refetchGeneration
         let intervals = fetchedIntervals
         var fresh: [CalendarEvent] = []
         var seen = Set<String>()
         for interval in intervals {
-            guard let part = await sources.events(interval) else { return }
+            guard let part = await sources.events(interval) else {
+                guard !isClosed, generation == refetchGeneration, !Task.isCancelled else { return }
+                loadedEvents = []
+                eventState = .noAccess
+                evaluate()
+                return
+            }
             for event in part where seen.insert(event.id).inserted { fresh.append(event) }
         }
-        guard !isClosed, intervals == fetchedIntervals else { return }
+        guard !isClosed, generation == refetchGeneration, !Task.isCancelled, intervals == fetchedIntervals else { return }
         loadedEvents = fresh
         evaluate()
     }
@@ -314,6 +326,7 @@ final class SearchModel {
         isClosed = true
         debounceTask?.cancel()
         loadTask?.cancel()
+        refetchTask?.cancel()
         completedTask?.cancel()
         githubTargetsTask?.cancel()
         // Nothing of the search outlives the sheet.
@@ -329,6 +342,7 @@ final class SearchModel {
     func settle() async {
         await debounceTask?.value
         await loadTask?.value
+        await refetchTask?.value
         await completedTask?.value
         await githubTargetsTask?.value
     }

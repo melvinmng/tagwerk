@@ -169,9 +169,7 @@ struct TodayView: View {
         // Without nutrition the counter takes the place of the fourth plan row (design §10).
         let counterBelowPlan = content.intake == nil && content.habits != nil
         HStack(alignment: .top, spacing: 12) {
-            Link(destination: AppRoute.planToday.url) {
-                plan(content, limit: content.intake == nil && !counterBelowPlan ? 4 : 3, showsCounter: counterBelowPlan)
-            }
+            plan(content, limit: content.intake == nil && !counterBelowPlan ? 4 : 3, showsCounter: counterBelowPlan)
             if let intake = content.intake {
                 Divider()
                 Link(destination: AppRoute.capture.url) {
@@ -188,33 +186,43 @@ struct TodayView: View {
     @ViewBuilder
     private func plan(_ content: WidgetContent, limit: Int, showsCounter: Bool) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(headerText).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-            switch content.state {
-            case .stale:
-                Text(WidgetContent.staleText).font(.footnote).foregroundStyle(.secondary)
-            case .nothingLeft:
-                Text(WidgetContent.nothingLeftText).font(.subheadline)
-            case .tomorrow(let entries):
-                Text(WidgetContent.nothingLeftText).font(.subheadline)
-                if let first = entries.first {
-                    Text("Morgen \(WidgetContent.time(first.start)) \(first.title)")
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
-                }
-            case .upcoming(let entries):
-                ForEach(entries.prefix(limit)) { item in
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 3, height: 14)
-                        Text(WidgetContent.time(item.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        Text(item.title).font(.caption).lineLimit(1).privacySensitive()
+            Link(destination: AppRoute.planToday.url) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headerText).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    switch content.state {
+                    case .stale:
+                        Text(WidgetContent.staleText).font(.footnote).foregroundStyle(.secondary)
+                    case .nothingLeft:
+                        Text(WidgetContent.nothingLeftText).font(.subheadline)
+                    case .tomorrow(let entries):
+                        Text(WidgetContent.nothingLeftText).font(.subheadline)
+                        if let first = entries.first {
+                            Text("Morgen \(WidgetContent.time(first.start)) \(first.title)")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1).privacySensitive()
+                        }
+                    case .upcoming(let entries):
+                        ForEach(entries.prefix(limit)) { item in
+                            HStack(spacing: 6) {
+                                RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 3, height: 14)
+                                Text(WidgetContent.time(item.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text(item.title).font(.caption).lineLimit(1).privacySensitive()
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if !showsCounter, let footer = WidgetContent.deadlineFooter(content.deadlines) {
+                        Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
             if showsCounter, let habits = content.habits {
                 Link(destination: AppRoute.capture.url) { counter(habits) }
             }
-            if let footer = WidgetContent.deadlineFooter(content.deadlines) {
-                Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+            if showsCounter, let footer = WidgetContent.deadlineFooter(content.deadlines) {
+                Link(destination: AppRoute.planToday.url) {
+                    Text(footer).font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,13 +239,8 @@ struct TodayView: View {
     /// Fixes the date part, e.g. "HEUTE · Mi 18 Nov" → "HEUTE · Mi 18. Nov".
     private var headerText: String {
         let parts = Calendar.widget.dateComponents([.day], from: entry.date)
-        let formatter = DateFormatter()
-        formatter.locale = .current
-        formatter.timeZone = .current
-        formatter.dateFormat = "EEE"
-        let weekday = formatter.string(from: entry.date).replacingOccurrences(of: ".", with: "")
-        formatter.dateFormat = "MMM"
-        let month = formatter.string(from: entry.date).replacingOccurrences(of: ".", with: "")
+        let weekday = entry.date.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        let month = entry.date.formatted(.dateTime.month(.abbreviated)).replacingOccurrences(of: ".", with: "")
         let day = parts.day ?? 1
         return String(localized: "HEUTE · \(weekday) \(day). \(month)")
     }

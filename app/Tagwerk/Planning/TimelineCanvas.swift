@@ -57,6 +57,7 @@ struct TimelineCanvas: View {
     let onToggleSelection: (CalendarEvent) -> Void
     let onCommit: (CanvasCommit) -> Void
     @Binding var isDragging: Bool
+    var clearToken: Int = 0
 
     static let hourHeight: CGFloat = 64
     static let lineInset: CGFloat = 8
@@ -108,6 +109,19 @@ struct TimelineCanvas: View {
             .sensoryFeedback(.selection, trigger: snapLine)
             .sensoryFeedback(.impact(weight: .light), trigger: selectedID) { _, new in new != nil }
             .onChange(of: plan) { _, _ in pending.removeAll() }
+            .onChange(of: clearToken) { _, _ in pending.removeAll() }
+            .onChange(of: entries) { _, new in
+                if let id = session?.id, !new.contains(where: { $0.id == id }) {
+                    hold.end()
+                    session = nil
+                    isDragging = false
+                }
+            }
+            .onDisappear {
+                hold.end()
+                session = nil
+                isDragging = false
+            }
             .sheet(item: $openGroup) { group in
                 CollapsedGroupList(rows: group.rows) { entry in
                     // No sheet over a sheet: the list closes first, the entry opens afterwards.
@@ -234,13 +248,17 @@ struct TimelineCanvas: View {
         }
     }
 
+    private var dayLength: Int { plan.day.dayLengthMinutes(in: model.calendar) }
+
     /// Visible hours: working time widened to every entry, with an hour of margin.
     var shownRange: Range<Int> {
-        let hours = model.workHours(on: plan.day) ?? WorkHours(startMinutes: 540, endMinutes: 1080)
+        let wallHours = model.workHours(on: plan.day) ?? WorkHours(startMinutes: 540, endMinutes: 1080)
+        let hoursStart = plan.day.elapsedMinutes(forWallMinutes: wallHours.startMinutes, calendar: model.calendar)
+        let hoursEnd = plan.day.elapsedMinutes(forWallMinutes: wallHours.endMinutes, calendar: model.calendar)
         let ranges = entries.map(baseRange) + blockSuggestions.map(Self.range) + extensionRanges + plan.travel.map(\.range)
-        let lower = min(hours.startMinutes, ranges.map(\.lowerBound).min() ?? hours.startMinutes)
-        let upper = max(hours.endMinutes, ranges.map(\.upperBound).max() ?? hours.endMinutes)
-        return max(0, (lower / 60 - 1) * 60)..<min(1440, ((upper + 59) / 60 + 1) * 60)
+        let lower = min(hoursStart, ranges.map(\.lowerBound).min() ?? hoursStart)
+        let upper = max(hoursEnd, ranges.map(\.upperBound).max() ?? hoursEnd)
+        return max(0, (lower / 60 - 1) * 60)..<min(dayLength, ((upper + 59) / 60 + 1) * 60)
     }
 
     /// Open AI time-block suggestions of the day (mockup W1).
@@ -466,7 +484,7 @@ struct TimelineCanvas: View {
         case .event(let event, _):
             let dayStart = plan.day.startDate(in: model.calendar)
             let start = max(0, Int(event.start.timeIntervalSince(dayStart) / 60))
-            return start..<max(start + 15, min(1440, Int(event.end.timeIntervalSince(dayStart) / 60)))
+            return start..<max(start + 15, min(dayLength, Int(event.end.timeIntervalSince(dayStart) / 60)))
         }
     }
 
@@ -483,15 +501,16 @@ struct TimelineCanvas: View {
 
     private func apply(_ delta: Int, to session: Session) -> Range<Int> {
         let original = session.original
+        let limit = dayLength
         switch session.mode {
         case .move:
-            let start = min(max(0, original.lowerBound + delta), 1440 - original.count)
+            let start = min(max(0, original.lowerBound + delta), limit - original.count)
             return start..<(start + original.count)
         case .start:
             let start = min(max(0, original.lowerBound + delta), original.upperBound - 15)
             return start..<original.upperBound
         case .end:
-            let end = max(min(1440, original.upperBound + delta), original.lowerBound + 15)
+            let end = max(min(limit, original.upperBound + delta), original.lowerBound + 15)
             return original.lowerBound..<end
         }
     }
@@ -542,10 +561,21 @@ struct TimelineCanvas: View {
     }
 
     private func hourLines(_ shown: Range<Int>) -> some View {
-        VStack(spacing: 0) {
-            ForEach(Array(stride(from: shown.lowerBound, to: shown.upperBound, by: 60)), id: \.self) { minutes in
+        let calendar = model.calendar
+        let dayStart = plan.day.startDate(in: calendar)
+        let shownStart = dayStart.addingTimeInterval(TimeInterval(shown.lowerBound * 60))
+        let shownEnd = dayStart.addingTimeInterval(TimeInterval(shown.upperBound * 60))
+        var dates: [Date] = []
+        var cursor = shownStart
+        while cursor < shownEnd {
+            dates.append(cursor)
+            guard let next = calendar.date(byAdding: .hour, value: 1, to: cursor), next > cursor else { break }
+            cursor = next
+        }
+        return VStack(spacing: 0) {
+            ForEach(dates, id: \.self) { hourDate in
                 HStack(alignment: .top, spacing: 6) {
-                    Text(DateText.time(minutes: minutes / 60 * 60, calendar: model.calendar))
+                    Text(DateText.time(hourDate, calendar: calendar))
                         .font(.caption2.monospacedDigit()).foregroundStyle(.secondaryText)
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(width: labelWidth, alignment: .leading)

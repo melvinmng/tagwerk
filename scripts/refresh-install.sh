@@ -229,7 +229,7 @@ done
 log() { print -r -- "$(date '+%Y-%m-%dT%H:%M:%S') $*" | tee -a "$LOG"; }
 
 notify() {
-  /usr/bin/osascript -e "display notification \"$1\" with title \"Tagwerk\"" >/dev/null 2>&1 || true
+  /usr/bin/osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Tagwerk"' -e 'end run' -- "$1" >/dev/null 2>&1 || true
 }
 
 now=$(/bin/date '+%s')

@@ -706,6 +706,21 @@ struct AppToolsTests {
         let event = try #require((result["events"] as? [[String: Any]])?.first)
         #expect(event["deadline"] as? Bool == true)
     }
+
+    @Test func listEventsFormatsLocalTimesAndInclusiveAllDayDates() async throws {
+        let (tools, _) = await make()
+        _ = await run(tools, "create_event", #"{"title":"Zahnarzt","start":"2026-11-19T10:00","end":"2026-11-19T11:30","all_day":false,"calendar_id":null,"location":null,"notes":null}"#)
+        _ = await run(tools, "create_event", #"{"title":"Urlaub","start":"2026-11-23","end":"2026-11-27","all_day":true,"calendar_id":null,"location":null,"notes":null}"#)
+        let timed = await run(tools, "list_events", #"{"from":"2026-11-19","to":"2026-11-19"}"#)
+        let timedEvent = try #require((timed["events"] as? [[String: Any]])?.first)
+        #expect(timedEvent["start"] as? String == "2026-11-19T10:00")
+        #expect(timedEvent["end"] as? String == "2026-11-19T11:30")
+
+        let allDay = await run(tools, "list_events", #"{"from":"2026-11-23","to":"2026-11-27"}"#)
+        let allDayEvent = try #require((allDay["events"] as? [[String: Any]])?.first)
+        #expect(allDayEvent["start"] as? String == "2026-11-23")
+        #expect(allDayEvent["end"] as? String == "2026-11-27")
+    }
 }
 
 @MainActor

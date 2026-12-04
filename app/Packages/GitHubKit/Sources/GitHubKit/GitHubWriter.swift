@@ -24,7 +24,8 @@ struct GitHubWriter: Sendable {
                      state: IssueStateChange?) async throws {
         let patch = IssuePatch(title: title, body: body, labels: labels, state: state)
         guard !patch.isEmpty else { return }
-        try await api.rest("PATCH", "repos/\(record.repository)/issues/\(record.number)", body: patch)
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("PATCH", "repos/\(repository)/issues/\(record.number)", body: patch)
     }
 
     /// Sets or clears (`nil`) a field of one project item. Projects without the field are skipped,
@@ -54,7 +55,8 @@ struct GitHubWriter: Sendable {
     func createIssue(repository: String, title: String, body: String?, assignees: [String]) async throws -> String {
         struct NewIssue: Encodable, Sendable { let title: String; let body: String?; let assignees: [String] }
         struct Created: Decodable { let node_id: String }
-        let data = try await api.rest("POST", "repos/\(repository)/issues",
+        let checkedRepository = try GitHubAPI.checked(repository)
+        let data = try await api.rest("POST", "repos/\(checkedRepository)/issues",
                                       body: NewIssue(title: title, body: body, assignees: assignees))
         do {
             return try JSONDecoder().decode(Created.self, from: data).node_id
@@ -65,12 +67,14 @@ struct GitHubWriter: Sendable {
 
     /// Adds people to the assignees of an issue; the existing assignees stay.
     func addAssignees(_ record: GitHubIssueRecord, logins: [String]) async throws {
-        try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
     }
 
     /// Removes people from the assignees of an issue; everyone else stays.
     func removeAssignees(_ record: GitHubIssueRecord, logins: [String]) async throws {
-        try await api.rest("DELETE", "repos/\(record.repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("DELETE", "repos/\(repository)/issues/\(record.number)/assignees", body: AssigneeList(assignees: logins))
     }
 
     private struct AssigneeList: Encodable, Sendable { let assignees: [String] }
@@ -87,7 +91,8 @@ struct GitHubWriter: Sendable {
     }
 
     func addComment(_ record: GitHubIssueRecord, body: String) async throws {
-        try await api.rest("POST", "repos/\(record.repository)/issues/\(record.number)/comments", body: ["body": body])
+        let repository = try GitHubAPI.checked(record.repository)
+        try await api.rest("POST", "repos/\(repository)/issues/\(record.number)/comments", body: ["body": body])
     }
 
     // MARK: Board moves (#355)

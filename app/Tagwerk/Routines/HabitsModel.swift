@@ -68,6 +68,7 @@ final class HabitsModel {
     @ObservationIgnored private var healthSteps: [PlanDay: Int] = [:]
     @ObservationIgnored private var healthReadDay: PlanDay?
     @ObservationIgnored private var healthReadWasComplete = false
+    @ObservationIgnored private var reloadID = 0
 
     init(store: HabitStore, intake: IntakeStore, health: any HealthStoring, settings: AppSettings,
          daySources: HabitDaySources = HabitDaySources(), calendar: Calendar = .tagwerk, now: @escaping () -> Date = Date.init) {
@@ -117,6 +118,8 @@ final class HabitsModel {
 
     /// Reloads the values; `day` nil keeps the shown day. Days after today show today.
     func reload(day: PlanDay? = nil) async {
+        reloadID &+= 1
+        let currentReloadID = reloadID
         let today = self.today
         self.day = min(day ?? self.day, today)
         let window = HabitRules.window(today: today, calendar: calendar)
@@ -127,6 +130,7 @@ final class HabitsModel {
         var steps = sameDay ? healthSteps : [:]
         var complete = true
         let access = await health.access()
+        guard currentReloadID == reloadID, !Task.isCancelled else { return }
         if access.wasAsked {
             if let foreign = try? await health.foreignWorkouts(in: interval) {
                 workoutDays = Set(foreign.filter { Self.isCounting(start: $0.start, end: $0.end) }
@@ -134,14 +138,17 @@ final class HabitsModel {
             } else {
                 complete = false
             }
+            guard currentReloadID == reloadID, !Task.isCancelled else { return }
         }
         if await health.stepsAccess() == .asked {
+            guard currentReloadID == reloadID, !Task.isCancelled else { return }
             if let sums = try? await health.dailySteps(in: interval, calendar: calendar) {
                 steps = Dictionary(sums.map { (PlanDay(date: $0.start, calendar: calendar), $0.count) }) { first, _ in first }
             } else {
                 complete = false
             }
         }
+        guard currentReloadID == reloadID, !Task.isCancelled else { return }
         healthWorkoutDays = workoutDays
         healthSteps = steps
         healthReadDay = today

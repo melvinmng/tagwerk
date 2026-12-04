@@ -100,10 +100,12 @@ struct MorningSheet: View {
     static func showsWeightRow(enabled: Bool, day: PlanDay, today: PlanDay) -> Bool { enabled && day == today }
 
     private func loadWeight() async {
+        let calendar = model.calendar
         let today = model.today
-        let end = today.adding(days: 1, calendar: .tagwerk).startDate(in: .tagwerk)
-        let days = await environment.capture.weights.dayValues(in: DateInterval(start: end.addingTimeInterval(-45 * 86_400), end: end))
-        weight = WeightOverview.make(days, today: today, calendar: .tagwerk)
+        let start = today.adding(days: -44, calendar: calendar).startDate(in: calendar)
+        let end = today.adding(days: 1, calendar: calendar).startDate(in: calendar)
+        let days = await environment.capture.weights.dayValues(in: DateInterval(start: start, end: end))
+        weight = WeightOverview.make(days, today: today, calendar: calendar)
     }
 
     /// "Körper · Gewicht": today's value (a dash before the first weighing), with yesterday's value and the 7-day mean below.

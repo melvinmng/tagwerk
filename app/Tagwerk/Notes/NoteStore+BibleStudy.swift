@@ -169,21 +169,26 @@ extension NoteStore {
         var result = BibleImportResult()
         guard !pages.isEmpty else { return result }
         var known = importedSourceIDs
+        var existingByBook: [String: NoteRecord] = [:]
+        for note in notes(.all) where note.kind == .bibleStudy {
+            if let bookKey = note.bookKey { existingByBook[bookKey] = note }
+        }
         for page in pages {
             guard !known.contains(page.id) else { result.skipped += 1; continue }
             guard let book = BibleBooks.book(matching: page.title) else { result.unmatched.append(page.title); continue }
-            if let existing = bibleNote(bookKey: book.key) {
+            if let existing = existingByBook[book.key] {
                 existing.text = NotionImportPlanner.appending(page.text, to: existing.text, locale: locale)
                 existing.updatedAt = now()
-                existing.importSourceID = Self.marker(adding: page.id, to: existing.importSourceID)
+                existing.importSourceID = NotionImportPlanner.addingMarker(page.id, to: existing.importSourceID)
                 result.appended += 1
             } else {
                 let folder = ensureBibleStudyFolder()
                 let record = NoteRecord(text: book.name(locale: locale) + "\n\n" + page.text, kind: .bibleStudy, now: now())
                 record.folderID = folder.id
                 record.bookKey = book.key
-                record.importSourceID = page.id
+                record.importSourceID = NotionImportPlanner.addingMarker(page.id, to: nil)
                 context.insert(record)
+                existingByBook[book.key] = record
                 result.created += 1
             }
             known.insert(page.id)

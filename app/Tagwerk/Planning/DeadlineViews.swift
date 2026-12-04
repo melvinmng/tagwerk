@@ -347,14 +347,15 @@ struct EventLinkPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
     @State private var askingSeries: CalendarEvent?
+    @State private var linkedIDs: Set<String> = []
+    @State private var candidates: [CalendarEvent] = []
 
     var body: some View {
-        let linked = Set(model.preparationEvents(for: deadline).map(\.id))
         List {
             Section(rangeTitle) {
                 ForEach(filtered) { event in
-                    Button { pick(event, linked: linked.contains(event.id)) } label: {
-                        EventPickRow(event: event, model: model, isLinked: linked.contains(event.id))
+                    Button { pick(event, linked: linkedIDs.contains(event.id)) } label: {
+                        EventPickRow(event: event, model: model, isLinked: linkedIDs.contains(event.id))
                     }
                     .foregroundStyle(.primary)
                 }
@@ -364,12 +365,18 @@ struct EventLinkPicker: View {
         .scrollDismissesKeyboard(.interactively)
         .searchable(text: $search, prompt: "Termin suchen")
         .navigationTitle("Termin wählen")
+        .task(id: model.days) { refreshChoices() }
         .confirmationDialog(askingSeries.map { String(localized: "„\($0.title)“ wiederholt sich") } ?? "",
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
                             titleVisibility: .visible, presenting: askingSeries) { event in
             Button("Nur diesen Termin") { link(event, series: false) }
             Button("Alle bis zur Deadline") { link(event, series: true) }
         }
+    }
+
+    private func refreshChoices() {
+        linkedIDs = Set(model.preparationEvents(for: deadline).map(\.id))
+        candidates = model.preparationCandidates(for: deadline)
     }
 
     private var rangeTitle: String {
@@ -380,14 +387,16 @@ struct EventLinkPicker: View {
     }
 
     private var filtered: [CalendarEvent] {
-        let events = model.preparationCandidates(for: deadline)
-        guard !search.isEmpty else { return events }
-        return events.filter { $0.title.localizedCaseInsensitiveContains(search) }
+        guard !search.isEmpty else { return candidates }
+        return candidates.filter { $0.title.localizedCaseInsensitiveContains(search) }
     }
 
     private func pick(_ event: CalendarEvent, linked: Bool) {
         if linked {
-            Task { await model.unlinkPreparation(event, from: deadline) }
+            Task {
+                await model.unlinkPreparation(event, from: deadline)
+                refreshChoices()
+            }
         } else if event.isRecurring {
             askingSeries = event
         } else {
@@ -398,6 +407,7 @@ struct EventLinkPicker: View {
     private func link(_ event: CalendarEvent, series: Bool) {
         Task {
             await model.linkPreparation(event, to: deadline, series: series)
+            refreshChoices()
             dismiss()
         }
     }
@@ -409,9 +419,9 @@ struct DeadlinePicker: View {
     let model: PlanningModel
     let onDone: () -> Void
     @State private var askingSeries: ImportantDeadline?
+    @State private var deadlines: [ImportantDeadline] = []
 
     var body: some View {
-        let deadlines = model.linkableDeadlines(for: event)
         List {
             ForEach(deadlines) { deadline in
                 Button { pick(deadline) } label: { DeadlineRowLabel(deadline: deadline, model: model) }
@@ -420,6 +430,7 @@ struct DeadlinePicker: View {
             if deadlines.isEmpty { Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText) }
         }
         .navigationTitle("Deadline wählen")
+        .task(id: model.days) { deadlines = model.linkableDeadlines(for: event) }
         .confirmationDialog(String(localized: "„\(event.title)“ wiederholt sich"),
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
                             titleVisibility: .visible, presenting: askingSeries) { deadline in

@@ -41,6 +41,8 @@ struct MealSheet: View {
     @State private var voice: VoiceInputModel?
     /// The items with their marks and the follow-up about them (plan ki-vorschlaege-anpassen, task D1).
     @State private var followUp = PreviewFollowUpModel<MealItem>(items: [])
+    @State private var followUpTask: Task<Void, Never>?
+    @State private var editGeneration = 0
     @FocusState private var textFocused: Bool
 
     private var isSignedIn: Bool { environment.ai.isSignedIn }
@@ -59,6 +61,7 @@ struct MealSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen") {
                         estimateTask?.cancel()
+                        followUpTask?.cancel()
                         dismiss()
                     }
                 }
@@ -333,9 +336,18 @@ struct MealSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         // A new draft (estimate, "Neu schätzen", a saved meal) starts a new proposal; changes by hand follow the list.
-        .onChange(of: draft.id) { _, _ in followUp.replaceItems(draft.items) }
-        .onChange(of: draft.items) { _, items in followUp.syncByHand(items) }
-        .onDisappear { followUp.discard() }
+        .onChange(of: draft.id) { _, _ in
+            editGeneration &+= 1
+            followUp.replaceItems(draft.items)
+        }
+        .onChange(of: draft.items) { _, items in
+            editGeneration &+= 1
+            followUp.syncByHand(items)
+        }
+        .onDisappear {
+            followUpTask?.cancel()
+            followUp.discard()
+        }
     }
 
     private var provenance: String {
@@ -489,6 +501,7 @@ struct MealSheet: View {
         } footer: {
             Text("Schätzung, keine Messung. Passe Mengen und Werte an, bevor du sicherst. Tippe auf einen Posten, um seine Werte zu ändern; wische, um ihn zu entfernen.")
         }
+        .disabled(followUp.isSending)
     }
 
     // MARK: Follow-up
@@ -516,7 +529,9 @@ struct MealSheet: View {
         let input = sendsInput ? text : ""
         let jpeg = sendsInput ? photoJPEG : nil
         followUp.syncByHand(draft.items)
-        Task {
+        followUpTask?.cancel()
+        let generation = editGeneration
+        followUpTask = Task {
             await followUp.send(message, using: { request in
                 var focus: UUID?
                 if case .one(let id) = request.scope { focus = id }
@@ -526,6 +541,7 @@ struct MealSheet: View {
                 return .init(items: aligned, message: aligned == request.items ? String(localized: "Keine Änderung.")
                                                                                   : String(localized: "Schätzung überarbeitet."))
             }, failure: { ($0 as? MealEstimator.Failure ?? .failed).message })
+            guard !Task.isCancelled, editGeneration == generation else { return }
             draft.items = followUp.items
         }
     }
@@ -825,7 +841,7 @@ private struct MealItemEditor: View {
                         onSave(updated)
                         dismiss()
                     }
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (kcal ?? 0) <= 0)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !(kcal.map { $0.isFinite && $0 > 0 } ?? false))
                 }
             }
             .onAppear {
@@ -873,7 +889,8 @@ struct DecimalField: View {
                 text = value.map { Self.format($0) } ?? ""
             }
             .onChange(of: text) { _, newText in
-                value = Double(newText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+                let parsed = Double(newText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+                value = parsed.flatMap { $0.isFinite ? $0 : nil }
             }
     }
 

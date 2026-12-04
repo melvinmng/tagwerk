@@ -53,6 +53,10 @@ struct ChatGPTAuthTests {
         #expect(throws: ChatGPTAuthError.missingIssuedClientID) {
             try ChatGPTAuth.parseCallback(url, expectedState: "s1", isRegistration: true)
         }
+        let emptyClientID = URL(string: "http://127.0.0.1:1455/auth/callback?code=abc&state=s1&client_id=")!
+        #expect(throws: ChatGPTAuthError.missingIssuedClientID) {
+            try ChatGPTAuth.parseCallback(emptyClientID, expectedState: "s1", isRegistration: true)
+        }
     }
 
     @Test func parseCallback_errorParameter_throwsDenied() {

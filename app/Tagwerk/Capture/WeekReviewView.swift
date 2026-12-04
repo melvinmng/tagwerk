@@ -27,6 +27,7 @@ struct WeekReviewView: View {
         .task { await model.reload() }
         // The reflection is saved shortly after typing and when the page closes.
         .onChange(of: model.reflection) { _, _ in
+            guard !model.isLoadingReflection else { return }
             pendingSave?.cancel()
             pendingSave = Task {
                 try? await Task.sleep(for: .milliseconds(500))
