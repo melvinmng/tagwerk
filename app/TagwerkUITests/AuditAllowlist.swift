@@ -144,6 +144,9 @@ enum AuditAllowlist {
             + "system style (#188, \"Schrift auf Liquid Glass\")."
             + " The all-day pill \"Projektwoche\" has a solid fill since D4 (2026-11-25) and was struck after two collect runs that did not report "
             + "it; CI reported it again (see the entry for the translucent bars of \"AX5/dark Planen\" below), so it is not accepted here."
+            + " The report of CI run 47474322615 (frame y 155 to 183 pt on \"Planen (Tag)\") was no colour defect either: text and fill measure "
+            + "21:1 in the recording, but the page had not been aligned to \"now\" (the demo data arrived after the alignment window), so the pill "
+            + "straddled the lower edge of the control row. The test aligns the grid before the audit (`alignDayGridToNow`); the finding is not accepted here."
             + " Patterns that no finding matched in either measurement stay: the evening runs of the measurement are incomplete (one of three failed "
             + "each time) and earlier runs reported them; only patterns that were reported in every repetition before and in none after were struck."),
 

@@ -34,6 +34,7 @@ final class AccessibilityAuditUITests: UITestCase {
     /// Core tabs and review sheets: Planen, Aufgaben, Tagesabschluss and Wochenrückblick.
     func testAuditDefaultSizeCoreTabs() throws {
         waitFor("Sprechstunde")
+        alignDayGridToNow()
         try audit("Planen (Tag)")
 
         tab("Aufgaben")
@@ -138,6 +139,25 @@ extension UITestCase {
         onScreen(label: "Abbrechen").tap()
         waitUntilGone(app.buttons[AccessibilityID.FoodLookup.scanCreateFood].firstMatch)
         onScreen(label: "Abbrechen").tap()
+    }
+
+    /// Puts the hour grid of "Planen" at the current time with all content in place, so the audited part of the page does not depend on how
+    /// fast the demo data arrived.
+    ///
+    /// Why: `DayGridScreen.scrollToNowOnOpening` aligns the grid for three seconds after the first measurement, and that window starts
+    /// behind the welcome cover while the demo data is still being created. On a slow runner the cards above the grid (the merge
+    /// suggestion, the capacity lines) arrive after the window; the page then stays about 140 pt short of the aligned offset (CI run
+    /// 47474322615: now line at 513 pt instead of 376 pt, "Projektwoche" straddling the lower edge of the control row at y 155 to 183 pt).
+    /// The contrast check measures a text that straddles the glass of a bar against the glass, and that finding is neither a colour
+    /// defect nor covered by `SystemBarOverlap` (half of the element must lie in the band, and the control row is not a navigation bar in
+    /// the accessibility tree). "Heute" aligns again (PL4b, `NowMarkerUITests`), and the content is complete by now, so a trip to tomorrow
+    /// and back ends in the same state on every run: the all-day pill lies completely behind the navigation bar, as on a fast machine.
+    func alignDayGridToNow(file: StaticString = #filePath, line: UInt = #line) {
+        tapButton("Nächster Tag", file: file, line: line)
+        waitForDayCaption("Morgen", file: file, line: line)
+        tapButton("Heute", file: file, line: line)
+        waitForDayCaption("Heute", file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
     }
 
     /// One drag of a fixed length (no inertia) that moves the content of the page down (`towardsTop`) or up. `inUpperHalf` starts the

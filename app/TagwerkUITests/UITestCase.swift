@@ -135,6 +135,14 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
+    /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
+    func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
+        let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))
+        eventually("The caption \(caption) of the day is not on screen", file: file, line: line) {
+            captions.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+        }
+    }
+
     /// Scrolls a list row until it lies completely above the floating tab bar, then returns its centre as a coordinate. An element
     /// that is only `isHittable` can still sit half behind the tab bar; XCUITest then picks a hit point in the visible part, which for a
     /// task row is the completion circle at its leading edge, so a tap meant to open the row completed the task (nightly of 30.11.).
