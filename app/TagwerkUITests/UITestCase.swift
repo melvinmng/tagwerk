@@ -135,6 +135,14 @@ class UITestCase: XCTestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(element) is not reachable by scrolling", file: file, line: line)
     }
 
+    /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
+    func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
+        let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))
+        eventually("The caption \(caption) of the day is not on screen", file: file, line: line) {
+            captions.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
+        }
+    }
+
     /// Taps the button with this title or identifier.
     @discardableResult
     func tapButton(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {

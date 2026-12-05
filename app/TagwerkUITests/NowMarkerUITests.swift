@@ -36,12 +36,4 @@ final class NowMarkerUITests: UITestCase {
         return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Jetzt, 10:30")).allElementsBoundByIndex
             .first { $0.exists && window.minX <= $0.frame.midX && $0.frame.midX <= window.maxX }
     }
-
-    /// Waits until the caption of the shown day ("Heute", "Morgen") can be hit; the captions of the neighbouring days are not hittable.
-    private func waitForDayCaption(_ caption: String, file: StaticString = #filePath, line: UInt = #line) {
-        let captions = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption))
-        eventually("The caption \(caption) of the day is not on screen", file: file, line: line) {
-            captions.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
-        }
-    }
 }
