@@ -6,7 +6,9 @@ final class EventReminderUITests: UITestCase {
     // A new time block starts at the next full hour of "now": a fixed morning time keeps the tests independent of the hour of the run.
     override var extraLaunchArguments: [String] {
         let largeText = name.contains("LargestText") ? ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] : []
-        return AuditAllowlist.fixedClockArguments + largeText
+        // The demo calendar of the appointment "Sprechstunde" is writable; this argument makes the app treat it as read-only.
+        let readOnly = name.contains("ReadOnly") ? ["-TagwerkUITestReadOnlyCalendar", "Demo Termine"] : []
+        return AuditAllowlist.fixedClockArguments + largeText + readOnly
     }
 
     /// The row of the detail sheet: the label is "Erinnerungen", the value the short form of the alarms.
@@ -154,12 +156,12 @@ final class EventReminderUITests: UITestCase {
         eventually("The sheet did not reach its full height", file: file, line: line) { bar.frame.minY < 150 }
     }
 
-    private func auditPage(prefix: String, types: XCUIAccessibilityAuditType) throws {
+    private func auditPage(prefix: String, suffix: String = "", types: XCUIAccessibilityAuditType) throws {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
         expandSheet()
-        try AuditAllowlist.audit(app, screen: prefix + "Termin › Erinnerungen", for: types)
+        try AuditAllowlist.audit(app, screen: prefix + "Termin › Erinnerungen" + suffix, for: types)
     }
 
     func testAuditEventReminderPage() throws {
@@ -168,5 +170,42 @@ final class EventReminderUITests: UITestCase {
 
     func testAuditEventReminderPageLargestTextAndDark() throws {
         try auditPage(prefix: "AX5/dark ", types: [.textClipped, .contrast])
+    }
+
+    // MARK: Read-only calendars and invitations (KE4b)
+
+    /// A read-only appointment has no alarms to set: the page offers the notifications of Tagwerk and shows the calendar alarms
+    /// with the reason. The choice is stored in Tagwerk and the row shows it after the page is left.
+    func testReadOnlyEventOffersTagwerkNotifications() {
+        openSprechstunde()
+        XCTAssertEqual(rowValue, "Keine", "A read-only appointment starts without a notification")
+        reminderRow.tap()
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
+        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The section of the notifications of Tagwerk is missing")
+        // The choice comes first: after scrolling down to the second section the rows of the first lie under the navigation bar.
+        tapButton("1 Stunde vorher")
+        XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.isSelected, "The choice is not marked as selected")
+        let alarmsHeader = app.staticTexts["Hinweise im Kalender (Apple)"].firstMatch
+        scrollTo(alarmsHeader)
+        XCTAssertTrue(alarmsHeader.exists, "The section of the calendar alarms is missing")
+        XCTAssertTrue(app.staticTexts["Dieser Kalender ist schreibgeschützt."].firstMatch.exists, "The read-only reason is missing")
+        XCTAssertEqual(app.buttons.matching(identifier: "Eigene …").count, 1, "Only the notifications of Tagwerk can be extended")
+        leavePage()
+        eventually("The row does not show the notification") { self.rowValue == "1 Stunde vorher" }
+        XCTAssertFalse(app.buttons["Nur diesen Termin"].exists, "A single appointment must not ask for the reach")
+
+        // The list is stored in Tagwerk: a reopened sheet shows it again.
+        closeSheet()
+        openSprechstunde()
+        eventually("The stored notification is gone after reopening") { self.rowValue == "1 Stunde vorher" }
+    }
+
+    func testAuditReadOnlyEventReminderPage() throws {
+        try auditPage(prefix: "", suffix: " (schreibgeschützt)", types: .all)
+    }
+
+    func testAuditReadOnlyEventReminderPageLargestTextAndDark() throws {
+        try auditPage(prefix: "AX5/dark ", suffix: " (schreibgeschützt)", types: [.textClipped, .contrast])
     }
 }

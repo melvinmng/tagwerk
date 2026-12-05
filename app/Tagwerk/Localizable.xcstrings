@@ -18185,6 +18185,16 @@
         }
       }
     },
+    "Kommen als Mitteilung von Tagwerk, nur auf diesem Gerät. Ruhezeiten und Fokus-Filter gelten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delivered as a notification from Tagwerk, on this device only. Quiet hours and Focus filters apply."
+          }
+        }
+      }
+    },
     "Kommen als Mitteilung von Tagwerk. Ruhezeiten und Fokus-Filter gelten.": {
       "localizations": {
         "en": {
@@ -20152,6 +20162,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pause notifications"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für Tagwerk ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are turned off for Tagwerk."
           }
         }
       }

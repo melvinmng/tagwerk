@@ -2358,6 +2358,8 @@
   "Hinweise im Kalender": "Calendar alerts",
   "Hinweise im Kalender (Apple)": "Calendar alerts (Apple)",
   "Kommen als Mitteilung von Tagwerk. Ruhezeiten und Fokus-Filter gelten.": "Delivered as a notification from Tagwerk. Quiet hours and Focus filters apply.",
+  "Kommen als Mitteilung von Tagwerk, nur auf diesem Gerät. Ruhezeiten und Fokus-Filter gelten.": "Delivered as a notification from Tagwerk, on this device only. Quiet hours and Focus filters apply.",
+  "Mitteilungen sind für Tagwerk ausgeschaltet.": "Notifications are turned off for Tagwerk.",
   "Tagwerk-Mitteilungen": "Tagwerk notifications",
   "iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": "iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them.",
   "%lld eigene Erinnerungen": "%lld custom reminders",
