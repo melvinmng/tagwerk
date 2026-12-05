@@ -140,15 +140,26 @@ TAGWERK_SIMULATOR_IDLE_SERVICES=(
   com.apple.callintelligenced
 )
 
-# Stops the services of TAGWERK_SIMULATOR_IDLE_SERVICES in a booted simulator (launchctl bootout in its user domain; the removed
-# services are not started again for the rest of the boot, and their child processes end with them). One launchctl call per
-# service, eight at a time. A service that is not there (not started yet, or gone already) is not an error. Prints the number of
-# services that were stopped. Usage: tagwerk_quiet_simulator UDID
+# Services of the system domain of the simulator that no UI test needs. The push daemon (apsd) cannot reach the push service from
+# a simulator without an Apple ID and retries the connection in a loop: in the CI diagnostics of a UI shard it wrote 638,000 of
+# the 1.4 million log lines of ten minutes (about 1,000 a second), used 761 s of CPU time itself and kept the log daemon of the
+# simulator (1,466 s) and of the host (845 s) busy. The app uses local notifications only (usernotificationsd), no remote push.
+TAGWERK_SIMULATOR_IDLE_SYSTEM_SERVICES=(
+  com.apple.apsd
+)
+
+# Stops the services of TAGWERK_SIMULATOR_IDLE_SERVICES (user domain) and TAGWERK_SIMULATOR_IDLE_SYSTEM_SERVICES (system domain) in a
+# booted simulator (launchctl bootout; the removed services are not started again for the rest of the boot, and their child
+# processes end with them). One launchctl call per service, eight at a time. A service that is not there (not started yet, or
+# gone already) is not an error. Prints the number of services that were stopped. Usage: tagwerk_quiet_simulator UDID
 tagwerk_quiet_simulator() {
   local udid="$1" service stopped=0 results
+  local -a targets
   [[ "${TAGWERK_SIMULATOR_QUIET:-1}" != "0" ]] || return 0
-  results=$(print -rl -- "${TAGWERK_SIMULATOR_IDLE_SERVICES[@]}" \
-    | xargs -P 8 -I {} /bin/sh -c 'xcrun simctl spawn "$1" launchctl bootout "user/501/$2" > /dev/null 2>&1 && echo stopped' sh "$udid" {})
+  for service in "${TAGWERK_SIMULATOR_IDLE_SERVICES[@]}"; do targets+=("user/501/$service"); done
+  for service in "${TAGWERK_SIMULATOR_IDLE_SYSTEM_SERVICES[@]}"; do targets+=("system/$service"); done
+  results=$(print -rl -- "${targets[@]}" \
+    | xargs -P 8 -I {} /bin/sh -c 'xcrun simctl spawn "$1" launchctl bootout "$2" > /dev/null 2>&1 && echo stopped' sh "$udid" {})
   stopped=$(print -r -- "$results" | grep -c '^stopped$' || true)
   print -r -- "$stopped"
 }
