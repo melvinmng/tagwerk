@@ -85,13 +85,16 @@ name: Tests
 #         (about 40 min, see scripts/ui-test-shards.py plan 4 --set pr; run 46013173609 measured about 9700 s in total) after its
 #         own build (76 s warm, about 34 min cold). Three shards (about 3230 s each since the audits report every finding and the
 #         project pages grew) reached the 3600 s watchdog limit; two shards (about 2950 s each in run 45456069245) had already come
-#         too close to it on a slow runner, where the simulator boot alone took close to 5 minutes
+#         too close to it on a slow runner, where the simulator boot alone took close to 5 minutes. The weights of December 2026
+#         (ui-test-durations.txt, medians of 16 shard jobs) give about 2770 s per shard for the pull request set and about 3090 s for
+#         the full set; one shard needed up to 1.3 times that (run 47447529556: full set above 3600 s, run 47442168754: pull request
+#         set above 3600 s), so the 3600 s limit ended shards that were not hanging
 #         -> pull request: job 95 min, test step 85 min; nightly and manual: job 105 min, test step 95 min; a cold run (34 + 39 min)
 #            fits
 #   scripts  about 1 minute of tests plus the runner start -> job 15 min
 # The job limit is 10 minutes above the step limit, so the artifact upload and the cache save still run when the test step hits
-# its limit. The watchdog run time limits are set here, well below the step limits (UI test call 3600 s, about 33 min expected;
-# build or other call 2700 s, fast job 1800 s); they are off by default for local runs. A cold UI run (build up to 2700 s plus tests)
+# its limit. The watchdog run time limits are set here below the step limits (UI test call: pull request 4500 s, nightly and manual
+# 5100 s, 600 s less than the step for the build and the simulator boot; build or other call 2700 s, fast job 1800 s); they are off by default for local runs. A cold UI run (build up to 2700 s plus tests)
 # can reach the step limit before a single call reaches its own limit; the silence limits still apply there. A run with a warm cache needs well below these limits; they must also fit a cold run.
 # No secrets are used: everything runs in the iOS Simulator without code signing, with demo data only.
 
@@ -444,9 +447,12 @@ jobs:
           TAGWERK_UI_TEST_RETRIES: "1"
           TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
           TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
-          # Watchdog limits per xcodebuild call (see the header): a UI test call needs about 39 minutes per shard, a cold build 34.
+          # Watchdog limits per xcodebuild call (see the header): a UI test call needs about 46 minutes per shard of the pull request
+          # set and 52 minutes per shard of the full set (weights of ui-test-durations.txt) and up to 1.3 times that on a loaded
+          # runner, a cold build 34. The test call limit is the step limit minus 600 s for the build, the simulator boot (up to
+          # 400 s) and the access grants, so a call that hits it ends before the step does and the logs are still packed.
           TAGWERK_UI_SILENCE_SECONDS: "600"
-          TAGWERK_UI_MAX_SECONDS: "3600"
+          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '4500' || '5100' }}
           TAGWERK_STAGE_SILENCE_SECONDS: "900"
           TAGWERK_STAGE_MAX_SECONDS: "2700"
         run: app/test-all.sh

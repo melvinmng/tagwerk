@@ -1,67 +1,60 @@
 # Measured duration in seconds of every UI test class, the weights for the shards of the UI test job
 # (scripts/ui-test-shards.py, see TAGWERK_UI_SHARD in app/test-all.sh). One `ClassName seconds` per line.
 #
-# Source: pull request run 46013173609 (jobs "UI shard (n/3)", pull request test set, runner xcode-27 with 3 cores), the
-# per-test durations from the watchdog progress lines ("started" to "passed"/"failed") summed per class; shard 3 from its second
-# attempt, except TaskFlowUITests (cut off by the watchdog there) and PlanUITests (the longer first attempt). The audits had grown
-# most since they report every finding instead of stopping at the first (AccessibilityAuditLargeTextUITests 68 -> 775 s).
-# The earlier weights came from run 45456069245 (two shards, 3325 s and 2576 s) and run 45193805665 (one job, 4619 s).
-# BibleStudyUITests (1024 s) and ProjectProgressUITests (965 s) were split into two classes each to balance the shards; the halves
-# are estimates (est.: half of the measured sum each, 512 + 512 and 482 + 483 s) until a run measures them.
-# Project board (#355, est.): ProjectBoardUITests 590 s = 277 s measured locally for its 9 tests (one run, no retries) times 2.14, the
-# ratio of the CI run (965 s) to the local run of the 14 tests of the two ProjectProgress classes (452 s, same machine and day).
-# The two audit screens of the board were added to AccessibilityAuditUITests and AccessibilityAuditLargeTextUITests without a measured
-# difference (locally two audits of 2.0 to 2.8 s each plus navigation); their weights are unchanged and about 60 to 120 s too low (est.).
-# Replace all three by the measured values of the first CI run.
-# Default reminders (#358, est.): ReminderDefaultsUITests 260 s = about 120 s measured locally for its 3 tests (one run, without app launches) times
-# 2.14 (ratio as for the board above); ReminderDefaultsLargeTextUITests 80 s (est., nightly only). Replace by the first CI measurement.
-# Estimates (no measurement in that run, marked "est."): classes that are nightly-only.
+# Source: the median per class over 16 "UI shard (n/4)" jobs of December 2026 on the runner xcode-27 (3 cores): the pull request runs
+# 47297406970, 47409781710 and 47442168754 (pull request test set), the nightly run 47258153740 and the manual run 47447529556 (full
+# set; only the classes a job ran to the end count). The durations are the sums of the per-test durations from the watchdog progress
+# lines ("started" to "passed"/"failed"), so they include the load of the runner: the same class needed 0.5 to 2.5 times the median in
+# different runs (for example AccessibilityAuditRecipesUITests 650 to 1100 s, ProjectBoardUITests 549 to 1059 s), which is why a shard
+# of the pull request set varies between about 2900 and 3700 s. The weights before were from run 46013173609 (three shards) with
+# estimates for the classes that came later; they were up to a third too low (NoteInsertUITests 580 -> 795 s, EventReminderUITests
+# 300 -> 625 s, ProjectBoardUITests 590 -> 660 s, ProjectProgressPageUITests 482 -> 530 s), so two shards ran well above the others.
 #
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
-# new classes; refresh it from the "Executed ..." lines of a run when the shards drift apart (compare the shard durations in the
+# new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
-AccessibilityAuditEveningUITests 112
-AccessibilityAuditLargeTextUITests 775
-AccessibilityAuditRecipesUITests 688
-AccessibilityAuditUITests 873
-AssistantCardFollowUpUITests 81
-AssistantCardLargeTextUITests 41
-AssistantCardUITests 118
-AssistantReviseAllUITests 84
-BackupUITests 88
-BibleStudyTasksUITests 512
-BibleStudyUITests 512
-CaptureUITests 401
-EventReminderUITests 300
-FoodLookupUITests 361
-GitHubProjectPickerUITests 48
-GitHubRepositoryPickerUITests 69
-GitHubSearchUITests 310
-GoalPlanningUITests 102
-HabitUITests 76
-KeyboardDismissalUITests 66
-NoteEditorUITests 418
-NoteInsertUITests 580
-NoteLockDeniedUITests 166
-NoteLockUITests 307
-NotesUITests 209
-NowMarkerUITests 29
-PlanUITests 465
-ProjectBoardUITests 590
-ProjectProgressPageUITests 482
-ProjectProgressUITests 483
-ReminderDefaultsUITests 260
-RoutineUITests 296
-SearchUITests 178
-SettingsNavigationUITests 156
-ShoppingTranslateUITests 107
-ShoppingUITests 156
-TaskFlowUITests 315
-VoiceChoiceUITests 29
-# est. nightly-only classes (full set only)
-AccessibilityAuditRecipesLargeTextUITests 600
-AccessibilityAuditEveningLargeTextUITests 100
-PlanHeaderLayoutUITests 85
-PlanOverlapUITests 60
-TravelContrastUITests 60
-ReminderDefaultsLargeTextUITests 80
+AccessibilityAuditEveningUITests 130
+AccessibilityAuditLargeTextUITests 520
+AccessibilityAuditRecipesUITests 725
+AccessibilityAuditUITests 765
+AssistantCardFollowUpUITests 65
+AssistantCardLargeTextUITests 55
+AssistantCardUITests 75
+AssistantReviseAllUITests 70
+BackupUITests 125
+BibleStudyTasksUITests 480
+BibleStudyUITests 445
+CaptureUITests 430
+EventReminderUITests 625
+FoodLookupUITests 410
+GitHubProjectPickerUITests 55
+GitHubRepositoryPickerUITests 70
+GitHubSearchUITests 450
+GoalPlanningUITests 95
+HabitUITests 65
+KeyboardDismissalUITests 75
+NoteEditorUITests 395
+NoteInsertUITests 795
+NoteLockDeniedUITests 200
+NoteLockUITests 260
+NotesUITests 240
+NowMarkerUITests 50
+PlanUITests 235
+ProjectBoardUITests 660
+ProjectProgressPageUITests 530
+ProjectProgressUITests 400
+ReminderDefaultsUITests 215
+RoutineUITests 390
+SearchUITests 170
+SettingsNavigationUITests 150
+ShoppingTranslateUITests 165
+ShoppingUITests 150
+TaskFlowUITests 295
+VoiceChoiceUITests 35
+# nightly-only classes (full set only)
+AccessibilityAuditEveningLargeTextUITests 190
+AccessibilityAuditRecipesLargeTextUITests 715
+PlanHeaderLayoutUITests 245
+PlanOverlapUITests 50
+ReminderDefaultsLargeTextUITests 70
+TravelContrastUITests 35
