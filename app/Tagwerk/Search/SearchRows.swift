@@ -24,6 +24,8 @@ struct SearchEventRow: View {
     let isPast: Bool
     let now: Date
     let calendar: Calendar
+    /// The bell of an event or a time block with a reminder of its own.
+    var reminderMark: EventReminderMark?
 
     var body: some View {
         let event = row.event
@@ -40,6 +42,10 @@ struct SearchEventRow: View {
                     .foregroundStyle(isPast ? Color.secondaryText : Color.primary)
                 if isDeadline {
                     Label("Deadline", systemImage: "flag.fill").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+                }
+                if let reminderMark {
+                    Label(EventReminderMarkText.text(reminderMark), systemImage: EventReminderMarkText.symbol(reminderMark))
+                        .font(.caption).foregroundStyle(.secondaryText)
                 }
                 if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondaryText) }
                 if let snippet = match.snippet { SearchSnippetLine(snippet: snippet) }
@@ -67,6 +73,7 @@ struct SearchEventRow: View {
                      SearchTexts.eventDate(row.event, now: now, calendar: calendar),
                      SearchTexts.eventTime(row.event, calendar: calendar)]
         if isDeadline { parts.append(String(localized: "Deadline")) }
+        if let reminderMark { parts.append(EventReminderMarkText.text(reminderMark)) }
         if let subtitle { parts.append(subtitle) }
         if let series = SearchTexts.seriesText(row, calendar: calendar) { parts.append(series) }
         return parts.joined(separator: ", ")

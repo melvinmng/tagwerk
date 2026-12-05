@@ -7,6 +7,9 @@ import TagwerkCore
 /// An event the user can change shows the alarms of its calendar as a selection list. An event of a read-only calendar and an
 /// invitation cannot take alarms from Tagwerk: the page offers notifications of Tagwerk instead and shows the alarms of the
 /// calendar read-only. A changeable event shows the notification section as well while it still has a list of its own.
+///
+/// A deadline event shows the two lists of a deadline instead (plan A4): the notifications of the deadline with the switch for
+/// the default, the alarms of the calendar (changeable or read-only) and a box for reminders that fire in the same minute.
 struct EventReminderPage: View {
     let model: EventReminderModel
     var calendar: Calendar = .tagwerk
@@ -16,7 +19,9 @@ struct EventReminderPage: View {
 
     var body: some View {
         Form {
-            if model.canEditCalendarAlarms {
+            if let deadline = model.deadline {
+                deadlineSections(deadline)
+            } else if model.canEditCalendarAlarms {
                 editableAlarmsSection
                 notificationsSection
             } else {
@@ -28,6 +33,54 @@ struct EventReminderPage: View {
         .navigationBarTitleDisplayMode(.inline)
         // The permission is only known after the first read; without it the hint "ausgeschaltet" would be wrong.
         .task { await environment.notifications.refreshAuthorization() }
+    }
+
+    /// The lists of a deadline: notifications of Tagwerk, alarms of the calendar, and the reminders that would come twice.
+    @ViewBuilder
+    private func deadlineSections(_ deadline: DeadlineReminderModel) -> some View {
+        let quietContext: (anchor: Date, quietHours: QuietHours?) = (start, environment.settings.quietHours)
+        Section {
+            ReminderSelectionRows(model: deadline.list, subject: .deadline, calendar: calendar, quietContext: quietContext)
+        } header: {
+            Label("Tagwerk-Mitteilungen", systemImage: "bell").foregroundStyle(.secondaryText)
+        } footer: {
+            let base = String(localized: "Kommen als Mitteilung von Tagwerk. Ruhezeiten und Fokus-Filter gelten.")
+            if let note = ReminderSelectionRows.quietNote(model: deadline.list, quietContext: quietContext, calendar: calendar) {
+                Text(base + " " + note).foregroundStyle(.secondaryText)
+            } else {
+                Text(base).foregroundStyle(.secondaryText)
+            }
+        }
+        Section {
+            if deadline.canEditCalendarAlarms {
+                ReminderSelectionRows(model: deadline.calendarAlarms, subject: .deadline, defaultSwitchTitle: nil,
+                                      customTitle: "Hinweis hinzufügen", calendar: calendar, calendarAlarmStart: start)
+            } else {
+                ForEach(deadline.calendarAlarms.offsets, id: \.self) { offset in
+                    Text(ReminderText.describe(offset, subject: .deadline, isAllDay: deadline.calendarAlarms.isAllDay, locale: .current,
+                                               calendar: calendar))
+                }
+                if deadline.calendarAlarms.offsets.isEmpty { Text("Keine").foregroundStyle(.secondaryText) }
+            }
+        } header: {
+            Label("Hinweise im Kalender (Apple)", systemImage: "alarm").foregroundStyle(.secondaryText)
+        } footer: {
+            if let reason = deadline.calendarAlarmsReadOnlyReason {
+                Text(reason).foregroundStyle(.secondaryText)
+            } else {
+                Text("Gehören zum Kalendertermin und erscheinen auf allen Geräten. Ruhezeiten gelten dafür nicht.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        if !deadline.duplicates.isEmpty {
+            Section {
+                ForEach(Array(deadline.duplicates.enumerated()), id: \.offset) { _, duplicate in
+                    Label(ReminderDuplicates.notice(duplicate, subject: .deadline, isAllDay: deadline.calendarAlarms.isAllDay,
+                                                    locale: .current, calendar: calendar), systemImage: "exclamationmark.triangle")
+                }
+                .listRowBackground(Color.yellow.opacity(0.25))
+            }
+        }
     }
 
     /// The alarms of the calendar event, to set and remove.

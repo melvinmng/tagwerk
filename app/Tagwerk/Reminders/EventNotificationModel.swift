@@ -38,7 +38,12 @@ final class EventNotificationModel {
 
     /// The list the notification plan uses for `event`; empty without an own list.
     static func offsets(for event: CalendarEvent, overrides: ReminderOverrideStore, calendar: Calendar) -> [ReminderOffset] {
-        let resolved = resolve(event, overrides: overrides.overrides(), calendar: calendar)
+        offsets(for: event, lists: overrides.overrides(), calendar: calendar)
+    }
+
+    /// The same resolution on lists that were read before, without any store access: the reminder mark of an entry draws from it.
+    static func offsets(for event: CalendarEvent, lists: [String: [ReminderOverride]], calendar: Calendar) -> [ReminderOffset] {
+        let resolved = resolve(event, overrides: lists, calendar: calendar)
         return resolved.isCustom && resolved.storage == .tagwerk ? resolved.offsets : []
     }
 

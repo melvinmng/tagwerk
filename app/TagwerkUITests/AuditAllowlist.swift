@@ -23,7 +23,10 @@ enum AuditAllowlist {
     }
 
     /// The screens that show the hour grid of "Planen": default size and AX5 in dark mode, in the morning run and in the evening run.
-    private static let gridScreens = ["Planen (Tag)", "AX5/dark Planen", "Planen (Abend)", "AX5/dark Planen (Abend)"]
+    /// "Planen (Tag, Erinnerung)" and its AX5 name are the same grid with the bell on the appointment "Sprechstunde" (`EventReminderMarkUITests`):
+    /// the same screen in another state, so the findings that are justified for the grid apply to it as well. The bell has no entry of its own.
+    private static let gridScreens = ["Planen (Tag)", "AX5/dark Planen", "Planen (Abend)", "AX5/dark Planen (Abend)",
+                                      "Planen (Tag, Erinnerung)", "AX5/dark Planen (Tag, Erinnerung)"]
     /// The two screens of the pinned evening run (after the end of work): the capacity card with the leftover row on top of the hour grid.
     private static let eveningSheetScreens = ["Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)"]
     private static let eveningPlanScreens = ["Planen (Abend)", "AX5/dark Planen (Abend)"]
@@ -263,7 +266,7 @@ enum AuditAllowlist {
             + "default size (6 findings before, 4 after, three repetitions each). Contrast on tint is a design question (#188)."),
 
         // MARK: Dynamic Type
-        Entry(auditType: .dynamicType, labels: ["\\d\\d:\\d\\d"] + gridCellLabels, screens: ["Planen (Tag)", "Planen (Abend)"], reason:
+        Entry(auditType: .dynamicType, labels: ["\\d\\d:\\d\\d"] + gridCellLabels, screens: ["Planen (Tag)", "Planen (Abend)", "Planen (Tag, Erinnerung)"], reason:
             "Hour labels and entries of the hour grid of \"Planen\": the grid is time-proportional (fixed height per hour), so its texts are "
             + "text styles but cannot grow with the size; the audit reports the partial support. Plan g3-uitests-a11y: the grid stays "
             + "proportional, visibility at large sizes is decided in #188; the full text is in the accessibility label of each entry."),
@@ -509,6 +512,14 @@ enum AuditAllowlist {
             + "plain `Text` without a fixed frame or line limit in a list that grows with the text size, and nothing of it is cut in the "
             + "screenshots of the run; the same mechanism as for the explanation lines under the time section of the project page above. "
             + "Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: ["Eigene …", "Kommen als Mitteilung von Tagwerk\\. Ruhezeiten und Fokus-Filter gelten\\."],
+              screens: ["Deadline › Erinnerungen"], reason:
+            "The same page for the detail sheet of a deadline event (plan kalender-erinnerungen, task A4), which replaces the sheet "
+            + "\"Erinnerungen\" of a deadline. \"Eigene …\" is the row of the selection list of the Tagwerk notifications (a plain `Text` in a "
+            + "`NavigationLink`, the same row as on the entries above) and the footer under that list is a plain `Text` in `.footnote` without a "
+            + "fixed frame or line limit. Both report the generic partial lack of Dynamic Type support at the default size (run of 2026-12-05, "
+            + "both attempts, page at full sheet height), as the footers and rows of the entries above. At AX5 the page is audited for clipping "
+            + "and contrast, and nothing is reported there."),
 
         // MARK: Hit area
         Entry(auditType: .hitRegion, labels: ["Eingabe löschen"], screens: ["Suche"], reason:
@@ -835,7 +846,7 @@ enum AuditAllowlist {
         guard issue.auditType == .textClipped else { return false }
         // The card of "Artikel übersetzen" reports two clipped texts without an element (frame 0×0) in the default size; its texts are
         // reported with their own frames and covered by the entries below (the card is a plain stack of texts and buttons, nothing is cut).
-        // "Planen (Tag)" at the default size: once the screen has settled, the hour grid has scrolled to "now" (realign on "Heute") and the
+        // "Planen (Tag)" and "Planen (Tag, Erinnerung)" (the same grid with the bell on one appointment) at the default size: once the screen has settled, the hour grid has scrolled to "now" (realign on "Heute") and the
         // suggestion card above it ("Derselbe Termin?") lies partly behind the bar. The audit reports the cut card text as "may be clipped"
         // without an element (frame 0×0); the screenshot of the run shows the text only scrolled under the bar, not cut in its own frame.
         // "Einstellungen › KI › Sprache" in the largest text size: the one clipped text of this page is the toggle label "Mikrofon in Gesprächen"
@@ -849,7 +860,7 @@ enum AuditAllowlist {
         // "Projektseite Zeit": the same finding in the collect runs of 2026-12-03: once in each of two runs with the row "Board" (#355) at the
         // head of the page, and 7 times in a run in which the row was switched off, so the row does not cause it; the page is the same plain
         // list and the AX5 run checks its clipping.
-        return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)"
+        return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)" || currentScreen == "Planen (Tag, Erinnerung)"
             || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
             || (currentScreen == "Rezepte" && issue.detailedDescription.contains("UISearchBarTextField"))
     }

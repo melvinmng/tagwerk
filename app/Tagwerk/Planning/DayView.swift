@@ -128,7 +128,13 @@ struct DayView: View {
                     Text("Ganztägig").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
                     ForEach(model.allDayEvents(for: plan)) { event in
                         Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                            Text(event.title).font(.subheadline).lineLimit(1)
+                            HStack(spacing: 4) {
+                                Text(event.title).lineLimit(1)
+                                if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
+                                    EventReminderMarkView(mark: mark)
+                                }
+                            }
+                            .font(.subheadline)
                                 .padding(.horizontal, 10).padding(.vertical, 5)
                                 // A solid fill instead of a material: the audit measures text on a material against whatever scrolls behind it.
                                 .background(Color(.secondarySystemGroupedBackground), in: Capsule())

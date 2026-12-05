@@ -484,7 +484,9 @@ struct SearchSheet: View {
             SearchEventRow(row: eventRow, match: match, calendarName: model.calendarName(of: event),
                            isDeadline: environment.planning.deadlineEventIDs(among: [event]).contains(event.id),
                            isPast: EventSeriesGrouping.isPast(event, now: now, calendar: calendar),
-                           now: now, calendar: calendar)
+                           now: now, calendar: calendar,
+                           // A time block is recognised by its link in the URL: the search knows no plan of the day.
+                           reminderMark: environment.planning.reminderMark(for: event, taskID: event.url.flatMap(TaskLinkURL.parse)))
                 .onTapGesture { open(event) }
                 .contextMenu { eventMenu(event) }
                 .accessibilityAddTraits(.isButton)

@@ -224,6 +224,14 @@ final class PlanningModel {
     /// Called after marks change, so notifications and the widget follow.
     var onDeadlinesChanged: (() -> Void)?
 
+    // MARK: Reminder marks state (the bell of events and time blocks, see PlanningModel+ReminderMarks.swift)
+
+    /// The reminder lists of all entries by item key; set by the environment, as `TaskListModel.reminderMarkInputs`.
+    @ObservationIgnored var eventReminderOverrides: (() -> [String: [ReminderOverride]])?
+    /// The Tagwerk notification lists of calendar events (key space "event:") as `refreshEventReminderLists()` read them; empty
+    /// in the normal case. Written only there.
+    var eventReminderLists: [String: [ReminderOverride]] = [:]
+
     init(taskList: TaskListModel, calendarStore: CalendarStore, reminderStore: ReminderStore, planStore: PlanStore,
          efforts: RecurringEffortStore, blocks: BlockPlanner, settings: AppSettings, marks: EventMarkStore,
          deadlineMarks: DeadlineMarkStore? = nil,
@@ -317,6 +325,7 @@ final class PlanningModel {
         // here on writes the shown state without another suspension, so a stale run must not get this far.
         guard self.range == range else { return }
         let recurringIDs = Set(series.map(\.id))
+        refreshEventReminderLists()
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
         // Marks first: follow moved events and report vanished ones before anything reads the marked IDs.
