@@ -61,7 +61,7 @@
 # diagnostics were written into the log folder (watchdog-<phase>-<time>/: ps, simctl, samples, simulator log). 0 switches a limit off.
 #   TAGWERK_UI_SILENCE_SECONDS     seconds without a new log line before the UI test run is stopped (default 600)
 #   TAGWERK_UI_MAX_SECONDS         run time limit of one UI test call, in seconds (default 0 = off: a full local run under load
-#                                  takes well over an hour; CI sets 3600)
+#                                  takes well over an hour; CI sets 4500 for pull requests, 5100 otherwise)
 #   TAGWERK_UI_QUERY_TIMEOUT_STREAK  number of tests in a row that fail with "Timed out while evaluating UI query" (and none passes in
 #                                  between) before the UI test run is stopped (default 3, 0 = off). That state means the simulator or
 #                                  the app no longer answers, and each further test would take about 5 minutes to fail the same way.
