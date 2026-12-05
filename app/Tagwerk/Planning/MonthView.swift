@@ -173,6 +173,10 @@ private struct MonthDayDetail: View {
                         Text(event.isAllDay ? String(localized: "ganztägig") : event.start.formatted(date: .omitted, time: .shortened))
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText).frame(width: 64, alignment: .leading)
                         Text(event.title).lineLimit(1)
+                        // The title gives way first (it is cut), the bell keeps its place.
+                        if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
+                            EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)
+                        }
                     }
                 }
                 .buttonStyle(.plain)

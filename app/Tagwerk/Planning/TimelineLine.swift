@@ -11,11 +11,14 @@ struct TimelineLine<Accessory: View>: View {
     let color: Color
     /// The entry runs now: the colour bar is wider (PL3c).
     let isRunning: Bool
+    /// The bell behind the detail line of an entry with a reminder of its own; `nil` without one.
+    let reminderMark: EventReminderMark?
     let accessory: Accessory
 
     init(time: String, title: String, detail: String, color: Color, isRunning: Bool = false,
-         @ViewBuilder accessory: () -> Accessory) {
+         reminderMark: EventReminderMark? = nil, @ViewBuilder accessory: () -> Accessory) {
         self.time = time
+        self.reminderMark = reminderMark
         self.title = title
         self.detail = detail
         self.color = color
@@ -30,26 +33,40 @@ struct TimelineLine<Accessory: View>: View {
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(detail).font(.caption).foregroundStyle(.secondaryText)
+                detailLine
                 accessory
             }
         }
         .accessibilityElement(children: .combine)
     }
+
+    /// The detail, and behind it the bell with the number of reminders. The detail wraps; the bell keeps its size and stays on the
+    /// first line. The row is one element for VoiceOver, so the text of the bell ("1 Erinnerung") is read after the detail.
+    private var detailLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(detail)
+            if let reminderMark {
+                Text(verbatim: "·").accessibilityHidden(true)
+                EventReminderMarkView(mark: reminderMark, showsCount: true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondaryText)
+    }
 }
 
 extension TimelineLine where Accessory == EmptyView {
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false) {
+    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
         self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
-                  isRunning: isRunning) { EmptyView() }
+                  isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }
     }
 }
 
 extension TimelineLine {
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false,
+    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil,
          @ViewBuilder accessory: () -> Accessory) {
         self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
-                  isRunning: isRunning, accessory: accessory)
+                  isRunning: isRunning, reminderMark: reminderMark, accessory: accessory)
     }
 }
 
@@ -94,7 +111,8 @@ struct EventEntryRow: View {
         Button(action: onOpen) {
             TimelineLine(time: event.start, title: (isDeadline ? "⚑ " : "") + event.title,
                          detail: detail(remaining: remaining),
-                         color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil) {
+                         color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil,
+                         reminderMark: model.reminderMark(for: event, taskID: nil)) {
                 TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: day, calendar: model.calendar)
             }
         }
@@ -137,7 +155,8 @@ struct BlockEntryRow: View {
                              title: (trimmed != nil ? "✓ " : "")
                                  + (plan.day == model.today && model.focusTaskIDs.contains(taskID) ? "★ " : "") + event.title,
                              detail: trimmed.map { FocusTimerText.trimDetail($0) } ?? runningOrPlannedDetail(remaining: remaining),
-                             color: .green, isRunning: remaining != nil) {
+                             color: .green, isRunning: remaining != nil,
+                             reminderMark: model.reminderMark(for: event, taskID: taskID)) {
                     TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: plan.day, calendar: model.calendar)
                 }
             }

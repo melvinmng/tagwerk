@@ -134,7 +134,8 @@ struct WeekView: View {
             TimelineLine(time: "", title: event.title,
                          detail: (event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")])
                              .joined(separator: " · "),
-                         color: event.isBusy ? .blue : .gray) { EmptyView() }
+                         color: event.isBusy ? .blue : .gray,
+                         reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id])) { EmptyView() }
         }
         .foregroundStyle(.primary)
         .contextMenu { eventMenu(event, taskID: plan.links[event.id], deadline: nil) }

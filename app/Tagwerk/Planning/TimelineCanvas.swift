@@ -330,7 +330,7 @@ struct TimelineCanvas: View {
         let rows = zip(members, group).map { member, index in
             let style = EntryStyle(entry: member, model: model, extras: pageExtras)
             return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: style.suffix,
-                                     color: style.isFree ? .secondary : style.color)
+                                     color: style.isFree ? .secondary : style.color, reminderMark: style.reminderMark)
         }
         return CollapsedGroupBlock(count: members.count, timeText: timeText(span), startText: clock(span.lowerBound),
                                    endText: clock(span.upperBound), titles: styles.map(\.title), hasDeadline: hasDeadline,
@@ -370,12 +370,18 @@ struct TimelineCanvas: View {
                 HStack(spacing: 4) {
                     if isPicked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
                     Text((trimmed != nil ? "✓ " : "") + style.title).font(.caption.weight(.semibold)).lineLimit(2)
+                    // In the colour of the title: the grey of the time line was once reported on the translucent fill of a block. A
+                    // narrow column keeps the room for the title; its time line then carries the text of the mark for VoiceOver.
+                    if let mark = style.reminderMark, !narrow {
+                        EventReminderMarkView(mark: mark).font(.caption.weight(.semibold))
+                    }
                 }
                 Text((trimmed.map { FocusTimerText.trimDetail($0, short: narrow) }
                     ?? remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? timeText(range)) + style.suffix)
                     .font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
                     .accessibilityLabel((trimmed.map { FocusTimerText.trimDetail($0) }
-                        ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? timeText(range)) + style.suffix)
+                        ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? timeText(range)) + style.suffix
+                        + (narrow ? style.reminderMark.map { ", " + EventReminderMarkText.text($0) } ?? "" : ""))
             }
             // Room for the focus button at the right edge.
             .padding(.trailing, focusEvent == nil ? 0 : (narrow ? 34 : 62))
@@ -618,6 +624,8 @@ struct EntryStyle {
     /// Can take part in "Frei" selection (calendar events, not blocks or the break).
     let isSelectable: Bool
     let suffix: String
+    /// The bell of an entry with a reminder of its own; `nil` for the lunch break and for entries without one.
+    let reminderMark: EventReminderMark?
 
     @MainActor
     init(entry: DayEntry, model: PlanningModel, extras: DayPageExtras? = nil) {
@@ -625,6 +633,7 @@ struct EntryStyle {
         switch entry {
         case .lunch:
             title = String(localized: "Mittagspause"); color = .gray; isFree = false; canMove = true; isSelectable = false; suffix = ""
+            reminderMark = nil
         case .event(let event, let taskID):
             var title = event.title
             isFree = !event.isBusy
@@ -648,6 +657,7 @@ struct EntryStyle {
             if event.isRecurring { parts.append("↻") }
             if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
             suffix = parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
+            reminderMark = model.reminderMark(for: event, taskID: taskID)
             self.title = title
         }
     }

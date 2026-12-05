@@ -10,6 +10,8 @@ struct CollapsedGroupRow: Identifiable, Equatable {
     /// Marks after the time ("Frei", "↻", deadline text), already prefixed with " · "; empty without marks.
     let suffix: String
     let color: Color
+    /// The bell of an entry with a reminder of its own; the block itself shows none.
+    var reminderMark: EventReminderMark?
 
     var id: String { entry.id }
 }
@@ -116,7 +118,14 @@ struct CollapsedGroupList: View {
                                 RoundedRectangle(cornerRadius: 2).fill(row.color).frame(width: 4)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.title).foregroundStyle(.primary)
-                                    Text(row.time + row.suffix).font(.caption).foregroundStyle(.secondaryText)
+                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                        Text(row.time + row.suffix)
+                                        if let mark = row.reminderMark {
+                                            Text(verbatim: "·").accessibilityHidden(true)
+                                            EventReminderMarkView(mark: mark, showsCount: true)
+                                        }
+                                    }
+                                    .font(.caption).foregroundStyle(.secondaryText)
                                 }
                                 Spacer(minLength: 0)
                             }

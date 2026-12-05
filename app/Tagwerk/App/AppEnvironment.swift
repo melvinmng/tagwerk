@@ -343,6 +343,7 @@ final class AppEnvironment {
         let reminderOverrides = ReminderOverrideStore(context: context)
         self.reminderOverrides = reminderOverrides
         taskList.reminderMarkInputs = { [reminderOverrides, settings] in (reminderOverrides.overrides(), settings.reminderDefaults) }
+        planning.eventReminderOverrides = { [reminderOverrides] in reminderOverrides.overrides() }
         self.notifications = NotificationScheduler(
             center: notificationCenter ?? SystemNotificationCenter(), taskList: taskList,
             deadlineEvents: { interval, ids in
@@ -1221,6 +1222,8 @@ final class AppEnvironment {
             for await value in changes where value != last {
                 last = value
                 self?.notifications.scheduleSoon()
+                // The bell of an event follows its Tagwerk notification list; the lists changed or the deadline setting did.
+                self?.planning.refreshEventReminderLists()
             }
         }
     }
