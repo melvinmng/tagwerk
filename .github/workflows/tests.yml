@@ -60,6 +60,13 @@ name: Tests
 # TAGWERK_UI_QUERY_TIMEOUT_STREAK (3) tests in a row fail with "Timed out while evaluating UI query" and none passes in between: in
 # run 47241182247 every test after an audit timeout needed 5 minutes to fail that way until the 3600 s limit ended the job.
 # The simulator boot has its own limit (TAGWERK_BOOT_TIMEOUT_SECONDS). The hang sampler (hang-*.txt) stays as it was.
+# Time budget (run 47409781710, UI shard 1, pull request 370): a shard whose calls were each within their limits still used up the
+# 85 minutes of the test step (a boot of 182 s, tests and retries on a runner at a load of 300 to 540), the step was cut off without
+# diagnostics, the steps after it ran on a runner that the simulator left behind starved, "Write job summary" hung for 10 minutes and
+# the job limit ended the job without logs. Now TAGWERK_RUN_BUDGET_SECONDS (UI job: 80 minutes for a pull request, 90 for nightly and
+# manual runs, 40 for the build of a merge) limits every xcodebuild call to what is left of the budget, so the watchdog stops a slow
+# shard with its diagnostics before the step limit, and the failed tests are only retried when 10 minutes are left. The step that
+# stops leftover processes and packs the logs runs right after the test step (limit 5 minutes), before the summary (limit 3 minutes).
 # Artifacts: after the test step, "Stop leftover processes and pack the logs" stops what a timeout or a cancel left running
 # (xcodebuild, runner, sampler; they kept writing while the artifact was zipped, which broke the upload of a hung run) and packs
 # the log folder and the result bundles into one tar.gz. It is uploaded when the job failed or was cancelled (a timeout counts as
@@ -312,8 +319,19 @@ jobs:
           TAGWERK_STAGE_MAX_SECONDS: "1800"
         run: app/test-all.sh
 
+      # Runs after a timeout or a cancel as well. Without this step the processes of a hung test run keep writing into the log
+      # folder, and the upload of the folder failed with a zip error (run 45362527642).
+      - name: Stop leftover processes and pack the logs
+        id: pack
+        if: ${{ always() }}
+        continue-on-error: true
+        # Packing needs a minute or two; the limit keeps a starved runner from using up the rest of the job.
+        timeout-minutes: 5
+        run: scripts/ci-collect-artifacts.sh "$RUNNER_TEMP/tagwerk-test-diagnostics.tar.gz" "$RUNNER_TEMP/tagwerk-test-logs" "$RUNNER_TEMP/tagwerk-test-results"
+
       - name: Write job summary
         if: ${{ !cancelled() }}
+        timeout-minutes: 3
         env:
           JOB_NAME: fast
           JOB_STATUS: ${{ job.status }}
@@ -344,14 +362,6 @@ jobs:
               echo "- $(basename "$log" .log): $compile_steps compile steps"
             done
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # Runs after a timeout or a cancel as well. Without this step the processes of a hung test run keep writing into the log
-      # folder, and the upload of the folder failed with a zip error (run 45362527642).
-      - name: Stop leftover processes and pack the logs
-        id: pack
-        if: ${{ always() }}
-        continue-on-error: true
-        run: scripts/ci-collect-artifacts.sh "$RUNNER_TEMP/tagwerk-test-diagnostics.tar.gz" "$RUNNER_TEMP/tagwerk-test-logs" "$RUNNER_TEMP/tagwerk-test-results"
 
       - name: Upload test logs and result bundles
         if: ${{ failure() || cancelled() || steps.pack.outputs.diagnostics == 'true' }}
@@ -455,10 +465,25 @@ jobs:
           TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '4500' || '5100' }}
           TAGWERK_STAGE_SILENCE_SECONDS: "900"
           TAGWERK_STAGE_MAX_SECONDS: "2700"
+          # Time budget of the whole script, 5 minutes below the limit of this step: the calls get what is left of it as their time limit,
+          # so a slow shard ends with diagnostics, logs and result bundles instead of being cut off by the step (see test-all.sh).
+          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '4800' || '5400' }}
         run: app/test-all.sh
+
+      # First step after the tests, before anything else reads the runner: a test step that hit its limit leaves the simulator and the
+      # runner of the tests behind, which kept the machine at a load of several hundred, and the step "Write job summary" then hung
+      # for 10 minutes until the job limit cut the job off, without the pack and upload steps ever running (run 47409781710).
+      - name: Stop leftover processes and pack the logs
+        id: pack
+        if: ${{ always() }}
+        continue-on-error: true
+        # Packing needs a minute or two; the limit keeps a starved runner from using up the rest of the job.
+        timeout-minutes: 5
+        run: scripts/ci-collect-artifacts.sh "$RUNNER_TEMP/tagwerk-test-diagnostics.tar.gz" "$RUNNER_TEMP/tagwerk-test-logs" "$RUNNER_TEMP/tagwerk-test-results"
 
       - name: Write job summary
         if: ${{ !cancelled() }}
+        timeout-minutes: 3
         env:
           JOB_NAME: ui shard ${{ matrix.shard }}/${{ needs.changes.outputs.ui_shard_total }}
           JOB_STATUS: ${{ job.status }}
@@ -506,12 +531,6 @@ jobs:
               fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Stop leftover processes and pack the logs
-        id: pack
-        if: ${{ always() }}
-        continue-on-error: true
-        run: scripts/ci-collect-artifacts.sh "$RUNNER_TEMP/tagwerk-test-diagnostics.tar.gz" "$RUNNER_TEMP/tagwerk-test-logs" "$RUNNER_TEMP/tagwerk-test-results"
 
       - name: Upload test logs and result bundles
         if: ${{ failure() || cancelled() || steps.pack.outputs.diagnostics == 'true' }}

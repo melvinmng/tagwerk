@@ -14,11 +14,11 @@ final class TaskFlowUITests: UITestCase {
         typeIn("Titel", text: "UI-Test Aufgabe")
         tapButton("Hinzufügen")
         let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe")]
-        // A task without a due date sits at the end of the list, which builds its rows only when scrolled to.
-        scrollTo(created)
+        // A task without a due date sits at the end of the list, which builds its rows only when scrolled to. The row must lie clear of
+        // the tab bar and is tapped at its centre: at the bottom edge a plain tap hit the completion circle and completed the task.
+        scrollClearOfTabBar(created).tap()
 
         // Edit: change the title in the editor.
-        created.tap()
         replaceText(of: app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch, with: "UI-Test Aufgabe geändert")
         tapButton("Sichern")
         let edited = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe geändert")]
@@ -63,8 +63,7 @@ final class TaskFlowUITests: UITestCase {
         typeIn("Titel", text: "UI-Test Fokus")
         tapButton("Hinzufügen")
         let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Fokus")]
-        scrollTo(created)
-        created.press(forDuration: 1.0)
+        scrollClearOfTabBar(created).press(forDuration: 1.0)
         // The menu entry names the planned minutes; the start sheet follows.
         onScreen(label: "Fokus starten · 25 min").tap()
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".

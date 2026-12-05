@@ -67,6 +67,14 @@
 #                                  the app no longer answers, and each further test would take about 5 minutes to fail the same way.
 #   TAGWERK_STAGE_SILENCE_SECONDS  the same silence limit for builds and the other test calls (default 900)
 #   TAGWERK_STAGE_MAX_SECONDS      run time limit of one build or other test call (default 0 = off; CI sets 1800 to 2700)
+#   TAGWERK_RUN_BUDGET_SECONDS     time budget of the whole script, in seconds from its start (default 0 = off). Every xcodebuild call is
+#                                  limited to what is left of it, so a slow run ends with its own diagnostics, logs and result bundles
+#                                  before the limit of the CI step cuts it off (a step that hit its limit left a starved runner whose
+#                                  next steps hung, and the job ended without logs: run 47409781710, shard 1, 100 minutes). A call
+#                                  that would start with less than 30 s left fails at once, and the retry of failed UI tests is
+#                                  skipped when less than 600 s are left (TAGWERK_MIN_CALL_BUDGET_SECONDS and
+#                                  TAGWERK_MIN_RETRY_BUDGET_SECONDS change these two, for the script tests). CI sets the budget
+#                                  5 minutes below the limit of the test step.
 #   TAGWERK_HEARTBEAT_SECONDS      interval of the heartbeat line (default 300)
 #   TAGWERK_BOOT_TIMEOUT_SECONDS   limit for the boot of the simulator before the UI tests (default 600, see scripts/test-env.sh)
 
@@ -76,6 +84,8 @@ export DEVELOPER_DIR="${TAGWERK_DEVELOPER_DIR:-/Applications/Xcode.app/Contents/
 
 SCRIPT_DIR="${0:A:h}"
 CURRENT_STAGE="setup"
+# Start of the run, for TAGWERK_RUN_BUDGET_SECONDS.
+RUN_STARTED=$SECONDS
 
 # Test target that contains the UI tests; -only-testing and -skip-testing entries are prefixed with it.
 UI_TEST_TARGET="TagwerkUITests"
@@ -391,6 +401,17 @@ if [[ -n "${TAGWERK_BUILD_ONLY:-}" ]]; then
   echo "    build only (TAGWERK_BUILD_ONLY): build-for-testing, no tests are run"
 fi
 
+# Fewest seconds a call may still be given; a retry of failed UI tests needs a meaningful amount of time to be worth starting.
+MIN_CALL_BUDGET_SECONDS="${TAGWERK_MIN_CALL_BUDGET_SECONDS:-30}"
+MIN_RETRY_BUDGET_SECONDS="${TAGWERK_MIN_RETRY_BUDGET_SECONDS:-600}"
+
+# Prints the seconds that are left of TAGWERK_RUN_BUDGET_SECONDS, or nothing when there is no budget.
+run_budget_left() {
+  local budget="${TAGWERK_RUN_BUDGET_SECONDS:-0}"
+  (( budget > 0 )) || return 0
+  print -r -- $(( budget - (SECONDS - RUN_STARTED) ))
+}
+
 # Runs "xcodebuild VERB ARGS..." under scripts/ui-watchdog.py (see "Watchdog" in the header): the output goes to LOG (appended or
 # truncated first), the progress goes to stdout, and the call is stopped with status 124 when it stays silent or runs too long.
 # The limits are the UI ones for the test run of the UI stage and the stage ones for everything else.
@@ -403,6 +424,20 @@ run_xcodebuild_watched() {
     silence="${TAGWERK_UI_SILENCE_SECONDS:-600}"
     max_seconds="${TAGWERK_UI_MAX_SECONDS:-0}"
     options+=(--query-timeout-streak "${TAGWERK_UI_QUERY_TIMEOUT_STREAK:-3}")
+  fi
+  # The run budget (see the header) caps the time limit of the call, so the watchdog stops it and writes its diagnostics while the
+  # step of the CI job still has time to pack them.
+  local budget_left budget_applied=0
+  budget_left=$(run_budget_left)
+  if [[ -n "$budget_left" ]]; then
+    if (( budget_left < MIN_CALL_BUDGET_SECONDS )); then
+      echo "RUN BUDGET EXHAUSTED before \"$phase\": $budget_left s of ${TAGWERK_RUN_BUDGET_SECONDS} s are left, the call is not started" >&2
+      return 124
+    fi
+    if (( max_seconds == 0 || budget_left < max_seconds )); then
+      max_seconds=$budget_left
+      budget_applied=1
+    fi
   fi
   [[ "$mode" == "append" ]] && options+=(--append)
   # Only the stages that use the simulator get its diagnostics; a simulator chosen with TAGWERK_TEST_SIMULATOR is never shut down.
@@ -419,6 +454,7 @@ run_xcodebuild_watched() {
   WATCHDOG_PID=""
   if (( watched_status == 124 )); then
     echo "STOPPED BY THE WATCHDOG in phase \"$phase\": see the diagnostics folder watchdog-* in $LOG_DIR" >&2
+    (( ! budget_applied )) || echo "    its time limit was the rest of the run budget (TAGWERK_RUN_BUDGET_SECONDS=${TAGWERK_RUN_BUDGET_SECONDS})" >&2
   fi
   return $watched_status
 }
@@ -535,6 +571,12 @@ run_ui_tests() {
   if (( attempt_status == 0 )) || ! ui_retries_enabled; then return $attempt_status; fi
   # A run stopped by the watchdog is a hang, not a flaky test: it is reported as it is, without a second attempt.
   if [[ "$FAILED_PHASE" == "hang" ]]; then return $attempt_status; fi
+  local budget_left
+  budget_left=$(run_budget_left)
+  if [[ -n "$budget_left" ]] && (( budget_left < MIN_RETRY_BUDGET_SECONDS )); then
+    echo "    the failed UI tests are not retried: $budget_left s of the run budget (${TAGWERK_RUN_BUDGET_SECONDS} s) are left, a retry needs $MIN_RETRY_BUDGET_SECONDS s" >&2
+    return $attempt_status
+  fi
 
   local failed_tests=() failed_test retry_args=()
   failed_tests=(${(f)"$(/usr/bin/python3 -I "$SCRIPT_DIR/../scripts/ui-test-log.py" failed "$first_log")"})
