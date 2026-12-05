@@ -51,6 +51,7 @@ ShoppingTranslateUITests 165
 ShoppingUITests 150
 TaskFlowUITests 295
 VoiceChoiceUITests 35
+EventReminderMarkUITests 330
 # nightly-only classes (full set only)
 AccessibilityAuditEveningLargeTextUITests 190
 AccessibilityAuditRecipesLargeTextUITests 715

@@ -3439,5 +3439,7 @@
   "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert.": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged.",
   "Zeitblöcke": "Time blocks",
   "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk.",
-  "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events"
+  "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events",
+  "1 Erinnerung": "1 reminder",
+  "%lld Erinnerungen": "%lld reminders"
 }
