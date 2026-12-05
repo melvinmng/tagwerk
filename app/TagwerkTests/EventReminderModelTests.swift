@@ -320,4 +320,120 @@ struct EventReminderModelTests {
         model.notifications?.list.toggle(hour)
         #expect(!model.addsNotifications)
     }
+
+    // MARK: Deadline events (plan task A4)
+
+    private let defaults = ReminderDefaults.legacy(leadTimeMinutes: 120)
+
+    private func deadlineModel(_ event: CalendarEvent, alarms: [ReminderOffset] = []) -> EventReminderModel {
+        EventReminderModel(event: event, alarms: alarms) { [overrides, defaults, calendar] alarms in
+            DeadlineReminderModel(event: event, overrides: overrides, defaults: defaults, calendar: calendar, calendarAlarms: alarms)
+        }
+    }
+
+    private func deadlineOffsets(_ event: CalendarEvent) -> [ReminderOffset] {
+        DeadlineReminderModel.offsets(for: event, overrides: overrides, defaults: defaults, calendar: calendar)
+    }
+
+    @Test func deadline_rowShowsTheNotificationsOfTheDeadline() {
+        let model = deadlineModel(event(), alarms: [fifteen])
+        #expect(model.deadline != nil)
+        #expect(!model.showsNotifications, "The notification list of an ordinary event does not belong on the page of a deadline")
+        #expect(model.rowSummary(calendar: calendar, locale: Locale(identifier: "de_DE")) == "2 Stunden vorher")
+        #expect(model.calendarAlarms.offsets == [fifteen])
+    }
+
+    @Test func deadline_openingAndLeaving_writesNothing() async throws {
+        let model = deadlineModel(event())
+        let writes = Writes()
+        #expect(!model.hasChanges)
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.isEmpty)
+        #expect(overrides.overrides().isEmpty)
+    }
+
+    @Test func deadline_commit_writesTheAlarmsAndTheListOnce_thenStartsFresh() async throws {
+        let deadline = event()
+        let model = deadlineModel(deadline)
+        model.calendarAlarms.toggle(fifteen)
+        model.deadline?.list.customize()
+        model.deadline?.list.add(.before(amount: 1, unit: .weeks))
+        #expect(model.hasChanges)
+        #expect(model.notificationsChanged)
+        let writes = Writes()
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.count == 1)
+        #expect(writes.calls.first?.alarms == [fifteen])
+        #expect(deadlineOffsets(deadline) == [.before(amount: 1, unit: .weeks), .before(amount: 2, unit: .hours)])
+        #expect(!model.hasChanges, "A write is the new starting point: the sheet must not stay locked")
+        #expect(model.calendarAlarms.offsets == [fifteen])
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.count == 1)
+        #expect(model.rowSummary(calendar: calendar, locale: Locale(identifier: "de_DE")) == "1 Woche vorher + 1 weitere")
+    }
+
+    @Test func deadline_series_mapsTheSpanToTheReach() async throws {
+        for (span, expected) in [(EventSpan.thisEvent, EventSpan.thisEvent), (.futureEvents, .futureEvents)] {
+            let model = deadlineModel(event(id: "serie|\(span == .thisEvent ? 1 : 2)", recurring: true))
+            model.calendarAlarms.toggle(fifteen)
+            #expect(model.asksReach)
+            let writes = Writes()
+            try await model.commit(span: span, write: writes.write)
+            #expect(writes.calls.first?.span == expected)
+        }
+    }
+
+    @Test func deadline_failure_keepsTheChangeForARetry() async throws {
+        let model = deadlineModel(event())
+        model.calendarAlarms.toggle(fifteen)
+        let writes = Writes()
+        writes.failures = 1
+        await #expect(throws: TestFailure.self) { try await model.commit(span: .thisEvent, write: writes.write) }
+        #expect(model.hasChanges)
+        #expect(model.calendarAlarms.offsets == [fifteen])
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.count == 1)
+        #expect(!model.hasChanges)
+    }
+
+    @Test func deadline_discard_restoresBothLists() async throws {
+        let deadline = event()
+        let model = deadlineModel(deadline, alarms: [fifteen])
+        model.calendarAlarms.toggle(hour)
+        model.deadline?.list.customize()
+        model.deadline?.list.add(.before(amount: 1, unit: .weeks))
+        model.discard()
+        #expect(model.calendarAlarms.offsets == [fifteen])
+        #expect(model.deadline?.list.isUsingDefault == true)
+        #expect(!model.hasChanges)
+        #expect(overrides.overrides().isEmpty)
+    }
+
+    @Test func deadline_discard_afterACommit_restoresTheWrittenAlarms() async throws {
+        let model = deadlineModel(event())
+        model.calendarAlarms.toggle(fifteen)
+        try await model.commit(span: .thisEvent, write: Writes().write)
+        model.calendarAlarms.toggle(hour)
+        model.discard()
+        #expect(model.calendarAlarms.offsets == [fifteen])
+    }
+
+    @Test func deadline_readOnlyEvent_changesOnlyTheNotifications() async throws {
+        let model = deadlineModel(event(editable: false), alarms: [fifteen])
+        #expect(!model.canEditCalendarAlarms)
+        model.deadline?.list.customize()
+        model.deadline?.list.add(.before(amount: 1, unit: .weeks))
+        let writes = Writes()
+        try await model.commit(span: .thisEvent, write: writes.write)
+        #expect(writes.calls.isEmpty, "The calendar of a read-only event is not written")
+        #expect(!model.hasChanges)
+    }
+
+    @Test func deadline_neverAsksForNotificationPermissionAfterTheWrite() {
+        let model = deadlineModel(event())
+        model.deadline?.list.customize()
+        model.deadline?.list.add(.before(amount: 1, unit: .weeks))
+        #expect(model.notificationsChanged)
+        #expect(!model.addsNotifications, "The sheet of a deadline never asked for the permission; that stays as it was")
+    }
 }

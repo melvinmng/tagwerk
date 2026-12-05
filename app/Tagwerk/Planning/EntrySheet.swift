@@ -11,13 +11,12 @@ struct EntrySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
-    @State private var editingReminders = false
     /// The alarms of the open event or block while its page "Erinnerungen" is edited (plan KE1b); loaded once per opened event.
     @State private var eventReminders: EventReminderModel?
     @State private var showingReminders = false
-    /// The event the model above was loaded for: coming back from the page runs `.task` again and must not replace the model
-    /// (a write that is still running would be shown as the old list).
-    @State private var eventRemindersEventID: String?
+    /// What the model above was loaded for (`reminderLoadKey`): coming back from the page runs `.task` again and must not replace
+    /// the model (a write that is still running would be shown as the old list).
+    @State private var eventRemindersLoadKey: String?
     @State private var askingReminderReach = false
     /// Why the last write of the alarms failed; the change stays in the model for a second attempt.
     @State private var reminderError: String?
@@ -113,7 +112,7 @@ struct EntrySheet: View {
             }
         }
 
-        if showsEventReminders(event), let eventReminders {
+        if let eventReminders {
             Section {
                 if let reminderError {
                     Label(reminderError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
@@ -133,10 +132,6 @@ struct EntrySheet: View {
         }
 
         deadlineSection(event)
-        // Its own section: the dialogs of the deadline section hang on it and would be presented once per row.
-        if showsDeadlineReminders(event) {
-            Section { remindersRow(event) }
-        }
         if let deadline {
             PreparationSection(deadline: deadline, model: model) { event in
                 model.showDay(of: event)
@@ -208,11 +203,10 @@ struct EntrySheet: View {
                     EventEditSheet(model: model, existing: event, day: PlanDay(date: event.start, calendar: model.calendar))
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
-                .sheet(isPresented: $editingReminders) { DeadlineReminderSheet(event: event, calendar: model.calendar, planning: model) }
                 .navigationDestination(isPresented: $showingReminders) {
                     if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start) }
                 }
-                .task(id: event.id) { loadEventReminders(for: event) }
+                .task(id: reminderLoadKey(for: event)) { loadEventReminders(for: event) }
                 .onChange(of: showingReminders) { _, showing in if !showing { finishEditingReminders() } }
                 .confirmationDialog(ReminderReachText.title(.event), isPresented: $askingReminderReach, titleVisibility: .visible) {
                     let day = PlanDay(date: event.start, calendar: model.calendar)
@@ -241,28 +235,37 @@ struct EntrySheet: View {
 
     // MARK: Reminders of an event or block (KE1b)
 
-    /// Whether the deadline row (the Tagwerk notifications of a deadline) is shown for this event.
+    /// Whether the reminders of this event are those of a deadline: the notifications of Tagwerk for a deadline and the alarms of
+    /// its calendar event, on the same page as for every other event.
     private func showsDeadlineReminders(_ event: CalendarEvent) -> Bool {
         environment.settings.deadlineCalendarNotifications && (model.isInDeadlineCalendar(event) || model.isMarkedDeadline(event))
     }
 
-    /// The row "Erinnerungen": for every event and block, the alarms of the calendar where the user can change them, else the
-    /// notifications of Tagwerk (KE4b). The deadline row takes its place for deadlines.
-    private func showsEventReminders(_ event: CalendarEvent) -> Bool {
-        !showsDeadlineReminders(event)
+    /// The model is loaded again when the event changes or becomes a deadline (or stops being one) while the sheet is open.
+    private func reminderLoadKey(for event: CalendarEvent) -> String {
+        "\(event.id)|\(showsDeadlineReminders(event))"
     }
 
-    /// One EventKit read per opened event, not per drawing of the sheet.
+    /// One EventKit read per opened event, not per drawing of the sheet. The row exists for every event and block: for a deadline
+    /// the page shows its two lists (`DeadlineReminderModel`), for the others the alarms of the calendar or the notifications of
+    /// Tagwerk (KE4b).
     private func loadEventReminders(for event: CalendarEvent) {
-        guard showsEventReminders(event) else {
-            eventReminders = nil
-            eventRemindersEventID = nil
-            return
+        let key = reminderLoadKey(for: event)
+        guard eventRemindersLoadKey != key || eventReminders == nil else { return }
+        eventRemindersLoadKey = key
+        reminderError = nil
+        let alarms = model.alarms(ofEvent: event.id)
+        if showsDeadlineReminders(event) {
+            let environment = environment
+            let calendar = model.calendar
+            eventReminders = EventReminderModel(event: event, alarms: alarms) { alarms in
+                DeadlineReminderModel(event: event, overrides: environment.reminderOverrides,
+                                      defaults: environment.settings.reminderDefaults, calendar: calendar, calendarAlarms: alarms)
+            }
+        } else {
+            let notifications = EventNotificationModel(event: event, overrides: environment.reminderOverrides, calendar: model.calendar)
+            eventReminders = EventReminderModel(event: event, alarms: alarms, notifications: notifications)
         }
-        guard eventRemindersEventID != event.id || eventReminders == nil else { return }
-        eventRemindersEventID = event.id
-        let notifications = EventNotificationModel(event: event, overrides: environment.reminderOverrides, calendar: model.calendar)
-        eventReminders = EventReminderModel(event: event, alarms: model.alarms(ofEvent: event.id), notifications: notifications)
     }
 
     /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
@@ -342,21 +345,6 @@ struct EntrySheet: View {
         }
         .seriesMarkQuestion(isPresented: $askingMarkSeries, event: event, model: model)
         .unmarkConfirmation(event: $confirmingUnmark, model: model)
-    }
-
-    /// "Erinnerungen" of a deadline with their short form; opens `DeadlineReminderSheet` (plan P4).
-    private func remindersRow(_ event: CalendarEvent) -> some View {
-        let offsets = DeadlineReminderModel.offsets(for: event, overrides: environment.reminderOverrides,
-                                                    defaults: environment.settings.reminderDefaults, calendar: model.calendar)
-        return Button { editingReminders = true } label: {
-            LabeledContent("Erinnerungen") {
-                HStack(spacing: 4) {
-                    Text(ReminderText.summary(offsets, subject: .deadline, isAllDay: event.isAllDay, locale: .current, calendar: model.calendar))
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
-        }
-        .foregroundStyle(.primary)
     }
 
     private func setMarked(_ event: CalendarEvent, _ mark: Bool) {
