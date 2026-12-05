@@ -208,4 +208,70 @@ final class EventReminderUITests: UITestCase {
     func testAuditReadOnlyEventReminderPageLargestTextAndDark() throws {
         try auditPage(prefix: "AX5/dark ", suffix: " (schreibgeschützt)", types: [.textClipped, .contrast])
     }
+
+    // MARK: Deadline events (plan task A4)
+
+    /// Opens the detail sheet of the demo deadline "Abgabe Kurzbericht" (a deadline calendar event) from the day view.
+    private func openDeadline(file: StaticString = #filePath, line: UInt = #line) {
+        waitFor("Abgabe Kurzbericht")
+        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Abgabe Kurzbericht")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The deadline is not in the day", file: file, line: line)
+        entry.tap()
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not open", file: file, line: line)
+        revealReminderRow(file: file, line: line)
+    }
+
+    /// The reminders of a deadline are a page of the navigation stack of the detail sheet, like those of every other event: a back
+    /// button instead of "Abbrechen" and "Sichern", one row "Erinnerungen" and both lists on the page.
+    func testDeadlineRowOpensAPageNotASheet() {
+        openDeadline()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: AccessibilityID.EventReminders.row).count, 1,
+                       "The detail sheet of a deadline must have exactly one row \"Erinnerungen\"")
+        reminderRow.tap()
+        let page = app.navigationBars["Erinnerungen"]
+        XCTAssertTrue(page.waitForExistence(timeout: Self.timeout), "The page did not open")
+        XCTAssertTrue(page.buttons.firstMatch.exists, "The page has no back button")
+        XCTAssertFalse(app.buttons["Sichern"].exists, "The reminders of a deadline still open as a sheet with \"Sichern\"")
+        XCTAssertFalse(app.buttons["Abbrechen"].exists, "The reminders of a deadline still open as a sheet with \"Abbrechen\"")
+        XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The section of the notifications of Tagwerk is missing")
+        let alarmsHeader = app.staticTexts["Hinweise im Kalender (Apple)"].firstMatch
+        scrollTo(alarmsHeader)
+        XCTAssertTrue(alarmsHeader.exists, "The section of the calendar alarms is missing")
+        leavePage()
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.exists, "Leaving the page must lead back to the detail sheet")
+        XCTAssertFalse(app.buttons["Nur diese Deadline"].exists, "A single deadline must not ask for the reach")
+    }
+
+    /// A change of the Tagwerk list on the page is written when the page is left; the row shows the short form of that list.
+    func testDeadlinePageStoresTheChangeWhenLeft() {
+        openDeadline()
+        let before = rowValue
+        reminderRow.tap()
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        // The first list of the page is the one of the notifications of Tagwerk; a tap starts an own list from the default.
+        tapButton("1 Tag vorher")
+        leavePage()
+        eventually("The row does not show the changed list") { self.rowValue != before }
+        let after = rowValue
+        closeSheet()
+        openDeadline()
+        eventually("The stored list is gone after reopening") { self.rowValue == after }
+    }
+
+    private func auditDeadlinePage(prefix: String, types: XCUIAccessibilityAuditType) throws {
+        openDeadline()
+        reminderRow.tap()
+        XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
+        expandSheet()
+        try AuditAllowlist.audit(app, screen: prefix + "Deadline › Erinnerungen", for: types)
+    }
+
+    func testAuditDeadlineReminderPage() throws {
+        try auditDeadlinePage(prefix: "", types: .all)
+    }
+
+    func testAuditDeadlineReminderPageLargestTextAndDark() throws {
+        try auditDeadlinePage(prefix: "AX5/dark ", types: [.textClipped, .contrast])
+    }
 }

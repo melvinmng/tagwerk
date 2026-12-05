@@ -509,6 +509,14 @@ enum AuditAllowlist {
             + "plain `Text` without a fixed frame or line limit in a list that grows with the text size, and nothing of it is cut in the "
             + "screenshots of the run; the same mechanism as for the explanation lines under the time section of the project page above. "
             + "Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: ["Eigene …", "Kommen als Mitteilung von Tagwerk\\. Ruhezeiten und Fokus-Filter gelten\\."],
+              screens: ["Deadline › Erinnerungen"], reason:
+            "The same page for the detail sheet of a deadline event (plan kalender-erinnerungen, task A4), which replaces the sheet "
+            + "\"Erinnerungen\" of a deadline. \"Eigene …\" is the row of the selection list of the Tagwerk notifications (a plain `Text` in a "
+            + "`NavigationLink`, the same row as on the entries above) and the footer under that list is a plain `Text` in `.footnote` without a "
+            + "fixed frame or line limit. Both report the generic partial lack of Dynamic Type support at the default size (run of 2026-12-05, "
+            + "both attempts, page at full sheet height), as the footers and rows of the entries above. At AX5 the page is audited for clipping "
+            + "and contrast, and nothing is reported there."),
 
         // MARK: Hit area
         Entry(auditType: .hitRegion, labels: ["Eingabe löschen"], screens: ["Suche"], reason:
