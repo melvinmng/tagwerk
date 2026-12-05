@@ -104,10 +104,12 @@ extension UITestCase {
     func auditBarcodeScan(_ audit: (String) throws -> Void) throws {
         tab("Erfassen")
         // In the large text sizes the buttons of the quick entry lie below the fold of the page: drag until "Essen" can be hit.
+        // The whole button has to lie in front of the page: a button of which only a strip shows above the tab bar is "hittable", but the
+        // tap goes to its middle, behind the bar.
         let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen"))
         var opened = false
         for _ in 0..<12 where !opened {
-            if let button = meal.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            if let button = meal.allElementsBoundByIndex.first(where: { isClearOfBars($0) }) {
                 button.tap()
                 opened = true
             } else {
@@ -138,9 +140,12 @@ extension UITestCase {
         onScreen(label: "Abbrechen").tap()
     }
 
-    /// One drag of a fixed length (no inertia) that moves the content of the page down (`towardsTop`) or up.
-    func dragPage(towardsTop: Bool) {
-        let from = towardsTop ? 0.35 : 0.7, to = towardsTop ? 0.65 : 0.4
+    /// One drag of a fixed length (no inertia) that moves the content of the page down (`towardsTop`) or up. `inUpperHalf` starts the
+    /// drag in the upper half of the screen, for pages with a panel over their lower half ("Ohne Uhrzeit" of the day plan, 270 pt high
+    /// in the largest text size): a drag that starts on the panel does not scroll the page.
+    func dragPage(towardsTop: Bool, inUpperHalf: Bool = false) {
+        let from = inUpperHalf ? (towardsTop ? 0.3 : 0.52) : (towardsTop ? 0.35 : 0.7)
+        let to = inUpperHalf ? (towardsTop ? 0.6 : 0.22) : (towardsTop ? 0.65 : 0.4)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
     }
@@ -155,14 +160,41 @@ extension UITestCase {
         }
     }
 
-    /// Drags the page in steps of the same length until the element can be hit (at most 40 steps): down while the element lies
-    /// above the screen, up otherwise.
+    /// Drags the page in steps of the same length until the element can be hit (at most 40 steps): down while the middle of the element
+    /// lies in the upper half of the screen (above it or behind the header), up otherwise. The drags start in the upper half of the
+    /// screen (see `dragPage`). A step (262 pt) is shorter than the band in which the middle of a row can be hit, so no step skips it.
     func dragUntilHittable(_ element: XCUIElement) {
         var steps = 0
         while !element.isHittable, steps < 40 {
-            dragPage(towardsTop: element.frame.maxY <= 0)
+            dragPage(towardsTop: element.frame.midY < app.frame.midY, inUpperHalf: true)
             steps += 1
         }
+    }
+
+    /// True when the element can be hit and its whole frame lies between the navigation bar and the tab bar. `isHittable` alone is true
+    /// as soon as a sliver of the element shows; a tap then goes to a point the bar covers (measured in the largest text size: a button
+    /// of 126 pt with 11 pt in front of the tab bar, a row of 406 pt with its middle behind the navigation bar).
+    func isClearOfBars(_ element: XCUIElement) -> Bool {
+        guard element.exists, element.isHittable else { return false }
+        let navigationBar = app.navigationBars.firstMatch
+        let tabBar = app.tabBars.firstMatch
+        let top = navigationBar.exists ? navigationBar.frame.maxY : 0
+        let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
+        return element.frame.minY >= top && element.frame.maxY <= bottom
+    }
+
+    /// Drags the page in steps of the same length until the whole element lies between the bars (at most 40 steps): down while the
+    /// middle of the element lies in the upper half of the screen, up otherwise; `towardsTopWhileAbsent` is the direction while a lazy
+    /// list has not built the element yet. A step (262 pt) is shorter than the band the frame of an element up to 400 pt high can take
+    /// between the bars (the window of 675 pt minus its height), so no step skips it.
+    func dragUntilClearOfBars(_ element: XCUIElement, towardsTopWhileAbsent: Bool, what: String, file: StaticString = #filePath, line: UInt = #line) {
+        var steps = 0
+        while !isClearOfBars(element), steps < 40 {
+            let towardsTop = element.exists ? element.frame.midY < app.frame.midY : towardsTopWhileAbsent
+            dragPage(towardsTop: towardsTop, inUpperHalf: true)
+            steps += 1
+        }
+        XCTAssertTrue(isClearOfBars(element), "\(what) is not reachable between the bars by scrolling", file: file, line: line)
     }
 }
 

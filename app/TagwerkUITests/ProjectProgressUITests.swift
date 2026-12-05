@@ -237,13 +237,15 @@ extension UITestCase {
         try audit("Projektseite Änderungen")
         // The board of the project: the row "Board" lies at the head of the page, the chosen column "Erledigt" shows the cards with a check mark.
         let boardRow = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
-        // The page is scrolled down: drag it back to the head, where the row stands (more steps than the other pages need at AX5).
-        var backSteps = 0
-        while !(boardRow.exists && boardRow.isHittable), backSteps < 40 {
-            dragPage(towardsTop: true)
-            backSteps += 1
-        }
-        XCTAssertTrue(boardRow.exists && boardRow.isHittable, "The row Board of the project page is not reachable by scrolling")
+        // The page is scrolled down: a tap on the status bar brings it back to the head in one step (dragging back took 19 to 41 steps of
+        // 252 pt, depending on where the lazy list had put the earlier rows, and 40 steps are not always enough). The row follows the
+        // figures, so from the head it takes a few drags up. The whole row has to lie between the bars: at 406 pt it is "hittable" while
+        // its middle is still behind the navigation bar, and the tap on that middle does not reach it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.012)).tap()
+        let figures = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.figures].firstMatch
+        XCTAssertTrue(figures.waitForExistence(timeout: Self.timeout) && figures.isHittable, "The tap on the status bar did not bring the page back to its head")
+        waitUntilScreenIsStable()
+        dragUntilClearOfBars(boardRow, towardsTopWhileAbsent: false, what: "The row Board of the project page")
         boardRow.tap()
         XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
         waitUntilScreenIsStable()

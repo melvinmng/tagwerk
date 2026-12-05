@@ -27,10 +27,16 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
+    /// How long the page of a note may take to show after its web view is created (leaving the editor, reloading after a change). The
+    /// first paint of a new web view takes 2 to 4 s on an idle Mac (loadHTMLString to didCommit, measured in the simulator: 2.1 s per
+    /// web view, 3.7 s for the first), and the CI runners are several times slower: the nightly of 29.11. showed the page about 18 s
+    /// after "Fertig" (screen recording) while the wait for the checkbox ended after 10 s. Same limit as `NoteLockUITests` uses for the page of a note.
+    private static let pageTimeout = 3 * UITestCase.timeout
+
     /// A long press on the box of the first checkbox offers "Als Aufgabe anlegen"; the hint comes before the sheet.
     private func askForTaskOnFirstCheckbox(file: StaticString = #filePath, line: UInt = #line) {
         let box = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "elementType == %d", XCUIElement.ElementType.switch.rawValue)).firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: Self.timeout), "The checkbox is missing", file: file, line: line)
+        XCTAssertTrue(box.waitForExistence(timeout: Self.pageTimeout), "The checkbox is missing", file: file, line: line)
         box.press(forDuration: 1.0)
         let action = app.buttons["Als Aufgabe anlegen"].firstMatch
         XCTAssertTrue(action.waitForExistence(timeout: Self.timeout), "The long press did not open the menu of the checkbox", file: file, line: line)
@@ -46,7 +52,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         XCTAssertFalse(pageText("→ Aufgabe").exists)
         askForTaskOnFirstCheckbox()
         tapButton("Hinzufügen")
-        XCTAssertTrue(pageText("→ Aufgabe").waitForExistence(timeout: Self.timeout), "The line was not marked")
+        XCTAssertTrue(pageText("→ Aufgabe").waitForExistence(timeout: Self.pageTimeout), "The line was not marked")
     }
 
     /// Cancelling the sheet creates nothing and leaves the line without the marker.
@@ -54,7 +60,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         startSessionWithCheckbox()
         askForTaskOnFirstCheckbox()
         tapButton("Abbrechen")
-        XCTAssertTrue(pageText("nochmal lesen").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(pageText("nochmal lesen").waitForExistence(timeout: Self.pageTimeout), "The page did not come back after cancelling")
         XCTAssertFalse(pageText("→ Aufgabe").exists, "The line was marked although no task was created")
     }
 
