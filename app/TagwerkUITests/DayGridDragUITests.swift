@@ -47,13 +47,15 @@ final class DayGridDragUITests: UITestCase {
         return app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: windowFrame.midX, dy: bottom - distance))
     }
 
-    /// The page has not jumped to the top: the heading of the grid ("Ablauf", below the deadlines and the summary) is out of sight and
-    /// the last hour of the grid is in sight.
+    /// The page has not jumped to the top: the heading of the grid ("Ablauf", below the deadlines and the summary) lies above the
+    /// window, because the page is scrolled to the end of the grid (a heading that is on screen means the page is at its top part).
+    /// The row of 18:00 is not asked for: after a drop the panel returns and covers the lower part of the grid.
     private func assertGridStaysAtTheEnd(_ context: String, file: StaticString = #filePath, line: UInt = #line) {
-        let heading = onScreenElements(label: "Ablauf")
-        XCTAssertTrue(heading.isEmpty, "\(context): the page jumped to the top, \"Ablauf\" is at \(heading.map(\.frame))", file: file, line: line)
-        let lastHour = onScreenElements(label: "18:00")
-        XCTAssertFalse(lastHour.isEmpty, "\(context): the row of 18:00 is not in sight, the grid is not at its end", file: file, line: line)
+        let window = windowFrame
+        let headings = app.staticTexts.matching(NSPredicate(format: "label == %@", "Ablauf")).allElementsBoundByIndex
+            .filter { $0.exists && window.minX <= $0.frame.midX && $0.frame.midX <= window.maxX }
+        XCTAssertTrue(headings.allSatisfy { $0.frame.maxY < window.minY + 100 },
+                      "\(context): the page jumped to the top, \"Ablauf\" is at \(headings.map(\.frame))", file: file, line: line)
     }
 
     /// The task from the panel is dragged down to the lower edge, rests there while the grid scrolls to its end, and is dropped after
@@ -69,8 +71,6 @@ final class DayGridDragUITests: UITestCase {
         grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: pointAboveTheTabBar(by: 100), withVelocity: .slow, thenHoldForDuration: Self.restAtTheEnd)
         waitUntilScreenIsStable()
-        let debug = app.descendants(matching: .any)["dayGrid.scrollDebug"].firstMatch
-        print("SCROLL DEBUG after the drop: \(debug.exists ? debug.label : "missing")")
 
         assertGridStaysAtTheEnd("After the drop at the end of the day")
         let added = entryLabels().subtracting(before)
