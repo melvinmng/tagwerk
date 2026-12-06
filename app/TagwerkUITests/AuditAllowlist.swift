@@ -701,18 +701,18 @@ enum AuditAllowlist {
                     return true
                 }
             } catch where isAuditTimeout(error) && attempt < attempts {
-                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(UITestCase.hostLoad())), running it again")
+                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(describe(auditTypes)), \(UITestCase.hostLoad())), running it again")
                 continue
             } catch {
                 if isAuditTimeout(error) {
-                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(UITestCase.hostLoad()))")
+                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(describe(auditTypes)), \(UITestCase.hostLoad()))")
                 }
                 throw error
             }
             // The margin to the time limit, so a slow runner shows in the log before it turns into a failure.
             let duration = Date().timeIntervalSince(started)
             if duration > slowAuditSeconds {
-                print("Slow accessibility audit pass: \(seconds(since: started)) s (\(UITestCase.hostLoad()))")
+                print("Slow accessibility audit pass: \(seconds(since: started)) s (\(describe(auditTypes)), \(UITestCase.hostLoad()))")
             }
             issues.forEach(collect)
             return
@@ -723,6 +723,17 @@ enum AuditAllowlist {
     private static let slowAuditSeconds: TimeInterval = 8
 
     private static func seconds(since start: Date) -> String { String(format: "%.1f", Date().timeIntervalSince(start)) }
+
+    /// The names of the audit types of one pass for the log, so a slow pass shows which checks it ran (the Dynamic Type and the clipping
+    /// check, which resize the text, take longest).
+    private static func describe(_ types: XCUIAccessibilityAuditType) -> String {
+        let names: [(XCUIAccessibilityAuditType, String)] = [
+            (.contrast, "contrast"), (.elementDetection, "elementDetection"), (.hitRegion, "hitRegion"),
+            (.sufficientElementDescription, "sufficientElementDescription"), (.dynamicType, "dynamicType"), (.textClipped, "textClipped"),
+            (.trait, "trait"),
+        ]
+        return names.filter { types.contains($0.0) }.map(\.1).joined(separator: "+")
+    }
 
     private static func isAccepted(_ issue: XCUIAccessibilityAuditIssue, element: XCUIElement?) -> Bool {
         let coverage = coverage(of: issue, element: element)
