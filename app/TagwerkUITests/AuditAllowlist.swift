@@ -82,6 +82,8 @@ enum AuditAllowlist {
         "Einkauf › Rezept hinzufügen (Notiz)", "Rezept anlegen (Eingabe)", "Strichcode (Nummer eingeben)", "Strichcode (nicht gefunden)",
         // The picker sheets of a GitHub issue: the audit reported only "Abbrechen" on the glass of the bar (run of 2026-11-25).
         "Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte",
+        // The sheet of the daily advice: "Fertig" on the glass of the navigation bar (CI collect run of 2026-12-06).
+        "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)", "Rat des Tages (Rückseite, unten)",
     ]) + gridScreens
 
     private static let entries: [Entry] = [
@@ -422,8 +424,8 @@ enum AuditAllowlist {
             + "`acceptsFindingWithoutElement`), here with the element."),
         Entry(auditType: .dynamicType, labels: [
             "Abbrechen", "Fertig", "Zuletzt verwendet", "Alle Repositories \\(.*\\)", "Verknüpft mit .*", "Weitere Projekte \\(.*\\)", "Alle Projekte \\(.*\\)",
-        ], screens: ["Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte"], reason:
-            "The navigation bar buttons \"Abbrechen\" and \"Fertig\" and the section headers of the picker sheets of a GitHub issue: the audit reports a partial lack "
+        ], screens: ["Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte", "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)"], reason:
+            "The navigation bar buttons \"Abbrechen\" and \"Fertig\" (also \"Fertig\" of the sheet of the daily advice, collect run of 2026-12-06: the same `Button(\"Fertig\")` in a `ToolbarItem`) and the section headers of the picker sheets of a GitHub issue: the audit reports a partial lack "
             + "of Dynamic Type support at the default size, for one of them per run (runs of 2026-11-25: \"Abbrechen\", \"Weitere Projekte (2)\", \"Fertig\"); "
             + "in the AX5 run of the same sheets every text grows and passes. The button is the same `Button(\"Abbrechen\")` in a "
             + "`ToolbarItem(placement: .cancellationAction)` as on the other sheets (see the entry for the recipe screens above), the headers are "

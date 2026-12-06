@@ -29,50 +29,55 @@ struct AdviceCardView: View {
 
     // MARK: Faces
 
+    // The texts are direct children of one stack per face (no nested stacks): the accessibility audit reports the texts of nested
+    // stacks as possibly clipped although they are not (measured on the screens of this card).
     private var front: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.partText(card)).font(.footnote).foregroundStyle(.secondaryText)
-                Text(model.positionText(card)).font(.footnote.monospacedDigit()).foregroundStyle(.secondaryText)
-                    .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Text(model.partText(card)).font(.footnote).foregroundStyle(.secondaryText)
+            Text(model.positionText(card)).font(.footnote.monospacedDigit()).foregroundStyle(.secondaryText)
+                .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
             Text(card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.top, 10)
             Text(card.question).font(.body).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
             Button { flip(toBack: true) } label: {
                 Text("Antwort zeigen").frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.borderedProminent)
+            .padding(.top, 10)
             .accessibilityIdentifier(AccessibilityID.Advice.showAnswer)
         }
     }
 
     private var back: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(card.motto).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityFocused($isMottoFocused)
                 .accessibilityIdentifier(AccessibilityID.Advice.motto)
-            section("Kernidee", text: card.idea, identifier: AccessibilityID.Advice.sectionIdea)
-            section("Warum es wirkt", text: card.reason, identifier: AccessibilityID.Advice.sectionReason)
-            section("Heute ausprobieren", text: card.practice, identifier: AccessibilityID.Advice.sectionPractice)
+            heading("Kernidee", identifier: AccessibilityID.Advice.sectionIdea)
+            Text(card.idea).font(.body).fixedSize(horizontal: false, vertical: true)
+            heading("Warum es wirkt", identifier: AccessibilityID.Advice.sectionReason)
+            Text(card.reason).font(.body).fixedSize(horizontal: false, vertical: true)
+            heading("Heute ausprobieren", identifier: AccessibilityID.Advice.sectionPractice)
+            Text(card.practice).font(.body).fixedSize(horizontal: false, vertical: true)
             Button { flip(toBack: false) } label: {
                 Text("Frage zeigen").frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.bordered)
+            .padding(.top, 14)
             .accessibilityIdentifier(AccessibilityID.Advice.hideAnswer)
         }
     }
 
-    private func section(_ title: LocalizedStringKey, text: String, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondaryText)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier(identifier)
-            Text(text).font(.body).fixedSize(horizontal: false, vertical: true)
-        }
+    private func heading(_ title: LocalizedStringKey, identifier: String) -> some View {
+        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondaryText)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(identifier)
+            .padding(.top, 10)
     }
 
     // MARK: Turning

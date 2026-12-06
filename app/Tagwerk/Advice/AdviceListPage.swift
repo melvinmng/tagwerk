@@ -20,7 +20,14 @@ struct AdviceListPage: View {
                                                  : AccessibilityID.Advice.listRow(card.number))
                     }
                 } header: {
-                    Text(AdviceModel.partTitle(part)).accessibilityIdentifier(AccessibilityID.Advice.part(part.number))
+                    // Own style instead of the system header: it wraps in large text and uses the app's secondary colour.
+                    Text(AdviceModel.partTitle(part))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .textCase(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(AccessibilityID.Advice.part(part.number))
                 }
             }
         }

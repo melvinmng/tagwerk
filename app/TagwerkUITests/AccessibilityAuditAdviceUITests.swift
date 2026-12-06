@@ -12,7 +12,9 @@ class AdviceAuditCase: UITestCase {
 
     /// Opens the sheet from the row in "Planen" and waits until the front of the card stands still.
     func openAdviceSheet(file: StaticString = #filePath, line: UInt = #line) {
-        onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true, file: file, line: line).tap()
+        _ = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        onScreenElement(AccessibilityID.Advice.row, file: file, line: line).tap()
         XCTAssertTrue(app.navigationBars["Rat des Tages"].waitForExistence(timeout: Self.timeout), "The advice sheet did not open",
                       file: file, line: line)
         XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).waitForExistence(timeout: Self.timeout), file: file, line: line)
