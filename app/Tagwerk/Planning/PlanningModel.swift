@@ -552,6 +552,14 @@ final class PlanningModel {
         }
     }
 
+    /// The unplanned tasks for the widget snapshot: the number and the first titles, by the same rule as the drawer
+    /// "Ungeplant" (`UnplannedRule`). Read-only like `snapshotInput`; `unplanned` and `days` stay as they are.
+    func snapshotUnplanned(today: PlanDay) -> SnapshotUnplanned {
+        let open = taskList.items.filter { !$0.isCompleted }
+        let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
+        return SnapshotUnplanned.make(open: open, assignments: planStore.assignments(in: everything), today: today, calendar: calendar)
+    }
+
     /// Day picked in the month grid (mockup E1); see `monthSelection`.
     var selectedDay: PlanDay?
 
