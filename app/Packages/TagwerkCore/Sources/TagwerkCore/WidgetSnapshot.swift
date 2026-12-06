@@ -116,19 +116,25 @@ public struct WidgetSnapshot: Sendable, Hashable, Codable {
     public var schemaVersion: Int
     public var createdAt: Date
     public var days: [SnapshotDay]
+    /// Unplanned tasks as of the first day of `days`; optional, so files written before it still decode.
+    public var unplanned: SnapshotUnplanned?
 
-    public init(schemaVersion: Int = WidgetSnapshot.currentSchemaVersion, createdAt: Date, days: [SnapshotDay]) {
+    public init(schemaVersion: Int = WidgetSnapshot.currentSchemaVersion, createdAt: Date, days: [SnapshotDay],
+                unplanned: SnapshotUnplanned? = nil) {
         self.schemaVersion = schemaVersion
         self.createdAt = createdAt
         self.days = days
+        self.unplanned = unplanned
     }
 
     // MARK: Building
 
     /// Builds the snapshot; `todayIntake` belongs to the first day and is dropped when nutrition is hidden.
-    /// `todayHabits` belongs to the first day too and stays when nutrition is hidden.
+    /// `todayHabits` belongs to the first day too and stays when nutrition is hidden. `unplanned` is part of the plan, not
+    /// of nutrition, so it stays too.
     public static func make(createdAt: Date, days inputs: [SnapshotDayInput], todayIntake: SnapshotIntake?,
-                            todayHabits: SnapshotHabits? = nil, showsNutrition: Bool, calendar: Calendar) -> WidgetSnapshot {
+                            todayHabits: SnapshotHabits? = nil, unplanned: SnapshotUnplanned? = nil, showsNutrition: Bool,
+                            calendar: Calendar) -> WidgetSnapshot {
         let days = inputs.enumerated().map { index, input in
             let all = entries(of: input, calendar: calendar)
             let allDay = all.filter(\.isAllDay).prefix(maximumAllDayEntriesPerDay)
@@ -139,13 +145,13 @@ public struct WidgetSnapshot: Sendable, Hashable, Codable {
                                blockCount: all.filter { $0.kind == .block }.count,
                                habits: index == 0 ? todayHabits : nil)
         }
-        return WidgetSnapshot(createdAt: createdAt, days: days)
+        return WidgetSnapshot(createdAt: createdAt, days: days, unplanned: unplanned)
     }
 
     /// The same plan with new intake and habit counter for `day`; used where the plan sources are not loaded (Siri in
     /// the background), so the plan part of an existing file is kept instead of being replaced by an empty one. Older
-    /// days lose their intake and counter. A file without `day` stays stale: adding an empty day would claim "nothing
-    /// planned".
+    /// days lose their intake and counter. The unplanned tasks belong to the plan part and stay. A file without `day`
+    /// stays stale: adding an empty day would claim "nothing planned".
     public func replacingToday(intake: SnapshotIntake?, habits: SnapshotHabits?, on day: PlanDay, createdAt: Date) -> WidgetSnapshot {
         var copy = self
         for index in copy.days.indices where copy.days[index].day != day {
@@ -229,17 +235,31 @@ public struct WidgetSnapshot: Sendable, Hashable, Codable {
         public var entries: [SnapshotEntry]
         /// The entries belong to the next day because nothing is left today.
         public var isTomorrow: Bool
+        /// All pending entries of the shown day, also those cut off by the `limit` ("+ n weitere").
+        public var totalCount: Int
     }
 
     /// Timed entries that have not ended at `date`, starting with the day of `date`; the next day when today is done.
     public func upcoming(at date: Date, calendar: Calendar, limit: Int) -> Upcoming {
         let today = PlanDay(date: date, calendar: calendar)
-        let todayEntries = timedEntries(on: today).filter { $0.end > date || ($0.kind == .deadline && $0.start >= date) }
+        let todayEntries = pendingEntries(on: today, at: date)
         if !todayEntries.isEmpty {
-            return Upcoming(entries: Array(todayEntries.prefix(limit)), isTomorrow: false)
+            return Upcoming(entries: Array(todayEntries.prefix(limit)), isTomorrow: false, totalCount: todayEntries.count)
         }
         let tomorrow = timedEntries(on: today.adding(days: 1, calendar: calendar))
-        return Upcoming(entries: Array(tomorrow.prefix(limit)), isTomorrow: !tomorrow.isEmpty)
+        return Upcoming(entries: Array(tomorrow.prefix(limit)), isTomorrow: !tomorrow.isEmpty, totalCount: tomorrow.count)
+    }
+
+    /// Timed entries of `day` that are running or still to come at `date`.
+    private func pendingEntries(on day: PlanDay, at date: Date) -> [SnapshotEntry] {
+        timedEntries(on: day).filter { $0.end > date || ($0.kind == .deadline && $0.start >= date) }
+    }
+
+    /// How many timed entries of today are running or still to come; `nil` when the file does not describe today.
+    /// The file keeps at most `maximumEntriesPerDay` timed entries per day, so this is at most 12.
+    public func openCount(at date: Date, calendar: Calendar) -> Int? {
+        guard !isStale(at: date, calendar: calendar) else { return nil }
+        return pendingEntries(on: PlanDay(date: date, calendar: calendar), at: date).count
     }
 
     private func timedEntries(on day: PlanDay) -> [SnapshotEntry] {
@@ -249,6 +269,13 @@ public struct WidgetSnapshot: Sendable, Hashable, Codable {
     /// Today's intake, only while the snapshot still describes the day of `date` (never yesterday's sums).
     public func intake(at date: Date, calendar: Calendar) -> SnapshotIntake? {
         days.first { $0.day == PlanDay(date: date, calendar: calendar) }?.intake
+    }
+
+    /// The unplanned tasks, only while the file was built for the day of `date`: it counts them as of its first day, so
+    /// from the next day on the number may be wrong and the widget asks to open the app instead.
+    public func unplanned(at date: Date, calendar: Calendar) -> SnapshotUnplanned? {
+        guard days.first?.day == PlanDay(date: date, calendar: calendar) else { return nil }
+        return unplanned
     }
 
     /// Today's habit counter, only while the snapshot still describes the day of `date`.

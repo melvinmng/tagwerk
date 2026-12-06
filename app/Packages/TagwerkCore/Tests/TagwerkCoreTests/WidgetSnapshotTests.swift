@@ -18,7 +18,8 @@ struct WidgetSnapshotTests {
     }
 
     private func make(today events: [CalendarEvent] = [], blocks: [CalendarEvent] = [], tomorrow: [CalendarEvent] = [],
-                      intake: SnapshotIntake? = nil, habits: SnapshotHabits? = nil, showsNutrition: Bool = true) -> WidgetSnapshot {
+                      intake: SnapshotIntake? = nil, habits: SnapshotHabits? = nil, unplanned: SnapshotUnplanned? = nil,
+                      showsNutrition: Bool = true) -> WidgetSnapshot {
         WidgetSnapshot.make(
             createdAt: instant(2026, 11, 18, 8, 0, in: calendar),
             days: [
@@ -26,7 +27,7 @@ struct WidgetSnapshotTests {
                 SnapshotDayInput(day: today.adding(days: 1, calendar: calendar), events: tomorrow, blocks: [], deadlines: [],
                                  colorHex: { _ in nil }),
             ],
-            todayIntake: intake, todayHabits: habits, showsNutrition: showsNutrition, calendar: calendar)
+            todayIntake: intake, todayHabits: habits, unplanned: unplanned, showsNutrition: showsNutrition, calendar: calendar)
     }
 
     // MARK: Encoding
@@ -314,5 +315,113 @@ struct WidgetSnapshotTests {
         let text = String(decoding: try snapshot.encoded(), as: UTF8.self)
         #expect(!text.contains("Lesen 20 min"))
         #expect(text.contains("\"habits\":{\"done\":1,\"total\":2}"))
+    }
+    // MARK: Unplanned tasks, open count (#363)
+
+    private func unplannedTask(_ title: String, due: DueDate? = nil, priority: Priority? = nil) -> TaskItem {
+        makeItem(title, due: due, priority: priority)
+    }
+
+    @Test func oldFileWithoutUnplanned_decodesWithNil() throws {
+        let json = """
+        {"schemaVersion":1,"createdAt":1000,"days":[{"day":{"year":2026,"month":11,"day":18},"entries":[],"deadlineCount":2}]}
+        """
+        let snapshot = try #require(WidgetSnapshot.decode(Data(json.utf8)))
+        #expect(snapshot.unplanned == nil)
+        #expect(snapshot.unplanned(at: instant(2026, 11, 18, 9, 0, in: calendar), calendar: calendar) == nil)
+        #expect(snapshot.deadlineCount(at: instant(2026, 11, 18, 9, 0, in: calendar), calendar: calendar) == 2)
+    }
+
+    @Test func fileWithoutUnplanned_staysFreeOfTheKeyWhenEncoded() throws {
+        let data = try make().encoded()
+        #expect(!String(decoding: data, as: UTF8.self).contains("unplanned"))
+    }
+
+    @Test func unplanned_roundTripsJSON_andKeepsTheSchemaVersion() throws {
+        let snapshot = make(unplanned: SnapshotUnplanned(count: 5, titles: ["A", "B"]))
+        let decoded = try #require(WidgetSnapshot.decode(try snapshot.encoded()))
+        #expect(decoded == snapshot)
+        #expect(decoded.unplanned == SnapshotUnplanned(count: 5, titles: ["A", "B"]))
+        #expect(decoded.schemaVersion == 1)
+    }
+
+    @Test func fingerprint_changesWithTheCountOrTheTitles() {
+        let base = make(unplanned: SnapshotUnplanned(count: 5, titles: ["A", "B"]))
+        #expect(base.contentFingerprint() == make(unplanned: SnapshotUnplanned(count: 5, titles: ["A", "B"])).contentFingerprint())
+        #expect(base.contentFingerprint() != make(unplanned: SnapshotUnplanned(count: 6, titles: ["A", "B"])).contentFingerprint())
+        #expect(base.contentFingerprint() != make(unplanned: SnapshotUnplanned(count: 5, titles: ["A", "C"])).contentFingerprint())
+        #expect(base.contentFingerprint() != make().contentFingerprint())
+    }
+
+    @Test func replacingToday_keepsUnplanned() {
+        let snapshot = make(today: [event("Vorlesung", 9, 10)], unplanned: SnapshotUnplanned(count: 3, titles: ["A"]))
+        let updated = snapshot.replacingToday(intake: intake(), habits: nil, on: today, createdAt: instant(2026, 11, 18, 9, 0, in: calendar))
+        #expect(updated.unplanned == SnapshotUnplanned(count: 3, titles: ["A"]))
+    }
+
+    @Test func unplannedMake_limitsToTwoTitlesInTaskOrder() {
+        let open = [unplannedTask("Spät", due: DueDate(year: 2026, month: 11, day: 25)),
+                    unplannedTask("Früh", due: DueDate(year: 2026, month: 11, day: 19)),
+                    unplannedTask("Ohne Datum"),
+                    unplannedTask("Mitte", due: DueDate(year: 2026, month: 11, day: 22))]
+        let result = SnapshotUnplanned.make(open: open, assignments: [:], today: today, calendar: calendar)
+        #expect(SnapshotUnplanned.maximumTitles == 2)
+        #expect(result.count == 4)
+        #expect(result.titles == ["Früh", "Mitte"])
+    }
+
+    @Test func unplannedMake_usesTheRuleOfTheDrawer() {
+        let open = [unplannedTask("Heute geplant"), unplannedTask("Gestern geplant"), unplannedTask("Morgen geplant"), unplannedTask("Ohne Tag")]
+        let assignments = [open[0].id: today, open[1].id: today.adding(days: -1, calendar: calendar),
+                           open[2].id: today.adding(days: 1, calendar: calendar)]
+        let result = SnapshotUnplanned.make(open: open, assignments: assignments, today: today, calendar: calendar)
+        #expect(result.count == 2)
+        #expect(Set(result.titles) == ["Gestern geplant", "Ohne Tag"])
+    }
+
+    @Test func unplannedMake_withNothingOpen_isEmpty() {
+        let result = SnapshotUnplanned.make(open: [], assignments: [:], today: today, calendar: calendar)
+        #expect(result == SnapshotUnplanned(count: 0, titles: []))
+    }
+
+    @Test func unplannedAt_followsTheDayOfTheFile() {
+        let snapshot = make(unplanned: SnapshotUnplanned(count: 4, titles: ["A", "B"]))
+        #expect(snapshot.unplanned(at: instant(2026, 11, 18, 23, 0, in: calendar), calendar: calendar)?.count == 4)
+        #expect(snapshot.unplanned(at: instant(2026, 11, 19, 7, 0, in: calendar), calendar: calendar) == nil)
+        #expect(snapshot.unplanned(at: instant(2026, 11, 25, 7, 0, in: calendar), calendar: calendar) == nil)
+    }
+
+    @Test func upcoming_totalCount_countsBeyondTheLimit() {
+        let events = (8...16).map { event("E\($0)", $0, $0 + 1) }
+        let snapshot = make(today: events)
+        let upcoming = snapshot.upcoming(at: instant(2026, 11, 18, 7, 0, in: calendar), calendar: calendar, limit: 7)
+        #expect(upcoming.entries.count == 7)
+        #expect(upcoming.totalCount == 9)
+    }
+
+    @Test func upcoming_totalCount_ofTomorrowAndOfNothing() {
+        let tomorrowSnapshot = make(today: [event("Früh", 8, 9)], tomorrow: [event("A", 9, 10, day: 19), event("B", 11, 12, day: 19)])
+        let tomorrow = tomorrowSnapshot.upcoming(at: instant(2026, 11, 18, 20, 0, in: calendar), calendar: calendar, limit: 1)
+        #expect(tomorrow.isTomorrow)
+        #expect(tomorrow.totalCount == 2)
+        #expect(make().upcoming(at: instant(2026, 11, 18, 9, 0, in: calendar), calendar: calendar, limit: 3).totalCount == 0)
+    }
+
+    @Test func openCount_countsRunningAndComingEntries_notEndedOrAllDay() {
+        let snapshot = make(today: [event("Früh", 8, 9), event("Läuft", 10, 12), event("Später", 13, 14), event("Feiertag", 0, 0, allDay: true)])
+        #expect(snapshot.openCount(at: instant(2026, 11, 18, 11, 0, in: calendar), calendar: calendar) == 2)
+        #expect(snapshot.openCount(at: instant(2026, 11, 18, 7, 0, in: calendar), calendar: calendar) == 3)
+        #expect(snapshot.openCount(at: instant(2026, 11, 18, 20, 0, in: calendar), calendar: calendar) == 0)
+    }
+
+    @Test func openCount_isLimitedByTheTwelveEntriesOfTheFile() {
+        let events = (6...19).map { event("E\($0)", $0, $0 + 1) }
+        let snapshot = make(today: events)
+        #expect(snapshot.openCount(at: instant(2026, 11, 18, 5, 0, in: calendar), calendar: calendar) == WidgetSnapshot.maximumEntriesPerDay)
+    }
+
+    @Test func openCount_isNilForAStaleFile() {
+        let snapshot = make(today: [event("Vorlesung", 9, 10)])
+        #expect(snapshot.openCount(at: instant(2026, 11, 25, 9, 0, in: calendar), calendar: calendar) == nil)
     }
 }

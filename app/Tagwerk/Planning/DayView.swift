@@ -144,12 +144,17 @@ struct DayView: View {
                     }
                 }
             }
+            // The row of pills reaches to the edge of the screen instead of cutting the last pill off at the inset of the page (on a
+            // day with several holidays "Nikolaus" was cut off at the margin, and the audit reported its contrast).
+            .scrollClipDisabled()
         }
     }
 
     private var timelineHeader: some View {
         HStack {
-            Text("Ablauf").font(.headline)
+            // A colour, not the hierarchical `.primary`: in the list the header style of the section otherwise draws the text in the
+            // system grey (3.3:1 on the grouped background, reported as "nearly passed").
+            Text("Ablauf").font(.headline).foregroundStyle(Color.primary)
             Spacer()
             Button {
                 showsGrid.toggle()
@@ -404,16 +409,20 @@ struct TaskSections: View {
     let onOpenTask: (TaskID) -> Void
     let onEditRecurring: (RecurringItem, PlanDay) -> Void
     let menuActions: (TaskItem) -> TaskMenuActions
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let today = model.today
         if showsPlanned {
-            Section("Geplant ohne Uhrzeit") {
+            Section {
                 if plan.assigned.isEmpty {
                     Text(DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar))
                         .font(.subheadline).foregroundStyle(.secondaryText)
                 }
                 ForEach(plan.assigned) { task in taskRow(task, isPastDue: plan.isPastDue.contains(task.id)) }
+            } header: {
+                // The tone `secondaryText` instead of the system grey of a section header (3.3:1 on the grouped background).
+                Text("Geplant ohne Uhrzeit").foregroundStyle(.secondaryText)
             }
         }
         let leftovers = model.leftovers(on: plan.day)
@@ -422,7 +431,7 @@ struct TaskSections: View {
                 ForEach(leftovers) { task in commitRow(task, moves: true) }
             } header: {
                 HStack {
-                    Text("Von heute übrig")
+                    Text("Von heute übrig").foregroundStyle(.secondaryText)
                     Spacer()
                     Button(DayPanelText.moveAllTitle(day: plan.day, today: today, calendar: model.calendar)) {
                         let day = plan.day
@@ -436,14 +445,16 @@ struct TaskSections: View {
             Section {
                 ForEach(plan.openToday) { task in commitRow(task) }
             } header: {
-                Text(DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar))
+                Text(DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
             } footer: {
-                Text(DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar))
+                Text(DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
             }
         }
         if model.showsOverdue(on: plan.day), !model.overdue.isEmpty {
-            Section("Überfällig") {
+            Section {
                 ForEach(model.overdue) { task in commitRow(task, overdue: true) }
+            } header: {
+                Text("Überfällig").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -462,10 +473,15 @@ struct TaskSections: View {
     /// button ("Heute", "Morgen", "Einplanen"); leftovers from today move with their blocks (`moves`).
     private func commitRow(_ task: TaskItem, overdue: Bool = false, moves: Bool = false) -> some View {
         let recurring = model.recurringItem(for: task, on: plan.day)
-        return HStack {
+        // At accessibility sizes the button moves under the texts and the texts may use any number of lines: next to each other, the
+        // title would be squeezed to a few characters per line and cut off.
+        let isLarge = typeSize.isAccessibilitySize
+        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        let details = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title).lineLimit(2)
-                HStack(spacing: 6) {
+                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title).lineLimit(isLarge ? nil : 2)
+                details {
                     if let recurring, recurring.minutes > 0 {
                         Text("\(CapacityText.duration(recurring.minutes)) reserviert")
                     } else {
@@ -480,7 +496,7 @@ struct TaskSections: View {
                 }
                 .font(.caption).foregroundStyle(.secondaryText)
             }
-            Spacer()
+            if !isLarge { Spacer() }
             Button(DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
                 let day = plan.day
                 Task {

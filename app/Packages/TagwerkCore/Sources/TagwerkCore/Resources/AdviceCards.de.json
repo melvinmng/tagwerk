@@ -1,0 +1,322 @@
+{
+  "parts": [
+    {
+      "number": 1,
+      "name": "Grundregeln im Umgang mit Menschen"
+    },
+    {
+      "number": 2,
+      "name": "Sechs Wege, sympathisch zu wirken"
+    },
+    {
+      "number": 3,
+      "name": "Andere für die eigene Sicht gewinnen"
+    },
+    {
+      "number": 4,
+      "name": "Führen, ohne zu verletzen"
+    }
+  ],
+  "cards": [
+    {
+      "number": 1,
+      "part": 1,
+      "title": "Nicht kritisieren, verurteilen oder jammern",
+      "question": "Warum bringt Kritik selten eine Verhaltensänderung?",
+      "motto": "Verstehen statt verurteilen",
+      "idea": "Kritik macht Menschen defensiv. Sie rechtfertigen sich, statt nachzudenken, und merken sich vor allem die Kränkung.",
+      "reason": "Fast niemand hält sich selbst für den Schuldigen. Wer angegriffen wird, verteidigt sein Selbstbild.",
+      "practice": "Bevor du kritisierst: frag dich, warum der andere so gehandelt hat. Verstehen bringt mehr als Urteilen."
+    },
+    {
+      "number": 2,
+      "part": 1,
+      "title": "Ehrliche, aufrichtige Anerkennung geben",
+      "question": "Was ist der Unterschied zwischen Anerkennung und Schmeichelei?",
+      "motto": "Konkret und ehrlich loben",
+      "idea": "Menschen wollen sich wertvoll fühlen. Echte Wertschätzung erfüllt dieses Bedürfnis und öffnet Türen.",
+      "reason": "Schmeichelei ist billig und unehrlich, man durchschaut sie. Anerkennung kommt von Herzen und ist konkret.",
+      "practice": "Lobe konkret: nicht „gut gemacht“, sondern was genau gut war und warum es dir geholfen hat."
+    },
+    {
+      "number": 3,
+      "part": 1,
+      "title": "Im anderen einen echten Wunsch wecken",
+      "question": "Wovon solltest du ausgehen, wenn du jemanden bewegen willst?",
+      "motto": "Seine Ziele, nicht meine",
+      "idea": "Jeder interessiert sich zuerst für das, was er selbst will. Wer überzeugen will, spricht über die Ziele des anderen.",
+      "reason": "Deine eigenen Wünsche motivieren niemanden. Nutzen für den anderen schon.",
+      "practice": "Frag vor jedem Gespräch: Was hat mein Gegenüber davon? Formuliere dein Anliegen aus seiner Sicht."
+    },
+    {
+      "number": 4,
+      "part": 2,
+      "title": "Sich wirklich für andere interessieren",
+      "question": "Warum gewinnt man mit Interesse mehr Freunde als mit Selbstdarstellung?",
+      "motto": "Interessiert statt interessant",
+      "idea": "Wer sich ehrlich für andere interessiert, gewinnt in kurzer Zeit mehr Sympathie als jemand, der nur Eindruck machen will.",
+      "reason": "Menschen mögen die, die sich für sie interessieren. Gespieltes Interesse fällt auf.",
+      "practice": "Merk dir Details (Hobby, Familie, Pläne) und frag beim nächsten Treffen danach."
+    },
+    {
+      "number": 5,
+      "part": 2,
+      "title": "Lächeln",
+      "question": "Was signalisiert ein echtes Lächeln, ohne ein Wort zu sagen?",
+      "motto": "Freude zeigen",
+      "idea": "Ein freundliches Lächeln zeigt: Ich freue mich, dich zu sehen. Das schafft sofort eine gute Stimmung.",
+      "reason": "Freundlichkeit steckt an. Ein ehrliches Lächeln wirkt auch am Telefon in der Stimme.",
+      "practice": "Lächle beim Telefonieren und zur Begrüßung bewusst. Man hört und spürt es."
+    },
+    {
+      "number": 6,
+      "part": 2,
+      "title": "Den Namen des anderen merken und nutzen",
+      "question": "Warum ist der eigene Name für jeden so wichtig?",
+      "motto": "Namen sind Gold",
+      "idea": "Für jeden Menschen ist der eigene Name der schönste Klang. Wer ihn sich merkt, zeigt Respekt.",
+      "reason": "Den Namen vergessen wirkt gleichgültig, ihn richtig zu nutzen wirkt aufmerksam.",
+      "practice": "Wiederhole den Namen direkt nach dem Vorstellen und notiere ihn dir nach dem Gespräch."
+    },
+    {
+      "number": 7,
+      "part": 2,
+      "title": "Gut zuhören und andere erzählen lassen",
+      "question": "Was macht einen guten Gesprächspartner wirklich aus?",
+      "motto": "Zuhören schlägt Reden",
+      "idea": "Ein guter Zuhörer gilt als hervorragender Gesprächspartner, auch wenn er selbst wenig sagt.",
+      "reason": "Menschen wollen gehört werden. Wer aufmerksam zuhört, schenkt Wertschätzung.",
+      "practice": "Stell offene Fragen, frag nach und unterbrich nicht. Fasse zusammen, was du gehört hast."
+    },
+    {
+      "number": 8,
+      "part": 2,
+      "title": "Über das sprechen, was den anderen interessiert",
+      "question": "Worüber solltest du reden, um schnell eine Verbindung aufzubauen?",
+      "motto": "Sein Thema zuerst",
+      "idea": "Der schnellste Weg zum Herzen eines Menschen führt über seine Lieblingsthemen.",
+      "reason": "Wer sich auf die Interessen des Gegenübers einlässt, wird als sympathisch und klug wahrgenommen.",
+      "practice": "Informiere dich vorher, wofür sich dein Gegenüber begeistert, und steig darüber ins Gespräch ein."
+    },
+    {
+      "number": 9,
+      "part": 2,
+      "title": "Dem anderen das Gefühl geben, wichtig zu sein – ehrlich",
+      "question": "Welches Grundbedürfnis teilen alle Menschen?",
+      "motto": "Jeder ist wichtig",
+      "idea": "Jeder möchte sich bedeutend fühlen. Wer das ehrlich bestätigt, gewinnt Vertrauen.",
+      "reason": "Kleine Gesten wie Danke sagen oder um Rat fragen zeigen dem anderen seinen Wert.",
+      "practice": "Frag Menschen nach ihrer Meinung oder Erfahrung. Das zeigt, dass du sie ernst nimmst."
+    },
+    {
+      "number": 10,
+      "part": 3,
+      "title": "Streit vermeiden",
+      "question": "Warum kann man einen Streit nicht gewinnen?",
+      "motto": "Lieber Freund als Recht",
+      "idea": "Den besten Ausgang eines Streits hat man, wenn man ihn vermeidet. Auch wer „gewinnt“, verliert die Sympathie.",
+      "reason": "Der Unterlegene fühlt sich gedemütigt und bleibt bei seiner Meinung, oft sogar stärker als vorher.",
+      "practice": "Bei Widerspruch erst durchatmen, zuhören, Gemeinsamkeiten suchen. Recht haben ist nicht das Ziel."
+    },
+    {
+      "number": 11,
+      "part": 3,
+      "title": "Die Meinung des anderen respektieren",
+      "question": "Was passiert, wenn du jemandem direkt sagst, dass er falsch liegt?",
+      "motto": "Respekt vor Meinungen",
+      "idea": "Sag nie direkt „Du liegst falsch“. Das greift den Stolz an und blockiert jedes Umdenken.",
+      "reason": "Menschen ändern ihre Meinung freiwillig, aber nicht unter Druck.",
+      "practice": "Sag lieber: „Ich sehe das vielleicht anders, lass uns das mal prüfen.“"
+    },
+    {
+      "number": 12,
+      "part": 3,
+      "title": "Eigene Fehler schnell und offen zugeben",
+      "question": "Warum entwaffnet ein ehrliches Eingeständnis?",
+      "motto": "Fehler zuerst zugeben",
+      "idea": "Wer einen Fehler sofort zugibt, nimmt dem anderen den Wind aus den Segeln und wirkt glaubwürdig.",
+      "reason": "Selbstkritik fällt leichter als Kritik von außen. Oft reagiert der andere dann großzügig.",
+      "practice": "Hast du dich geirrt, sag es klar und zuerst, bevor es jemand anderes tut."
+    },
+    {
+      "number": 13,
+      "part": 3,
+      "title": "Freundlich beginnen",
+      "question": "Womit erreichst du mehr: mit Druck oder mit Freundlichkeit?",
+      "motto": "Wärme statt Wind",
+      "idea": "Ein freundlicher Einstieg öffnet die Bereitschaft zuzuhören. Mit Wut erreicht man nur Abwehr.",
+      "reason": "Wie bei der Fabel von Sonne und Wind: Wärme bewirkt mehr als Gewalt.",
+      "practice": "Starte auch schwierige Gespräche mit etwas Positivem und einem freundlichen Ton."
+    },
+    {
+      "number": 14,
+      "part": 3,
+      "title": "Den anderen sofort „Ja“ sagen lassen",
+      "question": "Warum ist das erste Nein so schwer umzukehren?",
+      "motto": "Ja-Kette aufbauen",
+      "idea": "Beginne mit Punkten, denen der andere zustimmt. Eine Reihe von Ja-Antworten schafft Offenheit.",
+      "reason": "Ein frühes Nein verpflichtet den Stolz, dabei zu bleiben. Zustimmung erzeugt Schwung.",
+      "practice": "Starte mit Fragen, die klar mit Ja beantwortet werden, etwa zu gemeinsamen Zielen."
+    },
+    {
+      "number": 15,
+      "part": 3,
+      "title": "Den anderen reden lassen",
+      "question": "Wer sollte im Gespräch den größten Anteil haben?",
+      "motto": "Er redet, du lenkst",
+      "idea": "Lass dein Gegenüber den Großteil reden. Er kennt seine Lage und seine Probleme selbst am besten.",
+      "reason": "Wer selbst erzählt, fühlt sich verstanden und ist danach offener für Vorschläge.",
+      "practice": "Halte Redeanteil im Blick: Ziel ist, dass der andere deutlich mehr spricht als du."
+    },
+    {
+      "number": 16,
+      "part": 3,
+      "title": "Den anderen glauben lassen, die Idee sei seine",
+      "question": "Warum stehen Menschen hinter eigenen Ideen stärker?",
+      "motto": "Anstoßen, nicht aufdrängen",
+      "idea": "Menschen vertrauen Ideen mehr, die sie selbst entwickelt haben. Gib Anstöße statt fertiger Lösungen.",
+      "reason": "Was man selbst entdeckt, verteidigt man. Was einem aufgedrängt wird, lehnt man eher ab.",
+      "practice": "Stell Fragen, die zur Lösung führen: „Was wäre, wenn …?“ Lass den anderen den Schluss ziehen."
+    },
+    {
+      "number": 17,
+      "part": 3,
+      "title": "Die Dinge aus Sicht des anderen sehen",
+      "question": "Was hilft, wenn jemand scheinbar unvernünftig handelt?",
+      "motto": "In seinen Schuhen gehen",
+      "idea": "Hinter jedem Verhalten steckt ein Grund. Wer ihn findet, versteht den Menschen.",
+      "reason": "Wer sich in die Lage des anderen versetzt, findet bessere Argumente und weniger Widerstand.",
+      "practice": "Frag dich: „Wie würde ich an seiner Stelle denken und fühlen?“"
+    },
+    {
+      "number": 18,
+      "part": 3,
+      "title": "Verständnis für Wünsche und Gefühle zeigen",
+      "question": "Wie beruhigt man eine aufgebrachte Person?",
+      "motto": "Verständnis entwaffnet",
+      "idea": "Viele Menschen wünschen sich vor allem Verständnis. Wer es gibt, entschärft Konflikte sofort.",
+      "reason": "Wer sich verstanden fühlt, muss nicht mehr kämpfen und wird kooperativ.",
+      "practice": "Sag ehrlich: „Ich verstehe gut, dass du das so siehst. An deiner Stelle ginge es mir ähnlich.“"
+    },
+    {
+      "number": 19,
+      "part": 3,
+      "title": "An edle Motive appellieren",
+      "question": "Wie bringt man Menschen dazu, fair zu handeln?",
+      "motto": "Das Gute ansprechen",
+      "idea": "Die meisten möchten sich als anständig sehen. Sprich diese gute Seite an.",
+      "reason": "Wer als ehrlich und fair behandelt wird, versucht diesem Bild gerecht zu werden.",
+      "practice": "Formuliere Bitten so, dass sie an Fairness, Verantwortung oder Hilfsbereitschaft anknüpfen."
+    },
+    {
+      "number": 20,
+      "part": 3,
+      "title": "Ideen anschaulich machen",
+      "question": "Warum reichen nüchterne Fakten oft nicht?",
+      "motto": "Zeigen statt erzählen",
+      "idea": "Bloße Fakten bleiben selten hängen. Bilder, Beispiele und Vorführungen machen eine Idee lebendig.",
+      "reason": "Was man sieht und erlebt, überzeugt stärker als das, was man nur hört.",
+      "practice": "Nutze Grafiken, Vergleiche und kleine Geschichten statt reiner Zahlen."
+    },
+    {
+      "number": 21,
+      "part": 3,
+      "title": "Eine Herausforderung bieten",
+      "question": "Was motiviert viele Menschen mehr als Geld?",
+      "motto": "Ehrgeiz wecken",
+      "idea": "Der Wunsch, sich zu beweisen und besser zu sein, ist ein starker Antrieb.",
+      "reason": "Ein fairer Wettbewerb oder ein klares Ziel weckt Ehrgeiz und Leistungsfreude.",
+      "practice": "Setze erreichbare, sportliche Ziele oder kleine Wettbewerbe im Team."
+    },
+    {
+      "number": 22,
+      "part": 4,
+      "title": "Mit Lob und ehrlicher Anerkennung beginnen",
+      "question": "Warum sollte Kritik nicht am Anfang stehen?",
+      "motto": "Erst das Gute",
+      "idea": "Wer zuerst das Gute würdigt, macht es dem anderen leichter, danach Kritik anzunehmen.",
+      "reason": "Wie beim Friseur: Erst einseifen, dann rasieren. Positives schafft Offenheit.",
+      "practice": "Starte Feedback mit einer echten Stärke, bevor du einen Verbesserungspunkt ansprichst."
+    },
+    {
+      "number": 23,
+      "part": 4,
+      "title": "Auf Fehler nur indirekt hinweisen",
+      "question": "Welches kleine Wort zerstört oft ein Lob?",
+      "motto": "„Und“ statt „aber“",
+      "idea": "Ein „aber“ nach dem Lob entwertet es. Besser ist ein „und“ mit einem Hinweis, wie es noch besser wird.",
+      "reason": "Indirekte Hinweise lassen dem anderen Raum, selbst zu erkennen, was zu tun ist.",
+      "practice": "Ersetze „Gut gemacht, aber …“ durch „Gut gemacht, und wenn du noch …, wird es top.“"
+    },
+    {
+      "number": 24,
+      "part": 4,
+      "title": "Erst über eigene Fehler sprechen",
+      "question": "Warum wirkt Kritik leichter, wenn du dich selbst einbeziehst?",
+      "motto": "Augenhöhe herstellen",
+      "idea": "Wer zugibt, selbst schon Fehler gemacht zu haben, macht Kritik erträglicher.",
+      "reason": "Das zeigt Augenhöhe: Wir sind beide lernend unterwegs.",
+      "practice": "Sag: „Am Anfang ist mir genau das auch passiert. Was mir geholfen hat, war …“"
+    },
+    {
+      "number": 25,
+      "part": 4,
+      "title": "Fragen stellen statt Befehle geben",
+      "question": "Wie reagieren Menschen auf Anweisungen im Befehlston?",
+      "motto": "Fragen führt",
+      "idea": "Fragen statt Befehle lassen dem anderen seine Würde und fördern eigenes Denken.",
+      "reason": "Wer gefragt wird, fühlt sich beteiligt und setzt Dinge motivierter um.",
+      "practice": "Statt „Mach das so“ lieber „Was hältst du davon, wenn wir es so versuchen?“"
+    },
+    {
+      "number": 26,
+      "part": 4,
+      "title": "Den anderen das Gesicht wahren lassen",
+      "question": "Warum sollte man niemanden vor anderen bloßstellen?",
+      "motto": "Kritik privat, Lob öffentlich",
+      "idea": "Auch wenn du recht hast: Niemanden demütigen. Ein verletzter Stolz vergisst nicht.",
+      "reason": "Wer sein Gesicht wahren kann, bleibt loyal und motiviert.",
+      "practice": "Kritik immer unter vier Augen, Lob gern vor anderen."
+    },
+    {
+      "number": 27,
+      "part": 4,
+      "title": "Jeden kleinen Fortschritt loben",
+      "question": "Warum sind auch kleine Verbesserungen ein Lob wert?",
+      "motto": "Kleine Erfolge feiern",
+      "idea": "Lob für jeden Fortschritt ermutigt dazu, weiterzumachen. Sei großzügig damit und meine es ernst.",
+      "reason": "Menschen wachsen an Anerkennung. Sie zeigt, dass sich Mühe lohnt.",
+      "practice": "Achte bewusst auf kleine Erfolge im Team und sprich sie sofort an."
+    },
+    {
+      "number": 28,
+      "part": 4,
+      "title": "Dem anderen einen guten Ruf geben",
+      "question": "Wie bringt man jemanden dazu, eine Stärke zu entwickeln?",
+      "motto": "Gutes zutrauen",
+      "idea": "Trau dem anderen eine gute Eigenschaft zu, als hätte er sie schon. Er wird versuchen, ihr gerecht zu werden.",
+      "reason": "Menschen wollen das positive Bild bestätigen, das andere von ihnen haben.",
+      "practice": "Sag: „Ich weiß, dass du zuverlässig bist, deshalb übertrage ich dir das.“"
+    },
+    {
+      "number": 29,
+      "part": 4,
+      "title": "Ermutigen und Fehler leicht korrigierbar wirken lassen",
+      "question": "Was passiert, wenn eine Aufgabe unüberwindbar erscheint?",
+      "motto": "Mut machen",
+      "idea": "Mach Fehler klein und Fortschritt groß. Wer Zuversicht spürt, versucht es weiter.",
+      "reason": "Entmutigung lähmt. Vertrauen in die eigenen Fähigkeiten setzt Energie frei.",
+      "practice": "Zeig den nächsten kleinen Schritt und betone, dass er gut machbar ist."
+    },
+    {
+      "number": 30,
+      "part": 4,
+      "title": "Den anderen froh machen, das Vorgeschlagene zu tun",
+      "question": "Wie sorgst du dafür, dass jemand gern mitmacht?",
+      "motto": "Gern statt gezwungen",
+      "idea": "Gestalte Vorschläge so, dass der andere einen Vorteil darin sieht und sich gern beteiligt.",
+      "reason": "Wer einen Nutzen und Anerkennung sieht, handelt aus eigener Überzeugung, nicht aus Zwang.",
+      "practice": "Erkläre bei jeder Aufgabe, was der andere davon hat, und würdige seinen Beitrag."
+    }
+  ]
+}

@@ -7,6 +7,9 @@
 # app/test-all.sh. It also takes a slot of the simulator pool and, for the repetitions, the machine-wide UI stage lock
 # (see scripts/test-env.sh); the simulator is shut down at the end unless TAGWERK_KEEP_SIMULATOR=1.
 #
+# Long series do not belong on this machine: scripts/ci-remote-test.py runs the same repetitions on GitHub Actions, spread over up to four
+# macOS jobs, with the same report (scripts/stress-report.py). This script stays for short series and for a GitHub outage.
+#
 # Usage: scripts/stress-audits.sh [--collect | --collect-all] [iterations] [only-testing ...]
 #   iterations     number of repetitions (default 10)
 #   only-testing   test selectors relative to the UI test bundle, e.g. AccessibilityAuditRecipesUITests/testAuditCreateRecipe;
@@ -91,167 +94,11 @@ for iteration in {1..$ITERATIONS}; do
 done
 
 echo "==> report"
-/usr/bin/python3 - "$RUN_DIR" "$COLLECT" "$ALL_CLASSES" "$COLLECT_ALL" <<'PYTHON'
-import collections
-import glob
-import os
-import re
-import sys
-
-run_dir, collect, all_classes, collect_all = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "1", sys.argv[4] == "1"
-logs = sorted(glob.glob(os.path.join(run_dir, "iteration-*.log")), key=lambda path: int(re.findall(r"\d+", os.path.basename(path))[0]))
-def normalize_test_name(raw: str) -> str:
-    raw = raw.strip()
-    if raw.startswith("-[") and raw.endswith("]"):
-        inner = raw[2:-1]
-        cls, _, method = inner.partition(" ")
-        return f"{cls.rsplit('.', 1)[-1]}/{method}"
-    if raw.endswith("()"):
-        raw = raw[:-2]
-    parts = raw.rsplit(".", 1)
-    if len(parts) == 2:
-        cls, method = parts
-        return f"{cls.rsplit('.', 1)[-1]}/{method}"
-    return raw
-
-start_pattern = re.compile(r"^Test [Cc]ase '([^']+)' started\.")
-case_pattern = re.compile(r"^Test [Cc]ase '([^']+)' (passed|failed).*?\(([\d.]+) seconds\)")
-error_pattern = re.compile(r"error: (?:-?\[(?:\S+\.)?(\S+) (\S+)\]|([^:\s]+\.[^():\s]+(?:\(\))?)) : (.*)")
-
-runs = collections.Counter()
-aborted = collections.Counter()
-starts = collections.Counter()
-failures = collections.Counter()
-seconds = collections.defaultdict(float)
-messages = collections.defaultdict(collections.Counter)
-timeouts = 0
-for path in logs:
-    with open(path, errors="replace") as handle:
-        for line in handle:
-            match = start_pattern.match(line)
-            if match:
-                starts[normalize_test_name(match.group(1))] += 1
-                continue
-            match = case_pattern.match(line)
-            if match:
-                name = normalize_test_name(match.group(1))
-                runs[name] += 1
-                seconds[name] += float(match.group(3))
-                if match.group(2) == "failed":
-                    failures[name] += 1
-                continue
-            match = error_pattern.search(line)
-            if match:
-                if match.group(1) is not None:
-                    err_name = f"{match.group(1)}/{match.group(2)}"
-                else:
-                    err_name = normalize_test_name(match.group(3))
-                text = re.sub(r"0x[0-9a-f]+|\d+(\.\d+)?", "N", match.group(4))[:200]
-                messages[err_name][text] += 1
-            if "Accessibility audit timed out" in line:
-                timeouts += 1
-
-# A test that started but has no result line was cut off (crash or test timeout: "Restarting after unexpected exit, crash, or test
-# timeout"); it counts as a failed run.
-for name in starts:
-    aborted[name] = max(0, starts[name] - runs[name])
-print(f"Iterations: {len(logs)}")
-print(f"{'test':<95} {'runs':>5} {'failed':>7} {'aborted':>8} {'mean s':>7}")
-for name in sorted(starts):
-    mean = seconds[name] / runs[name] if runs[name] else 0.0
-    print(f"{name:<95} {starts[name]:>5} {failures[name]:>7} {aborted[name]:>8} {mean:>7.1f}")
-print(f"Audit timeout repetitions (\"Accessibility audit timed out\"): {timeouts}")
-total_failed = sum(failures.values()) + sum(aborted.values())
-print(f"Failed or aborted test runs in total: {total_failed} of {sum(starts.values())}")
-
-if messages:
-    print("\nFailure messages, grouped (digits replaced by N):")
-    for name, counter in sorted(messages.items()):
-        for text, count in counter.most_common():
-            print(f"  {count:>3}x {name}: {text}")
-
-if collect:
-    findings = collections.defaultdict(set)
-    defined, hit = {}, set()
-    patterns = collections.defaultdict(list)
-    # (entry index or "rule", screen, pattern) -> iterations in which a finding was covered, and the number of findings
-    covered = collections.defaultdict(lambda: collections.Counter())
-    covered_iterations = collections.defaultdict(set)
-    files = sorted(glob.glob(os.path.join(run_dir, "collect-*.txt")))
-    for path in files:
-        iteration = int(re.findall(r"\d+", os.path.basename(path))[0])
-        with open(path, errors="replace") as handle:
-            for line in handle:
-                if line.startswith("ENTRY-DEFINED "):
-                    index, _, description = line[len("ENTRY-DEFINED "):].strip().partition(" | ")
-                    defined[int(index)] = description
-                    continue
-                if line.startswith("ENTRY-HIT "):
-                    hit.add(int(line.split()[1]))
-                    continue
-                if line.startswith("PATTERN-DEFINED "):
-                    index, _, pattern = line[len("PATTERN-DEFINED "):].rstrip("\n").partition(" | ")
-                    if pattern not in patterns[int(index)]:
-                        patterns[int(index)].append(pattern)
-                    continue
-                accepted = re.search(r" accepted=(?!-)(.+)$", line.rstrip("\n"))
-                if accepted:
-                    raw = accepted.group(1)
-                    index, sep, pattern = raw.partition(":")
-                    screen = line.split(" | ", 1)[0]
-                    if sep and index.isdigit():
-                        covered_key = (int(index), screen, pattern)
-                    else:
-                        covered_key = (-1, screen, raw)
-                    covered[covered_key][iteration] += 1
-                    covered_iterations[covered_key].add(iteration)
-                    continue
-                # The frame is left out: a changing frame is part of what makes a finding flaky, not a different finding.
-                key = re.sub(r" frame=.*$", "", line.strip())
-                findings[key].add(iteration)
-    total = len(files)
-    print(f"\nCollected findings that are not on the allowlist, by number of iterations (of {total}):")
-    for key, iterations in sorted(findings.items(), key=lambda item: (len(item[1]), item[0])):
-        marker = "STABLE" if len(iterations) == total else "FLAKY "
-        print(f"  {marker} {len(iterations):>3}/{total}  {key}")
-    if not findings:
-        print("  none")
-    if collect_all:
-        def size_of(screen):
-            return "AX5/dark" if screen.startswith("AX5/dark ") else "default"
-        by_entry = collections.defaultdict(list)
-        for (index, screen, pattern), counter in covered.items():
-            by_entry[index].append((screen, pattern, sum(counter.values()), len(counter)))
-        print(f"\nFindings covered by the allowlist, per entry (findings summed over {total} iteration(s); in brackets: iterations that had it).")
-        print("Columns per screen and pattern: findings (iterations). 'default' = default size run, 'AX5/dark' = largest text size in dark mode.")
-        for index in sorted(by_entry):
-            rows = by_entry[index]
-            sums = collections.Counter()
-            for screen, _, count, _ in rows:
-                sums[size_of(screen)] += count
-            title = "fixed rule for findings without an element" if index == -1 else defined.get(index, "?")
-            print(f"  [{index if index >= 0 else 'rule'}] {title}")
-            print(f"      total {sum(sums.values())}: default {sums['default']}, AX5/dark {sums['AX5/dark']}")
-            for screen, pattern, count, iterations_with in sorted(rows):
-                print(f"      {screen:<55} {pattern[:70]:<70} {count:>4} ({iterations_with}/{total})")
-        if all_classes:
-            print("\nPatterns of allowlist entries that covered no finding in any iteration (entry | pattern):")
-            matched = collections.defaultdict(set)
-            for (index, _, pattern) in covered:
-                matched[index].add(pattern)
-            unmatched = 0
-            for index in sorted(patterns):
-                for pattern in patterns[index]:
-                    if pattern not in matched[index]:
-                        unmatched += 1
-                        print(f"  [{index}] {defined.get(index, '?').split(' | ')[0]} | {pattern}")
-            print(f"  {unmatched} pattern(s) without a finding")
-    if all_classes:
-        dead = [index for index in sorted(defined) if index not in hit]
-        print(f"\nAllowlist entries that no finding matched in any iteration ({len(dead)} of {len(defined)}; index | type | screens | first labels):")
-        for index in dead:
-            print(f"  [{index}] {defined[index]}")
-    sys.exit(0)
-
-sys.exit(1 if total_failed else 0)
-PYTHON
+REPORT_ARGUMENTS=()
+(( COLLECT )) && REPORT_ARGUMENTS+=(--collect)
+(( COLLECT_ALL )) && REPORT_ARGUMENTS+=(--collect-all)
+(( ALL_CLASSES )) && REPORT_ARGUMENTS+=(--all-classes)
+# The report lives in scripts/stress-report.py, which the repetition runs of app/test-all.sh and CI use as well.
+report_status=0
+/usr/bin/python3 -I "$REPO_ROOT/scripts/stress-report.py" "$RUN_DIR" "${REPORT_ARGUMENTS[@]}" || report_status=$?
+exit $report_status

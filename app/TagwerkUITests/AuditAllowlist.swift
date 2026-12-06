@@ -27,6 +27,9 @@ enum AuditAllowlist {
     /// the same screen in another state, so the findings that are justified for the grid apply to it as well. The bell has no entry of its own.
     private static let gridScreens = ["Planen (Tag)", "AX5/dark Planen", "Planen (Abend)", "AX5/dark Planen (Abend)",
                                       "Planen (Tag, Erinnerung)", "AX5/dark Planen (Tag, Erinnerung)"]
+    /// The day list of "Planen" ("Als Liste zeigen", `AccessibilityAuditDayListUITests`): the same cards and the same bar as the hour grid, with
+    /// the rows of the day instead of the grid, and its lower part with the task sections.
+    private static let listScreens = withLargeText(["Planen (Liste)", "Planen (Liste, unten)", "Planen (Liste, Mittagspause)"])
     /// The two screens of the pinned evening run (after the end of work): the capacity card with the leftover row on top of the hour grid.
     private static let eveningSheetScreens = ["Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)"]
     private static let eveningPlanScreens = ["Planen (Abend)", "AX5/dark Planen (Abend)"]
@@ -130,6 +133,11 @@ enum AuditAllowlist {
             + "texts that do not sit on the card."
             + " Patterns that no finding matched in either measurement stay: the evening runs of the measurement are incomplete (one of three failed "
             + "each time) and earlier runs reported them; only patterns that were reported in every repetition before and in none after were struck."),
+        Entry(auditType: .contrast, labels: ["HEUTE · KW \\d+"], screens: listScreens, reason:
+            "The eyebrow of the date title in the navigation bar of \"Planen\" (accent colour, caption) on the glass of the bar, over the list that "
+            + "scrolls under it: the same element that the entry of the secondary texts above accepts for the hour grid (`HEUTE · KW \\d+`). Reported "
+            + "\"nearly passed\" once in the AX5/dark run of the lower part of the day list (full run of 2026-12-06) and in none of the two other "
+            + "runs of that screen; the text is a system bar item whose background is the glass over the content of the moment, not a colour of the app."),
         Entry(auditType: .contrast, labels: ["P\\d", "Demo Aufgaben"], screens: ["Aufgaben"], reason: "The priority mark and the section title of the last rows that reach under the translucent tab bar of "
             + "\"Aufgaben\" (frame at the lower edge of the screen, behind the bar). The row \"Bible Study\" above the list moved the rows down, so "
             + "the audit measures the mark against the glass of the bar; it is a position artefact of the demo list, not a colour of the mark itself "
@@ -270,9 +278,19 @@ enum AuditAllowlist {
             "Hour labels and entries of the hour grid of \"Planen\": the grid is time-proportional (fixed height per hour), so its texts are "
             + "text styles but cannot grow with the size; the audit reports the partial support. Plan g3-uitests-a11y: the grid stays "
             + "proportional, visibility at large sizes is decided in #188; the full text is in the accessibility label of each entry."),
+        Entry(auditType: .dynamicType, labels: ["\\d\\d:\\d\\d", "Mittagspause", "\\d+ h( \\d\\d)?|\\d+ min"], screens: listScreens, reason:
+            "Time, title and duration of the row \"Mittagspause\" of the day list (`TimelineLine`, text styles `.caption` and `.body`, no fixed font or "
+            + "line limit). The audit reports the three texts of this row at their default frame (103 x 20 pt, 16 x 14 pt) in the pass with the larger "
+            + "size, in the same run in which the other rows (\"Seminar\", \"Abgabe Kurzbericht\") pass; the row lies at the lower edge of the screen "
+            + "in the pinned morning run. The texts do grow: in a run with the size forced inside the app (`-TagwerkUITestTextSize`, frames of the "
+            + "static texts read from the accessibility tree) \"Mittagspause\" measures 103 x 20 pt at the default size, 193 x 39 pt at AX2 and 306 x 63 pt "
+            + "at AX5 (wrapping, not clipped), \"1 h\" 16 x 14, 32 x 31 and 52 x 51 pt, \"12:00\" 34 x 14 pt and 115 x 51 pt at AX5 (above the title since "
+            + "the layout change of `TimelineLine`, before it 36 x 204 pt in a column of 48 pt). The AX5 audit of the list reports no clipping. A "
+            + "partial lack of support that a text does not show in the measurement of its own size is the behaviour of the audit that the entries "
+            + "for the rows of \"Aufgaben\" and \"Suche\" above record for lists as well."),
         Entry(auditType: .dynamicType, labels: [
             "HEUTE · KW \\d+", "[A-Z][a-z]\\. \\d+\\. [A-Z][a-zä]+\\.", "[A-Z][a-zäöü]+, \\d+\\. [A-Z][a-zä]+\\.?", "Auswählen",
-        ], screens: ["Aufgaben"] + gridScreens, reason:
+        ], screens: ["Aufgaben"] + gridScreens + listScreens, reason:
             "The date title in the bar of \"Planen\" is fixed in size on purpose (a toolbar item gets no width; it shows the longest form that "
             + "fits next to the bar buttons, measured in the font of the title, see PlanHeaderText.displayedTitle, PL16b; the full form "
             + "\"Samstag, 21. Nov.\" is the same element as the shorter ones that were listed here before); \"Auswählen\" is a system bar button. "
@@ -311,6 +329,14 @@ enum AuditAllowlist {
             + "and are not clipped in the large text run. Stays on the device test list (large text)."),
 
         // MARK: Text clipped
+        Entry(auditType: .textClipped, labels: ["Überfällig", "Heute", "fällig \\d\\d\\.\\d\\d\\.", "Bericht überarbeiten"], screens: ["Planen (Liste, unten)"], reason:
+            "The section \"Überfällig\" at the lower edge of the day list at the default size (header, title, due date and the button \"Heute\" of the "
+            + "row \"Bericht überarbeiten\", frames y 687 to 778 pt, 13 pt above the tab bar). The audit reports clipping at larger sizes for exactly these "
+            + "four texts and for no text of the rows above (\"Heute offen, nicht zugeordnet\" with the same row layout). The texts are not clipped: the "
+            + "large text run of the same part of the list (`AX5/dark Planen (Liste, unten)`, same code, after the layout change of the row that "
+            + "puts the button under the texts and lifts the line limit at accessibility sizes) reports no clipping, and its screenshot shows title, "
+            + "due date and button in full on four lines. The report is bound to the position at the lower edge, as the Dynamic Type finding of the "
+            + "lunch break above."),
         Entry(auditType: .textClipped, labels: ["Britisches Englisch", "Markennamen lassen"], screens: ["Einkaufsliste › Übersetzung", "AX5/dark Einkaufsliste › Übersetzung"], reason:
             "Quick replies of the follow-up of the translation preview (plan ki-vorschlaege-anpassen, task D5): bordered buttons in a horizontal "
             + "scroll row (`FollowUpBar`, shared with the quick replies of \"Tag planen\"). The row scrolls sideways, so a chip wider than the "
@@ -803,6 +829,28 @@ enum AuditAllowlist {
                 collectOwnElements(of: snapshot, into: &result.ownElements)
             }
         }
+        // The control row of "Planen" (day, week, month and the arrows) sits on Liquid Glass below the navigation bar. It is no bar in the
+        // accessibility tree, but content that the list scrolls under it is measured against its glass as well (list of the day at the
+        // "now" position: the lines of the capacity card at y 141 to 155 pt under the glass that reaches to y 166 pt).
+        if let navigationBar = result.bars.first(where: { $0.name == "navigation bar" }) {
+            // The copies of the neighbouring day pages lie outside the screen; only controls inside it and right below the bar count. The
+            // row is the one of "Planen": it is recognised by the arrows of the day, and the segmented control beside them belongs to it.
+            func frames(of query: XCUIElementQuery) -> [CGRect] {
+                query.allElementsBoundByIndex.compactMap { control in
+                    guard let snapshot = try? control.snapshot(), result.screen.contains(snapshot.frame),
+                          snapshot.frame.minY >= navigationBar.frame.maxY - 1, snapshot.frame.maxY <= navigationBar.frame.maxY + 80 else { return nil }
+                    collectOwnElements(of: snapshot, into: &result.ownElements)
+                    return snapshot.frame
+                }
+            }
+            let arrows = frames(of: app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Tag", "Nächster Tag"])))
+            if !arrows.isEmpty {
+                let all = arrows + frames(of: app.segmentedControls)
+                let row = all.dropFirst().reduce(all[0]) { $0.union($1) }
+                result.bars.append(SystemBarOverlap.Bar(name: "control row", frame: CGRect(x: 0, y: navigationBar.frame.maxY, width: result.screen.width,
+                                                                                    height: row.maxY - navigationBar.frame.maxY)))
+            }
+        }
         // The topmost navigation bar starts below the status bar in the accessibility tree (y 62 pt), but its glass reaches the top of
         // the screen. A sheet adds a second navigation bar lower down; that one keeps its frame.
         if let topmost = result.bars.indices.filter({ result.bars[$0].name == "navigation bar" }).min(by: { result.bars[$0].frame.minY < result.bars[$1].frame.minY }) {
@@ -817,8 +865,14 @@ enum AuditAllowlist {
     ///
     /// Reason: when a scroll view moves content under a Liquid Glass bar, the contrast check measures that content against the glass and
     /// not against its own background. In the largest text size the hour grid of "Planen" ends at a different scroll offset from run to
-    /// run (`DayGridScreen.scrollToNowOnOpening` aligns to "now" within a window of three seconds; the cause of the varying offset is
-    /// probable, not measured), so a different element lands behind a bar each time. Seen in CI on "AX5/dark Planen": the all-day pill
+    /// run (`DayGridScreen.scrollToNowOnOpening` aligns to "now" within a window of three seconds that starts at the first measurement
+    /// of the grid; when the demo data arrive later, the page keeps the offset of the empty grid, measured on 2026-12-05 with the seeding
+    /// delayed by 6 s: now line at 2020 pt instead of 367 pt at AX5), so a different element lands behind a bar each time. Since the same
+    /// day the audits that open "Planen" right after the start align the grid first (`alignDayGridToNow`); the rule stays for the pages
+    /// of the app that are not aligned. The evening runs of "Planen" place the leftover row at a fixed position (`dragPage(toPlace:atTopBelowNavigationBar:)`);
+    /// in 5 runs of each (default size and AX5/dark, 2026-12-06) the rule ignored no finding. In the collect runs of
+    /// 2026-12-05 (the four "Planen" audits, fast start, delayed start and delayed start aligned, 2 repetitions each) it ignored no
+    /// finding in the 29 audit calls that completed (3 of 32 timed out), so these measurements give no evidence either way. Seen in CI on "AX5/dark Planen": the all-day pill
     /// "Projektwoche" (frame y 32 to 101 pt, navigation bar; it has a solid fill since D4), the headline "4 Termine · 10:00–13:00" of the
     /// collapsed group block (y 811 to 913 pt on a 874 pt screen, tab bar; the rendered block measures 16.5:1 in light and 15.9:1 in dark
     /// mode, `MarkerRenderContrastTests.collapsedBlock_renderedContrast`) and the hour label "09:30" (y 809 to 839 pt, tab bar; CI run

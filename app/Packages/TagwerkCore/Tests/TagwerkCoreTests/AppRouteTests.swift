@@ -64,6 +64,21 @@ struct AppRouteTests {
         #expect(AppRoute.routineNow.url.absoluteString == "tagwerk://routine/now")
     }
 
+    @Test func parses_planUnplanned() {
+        #expect(AppRoute(url: URL(string: "tagwerk://plan/unplanned")!) == .planUnplanned)
+        #expect(AppRoute.planUnplanned.url.absoluteString == "tagwerk://plan/unplanned")
+        #expect(AppRoute(url: URL(string: "tagwerk://plan/Unplanned?week=1")!) == .planUnplanned)
+        #expect(AppRoute(url: AppRoute.planUnplanned.url) == .planUnplanned)
+    }
+
+    @Test func parses_adviceToday() {
+        #expect(AppRoute(url: URL(string: "tagwerk://advice/today")!) == .adviceToday)
+        #expect(AppRoute.adviceToday.url.absoluteString == "tagwerk://advice/today")
+        #expect(AppRoute(url: URL(string: "tagwerk://ADVICE/Today?card=7")!) == .adviceToday)
+        #expect(AppRoute(url: URL(string: "tagwerk://advice")!) == nil)
+        #expect(AppRoute(url: AppRoute.adviceToday.url) == .adviceToday)
+    }
+
     @Test func allCases_roundTripURL() {
         for route in AppRoute.allCases {
             #expect(AppRoute(url: route.url) == route)
