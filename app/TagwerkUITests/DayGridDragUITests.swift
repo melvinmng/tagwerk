@@ -69,6 +69,8 @@ final class DayGridDragUITests: UITestCase {
         grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: pointAboveTheTabBar(by: 100), withVelocity: .slow, thenHoldForDuration: Self.restAtTheEnd)
         waitUntilScreenIsStable()
+        let debug = app.descendants(matching: .any)["dayGrid.scrollDebug"].firstMatch
+        print("SCROLL DEBUG after the drop: \(debug.exists ? debug.label : "missing")")
 
         assertGridStaysAtTheEnd("After the drop at the end of the day")
         let added = entryLabels().subtracting(before)

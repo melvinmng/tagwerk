@@ -44,6 +44,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var panelBodyHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
     @State private var contentOffsetY: CGFloat = 0
+    @State private var debugScroll = ""
+    @State private var debugMaxOffset: CGFloat = -1000
+    @State private var debugRequests = 0
+    @State private var debugBeyond = 0
     /// -1 scrolls up, 1 down while a dragged task is near the edge of the visible grid; derived from the drag, so it
     /// ends with it.
     private var edgeScroll: Int {
@@ -93,6 +97,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             contentOffsetY = offset
             offsetBox?.y = offset
         }
+        .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, g in
+            debugMaxOffset = max(debugMaxOffset, g.contentOffset.y)
+            debugScroll = "off=\(g.contentOffset.y) content=\(g.contentSize.height) container=\(g.containerSize.height) insTop=\(g.contentInsets.top) insBottom=\(g.contentInsets.bottom) vis=\(g.visibleRect.minY)..\(g.visibleRect.maxY) maxSeen=\(debugMaxOffset) requests=\(debugRequests) beyond=\(debugBeyond)"
+        }
+        .overlay(alignment: .topLeading) {
+            if UITestMode.isActive, !isPreview {
+                Text(debugScroll).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
+                    .accessibilityLabel(debugScroll).accessibilityIdentifier("dayGrid.scrollDebug")
+            }
+        }
         .onChange(of: previewOffset) { _, offset in
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
@@ -117,6 +131,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             // Scrolls the grid while a dragged task rests near its top or bottom edge.
             guard edgeScroll != 0 else { return }
             while !Task.isCancelled {
+                debugRequests += 1
+                if edgeScroll > 0, contentOffsetY >= debugMaxOffset - 0.5 { debugBeyond += 1 }
                 scrollPosition.scrollTo(y: max(0, contentOffsetY + CGFloat(edgeScroll * 6)))
                 try? await Task.sleep(for: .milliseconds(16))
             }
