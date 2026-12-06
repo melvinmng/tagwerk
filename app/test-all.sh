@@ -12,8 +12,10 @@
 #
 # Gate rule: CI (GitHub Actions, jobs "Tests (fast)" and "Tests (ui)") is the gate before a merge.
 # Locally, run the fast stages after every commit (TAGWERK_SKIP_UI_TESTS=1) and, while working on a screen, only the
-# UI test classes the change touches (TAGWERK_UI_ONLY). The full local UI run is only the fallback when CI is
-# unavailable (GitHub outage, queue longer than 30 minutes).
+# UI test classes the change touches (TAGWERK_UI_ONLY). Long UI runs do not belong on this machine: a full UI run, a single
+# class that takes minutes and every repetition series (TAGWERK_UI_REPEAT) go to GitHub Actions with scripts/ci-remote-test.py
+# (README, "Tests auf GitHub Actions"). The full local UI run is only the fallback when CI is unavailable (GitHub outage,
+# queue longer than 30 minutes).
 #
 # Environment overrides (unset means the local behaviour):
 #   TAGWERK_SKIP_UI_TESTS=1    skip the UI test stage (fast local iterations)
@@ -50,6 +52,20 @@
 #                              it reports: an accessibility audit test collects the confirmed findings of all its screens and reports
 #                              each as its own "error:" line when it ends (see AuditAllowlist.audit), so one run lists all findings;
 #                              the test is still one failed test, and the retry runs it again as a whole.
+#   TAGWERK_UI_REPEAT          N (a positive integer): run the selection of TAGWERK_UI_ONLY N times in a row (a repetition series for
+#                              flaky tests; needs TAGWERK_UI_ONLY). Every repetition is a run of its own (log iteration-<n>.log and
+#                              result bundle iteration-<n>.xcresult in the log and result folders; the bundle of a passing run is
+#                              deleted), without retry and without stopping at the first failure, so every repetition counts. The
+#                              stage is red when one repetition failed, when a repetition was stopped by the watchdog, or when the
+#                              repetitions did not finish within TAGWERK_RUN_BUDGET_SECONDS (the loop stops before a repetition
+#                              that would no longer fit and says how many were done). At the end the report of
+#                              scripts/stress-report.py (runs, failed and aborted per test, audit timeouts) is printed and written to
+#                              <log folder>/ui-repetition-report.txt. The retry of TAGWERK_UI_TEST_RETRIES does not apply.
+#   TAGWERK_UI_REPEAT_OFFSET   number of repetitions that other jobs of a split series ran before this one (default 0): this run
+#                              numbers its repetitions offset+1 to offset+N, so the logs of all jobs can be reported together
+#   TAGWERK_UI_COLLECT         "collect" or "collect-all" (default: off) in a repetition run: audit collect mode like
+#                              scripts/stress-audits.sh --collect / --collect-all (TEST_RUNNER_AUDIT_COLLECT_FILE per repetition:
+#                              collect-<n>.txt; the audits do not fail, the report lists the findings)
 #   TAGWERK_NIGHTLY_ONLY_FILE  alternative path of the nightly-only list (used by scripts/tests/test-all-ui-selection.zsh)
 #   TAGWERK_UI_SHARD           "I/N" (for example 1/2): run only shard I of N of the UI test classes. The classes are read from the
 #                              sources of the UI test target and distributed by their measured durations
@@ -234,6 +250,29 @@ build_ui_selection_args() {
     *) echo "Invalid TAGWERK_UI_TEST_RETRIES \"$TAGWERK_UI_TEST_RETRIES\" (expected empty, 0 or 1)" >&2; return 1 ;;
   esac
 
+  if [[ -n "${TAGWERK_UI_REPEAT:-}" ]]; then
+    if [[ ! "$TAGWERK_UI_REPEAT" =~ '^[1-9][0-9]*$' ]]; then
+      echo "Invalid TAGWERK_UI_REPEAT \"$TAGWERK_UI_REPEAT\" (expected a positive integer)" >&2
+      return 1
+    fi
+    if [[ -z "${TAGWERK_UI_ONLY:-}" ]]; then
+      echo "TAGWERK_UI_REPEAT needs TAGWERK_UI_ONLY (a repetition series repeats a selection, not the whole set)" >&2
+      return 1
+    fi
+    if [[ ! "${TAGWERK_UI_REPEAT_OFFSET:-0}" =~ '^[0-9]+$' ]]; then
+      echo "Invalid TAGWERK_UI_REPEAT_OFFSET \"$TAGWERK_UI_REPEAT_OFFSET\" (expected a non-negative integer)" >&2
+      return 1
+    fi
+  fi
+  case "${TAGWERK_UI_COLLECT:-}" in
+    ""|collect|collect-all) ;;
+    *) echo "Invalid TAGWERK_UI_COLLECT \"$TAGWERK_UI_COLLECT\" (expected empty, collect or collect-all)" >&2; return 1 ;;
+  esac
+  if [[ -n "${TAGWERK_UI_COLLECT:-}" && -z "${TAGWERK_UI_REPEAT:-}" ]]; then
+    echo "TAGWERK_UI_COLLECT needs TAGWERK_UI_REPEAT (collect mode belongs to a repetition run)" >&2
+    return 1
+  fi
+
   if [[ -n "${TAGWERK_UI_SHARD:-}" ]]; then
     if [[ -n "${TAGWERK_UI_ONLY:-}" ]]; then
       echo "TAGWERK_UI_SHARD and TAGWERK_UI_ONLY exclude each other" >&2
@@ -292,7 +331,9 @@ build_ui_selection_args() {
     summary="full set"
   fi
 
-  if ui_retries_enabled; then
+  if [[ -n "${TAGWERK_UI_REPEAT:-}" ]]; then
+    summary="$summary, $TAGWERK_UI_REPEAT repetition(s) from number $(( ${TAGWERK_UI_REPEAT_OFFSET:-0} + 1 )), no retry${TAGWERK_UI_COLLECT:+, audit mode $TAGWERK_UI_COLLECT}"
+  elif ui_retries_enabled; then
     summary="$summary, one retry per failed test (up to $MAX_RETRIED_UI_TESTS tests)"
   fi
   echo "    UI tests: $summary"
@@ -605,6 +646,69 @@ run_ui_tests() {
   return $attempt_status
 }
 
+# Runs the selection of the UI stage TAGWERK_UI_REPEAT times (see the header): one xcodebuild call per repetition, each with its own log
+# (iteration-<n>.log) and result bundle, no retry, no stop at the first failure. The loop only ends early when a repetition was
+# stopped by the watchdog (a hang: the next repetitions would hang the same way) or when the rest of the run budget is shorter than
+# the longest repetition so far (plus 20 percent): the report then names the repetitions that were not run, and the stage is red.
+# Returns 0 when every planned repetition ran and passed.
+# Usage: run_ui_repetitions XCODEBUILD_ARGS...
+run_ui_repetitions() {
+  local count="$TAGWERK_UI_REPEAT" offset="${TAGWERK_UI_REPEAT_OFFSET:-0}"
+  local index number label started duration longest=0 budget_left needed attempt_status
+  local completed=0 failed=0 stop_reason=""
+  local report_args=(--first "$((offset + 1))" --expected "$((offset + count))")
+
+  rm -f "$LOG_DIR/ui-repetition-report.txt" "$LOG_DIR"/iteration-*.log(N) "$LOG_DIR"/collect-*.txt(N)
+  case "${TAGWERK_UI_COLLECT:-}" in
+    collect) report_args+=(--collect) ;;
+    collect-all) report_args+=(--collect-all) ;;
+  esac
+  for index in {1..$count}; do
+    number=$((offset + index))
+    label="iteration-$number"
+    if (( index > 1 )); then
+      budget_left=$(run_budget_left)
+      needed=$(( longest * 12 / 10 + MIN_CALL_BUDGET_SECONDS ))
+      if [[ -n "$budget_left" ]] && (( budget_left < needed )); then
+        stop_reason="the run budget (${TAGWERK_RUN_BUDGET_SECONDS} s) has $budget_left s left, the longest repetition so far took $longest s: not run again"
+        break
+      fi
+    fi
+    if [[ -n "${TAGWERK_UI_COLLECT:-}" ]]; then
+      export TEST_RUNNER_AUDIT_COLLECT_FILE="$LOG_DIR/collect-$number.txt"
+      : > "$TEST_RUNNER_AUDIT_COLLECT_FILE"
+      if [[ "$TAGWERK_UI_COLLECT" == "collect-all" ]]; then export TEST_RUNNER_AUDIT_COLLECT_ALL=1; fi
+    fi
+    echo "    repetition $number ($index of $count in this run)"
+    started=$SECONDS
+    start_ui_hang_sampler "$LOG_DIR/$label.log"
+    attempt_status=0
+    RUN_TESTS_LABEL="$label" run_tests test-without-building "$@" "${UI_SELECTION_ARGS[@]}" || attempt_status=$?
+    stop_ui_hang_sampler
+    duration=$(( SECONDS - started ))
+    (( duration <= longest )) || longest=$duration
+    completed=$((completed + 1))
+    if (( attempt_status == 0 )); then
+      # A passing repetition needs no result bundle; this keeps a long series small.
+      [[ -z "$RESULTS_DIR" ]] || rm -rf "$RESULTS_DIR/$label.xcresult"
+    else
+      failed=$((failed + 1))
+      if [[ "$FAILED_PHASE" == "hang" ]]; then
+        stop_reason="repetition $number was stopped by the watchdog (hang): the remaining repetitions are not run"
+        break
+      fi
+    fi
+  done
+
+  echo "==> UI repetitions: $completed of $count run in this job, $failed with a failed or aborted test"
+  /usr/bin/python3 -I "$SCRIPT_DIR/../scripts/stress-report.py" "$LOG_DIR" "${report_args[@]}" | tee "$LOG_DIR/ui-repetition-report.txt" || true
+  if [[ -n "$stop_reason" ]]; then
+    echo "INCOMPLETE REPETITION SERIES: $completed of $count repetitions of this job ran; $stop_reason" >&2
+    return 1
+  fi
+  (( failed == 0 ))
+}
+
 # Runs a package stage: build and test in one xcodebuild call, only the build with TAGWERK_BUILD_ONLY=1. A package has its
 # own build graph, so there is nothing to share and nothing to do between build and test.
 run_stage() {
@@ -694,9 +798,13 @@ else
     tagwerk_prepare_ui_simulator "$DESTINATION" "$SCRIPT_DIR/Tagwerk.xcodeproj" || stage_failed
     echo "    running the UI tests"
     ui_status=0
-    run_ui_tests "${UI_ARGS[@]}" || ui_status=$?
+    if [[ -n "${TAGWERK_UI_REPEAT:-}" ]]; then
+      run_ui_repetitions "${UI_ARGS[@]}" || ui_status=$?
+    else
+      run_ui_tests "${UI_ARGS[@]}" || ui_status=$?
+    fi
     # The list is reported even when the stage fails: a test that wobbles is worth knowing about.
-    if ui_retries_enabled; then
+    if [[ -z "${TAGWERK_UI_REPEAT:-}" ]] && ui_retries_enabled; then
       retry_logs=("$LOG_DIR/app-UI-tests.log")
       [[ ! -s "$LOG_DIR/app-UI-tests-retry.log" ]] || retry_logs+=("$LOG_DIR/app-UI-tests-retry.log")
       report_retried_ui_tests "$LOG_DIR/retried-ui-tests.md" "${retry_logs[@]}"

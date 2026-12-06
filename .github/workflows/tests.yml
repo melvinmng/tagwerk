@@ -1,5 +1,9 @@
 name: Tests
 
+# The title of a manual run carries its token (scripts/ci-remote-test.py finds its run by it); other runs keep their default title
+# (an empty result makes GitHub use it).
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && format('Tests [{0}] {1}', inputs.token, inputs.selection != '' && format('{0} x{1}', inputs.selection, inputs.repeat) || 'full set') || '' }}
+
 # Runs the local test script (app/test-all.sh) on GitHub-hosted macOS runners. CI is the gate before a merge; locally
 # only the fast stages and the UI test classes a change touches are run (see README, "Tests auf GitHub Actions").
 # Jobs (the names in quotes are the required checks of main, see "Required checks" below):
@@ -11,6 +15,8 @@ name: Tests
 #   scripts         "Script tests": the tests of the helper scripts (scripts/run-script-tests.sh), no build, a few minutes
 #   gate-fast       "Tests (fast)": cheap Linux job that is green when the jobs fast and scripts are green or were skipped
 #   gate-ui         "Tests (ui)": the same for the UI shards
+#   report          "UI report": only in a repetition series (manual run with a selection and repetitions, see "Manual runs"): joins the
+#                   logs of all UI jobs into one report of runs, failures and aborted runs per test
 # Required checks: main requires exactly "Tests (fast)" and "Tests (ui)" (branch protection, enforce_admins). Those names belong
 # to the gate jobs, which run on every pull request (if: always()), whatever the worker jobs did. A worker job that is skipped
 # (job-level `if` false) reports "Success" for a required check, and a job that is skipped because a job it needs failed would
@@ -35,8 +41,30 @@ name: Tests
 #                      (fixed since), every night one or two other tests hit an XCUITest timeout on the 3-core runner
 #                      ("Timed out while evaluating UI query", "Audit failed to complete in time"); the spindump of
 #                      2026-12-01 shows the app idle and the snapshot query waiting, not a hang of the app
-#   workflow_dispatch  like schedule (full UI test set, one retry), for any branch, so a manual run predicts the nightly
+#   workflow_dispatch  without inputs like schedule (full UI test set, one retry), for any branch, so a manual run predicts the
+#                      nightly. With inputs it runs a selection of UI tests, optionally repeated (see "Manual runs" below)
 #   push to main       build only, no tests: refreshes the build caches after every merge (see "Build cache" below)
+# Manual runs (workflow_dispatch; agents start them with scripts/ci-remote-test.py, README "Tests auf GitHub Actions"): the long UI runs
+# of the developer machine go here. Inputs, all optional (scripts/ci-dispatch-plan.py validates them in the job "changes"; the job
+# fails there, within seconds, when an input is wrong or the repetitions do not fit the time budget):
+#   selection  UI tests to run: `Class` or `Class/testMethod`, separated by spaces or commas. Empty (default): the full set in shards,
+#              exactly as before (the run of a manual run without inputs is unchanged).
+#   repeat     repetitions of the selection (default 1), spread over up to UI_SHARD_COUNT UI jobs (repetition k of N runs in the job
+#              that scripts/ci-dispatch-plan.py slice assigns; the repetitions of all jobs are numbered globally). Every repetition is
+#              a test run of its own without retry, so a flaky test shows as failed; the loop is TAGWERK_UI_REPEAT of app/test-all.sh.
+#              A selection run (also with repeat 1) never retries: the pull request gate retries once, a diagnostic run shows the truth.
+#   fast       auto (default: the fast job runs for a full run, not for a selection), yes or no
+#   collect    none (default), collect or collect-all: the audit collect mode of scripts/stress-audits.sh for the repetitions
+#   token      set by scripts/ci-remote-test.py: it is part of the run name ("Tests [token] ..."), so the script finds its run among runs
+#              that other agents started at the same time
+# A selection run skips the script tests and the fast job (unless fast=yes) and uses the job "UI report" for the result: every UI job
+# uploads its iteration logs (artifact ui-repetition-logs-<n>), the report job runs scripts/stress-report.py over all of them (a job that
+# did not deliver logs shows its repetitions as MISSING, counted as failed) and uploads the report as the artifact ui-report.
+# Time budget: a repetition job has the budget of a manual run (5400 s, TAGWERK_RUN_BUDGET_SECONDS); the plan estimates the repetitions
+# against it and refuses a series that does not fit, and the loop stops before a repetition that no longer fits and fails with
+# "INCOMPLETE REPETITION SERIES" instead of being cut off. The time limits and the watchdog apply to every repetition as to any UI test run.
+# Manual runs of one branch no longer wait for each other or replace each other (see "concurrency" below); the five macOS jobs that a
+# repository gets at the same time are the limit, further jobs queue.
 # What runs for a pull request (scripts/ci-changes.py, tested by scripts/tests/test_ci_changes.py):
 #   documentation only (docs/**, *.md, TODO.md)     nothing; the gates still start and finish green
 #   app/**, .github/**, scripts of the test run     fast, ui, script tests (the scripts of the test run are test-env.sh,
@@ -112,6 +140,32 @@ on:
     # Nightly, 02:17 UTC (an odd minute avoids the busy start of the hour).
     - cron: "17 2 * * *"
   workflow_dispatch:
+    inputs:
+      selection:
+        description: "UI tests to run: Class or Class/testMethod, separated by spaces or commas. Empty: the full UI test set"
+        type: string
+        required: false
+        default: ""
+      repeat:
+        description: "Repetitions of the selection (spread over up to 4 UI jobs, no retry). Needs a selection"
+        type: string
+        required: false
+        default: "1"
+      fast:
+        description: "Run the fast job too: auto = yes for the full set, no for a selection"
+        type: choice
+        options: ["auto", "yes", "no"]
+        default: "auto"
+      collect:
+        description: "Audit collect mode for the repetitions: the audits do not fail, the report lists the findings by how many repetitions had them"
+        type: choice
+        options: ["none", "collect", "collect-all"]
+        default: "none"
+      token:
+        description: "Request token of the helper script for agents (part of the run name); leave empty when starting a run by hand"
+        type: string
+        required: false
+        default: ""
   push:
     branches: [main]
     # A push that changes only documentation leaves the build unchanged, so its cache is still current. Here the filter
@@ -128,12 +182,15 @@ permissions:
 
 # A new push to the same pull request cancels the run that is still in progress. A new merge to main cancels the cache
 # build of the previous merge: only the newest commit matters for the cache, and its build starts from whatever the
-# cancelled build has not saved anyway (a cancelled run saves no cache). Nightly and manual runs of the same kind are
-# not cancelled while they run; they run one after another, and a newer waiting run replaces an older waiting one
-# (GitHub keeps at most one pending run per concurrency group). Push runs have their own group (the event name is part
-# of it), so a cache build never cancels or queues behind a nightly or manual run and the other way round.
+# cancelled build has not saved anyway (a cancelled run saves no cache). Nightly runs are not cancelled while they run;
+# they run one after another, and a newer waiting run replaces an older waiting one (GitHub keeps at most one pending
+# run per concurrency group). Every manual run has a group of its own (the run id is part of it): two runs started back
+# to back on one branch, from different agents or one after the other, both run (a shared group would silently drop the older
+# waiting one), and none cancels another; the limit is the number of macOS jobs GitHub runs at the same time. Push runs have their
+# own group (the event name is part of it), so a cache build never cancels or queues behind a nightly or manual run and the other
+# way round.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && format('{0}-{1}', github.event_name, github.run_id)) || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 env:
@@ -163,6 +220,10 @@ jobs:
       reason: ${{ steps.decide.outputs.reason }}
       ui_shards: ${{ steps.decide.outputs.ui_shards }}
       ui_shard_total: ${{ steps.decide.outputs.ui_shard_total }}
+      ui_mode: ${{ steps.decide.outputs.ui_mode }}
+      ui_selection: ${{ steps.decide.outputs.ui_selection }}
+      ui_repeat: ${{ steps.decide.outputs.ui_repeat }}
+      ui_collect: ${{ steps.decide.outputs.ui_collect }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -181,6 +242,11 @@ jobs:
           CURRENT_SHA: ${{ github.sha }}
           PULL_REQUEST_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          # Inputs of a manual run, passed as environment variables only (never pasted into the script text).
+          INPUT_SELECTION: ${{ inputs.selection }}
+          INPUT_REPEAT: ${{ inputs.repeat }}
+          INPUT_FAST: ${{ inputs.fast }}
+          INPUT_COLLECT: ${{ inputs.collect }}
         run: |
           set -euo pipefail
           changed_files=""
@@ -243,6 +309,33 @@ jobs:
             ui_shard_total="$UI_SHARD_COUNT"
           fi
 
+          # A manual run decides from its inputs (scripts/ci-dispatch-plan.py, tested by scripts/tests/test_ci_dispatch_plan.py). Without
+          # inputs the plan is the full run in shards, which is what the lines above decided. An invalid input fails this job.
+          ui_mode=shards ui_selection="" ui_repeat=1 ui_collect=none
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if ! plan=$(python3 -I scripts/ci-dispatch-plan.py plan --selection "$INPUT_SELECTION" --repeat "$INPUT_REPEAT" \
+                --fast "$INPUT_FAST" --collect "$INPUT_COLLECT" --max-jobs "$UI_SHARD_COUNT" 2> "$RUNNER_TEMP/plan-error.txt"); then
+              cat "$RUNNER_TEMP/plan-error.txt" >&2
+              echo "::error::$(tr '\n' ' ' < "$RUNNER_TEMP/plan-error.txt")"
+              exit 1
+            fi
+            echo "$plan"
+            while IFS='=' read -r key value; do
+              case "$key" in
+                run_fast) run_fast="$value" ;;
+                run_ui) run_ui="$value" ;;
+                run_scripts) run_scripts="$value" ;;
+                reason) reason="$value" ;;
+                ui_shards) ui_shards="$value" ;;
+                ui_shard_total) ui_shard_total="$value" ;;
+                ui_mode) ui_mode="$value" ;;
+                ui_selection) ui_selection="$value" ;;
+                ui_repeat) ui_repeat="$value" ;;
+                ui_collect) ui_collect="$value" ;;
+              esac
+            done <<<"$plan"
+          fi
+
           echo "$reason"
           {
             echo "run_fast=$run_fast"
@@ -251,6 +344,10 @@ jobs:
             echo "reason=$reason"
             echo "ui_shards=$ui_shards"
             echo "ui_shard_total=$ui_shard_total"
+            echo "ui_mode=$ui_mode"
+            echo "ui_selection=$ui_selection"
+            echo "ui_repeat=$ui_repeat"
+            echo "ui_collect=$ui_collect"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### Changes"
@@ -261,6 +358,10 @@ jobs:
             echo "| Fast tests | $run_fast |"
             echo "| UI tests ($ui_shard_total shard(s)) | $run_ui |"
             echo "| Script tests | $run_scripts |"
+            if [[ "$ui_mode" == "repeat" ]]; then
+              echo
+              echo "Repetition series: \`$ui_selection\` x $ui_repeat (audit mode: $ui_collect)"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   fast:
@@ -429,6 +530,27 @@ jobs:
         id: prepare
         uses: ./.github/actions/prepare-xcode-job
 
+      # Repetition series only: this job's part of the repetitions (see "Manual runs" in the header). The numbers are global, so the logs
+      # of all jobs can be reported together.
+      - name: Plan the repetitions of this job
+        if: ${{ needs.changes.outputs.ui_mode == 'repeat' }}
+        env:
+          REPEAT_TOTAL: ${{ needs.changes.outputs.ui_repeat }}
+          JOB_TOTAL: ${{ needs.changes.outputs.ui_shard_total }}
+          JOB_INDEX: ${{ matrix.shard }}
+          COLLECT_MODE: ${{ needs.changes.outputs.ui_collect }}
+        run: |
+          set -euo pipefail
+          read -r first_part count_part < <(/usr/bin/python3 -I scripts/ci-dispatch-plan.py slice "$REPEAT_TOTAL" "$JOB_TOTAL" "$JOB_INDEX")
+          first="${first_part#first=}"
+          count="${count_part#count=}"
+          {
+            echo "TAGWERK_UI_REPEAT=$count"
+            echo "TAGWERK_UI_REPEAT_OFFSET=$((first - 1))"
+            if [[ "$COLLECT_MODE" != "none" ]]; then echo "TAGWERK_UI_COLLECT=$COLLECT_MODE"; fi
+          } >> "$GITHUB_ENV"
+          echo "Job $JOB_INDEX of $JOB_TOTAL runs repetitions $first to $((first + count - 1)) of $REPEAT_TOTAL"
+
       - name: Restore the build cache
         id: build_cache
         uses: actions/cache/restore@v6
@@ -449,10 +571,13 @@ jobs:
         env:
           # ui = UI test scheme (app and UI test runner). With TAGWERK_BUILD_ONLY (job environment) it is built, not tested.
           TAGWERK_ONLY_UI_TESTS: "1"
-          # Shard I of N of the UI test classes (ignored by a build-only run).
-          TAGWERK_UI_SHARD: ${{ matrix.shard }}/${{ needs.changes.outputs.ui_shard_total }}
+          # Shard I of N of the UI test classes (ignored by a build-only run). A selection run (manual run with a selection) has no shards:
+          # it runs the selection (TAGWERK_UI_ONLY, the two exclude each other), the repetitions of this job come from the step above.
+          TAGWERK_UI_SHARD: ${{ needs.changes.outputs.ui_mode != 'repeat' && format('{0}/{1}', matrix.shard, needs.changes.outputs.ui_shard_total) || '' }}
+          TAGWERK_UI_ONLY: ${{ needs.changes.outputs.ui_selection }}
           # Pull requests run the reduced UI test set, nightly and manual runs the full one; all of them retry each failed UI test
-          # once (the unit stages never retry) and list the retried tests in the job summary (see "Triggers" in the header).
+          # once (the unit stages never retry) and list the retried tests in the job summary (see "Triggers" in the header). A
+          # repetition series never retries (TAGWERK_UI_REPEAT ignores this setting).
           TAGWERK_UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
           TAGWERK_UI_TEST_RETRIES: "1"
           TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
@@ -481,11 +606,39 @@ jobs:
         timeout-minutes: 5
         run: scripts/ci-collect-artifacts.sh "$RUNNER_TEMP/tagwerk-test-diagnostics.tar.gz" "$RUNNER_TEMP/tagwerk-test-logs" "$RUNNER_TEMP/tagwerk-test-results"
 
+      # Repetition series only: the iteration logs (and collect files) of this job for the job "UI report". They are packed after the step
+      # above has stopped what a timeout left running, and uploaded whatever the result was.
+      - name: Pack the logs of the repetitions
+        id: pack_repetitions
+        if: ${{ always() && needs.changes.outputs.ui_mode == 'repeat' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          shopt -s nullglob
+          log_dir="$RUNNER_TEMP/tagwerk-test-logs"
+          files=("$log_dir"/iteration-*.log "$log_dir"/collect-*.txt)
+          if (( ${#files[@]} > 0 )); then
+            tar -czf "$RUNNER_TEMP/ui-repetition-logs-${{ matrix.shard }}.tar.gz" -C "$log_dir" "${files[@]##*/}"
+          else
+            echo "::warning::This job wrote no repetition log."
+          fi
+
+      - name: Upload the logs of the repetitions
+        if: ${{ always() && needs.changes.outputs.ui_mode == 'repeat' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-repetition-logs-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ui-repetition-logs-${{ matrix.shard }}.tar.gz
+          compression-level: 0
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Write job summary
         if: ${{ !cancelled() }}
         timeout-minutes: 3
         env:
           JOB_NAME: ui shard ${{ matrix.shard }}/${{ needs.changes.outputs.ui_shard_total }}
+          UI_MODE: ${{ needs.changes.outputs.ui_mode }}
           JOB_STATUS: ${{ job.status }}
           BUILD_ONLY: ${{ github.event_name == 'push' && '1' || '' }}
           UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
@@ -516,7 +669,14 @@ jobs:
               echo "- $(basename "$log" .log): $compile_steps compile steps"
             done
             echo
-            if [[ -z "$BUILD_ONLY" ]]; then
+            if [[ -z "$BUILD_ONLY" && "$UI_MODE" == "repeat" ]]; then
+              # Repetition series: the report of this job (the job "UI report" joins the reports of all jobs).
+              echo "Repetition series, no retry. Report of this job:"
+              echo
+              echo '```'
+              cat "$LOG_DIR/ui-repetition-report.txt" 2> /dev/null || echo "(no report: the repetitions did not start)"
+              echo '```'
+            elif [[ -z "$BUILD_ONLY" ]]; then
               echo "UI test set: $UI_TEST_SET, retries: $([[ "$UI_TEST_RETRIES" == "1" ]] && echo "failed tests once more" || echo none)"
               # The duration of this shard: input for app/TagwerkUITests/ui-test-durations.txt (compare the shards).
               if [[ -f "$LOG_DIR/app-UI-tests.log" ]]; then
@@ -582,6 +742,73 @@ jobs:
       - name: Run the script tests
         timeout-minutes: 10
         run: scripts/run-script-tests.sh
+
+  report:
+    name: UI report
+    # Repetition series only (manual run with a selection): one report over the logs of all UI jobs. Not a required check; the UI jobs
+    # themselves are red when a repetition failed, this job shows which tests failed how often.
+    needs: [changes, ui]
+    if: ${{ always() && needs.changes.outputs.ui_mode == 'repeat' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download the logs of the repetitions
+        # A job that timed out or never started delivers no logs; the report then lists its repetitions as missing.
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ui-repetition-logs-*
+          path: ${{ runner.temp }}/repetition-archives
+          merge-multiple: true
+
+      - name: Report
+        env:
+          REPEAT_TOTAL: ${{ needs.changes.outputs.ui_repeat }}
+          COLLECT_MODE: ${{ needs.changes.outputs.ui_collect }}
+          SELECTION: ${{ needs.changes.outputs.ui_selection }}
+          UI_RESULT: ${{ needs.ui.result }}
+        run: |
+          set -u
+          run_dir="$RUNNER_TEMP/repetitions"
+          mkdir -p "$run_dir"
+          for archive in "$RUNNER_TEMP"/repetition-archives/*.tar.gz; do
+            [[ -f "$archive" ]] || continue
+            tar -xzf "$archive" -C "$run_dir"
+          done
+          options=(--expected "$REPEAT_TOTAL")
+          case "$COLLECT_MODE" in
+            collect) options+=(--collect) ;;
+            collect-all) options+=(--collect-all) ;;
+          esac
+          status=0
+          python3 -I scripts/stress-report.py "$run_dir" "${options[@]}" > "$RUNNER_TEMP/ui-report.txt" || status=$?
+          cat "$RUNNER_TEMP/ui-report.txt"
+          {
+            echo "### UI report"
+            echo "Selection: \`$SELECTION\`, repetitions: $REPEAT_TOTAL, audit mode: $COLLECT_MODE, UI jobs: $UI_RESULT"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/ui-report.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload the report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-report
+          path: ${{ runner.temp }}/ui-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
 
   gate-fast:
     # The required check "Tests (fast)". It runs whatever the jobs it needs did (a push to main has no required checks).

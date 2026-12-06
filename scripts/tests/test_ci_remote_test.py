@@ -1,0 +1,348 @@
+"""Tests of the helper that sends UI test runs to GitHub Actions (scripts/ci-remote-test.py).
+
+The pure logic is tested with fixtures of `gh` output; the branch check runs against a temporary repository with a bare remote; the whole
+flow runs with a stub `gh` that answers from canned JSON. Nothing contacts GitHub.
+
+Run: /usr/bin/python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v
+"""
+import contextlib
+import datetime
+import importlib.util
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+SCRIPT = ROOT / "scripts" / "ci-remote-test.py"
+spec = importlib.util.spec_from_file_location("ci_remote_test", SCRIPT)
+remote = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(remote)
+
+SHA = "a" * 40
+OTHER_SHA = "b" * 40
+
+
+class SelectionAndTokenTests(unittest.TestCase):
+    def test_selectionIsSplitOnSpacesAndCommasWithoutDuplicates(self):
+        self.assertEqual(remote.normalize_selection(["A, B", "A/testX", " B  "]), "A B A/testX")
+        self.assertEqual(remote.normalize_selection([]), "")
+
+    def test_tokenIsUniquePerCallAndSafeInARunName(self):
+        now = datetime.datetime(2026, 12, 6, 9, 5, 7, tzinfo=datetime.timezone.utc)
+        self.assertEqual(remote.new_token(now, "0a1b2c"), "rt-20261206090507-0a1b2c")
+        self.assertNotEqual(remote.new_token(), remote.new_token())
+        self.assertRegex(remote.new_token(), r"^rt-\d{14}-[0-9a-f]{6}$")
+
+    def test_dispatchFieldsAreStrings(self):
+        self.assertEqual(remote.dispatch_arguments("A B", 4, "no", "collect", "rt-1"),
+                         {"selection": "A B", "repeat": "4", "fast": "no", "collect": "collect", "token": "rt-1"})
+
+
+class FindRunTests(unittest.TestCase):
+    RUNS = [
+        {"databaseId": 3, "displayTitle": "Tests [rt-other] ShortUITests x4", "headSha": SHA},
+        {"databaseId": 2, "displayTitle": "Tests [rt-mine] ShortUITests x4", "headSha": SHA},
+        {"databaseId": 1, "displayTitle": "Nightly", "headSha": SHA},
+    ]
+
+    def test_theRunWithMyTokenIsFound_notTheLatestOne(self):
+        self.assertEqual(remote.find_run(self.RUNS, "rt-mine", SHA)["databaseId"], 2)
+
+    def test_noRunWithTheTokenYet_isNone(self):
+        self.assertIsNone(remote.find_run(self.RUNS, "rt-new", SHA))
+        self.assertIsNone(remote.find_run([], "rt-mine", SHA))
+
+    def test_aTokenIsNotMatchedAsAPrefix(self):
+        runs = [{"databaseId": 9, "displayTitle": "Tests [rt-mine-2] x", "headSha": SHA}]
+        self.assertIsNone(remote.find_run(runs, "rt-mine", SHA))
+
+    def test_aRunOfAnotherCommit_isRefused(self):
+        with self.assertRaisesRegex(remote.Refused, "branch moved"):
+            remote.find_run(self.RUNS, "rt-mine", OTHER_SHA)
+
+
+class RemoteStateTests(unittest.TestCase):
+    def test_messages(self):
+        self.assertEqual(remote.remote_state_message(SHA, SHA, False, False), "")
+        self.assertIn("not pushed to the remote", remote.remote_state_message(SHA, None, False, False))
+        self.assertIn("commits that are not pushed", remote.remote_state_message(SHA, OTHER_SHA, True, False))
+        self.assertIn("remote branch has commits that this checkout lacks", remote.remote_state_message(SHA, OTHER_SHA, False, True))
+        self.assertIn("diverged", remote.remote_state_message(SHA, OTHER_SHA, False, False))
+
+
+class ResultTests(unittest.TestCase):
+    def jobs(self, *conclusions):
+        return [{"name": f"job {index}", "conclusion": value, "status": "completed"} for index, value in enumerate(conclusions)]
+
+    def test_exitCodes(self):
+        self.assertEqual(remote.exit_code_for({"conclusion": "success"}, self.jobs("success", "skipped")), remote.EXIT_PASSED)
+        self.assertEqual(remote.exit_code_for({"conclusion": "failure"}, self.jobs("success", "failure")), remote.EXIT_FAILED)
+        self.assertEqual(remote.exit_code_for({"conclusion": "cancelled"}, self.jobs("success", "cancelled")), remote.EXIT_CANCELLED)
+        # A failed job wins over a cancelled sibling.
+        self.assertEqual(remote.exit_code_for({"conclusion": "failure"}, self.jobs("cancelled", "failure")), remote.EXIT_FAILED)
+        self.assertEqual(remote.exit_code_for({"conclusion": "success"}, self.jobs("timed_out")), remote.EXIT_FAILED)
+
+    def test_jobTableAndProgress(self):
+        jobs = [{"name": "UI shard (1/2)", "conclusion": "success", "status": "completed", "startedAt": "2026-12-06T10:00:00Z",
+                 "completedAt": "2026-12-06T10:42:05Z"},
+                {"name": "UI shard (2/2)", "conclusion": None, "status": "in_progress"}]
+        table = remote.job_table(jobs)
+        self.assertIn("success      UI shard (1/2)", table)
+        self.assertIn("42 min 05 s", table)
+        self.assertIn("in_progress  UI shard (2/2)", table)
+        self.assertEqual(remote.progress_summary(jobs), "1 in_progress, 1 success")
+        self.assertEqual(remote.progress_summary([]), "no jobs yet")
+
+    def test_failedTestsAndRetriesAreReadFromAJobLog(self):
+        log = "\n".join([
+            "2026-12-06T10:00:01.1234567Z Test Case '-[TagwerkUITests.AuditUITests testAudit]' failed (30.0 seconds).",
+            "2026-12-06T10:00:02.1234567Z Test Case 'AuditUITests.testAudit()' failed (1.0 seconds).",
+            "2026-12-06T10:00:03.1234567Z Test Case '-[TagwerkUITests.NotesUITests testNote]' passed (3.0 seconds).",
+            "2026-12-06T10:00:04.1234567Z Test Case '-[TagwerkUITests.NotesUITests testOther]' failed (3.0 seconds).",
+            "2026-12-06T10:00:05.1234567Z RETRIED UI TESTS",
+            "2026-12-06T10:00:05.1234567Z   - FlakyUITests/testFlaky",
+            "2026-12-06T10:00:06.1234567Z ==> string catalogs",
+        ])
+        self.assertEqual(remote.failed_tests_from_log(log), ["AuditUITests/testAudit", "NotesUITests/testOther"])
+        self.assertEqual(remote.retried_block_from_log(log), ["  - FlakyUITests/testFlaky"])
+        self.assertEqual(remote.retried_block_from_log("nothing"), [])
+
+
+class PlanCheckTests(unittest.TestCase):
+    def test_theRealPlanAcceptsARealClassAndRefusesAnUnknownOne(self):
+        plan = remote.check_plan("AssistantCardLargeTextUITests", 4, "auto", "none")
+        self.assertEqual((plan["ui_mode"], plan["ui_repeat"]), ("repeat", "4"))
+        with self.assertRaisesRegex(remote.Refused, "Unknown UI test class"):
+            remote.check_plan("NoSuchUITests", 1, "auto", "none")
+        with self.assertRaisesRegex(remote.Refused, "do not fit"):
+            remote.check_plan("AccessibilityAuditUITests", 40, "auto", "none")
+
+
+class GitFixture(unittest.TestCase):
+    """A working repository with a bare remote called origin."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        base = Path(self.directory.name)
+        self.remote_path, self.work = base / "remote.git", base / "work"
+        self.git(base, "init", "--bare", "-b", "main", str(self.remote_path))
+        self.git(base, "init", "-b", "feature", str(self.work))
+        self.git(self.work, "config", "user.email", "test@example.com")
+        self.git(self.work, "config", "user.name", "Test")
+        self.git(self.work, "remote", "add", "origin", str(self.remote_path))
+        self.commit("first")
+        previous = os.getcwd()
+        os.chdir(self.work)
+        self.addCleanup(os.chdir, previous)
+
+    def git(self, directory, *arguments):
+        return subprocess.run(["git", *arguments], cwd=directory, capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self, name):
+        (self.work / f"{name}.txt").write_text(name)
+        self.git(self.work, "add", ".")
+        self.git(self.work, "commit", "-m", name)
+
+
+class BranchCheckTests(GitFixture):
+    def test_aPushedBranchAtItsRemote_passesAndReturnsTheCommit(self):
+        self.git(self.work, "push", "-u", "origin", "feature")
+        self.assertEqual(remote.check_branch("feature", True), self.git(self.work, "rev-parse", "HEAD"))
+
+    def test_aBranchThatIsNotPushed_isRefused(self):
+        with self.assertRaisesRegex(remote.Refused, "not pushed"):
+            remote.check_branch("feature", True)
+
+    def test_unpushedCommits_areRefused(self):
+        self.git(self.work, "push", "-u", "origin", "feature")
+        self.commit("second")
+        with self.assertRaisesRegex(remote.Refused, "not pushed"):
+            remote.check_branch("feature", True)
+
+    def test_aRemoteThatIsAhead_isRefused(self):
+        self.git(self.work, "push", "-u", "origin", "feature")
+        self.commit("second")
+        self.git(self.work, "push", "origin", "feature")
+        self.git(self.work, "reset", "--hard", "HEAD~1")
+        with self.assertRaisesRegex(remote.Refused, "lacks"):
+            remote.check_branch("feature", True)
+
+    def test_divergedBranches_areRefused(self):
+        self.git(self.work, "push", "-u", "origin", "feature")
+        self.commit("second")
+        self.git(self.work, "push", "origin", "feature")
+        self.git(self.work, "reset", "--hard", "HEAD~1")
+        self.commit("other")
+        with self.assertRaisesRegex(remote.Refused, "diverged"):
+            remote.check_branch("feature", True)
+
+    def test_aDetachedHead_isRefused(self):
+        with self.assertRaisesRegex(remote.Refused, "detached"):
+            remote.check_branch("HEAD", True)
+
+    def test_uncommittedChangesOnlyWarn(self):
+        self.git(self.work, "push", "-u", "origin", "feature")
+        (self.work / "dirty.txt").write_text("x")
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            remote.check_branch("feature", False)
+        self.assertIn("uncommitted changes", errors.getvalue())
+
+
+STUB_GH = r'''#!/usr/bin/python3
+import json, os, sys
+state_path = os.environ["STUB_GH_STATE"]
+state = json.load(open(state_path))
+state.setdefault("calls", []).append(sys.argv[1:])
+arguments = sys.argv[1:]
+output = ""
+if arguments[:2] == ["workflow", "run"]:
+    fields = dict(item.split("=", 1) for index, item in enumerate(arguments) if index and arguments[index - 1] == "-f")
+    state["token"] = fields["token"]
+elif arguments[:2] == ["run", "list"]:
+    runs = []
+    if state.get("token") and state.get("polls", 0) >= state.get("visible_after", 0):
+        runs.append({"databaseId": 77, "displayTitle": f"Tests [{state['token']}] x", "headSha": state["head"], "url": "https://example.test/runs/77"})
+    runs.append({"databaseId": 99, "displayTitle": "Tests [rt-someone-else] y", "headSha": state["head"], "url": "u"})
+    state["polls"] = state.get("polls", 0) + 1
+    output = json.dumps(runs)
+elif arguments[:2] == ["run", "view"]:
+    output = json.dumps(state["view"])
+elif arguments[:2] == ["run", "download"]:
+    out = arguments[arguments.index("-D") + 1]
+    if state.get("report"):
+        open(os.path.join(out, "ui-report.txt"), "w").write(state["report"])
+elif arguments[0] == "api" and arguments[1].endswith("/logs"):
+    output = state.get("log", "")
+elif arguments[0] == "api" and arguments[1].endswith("/artifacts"):
+    output = "ui-report\nui-repetition-logs-1\n"
+json.dump(state, open(state_path, "w"))
+sys.stdout.write(output)
+'''
+
+
+class FlowTests(GitFixture):
+    def setUp(self):
+        super().setUp()
+        self.git(self.work, "push", "-u", "origin", "feature")
+        self.head = self.git(self.work, "rev-parse", "HEAD")
+        # The helper runs scripts/ci-dispatch-plan.py of its own checkout; the temporary repository has no UI tests, so the plan check is
+        # replaced by a fixed answer and the real plan is tested in test_ci_dispatch_plan.py.
+        self.bin = Path(self.directory.name) / "bin"
+        self.bin.mkdir()
+        gh = self.bin / "gh"
+        gh.write_text(STUB_GH)
+        gh.chmod(0o755)
+        self.state_path = Path(self.directory.name) / "state.json"
+        self.write_state({"head": self.head, "view": self.view("completed", "success", ["success", "success"]), "report": ""})
+        environment = mock.patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "STUB_GH_STATE": str(self.state_path),
+                                                   "CI_REMOTE_TEST_POLL_SECONDS": "0.01"})
+        environment.start()
+        self.addCleanup(environment.stop)
+        plan = mock.patch.object(remote, "check_plan", return_value={"reason": "stub plan"})
+        plan.start()
+        self.addCleanup(plan.stop)
+
+    def view(self, status, conclusion, job_conclusions):
+        jobs = [{"name": f"UI shard ({index + 1}/{len(job_conclusions)})", "databaseId": 100 + index, "status": "completed",
+                 "conclusion": value, "startedAt": "2026-12-06T10:00:00Z", "completedAt": "2026-12-06T10:10:00Z"}
+                for index, value in enumerate(job_conclusions)]
+        return {"status": status, "conclusion": conclusion, "jobs": jobs, "url": "https://example.test/runs/77"}
+
+    def write_state(self, state):
+        self.state_path.write_text(json.dumps(state))
+
+    def read_state(self):
+        return json.loads(self.state_path.read_text())
+
+    def run_main(self, *arguments):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = remote.main(["--branch", "feature", "--out", str(Path(self.directory.name) / "out"), *arguments])
+        return code, output.getvalue()
+
+    def test_aPassingSelectionRun_dispatchesWithTheTokenAndPrintsTheResult(self):
+        (Path(self.directory.name) / "out").mkdir()
+        state = self.read_state()
+        state["report"] = "Iterations: 4 of 4 expected\n"
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--repeat", "4")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        state = self.read_state()
+        dispatch = next(call for call in state["calls"] if call[:2] == ["workflow", "run"])
+        self.assertIn("selection=ShortUITests", dispatch)
+        self.assertIn("repeat=4", dispatch)
+        self.assertIn("fast=auto", dispatch)
+        self.assertIn(f"token={state['token']}", dispatch)
+        self.assertIn("--ref", dispatch)
+        self.assertIn("Run 77 started", output)
+        self.assertIn("success      UI shard (1/2)", output)
+        self.assertIn("Iterations: 4 of 4 expected", output)
+        self.assertIn("Artifacts: ui-report, ui-repetition-logs-1", output)
+
+    def test_theRunIsFoundAmongOthersAndAfterItBecomesVisible(self):
+        state = self.read_state()
+        state["visible_after"] = 2
+        self.write_state(state)
+        code, output = self.run_main("ShortUITests", "--no-wait")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Run 77 started", output)
+        self.assertGreaterEqual(self.read_state()["polls"], 3)
+
+    def test_aFailingRun_exitsWithOneAndNamesTheFailedTests(self):
+        state = self.read_state()
+        state["view"] = self.view("completed", "failure", ["success", "failure"])
+        state["log"] = "2026-12-06T10:00:04.1Z Test Case '-[TagwerkUITests.NotesUITests testOther]' failed (3.0 seconds).\n"
+        self.write_state(state)
+        code, output = self.run_main("NotesUITests")
+        self.assertEqual(code, remote.EXIT_FAILED, output)
+        self.assertIn("FAILED TESTS in UI shard (2/2)", output)
+        self.assertIn("- NotesUITests/testOther", output)
+
+    def test_aRunThatDoesNotFinish_timesOutAndTellsHowToContinue(self):
+        state = self.read_state()
+        state["view"] = self.view("in_progress", None, ["success", None])
+        self.write_state(state)
+        with mock.patch.object(remote, "wait_for_run", wraps=remote.wait_for_run):
+            code, output = self.run_main("ShortUITests", "--timeout", "0")
+        self.assertEqual(code, remote.EXIT_TIMEOUT, output)
+        self.assertIn("--attach 77", output)
+
+    def test_attachWaitsForAnExistingRun(self):
+        code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertEqual([call for call in self.read_state()["calls"] if call[:2] == ["workflow", "run"]], [])
+
+    def test_dryRunDispatchesNothing(self):
+        code, output = self.run_main("ShortUITests", "--dry-run")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertEqual(self.read_state().get("calls", []), [])
+        self.assertIn("Dry run", output)
+
+    def test_anUnpushedBranchIsRefusedBeforeAnythingIsDispatched(self):
+        self.commit("local only")
+        code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_REFUSED, output)
+        self.assertEqual(self.read_state().get("calls", []), [])
+
+    def test_aMissingOrAmbiguousSelectionIsAUsageError(self):
+        self.assertEqual(self.run_main()[0], remote.EXIT_USAGE)
+        self.assertEqual(self.run_main("ShortUITests", "--full")[0], remote.EXIT_USAGE)
+
+    def test_refusedInputsOfThePlanAreRefused(self):
+        with mock.patch.object(remote, "check_plan", side_effect=remote.Refused("Unknown UI test class")):
+            code, output = self.run_main("NoSuchUITests")
+        self.assertEqual(code, remote.EXIT_REFUSED)
+        self.assertIn("Unknown UI test class", output)
+        self.assertEqual(self.read_state().get("calls", []), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
