@@ -562,6 +562,18 @@ build_for_testing() {
   local started=$SECONDS watchdog_status=0
   echo "    $CURRENT_STAGE: xcodebuild build-for-testing started (log: $log)"
   run_xcodebuild_watched "$CURRENT_STAGE: build" "$log" truncate build-for-testing "${result_args[@]}" "$@" || watchdog_status=$?
+  # xcodebuild can crash at its start, before it compiles anything, when CoreSimulator reads an inconsistent device set of the
+  # host (pull request 380, run 47669841880, UI shard 2: "Invalid parameter not satisfying: devicePair" in
+  # -[SimDeviceSet addDevicePairAsync:] on a fresh runner). That is a fault of the host, not of the build, so the build runs once
+  # more; the log of the crashed attempt is kept next to the new one.
+  if (( watchdog_status != 0 && watchdog_status != 124 )) && grep -q "Terminating app due to uncaught exception" "$log" \
+      && grep -q "CoreSimulator" "$log" && ! grep -qE "^(SwiftCompile|CompileSwift|CompileC|SwiftDriver) " "$log"; then
+    cp "$log" "${log%.log}-crashed-start.log"
+    echo "    xcodebuild crashed in CoreSimulator before building (log: ${log%.log}-crashed-start.log); starting the build once more" >&2
+    [[ -z "$RESULTS_DIR" ]] || rm -rf "$RESULTS_DIR/${CURRENT_STAGE// /-}-build.xcresult"
+    watchdog_status=0
+    run_xcodebuild_watched "$CURRENT_STAGE: build" "$log" truncate build-for-testing "${result_args[@]}" "$@" || watchdog_status=$?
+  fi
   if (( watchdog_status != 0 )); then
     FAILED_PHASE="build"
     (( watchdog_status != 124 )) || FAILED_PHASE="hang"
