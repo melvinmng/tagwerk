@@ -610,6 +610,7 @@ final class PlanningModel {
     /// first entry. Paging with `step(_:)` never does this.
     func jump(to day: PlanDay) {
         anchor = day
+        unplannedDrawerRequestServed()
         if day == today {
             pendingOpeningDay = nil
             nowAlignmentToken += 1
@@ -624,9 +625,38 @@ final class PlanningModel {
         pendingOpeningDay = nil
     }
 
+    // MARK: Drawer "Ungeplant" on request
+
+    /// How many times the drawer "Ungeplant" was asked for (link `plan/unplanned`, widget "Ungeplant"). The drawer reacts to every
+    /// request, also to a second one while the week is already shown.
+    private(set) var unplannedDrawerRequests = 0
+    /// A request that no drawer has served yet. The week view may not exist when the request arrives, and a drawer without
+    /// unplanned tasks is not on screen; the drawer that appears next serves it. Dropped when a day is opened or the tab is left,
+    /// so a late drawer never opens for a request of the past.
+    private(set) var unplannedDrawerRequestIsOpen = false
+
+    func requestUnplannedDrawer() {
+        unplannedDrawerRequests += 1
+        unplannedDrawerRequestIsOpen = true
+    }
+
+    /// The drawer took the request over, or it became obsolete.
+    func unplannedDrawerRequestServed() {
+        unplannedDrawerRequestIsOpen = false
+    }
+
+    /// The week of today with the drawer "Ungeplant" at medium height: the view in which tasks are dragged onto days. Like
+    /// `openPlanWeek` of the weekly review; the drawer appears only while there are unplanned tasks.
+    func showUnplanned() {
+        scope = .week
+        anchor = today
+        requestUnplannedDrawer()
+    }
+
     /// The plan tab left the screen (another tab, or the app went to the background).
     func planBecameHidden(at time: Date) {
         if hiddenSince == nil { hiddenSince = time }
+        unplannedDrawerRequestServed()
     }
 
     /// The plan tab is back; after a longer absence the day view of today aligns to "now" again.

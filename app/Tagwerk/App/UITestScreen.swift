@@ -63,6 +63,15 @@ extension AppEnvironment {
     }
 }
 
+extension AppEnvironment {
+    /// UI test mode only: hands the route of `-TagwerkUITestRoute` to the router, which the root view then opens like a link.
+    /// Called together with `openUITestScreen()`, before the app reports itself as ready.
+    func openUITestRoute() {
+        guard let route = UITestMode.route else { return }
+        router.open(route)
+    }
+}
+
 /// UI test mode only: the picker sheets of a GitHub issue with invented data, opened over the tabs by `-TagwerkUITestScreen`.
 struct UITestPickerSheets: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
