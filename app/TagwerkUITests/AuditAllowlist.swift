@@ -288,6 +288,23 @@ enum AuditAllowlist {
             + "the layout change of `TimelineLine`, before it 36 x 204 pt in a column of 48 pt). The AX5 audit of the list reports no clipping. A "
             + "partial lack of support that a text does not show in the measurement of its own size is the behaviour of the audit that the entries "
             + "for the rows of \"Aufgaben\" and \"Suche\" above record for lists as well."),
+        Entry(auditType: .dynamicType, labels: ["Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe\\."], screens: ["Planen (Liste)"], reason:
+            "The hint of the empty section \"Geplant ohne Uhrzeit\" of the day list (`TaskSections`: a plain `Text` in `.subheadline` in a list row, no "
+            + "fixed font size, line limit, scale factor or frame). The audit reports it as \"partially unsupported\", but the text does grow: frames read "
+            + "from the accessibility tree in runs with the size forced inside the app (`-TagwerkUITestTextSize`, 2026-12-06) are 370 x 68 pt at the "
+            + "default size, 370 x 138 pt at AX2 and 370 x 321 pt at AX5 (wrapping onto more lines at the same width; the header above it measures "
+            + "40, 60 and 145 pt). The report does not depend on the position: the Dynamic "
+            + "Type check alone named the hint in every state of the list in which it was on the screen (top of the hint at 225, 248, 386 and "
+            + "638 pt on the 874 pt screen; 6 passes at 4 positions), and with it the other plain `Text` of two lines of the page, the footer \"„Heute“ legt die "
+            + "Aufgabe für heute fest; …\" (also built by `DayPanelText`), and not the one-line section headers. It is the behaviour of the audit that "
+            + "the entries for single-line `.subheadline` texts of \"Aufgaben\" and the lunch break row above record for lists. "
+            + "Variants of the hint (`.body` instead of `.subheadline`, `.frame(maxWidth: .infinity)`, `.fixedSize(horizontal: false, vertical: true)`, the text "
+            + "without the quotation marks, `Text(LocalizedStringKey(…))`) were each named in three of three passes of the Dynamic Type check alone "
+            + "(run 47701814709, CI), so neither the font style, the frame, the quotation marks nor the way the string is built decides it. "
+            + "In the combined pass of CI the findings of the "
+            + "Dynamic Type check come with or without their element (see `audit`): the eight findings without an element of the first pass "
+            + "were unconfirmed in each of the eight launches of run 47687717825, while this finding came with its element in all three passes "
+            + "of run 47680398449 (host load 216 to 258) and failed the test. Stays on the device test list (large text)."),
         Entry(auditType: .dynamicType, labels: [
             "HEUTE · KW \\d+", "[A-Z][a-z]\\. \\d+\\. [A-Z][a-zä]+\\.", "[A-Z][a-zäöü]+, \\d+\\. [A-Z][a-zä]+\\.?", "Auswählen",
         ], screens: ["Aufgaben"] + gridScreens + listScreens, reason:
