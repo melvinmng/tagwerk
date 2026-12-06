@@ -133,6 +133,11 @@ enum AuditAllowlist {
             + "texts that do not sit on the card."
             + " Patterns that no finding matched in either measurement stay: the evening runs of the measurement are incomplete (one of three failed "
             + "each time) and earlier runs reported them; only patterns that were reported in every repetition before and in none after were struck."),
+        Entry(auditType: .contrast, labels: ["HEUTE · KW \\d+"], screens: listScreens, reason:
+            "The eyebrow of the date title in the navigation bar of \"Planen\" (accent colour, caption) on the glass of the bar, over the list that "
+            + "scrolls under it: the same element that the entry of the secondary texts above accepts for the hour grid (`HEUTE · KW \\d+`). Reported "
+            + "\"nearly passed\" once in the AX5/dark run of the lower part of the day list (full run of 2026-12-06) and in none of the two other "
+            + "runs of that screen; the text is a system bar item whose background is the glass over the content of the moment, not a colour of the app."),
         Entry(auditType: .contrast, labels: ["P\\d", "Demo Aufgaben"], screens: ["Aufgaben"], reason: "The priority mark and the section title of the last rows that reach under the translucent tab bar of "
             + "\"Aufgaben\" (frame at the lower edge of the screen, behind the bar). The row \"Bible Study\" above the list moved the rows down, so "
             + "the audit measures the mark against the glass of the bar; it is a position artefact of the demo list, not a colour of the mark itself "
