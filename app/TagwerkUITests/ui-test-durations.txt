@@ -61,3 +61,4 @@ PlanHeaderLayoutUITests 245
 PlanOverlapUITests 50
 ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
+DayGridDragUITests 120
