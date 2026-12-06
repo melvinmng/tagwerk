@@ -1,0 +1,322 @@
+{
+  "parts": [
+    {
+      "number": 1,
+      "name": "Ground rules for dealing with people"
+    },
+    {
+      "number": 2,
+      "name": "Six ways to be likeable"
+    },
+    {
+      "number": 3,
+      "name": "Winning others over to your view"
+    },
+    {
+      "number": 4,
+      "name": "Leading without hurting"
+    }
+  ],
+  "cards": [
+    {
+      "number": 1,
+      "part": 1,
+      "title": "Don’t criticize, condemn or complain",
+      "question": "Why does criticism rarely change behavior?",
+      "motto": "Understand, don’t condemn",
+      "idea": "Criticism makes people defensive. They justify themselves instead of thinking, and mostly remember the hurt.",
+      "reason": "Hardly anyone sees themselves as the one at fault. When attacked, people defend their self-image.",
+      "practice": "Before you criticize, ask yourself why the other person acted that way. Understanding achieves more than judging."
+    },
+    {
+      "number": 2,
+      "part": 1,
+      "title": "Give honest, sincere appreciation",
+      "question": "What is the difference between appreciation and flattery?",
+      "motto": "Be specific, be sincere",
+      "idea": "People want to feel valued. Genuine appreciation meets that need and opens doors.",
+      "reason": "Flattery is cheap and insincere, and people see through it. Appreciation comes from the heart and is specific.",
+      "practice": "Praise specifically: not “well done,” but what exactly was good and how it helped you."
+    },
+    {
+      "number": 3,
+      "part": 1,
+      "title": "Awaken a real desire in the other person",
+      "question": "What should you start from when you want to move someone?",
+      "motto": "Their goals, not mine",
+      "idea": "Everyone is first interested in what they want themselves. To persuade, talk about the other person’s goals.",
+      "reason": "Your own wishes motivate no one. Benefit to the other person does.",
+      "practice": "Before every conversation, ask: what’s in it for them? Phrase your request from their point of view."
+    },
+    {
+      "number": 4,
+      "part": 2,
+      "title": "Take a genuine interest in others",
+      "question": "Why do you win more friends with interest than with self-promotion?",
+      "motto": "Be interested, not interesting",
+      "idea": "Someone who is honestly interested in others wins more goodwill, faster, than someone who only wants to impress.",
+      "reason": "People like those who are interested in them. Faked interest gets noticed.",
+      "practice": "Remember details (hobby, family, plans) and ask about them the next time you meet."
+    },
+    {
+      "number": 5,
+      "part": 2,
+      "title": "Smile",
+      "question": "What does a genuine smile signal without a word?",
+      "motto": "Show your joy",
+      "idea": "A friendly smile says: I’m glad to see you. It creates a good mood right away.",
+      "reason": "Friendliness is contagious. An honest smile comes across in your voice, even on the phone.",
+      "practice": "Smile deliberately when you answer the phone and when you greet someone. People hear and feel it."
+    },
+    {
+      "number": 6,
+      "part": 2,
+      "title": "Remember and use the other person’s name",
+      "question": "Why does everyone care so much about their own name?",
+      "motto": "Names are gold",
+      "idea": "To everyone, their own name is the sweetest sound. Remembering it shows respect.",
+      "reason": "Forgetting a name seems indifferent; using it correctly seems attentive.",
+      "practice": "Repeat the name right after the introduction and write it down after the conversation."
+    },
+    {
+      "number": 7,
+      "part": 2,
+      "title": "Listen well and let others talk",
+      "question": "What really makes someone a good conversation partner?",
+      "motto": "Listening beats talking",
+      "idea": "A good listener is seen as an excellent conversation partner, even if they say little themselves.",
+      "reason": "People want to be heard. Listening attentively shows appreciation.",
+      "practice": "Ask open questions, follow up and don’t interrupt. Sum up what you’ve heard."
+    },
+    {
+      "number": 8,
+      "part": 2,
+      "title": "Talk about what interests the other person",
+      "question": "What should you talk about to build a connection quickly?",
+      "motto": "Their topic first",
+      "idea": "The quickest way to someone’s heart is through their favorite topics.",
+      "reason": "Engaging with the other person’s interests makes you seem likeable and smart.",
+      "practice": "Find out beforehand what excites the other person and start the conversation there."
+    },
+    {
+      "number": 9,
+      "part": 2,
+      "title": "Make the other person feel important – sincerely",
+      "question": "What basic need do all people share?",
+      "motto": "Everyone matters",
+      "idea": "Everyone wants to feel significant. Sincerely confirming that wins trust.",
+      "reason": "Small gestures like saying thank you or asking for advice show the other person their worth.",
+      "practice": "Ask people for their opinion or experience. It shows that you take them seriously."
+    },
+    {
+      "number": 10,
+      "part": 3,
+      "title": "Avoid arguments",
+      "question": "Why can’t you win an argument?",
+      "motto": "Friends over being right",
+      "idea": "The best outcome of an argument is to avoid it. Even those who “win” lose goodwill.",
+      "reason": "The loser feels humiliated and sticks to their opinion, often more firmly than before.",
+      "practice": "When someone disagrees, breathe first, listen, look for common ground. Being right is not the goal."
+    },
+    {
+      "number": 11,
+      "part": 3,
+      "title": "Respect the other person’s opinion",
+      "question": "What happens when you tell someone straight out that they’re wrong?",
+      "motto": "Respect opinions",
+      "idea": "Never say “You’re wrong” outright. It attacks their pride and blocks any change of mind.",
+      "reason": "People change their minds willingly, but not under pressure.",
+      "practice": "Say instead: “I may see it differently, so let’s check it together.”"
+    },
+    {
+      "number": 12,
+      "part": 3,
+      "title": "Admit your own mistakes quickly and openly",
+      "question": "Why does an honest admission disarm people?",
+      "motto": "Admit mistakes first",
+      "idea": "Admitting a mistake right away takes the wind out of the other person’s sails and makes you credible.",
+      "reason": "Self-criticism is easier to take than criticism from outside. The other person often reacts generously.",
+      "practice": "If you were wrong, say so clearly and first, before someone else does."
+    },
+    {
+      "number": 13,
+      "part": 3,
+      "title": "Begin in a friendly way",
+      "question": "What gets you further: pressure or friendliness?",
+      "motto": "Warmth, not wind",
+      "idea": "A friendly start makes people willing to listen. Anger only gets resistance.",
+      "reason": "As in the fable of the sun and the wind: warmth achieves more than force.",
+      "practice": "Start even difficult conversations with something positive and a friendly tone."
+    },
+    {
+      "number": 14,
+      "part": 3,
+      "title": "Get the other person saying “yes” right away",
+      "question": "Why is the first “no” so hard to reverse?",
+      "motto": "Build a chain of yeses",
+      "idea": "Start with points the other person agrees with. A series of yeses builds openness.",
+      "reason": "An early no commits pride to staying put. Agreement builds momentum.",
+      "practice": "Start with questions that clearly get a yes, such as shared goals."
+    },
+    {
+      "number": 15,
+      "part": 3,
+      "title": "Let the other person do the talking",
+      "question": "Who should have the biggest share of the conversation?",
+      "motto": "They talk, you steer",
+      "idea": "Let the other person do most of the talking. They know their situation and problems best.",
+      "reason": "People who tell their story feel understood and are more open to suggestions afterwards.",
+      "practice": "Keep an eye on talking time: aim for the other person to speak clearly more than you."
+    },
+    {
+      "number": 16,
+      "part": 3,
+      "title": "Let the other person feel the idea is theirs",
+      "question": "Why do people stand behind their own ideas more firmly?",
+      "motto": "Nudge, don’t push",
+      "idea": "People trust ideas they developed themselves more. Offer nudges instead of ready-made solutions.",
+      "reason": "What you discover yourself, you defend. What is pushed on you, you tend to reject.",
+      "practice": "Ask questions that lead to the solution: “What if …?” Let the other person draw the conclusion."
+    },
+    {
+      "number": 17,
+      "part": 3,
+      "title": "See things from the other person’s point of view",
+      "question": "What helps when someone seems to act unreasonably?",
+      "motto": "Walk in their shoes",
+      "idea": "Behind every behavior there is a reason. Find it and you understand the person.",
+      "reason": "Putting yourself in the other person’s position gives you better arguments and less resistance.",
+      "practice": "Ask yourself: “How would I think and feel in their place?”"
+    },
+    {
+      "number": 18,
+      "part": 3,
+      "title": "Show understanding for wishes and feelings",
+      "question": "How do you calm someone who is upset?",
+      "motto": "Understanding disarms",
+      "idea": "Many people mainly want understanding. Giving it defuses conflicts at once.",
+      "reason": "People who feel understood no longer need to fight and become cooperative.",
+      "practice": "Say sincerely: “I can well see why you see it that way. I’d feel the same in your place.”"
+    },
+    {
+      "number": 19,
+      "part": 3,
+      "title": "Appeal to noble motives",
+      "question": "How do you get people to act fairly?",
+      "motto": "Appeal to the good",
+      "idea": "Most people want to see themselves as decent. Speak to that good side.",
+      "reason": "People treated as honest and fair try to live up to that image.",
+      "practice": "Phrase requests so that they connect to fairness, responsibility or helpfulness."
+    },
+    {
+      "number": 20,
+      "part": 3,
+      "title": "Make your ideas vivid",
+      "question": "Why are plain facts often not enough?",
+      "motto": "Show, don’t tell",
+      "idea": "Bare facts rarely stick. Pictures, examples and demonstrations bring an idea to life.",
+      "reason": "What you see and experience convinces more than what you only hear.",
+      "practice": "Use charts, comparisons and short stories instead of plain numbers."
+    },
+    {
+      "number": 21,
+      "part": 3,
+      "title": "Offer a challenge",
+      "question": "What motivates many people more than money?",
+      "motto": "Awaken ambition",
+      "idea": "The wish to prove yourself and be better is a strong drive.",
+      "reason": "Fair competition or a clear goal awakens ambition and the joy of performing.",
+      "practice": "Set achievable, sporting goals or small competitions in the team."
+    },
+    {
+      "number": 22,
+      "part": 4,
+      "title": "Begin with praise and honest appreciation",
+      "question": "Why shouldn’t criticism come first?",
+      "motto": "The good first",
+      "idea": "Acknowledging the good first makes it easier for the other person to accept criticism afterwards.",
+      "reason": "As at the barber’s: lather first, then shave. Positives create openness.",
+      "practice": "Start feedback with a genuine strength before you raise a point for improvement."
+    },
+    {
+      "number": 23,
+      "part": 4,
+      "title": "Call attention to mistakes only indirectly",
+      "question": "Which little word often ruins praise?",
+      "motto": "“And” instead of “but”",
+      "idea": "A “but” after praise devalues it. Better is an “and” with a hint of how it could get even better.",
+      "reason": "Indirect hints leave the other person room to see for themselves what to do.",
+      "practice": "Replace “Well done, but …” with “Well done, and if you also …, it will be great.”"
+    },
+    {
+      "number": 24,
+      "part": 4,
+      "title": "Talk about your own mistakes first",
+      "question": "Why does criticism go down more easily when you include yourself?",
+      "motto": "Meet on equal footing",
+      "idea": "Admitting that you have made mistakes yourself makes criticism easier to bear.",
+      "reason": "It puts you on equal footing: we are both still learning.",
+      "practice": "Say: “That exact thing happened to me at the start. What helped me was …”"
+    },
+    {
+      "number": 25,
+      "part": 4,
+      "title": "Ask questions instead of giving orders",
+      "question": "How do people react to instructions given in a commanding tone?",
+      "motto": "Asking leads",
+      "idea": "Questions instead of orders let people keep their dignity and encourage them to think for themselves.",
+      "reason": "People who are asked feel involved and carry things out more willingly.",
+      "practice": "Instead of “Do it this way,” try “How about we try it this way?”"
+    },
+    {
+      "number": 26,
+      "part": 4,
+      "title": "Let the other person save face",
+      "question": "Why should you never embarrass anyone in front of others?",
+      "motto": "Private criticism, public praise",
+      "idea": "Even when you’re right: don’t humiliate anyone. Wounded pride doesn’t forget.",
+      "reason": "People who can save face stay loyal and motivated.",
+      "practice": "Always criticize in private, and praise in public if you like."
+    },
+    {
+      "number": 27,
+      "part": 4,
+      "title": "Praise every small improvement",
+      "question": "Why is even small progress worth praising?",
+      "motto": "Celebrate small wins",
+      "idea": "Praise for every step forward encourages people to keep going. Be generous with it and mean it.",
+      "reason": "People grow on appreciation. It shows that effort pays off.",
+      "practice": "Watch for small wins in the team and mention them right away."
+    },
+    {
+      "number": 28,
+      "part": 4,
+      "title": "Give the other person a good reputation",
+      "question": "How do you get someone to develop a strength?",
+      "motto": "Show you believe in them",
+      "idea": "Credit the other person with a good quality as if they already had it. They will try to live up to it.",
+      "reason": "People want to confirm the positive image others have of them.",
+      "practice": "Say: “I know you’re reliable, so I’m handing this over to you.”"
+    },
+    {
+      "number": 29,
+      "part": 4,
+      "title": "Encourage, and make mistakes seem easy to fix",
+      "question": "What happens when a task seems insurmountable?",
+      "motto": "Give them courage",
+      "idea": "Make mistakes small and progress big. People who feel confident keep trying.",
+      "reason": "Discouragement paralyzes. Trust in your own abilities releases energy.",
+      "practice": "Show the next small step and stress that it is quite doable."
+    },
+    {
+      "number": 30,
+      "part": 4,
+      "title": "Make the other person glad to do what you suggest",
+      "question": "How do you make sure someone joins in willingly?",
+      "motto": "Willing, not forced",
+      "idea": "Shape your suggestions so that the other person sees an advantage and is glad to take part.",
+      "reason": "People who see a benefit and appreciation act from their own conviction, not from compulsion.",
+      "practice": "With every task, explain what’s in it for the other person and value their contribution."
+    }
+  ]
+}
