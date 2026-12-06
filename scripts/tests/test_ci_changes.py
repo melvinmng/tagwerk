@@ -49,7 +49,8 @@ class PullRequestDecisionTests(unittest.TestCase):
     def test_workflowAndTheScriptsOfTheTestRun_runEverything(self):
         for path in [".github/workflows/tests.yml", ".github/actions/x/action.yml", "scripts/test-env.sh", "scripts/ui-hang-sampler.py",
                      "scripts/ui-test-log.py", "scripts/ui-test-shards.py", "scripts/ui-watchdog.py", "scripts/ci-restore-mtimes.py",
-                     "scripts/ci-collect-artifacts.sh", "scripts/ci-changes.py", "scripts/run-script-tests.sh"]:
+                     "scripts/ci-collect-artifacts.sh", "scripts/ci-changes.py", "scripts/ci-dispatch-plan.py", "scripts/stress-report.py",
+                     "scripts/run-script-tests.sh"]:
             with self.subTest(path=path):
                 self.assertEqual(decide([path]), (True, True, True))
 
