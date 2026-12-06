@@ -214,6 +214,9 @@ struct BackupTests {
         settings.saltEnabled = true
         settings.bodyFatEnabled = true
         settings.morningWeightEnabled = false
+        settings.adviceEnabled = false
+        settings.adviceShowsInMorning = false
+        settings.adviceShowsInPlan = false
         settings.goalPlansMigrated = true
         context.insert(GoalPlanRecord(GoalPlan(validFrom: day, kcal: 2100, proteinGrams: 110, carbsGrams: 240, fatGrams: 70,
                                                fiberGrams: 30, sugarLimitGrams: 50, waterMilliliters: 2500, stepsPerDay: 9000,
@@ -449,6 +452,30 @@ struct BackupTests {
         let target = try makeTarget()
         older.apply(to: target.settings)
         #expect(!target.settings.bodyFatEnabled && target.settings.morningWeightEnabled)
+    }
+
+    @Test func settingsBackup_roundTripsTheAdviceSwitches() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let target = try makeTarget()
+        #expect(target.settings.adviceEnabled && target.settings.adviceShowsInMorning && target.settings.adviceShowsInPlan)
+        try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
+        #expect(!target.settings.adviceEnabled && !target.settings.adviceShowsInMorning && !target.settings.adviceShowsInPlan)
+    }
+
+    @Test func settingsBackup_withoutAdviceSwitches_leavesTheAdviceOn() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for key in ["adviceEnabled", "adviceShowsInMorning", "adviceShowsInPlan"] { object[key] = nil }
+        let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
+        let target = try makeTarget()
+        older.apply(to: target.settings)
+        #expect(target.settings.adviceEnabled && target.settings.adviceShowsInMorning && target.settings.adviceShowsInPlan)
+    }
+
+    @Test func settingsBackup_leavesTheAdviceDayKeysOnTheDevice() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["adviceRowDismissedDayKey"] == nil && object["adviceSeenDayKey"] == nil)
     }
 
     @Test func settingsBackup_withoutGoalPlanFields_keepsTheDeviceValues() throws {

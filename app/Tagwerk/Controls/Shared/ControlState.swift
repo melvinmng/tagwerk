@@ -28,6 +28,7 @@ struct ControlState {
     static let focusIsRunningKey = "focus.isRunning"
     static let focusEndsAtKey = "focus.endsAt"
     static let habitsKey = "controls.habits"
+    static let adviceEnabledKey = "advice.isEnabled"
 
     private let defaults: UserDefaults
 
@@ -79,5 +80,22 @@ struct ControlState {
     func habits() -> [ControlHabit] {
         guard let data = defaults.data(forKey: Self.habitsKey) else { return [] }
         return (try? JSONDecoder().decode([ControlHabit].self, from: data)) ?? []
+    }
+
+    // MARK: Daily advice
+
+    /// Remembers the main switch of the daily advice for the widget, which has no access to the app's database. Returns whether
+    /// the stored value changed (a first write of the default counts), so the caller reloads the widget only then.
+    @discardableResult
+    func writeAdviceEnabled(_ isEnabled: Bool) -> Bool {
+        guard defaults.object(forKey: Self.adviceEnabledKey) as? Bool != isEnabled else { return false }
+        defaults.set(isEnabled, forKey: Self.adviceEnabledKey)
+        return true
+    }
+
+    /// Whether the advice is switched on. A missing value counts as on, so the widget shows the card before the app ran for the
+    /// first time after the update.
+    var isAdviceEnabled: Bool {
+        defaults.object(forKey: Self.adviceEnabledKey) as? Bool ?? true
     }
 }

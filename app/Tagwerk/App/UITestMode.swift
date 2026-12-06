@@ -33,9 +33,15 @@ enum UITestMode {
     /// `-TagwerkUITestReadOnlyCalendar <title>`: the events of the calendar with that title count as read-only (the app cannot
     /// create a read-only calendar, but the page for subscribed calendars and invitations needs one to be tested).
     static let readOnlyCalendarArgument = "-TagwerkUITestReadOnlyCalendar"
+    /// `-TagwerkUITestAdvice`: the daily advice is switched on in the demo data. Without it the advice is off in UI tests, so the
+    /// extra row in "Planen" and the extra section in the morning sheet do not move the layout the other tests rely on.
+    static let adviceArgument = "-TagwerkUITestAdvice"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
+
+    /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
+    static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
 
     /// The current time of the app. `-TagwerkUITestNow HH:mm` pins the time of day (the date stays today's), so a run
     /// that depends on the position of the "now" marker (the hour grid of "Planen" scrolls to it) gives the same result
@@ -114,6 +120,7 @@ enum UITestMode {
     }
     #else
     static var isActive: Bool { false }
+    static var isAdviceRequested: Bool { false }
     static func now() -> Date { Date() }
     static var weekdayOverride: Int? { nil }
     static var lockAuthentication: [Bool]? { nil }
