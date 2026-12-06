@@ -631,8 +631,9 @@ final class PlanningModel {
     /// request, also to a second one while the week is already shown.
     private(set) var unplannedDrawerRequests = 0
     /// A request that no drawer has served yet. The week view may not exist when the request arrives, and a drawer without
-    /// unplanned tasks is not on screen; the drawer that appears next serves it. Dropped when a day is opened or the tab is left,
-    /// so a late drawer never opens for a request of the past.
+    /// unplanned tasks is not on screen; the drawer that appears next serves it. Dropped when a day is opened (`jump`), so a late
+    /// drawer never opens for a request of the past. Leaving the tab or the app does not drop it: a link that arrives while the
+    /// app returns from the background changes the visibility of the tab around the same time.
     private(set) var unplannedDrawerRequestIsOpen = false
 
     func requestUnplannedDrawer() {
@@ -656,7 +657,6 @@ final class PlanningModel {
     /// The plan tab left the screen (another tab, or the app went to the background).
     func planBecameHidden(at time: Date) {
         if hiddenSince == nil { hiddenSince = time }
-        unplannedDrawerRequestServed()
     }
 
     /// The plan tab is back; after a longer absence the day view of today aligns to "now" again.

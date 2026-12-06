@@ -48,14 +48,20 @@ struct UnplannedDrawerRequestTests {
         #expect(planning.unplannedDrawerRequestIsOpen)
     }
 
-    @Test func openRequest_isDropped_whenAnotherDayIsOpenedOrThePlanTabLeavesTheScreen() throws {
+    @Test func openRequest_isDropped_whenAnotherDayIsOpened() throws {
         let planning = try planning()
         planning.showUnplanned()
         planning.jump(to: planning.today)
         #expect(!planning.unplannedDrawerRequestIsOpen)
+    }
+
+    @Test func openRequest_survivesTheTabLeavingTheScreen() throws {
+        let planning = try planning()
         planning.showUnplanned()
+        // The link of a widget arrives while the app comes back from the background; the visibility of the tab changes
+        // around the same time and must not swallow the request.
         planning.planBecameHidden(at: .now)
-        #expect(!planning.unplannedDrawerRequestIsOpen)
+        #expect(planning.unplannedDrawerRequestIsOpen)
     }
 
     @Test func drawerHeight_opensACollapsedDrawer_andLeavesAnOpenOneAlone() {
