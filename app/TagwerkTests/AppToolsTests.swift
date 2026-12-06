@@ -607,6 +607,27 @@ struct AppToolsTests {
         #expect(result["id"] as? String == event.id)
     }
 
+    @Test func createEvent_carriesTheDefaultEventReminders() async throws {
+        var defaults = settings.reminderDefaults
+        defaults.set([.before(amount: 15, unit: .minutes)], for: .event, isAllDay: false)
+        settings.reminderDefaults = defaults
+        let (tools, _) = await make()
+        let result = await run(tools, "create_event", #"{"title":"Zahnarzt","start":"2026-11-19T10:00","end":"2026-11-19T11:00","all_day":false,"calendar_id":null,"location":null,"notes":null}"#)
+        let id = try #require(result["id"] as? String, "\(result)")
+        #expect(calendarStore.alarms(ofEvent: id) == [.before(amount: 15, unit: .minutes)])
+    }
+
+    @Test func createEvent_defaultNone_writesAnEmptyList() async throws {
+        var defaults = settings.reminderDefaults
+        defaults.set([], for: .event, isAllDay: false)
+        settings.reminderDefaults = defaults
+        let (tools, _) = await make()
+        let result = await run(tools, "create_event", #"{"title":"Zahnarzt","start":"2026-11-19T10:00","end":"2026-11-19T11:00","all_day":false,"calendar_id":null,"location":null,"notes":null}"#)
+        let id = try #require(result["id"] as? String, "\(result)")
+        // An empty list (not nil) makes the gateway remove the default alert iOS adds (#358).
+        #expect(calendarStore.alarmsByEvent[id] == [])
+    }
+
     @Test func createEvent_inNamedCalendar_andRefusesUnknown() async throws {
         addWorkCalendar()
         let (tools, _) = await make()

@@ -242,8 +242,10 @@ final class AppTools: ToolHandler {
         let start = try moment(args.require("start"), allDay: allDay, end: false)
         let end = try moment(args.require("end"), allDay: allDay, end: true)
         let calendarID = try writableCalendar(args.string("calendar_id"))
-        let draft = EventDraft(title: title, start: start, end: end, isAllDay: allDay, calendarID: calendarID,
+        var draft = EventDraft(title: title, start: start, end: end, isAllDay: allDay, calendarID: calendarID,
                                notes: args.string("notes"), location: args.string("location"), url: nil)
+        // Like "Neuer Termin": the event carries the default "Kalendertermine", also an empty one (#358).
+        draft.alarms = planning.defaultEventReminders(isAllDay: allDay)
         try Self.checkOrder(draft)
         let event = try await planning.createEventReportingErrors(draft)
         return Self.json(["ok": true, "id": event.id, "title": event.title])
