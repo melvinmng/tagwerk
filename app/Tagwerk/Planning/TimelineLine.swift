@@ -14,6 +14,9 @@ struct TimelineLine<Accessory: View>: View {
     /// The bell behind the detail line of an entry with a reminder of its own; `nil` without one.
     let reminderMark: EventReminderMark?
     let accessory: Accessory
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Width of the time column; it grows with the text size so "10:00" keeps one line up to the largest standard sizes.
+    @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
     init(time: String, title: String, detail: String, color: Color, isRunning: Bool = false,
          reminderMark: EventReminderMark? = nil, @ViewBuilder accessory: () -> Accessory) {
@@ -26,12 +29,20 @@ struct TimelineLine<Accessory: View>: View {
         self.accessory = accessory()
     }
 
+    /// At accessibility sizes the time moves above the title: a column of fixed width would break "10:00" into one character per
+    /// line, and one that fits it would leave the title almost no width.
+    private var stacksTime: Bool { typeSize.isAccessibilitySize && !time.isEmpty }
+
+    private var timeText: some View {
+        Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(time)
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText).frame(width: 48, alignment: .leading)
+            if !stacksTime { timeText.frame(width: timeColumnWidth, alignment: .leading) }
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
             VStack(alignment: .leading, spacing: 2) {
+                if stacksTime { timeText }
                 Text(title)
                 detailLine
                 accessory
