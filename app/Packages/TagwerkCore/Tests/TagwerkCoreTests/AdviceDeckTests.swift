@@ -102,6 +102,12 @@ struct AdviceDeckTests {
         #expect(AdviceDeck.shared(for: .de) == (try deck()))
     }
 
+    /// Until the English deck is bundled, English falls back to the German deck. Switch this to the English deck
+    /// once `AdviceCards.en.json` exists.
+    @Test func shared_english_fallsBackToGermanWithoutAnEnglishFile() {
+        #expect(AdviceDeck.shared(for: .en) == AdviceDeck.shared(for: .de))
+    }
+
     @Test func load_returnsNilForAMissingResource() {
         #expect(AdviceDeck.load(.de, bundle: Bundle(for: BundleToken.self)) == nil)
     }

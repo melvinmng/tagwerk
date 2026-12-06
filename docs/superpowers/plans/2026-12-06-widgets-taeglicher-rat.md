@@ -35,7 +35,7 @@
 | WR9a | Nur Schalter, keine Mitteilung | Abschnitt „Rat des Tages“ in `RoutineSettingsView`; `NotificationBudget` bleibt unberührt. |
 | Startdatum | Festes Datum statt Einschalttag | Karte 1 fällt auf Montag, 7. Dezember 2026 (`AdviceRotation.anchor`). Das Widget braucht aus der App nur den Hauptschalter. |
 | Sprache | Deutsch und Englisch in derselben Runde | Strang E übersetzt alle 30 Karten (6 Textfelder) und die 4 Teilnamen; ohne E wird #364 nicht geschlossen. |
-| Name | „Rat des Tages“ | Englisch „Daily advice“ (Vorschlag, A1). |
+| Name | „Rat des Tages“ | Englisch „Daily advice“ (bestätigt, A1). |
 
 ## Annahmen
 
