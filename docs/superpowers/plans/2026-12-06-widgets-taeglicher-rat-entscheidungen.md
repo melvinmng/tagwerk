@@ -1,7 +1,37 @@
 # Rat des Tages (#364) und Planen-Widgets (#363): Entscheidungsliste
 
 Stand: 6. Dezember 2026. Mockups: `docs/superpowers/mockups/2026-12-06-widgets-taeglicher-rat-mockups.html`.
-Diese Liste ist die Grundlage für den Umsetzungsplan, der erst nach den Entscheidungen entsteht. Nichts davon ist gebaut.
+Umsetzungsplan: `docs/superpowers/plans/2026-12-06-widgets-taeglicher-rat.md`. Nichts davon ist gebaut.
+
+## Entschieden (Nutzer, 6. Dezember 2026)
+
+Alle Empfehlungen sind angenommen:
+
+| Kürzel | Entschieden |
+|---|---|
+| WR1 | **WR1c**: Abschnitt im Tagesstart und Zeile in „Planen“ |
+| WR2 | **WR2b**: Vorder- und Rückseite |
+| WR3 | **WR3a**: feste Reihenfolge 1–30 nach Kalendertag, danach von vorn |
+| WR4 | **WR4b**: dazu die Liste „Alle Karten“ |
+| WR5 | **WR5b**: eigenes Widget „Rat des Tages“ (klein, mittel, Sperrbildschirm rechteckig) |
+| WR6 | **WR6b**: „Tagesplan“ groß und rund auf dem Sperrbildschirm, dazu „Ungeplant“ klein |
+| WR7 | **WR7b**: feste Ziele je Widget (`plan/today`, `plan/unplanned`, `advice/today`) |
+| WR8 | **WR8a**: keine Tasten in Widgets |
+| WR9 | **WR9a**: nur Schalter, keine Mitteilung |
+
+Antworten auf die offenen Fragen:
+
+- **Startdatum:** Karte 1 fällt auf ein festes Datum, eine Konstante in `TagwerkCore`: Montag, 7. Dezember 2026. Tage davor laufen rückwärts weiter (6. Dezember 2026 ist Karte 30). Das Rat-Widget braucht aus der App nur noch den Hauptschalter. Damit ist Annahme 2 unten ersetzt; das Beispiel der Mockups („6. Dezember = Karte 7“) gilt mit diesem Anker für den 13. Dezember.
+- **Englisch:** Die englische Fassung aller 30 Karten (alle Felder) und der 4 Teilnamen entsteht in derselben Runde, als eigener Strang des Plans mit Qualitätskriterien. Die Kartentexte liegen als eine JSON-Datei je Sprache im Paket `TagwerkCore`, nicht im String-Katalog (Begründung im Plan, Abschnitt „Wo die Kartentexte liegen“).
+- **Name:** „Rat des Tages“; englisch vorgeschlagen „Daily advice“ (im Plan Annahme A1, noch zu bestätigen).
+- **Urheberrecht:** vom Nutzer geklärt; die Kartentexte dürfen im öffentlichen Repo liegen.
+
+Beim Planen aus dem Quelltext neu festgestellt (Einzelheiten im Plan):
+
+- Die Ablage „Ungeplant“ gibt es nur in der Wochen- und Monatsansicht, nicht in der Tagesansicht. `plan/unplanned` öffnet deshalb die Wochenansicht mit aufgezogener Ablage (Plan, Annahme A8).
+- Das Bild WR9a zeigt einen Hauptschalter und zwei Ortsschalter. Der Plan baut es so (Annahme A2, noch zu bestätigen); mit nur einem Schalter entfielen zwei Zeilen.
+
+Die folgenden Abschnitte sind der Stand vor den Entscheidungen und bleiben als Begründung stehen.
 
 ## Entscheidungen
 
@@ -27,7 +57,7 @@ Abhängigkeiten zwischen den Entscheidungen:
 ## Annahmen
 
 1. Name der Funktion: „Rat des Tages“, englisch „Daily advice“.
-2. Der Rat ist nach dem Update eingeschaltet. Der Einschalttag ist das Startdatum und zeigt Karte 1.
+2. Der Rat ist nach dem Update eingeschaltet. ~~Der Einschalttag ist das Startdatum und zeigt Karte 1.~~ Ersetzt durch das feste Startdatum 7. Dezember 2026 (siehe „Entschieden“).
 3. Die englischen Kartentexte entstehen als eigene Übersetzung der deutschen Zusammenfassungen und liegen als Datei je Sprache im Paket `TagwerkCore`, nicht im String-Katalog.
 4. Die Zeile in „Planen“ lässt sich wie die Tagesstart-Karte für den Tag ausblenden und erscheint am nächsten Tag wieder.
 5. Der Rat erscheint nur am heutigen Tag; andere Tage in „Planen“ zeigen keine Karte.
@@ -50,7 +80,7 @@ Abhängigkeiten zwischen den Entscheidungen:
 - **Projekt:** Neue Widgets sind Einträge im bestehenden `WidgetBundle`, kein neues Ziel und damit kein neuer Signierdurchgang. Mindestversion iOS 27.0.
 - **Kartendaten:** Das Feld des Praxistipps heißt `praxis`, nicht `praxistipp`.
 
-## Offen für die Entscheidung
+## Offen für die Entscheidung (beantwortet am 6. Dezember 2026, siehe „Entschieden“)
 
 - Beginnt Karte 1 am Einschalttag (Annahme 2) oder an einem festen Datum? Mit festem Datum bräuchte das Rat-Widget keinen Wert aus der App.
 - Entsteht die englische Fassung in derselben Runde, oder zeigt die englische App zunächst die deutschen Karten?
