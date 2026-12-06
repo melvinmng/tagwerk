@@ -8236,6 +8236,16 @@
         }
       }
     },
+    "Carnegie, Lernkarten, Karte, Tipp, Tagesstart, Planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carnegie, learning cards, card, tip, morning start, plan"
+          }
+        }
+      }
+    },
     "ChatGPT": {
       "localizations": {
         "en": {

@@ -200,6 +200,7 @@ enum SettingsSearchIndex {
         .init("routines.bedtime", "Zielschlafzeit", on: .routines, keywords: "Schlaf, Schlafenszeit, Abendroutine"),
         .init("routines.eveningReminder", "Erinnerungen am Abend", on: .routines, keywords: "Tagesabschluss, Abend"),
         .init("routines.askWeight", "Gewicht abfragen", on: .routines, keywords: "Wiegen, Morgen, Tagesstart"),
+        .init("routines.advice", "Rat des Tages", on: .routines, keywords: "Carnegie, Lernkarten, Karte, Tipp, Tagesstart, Planen"),
         .init("routines.noteSuggestions", "Notizen an ChatGPT senden", on: .routines, keywords: "Gedanken, Aufgabenvorschläge"),
         // Notizen
         .init("notes.groupByDate", "Nach Datum gruppieren", on: .notes, keywords: "Sortierung, Liste"),
