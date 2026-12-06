@@ -4,6 +4,8 @@ import Foundation
 /// estimate, because any app or web page can open them (phase 4 design §5.5).
 public enum AppRoute: String, Sendable, Hashable, CaseIterable {
     case planToday = "plan/today"
+    /// "Planen" in the week view with the drawer "Ungeplant" open (widget "Ungeplant", #363).
+    case planUnplanned = "plan/unplanned"
     case capture = "capture"
     case captureMeal = "capture/meal"
     case captureWorkout = "capture/workout"
@@ -22,6 +24,9 @@ public enum AppRoute: String, Sendable, Hashable, CaseIterable {
 
     /// The start sheet of a Bible Study session (the notification of the Bible Study reminder).
     case bibleStudyStart = "bible/start"
+
+    /// The advice card of the day (widget "Rat des Tages", #364); with the advice switched off the settings page.
+    case adviceToday = "advice/today"
 
     public static let scheme = "tagwerk"
 
