@@ -97,6 +97,9 @@ class ResultTests(unittest.TestCase):
         self.assertIn("42 min 05 s", table)
         self.assertIn("in_progress  UI shard (2/2)", table)
         self.assertEqual(remote.progress_summary(jobs), "1 in_progress, 1 success")
+        skipped = remote.job_table([{"name": "Script tests", "conclusion": "skipped", "startedAt": "2026-12-06T10:00:00Z", "completedAt": "2026-12-06T09:58:01Z"},
+                                    {"name": "github.event_name == 'push' && 'Build cache (fast)' || 'Fast tests'", "conclusion": "skipped"}])
+        self.assertEqual(skipped, "  skipped:     Script tests, Fast tests")
         self.assertEqual(remote.progress_summary([]), "no jobs yet")
 
     def test_failedTestsAndRetriesAreReadFromAJobLog(self):
@@ -219,7 +222,11 @@ elif arguments[:2] == ["run", "download"]:
     out = arguments[arguments.index("-D") + 1]
     if state.get("report"):
         open(os.path.join(out, "ui-report.txt"), "w").write(state["report"])
-elif arguments[0] == "api" and arguments[1].endswith("/logs"):
+elif arguments[0] == "api" and arguments[-1].endswith("/logs"):
+    if "--allow-escape-sequences" not in arguments:
+        sys.stderr.write("the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway\n")
+        json.dump(state, open(state_path, "w"))
+        sys.exit(1)
     output = state.get("log", "")
 elif arguments[0] == "api" and arguments[1].endswith("/artifacts"):
     output = "ui-report\nui-repetition-logs-1\n"
@@ -299,7 +306,7 @@ class FlowTests(GitFixture):
     def test_aFailingRun_exitsWithOneAndNamesTheFailedTests(self):
         state = self.read_state()
         state["view"] = self.view("completed", "failure", ["success", "failure"])
-        state["log"] = "2026-12-06T10:00:04.1Z Test Case '-[TagwerkUITests.NotesUITests testOther]' failed (3.0 seconds).\n"
+        state["log"] = "2026-12-06T10:00:04.1Z \x1b[31mTest Case '-[TagwerkUITests.NotesUITests testOther]' failed\x1b[0m (3.0 seconds).\n"
         self.write_state(state)
         code, output = self.run_main("NotesUITests")
         self.assertEqual(code, remote.EXIT_FAILED, output)

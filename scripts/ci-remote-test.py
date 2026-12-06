@@ -122,11 +122,20 @@ def format_duration(started, completed):
 
 
 def job_table(jobs):
-    """One line per job: conclusion (or status while it runs), name, duration."""
-    lines = []
+    """One line per job: conclusion (or status while it runs), name, duration. Skipped jobs are collected in one last line: GitHub reports
+    no usable times for them, and the name of a skipped job that has a name expression is the raw expression."""
+    lines, skipped = [], []
     for job in jobs:
+        name = job.get("name", "?")
+        if "github.event_name" in name:
+            name = "Fast tests"
+        if job.get("conclusion") == "skipped":
+            skipped.append(name)
+            continue
         state = job.get("conclusion") or job.get("status") or "?"
-        lines.append(f"  {state:<12} {job.get('name', '?'):<28} {format_duration(job.get('startedAt'), job.get('completedAt'))}")
+        lines.append(f"  {state:<12} {name:<28} {format_duration(job.get('startedAt'), job.get('completedAt'))}")
+    if skipped:
+        lines.append(f"  skipped:     {', '.join(skipped)}")
     return "\n".join(lines)
 
 
@@ -266,9 +275,17 @@ def download_report(run_id, out_dir):
     return report.read_text() if result.returncode == 0 and report.is_file() else None
 
 
+ANSI_SEQUENCE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+
+
 def job_log(job_id):
-    result = run_command(["gh", "api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job_id}/logs"], check=False)
-    return result.stdout if result.returncode == 0 else ""
+    """The log of a job as plain text ('' when it cannot be read). The log has terminal escape sequences, which `gh api` refuses to print
+    unless it is told to (--allow-escape-sequences, gh 2.104); an older gh without the flag prints them as they are."""
+    endpoint = f"repos/{{owner}}/{{repo}}/actions/jobs/{job_id}/logs"
+    result = run_command(["gh", "api", "--allow-escape-sequences", endpoint], check=False)
+    if result.returncode != 0:
+        result = run_command(["gh", "api", endpoint], check=False)
+    return ANSI_SEQUENCE.sub("", result.stdout) if result.returncode == 0 else ""
 
 
 def artifact_names(run_id):
