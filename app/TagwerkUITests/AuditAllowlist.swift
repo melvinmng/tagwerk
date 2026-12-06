@@ -788,7 +788,8 @@ enum AuditAllowlist {
     /// of the grid; when the demo data arrive later, the page keeps the offset of the empty grid, measured on 2026-12-05 with the seeding
     /// delayed by 6 s: now line at 2020 pt instead of 367 pt at AX5), so a different element lands behind a bar each time. Since the same
     /// day the audits that open "Planen" right after the start align the grid first (`alignDayGridToNow`); the rule stays for the pages
-    /// of the app that are not aligned and as a guard for the drag offsets of the evening runs. In the collect runs of
+    /// of the app that are not aligned. The evening runs of "Planen" place the leftover row at a fixed position (`dragPage(toPlace:atTopBelowNavigationBar:)`);
+    /// in 5 runs of each (default size and AX5/dark, 2026-12-06) the rule ignored no finding. In the collect runs of
     /// 2026-12-05 (the four "Planen" audits, fast start, delayed start and delayed start aligned, 2 repetitions each) it ignored no
     /// finding in the 29 audit calls that completed (3 of 32 timed out), so these measurements give no evidence either way. Seen in CI on "AX5/dark Planen": the all-day pill
     /// "Projektwoche" (frame y 32 to 101 pt, navigation bar; it has a solid fill since D4), the headline "4 Termine · 10:00–13:00" of the
