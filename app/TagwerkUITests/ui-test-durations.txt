@@ -13,8 +13,8 @@
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
-AccessibilityAuditDayListLargeTextUITests 190
-AccessibilityAuditDayListUITests 180
+AccessibilityAuditDayListLargeTextUITests 130
+AccessibilityAuditDayListUITests 150
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
 AccessibilityAuditRecipesUITests 725
