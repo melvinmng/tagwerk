@@ -442,7 +442,8 @@ extension EventKitGateway: CalendarStore {
             }
         }
         try store.save(event, span: .thisEvent, commit: true)
-        return Self.calendarEvent(event)
+        let stored = enforcingTagwerkAlarms(draft.alarms, on: event, calendar: calendarForAlarms)
+        return Self.calendarEvent(stored)
     }
 
     public func eventCalendars() -> [ListInfo] {
@@ -469,7 +470,9 @@ extension EventKitGateway: CalendarStore {
         event.calendar = ekCalendar
         Self.apply(draft, to: event, calendar: calendar)
         try store.save(event, span: .thisEvent, commit: true)
-        return Self.calendarEvent(event)
+        // `nil` means Tagwerk has no list for this event, so the alarms the system adds stay.
+        let stored = draft.alarms.map { enforcingTagwerkAlarms($0, on: event, calendar: calendar) } ?? event
+        return Self.calendarEvent(stored)
     }
 
     public func updateEvent(id: String, with draft: EventDraft, span: EventSpan, expectedVersion: String?) throws -> CalendarEvent {
@@ -516,6 +519,54 @@ extension EventKitGateway: CalendarStore {
         if let alarms = draft.alarms {
             addNormalizedAlarms(alarms, to: event, calendar: calendar)
         }
+    }
+
+    /// Makes the alarms of an event just created by Tagwerk equal `desired` (normalized). Alarms that are not in the list are
+    /// removed, including the default alert from Settings > Calendar > Default Alert Times that the system adds while saving
+    /// (issue #358); missing ones are added and duplicates dropped. Location alarms and alarms after the start are removed as
+    /// well, since Tagwerk never creates them on a new event. Returns whether the event was changed. Only for new events:
+    /// edits of existing events leave alarms Tagwerk cannot show alone (see `apply`).
+    @discardableResult
+    nonisolated static func enforceAlarms(_ desired: [ReminderOffset], on event: EKEvent, calendar: Calendar) -> Bool {
+        let wanted = ReminderOffset.normalized(desired, isAllDay: event.isAllDay)
+        var unclaimed = wanted
+        var changed = false
+        for existing in event.alarms ?? [] {
+            let match = unclaimed.firstIndex {
+                alarm(existing, matches: $0, anchor: event.startDate, isAllDay: event.isAllDay, calendar: calendar,
+                      includingAbsolute: false)
+            }
+            if let match {
+                unclaimed.remove(at: match)
+            } else {
+                event.removeAlarm(existing)
+                changed = true
+            }
+        }
+        for offset in unclaimed {
+            if let alarm = alarm(for: offset, anchor: event.startDate, isAllDay: event.isAllDay, calendar: calendar) {
+                event.addAlarm(alarm)
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    /// Reads the saved event back and writes it a second time only if the system added alarms of its own. A re-fetch by
+    /// identifier followed by `refresh()` is used because the system adds the default alert in the calendar daemon, so the
+    /// in-memory object that was just saved may not show it; the refresh pulls the stored state. The event has been created
+    /// at this point, so a failing second save does not throw (the caller would show an error and the user might create
+    /// the event again); the returned event then shows what is stored.
+    private func enforcingTagwerkAlarms(_ desired: [ReminderOffset]?, on saved: EKEvent, calendar: Calendar) -> EKEvent {
+        let stored = saved.eventIdentifier.flatMap { store.event(withIdentifier: $0) } ?? saved
+        stored.refresh()
+        guard Self.enforceAlarms(desired ?? [], on: stored, calendar: calendar) else { return stored }
+        do {
+            try store.save(stored, span: .thisEvent, commit: true)
+        } catch {
+            stored.refresh()
+        }
+        return stored
     }
 
     private nonisolated static func removeReplaceableAlarms(of event: EKEvent, isAllDay: Bool) {
