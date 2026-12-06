@@ -25,8 +25,7 @@ enum AccessibilityID {
         /// The row "Rat des Tages" in "Planen" and its "×".
         static let row = "advice.row"
         static let rowDismiss = "advice.row.dismiss"
-        /// The card (front and back), its two buttons, the motto and the headings of the back.
-        static let card = "advice.card"
+        /// The two buttons of the card, the motto and the headings of the back.
         static let showAnswer = "advice.showAnswer"
         static let hideAnswer = "advice.hideAnswer"
         static let motto = "advice.motto"

@@ -6,12 +6,23 @@ import XCTest
 extension UITestCase {
     /// The first element with this identifier that can be hit. "Planen" keeps the neighbouring days as page previews in the tree, and
     /// they hold a copy of the row far outside the screen.
-    func onScreenElement(_ identifier: String, timeout: TimeInterval = UITestCase.timeout, file: StaticString = #filePath,
-                         line: UInt = #line) -> XCUIElement {
+    ///
+    /// `revealingByScrollingUp` drags the page down until the element shows: "Planen" opens with the grid scrolled to the clock, so the
+    /// cards in the head of the day lie above the visible part.
+    func onScreenElement(_ identifier: String, revealingByScrollingUp: Bool = false, timeout: TimeInterval = UITestCase.timeout,
+                         file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let query = app.descendants(matching: .any).matching(identifier: identifier)
+        func hittable() -> XCUIElement? { query.allElementsBoundByIndex.first { $0.exists && $0.isHittable } }
+        if revealingByScrollingUp {
+            var drags = 0
+            while hittable() == nil, drags < 10 {
+                dragPage(towardsTop: true)
+                drags += 1
+            }
+        }
         var found: XCUIElement?
         eventually(timeout: timeout, "\(identifier) is not on screen", file: file, line: line) {
-            found = query.allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+            found = hittable()
             return found != nil
         }
         return found ?? query.firstMatch
@@ -29,7 +40,7 @@ final class AdviceUITests: UITestCase {
     /// The row opens the card as a sheet; "Antwort zeigen" turns it; "Alle 30 Karten" lists the four parts with today's card marked;
     /// after "Fertig" the row says "angesehen". The row also stands fully between the navigation bar and the tab bar.
     func testRowOpensCardFlipsAndListsAllCards() {
-        let row = onScreenElement(AccessibilityID.Advice.row)
+        let row = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true)
         let navigationBar = app.navigationBars.firstMatch
         XCTAssertGreaterThanOrEqual(row.frame.minY, navigationBar.frame.maxY, "The row lies under the navigation bar")
         XCTAssertLessThanOrEqual(row.frame.maxY, app.tabBars.firstMatch.frame.minY, "The row lies under the tab bar")
@@ -80,7 +91,7 @@ final class AdviceUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesstart"])
 
         tab("Planen")
-        _ = onScreenElement(AccessibilityID.Advice.row)
+        _ = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true)
         onScreenElement(AccessibilityID.Advice.rowDismiss).tap()
         eventually("The advice row stays after \"×\"") {
             !self.app.descendants(matching: .any).matching(identifier: AccessibilityID.Advice.row).allElementsBoundByIndex.contains { $0.isHittable }

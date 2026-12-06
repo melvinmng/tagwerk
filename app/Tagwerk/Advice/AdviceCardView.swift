@@ -25,7 +25,6 @@ struct AdviceCardView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityIdentifier(AccessibilityID.Advice.card)
     }
 
     // MARK: Faces
