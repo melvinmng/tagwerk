@@ -33,8 +33,9 @@ struct AdviceCardView: View {
     // stacks as possibly clipped although they are not (measured on the screens of this card).
     private var front: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(model.partText(card)).font(.footnote).foregroundStyle(.secondaryText)
+            Text(model.partText(card)).font(.footnote).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
             Text(model.positionText(card)).font(.footnote.monospacedDigit()).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
             Text(card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
