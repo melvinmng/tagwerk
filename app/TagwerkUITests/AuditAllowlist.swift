@@ -784,8 +784,13 @@ enum AuditAllowlist {
     ///
     /// Reason: when a scroll view moves content under a Liquid Glass bar, the contrast check measures that content against the glass and
     /// not against its own background. In the largest text size the hour grid of "Planen" ends at a different scroll offset from run to
-    /// run (`DayGridScreen.scrollToNowOnOpening` aligns to "now" within a window of three seconds; the cause of the varying offset is
-    /// probable, not measured), so a different element lands behind a bar each time. Seen in CI on "AX5/dark Planen": the all-day pill
+    /// run (`DayGridScreen.scrollToNowOnOpening` aligns to "now" within a window of three seconds that starts at the first measurement
+    /// of the grid; when the demo data arrive later, the page keeps the offset of the empty grid, measured on 2026-12-05 with the seeding
+    /// delayed by 6 s: now line at 2020 pt instead of 367 pt at AX5), so a different element lands behind a bar each time. Since the same
+    /// day the audits that open "Planen" right after the start align the grid first (`alignDayGridToNow`); the rule stays for the pages
+    /// of the app that are not aligned and as a guard for the drag offsets of the evening runs. In the collect runs of
+    /// 2026-12-05 (the four "Planen" audits, fast start, delayed start and delayed start aligned, 2 repetitions each) it ignored no
+    /// finding in the 29 audit calls that completed (3 of 32 timed out), so these measurements give no evidence either way. Seen in CI on "AX5/dark Planen": the all-day pill
     /// "Projektwoche" (frame y 32 to 101 pt, navigation bar; it has a solid fill since D4), the headline "4 Termine · 10:00–13:00" of the
     /// collapsed group block (y 811 to 913 pt on a 874 pt screen, tab bar; the rendered block measures 16.5:1 in light and 15.9:1 in dark
     /// mode, `MarkerRenderContrastTests.collapsedBlock_renderedContrast`) and the hour label "09:30" (y 809 to 839 pt, tab bar; CI run

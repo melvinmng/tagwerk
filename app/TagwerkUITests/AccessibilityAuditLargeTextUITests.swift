@@ -14,6 +14,9 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
 
     func testAuditLargestTextAndDark() throws {
         waitFor("Sprechstunde")
+        // Same reason as in the default-size run: without the trip to tomorrow and back, the audited part of the grid depends on how fast the
+        // demo data arrived (with the seeding delayed by 6 s the now line lay at y 2020 pt instead of 367 pt).
+        alignDayGridToNow()
         try audit("Planen")
 
         tab("Aufgaben")

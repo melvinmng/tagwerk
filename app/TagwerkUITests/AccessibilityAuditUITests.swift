@@ -152,6 +152,23 @@ extension UITestCase {
     /// defect nor covered by `SystemBarOverlap` (half of the element must lie in the band, and the control row is not a navigation bar in
     /// the accessibility tree). "Heute" aligns again (PL4b, `NowMarkerUITests`), and the content is complete by now, so a trip to tomorrow
     /// and back ends in the same state on every run: the all-day pill lies completely behind the navigation bar, as on a fast machine.
+    ///
+    /// Measured on 2026-12-05 with the demo data delayed by 6 s (a temporary delay in `DemoData`, removed again), two repetitions per cell,
+    /// frames in pt on the 874 pt screen of the pool simulator (now line = frame of the capsule "Jetzt, …"):
+    ///
+    ///                              fast start       delayed start     delayed start + this helper
+    ///     Planen (Tag), 09:30      367 (pill 17)    596 (pill 246)    367 (pill 17)
+    ///     AX5/dark Planen, 09:30   367 (pill -910)  2020 (pill 742)   368 (pill -910)
+    ///     Planen (Abend), 19:30    416              766               416
+    ///     AX5/dark Planen (Abend)  416              5400              416
+    ///
+    /// So every audit that opens "Planen" right after the start (the four above) depends on the timing of the demo data, and the helper
+    /// brings each of them to the state of the fast start. The evening runs scroll on by drags (`dragUntilHittable`) from that offset; the
+    /// end offset follows the start offset (AX5 evening: 2890 pt delayed, 2141 to 2180 pt aligned and fast), so they align first as well.
+    /// The drags themselves are not deterministic: at the default size the end offset of the evening run was 1077 or 1172 pt in fast and in
+    /// aligned repetitions alike (at 1077 pt the all-day pill lies completely behind the navigation bar). The helper removes the dependence
+    /// on the demo data, not that spread.
+    /// "Nächster Tag" and "Heute" are plain bar buttons also in the largest text size.
     func alignDayGridToNow(file: StaticString = #filePath, line: UInt = #line) {
         tapButton("Nächster Tag", file: file, line: line)
         waitForDayCaption("Morgen", file: file, line: line)
@@ -239,7 +256,8 @@ class EveningAuditCase: UITestCase {
         // of a fixed length (a swipe ends in inertia that differs from run to run, which showed other parts of the grid each time).
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unerledigtes verschieben")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The leftover row is missing at 19:30")
-        waitUntilScreenIsStable()
+        // The drags below start from the offset the grid has now, so the end position inherits it: align first (see `alignDayGridToNow`).
+        alignDayGridToNow()
         dragUntilHittable(row)
         XCTAssertTrue(row.isHittable, "The leftover row cannot be scrolled into view")
         try audit(screen)

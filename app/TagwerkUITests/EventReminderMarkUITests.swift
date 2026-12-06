@@ -64,6 +64,9 @@ final class EventReminderMarkUITests: UITestCase {
 
     func testEventWithAnAlertCarriesTheBellInGridAndList() {
         waitFor("Sprechstunde")
+        // The button "Als Liste zeigen" lies in the head of the day, which is on screen once the grid is aligned to the clock. With the demo
+        // data arriving late (seeding delayed by 6 s) the page keeps another offset and the button is not on screen (4 of 4 runs failed).
+        alignDayGridToNow()
         XCTAssertFalse(entryName("Sprechstunde").contains("Erinnerung"), "An appointment without an alert must not carry a bell")
 
         setAlert(on: "Sprechstunde")
