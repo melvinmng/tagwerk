@@ -12,9 +12,7 @@ class AdviceAuditCase: UITestCase {
 
     /// Opens the sheet from the row in "Planen" and waits until the front of the card stands still.
     func openAdviceSheet(file: StaticString = #filePath, line: UInt = #line) {
-        let row = element(AccessibilityID.Advice.row)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The advice row is missing in Planen", file: file, line: line)
-        row.tap()
+        onScreenElement(AccessibilityID.Advice.row, file: file, line: line).tap()
         XCTAssertTrue(app.navigationBars["Rat des Tages"].waitForExistence(timeout: Self.timeout), "The advice sheet did not open",
                       file: file, line: line)
         XCTAssertTrue(element(AccessibilityID.Advice.showAnswer).waitForExistence(timeout: Self.timeout), file: file, line: line)

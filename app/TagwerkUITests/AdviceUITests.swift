@@ -3,6 +3,21 @@ import XCTest
 /// The daily advice (#364): the row in "Planen", the card with its two sides, the list of all cards, the section of the morning
 /// sheet and the switches of the settings. The tests check identifiers and fixed interface texts, never the wording of a card: the
 /// card of the day changes with the date, and the texts belong to the deck.
+extension UITestCase {
+    /// The first element with this identifier that can be hit. "Planen" keeps the neighbouring days as page previews in the tree, and
+    /// they hold a copy of the row far outside the screen.
+    func onScreenElement(_ identifier: String, timeout: TimeInterval = UITestCase.timeout, file: StaticString = #filePath,
+                         line: UInt = #line) -> XCUIElement {
+        let query = app.descendants(matching: .any).matching(identifier: identifier)
+        var found: XCUIElement?
+        eventually(timeout: timeout, "\(identifier) is not on screen", file: file, line: line) {
+            found = query.allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+            return found != nil
+        }
+        return found ?? query.firstMatch
+    }
+}
+
 final class AdviceUITests: UITestCase {
     /// The advice is off in UI tests unless the launch argument asks for it, so the layout tests of "Planen" do not depend on it.
     override var extraLaunchArguments: [String] { Self.morningClockArguments + ["-TagwerkUITestAdvice"] }
@@ -14,8 +29,7 @@ final class AdviceUITests: UITestCase {
     /// The row opens the card as a sheet; "Antwort zeigen" turns it; "Alle 30 Karten" lists the four parts with today's card marked;
     /// after "Fertig" the row says "angesehen". The row also stands fully between the navigation bar and the tab bar.
     func testRowOpensCardFlipsAndListsAllCards() {
-        let row = element(AccessibilityID.Advice.row)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The advice row is missing in Planen")
+        let row = onScreenElement(AccessibilityID.Advice.row)
         let navigationBar = app.navigationBars.firstMatch
         XCTAssertGreaterThanOrEqual(row.frame.minY, navigationBar.frame.maxY, "The row lies under the navigation bar")
         XCTAssertLessThanOrEqual(row.frame.maxY, app.tabBars.firstMatch.frame.minY, "The row lies under the tab bar")
@@ -45,7 +59,10 @@ final class AdviceUITests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
         tapButton("Fertig")
         waitUntilGone(app.navigationBars["Rat des Tages"])
-        eventually("The row does not say \"angesehen\" after the answer was shown") { self.element(AccessibilityID.Advice.row).label.contains("angesehen") }
+        eventually("The row does not say \"angesehen\" after the answer was shown") {
+            self.app.descendants(matching: .any).matching(identifier: AccessibilityID.Advice.row).allElementsBoundByIndex
+                .contains { $0.isHittable && $0.label.contains("angesehen") }
+        }
     }
 
     /// The "×" removes the row for today. The morning sheet shows the section before "Fokus". In the settings the main switch takes the
@@ -63,10 +80,11 @@ final class AdviceUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesstart"])
 
         tab("Planen")
-        let row = element(AccessibilityID.Advice.row)
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The advice row is missing in Planen")
-        element(AccessibilityID.Advice.rowDismiss).tap()
-        waitUntilGone(row)
+        _ = onScreenElement(AccessibilityID.Advice.row)
+        onScreenElement(AccessibilityID.Advice.rowDismiss).tap()
+        eventually("The advice row stays after \"×\"") {
+            !self.app.descendants(matching: .any).matching(identifier: AccessibilityID.Advice.row).allElementsBoundByIndex.contains { $0.isHittable }
+        }
 
         tab("Einstellungen")
         openSettingsRow("Routinen")
