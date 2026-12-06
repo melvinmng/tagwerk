@@ -90,6 +90,8 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
+    /// The daily advice (#364): today's card, its switches and the main switch for the widget.
+    let advice: AdviceModel
     /// Repeating evening (and morning) reminders; their own scheduler outside the 50-slot deadline budget.
     let routineNotifications: RoutineNotificationScheduler
     /// Meal estimates with ChatGPT; only after consent and a tap (main design §7).
@@ -166,6 +168,7 @@ final class AppEnvironment {
     @ObservationIgnored private var notificationUpdates: Task<Void, Never>?
     @ObservationIgnored private var gitHubRegistration: Task<Void, Never>?
     @ObservationIgnored private var snapshotUpdates: Task<Void, Never>?
+    @ObservationIgnored private var adviceSwitchUpdates: Task<Void, Never>?
     @ObservationIgnored private var pendingSnapshot: Task<Void, Never>?
 
     /// `notificationCenter` defaults to the system center, `health` to HealthKit and `reminderStore` to the
@@ -199,6 +202,7 @@ final class AppEnvironment {
          focusNotificationCenter: (any FocusNotificationCenter)? = nil,
          travelTimes: TravelTimeService? = nil, addressSuggester: (any AddressSuggesting)? = nil, shareInbox: ShareInbox? = nil,
          controlState: ControlState? = nil, controlReloader: ControlReloading? = nil,
+         adviceWidgetReloader: @escaping (String) -> Void = { _ in },
          deviceOwnerAuthenticator: (any DeviceOwnerAuthenticating)? = nil,
          routineClock: @escaping () -> Date = Date.init) throws {
         self.modelContainer = modelContainer
@@ -450,6 +454,10 @@ final class AppEnvironment {
                 guard let gitHub = taskList.provider(for: .github) as? GitHubTaskProvider else { return nil }
                 return { interval in try await gitHub.closedIssueCount(in: interval) }
             })
+        let routinesModel = self.routines
+        self.advice = AdviceModel(
+            settings: settings, deck: AdviceDeck.shared(for: .current), calendar: .tagwerk, controlState: controlState,
+            reloadWidget: { adviceWidgetReloader(AdviceWidgetKind.identifier) }, openSheet: { routinesModel.sheet = .advice })
         // The Bible Study reminder reads the sessions of the notes: which days are done and where reading goes on.
         let bibleStudyNotes = self.notes
         self.routineNotifications = RoutineNotificationScheduler(
@@ -1342,6 +1350,19 @@ final class AppEnvironment {
         let today = habits.today
         controlState.writeHabits(habits.habits.filter { HabitRules.isActive($0, on: today, today: today) }
             .map { ControlHabit(id: $0.id, name: $0.name, symbol: $0.symbol) })
+    }
+
+    /// Keeps the advice widget in line with the main switch of the daily advice: stores it in the App Group at the start and
+    /// after every change, and reloads the widget only when the stored value changed. The widget needs nothing else from the app.
+    func startAdviceWidgetSync() {
+        guard adviceSwitchUpdates == nil else { return }
+        advice.syncWidgetSwitch()
+        let changes = Observations { @MainActor [weak self] () -> Bool in
+            self?.settings.adviceEnabled ?? true
+        }
+        adviceSwitchUpdates = Task { [weak self] in
+            for await _ in changes { self?.advice.syncWidgetSwitch() }
+        }
     }
 
     /// Rewrites the snapshot whenever the plan, tasks, today's intake or the widget-relevant settings change.

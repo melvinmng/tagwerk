@@ -21,6 +21,31 @@ enum AccessibilityID {
         static let startSheetStart = "focus.startSheet.start"
     }
 
+    enum Advice {
+        /// The row "Rat des Tages" in "Planen" and its "×".
+        static let row = "advice.row"
+        static let rowDismiss = "advice.row.dismiss"
+        /// The card (front and back), its two buttons, the motto and the headings of the back.
+        static let card = "advice.card"
+        static let showAnswer = "advice.showAnswer"
+        static let hideAnswer = "advice.hideAnswer"
+        static let motto = "advice.motto"
+        static let sectionIdea = "advice.section.idea"
+        static let sectionReason = "advice.section.reason"
+        static let sectionPractice = "advice.section.practice"
+        /// "Alle 30 Karten": the link in the sheet and the row in the settings.
+        static let allCards = "advice.allCards"
+        /// The row of today's card in the list (it carries the mark "Heute" in its label), another row of the list and the heading of
+        /// a part.
+        static let todayRow = "advice.todayRow"
+        static func listRow(_ number: Int) -> String { "advice.listRow.\(number)" }
+        static func part(_ number: Int) -> String { "advice.part.\(number)" }
+        /// The three switches in "Einstellungen › Routinen".
+        static let enabled = "advice.enabled"
+        static let showsInMorning = "advice.showsInMorning"
+        static let showsInPlan = "advice.showsInPlan"
+    }
+
     enum EventReminders {
         /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
         static let row = "eventReminders.row"

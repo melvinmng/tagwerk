@@ -23,6 +23,8 @@ final class RoutinesModel {
         case leftover
         /// The guided weekly planning (#164).
         case week
+        /// The card of the daily advice (#364).
+        case advice
 
         var id: String {
             switch self {
@@ -30,6 +32,7 @@ final class RoutinesModel {
             case .evening(let day): "evening-\(day.dayKey)"
             case .leftover: "leftover"
             case .week: "week"
+            case .advice: "advice"
             }
         }
     }

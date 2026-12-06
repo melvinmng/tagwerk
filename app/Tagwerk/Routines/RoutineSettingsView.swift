@@ -102,6 +102,24 @@ struct RoutineSettingsView: View {
             }
 
             Section {
+                Toggle("Rat des Tages", isOn: $settings.adviceEnabled)
+                    .accessibilityIdentifier(AccessibilityID.Advice.enabled)
+                if settings.adviceEnabled {
+                    Toggle("Im Tagesstart anzeigen", isOn: $settings.adviceShowsInMorning)
+                        .accessibilityIdentifier(AccessibilityID.Advice.showsInMorning)
+                    Toggle("In Planen anzeigen", isOn: $settings.adviceShowsInPlan)
+                        .accessibilityIdentifier(AccessibilityID.Advice.showsInPlan)
+                    NavigationLink("Alle \(environment.advice.deck.count) Karten") { AdviceListPage(model: environment.advice) }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier(AccessibilityID.Advice.allCards)
+                }
+            } header: {
+                Text("Rat des Tages")
+            } footer: {
+                Text(Self.adviceFooter(number: environment.advice.currentCard?.number, count: environment.advice.deck.count))
+            }
+
+            Section {
                 Toggle("In Planen anzeigen", isOn: $settings.showsRoutinesInPlan)
             } header: {
                 Text("Planen")
@@ -175,6 +193,14 @@ struct RoutineSettingsView: View {
     }
 
     /// Routine reminders are exempt from the quiet hours; the hint says so where one of them falls into the window.
+    /// "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck
+    /// could not be loaded) only the first sentence.
+    static func adviceFooter(number: Int?, count: Int) -> String {
+        let intro = String(localized: "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge.")
+        guard let number else { return intro }
+        return intro + " " + String(localized: "Heute: Karte \(number) von \(count).")
+    }
+
     private static var quietHoursNote: String {
         String(localized: "Eine dieser Erinnerungen liegt in den Ruhezeiten. Routine-Erinnerungen kommen trotzdem.")
     }
