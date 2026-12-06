@@ -298,6 +298,13 @@ struct RootView: View {
         environment.goalPlanning.dismissed()
         switch request.route {
         case .planToday: showDay(environment.planning.today)
+        case .planUnplanned:
+            // Provisional target: "Planen" today. The strand "Planen-Widgets" replaces this line with the week view
+            // and the open drawer.
+            showDay(environment.planning.today)
+        case .adviceToday:
+            // Provisional target: "Planen" today. The strand "Rat in der App" replaces this line with the advice sheet.
+            showDay(environment.planning.today)
         case .capture, .captureMeal, .captureWorkout, .review: selectedTab = 3
         case .shopping: environment.openShopping()
         case .routineStart:

@@ -76,6 +76,25 @@ struct AppRouterTests {
         #expect(router.takeCapturePrefill() == nil)
     }
 
+    @Test func router_planUnplannedAndAdviceToday_haveNoPrefill() {
+        let router = AppRouter()
+        router.open(.planUnplanned)
+        #expect(router.takeRequest(setupCompleted: true) == AppRouter.Request(route: .planUnplanned, prefill: nil))
+        #expect(router.takeCapturePrefill() == nil)
+        router.open(URL(string: "tagwerk://advice/today")!)
+        #expect(router.takeRequest(setupCompleted: true) == AppRouter.Request(route: .adviceToday, prefill: nil))
+        #expect(router.takeCapturePrefill() == nil)
+    }
+
+    @Test func router_secondAdviceRequest_countsAgain() {
+        let router = AppRouter()
+        router.open(.adviceToday)
+        router.open(.adviceToday)
+        #expect(router.receivedCount == 2)
+        #expect(router.takeRequest(setupCompleted: true)?.route == .adviceToday)
+        #expect(router.takeRequest(setupCompleted: true) == nil)
+    }
+
     private func router(atHour hour: Int, minute: Int = 0) -> AppRouter {
         let calendar = Calendar(identifier: .gregorian)
         let moment = calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: hour, minute: minute))!

@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Rat des Tages und Planen-Widgets · Mockups WR</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 38px 0 4px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,.3); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  h3.q { font-size: 15px; margin: 30px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .area { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 9px; background: #0a84ff; color: #fff; font: 800 14px system-ui; flex-shrink: 0; box-sizing: border-box; }
+  .area.n { background: #8e8e93; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: var(--foreground, CanvasText); border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .code.r { background: #30d158; color: #000; }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .same { background: rgba(128,128,128,.28); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 16px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul, .box ol { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.neutral { border-color: rgba(128,128,128,.4); background: rgba(128,128,128,.07); }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+  .tablewrap { overflow-x: auto; }
+  table.sum { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.sum td, table.sum th { padding: 5px 14px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128,128,128,.22); }
+  table.sum th { font-size: 12px; color: var(--muted-foreground, #777); }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --yellow: #ffd60a; --sheet: #111113; --row: #2c2c2e;
+    --segon: #636366; --frame: #2a2a2c; --wall: linear-gradient(160deg, #16264a, #4a3470 60%, #8a4660);
+    background: var(--bg); color: var(--text); border-radius: 28px; padding: 14px 12px;
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif; border: 6px solid var(--frame);
+    width: 390px; max-width: 100%; box-sizing: border-box; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --yellow: #c79a00; --sheet: #f2f2f7; --row: #fff;
+    --segon: #fff; --frame: #c7c7cc; --wall: linear-gradient(160deg, #9cc5f0, #d6c3ee 60%, #f6c9b8);
+  }
+  .phone.sheetbg { background: var(--sheet); }
+  .new { box-shadow: inset 3px 0 0 #ffd60a; }
+
+  /* Head of "Planen" (date title, scope control), reduced to what the cut-outs need */
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; }
+  .nav b { font: 700 19px system-ui; }
+  .nav small { display: block; font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--blue); }
+  .nav span { color: var(--sub); font-size: 20px; }
+  .seg { display: flex; background: var(--card2); border-radius: 99px; padding: 2px; margin-bottom: 10px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 2px; font-size: 13px; border-radius: 99px; color: var(--dim); }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; }
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 15px system-ui; padding: 2px 6px 10px; }
+  .nb span { color: var(--blue); font-weight: 400; min-width: 76px; }
+  .nb span:last-child { text-align: right; }
+
+  /* Cards above the timeline (RoutineCard as built: thin material, one row) and the new advice row */
+  .rc { background: var(--card); border-radius: 14px; padding: 9px 12px; margin: 0 0 8px; font-size: 13.5px; display: flex; align-items: center; gap: 10px; }
+  .rc .t { flex: 1; min-width: 0; }
+  .rc .t small { display: block; color: var(--sub); font-size: 12px; margin-top: 1px; }
+  .rc .go { background: var(--blue); color: #fff; font: 600 12.5px system-ui; border-radius: 99px; padding: 6px 12px; white-space: nowrap; }
+  .rc .x { color: var(--sub); font-size: 15px; }
+  .rc .ch { color: var(--sub); }
+  .fade { height: 46px; border-radius: 12px; background: linear-gradient(var(--card), transparent); opacity: .6; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 12px 4px; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 3px 12px 8px; }
+  .fs { background: var(--row); border-radius: 14px; margin-bottom: 4px; overflow: hidden; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .v { color: var(--sub); text-align: right; font-size: 13px; white-space: nowrap; }
+  .fr.col { display: block; }
+  .fr.col small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+  .fr.a { color: var(--blue); }
+  .tog { width: 46px; height: 28px; border-radius: 99px; background: rgba(120,120,128,.36); position: relative; flex-shrink: 0; }
+  .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .tog.on { background: var(--green); }
+  .tog.on::after { left: 20px; }
+
+  /* The learning card */
+  .fc { background: var(--row); border-radius: 20px; padding: 16px 16px 14px; margin-bottom: 8px; }
+  .fc .p { font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); display: flex; justify-content: space-between; }
+  .fc .p i { font-style: normal; color: var(--yellow); font-size: 15px; letter-spacing: 0; }
+  .fc h4 { font: 700 19px/1.25 system-ui; margin: 6px 0 8px; }
+  .fc .qq { font-size: 15px; line-height: 1.4; color: var(--dim); }
+  .fc .ms { font: 700 22px/1.2 ui-rounded, system-ui; margin: 6px 0 10px; color: var(--orange); }
+  .fc .lb { font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); margin-top: 9px; }
+  .fc p { margin: 2px 0 0; font-size: 14px; line-height: 1.4; }
+  .fc .do { background: rgba(48,209,88,.14); border-radius: 12px; padding: 8px 10px; margin-top: 10px; }
+  .fc .do .lb { margin-top: 0; color: var(--green); }
+  .pb { background: var(--blue); color: #fff; text-align: center; font: 600 15px system-ui; border-radius: 14px; padding: 11px; margin-top: 12px; }
+  .lnk { color: var(--blue); font-size: 14px; text-align: center; padding: 8px 0 2px; }
+  .two { display: flex; gap: 8px; }
+  .two > div { flex: 1; text-align: center; font: 600 13.5px system-ui; border-radius: 12px; padding: 9px 4px; background: var(--card2); color: var(--blue); }
+
+  /* Rotation strip: one cell per calendar day */
+  .strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 2px; }
+  .strip div { background: var(--card2); border-radius: 9px; padding: 5px 0 6px; text-align: center; font-size: 10.5px; color: var(--sub); }
+  .strip div b { display: block; font: 700 16px system-ui; color: var(--text); }
+  .strip .miss { opacity: .45; }
+  .strip .miss b { text-decoration: line-through; }
+  .strip .now { outline: 2px solid var(--blue); }
+
+  /* Home screen, lock screen, StandBy */
+  .hs { background: var(--wall); border-radius: 22px; padding: 14px 8px; display: flex; flex-wrap: wrap; gap: 12px 22px; justify-content: center; }
+  .w { background: var(--card); border-radius: 22px; padding: 13px 14px; box-sizing: border-box; font-size: 13px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; position: relative; text-align: left; }
+  .w.s { width: 158px; height: 158px; }
+  .w.m { width: 338px; height: 158px; }
+  .w.l { width: 338px; height: 354px; }
+  .w .k { font: 600 10.5px system-ui; text-transform: uppercase; letter-spacing: .3px; color: var(--sub); }
+  .w .tm { font: 600 13.5px system-ui; font-variant-numeric: tabular-nums; color: var(--blue); }
+  .w .t { font: 600 16px/1.2 system-ui; }
+  .w .s2 { font-size: 12px; color: var(--sub); line-height: 1.3; }
+  .w .ft { margin-top: auto; font: 600 11px system-ui; color: var(--orange); }
+  .w .ms { font: 700 17px/1.15 ui-rounded, system-ui; color: var(--orange); }
+  .w .rw { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--sep); font-size: 13.5px; }
+  .w .rw:last-of-type { border-bottom: 0; }
+  .w .rw span { font: 12px ui-monospace, monospace; color: var(--sub); width: 42px; flex-shrink: 0; }
+  .w .rw i { font-style: normal; color: var(--sub); margin-left: auto; font-size: 17px; }
+  .w .cols { display: flex; gap: 12px; flex: 1; min-height: 0; }
+  .w .cols > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .w .cols > div + div { border-left: 1px solid var(--sep); padding-left: 12px; }
+  .w .bt { display: flex; gap: 6px; margin-top: auto; }
+  .w .bt span { flex: 1; text-align: center; background: var(--card2); color: var(--blue); border-radius: 99px; font: 600 11.5px system-ui; padding: 6px 2px; }
+  .wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; flex: 1; align-items: end; }
+  .wk div { text-align: center; font-size: 10.5px; color: var(--sub); }
+  .wk i { display: block; border-radius: 4px; background: var(--blue); margin-bottom: 3px; opacity: .8; }
+  .wk .now { color: var(--text); font-weight: 700; }
+  .ls { background: linear-gradient(#0b1026, #2b1b4a); border-radius: 22px; padding: 16px 10px 18px; color: #fff; text-align: center; }
+  .ls .inl { font: 600 13px system-ui; opacity: .9; }
+  .ls .clock { font: 300 68px/1.05 system-ui; }
+  .accs { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+  .acc { background: rgba(255,255,255,.16); border-radius: 14px; padding: 8px 10px; text-align: left; font-size: 11.5px; line-height: 1.3; box-sizing: border-box; }
+  .acc.r { width: 172px; height: 72px; }
+  .acc.c { width: 72px; height: 72px; border-radius: 50%; display: grid; place-content: center; text-align: center; padding: 0; }
+  .acc b { display: block; font-size: 13.5px; }
+  .acc.c b { font: 700 24px/1 ui-rounded, system-ui; }
+  .ntf { background: rgba(255,255,255,.2); border-radius: 18px; padding: 9px 12px; margin-top: 12px; text-align: left; font-size: 13px; line-height: 1.35; }
+  .ntf .a { display: flex; justify-content: space-between; font-size: 11px; opacity: .8; }
+  .sb { background: #000; border: 6px solid #2a2a2c; border-radius: 28px; padding: 18px 10px; display: flex; gap: 14px; justify-content: center; max-width: 390px; box-sizing: border-box;
+    --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --blue: #0a84ff; --orange: #ff9f0a; color: #fff; }
+  .zone { position: absolute; border: 1.5px dashed #ffd60a; border-radius: 12px; pointer-events: none; box-sizing: border-box; }
+  .zl { position: absolute; font: 700 10px ui-monospace, monospace; color: #ffd60a; background: rgba(0,0,0,.85); border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
+  .ck { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; flex-shrink: 0; font-size: 12px; align-self: center; }
+  .ck.on { background: var(--green); border-color: var(--green); color: #000; }
+</style>
+</head>
+<body>
+
+<h1>Tagwerk · Rat des Tages (#364) und Planen-Widgets (#363) · Befund, Entscheidungen und Mockups (WR)</h1>
+<p class="lead">Anlass: Die 30 Carnegie-Lernkarten sollen als täglicher Rat in die App, eine Karte pro Tag (#364). Zugleich soll es mehr Widgets geben, die mit einem Tipp nach „Planen“ führen (#363). Offen ist die Kopplung: wo der Rat erscheint. Jede offene Frage hat ein Kürzel, drei Varianten und eine markierte Empfehlung. Die Variante mit der Marke „heute“ zeigt den gebauten Stand, nachgezeichnet aus dem Quelltext. Gelb markiert ist, was neu ist. Die Bilder zeigen nur den betroffenen Ausschnitt, hell und dunkel im Wechsel. Stichtag ist Sonntag, 6. Dezember 2026; Beispielkarte ist Nr. 7 („Gut zuhören und andere erzählen lassen“), alle Plandaten sind erfunden. Die Bilder sind statisches HTML und nicht maßstabsgetreu. <b>Außer den „heute“-Varianten ist nichts davon gebaut.</b> Arbeitsname der Funktion: „Rat des Tages“.</p>
+
+<div class="box warn"><h3>Befund: Was heute da ist (aus dem Quelltext gelesen, Pfade unter <code>app/</code>)</h3><div class="tablewrap"><table class="sum"><tr><th>Baustein</th><th>Stand</th><th>Folge für diese Runde</th></tr>
+<tr><td><b>Widgets</b></td><td>„Als Nächstes“ (klein, Sperrbildschirm rechteckig und einzeilig) öffnet <code>tagwerk://plan/today</code>; „Heute“ (mittel) verlinkt links nach Planen, rechts nach Erfassen (<code>TagwerkWidget/TagwerkWidgetBundle.swift</code>, <code>WidgetViews.swift</code>).</td><td>Es fehlen die große Größe und der runde Sperrbildschirm-Platz. StandBy zeigt kleine Widgets von sich aus; dafür wurde nichts eigens entworfen.</td></tr>
+<tr><td><b>Datenweg</b></td><td>Die Widgets lesen nur <code>widget-snapshot.json</code> aus der App Group, kein SwiftData, kein EventKit (<code>SnapshotProvider.swift</code>). Die Datei enthält drei Tage: Einträge, Deadline-Zahl, Ernährung, Gewohnheitszähler (<code>AppEnvironment.swift</code> Z. 1280). Fehlt der heutige Tag, zeigt das Widget „Tagwerk öffnen, um den Plan zu laden“.</td><td>Ungeplante Aufgaben, Fokus-Aufgaben und eine ganze Woche stehen nicht in der Datei. Jede Variante, die sie zeigt, braucht neue Felder.</td></tr>
+<tr><td><b>Links</b></td><td><code>AppRoute</code> ist eine feste Liste ohne Parameter; Abfrageteile werden absichtlich verworfen, Links navigieren nur und schreiben nie (<code>TagwerkCore/AppRoute.swift</code>). Nach Planen führt nur <code>plan/today</code>.</td><td>Jedes neue Ziel ist ein neuer fester Eintrag. Ein Link auf einen einzelnen Termin bräche diese Regel.</td></tr>
+<tr><td><b>Tasten in Widgets</b></td><td><code>Button(intent:)</code> gibt es nur in der Fokus-Live-Activity. Die Kontrollzentrum-Tasten schreiben über <code>LiveActivityIntent</code> im App-Prozess (Wasser, Gewohnheit; <code>Controls/Shared/ControlIntents.swift</code>).</td><td>Das Muster für eine schreibende Widget-Taste ist vorhanden, in einem Home-Screen-Widget aber noch nicht benutzt.</td></tr>
+<tr><td><b>Kopf von „Planen“</b></td><td>Über der Zeitleiste stehen heute bis zu drei Karten: Tagesstart oder Fokus, Wochenplanung, Deadlines; die ersten beiden nur in der Tagesansicht von heute (<code>Planning/DayView.swift</code> Z. 120–122). Schalter „In Planen anzeigen“ in den Routinen-Einstellungen.</td><td>Eine weitere Karte kostet Höhe vor der Zeitleiste; sie muss einzeilig und ausblendbar sein.</td></tr>
+<tr><td><b>Tagesstart</b></td><td>Blatt mit „Dankbar für“, Zeit mit Gott, Körper (Gewicht), Fokus (<code>Routines/MorningSheet.swift</code>).</td><td>Ein Abschnitt „Rat des Tages“ passt in dieselbe Liste.</td></tr>
+<tr><td><b>Mitteilungen</b></td><td>Die 64 Plätze von iOS sind vollständig vergeben: 44 Aufgaben und Deadlines, 17 Routinen (12 Abend, 1 Tagesstart, 1 Wochenplanung, 3 Bible Study), 1 Fokus, 2 Reserve (<code>NotificationBudget.swift</code>). Die Tagesstart-Erinnerung ist eine wiederholte Mitteilung mit festem Text (<code>RoutineNotificationScheduler.swift</code> Z. 84–87).</td><td>Ein täglich wechselnder Text braucht datierte Mitteilungen und damit Plätze, die heute andere Erinnerungen haben.</td></tr>
+<tr><td><b>Sprache</b></td><td>Quellsprache Deutsch, Englisch durchgehend gepflegt (String-Kataloge in App, Widget und Paketen).</td><td>Die Karten liegen nur auf Deutsch vor: 30 × 6 Texte und 4 Teilnamen fehlen auf Englisch.</td></tr></table></div></div>
+
+<div class="box neutral"><h3>Entscheidungen auf einen Blick</h3><div class="tablewrap"><table class="sum"><tr><th>Kürzel</th><th>Frage</th><th>Varianten</th><th>Empfehlung</th></tr>
+<tr><td><b>WR1</b></td><td>Ort des Rats in der App</td><td>WR1a Zeile in „Planen“ · WR1b Abschnitt im Tagesstart · WR1c Beides</td><td><span class="code r">WR1c</span> Der Tagesstart ist freiwillig und abschaltbar; erst die Zeile in „Planen“ stellt sicher, dass der Rat täglich auftaucht.</td></tr>
+<tr><td><b>WR2</b></td><td>Aufbau der Karte</td><td>WR2a Alles auf einer Seite · WR2b Vorder- und Rückseite · WR2c Merksatz und Praxistipp, Rest unter „Mehr“</td><td><span class="code r">WR2b</span> Entspricht dem gelieferten Kartenformat (vorne Prüffrage, hinten Antwort) und kostet einen Tipp.</td></tr>
+<tr><td><b>WR3</b></td><td>Wechselregel</td><td>WR3a Feste Reihenfolge nach Kalendertag · WR3b Gemischt je Runde · WR3c Weiter erst nach dem Ansehen</td><td><span class="code r">WR3a</span> Die Karten bauen in vier Teilen aufeinander auf; die Regel ist ohne gespeicherten Fortschritt aus dem Datum berechenbar, auch im Widget.</td></tr>
+<tr><td><b>WR4</b></td><td>Blättern und Merken</td><td>WR4a Nur die Tageskarte · WR4b Dazu „Alle Karten“ · WR4c Dazu Favoriten und „Nächste Karte“</td><td><span class="code r">WR4b</span> Macht verpasste Karten erreichbar, ohne neuen Speicher und ohne die Tagesregel aufzuweichen.</td></tr>
+<tr><td><b>WR5</b></td><td>Rat als Widget</td><td>WR5a Kein Widget · WR5b Eigenes Widget „Rat des Tages“ · WR5c Zeile im Widget „Heute“</td><td><span class="code r">WR5b</span> Braucht den Plan-Schnappschuss nicht und veraltet deshalb nie; „Heute“ ist schon voll.</td></tr>
+<tr><td><b>WR6</b></td><td>Neue Planen-Widgets</td><td>WR6a „Tagesplan“ groß und runder Sperrbildschirm-Platz · WR6b Dazu „Ungeplant“ klein · WR6c Dazu „Woche“ mittel</td><td><span class="code r">WR6b</span> Schließt die zwei Lücken bei den Größen und gibt dem zweiten Arbeitsort in „Planen“ einen Einstieg; die Woche verlangt den größten Umbau am Schnappschuss.</td></tr>
+<tr><td><b>WR7</b></td><td>Ziel eines Tipps</td><td>WR7a Immer „Planen heute“ · WR7b Feste Ziele je Widget · WR7c Tipp auf einen Eintrag öffnet dessen Blatt</td><td><span class="code r">WR7b</span> Zwei bis drei neue feste Routen, im Rahmen der bestehenden Link-Regel.</td></tr>
+<tr><td><b>WR8</b></td><td>Tasten in Widgets</td><td>WR8a Keine · WR8b Fokus-Aufgaben abhaken · WR8c „Umdrehen“ am Rat-Widget</td><td><span class="code r">WR8a</span> Das Issue verlangt Einstiege, keine Bedienung; WR8b ist ein eigenständiger Ausbau mit neuem Datenfeld und neuem Intent.</td></tr>
+<tr><td><b>WR9</b></td><td>Mitteilung und Einstellungen</td><td>WR9a Nur Schalter, keine Mitteilung · WR9b Eigene tägliche Mitteilung · WR9c Merksatz in der Tagesstart-Erinnerung</td><td><span class="code r">WR9a</span> Alle 64 Mitteilungsplätze sind vergeben; Widget und Planen-Zeile decken „taucht jeden Tag auf“ ohne Mitteilung.</td></tr></table></div>
+<p style="margin:8px 0 0">Die Kurzfassung mit Annahmen und Randbedingungen steht zusätzlich in <code>docs/superpowers/plans/2026-12-06-widgets-taeglicher-rat-entscheidungen.md</code>.</p></div>
+
+<h2><span class="area">1</span> Der Rat in der App</h2><p class="lead">Wo der Rat erscheint und wie die Karte aufgebaut ist.</p>
+
+<h3 class="q"><span class="code">WR1</span>Ort: Wo taucht der Rat des Tages in der App auf?</h3><p class="lead">In allen Varianten öffnet ein Tipp dieselbe Karte als Blatt (Aufbau siehe WR2). Die Zeile in „Planen“ folgt den Regeln der Tagesstart-Karte: nur in der Tagesansicht von heute, mit „×“ für heute ausblendbar.</p>
+<div class="grid">
+<div><p class="label"><span class="code">WR1a</span><b>Zeile in „Planen“</b></p><div class="phone"><div class="nav"><div><small>Heute</small><b>So., 6. Dez.</b></div><span>‹ ›</span></div><div class="seg"><span class="on">Tag</span><span>Woche</span><span>Monat</span></div><div class="rc"><span>☀️</span><div class="t">Tagesstart · 3 Termine, 2 Blöcke</div><span class="go">Starten</span><span class="x">✕</span></div><div class="rc new"><span>💡</span><div class="t">Gut zuhören und andere erzählen lassen<small>Rat des Tages · Karte 7 von 30</small></div><span class="ch">›</span><span class="x">✕</span></div><div class="fade"></div></div><p class="pc">Eine Zeile unter der Tagesstart-Karte. Sie zeigt den Titel der Karte, also den Rat selbst; der Merksatz bleibt für die Rückseite. Wer den Tagesstart nicht nutzt, sieht den Rat trotzdem. Kosten: eine weitere Zeile vor der Zeitleiste, an Tagen mit Deadlines und Wochenplanung sind es dann vier.</p></div>
+<div><p class="label"><span class="code">WR1b</span><b>Abschnitt im Tagesstart</b></p><div class="phone light sheetbg"><div class="nb"><span></span>Tagesstart<span>Fertig</span></div><div class="fh">Dankbar für</div><div class="fs"><div class="fr"><span style="color:var(--sub)">Wofür bist du heute dankbar?</span></div></div><div class="fh">Rat des Tages</div><div class="fs new"><div class="fr col"><b>Gut zuhören und andere erzählen lassen</b><small>Was macht einen guten Gesprächspartner wirklich aus?</small></div><div class="fr a"><span>Antwort zeigen</span><span class="v">Karte 7 von 30</span></div></div><div class="fh">Fokus</div><div class="fs"><div class="fr"><span>In „Planen“ setzen · 0 von 3 gewählt</span></div></div></div><p class="pc">Der Rat gehört zum Morgen und steht zwischen Dankbarkeit und Fokus. „Planen“ bleibt unverändert. Schwäche: Wer den Tagesstart überspringt oder dessen Karte ausblendet, sieht an dem Tag keinen Rat; nach dem Tagesstart ist er in der App nicht mehr sichtbar.</p></div>
+<div><p class="label"><span class="code r">WR1c</span><b>Beides: Abschnitt im Tagesstart und Zeile in „Planen“</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="nav"><div><small>Heute</small><b>So., 6. Dez.</b></div><span>‹ ›</span></div><div class="seg"><span class="on">Tag</span><span>Woche</span><span>Monat</span></div><div class="rc" style="display:block"><b style="font-size:14px">Fokus heute · 1 von 3</b><div style="color:var(--sub);font-size:12.5px;margin-top:3px">○ Lernzettel Kapitel 4 · ○ Steuerbelege</div></div><div class="rc new"><span>💡</span><div class="t">Gut zuhören und andere erzählen lassen<small>Rat des Tages · angesehen</small></div><span class="ch">›</span><span class="x">✕</span></div><div class="fade"></div></div><p class="pc">Der Abschnitt aus WR1b und die Zeile aus WR1a. Die Zeile bleibt nach dem Tagesstart stehen, bis sie ausgeblendet wird, und trägt den Rat durch den Tag. Zwei Schalter (WR9) regeln beide Orte getrennt. Mehraufwand gegenüber WR1a: ein Listenabschnitt, der dieselbe Kartenansicht verwendet.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR2</span>Aufbau: Welche Felder zeigt die Karte, und in welcher Reihenfolge?</h3><p class="lead">Jede Karte hat sieben Felder: Teil, Titel, Prüffrage, Merksatz, Kernidee, „Warum es wirkt“, Praxistipp. Laut Issue stehen vorne Titel und Prüffrage, hinten der Rest.</p>
+<div class="grid">
+<div><p class="label"><span class="code">WR2a</span><b>Alles auf einer Seite</b></p><div class="phone sheetbg"><div class="nb"><span></span>Rat des Tages<span>Fertig</span></div><div class="fc"><div class="p"><span>Teil 2 · Sympathisch wirken</span><span>7 / 30</span></div><h4>Gut zuhören und andere erzählen lassen</h4><div class="ms">Zuhören schlägt Reden</div><div class="lb">Kernidee</div><p>Ein guter Zuhörer gilt als hervorragender Gesprächspartner, auch wenn er selbst wenig sagt.</p><div class="lb">Warum es wirkt</div><p>Menschen wollen gehört werden. Wer aufmerksam zuhört, schenkt Wertschätzung.</p><div class="do"><div class="lb">Heute ausprobieren</div><p>Stell offene Fragen, frag nach und unterbrich nicht. Fasse zusammen, was du gehört hast.</p></div></div></div><p class="pc">Kein Tipp nötig, alles ist sofort lesbar. Die Prüffrage entfällt, weil die Antwort direkt darunter stünde. Aus der Lernkarte wird ein Lesetext; bei großer Schrift muss gescrollt werden.</p></div>
+<div><p class="label"><span class="code r">WR2b</span><b>Vorder- und Rückseite wie die Lernkarte</b><span class="rec">Empfehlung</span></p><div class="phone light sheetbg"><div class="nb"><span></span>Rat des Tages<span>Fertig</span></div><div class="fc"><div class="p"><span>Teil 2 · Sympathisch wirken</span><span>7 / 30</span></div><h4>Gut zuhören und andere erzählen lassen</h4><div class="qq">Was macht einen guten Gesprächspartner wirklich aus?</div><div class="pb">Antwort zeigen</div></div><div class="fc new"><div class="p"><span>Rückseite</span><span>7 / 30</span></div><div class="ms">Zuhören schlägt Reden</div><div class="lb">Kernidee</div><p>Ein guter Zuhörer gilt als hervorragender Gesprächspartner, auch wenn er selbst wenig sagt.</p><div class="lb">Warum es wirkt</div><p>Menschen wollen gehört werden …</p><div class="do"><div class="lb">Heute ausprobieren</div><p>Stell offene Fragen, frag nach und unterbrich nicht …</p></div></div></div><p class="pc">Oben die Vorderseite, darunter die Rückseite nach „Antwort zeigen“ (in der App ersetzt sie die Vorderseite). Der Titel nennt den Rat, die Frage lädt zum eigenen Nachdenken ein, bevor die Begründung erscheint. Mit „Bewegung reduzieren“ blendet die Karte über statt zu drehen. VoiceOver: „Antwort zeigen, Taste“, danach liegt der Fokus auf dem Merksatz.</p></div>
+<div><p class="label"><span class="code">WR2c</span><b>Merksatz und Praxistipp, der Rest unter „Mehr“</b></p><div class="phone sheetbg"><div class="nb"><span></span>Rat des Tages<span>Fertig</span></div><div class="fc"><div class="p"><span>Teil 2 · Sympathisch wirken</span><span>7 / 30</span></div><h4>Gut zuhören und andere erzählen lassen</h4><div class="ms">Zuhören schlägt Reden</div><div class="do"><div class="lb">Heute ausprobieren</div><p>Stell offene Fragen, frag nach und unterbrich nicht. Fasse zusammen, was du gehört hast.</p></div><div class="lnk">Kernidee und Begründung zeigen ⌄</div></div></div><p class="pc">Der kürzeste Weg zum Handeln: Merksatz und Praxistipp sofort, Begründung auf Wunsch. Die Prüffrage entfällt auch hier. Gefahr: Kernidee und „Warum“ werden selten aufgeklappt, zwei von sieben Feldern bleiben praktisch ungenutzt.</p></div>
+</div>
+
+<h2><span class="area">2</span> Wechsel und Sammlung</h2><p class="lead">Welche Karte an welchem Tag erscheint und ob man außerhalb der Tageskarte blättern kann.</p>
+
+<h3 class="q"><span class="code">WR3</span>Wechselregel: Welche Karte gilt an welchem Tag?</h3><p class="lead">Beispiel in allen Bildern: eingeschaltet am Montag, 30. November; am Mittwoch und Donnerstag wurde die App nicht geöffnet. Der Tageswechsel folgt dem Kalendertag in der Gerätezeitzone, wie der Plan.</p>
+<div class="grid">
+<div><p class="label"><span class="code r">WR3a</span><b>Feste Reihenfolge 1–30 nach Kalendertag, danach von vorn</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="fh">Diese Woche</div><div class="strip"><div>Mo<b>1</b></div><div>Di<b>2</b></div><div class="miss">Mi<b>3</b></div><div class="miss">Do<b>4</b></div><div>Fr<b>5</b></div><div>Sa<b>6</b></div><div class="now">So<b>7</b></div></div><div class="ff">Karte = (Tage seit dem Einschalten) mod 30 + 1. Runde 2 beginnt am 30. Dezember wieder mit Karte 1.</div></div><p class="pc">Der Einschalttag zeigt Karte 1. Verpasste Tage laufen weiter: Karte 3 und 4 kommen in der nächsten Runde wieder und sind über „Alle Karten“ (WR4b) erreichbar. Die Regel braucht nur das Startdatum, keinen Fortschritt; App und Widget rechnen dasselbe aus. Die Reihenfolge folgt den vier Teilen der Vorlage.</p></div>
+<div><p class="label"><span class="code">WR3b</span><b>Gemischt: jede Runde eine neue Zufallsreihenfolge</b></p><div class="phone light"><div class="fh">Diese Woche</div><div class="strip"><div>Mo<b>17</b></div><div>Di<b>4</b></div><div class="miss">Mi<b>22</b></div><div class="miss">Do<b>9</b></div><div>Fr<b>30</b></div><div>Sa<b>12</b></div><div class="now">So<b>1</b></div></div><div class="ff">Je Runde eine aus der Rundennummer abgeleitete Reihenfolge; innerhalb von 30 Tagen keine Wiederholung.</div></div><p class="pc">Mehr Abwechslung ab der zweiten Runde, weil die Folge nicht vorhersehbar ist. Die Teile mischen sich, der Aufbau der Vorlage geht verloren (Karte 22 „Mit Lob beginnen“ vor Karte 2 „Anerkennung geben“). Ebenfalls ohne gespeicherten Fortschritt berechenbar, aber schwerer zu testen und zu erklären.</p></div>
+<div><p class="label"><span class="code">WR3c</span><b>Weiter erst, wenn die Karte angesehen wurde</b></p><div class="phone"><div class="fh">Diese Woche</div><div class="strip"><div>Mo<b>1</b></div><div>Di<b>2</b></div><div style="opacity:.45">Mi<b>3</b></div><div style="opacity:.45">Do<b>3</b></div><div>Fr<b>3</b></div><div>Sa<b>4</b></div><div class="now">So<b>5</b></div></div><div class="ff">Die nächste Karte kommt am Tag nach dem Umdrehen. Ungesehene Karten bleiben stehen.</div></div><p class="pc">Keine Karte geht verloren. Dafür ist der Fortschritt ein gespeicherter Zustand: Er muss in die Sicherung, zwischen App und Widget geteilt werden, und das Widget zeigt nach Tagen ohne App dieselbe Karte. „Jeden Tag ein neues Thema“ aus dem Issue gilt dann nur für Tage, an denen die Karte geöffnet wurde.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR4</span>Blättern und Merken: Was geht über die Tageskarte hinaus?</h3>
+<div class="grid">
+<div><p class="label"><span class="code">WR4a</span><b>Nur die Tageskarte</b></p><div class="phone light sheetbg"><div class="nb"><span></span>Rat des Tages<span>Fertig</span></div><div class="fc"><div class="p"><span>Teil 2 · Sympathisch wirken</span><span>7 / 30</span></div><div class="ms">Zuhören schlägt Reden</div><p>Ein guter Zuhörer gilt als hervorragender Gesprächspartner …</p></div><div class="ff">Morgen: eine neue Karte.</div></div><p class="pc">Der kleinste Umfang. Eine verpasste oder gern noch einmal gelesene Karte ist bis zu 29 Tage lang nicht erreichbar.</p></div>
+<div><p class="label"><span class="code r">WR4b</span><b>Dazu „Alle Karten“ als Liste nach Teilen</b><span class="rec">Empfehlung</span></p><div class="phone sheetbg"><div class="nb"><span>‹ Rat</span>Alle Karten<span></span></div><div class="fh">Teil 1 · Grundregeln im Umgang mit Menschen</div><div class="fs"><div class="fr"><span>1 · Nicht kritisieren, verurteilen oder jammern</span><span class="v">›</span></div><div class="fr"><span>2 · Ehrliche, aufrichtige Anerkennung geben</span><span class="v">›</span></div></div><div class="fh">Teil 2 · Sechs Wege, sympathisch zu wirken</div><div class="fs"><div class="fr"><span>6 · Den Namen des anderen merken und nutzen</span><span class="v">›</span></div><div class="fr new"><span><b>7 · Gut zuhören und andere erzählen lassen</b></span><span class="v" style="color:var(--blue)">Heute</span></div><div class="fr"><span>8 · Über das sprechen, was den anderen interessiert</span><span class="v">›</span></div></div></div><p class="pc">Ein Link „Alle 30 Karten“ unter der Tageskarte führt zu einer Liste in vier Abschnitten; jede Zeile öffnet die Karte in derselben Ansicht. Erreichbar auch aus Einstellungen → Routinen. Nur lesen, kein neuer Speicher. Die Tagesregel bleibt unberührt.</p></div>
+<div><p class="label"><span class="code">WR4c</span><b>Dazu Favoriten und „Nächste Karte“</b></p><div class="phone light sheetbg"><div class="nb"><span></span>Rat des Tages<span>Fertig</span></div><div class="fc new"><div class="p"><span>Teil 2 · Sympathisch wirken</span><i>★</i></div><div class="ms">Zuhören schlägt Reden</div><p>Ein guter Zuhörer gilt als hervorragender Gesprächspartner …</p></div><div class="two"><div>★ Favoriten (4)</div><div>Nächste Karte ›</div></div></div><p class="pc">Ein Stern merkt Karten vor, „Nächste Karte“ springt heute schon weiter. Favoriten sind ein neuer gespeicherter Zustand (Sicherung, Wiederherstellung, leere Zustände). „Nächste Karte“ widerspricht WR3a: Entweder verschiebt der Sprung die ganze Folge, dann ist sie nicht mehr aus dem Datum berechenbar, oder er gilt nur heute und ist dann dasselbe wie die Liste aus WR4b. Bei 30 Karten ist der Nutzen einer Favoritenliste gering.</p></div>
+</div>
+
+<h2><span class="area">3</span> Widgets</h2><p class="lead">Der Rat als Widget, neue Einstiege nach „Planen“, Ziele der Tipps und Tasten.</p>
+
+<h3 class="q"><span class="code">WR5</span>Rat als Widget: Bekommt der Rat einen eigenen Platz auf dem Home- und Sperrbildschirm?</h3><p class="lead">Der Text der Karten ist nicht persönlich; anders als Plantitel muss er auf dem Sperrbildschirm nicht verborgen werden.</p>
+<div class="grid">
+<div><p class="label"><span class="code">WR5a</span><b>Kein Widget, der Rat bleibt in der App</b><span class="same">heute</span></p><div class="phone"><div class="hs"><div class="w s"><div class="k">Als Nächstes</div><div class="tm">10:30–12:00</div><div class="t">Issue #12 Login</div><div class="s2">danach 13:00 Lernzettel</div><div class="ft">⚠︎ 1 Deadlines heute</div></div><div class="w s" style="background:transparent"></div><div class="w m"><div class="cols"><div><div class="k">Heute</div><div class="s2" style="color:var(--text)">10:30 Issue #12 Login</div><div class="s2" style="color:var(--text)">13:00 Lernzettel</div><div class="s2" style="color:var(--text)">15:00 Vorlesung</div></div><div style="flex:0 0 112px"><div class="k">Kalorien</div><div class="t">1240</div><div class="s2">von 2300 kcal</div><div class="s2">💧 1,2 / 2,0 l</div></div></div></div></div></div><p class="pc">Die beiden gebauten Widgets, unverändert. Der Rat erscheint nur, wenn die App geöffnet wird; die offene Kopplung aus #364 („oder als Widget“) bleibt unbeantwortet.</p></div>
+<div><p class="label"><span class="code r">WR5b</span><b>Eigenes Widget „Rat des Tages“: klein, mittel, Sperrbildschirm</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="hs"><div class="w s new"><div class="k">Rat des Tages · 7</div><div class="ms">Zuhören schlägt Reden</div><div class="s2" style="margin-top:auto">Gut zuhören und andere erzählen lassen</div></div><div class="w s" style="background:transparent"></div><div class="w m new"><div class="k">Rat des Tages · Karte 7 von 30</div><div class="ms">Zuhören schlägt Reden</div><div class="s2" style="color:var(--text);font-size:13px">Gut zuhören und andere erzählen lassen</div><div class="s2" style="margin-top:auto"><b style="color:var(--green)">Heute:</b> Stell offene Fragen, frag nach und unterbrich nicht.</div></div></div><div class="ls" style="margin-top:10px;padding:10px"><div class="accs" style="margin:0"><div class="acc r"><span style="opacity:.8">Rat des Tages</span><b>Zuhören schlägt Reden</b>Gut zuhören und andere …</div></div></div></div><p class="pc">Klein: Merksatz groß, Titel darunter. Mittel: zusätzlich der Praxistipp. Sperrbildschirm rechteckig: Merksatz und Titelanfang. Ein Tipp öffnet die Karte (WR7b). Das Widget berechnet die Karte aus dem Datum (WR3a) und liest die Texte aus dem App-Paket; es zeigt deshalb auch nach Tagen ohne App die richtige Karte und kostet kein Aktualisierungskontingent. Ist der Rat abgeschaltet, steht dort „In Tagwerk einschalten“.</p></div>
+<div><p class="label"><span class="code">WR5c</span><b>Kein eigenes Widget, eine Zeile im Widget „Heute“</b></p><div class="phone"><div class="hs"><div class="w m"><div class="cols"><div><div class="k">Heute</div><div class="s2" style="color:var(--text)">10:30 Issue #12 Login</div><div class="s2" style="color:var(--text)">13:00 Lernzettel</div></div><div style="flex:0 0 112px"><div class="k">Kalorien</div><div class="t">1240</div><div class="s2">💧 1,2 / 2,0 l</div></div></div><div class="s2 new" style="border-top:1px solid var(--sep);padding:5px 0 0 6px">💡 Zuhören schlägt Reden</div></div></div></div><p class="pc">Kein neues Widget in der Galerie. Die Zeile kostet eine der drei bis vier Planzeilen; bei größter Schrift bleiben zwei. Ohne aktuellen Schnappschuss zeigt „Heute“ den Hinweis „Tagwerk öffnen“, dann fehlt auch der Rat. Auf dem Sperrbildschirm gibt es ihn in dieser Variante nicht.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR6</span>Neue Planen-Widgets: Welche Einstiege kommen dazu?</h3><p class="lead">„Als Nächstes“ und „Heute“ bleiben, wie sie sind. Plantitel sind auf dem Sperrbildschirm wie bisher als vertraulich markiert.</p>
+<div class="grid">
+<div><p class="label"><span class="code">WR6a</span><b>„Tagesplan“ groß und runder Platz auf dem Sperrbildschirm</b></p><div class="phone"><div class="hs"><div class="w l new"><div class="k">Tagesplan · So., 6. Dez.</div><div class="rw"><span>10:30</span>Issue #12 Login</div><div class="rw"><span>13:00</span>Lernzettel Kapitel 4</div><div class="rw"><span>15:00</span>Vorlesung</div><div class="rw"><span>17:30</span>Einkauf</div><div class="rw"><span>19:00</span>Abendessen mit Hannes</div><div class="rw"><span>20:30</span>Steuerbelege</div><div class="s2">+ 2 weitere</div><div class="ft">⚠︎ 1 Deadline heute · ✓ 3 von 5</div></div></div><div class="ls" style="margin-top:10px;padding:10px"><div class="accs" style="margin:0"><div class="acc c new"><div><b>6</b>offen</div></div></div></div></div><p class="pc">Bis zu sieben Einträge, Deadline-Zahl und Gewohnheitszähler; rund auf dem Sperrbildschirm die Zahl der heute noch offenen Einträge. Beide kommen mit den vorhandenen Daten aus. Am Abend zeigt die große Fläche „Morgen“ wie die bestehenden Widgets. Nach drei Tagen ohne App gilt der Hinweis „Tagwerk öffnen“.</p></div>
+<div><p class="label"><span class="code r">WR6b</span><b>Dazu „Ungeplant“ klein</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="hs"><div class="w s new"><div class="k">Ungeplant</div><div class="t" style="font-size:30px">5</div><div class="s2" style="color:var(--text)">Folien Seminar</div><div class="s2" style="color:var(--text)">Arzttermin ausmachen</div><div class="ft" style="color:var(--blue)">Einplanen ›</div></div><div class="w s"><div class="k">Als Nächstes</div><div class="tm">10:30–12:00</div><div class="t">Issue #12 Login</div><div class="s2">danach 13:00 Lernzettel</div></div></div></div><p class="pc">Zusätzlich zu WR6a (dort gezeichnet): die Zahl der Aufgaben ohne Zeitblock und die zwei dringendsten; ein Tipp öffnet „Planen“ mit aufgezogener Schublade „Ungeplant“ (WR7b). Das ist der zweite Arbeitsort in „Planen“ neben der Zeitleiste und bisher ohne Einstieg. Braucht ein neues, optionales Feld im Schnappschuss (Zahl und zwei Titel) und eine neue Route.</p></div>
+<div><p class="label"><span class="code">WR6c</span><b>Dazu „Woche“ mittel</b></p><div class="phone"><div class="hs"><div class="w m new"><div class="k">Woche · KW 49</div><div class="wk"><div><i style="height:52px"></i>Mo</div><div><i style="height:70px"></i>Di</div><div><i style="height:34px"></i>Mi</div><div><i style="height:80px;background:var(--orange)"></i>Do</div><div><i style="height:58px"></i>Fr</div><div><i style="height:18px"></i>Sa</div><div class="now"><i style="height:44px"></i>So</div></div><div class="s2">verplante Stunden je Tag · orange: über der Kapazität</div></div></div></div><p class="pc">Zusätzlich zu WR6b: die Auslastung der sieben Tage, ein Tipp öffnet die Wochenansicht. Der Schnappschuss reicht heute drei Tage; für die Woche müssten sieben Tage samt Kapazität hinein, und die Datei wird bei jeder Planänderung neu geschrieben. Das ist der größte Eingriff der drei Varianten und liefert weniger „direkten Einstieg“ als Überblick.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR7</span>Ziel eines Tipps: Wohin führen die Widgets?</h3><p class="lead">Gezeichnet am Widget „Tagesplan“; die gelben Flächen sind die Tippziele mit ihrer Route.</p>
+<div class="grid">
+<div><p class="label"><span class="code">WR7a</span><b>Alles öffnet „Planen heute“</b></p><div class="phone"><div class="hs"><div class="w m"><div class="k">Tagesplan</div><div class="rw"><span>10:30</span>Issue #12 Login</div><div class="rw"><span>13:00</span>Lernzettel Kapitel 4</div><div class="ft">⚠︎ 1 Deadline heute</div><div class="zone" style="inset:4px"></div><div class="zl" style="right:10px;top:10px">plan/today</div></div></div></div><p class="pc">Keine neue Route. Das Rat-Widget (WR5b) und „Ungeplant“ (WR6b) landeten ebenfalls nur in der Tagesansicht; der Weg zur Karte oder zur Schublade bliebe ein zweiter Tipp in der App.</p></div>
+<div><p class="label"><span class="code r">WR7b</span><b>Feste Ziele je Widget</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="hs"><div class="w s"><div class="k">Ungeplant</div><div class="t" style="font-size:30px">5</div><div class="zone" style="inset:4px"></div><div class="zl" style="left:10px;bottom:10px">plan/unplanned</div></div><div class="w s"><div class="k">Rat des Tages</div><div class="ms">Zuhören schlägt Reden</div><div class="zone" style="inset:4px"></div><div class="zl" style="left:10px;bottom:10px">advice/today</div></div><div class="w m"><div class="k">Tagesplan</div><div class="rw"><span>10:30</span>Issue #12 Login</div><div class="rw"><span>13:00</span>Lernzettel Kapitel 4</div><div class="zone" style="inset:4px"></div><div class="zl" style="right:10px;top:10px">plan/today</div></div></div></div><p class="pc">Jedes Widget hat ein Ziel: Plan-Widgets die Tagesansicht, „Ungeplant“ die Schublade, der Rat die Karte über „Planen“. Zwei neue feste Routen (drei mit <code>plan/week</code>, falls WR6c). Sie navigieren nur, wie es die Link-Regel verlangt.</p></div>
+<div><p class="label"><span class="code">WR7c</span><b>Tipp auf einen Eintrag öffnet dessen Blatt</b></p><div class="phone"><div class="hs"><div class="w m"><div class="k">Tagesplan</div><div class="rw" style="position:relative"><span>10:30</span>Issue #12 Login<div class="zone" style="inset:-2px -6px"></div></div><div class="rw" style="position:relative"><span>13:00</span>Lernzettel Kapitel 4<div class="zone" style="inset:-2px -6px"></div></div><div class="ft">⚠︎ 1 Deadline heute</div><div class="zl" style="right:10px;top:10px">plan/entry/&lt;id&gt;</div></div></div></div><p class="pc">Am genauesten, aber nur in mittleren und großen Widgets möglich (kleine haben ein einziges Tippziel). Verlangt Routen mit Parameter; <code>AppRoute</code> verwirft Parameter heute absichtlich. Kennungen von Terminen stünden in Links, die jede App öffnen kann, und ein veralteter Schnappschuss führte auf gelöschte Einträge.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR8</span>Tasten: Sollen Widgets etwas tun, ohne die App zu öffnen?</h3>
+<div class="grid">
+<div><p class="label"><span class="code r">WR8a</span><b>Keine Tasten, Widgets führen nur in die App</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="hs"><div class="w m"><div class="k">Tagesplan</div><div class="rw"><span>10:30</span>Issue #12 Login</div><div class="rw"><span>13:00</span>Lernzettel Kapitel 4</div><div class="rw"><span>15:00</span>Vorlesung</div></div></div></div><p class="pc">Der Stand der bestehenden Widgets. Erfüllt #363 („mit einem Tipp nach Planen“) vollständig. Die ganze Fläche bleibt Tippziel; es gibt keine Fehltipps zwischen Taste und Rest.</p></div>
+<div><p class="label"><span class="code">WR8b</span><b>Fokus-Aufgaben im „Tagesplan“ abhaken</b></p><div class="phone light"><div class="hs"><div class="w m new"><div class="k">Fokus heute · 1 von 3</div><div class="rw"><span class="ck on" style="width:22px">✓</span><s style="color:var(--sub)">Issue #12 Login</s></div><div class="rw"><span class="ck" style="width:22px"></span>Lernzettel Kapitel 4</div><div class="rw"><span class="ck" style="width:22px"></span>Steuerbelege</div></div></div></div><p class="pc">Ein Kreis hakt die Fokus-Aufgabe ab, der Rest der Zeile öffnet „Planen“. Machbar nach dem Muster der Kontrollzentrum-Tasten (Intent schreibt im App-Prozess). Braucht die Fokus-Aufgaben im Schnappschuss, einen neuen Intent und Tests für den Fall, dass die App nicht läuft. Eigenständiger Nutzen, aber nicht Gegenstand von #363.</p></div>
+<div><p class="label"><span class="code">WR8c</span><b>„Umdrehen“ am Rat-Widget</b></p><div class="phone"><div class="hs"><div class="w m new"><div class="k">Rat des Tages · Karte 7 von 30</div><div class="t">Gut zuhören und andere erzählen lassen</div><div class="s2">Was macht einen guten Gesprächspartner wirklich aus?</div><div class="bt"><span>Antwort zeigen</span></div></div></div></div><p class="pc">Das Widget zeigt die Vorderseite, eine Taste dreht die Karte im Widget um (WR2b ohne App). Der Zustand „umgedreht“ liegt in der App Group und gilt bis Mitternacht. Nur mittel und groß; klein und Sperrbildschirm bräuchten eine andere Darstellung. Der Merksatz, der stärkste Blickfang des Widgets, wäre zunächst verdeckt.</p></div>
+</div>
+
+<h3 class="q"><span class="code">WR</span>Ergänzung: StandBy und größte Schriftstufe</h3><p class="lead">Kein eigener Entscheid, nur die Darstellung zweier Folgen von WR5b und WR6.</p>
+<div class="grid">
+<div><p class="label"><b>StandBy: zwei kleine Widgets nebeneinander</b></p><div class="sb"><div class="w s"><div class="k">Als Nächstes</div><div class="tm">10:30–12:00</div><div class="t">Issue #12 Login</div><div class="s2">danach 13:00 Lernzettel</div></div><div class="w s"><div class="k">Rat des Tages · 7</div><div class="ms">Zuhören schlägt Reden</div><div class="s2" style="margin-top:auto">Gut zuhören und andere erzählen lassen</div></div></div><p class="pc">StandBy zeigt kleine Widgets vergrößert und nachts einfarbig rot. Beide kleinen Widgets bestehen aus Text ohne Farbflächen und bleiben lesbar; der Merksatz verliert nachts seine Farbe, nicht seine Größe. Nicht am Gerät geprüft.</p></div>
+<div><p class="label"><b>Größte Schriftstufe im kleinen Rat-Widget</b></p><div class="phone light"><div class="hs"><div class="w s"><div class="k" style="font-size:13px">Rat · 7</div><div class="ms" style="font-size:25px">Zuhören schlägt Reden</div></div></div></div><p class="pc">Der Titel entfällt, der Merksatz bleibt vollständig (längster Merksatz der 30 Karten: „Interessiert statt interessant“, 30 Zeichen, drei Zeilen). VoiceOver liest „Rat des Tages, Karte 7: Zuhören schlägt Reden. Gut zuhören und andere erzählen lassen.“</p></div>
+</div>
+
+<h2><span class="area">4</span> Mitteilung und Einstellungen</h2><p class="lead">Ob der Rat sich selbst meldet und wo er ein- und ausgeschaltet wird.</p>
+
+<h3 class="q"><span class="code">WR9</span>Mitteilung und Einstellungen: Meldet sich der Rat, und was ist einstellbar?</h3><p class="lead">Ort der Einstellungen in allen Varianten: Einstellungen → Routinen, neuer Abschnitt „Rat des Tages“. Voreinstellung: eingeschaltet nach dem Update, weil der Rat sonst nicht gefunden wird (Annahme, siehe unten).</p>
+<div class="grid">
+<div><p class="label"><span class="code r">WR9a</span><b>Nur Schalter, keine Mitteilung</b><span class="rec">Empfehlung</span></p><div class="phone sheetbg"><div class="nb"><span>‹ Einstellungen</span>Routinen<span></span></div><div class="fh">Rat des Tages</div><div class="fs new"><div class="fr"><span>Rat des Tages</span><div class="tog on"></div></div><div class="fr"><span>Im Tagesstart anzeigen</span><div class="tog on"></div></div><div class="fr"><span>In Planen anzeigen</span><div class="tog on"></div></div><div class="fr a"><span>Alle 30 Karten</span><span class="v">›</span></div></div><div class="ff">Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge. Heute: Karte 7 von 30.</div></div><p class="pc">Ein Hauptschalter und zwei Orte (WR1c). Das Widget folgt dem Hauptschalter. Keine Uhrzeit, weil nichts zugestellt wird: Der Rat wechselt um Mitternacht und steht im Widget, im Tagesstart und in „Planen“. Kein Mitteilungsplatz wird verbraucht.</p></div>
+<div><p class="label"><span class="code">WR9b</span><b>Eigene tägliche Mitteilung zur gewählten Uhrzeit</b></p><div class="phone"><div class="ls"><div class="inl">Sonntag, 6. Dezember</div><div class="clock">08:00</div><div class="ntf"><div class="a"><span>TAGWERK</span><span>jetzt</span></div><b>Rat des Tages: Zuhören schlägt Reden</b><br>Gut zuhören und andere erzählen lassen</div></div><div class="fs new" style="margin-top:10px"><div class="fr"><span>Mitteilung</span><div class="tog on"></div></div><div class="fr"><span>Uhrzeit</span><span class="v">08:00</span></div></div></div><p class="pc">Der Rat kommt von selbst. Weil der Text täglich wechselt, muss je Tag eine datierte Mitteilung geplant sein, zum Beispiel drei Tage voraus. Diese drei Plätze fehlen dann anderswo: bei den Routinen heute den Bible-Study-Erinnerungen (die bekommen, was übrig bleibt) oder bei den 44 Plätzen der Aufgaben. Nach drei Tagen ohne App bleibt die Mitteilung aus. Ruhezeiten müssen beachtet werden.</p></div>
+<div><p class="label"><span class="code">WR9c</span><b>Merksatz in der Tagesstart-Erinnerung</b></p><div class="phone"><div class="ls"><div class="inl">Sonntag, 6. Dezember</div><div class="clock">07:00</div><div class="ntf"><div class="a"><span>TAGWERK</span><span>jetzt</span></div><b>Tagesstart</b><br>3 Minuten für Dankbarkeit und Fokus. <span style="color:#ffd60a">Rat des Tages: Zuhören schlägt Reden.</span></div></div></div><p class="pc">Keine zusätzliche Mitteilung am Morgen. Die Tagesstart-Erinnerung ist heute aber eine einzige wiederholte Mitteilung mit festem Text; für einen wechselnden Merksatz müsste sie auf datierte Mitteilungen umgestellt werden (netto zwei Plätze mehr bei drei Tagen Vorlauf) und fiele nach drei Tagen ohne App ganz aus. Das verschlechtert eine heute verlässliche Erinnerung. Wer die Tagesstart-Erinnerung abgeschaltet hat, bekommt nichts.</p></div>
+</div>
+
+<h2><span class="area n">5</span> Randbedingungen, Annahmen, Abgrenzung</h2>
+<div class="box neutral"><h3>Geprüft, angenommen, offen</h3><ul>
+<li><b>Im Quelltext gelesen:</b> <code>TagwerkWidget/TagwerkWidgetBundle.swift</code>, <code>SnapshotProvider.swift</code>, <code>WidgetViews.swift</code>, der Kopf von <code>Controls.swift</code>; <code>Tagwerk/Widget/WidgetSnapshotWriter.swift</code>; <code>TagwerkCore/AppRoute.swift</code>, <code>TaskLinkURL.swift</code>, Aufbau und Zeitachse in <code>WidgetSnapshot.swift</code>, <code>NotificationBudget.swift</code>; <code>App/AppRouter.swift</code> (Routenzuordnung), <code>AppEnvironment.swift</code> (Schnappschuss schreiben); <code>Routines/RoutineCard.swift</code>, die Abschnitte von <code>MorningSheet.swift</code> und <code>RoutineSettingsView.swift</code>, <code>RoutineNotificationScheduler.swift</code>; <code>Planning/DayView.swift</code> Z. 120–122; <code>project.yml</code>.</li>
+<li><b>Nicht geprüft:</b> das Verhalten am Gerät, StandBy, die Widget-Galerie. Nichts wurde gebaut oder ausgeführt; die „heute“-Bilder sind aus dem Quelltext nachgezeichnet.</li>
+<li><b>Technische Randbedingungen:</b>
+  <ul>
+  <li>Widgets lesen nur die Schnappschuss-Datei der App Group; sie enthält drei Tage und keine ungeplanten Aufgaben, keine Fokus-Aufgaben, keine Kapazität. Neue Felder sind als optionale Felder möglich (so kamen Gewohnheitszähler und Zählwerte dazu), ohne die Schemaversion zu erhöhen.</li>
+  <li>Die Zeitachse eines Plan-Widgets hat höchstens 30 Einträge über 24 Stunden und endet mit <code>.atEnd</code>; die App lädt Widgets nur neu, wenn sich der Inhalt der Datei geändert hat. Das Rat-Widget braucht einen Eintrag je Tag und kann mehrere Mitternächte im Voraus liefern.</li>
+  <li>Das Rat-Widget braucht aus der App nur zwei Werte: Startdatum und Hauptschalter. Sie ändern sich fast nie und gehören in die App Group. Die Kartentexte liegen im Paket <code>TagwerkCore</code>, von dem die Widget-Erweiterung bereits abhängt.</li>
+  <li>Neue Widgets sind neue Einträge im bestehenden <code>WidgetBundle</code>. Es entsteht kein neues Ziel, also kein neuer Signierdurchgang in Xcode.</li>
+  <li>Mindestversion ist iOS 27.0 (<code>project.yml</code>); alle hier verwendeten WidgetKit-Funktionen stehen ohne Verfügbarkeitsprüfung bereit.</li>
+  <li>Mitteilungen: 64 Plätze, vollständig verteilt (44 + 17 + 1 + 2). Jede neue Mitteilungsart nimmt einer bestehenden Plätze weg.</li>
+  <li>Englisch: 30 Karten × 6 Texte und 4 Teilnamen, zusammen 184 Texte, liegen nur auf Deutsch vor. App und Widget sind durchgehend zweisprachig.</li>
+  <li>Das Feld des Praxistipps heißt in den Kartendaten <code>praxis</code>, nicht <code>praxistipp</code>.</li>
+  </ul></li>
+<li><b>Annahmen:</b> (1) Der Name der Funktion ist „Rat des Tages“ (englisch „Daily advice“). (2) Der Rat ist nach dem Update eingeschaltet; der Einschalttag ist das Startdatum und zeigt Karte 1. (3) Die englischen Kartentexte werden als eigene Übersetzung der deutschen Zusammenfassungen erstellt und liegen als Datei je Sprache im Paket, nicht im String-Katalog. (4) Die Zeile in „Planen“ lässt sich wie die Tagesstart-Karte für den Tag ausblenden und erscheint am nächsten Tag wieder. (5) Der Rat erscheint nur am heutigen Tag; für andere Tage in „Planen“ gibt es keine Karte. (6) Die Karte öffnet sich als Blatt über „Planen“, wie Tagesstart und Tagesabschluss. (7) „Ungeplant“ zählt dieselben Aufgaben wie die Schublade in „Planen“.</li>
+<li><b>Offen für die Entscheidung:</b> Soll Karte 1 wirklich am Einschalttag beginnen, oder an einem festen Datum (dann bräuchte das Widget gar keinen Wert aus der App)? Soll die englische Fassung in derselben Runde entstehen oder zeigt die englische App zunächst die deutschen Karten?</li>
+<li><b>Abgrenzung:</b> Nicht entworfen sind eine eigene Kartensammlung des Nutzers, weitere Kartensätze, eine Auswertung („wie oft angesehen“) und ein Rat in der Apple-Watch-Komplikation. WR8b (Abhaken im Widget) ist als möglicher Folgeschritt gezeichnet, nicht als Teil von #363.</li>
+</ul></div>
+
+</body>
+</html>
