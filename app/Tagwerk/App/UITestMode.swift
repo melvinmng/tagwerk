@@ -126,6 +126,13 @@ enum UITestMode {
     static func calendarStore(wrapping store: CalendarStore) -> CalendarStore { store }
     #endif
 
+    /// Prints a progress line of the app start in the UI test mode (and nowhere else). The console output of the app is part of the
+    /// diagnostics of a CI run, so a start that stalls shows how far it got.
+    static func trace(_ message: @autoclosure () -> String) {
+        guard isActive else { return }
+        print("UITestMode: \(message())")
+    }
+
     /// The date that a value of `-TagwerkUITestNow` names: "HH:mm" is that time on `today`, "yyyy-MM-ddTHH:mm" is that time on that date.
     /// `nil` for a value in any other form.
     static func pinnedClock(_ value: String, today: Date, calendar: Calendar) -> Date? {
