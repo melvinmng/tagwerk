@@ -14,8 +14,17 @@ extension UITestCase {
         let query = app.descendants(matching: .any).matching(identifier: identifier)
         func hittable() -> XCUIElement? { query.allElementsBoundByIndex.first { $0.exists && $0.isHittable } }
         if revealingByScrollingUp {
+            // The row also has to lie fully below the navigation bar: a row that peeks out under the glass bar is hittable, but a tap
+            // in its middle can still land on the bar. A drag leaves momentum, so the screen settles before the position counts.
+            let navigationBar = app.navigationBars.firstMatch
+            func clearOfNavigationBar() -> Bool {
+                guard let element = hittable() else { return false }
+                return element.frame.minY >= navigationBar.frame.maxY
+            }
             var drags = 0
-            while hittable() == nil, drags < 10 {
+            while drags < 10 {
+                waitUntilScreenIsStable(file: file, line: line)
+                if clearOfNavigationBar() { break }
                 dragPage(towardsTop: true)
                 drags += 1
             }
