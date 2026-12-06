@@ -195,7 +195,11 @@ struct ChatView: View {
     private var messages: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
+                // Not lazy on purpose: a card is several hundred points tall in the largest text sizes, and with estimated row
+                // heights the animated scroll to "end" could land where the lazy stack had realized no row. The chat then stayed
+                // blank below the user's message and the proposed card (and its buttons) never entered the view hierarchy.
+                // A chat holds few rows, so laying all of them out is cheap and the scroll target is exact.
+                VStack(alignment: .leading, spacing: 10) {
                     if conversation?.truncatedNotice == true {
                         Text("Ältere Nachrichten werden nicht mehr mitgeschickt.")
                             .font(.caption).foregroundStyle(.secondaryText).frame(maxWidth: .infinity)
