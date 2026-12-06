@@ -103,7 +103,8 @@ final class AdviceUITests: UITestCase {
         scrollTo(mainSwitch, maxSwipes: 14)
         XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInMorning].exists, "The place switch for the morning start is missing")
         XCTAssertTrue(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switch for Planen is missing")
-        mainSwitch.tap()
+        // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
+        mainSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         waitUntilGone(app.switches[AccessibilityID.Advice.showsInMorning])
         XCTAssertFalse(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switches stay after the main switch went off")
     }

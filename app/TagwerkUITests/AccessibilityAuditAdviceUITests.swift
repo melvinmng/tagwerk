@@ -19,6 +19,14 @@ class AdviceAuditCase: UITestCase {
         waitUntilScreenIsStable(file: file, line: line)
     }
 
+    /// Keeps a screenshot of the screen in the result bundle (also of a passing test), so the screens of the advice can be looked at.
+    func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     func turnCard(file: StaticString = #filePath, line: UInt = #line) {
         element(AccessibilityID.Advice.showAnswer).tap()
         XCTAssertTrue(element(AccessibilityID.Advice.sectionIdea).waitForExistence(timeout: Self.timeout), "The card did not turn",
@@ -39,14 +47,17 @@ class AdviceAuditCase: UITestCase {
 final class AccessibilityAuditAdviceUITests: AdviceAuditCase {
     func testAuditAdviceCard() throws {
         openAdviceSheet()
+        attachScreenshot("front")
         try AuditAllowlist.audit(app, screen: "Rat des Tages (Vorderseite)", for: .all)
         turnCard()
+        attachScreenshot("back")
         try AuditAllowlist.audit(app, screen: "Rat des Tages (Rückseite)", for: .all)
     }
 
     func testAuditAdviceList() throws {
         openAdviceSheet()
         openList()
+        attachScreenshot("list")
         try AuditAllowlist.audit(app, screen: "Rat des Tages (Alle Karten)", for: .all)
     }
 }
@@ -60,14 +71,17 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
 
     func testAuditAdviceCardLargestTextAndDark() throws {
         openAdviceSheet()
+        attachScreenshot("ax5-front")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Vorderseite)", for: [.textClipped, .contrast])
         turnCard()
         scrollPageClearOfBarEdges()
+        attachScreenshot("ax5-back")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Rückseite)", for: [.textClipped, .contrast])
         // The lower part of the back (the practice tip and "Frage zeigen") lies below the fold in the largest size.
         for _ in 0..<6 { dragPage(towardsTop: false) }
         waitUntilScreenIsStable()
         scrollPageClearOfBarEdges()
+        attachScreenshot("ax5-back-bottom")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Rückseite, unten)", for: [.textClipped, .contrast])
     }
 
@@ -75,6 +89,7 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
         openAdviceSheet()
         openList()
         scrollPageClearOfBarEdges()
+        attachScreenshot("ax5-list")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Alle Karten)", for: [.textClipped, .contrast])
     }
 }
