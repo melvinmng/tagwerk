@@ -588,7 +588,7 @@ enum AuditAllowlist {
             // In collect mode the audit goes on, so the flaky screens are listed with their findings.
             return collectsFindings
         }
-        let passes = auditTypes.contains(.contrast) && auditTypes != .contrast ? [.contrast, auditTypes.subtracting(.contrast)] : [auditTypes]
+        let passes = auditPasses(for: auditTypes)
         var abandoned = false
         for pass in passes {
             // Before each pass: a screen that is still changing (late loading, layout, an animation) gives findings that
@@ -636,6 +636,39 @@ enum AuditAllowlist {
         }
         if !abandoned { _ = try settled() }
         recordStats(screen: screen)
+    }
+
+    /// Splits the audit types of one `audit` call into the passes that run one after the other: contrast, the rest, and element detection last.
+    ///
+    /// Contrast is separate because it measures pixels and is sensitive to the system bars (see `underSystemBar`). Element detection is
+    /// separate because, in a pass together with other checks, it reports "Potentially inaccessible text" without an element (no label,
+    /// frame 0 x 0) on a screen that does not change. Measured on "Projekt-Board" (2026-12-06, a settled screen, only the set of types
+    /// varied, alternating in one launch): all types but contrast reported it in 23 of 120 passes, element detection with Dynamic Type in
+    /// 8 of 120, and element detection alone in none of 120 (and in none of 240 earlier passes of that kind on the same screen). All types
+    /// but contrast and Dynamic Type reported it 82 times in 156 audits of the board, so Dynamic Type is not the only check that causes it.
+    /// With element detection as a pass of its own after the other checks, 156 audits of the board reported it never.
+    /// The probable cause is that the audit changes the text size of the app for its checks of larger text, and element detection
+    /// reads the screen in the middle of that re-layout; this is not measured. The board is the screen that changes most with the text
+    /// size (the bar of the columns becomes a picker, the cards stack their content).
+    ///
+    /// The order matters: as a pass of its own before the rest, element detection made the text "may be clipped" finding without an element
+    /// on "Projektseite" appear in 3 of 13 real runs of `testAuditProjectProgress` (the old order: 0 of 8), after the rest 0 of 12.
+    /// The cause of that is not known either. Types that are the only ones of a call form one pass.
+    private static func auditPasses(for auditTypes: XCUIAccessibilityAuditType) -> [XCUIAccessibilityAuditType] {
+        var passes: [XCUIAccessibilityAuditType] = []
+        var remaining = auditTypes
+        if remaining.contains(.contrast) && remaining != .contrast {
+            passes.append(.contrast)
+            remaining.subtract(.contrast)
+        }
+        if remaining.contains(.elementDetection) && remaining != .elementDetection {
+            remaining.subtract(.elementDetection)
+            passes.append(remaining)
+            passes.append(.elementDetection)
+        } else {
+            passes.append(remaining)
+        }
+        return passes
     }
 
     /// Thrown by the confirmation pass when the screen stopped settling, so `audit` can report the first-pass findings instead of dropping them.
