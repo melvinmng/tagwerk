@@ -1461,6 +1461,9 @@ struct AppSettingsBackup: Codable, Equatable {
     var saltEnabled: Bool?
     var bodyFatEnabled: Bool?
     var morningWeightEnabled: Bool?
+    var adviceEnabled: Bool?
+    var adviceShowsInMorning: Bool?
+    var adviceShowsInPlan: Bool?
     var mealEstimationConsent: Bool
     var shoppingListID: String?
     var shoppingSuggestionDismissed: Bool
@@ -1599,6 +1602,9 @@ struct AppSettingsBackup: Codable, Equatable {
         saltEnabled = record.saltEnabled
         bodyFatEnabled = record.bodyFatEnabled
         morningWeightEnabled = record.morningWeightEnabled
+        adviceEnabled = record.adviceEnabled
+        adviceShowsInMorning = record.adviceShowsInMorning
+        adviceShowsInPlan = record.adviceShowsInPlan
         mealEstimationConsent = record.mealEstimationConsent
         shoppingListID = record.shoppingListID
         shoppingSuggestionDismissed = record.shoppingSuggestionDismissed
@@ -1715,6 +1721,9 @@ struct AppSettingsBackup: Codable, Equatable {
         if let saltEnabled { record.saltEnabled = saltEnabled }
         if let bodyFatEnabled { record.bodyFatEnabled = bodyFatEnabled }
         if let morningWeightEnabled { record.morningWeightEnabled = morningWeightEnabled }
+        if let adviceEnabled { record.adviceEnabled = adviceEnabled }
+        if let adviceShowsInMorning { record.adviceShowsInMorning = adviceShowsInMorning }
+        if let adviceShowsInPlan { record.adviceShowsInPlan = adviceShowsInPlan }
         record.mealEstimationConsent = mealEstimationConsent
         record.shoppingListID = shoppingListID
         record.shoppingSuggestionDismissed = shoppingSuggestionDismissed

@@ -3442,6 +3442,22 @@
   "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events",
   "1 Erinnerung": "1 reminder",
   "%lld Erinnerungen": "%lld reminders",
+  "Alle %lld Karten": "All %lld cards",
+  "Antwort zeigen": "Show answer",
+  "Die Karten konnten nicht geladen werden.": "The cards could not be loaded.",
+  "Frage zeigen": "Show question",
+  "Heute ausprobieren": "Try it today",
+  "Heute: Karte %lld von %lld.": "Today: card %1$lld of %2$lld.",
+  "Im Tagesstart anzeigen": "Show in morning start",
+  "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge.": "One card a day from the Carnegie learning cards, in a fixed order.",
+  "Karte %lld von %lld": "Card %1$lld of %2$lld",
+  "Kernidee": "Core idea",
+  "Rat des Tages": "Daily advice",
+  "Rat des Tages · Karte %lld von %lld": "Daily advice · card %1$lld of %2$lld",
+  "Rat des Tages · angesehen": "Daily advice · viewed",
+  "Teil %lld · %@": "Part %1$lld · %2$@",
+  "Warum es wirkt": "Why it works",
+  "Carnegie, Lernkarten, Karte, Tipp, Tagesstart, Planen": "Carnegie, learning cards, card, tip, morning start, plan",
   "Tagesplan": "Day plan",
   "Die nächsten Einträge des Tages auf einen Blick.": "The day’s next entries at a glance.",
   "Aufgaben ohne Tag und der schnellste Weg, sie einzuplanen.": "Tasks without a day and the quickest way to schedule them.",
@@ -3463,5 +3479,13 @@
   "Ungeplant, %lld Aufgaben": {
     "one": "Unplanned, %lld task",
     "other": "Unplanned, %lld tasks"
-  }
+  },
+  "Jeden Tag ein Rat aus den Carnegie-Lernkarten.": "A piece of advice every day from the Carnegie learning cards.",
+  "RAT · %lld": "ADVICE · %lld",
+  "RAT DES TAGES · %lld": "DAILY ADVICE · %lld",
+  "RAT DES TAGES · KARTE %lld VON %lld": "DAILY ADVICE · CARD %1$lld OF %2$lld",
+  "Heute: %@": "Today: %@",
+  "In Tagwerk einschalten": "Turn on in Tagwerk",
+  "Rat des Tages ist ausgeschaltet. In Tagwerk einschalten.": "Daily advice is turned off. Turn it on in Tagwerk.",
+  "Rat des Tages, Karte %lld: %@. %@.": "Daily advice, card %1$lld: %2$@. %3$@."
 }

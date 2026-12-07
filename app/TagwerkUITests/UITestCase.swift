@@ -16,6 +16,10 @@ class UITestCase: XCTestCase {
     /// at every hour of the day, also shortly before midnight, when the next full hour is already the next day.
     static let morningClockArguments = ["-TagwerkUITestNow", "09:30"]
 
+    /// Switches the daily advice on and pins it to card 1, so its screens and accepted audit findings are the same on every day
+    /// (the card follows the real date otherwise; the clock arguments pin only the time of day and the weekday).
+    static let adviceArguments = ["-TagwerkUITestAdvice", "-TagwerkUITestAdviceCard", "1"]
+
     /// The morning clock with the weekday pinned to Sunday, the day on which the wrap-up offers "Wochenplanung starten": the accessibility
     /// audits use it, so their screens contain the same elements on every day of the run (the audit of "Tagesabschluss" used to find
     /// other texts on a Sunday than on the other days).

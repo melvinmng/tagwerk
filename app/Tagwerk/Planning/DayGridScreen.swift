@@ -43,7 +43,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var panelHeaderMinY: CGFloat = .greatestFiniteMagnitude
     @State private var panelBodyHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
-    @State private var contentOffsetY: CGFloat = 0
+    /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
+    @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
     /// -1 scrolls up, 1 down while a dragged task is near the edge of the visible grid; derived from the drag, so it
     /// ends with it.
     private var edgeScroll: Int {
@@ -90,9 +91,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         .scrollPosition($scrollPosition)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
-            contentOffsetY = offset
             offsetBox?.y = offset
         }
+        .onScrollGeometryChange(for: TaskGripDrag.EdgeScrollExtent.self) {
+            TaskGripDrag.EdgeScrollExtent(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top,
+                                          contentHeight: $0.contentSize.height, containerHeight: $0.containerSize.height)
+        } action: { _, extent in scrollExtent = extent }
         .onChange(of: previewOffset) { _, offset in
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
@@ -116,8 +120,20 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .task(id: edgeScroll) {
             // Scrolls the grid while a dragged task rests near its top or bottom edge.
             guard edgeScroll != 0 else { return }
+            // The position is tracked here instead of read back after every step: the scroll geometry follows a frame later.
+            var extent = scrollExtent
+            let clock = ContinuousClock()
+            var previous = clock.now.advanced(by: .milliseconds(-16))
             while !Task.isCancelled {
-                scrollPosition.scrollTo(y: max(0, contentOffsetY + CGFloat(edgeScroll * 6)))
+                let now = clock.now
+                let elapsed = previous.duration(to: now)
+                previous = now
+                extent.maxY = scrollExtent.maxY
+                let step = TaskGripDrag.edgeScrollDistance(elapsed: Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18)
+                // At an end of the grid the drag rests there; the task ends and starts again when the finger leaves the edge.
+                guard let target = extent.target(direction: edgeScroll, step: step) else { return }
+                extent.y = target
+                scrollPosition.scrollTo(y: target)
                 try? await Task.sleep(for: .milliseconds(16))
             }
         }

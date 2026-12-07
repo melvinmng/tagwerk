@@ -15,6 +15,12 @@ public enum AdviceRotation {
         return ((offset % count) + count) % count + 1
     }
 
+    /// Number of the card shown at `date`: the card of the calendar day of `date` in `calendar`. The widget timeline and its
+    /// tests use this one rule.
+    public static func cardNumber(at date: Date, calendar: Calendar, count: Int) -> Int {
+        cardNumber(on: PlanDay(date: date, calendar: calendar), count: count)
+    }
+
     /// `date` followed by the next `days - 1` midnights in the time zone of `calendar`: the entries of a
     /// widget timeline that changes its card at midnight.
     public static func timelineDates(from date: Date, calendar: Calendar, days: Int = 7) -> [Date] {

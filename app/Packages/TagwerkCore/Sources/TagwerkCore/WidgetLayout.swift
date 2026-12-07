@@ -28,3 +28,16 @@ public enum UnplannedWidgetLayout {
     /// number is what the widget is for.
     public static func showsTitles(for size: WidgetTextSize) -> Bool { size == .standard }
 }
+
+/// Content of the widget "Rat des Tages" (#364). The motto must stay whole at every text size, so the parts around it give
+/// way first.
+public enum AdviceWidgetLayout {
+    /// The small widget shows the card title under the motto only at the standard sizes.
+    public static func showsTitle(for size: WidgetTextSize) -> Bool { size == .standard }
+
+    /// The medium widget adds the practice tip under the title only at the standard sizes.
+    public static func showsPractice(for size: WidgetTextSize) -> Bool { size == .standard }
+
+    /// The header of the small widget is "RAT · 7" instead of "RAT DES TAGES · 7" from the first accessibility size on.
+    public static func usesShortHeader(for size: WidgetTextSize) -> Bool { size >= .accessibility1 }
+}

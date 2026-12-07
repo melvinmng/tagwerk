@@ -186,7 +186,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen {status: Done; prio: P3 (Medium)}
 - [x] [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke {status: Done; prio: P3 (Medium); fällig: 2026-12-05; start: 2026-12-03; aufwand: 16h}
 - [x] [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 11h}
-- [ ] [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten {status: In progress; prio: P3 (Medium); start: 2026-12-06; aufwand: 21h}
+- [x] [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 21h}
 
 ## Notizen
 
@@ -200,9 +200,8 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
 - [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng · Prio P4 (Low)
 
-### In Arbeit (2)
+### In Arbeit (1)
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng · Prio P2 (High) · 6h
-- [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten · @melvinmng · Prio P3 (Medium) · 21h
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
@@ -210,6 +209,7 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
+- [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten · @melvinmng
 - [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen · @melvinmng
 - [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke · @melvinmng
 - [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng
@@ -219,5 +219,4 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü · @melvinmng
 - [#332](https://github.com/melvinmng/tagwerk/issues/332) Projektfortschritt: Übersicht über alle Projekte und detaillierte Verlaufs- und Trendanalyse pro Projekt · @melvinmng
 - [#331](https://github.com/melvinmng/tagwerk/issues/331) Suchfunktion für Einstellungen und repositories/projects (v. a. auch bei der Erstellung von issues) hinzufügen oder diese in der bisherigen Suche integrieren · @melvinmng
-- [#319](https://github.com/melvinmng/tagwerk/issues/319) Strichcode-Scan für Lebensmittel (E6) · @melvinmng
 <!-- t3gh:end -->

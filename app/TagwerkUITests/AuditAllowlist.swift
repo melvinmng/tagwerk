@@ -82,6 +82,8 @@ enum AuditAllowlist {
         "Einkauf › Rezept hinzufügen (Notiz)", "Rezept anlegen (Eingabe)", "Strichcode (Nummer eingeben)", "Strichcode (nicht gefunden)",
         // The picker sheets of a GitHub issue: the audit reported only "Abbrechen" on the glass of the bar (run of 2026-11-25).
         "Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte",
+        // The sheet of the daily advice: "Fertig" on the glass of the navigation bar (CI collect run of 2026-12-06).
+        "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)", "Rat des Tages (Rückseite, unten)",
     ]) + gridScreens
 
     private static let entries: [Entry] = [
@@ -366,6 +368,22 @@ enum AuditAllowlist {
             + "puts the button under the texts and lifts the line limit at accessibility sizes) reports no clipping, and its screenshot shows title, "
             + "due date and button in full on four lines. The report is bound to the position at the lower edge, as the Dynamic Type finding of the "
             + "lunch break above."),
+        Entry(auditType: .textClipped, labels: [
+            "Warum bringt Kritik selten eine Verhaltensänderung\\?",
+            "Kritik macht Menschen defensiv\\. Sie rechtfertigen sich, statt nachzudenken, und merken sich vor allem die Kränkung\\.",
+            "Bevor du kritisierst: frag dich, warum der andere so gehandelt hat\\. Verstehen bringt mehr als Urteilen\\.",
+        ], screens: ["Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)"], reason:
+            "Question and two paragraphs of card 1 (the UI tests pin it with `-TagwerkUITestAdviceCard 1`) at the default size: plain `Text` of two to three lines, direct children "
+            + "of the face of the card in a `ScrollView` with no fixed height and `fixedSize(horizontal: false, vertical: true)`. The audit reports its generic "
+            + "warning \"may be clipped at larger Dynamic Type sizes\" in 3 of 3 iterations of a repeat series (CI run 47714911934), always for the texts of "
+            + "two lines or more and for none of the shorter ones, whatever the nesting of the stacks (flattened in the commit before). The texts are "
+            + "complete on the screenshots of the card (default size and AX5/dark, CI run 47699716611: front, back and the lower part of the back); "
+            + "at AX5 the audit does not report them. Large text is checked by `AccessibilityAuditAdviceLargeTextUITests`."),
+        Entry(auditType: .textClipped, labels: ["Teil \\d · .+"], screens: ["AX5/dark Rat des Tages (Alle Karten)"], reason:
+            "Part heading of the list of all cards at AX5 (\"Teil 1 · Grundregeln im Umgang mit Menschen\"): a `Text` with `fixedSize(horizontal: false, "
+            + "vertical: true)` in a `Section` header, so it wraps to as many lines as it needs and is not cut (the same fix removed the real cut-off of the "
+            + "part line of the card, confirmed on a screenshot of CI run 47699716611). The audit reports its generic warning \"may be clipped at larger "
+            + "Dynamic Type sizes\" for the header in 3 of 3 iterations (CI run 47714911934); the list scrolls, so the header is reached in full."),
         Entry(auditType: .textClipped, labels: ["Britisches Englisch", "Markennamen lassen"], screens: ["Einkaufsliste › Übersetzung", "AX5/dark Einkaufsliste › Übersetzung"], reason:
             "Quick replies of the follow-up of the translation preview (plan ki-vorschlaege-anpassen, task D5): bordered buttons in a horizontal "
             + "scroll row (`FollowUpBar`, shared with the quick replies of \"Tag planen\"). The row scrolls sideways, so a chip wider than the "
@@ -451,8 +469,8 @@ enum AuditAllowlist {
             + "`acceptsFindingWithoutElement`), here with the element."),
         Entry(auditType: .dynamicType, labels: [
             "Abbrechen", "Fertig", "Zuletzt verwendet", "Alle Repositories \\(.*\\)", "Verknüpft mit .*", "Weitere Projekte \\(.*\\)", "Alle Projekte \\(.*\\)",
-        ], screens: ["Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte"], reason:
-            "The navigation bar buttons \"Abbrechen\" and \"Fertig\" and the section headers of the picker sheets of a GitHub issue: the audit reports a partial lack "
+        ], screens: ["Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte", "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)"], reason:
+            "The navigation bar buttons \"Abbrechen\" and \"Fertig\" (also \"Fertig\" of the sheet of the daily advice, collect run of 2026-12-06: the same `Button(\"Fertig\")` in a `ToolbarItem`) and the section headers of the picker sheets of a GitHub issue: the audit reports a partial lack "
             + "of Dynamic Type support at the default size, for one of them per run (runs of 2026-11-25: \"Abbrechen\", \"Weitere Projekte (2)\", \"Fertig\"); "
             + "in the AX5 run of the same sheets every text grows and passes. The button is the same `Button(\"Abbrechen\")` in a "
             + "`ToolbarItem(placement: .cancellationAction)` as on the other sheets (see the entry for the recipe screens above), the headers are "

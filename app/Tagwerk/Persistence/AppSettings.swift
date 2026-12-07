@@ -278,6 +278,17 @@ final class AppSettings {
     var siriTipShoppingDone: Bool = false
     var siriTipWaterDone: Bool = false
 
+    /// "Daily advice" (#364): one Carnegie card per day. The main switch also drives the widget (App Group `ControlState`);
+    /// the two place switches choose where the card shows up in the app. All three are part of the backup.
+    var adviceEnabled: Bool = true
+    var adviceShowsInMorning: Bool = true
+    var adviceShowsInPlan: Bool = true
+    /// The day (`PlanDay.dayKey`) on which the advice row in "Planen" was hidden; it stays away for the rest of that day. Not part
+    /// of the backup.
+    var adviceRowDismissedDayKey: String? = nil
+    /// The day on which the answer side of the day's card was shown ("angesehen"). Not part of the backup.
+    var adviceSeenDayKey: String? = nil
+
     /// The focus timer durations as the rules want them (clamped).
     var focusTimerSettings: FocusTimerSettings {
         get {

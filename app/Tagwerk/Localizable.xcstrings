@@ -4930,6 +4930,16 @@
         }
       }
     },
+    "Alle %lld Karten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld cards"
+          }
+        }
+      }
+    },
     "Alle %lld Monate": {
       "localizations": {
         "de": {
@@ -6172,6 +6182,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Answer"
+          }
+        }
+      }
+    },
+    "Antwort zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show answer"
           }
         }
       }
@@ -8216,6 +8236,16 @@
         }
       }
     },
+    "Carnegie, Lernkarten, Karte, Tipp, Tagesstart, Planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carnegie, learning cards, card, tip, morning start, plan"
+          }
+        }
+      }
+    },
     "ChatGPT": {
       "localizations": {
         "en": {
@@ -10160,6 +10190,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The card was not moved."
+          }
+        }
+      }
+    },
+    "Die Karten konnten nicht geladen werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cards could not be loaded."
           }
         }
       }
@@ -13760,6 +13800,16 @@
         }
       }
     },
+    "Frage zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show question"
+          }
+        }
+      }
+    },
     "Frei": {
       "localizations": {
         "en": {
@@ -16014,6 +16064,16 @@
         }
       }
     },
+    "Heute ausprobieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try it today"
+          }
+        }
+      }
+    },
     "Heute geschrieben · %@": {
       "localizations": {
         "en": {
@@ -16070,6 +16130,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today, %@"
+          }
+        }
+      }
+    },
+    "Heute: Karte %lld von %lld.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Heute: Karte %1$lld von %2$lld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today: card %1$lld of %2$lld."
           }
         }
       }
@@ -16531,6 +16607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In the morning start"
+          }
+        }
+      }
+    },
+    "Im Tagesstart anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in morning start"
           }
         }
       }
@@ -17104,6 +17190,16 @@
         }
       }
     },
+    "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One card a day from the Carnegie learning cards, in a fixed order."
+          }
+        }
+      }
+    },
     "Jetzt sichern": {
       "localizations": {
         "en": {
@@ -17357,6 +17453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chapter %1$lld is read (up to %2$@ on %3$@)"
+          }
+        }
+      }
+    },
+    "Karte %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Karte %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card %1$lld of %2$lld"
           }
         }
       }
@@ -18161,6 +18273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Figures"
+          }
+        }
+      }
+    },
+    "Kernidee": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Core idea"
           }
         }
       }
@@ -23451,6 +23573,42 @@
         }
       }
     },
+    "Rat des Tages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily advice"
+          }
+        }
+      }
+    },
+    "Rat des Tages · Karte %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Rat des Tages · Karte %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily advice · card %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Rat des Tages · angesehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily advice · viewed"
+          }
+        }
+      }
+    },
     "Reasoning, Geschwindigkeit, Gründlichkeit": {
       "localizations": {
         "en": {
@@ -26663,6 +26821,22 @@
         }
       }
     },
+    "Teil %lld · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Teil %1$lld · %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part %1$lld · %2$@"
+          }
+        }
+      }
+    },
     "Teilen": {
       "localizations": {
         "en": {
@@ -28553,6 +28727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting for confirmation …"
+          }
+        }
+      }
+    },
+    "Warum es wirkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why it works"
           }
         }
       }

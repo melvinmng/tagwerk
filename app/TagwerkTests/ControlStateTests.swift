@@ -65,6 +65,26 @@ struct ControlStateTests {
         // The test bundle has no App Group entry in its Info.plist.
         #expect(ControlState.live(bundle: Bundle(for: BundleToken.self)) == nil)
     }
+
+    @Test func advice_isOnWithoutAStoredValue() {
+        #expect(makeState().isAdviceEnabled)
+    }
+
+    @Test func advice_writeReportsOnlyRealChanges() {
+        let state = makeState()
+        #expect(state.writeAdviceEnabled(false))
+        #expect(!state.isAdviceEnabled)
+        #expect(!state.writeAdviceEnabled(false))
+        #expect(state.writeAdviceEnabled(true))
+        #expect(state.isAdviceEnabled)
+    }
+
+    @Test func advice_theFirstWriteOfTheDefaultCountsAsAChange() {
+        // No stored value reads as "on", but nothing was stored yet: the first write stores it and reloads the widget once.
+        let state = makeState()
+        #expect(state.writeAdviceEnabled(true))
+        #expect(!state.writeAdviceEnabled(true))
+    }
 }
 
 private final class BundleToken {}
