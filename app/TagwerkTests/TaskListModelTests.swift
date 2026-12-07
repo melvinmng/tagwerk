@@ -495,6 +495,16 @@ struct RecurringLocalCompletionTests {
         #expect(model.items.filter { $0.id == id }.map(\.due) == [due])
     }
 
+    /// Completing the same repeating task again keeps its identity, so the capsule needs a token of its own to restart.
+    @Test func completingTheSameRepeatingTaskTwice_givesTheCapsuleANewToken() async throws {
+        let id = try await repeatingTask()
+        await model.complete(id)
+        let first = model.undoToken
+        await model.complete(id)
+        #expect(model.lastCompleted?.id == id)
+        #expect(model.undoToken != first)
+    }
+
     /// A repeating task stays open after "Erledigt", so an open item in the conflict answer does not mean that it was reopened
     /// already. When the occurrence cannot be taken back any more, the list says so instead of keeping the next due date silently.
     @Test func undoComplete_afterALaterEdit_reportsTheConflictInsteadOfAdoptingTheOpenTask() async throws {

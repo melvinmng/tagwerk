@@ -76,7 +76,7 @@ struct SearchSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) { header }
             .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
-            .animation(.spring(duration: 0.35), value: environment.taskList.lastCompleted?.id)
+            .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
             .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear { fieldFocused = true }
@@ -135,10 +135,11 @@ struct SearchSheet: View {
 
     @ViewBuilder private var undoBar: some View {
         if let completed = environment.taskList.lastCompleted {
+            let token = environment.taskList.undoToken
             UndoCapsule(title: completed.title, duration: 5,
                         onUndo: { Task { await environment.taskList.undoComplete(); await model.refresh() } },
-                        onExpire: { if environment.taskList.lastCompleted?.id == completed.id { environment.taskList.dismissUndo() } })
-                .id(completed.id)
+                        onExpire: { if environment.taskList.undoToken == token { environment.taskList.dismissUndo() } })
+                .id(token)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }

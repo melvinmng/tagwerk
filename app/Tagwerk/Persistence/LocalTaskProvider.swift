@@ -43,6 +43,8 @@ final class LocalTaskProvider: TaskProvider {
         let resultingDue: DueDate? = if case .set(let due) = edit.due { due } else { task.due }
         let recurrence = try Self.recurrenceChange(for: edit.recurrence, resultingDue: resultingDue,
                                                    hasRecurrence: task.recurrenceData != nil)
+        // Before anything is written: a reopening that cannot take back the last occurrence changes nothing, not even the revision.
+        let occurrence = try occurrenceToUndo(for: edit, task: task)
         if case .set(let title) = edit.title { task.title = title }
         if case .set(let notes) = edit.notes { task.notes = notes }
         if case .set(let due) = edit.due { task.due = due }
@@ -50,14 +52,14 @@ final class LocalTaskProvider: TaskProvider {
         if case .set(let minutes) = edit.estimateMinutes { task.estimateMinutes = minutes }
         if case .set(let newRecurrence) = recurrence { task.recurrence = newRecurrence }
         task.revision += 1
-        if case .set(let completed) = edit.isCompleted { setCompleted(completed, task) }
+        if case .set(let completed) = edit.isCompleted { setCompleted(completed, task, undoing: occurrence) }
         try save()
         return Self.item(task)
     }
 
     /// Ticking off a repeating task moves it on to its next occurrence and keeps it open; the last occurrence
     /// completes it. Reopening an open repeating task undoes its last such move, as long as nothing changed since.
-    private func setCompleted(_ completed: Bool, _ task: LocalTask) {
+    private func setCompleted(_ completed: Bool, _ task: LocalTask, undoing occurrence: LocalOccurrenceCompletion?) {
         if completed, !task.isCompleted, let due = task.due, let recurrence = task.recurrence,
            let advanced = advancedSeries(due: due, recurrence: recurrence, calendar: calendar) {
             context.insert(LocalOccurrenceCompletion(taskID: task.id, completedAt: now(), previousDue: due,
@@ -67,17 +69,26 @@ final class LocalTaskProvider: TaskProvider {
             return
         }
         if !completed, !task.isCompleted {
-            undoLastOccurrence(of: task)
+            if let occurrence { undo(occurrence, of: task) }
             return
         }
         if completed != task.isCompleted { task.completedAt = completed ? now() : nil }
         task.isCompleted = completed
     }
 
-    private func undoLastOccurrence(of task: LocalTask) {
-        // The revision was already raised for this write; the completion recorded the one before.
-        guard let last = occurrences(of: task.id).max(by: { $0.completedAt < $1.completedAt }),
-              last.revision == task.revision - 1, var recurrence = task.recurrence else { return }
+    /// The occurrence that reopening an open task takes back: the last one, if the task is unchanged since it was completed.
+    /// `nil` when there is nothing to take back (a task that never repeated stays as it is); a conflict when something else was
+    /// written after the completion, because the request then refers to a state that is gone.
+    private func occurrenceToUndo(for edit: TaskEdit, task: LocalTask) throws -> LocalOccurrenceCompletion? {
+        guard case .set(false) = edit.isCompleted, !task.isCompleted,
+              let last = occurrences(of: task.id).max(by: { $0.completedAt < $1.completedAt }) else { return nil }
+        // The completion recorded the revision it wrote.
+        guard last.revision == task.revision, task.recurrence != nil else { throw TaskWriteError.conflict(current: Self.item(task)) }
+        return last
+    }
+
+    private func undo(_ last: LocalOccurrenceCompletion, of task: LocalTask) {
+        guard var recurrence = task.recurrence else { return }
         task.due = last.previousDue
         recurrence.count = last.previousCount
         task.recurrence = recurrence
