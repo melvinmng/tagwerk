@@ -102,8 +102,16 @@ struct PagedContainer<Page: View>: View {
         }
     }
 
+    /// A neighbour page is built beside the screen and has to stay out of the accessibility tree: a screen reader would otherwise reach
+    /// the elements of pages that are not shown. `accessibilityHidden(true)` alone does not do that, the elements of the scroll views and
+    /// lists inside the page stay in the tree (without this change `PagedNeighboursAccessibilityUITests` found named elements beside the
+    /// window on every paged screen, CI run 47784417484: 76 on the day list, 71 on "Erfassen", 12 on the day grid, 2 on the week).
+    /// Replacing the accessibility representation of the page by a hidden empty view removes them and keeps the page itself (its state,
+    /// its data and its drawing) untouched. The change does not make the accessibility audits measurably faster (pass times of CI runs
+    /// 47747298521 and 47804241896 differ by the load of the runner, not by the change).
     private func neighbour(_ slot: PageSlot, at x: CGFloat) -> some View {
-        page(slot).offset(x: x).allowsHitTesting(false).accessibilityHidden(true)
+        page(slot).offset(x: x).allowsHitTesting(false)
+            .accessibilityRepresentation { Color.clear.accessibilityHidden(true) }
     }
 
     /// Runs the page change of an earlier drag at once (a quick second swipe starts before the first one ended).

@@ -24,11 +24,13 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         try audit("Aufgaben")
 
         tab("Erfassen")
-        waitFor("Wochenrückblick, Woche")
+        // The budget line heads the page. The row of the weekly review lies below the screen in the largest text size, and the list
+        // builds it only when it scrolls in (the neighbouring day pages are out of the accessibility tree, so they no longer hold a copy).
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.budgetLine).firstMatch
+            .waitForExistence(timeout: Self.timeout), "The budget line of \"Erfassen\" did not appear")
         try audit("Erfassen")
 
-        // In the largest text size the row lies below the screen: scroll until a copy the user can tap is on screen (the page
-        // previews of the neighbouring days keep copies in the tree).
+        // Scroll until the row is on screen and can be tapped.
         let reviewEntries = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Wochenrückblick, Woche.*"))
         var reviewEntry: XCUIElement?
         for _ in 0..<8 where reviewEntry == nil {
