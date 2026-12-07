@@ -52,6 +52,8 @@ struct FoodEditSheet: View {
     @State private var showsConsent = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var pendingJPEG: Data?
+    /// The photo the camera returned; it is read after the camera has closed.
+    @State private var capturedImage: UIImage?
     @State private var isReading = false
     @State private var readTask: Task<Void, Never>?
     @State private var labelError: String?
@@ -198,10 +200,16 @@ struct FoodEditSheet: View {
                     showsConsent = false
                 }
             }
-            .fullScreenCover(isPresented: $showsCamera) {
+            .fullScreenCover(isPresented: $showsCamera, onDismiss: {
+                // The photo is handled once the camera is gone: closing a cover and presenting the consent sheet in the same
+                // update drops the sheet.
+                guard let image = capturedImage else { return }
+                capturedImage = nil
+                process(image)
+            }) {
                 CameraPicker { image in
+                    capturedImage = image
                     showsCamera = false
-                    if let image { process(image) }
                 }
                 .ignoresSafeArea()
             }
