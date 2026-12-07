@@ -1,0 +1,61 @@
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// What the app environment brings in line after a restore replaced routine, focus and reminder data behind the stores.
+@MainActor
+struct ReloadAfterRestoreTests {
+    let directory = FileManager.default.temporaryDirectory.appending(path: "reload-restore-\(UUID().uuidString)")
+    // A pinned clock at noon, so "today" and the reminder times below do not depend on the real time.
+    let now = Calendar.tagwerk.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 12))!
+
+    private func makeEnvironment(center: FakeNotificationCenter = FakeNotificationCenter()) throws -> (AppEnvironment, ModelContext) {
+        let container = try ModelContainerFactory.make(inMemory: true)
+        let environment = try AppEnvironment(modelContainer: container, notificationCenter: center, health: FakeHealthStore(),
+                                             snapshotWriter: WidgetSnapshotWriter(directory: directory, reload: {}),
+                                             routineClock: { [now] in now })
+        return (environment, container.mainContext)
+    }
+
+    @Test func reloadAfterRestore_showsRestoredFocusMarksInThePlan() async throws {
+        let (environment, context) = try makeEnvironment()
+        let today = PlanDay(date: now, calendar: environment.planning.calendar)
+        #expect(environment.planning.focusTaskIDs.isEmpty)
+        // The restore writes the records straight into the context, behind the stores. A GitHub task keeps its mark here: that
+        // source never answered in this test, so the focus update cannot tell the task has left the list.
+        context.insert(FocusMarkRecord(taskKey: "github:owner/repo#1", title: "Zurückgeholt", day: today, order: 0, createdAt: now))
+        try context.save()
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.planning.focusTaskIDs == [TaskID(key: "github:owner/repo#1")!])
+    }
+
+    @Test func reloadAfterRestore_tellsRoutineAndReminderObserversToReadAgain() async throws {
+        let (environment, _) = try makeEnvironment()
+        let routineRevision = environment.routineStore.revision
+        let overrideRevision = environment.reminderOverrides.revision
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.routineStore.revision > routineRevision)
+        #expect(environment.reminderOverrides.revision > overrideRevision)
+    }
+
+    @Test func reloadAfterRestore_plansTheRoutineNotificationsOfTheRestoredSettings() async throws {
+        let center = FakeNotificationCenter()
+        let (environment, _) = try makeEnvironment(center: center)
+        let calendar = environment.planning.calendar
+        let tomorrow = PlanDay(date: now, calendar: calendar).adding(days: 1, calendar: calendar)
+        // The restored settings switch a reminder on; nothing planned it yet.
+        environment.settings.bibleStudyReminderEnabled = true
+        environment.settings.bibleStudyReminderTimes = [BibleStudyReminderTime(minutes: 23 * 60 + 59, weekdays: Set(1...7))]
+        #expect(!center.pendingIDs.contains(BibleStudyReminders.identifier(day: tomorrow)))
+
+        await environment.reloadAfterRestore()
+
+        #expect(center.pendingIDs.contains(BibleStudyReminders.identifier(day: tomorrow)))
+    }
+}
