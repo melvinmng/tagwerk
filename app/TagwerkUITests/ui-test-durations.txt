@@ -14,13 +14,13 @@
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
 AccessibilityAuditDayListLargeTextUITests 130
-AccessibilityAuditAdviceUITests 150
+AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 150
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
 AccessibilityAuditRecipesUITests 725
 AccessibilityAuditUITests 765
-AdviceUITests 90
+AdviceUITests 280
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
@@ -57,7 +57,7 @@ TaskFlowUITests 295
 VoiceChoiceUITests 35
 EventReminderMarkUITests 330
 # nightly-only classes (full set only)
-AccessibilityAuditAdviceLargeTextUITests 150
+AccessibilityAuditAdviceLargeTextUITests 240
 AccessibilityAuditEveningLargeTextUITests 190
 AccessibilityAuditRecipesLargeTextUITests 715
 PlanHeaderLayoutUITests 245
