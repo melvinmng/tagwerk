@@ -50,17 +50,34 @@ final class TaskFlowUITests: UITestCase {
 
         tab("Planen")
         waitFor("Sprechstunde")
-        tapButton("Als Liste zeigen")
-        tapButton("Nächster Tag")
-        waitForDayCaption("Morgen")
+        showTomorrowInThePlan()
         eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Geplant") != nil }
 
-        hittableRow("UI-Test Geplant")?.press(forDuration: 1.0)
-        onScreen(label: "Erledigt").tap()
+        // Complete it in the list with the swipe action; the plan forgets the day with the completion.
+        tab("Aufgaben")
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Geplant")]
+        scrollTo(row)
+        row.swipeRight()
+        tapButton("Erledigt")
+        waitUntilGone(row)
+        tab("Planen")
         eventually("The completed task is still on the day") { self.hittableRow("UI-Test Geplant") == nil }
 
-        onScreen(label: "Rückgängig").tap()
+        // The capsule of the list stays on screen in the UI test mode; undoing brings the task back to its day.
+        tab("Aufgaben")
+        tapButton("Rückgängig")
+        showTomorrowInThePlan()
         eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Geplant") != nil }
+    }
+
+    /// The plan of tomorrow as a list (the grid hides tasks without a time).
+    private func showTomorrowInThePlan() {
+        tab("Planen")
+        if app.buttons["Als Liste zeigen"].firstMatch.isHittable { tapButton("Als Liste zeigen") }
+        if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
+            tapButton("Nächster Tag")
+        }
+        waitForDayCaption("Morgen")
     }
 
     /// The first element on screen whose label starts with the title; the page previews and the other tabs stay in the tree.
