@@ -101,7 +101,11 @@ Heute: nicht interaktives `.glassEffect` um eine Taste mit `.buttonStyle(.glass)
 
 **Empfehlung: G1.** Da verlorene Tipps nicht reproduziert wurden, ist das Ziel eine eindeutige, vom Glas-Rendering unabhängige Tippfläche bei gleichem Erscheinungsbild. Zusätzlich in jeder Option: volle Breite, gestapelte Form nur bei `dynamicTypeSize.isAccessibilitySize` statt über `ViewThatFits` (behebt U5).
 
-## 5. Offene Entscheidungen
+## 5. Entscheidungen
+
+**Vom Besitzer entschieden (2026-12-07):** E1 = **A** (oberste Fläche), E2 = **G1** (eine Glasfläche), E6 = **sofort anzeigen**. E4 (nur Aufgaben zuerst) und E5 (5 s) gelten wie empfohlen. E3 wird in `fix/task-undo` umgesetzt. Erlebte Fälle des Besitzers: geplante Aufgabe in „Planen“ (UNDO-1) und wiederkehrende Aufgaben (U1), beide in `fix/task-undo`.
+
+Ursprüngliche Optionen:
 
 | # | Frage | Empfehlung |
 |---|---|---|
@@ -112,7 +116,7 @@ Heute: nicht interaktives `.glassEffect` um eine Taste mit `.buttonStyle(.glass)
 | E5 | Frist | 5 s beibehalten; der zentrale Timer macht sie verlässlich |
 | E6 | Lücke von etwa 1 s vor der Kapsel (U3) | vorerst belassen; A ändert daran nichts. Eine sofortige Kapsel vor dem Schreiben wäre ein eigener Entwurf (Fehlerfall nach dem Tipp) |
 
-## 6. Umsetzungsplan (für E1 = A, E2 = G1, E4 = nur Aufgaben)
+## 6. Umsetzungsplan (E1 = A, E2 = G1, E4 = nur Aufgaben, E6 = sofort)
 
 Basis: `main` **nach** dem Merge von `fix/task-undo`. Falls dort ein Undo-Token in `TaskListModel` eingeführt wurde (Audit UNDO-4), wird es verwendet statt eines zweiten.
 
@@ -163,6 +167,13 @@ Vor dem Anbringen alle Aufrufer von `taskList.complete`, `setStatus` und `didSav
 - Entfernen: `completeUndo`, das `HandedOverCapsule`-Overlay und die zugehörigen `.animation` in `PlanView`; `undoBar` und `HandedOverCapsule` in `TaskListView` (dabei `AnyView` in Zeile 112 durch `@ViewBuilder` ersetzen); `undoBar` in `SearchSheet`.
 - Die übrigen Kapseln von `PlanView` (Verworfen, Dupliziert, Verschoben, Übernommen) und die von Erfassen, Einkauf und Gewicht bleiben in diesem Schritt unverändert, nutzen aber die neue Kapsel-Ansicht über einen kleinen Adapter mit lokalem Timer. Zeigt eine dieser Kapseln, während das `UndoCenter` eine Meldung hat, gewinnt die jüngere; die Regel wird im Adapter umgesetzt und getestet.
 
+### Schritt 4a · Sofortige Kapsel (E6)
+
+- Beim Abhaken (Kreis, Kontextmenü, Editor-Schalter, Board) zeigt das `UndoCenter` die Meldung sofort, bevor der Schreibvorgang abgewartet wird; die Zeile verschwindet ebenfalls sofort (optimistisch), damit ein früher Tipp nicht mehr die Zeile darunter trifft.
+- „Rückgängig“, während der Schreibvorgang noch läuft: die Aktion wartet auf dessen Ende und macht ihn dann rückgängig (keine verlorene Eingabe, kein Doppel-Schreiben in falscher Reihenfolge).
+- Schlägt das Abhaken fehl: Meldung entfernen, Zeile wieder einsetzen, Fehler wie bisher über `lastError` anzeigen.
+- Tests: `TaskListModelTests` für Erfolg, Fehler und „Rückgängig“ während des Schreibens (Fake-Provider mit steuerbarer Verzögerung).
+
 ### Schritt 5 · Tests
 
 Alle Läufe über `scripts/ci-remote-test.py` (AGENTS.md), kein eigenes `xcodebuild test`.
@@ -188,5 +199,4 @@ Sichtprüfung mit Animationen (UI-Tests sehen Timer und Animationen nicht): Debu
 ### Schritt 6 · Nicht Teil dieses Plans
 
 - E3 (wiederkehrende Erinnerungen): eigener Schreibpfad. Das `UndoCenter` braucht dafür nichts außer der Aktion; die Wiederherstellung der Fälligkeit gehört in `TaskListModel.undoComplete()` und `RemindersTaskProvider`.
-- E6 (sofortige Kapsel).
 - Zweiter Schritt aus E4 (übrige Kapseln auf das `UndoCenter`).
