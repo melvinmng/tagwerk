@@ -653,7 +653,13 @@ enum AuditAllowlist {
     ///
     /// The order matters: as a pass of its own before the rest, element detection made the text "may be clipped" finding without an element
     /// on "Projektseite" appear in 3 of 13 real runs of `testAuditProjectProgress` (the old order: 0 of 8), after the rest 0 of 12.
-    /// The cause of that is not known either. Types that are the only ones of a call form one pass.
+    /// All of these runs were local. On GitHub Actions (collect-all, `AccessibilityAuditUITests/testAuditProjectProgress`, 2026-12-06/07)
+    /// the finding did not appear on "Projektseite" at all: 0 of 32 runs with element detection last (run 47703921738) and 0 of 32 with
+    /// element detection before the rest (run 47725292382, the order of the 3 of 13), so the cause is not known and the finding is not
+    /// reproducible there. What the logs of those runs show: the only text that crosses the lower edge of the screen on that screen is the
+    /// note under the weekly chart (frame y 824 to 888 pt on an 874 pt high screen, behind the tab bar from 791 pt) in every run; that
+    /// note is not on the allowlist for text clipped and was never reported, so crossing the edge alone does not explain the finding.
+    /// Types that are the only ones of a call form one pass.
     private static func auditPasses(for auditTypes: XCUIAccessibilityAuditType) -> [XCUIAccessibilityAuditType] {
         var passes: [XCUIAccessibilityAuditType] = []
         var remaining = auditTypes
