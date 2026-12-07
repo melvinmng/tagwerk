@@ -28,12 +28,19 @@ public struct PlanInputEvent: Sendable, Hashable {
 }
 
 /// One day of the planning period with everything the checks need.
+///
+/// Units: `hours` and `lunch` are wall-clock minutes since midnight (what the user sets and the model reads), every other
+/// interval (`busy`, `travel`, `blocks`, the event times) counts elapsed minutes since the start of the day. The two differ
+/// by an hour after the change at a daylight-saving transition, so all arithmetic between them goes through `elapsedHours`
+/// and `elapsedLunch`, like `CapacityInput` does.
 public struct PlanInputDay: Sendable, Hashable {
     public var day: PlanDay
-    /// `nil` on a day off.
+    /// `nil` on a day off. Wall-clock minutes.
     public var hours: WorkHours?
-    /// Lunch of this day in minutes since midnight.
+    /// Lunch of this day in wall-clock minutes since midnight.
     public var lunch: Range<Int>?
+    /// For the conversion between wall-clock and elapsed minutes of this day.
+    let calendar: Calendar
     /// Occupied minutes from busy, unlinked events and the travel time (without buffer).
     public var busy: [Range<Int>]
     /// The travel time part of `busy`; the capacity counts it without buffer.
@@ -59,12 +66,36 @@ public struct PlanInputDay: Sendable, Hashable {
     /// Free working time of the day as the capacity card shows it: tasks without a time block take none of it.
     public var freeMinutes: Int { availableMinutes - blockMinutes }
 
+    /// The working hours in elapsed minutes since the start of the day, the unit of `blocks`, `busy` and `travel`.
+    public var elapsedHours: WorkHours? { hours.map { Self.elapsed($0, on: day, calendar: calendar) } }
+
+    /// The lunch in elapsed minutes since the start of the day; `nil` when it is gone (inside a skipped hour).
+    public var elapsedLunch: Range<Int>? { lunch.flatMap { Self.elapsed($0, on: day, calendar: calendar) } }
+
+    /// Elapsed minutes since the start of the day for a wall-clock time.
+    public func elapsedMinutes(forWall wallMinutes: Int) -> Int { day.elapsedMinutes(forWallMinutes: wallMinutes, calendar: calendar) }
+
+    /// Wall-clock minutes since midnight for elapsed minutes since the start of the day.
+    public func wallMinutes(forElapsed elapsedMinutes: Int) -> Int { day.wallMinutes(forElapsedMinutes: elapsedMinutes, calendar: calendar) }
+
+    private static func elapsed(_ hours: WorkHours, on day: PlanDay, calendar: Calendar) -> WorkHours {
+        WorkHours(startMinutes: day.elapsedMinutes(forWallMinutes: hours.startMinutes, calendar: calendar),
+                  endMinutes: day.elapsedMinutes(forWallMinutes: hours.endMinutes, calendar: calendar))
+    }
+
+    private static func elapsed(_ range: Range<Int>, on day: PlanDay, calendar: Calendar) -> Range<Int>? {
+        let start = day.elapsedMinutes(forWallMinutes: range.lowerBound, calendar: calendar)
+        let end = day.elapsedMinutes(forWallMinutes: range.upperBound, calendar: calendar)
+        return start < end ? start..<end : nil
+    }
+
     /// Builds a day from calendar events; occupied time and capacity come from `busyIntervals` and `capacity`.
     public init(day: PlanDay, hours: WorkHours?, lunch: Range<Int>?, events: [CalendarEvent], linkedEventIDs: Set<String>,
                 deadlineCalendarIDs: Set<String>, blocks: [Range<Int>], untimedPlannedMinutes: Int,
                 bufferMinutes: Int, calendar: Calendar, countedTaskMinutes: [String: Int] = [:],
                 deadlineEventIDs: Set<String> = [], travel: [Range<Int>] = []) {
         self.day = day
+        self.calendar = calendar
         self.countedTaskMinutes = countedTaskMinutes
         self.hours = hours
         self.lunch = lunch
@@ -74,8 +105,10 @@ public struct PlanInputDay: Sendable, Hashable {
         self.eventBusy = busy
         self.travel = travel
         self.busy = busy + travel
+        let elapsedLunch = lunch.flatMap { Self.elapsed($0, on: day, calendar: calendar) }
         let dayCapacity = capacity(CapacityInput(
-            hours: hours, lunchStartMinutes: lunch?.lowerBound ?? 0, lunchMinutes: lunch?.count ?? 0,
+            hours: hours.map { Self.elapsed($0, on: day, calendar: calendar) },
+            lunchStartMinutes: elapsedLunch?.lowerBound ?? 0, lunchMinutes: elapsedLunch?.count ?? 0,
             bufferMinutes: bufferMinutes, busyIntervals: busy, untimedPlannedMinutes: untimedPlannedMinutes,
             estimatedCount: 0, travelIntervals: travel, blockIntervals: blocks))
         self.availableMinutes = dayCapacity.availableMinutes
@@ -119,7 +152,8 @@ extension PlanInputDay {
     public func withHours(_ hours: WorkHours) -> PlanInputDay {
         func capacity(for hours: WorkHours?) -> DayCapacity {
             TagwerkCore.capacity(CapacityInput(
-                hours: hours, lunchStartMinutes: lunch?.lowerBound ?? 0, lunchMinutes: lunch?.count ?? 0,
+                hours: hours.map { Self.elapsed($0, on: self.day, calendar: calendar) },
+                lunchStartMinutes: elapsedLunch?.lowerBound ?? 0, lunchMinutes: elapsedLunch?.count ?? 0,
                 bufferMinutes: bufferMinutes, busyIntervals: eventBusy, untimedPlannedMinutes: 0, estimatedCount: 0,
                 travelIntervals: travel, blockIntervals: blocks))
         }
@@ -945,13 +979,18 @@ extension PlanInput {
         /// The day being planned: hours, free stretches from now, busy events, overbooking.
         func planningDay(_ day: PlanInputDay) -> Day {
             let gaps = freeGaps(day, fromMinutes: day.day == today ? nowMinutes : nil)
+            // The intervals count elapsed minutes; the model reads and writes wall-clock times (as in workStart and workEnd).
             let busy = day.events.filter { $0.busy }.compactMap { event -> Event? in
                 guard let start = event.start, let end = event.end else { return nil }
-                return Event(title: event.title, start: timeString(start), end: timeString(end))
+                return Event(title: event.title, start: timeString(day.wallMinutes(forElapsed: start)),
+                             end: timeString(day.wallMinutes(forElapsed: end)))
             }
             return Day(day: dayString(day.day), dayOff: day.hours == nil,
                        workStart: day.hours.map { timeString($0.startMinutes) }, workEnd: day.hours.map { timeString($0.endMinutes) },
-                       freeSlots: gaps.map { Span(start: timeString($0.lowerBound), end: timeString($0.upperBound)) },
+                       freeSlots: gaps.map {
+                           Span(start: timeString(day.wallMinutes(forElapsed: $0.lowerBound)),
+                                end: timeString(day.wallMinutes(forElapsed: $0.upperBound)))
+                       },
                        freeMinutes: gaps.reduce(0) { $0 + $1.count },
                        overbookedBy: day.plannedMinutes > day.availableMinutes ? day.plannedMinutes - day.availableMinutes : nil,
                        busyEvents: busy.isEmpty ? nil : busy, deadlines: deadlines(day))
@@ -1048,18 +1087,20 @@ public enum AIPlanSchemas {
 
 // MARK: - Block duration
 
-/// Free stretches of the day in minutes: working hours minus busy events (with buffer), travel time (without
+/// Free stretches of the day in elapsed minutes since the start of the day: working hours minus busy events (with buffer), travel time (without
 /// buffer), lunch and existing blocks; with `fromMinutes` (today) only from then on. Events, lunch and travel
 /// are blocked as in `capacity(_:)`; the gaps keep the buffer distance to existing time blocks as well.
 public func freeGaps(_ day: PlanInputDay, fromMinutes: Int?) -> [Range<Int>] {
-    guard let hours = day.hours, hours.minutes > 0 else { return [] }
+    // Elapsed minutes throughout, like the blocks and events they are laid around.
+    guard let hours = day.elapsedHours, hours.minutes > 0 else { return [] }
+    let lunch = day.elapsedLunch
     let start = max(hours.startMinutes, fromMinutes ?? hours.startMinutes)
     guard start < hours.endMinutes else { return [] }
     // The buffer keeps distance to busy events and to existing time blocks alike (setting "Puffer").
-    var taken = bufferedEventIntervals(day.eventBusy, lunch: day.lunch, travel: day.travel, buffer: day.bufferMinutes)
+    var taken = bufferedEventIntervals(day.eventBusy, lunch: lunch, travel: day.travel, buffer: day.bufferMinutes)
     taken += day.blocks.map { ($0.lowerBound - day.bufferMinutes)..<($0.upperBound + day.bufferMinutes) }
     taken += day.travel
-    if let lunch = day.lunch { taken.append(lunch) }
+    if let lunch { taken.append(lunch) }
     var gaps: [Range<Int>] = []
     var cursor = start
     for range in taken.sorted(by: { $0.lowerBound < $1.lowerBound }) {

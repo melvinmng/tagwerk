@@ -1577,24 +1577,15 @@ final class PlanningModel {
                 var targetStart = day.date(wallMinutes: sourceWallMinutes, calendar: calendar)
                 var reservedSlot: Range<Int>?
                 if var input = await targetInput(on: day, cache: &inputs) {
-                    let targetWallHours = workHours(on: day)
-                    let targetElapsedHours = targetWallHours.map {
-                        WorkHours(startMinutes: day.elapsedMinutes(forWallMinutes: $0.startMinutes, calendar: calendar),
-                                  endMinutes: day.elapsedMinutes(forWallMinutes: $0.endMinutes, calendar: calendar))
-                    }
+                    // The plan input converts its wall-clock hours and lunch itself; slots count elapsed minutes.
                     let targetElapsedStart = day.elapsedMinutes(forWallMinutes: sourceWallMinutes, calendar: calendar)
                     var slot = targetElapsedStart..<(targetElapsedStart + length)
-                    input.hours = targetElapsedHours
-                    input.lunch = input.lunch.map { lunch in
-                        let start = day.elapsedMinutes(forWallMinutes: lunch.lowerBound, calendar: calendar)
-                        return start..<(start + lunch.count)
-                    }
                     input.blocks += taken
                     // On today nothing may land before now, neither the kept time nor the next free stretch.
                     let fromMinutes = day == today ? minutes(current, from: day.startDate(in: calendar)) : nil
                     let free = freeGaps(input, fromMinutes: fromMinutes)
                     if !free.contains(where: { $0.contains(slot.lowerBound) && $0.upperBound >= slot.upperBound }),
-                       let next = nextFreeSlot(input, after: targetElapsedHours?.startMinutes ?? 0, minutes: length,
+                       let next = nextFreeSlot(input, after: input.elapsedHours?.startMinutes ?? 0, minutes: length,
                                                fromMinutes: fromMinutes),
                        next.count >= length {
                         slot = next

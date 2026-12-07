@@ -187,13 +187,19 @@ final class AIPlanner {
     private func ensureFittingP1(_ output: PlanOutput, input: PlanInput) -> PlanOutput {
         guard case .day(var plan) = output, var day = input.days.first else { return output }
         let handled = Set(plan.blocks.map(\.taskId) + plan.moves.map(\.taskId))
-        day.blocks += plan.blocks.compactMap { block in Self.minutes(block.start).map { $0..<($0 + block.minutes) } }
+        // The model's times are wall-clock; the intervals of the day count elapsed minutes.
+        day.blocks += plan.blocks.compactMap { block in
+            Self.minutes(block.start).map { wall in
+                let start = day.elapsedMinutes(forWall: wall)
+                return start..<(start + block.minutes)
+            }
+        }
         let from = day.day == input.today ? input.nowMinutes : nil
         for task in input.tasks where task.priority == .p1 && !handled.contains(task.id) {
             let length = max(15, min(task.sessionMinutes ?? .max, task.remainingMinutes ?? input.defaultTaskMinutes))
-            guard let slot = nextFreeSlot(day, after: day.hours?.startMinutes ?? 0, minutes: length, fromMinutes: from),
+            guard let slot = nextFreeSlot(day, after: day.elapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: from),
                   slot.count >= length else { continue }
-            plan.blocks.append(PlanBlock(taskId: task.id, start: Self.time(slot.lowerBound), minutes: length,
+            plan.blocks.append(PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)), minutes: length,
                                          reason: Self.addedLocallyReason))
             day.blocks.append(slot.lowerBound..<(slot.lowerBound + length))
         }
