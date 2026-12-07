@@ -34,6 +34,9 @@ public protocol ReminderStore: AnyObject {
     func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws
     /// Removes `removing` and adds `adding` alarms, preferring one store transaction when supported.
     func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws
+    /// Removes the fixed alarm at the due time that `create` adds for a reminder with a time of day. It is also what the
+    /// Reminders app adds, so only Tagwerk calls this, for a reminder it has just created. Every other alarm stays.
+    func removeDueTimeAlarm(forReminder id: String) throws
 }
 
 extension ReminderStore {
@@ -51,6 +54,9 @@ extension ReminderStore {
 
     /// Stores without alarm support ignore the request.
     public func removeAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {}
+
+    /// Stores that add no alarm on creation (fakes) have nothing to remove.
+    public func removeDueTimeAlarm(forReminder id: String) throws {}
 
     /// Default sequential fallback when a store does not override with a single atomic save.
     public func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws {

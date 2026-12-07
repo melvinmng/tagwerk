@@ -317,6 +317,59 @@ struct TaskReminderTests {
         #expect(overrides.overrides(for: ReminderOverride.key(task: created.id)).first?.storage == .eventKit)
     }
 
+    /// Creates an Apple reminder with a time through the store, which (like the real one) adds an alarm at the due time.
+    private func createdAppleReminder(in store: InMemoryReminderStore) throws -> TaskItem {
+        let record = try store.create(title: "Neu", notes: nil, due: due, ekPriority: 0, listID: "list", recurrence: nil)
+        return TaskItem(id: TaskID(source: .reminders, rawValue: record.id), title: "Neu", notes: nil, due: due, priority: nil,
+                        estimateMinutes: nil, isCompleted: false, container: TaskContainer(id: "list", name: "Liste", colorHex: nil),
+                        url: nil, version: "1", editableFields: [.due])
+    }
+
+    private func appleStore() -> InMemoryReminderStore {
+        let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)])
+        store.addsDueTimeAlarmOnCreate = true
+        return store
+    }
+
+    @Test func newAppleReminder_ownListWithoutDueTime_dropsTheAlarmAtTheDueTime() throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        #expect(store.records[created.id.rawValue]?.alarms == [.before(amount: 0, unit: .minutes)])
+        let reminders = NewTaskReminders(defaults: defaults, source: .reminders, hasTime: true)
+        reminders.list.setList([.before(amount: 1, unit: .days)])
+        try reminders.save(for: created, overrides: overrides, reminderStore: store)
+        #expect(store.records[created.id.rawValue]?.alarms == [.before(amount: 1, unit: .days)])
+    }
+
+    @Test func newAppleReminder_emptyOwnList_leavesNoAlarm() throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        let reminders = NewTaskReminders(defaults: defaults, source: .reminders, hasTime: true)
+        reminders.list.setList([])
+        #expect(reminders.ownList == [])
+        try reminders.save(for: created, overrides: overrides, reminderStore: store)
+        #expect(store.records[created.id.rawValue]?.alarms.isEmpty == true)
+    }
+
+    @Test func newAppleReminder_ownListWithDueTime_keepsTheAlarm() throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        let reminders = NewTaskReminders(defaults: defaults, source: .reminders, hasTime: true)
+        reminders.list.setList([.before(amount: 0, unit: .minutes), .before(amount: 1, unit: .days)])
+        try reminders.save(for: created, overrides: overrides, reminderStore: store)
+        #expect(store.dueTimeAlarmRemovals.isEmpty)
+        #expect(store.records[created.id.rawValue]?.alarms.contains(.before(amount: 0, unit: .minutes)) == true)
+    }
+
+    @Test func newAppleReminder_defaultList_keepsTheAlarmAtTheDueTime() throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        let reminders = NewTaskReminders(defaults: defaults, source: .reminders, hasTime: true)
+        try reminders.save(for: created, overrides: overrides, reminderStore: store)
+        #expect(store.dueTimeAlarmRemovals.isEmpty)
+        #expect(store.records[created.id.rawValue]?.alarms == [.before(amount: 0, unit: .minutes)])
+    }
+
     @Test func newTask_sourceChange_resetsToThatDefault() {
         var perSource = defaults
         perSource.set([.before(amount: 1, unit: .days)], for: .githubIssue, isAllDay: false)

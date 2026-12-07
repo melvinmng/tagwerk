@@ -196,6 +196,21 @@ public final class EventKitGateway: ReminderStore {
         try store.save(reminder, commit: true)
     }
 
+    public func removeDueTimeAlarm(forReminder id: String) throws {
+        guard let reminder = ekReminder(id: id) else { throw TaskWriteError.notFound }
+        guard let (anchor, isAllDay) = Self.alarmAnchor(of: reminder, calendar: calendar), !isAllDay else { return }
+        guard Self.removeDueTimeAlarms(from: reminder, anchor: anchor) else { return }
+        try store.save(reminder, commit: true)
+    }
+
+    /// Removes the fixed alarms at `anchor` itself; returns whether there was one.
+    @discardableResult
+    nonisolated static func removeDueTimeAlarms(from reminder: EKReminder, anchor: Date) -> Bool {
+        let atDue = (reminder.alarms ?? []).filter { $0.structuredLocation == nil && $0.absoluteDate == anchor }
+        for alarm in atDue { reminder.removeAlarm(alarm) }
+        return !atDue.isEmpty
+    }
+
     nonisolated static func applyAlarmChanges(to reminder: EKReminder, anchor: Date, isAllDay: Bool,
                                             removing: [ReminderOffset], adding: [ReminderOffset], calendar: Calendar) {
         if !removing.isEmpty {
