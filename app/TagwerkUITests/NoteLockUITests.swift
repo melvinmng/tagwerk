@@ -131,7 +131,7 @@ final class NoteLockUITests: NoteLockUITestCase {
         let list = app.descendants(matching: .any)["notes.lock.list"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: Self.timeout), "The list of locked notes is missing")
         list.tap()
-        let row = app.staticTexts[Self.giftTitle].firstMatch
+        let row = app.cells.containing(.staticText, identifier: Self.giftTitle).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The trashed locked note is not listed")
         row.tap()
         XCTAssertFalse(app.navigationBars["Notiz"].waitForExistence(timeout: 2), "A trashed note opened in the editor")
@@ -139,9 +139,10 @@ final class NoteLockUITests: NoteLockUITestCase {
         let restore = app.buttons["Wiederherstellen"].firstMatch
         XCTAssertTrue(restore.waitForExistence(timeout: Self.timeout), "The swipe shows no restore action")
         restore.tap()
-        // The restored note is a normal locked note again: a tap opens it.
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
-        row.tap()
+        // The restored note is a normal locked note again: its row is a link now and a tap opens the note.
+        let link = card(Self.giftTitle)
+        XCTAssertTrue(link.waitForExistence(timeout: Self.timeout), "The restored note is not listed")
+        link.tap()
         XCTAssertTrue(app.navigationBars["Notiz"].waitForExistence(timeout: Self.timeout), "The restored note did not open")
     }
 
