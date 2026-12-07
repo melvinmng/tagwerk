@@ -1201,6 +1201,9 @@ final class AppEnvironment {
             guard let self else { return 0 }
             var hasher = Hasher()
             hasher.combine(taskList.items)
+            // Planning, moving back to the drawer or leaving a task on a past day changes the widget "Ungeplant"
+            // without touching the events above.
+            hasher.combine(planning.unplanned.map(\.id))
             hasher.combine(taskList.sourceStates.mapValues { String(describing: $0) })
             hasher.combine(settings.leadTimeMinutes)
             hasher.combine(settings.reminderDefaultsData)
@@ -1280,6 +1283,7 @@ final class AppEnvironment {
         return WidgetSnapshot.make(createdAt: now, days: planning.snapshotInput(from: today, days: 3),
                                    todayIntake: snapshotIntake(on: today),
                                    todayHabits: snapshotHabits(existing: snapshotWriter.current(), now: now),
+                                   unplanned: planning.snapshotUnplanned(today: today),
                                    showsNutrition: settings.widgetShowsNutrition, calendar: planning.calendar)
     }
 
@@ -1373,6 +1377,9 @@ final class AppEnvironment {
                 hasher.combine(day.deadlines)
             }
             hasher.combine(taskList.items)
+            // Planning, moving back to the drawer or leaving a task on a past day changes the widget "Ungeplant"
+            // without touching the events above.
+            hasher.combine(planning.unplanned.map(\.id))
             hasher.combine(taskList.sourceStates.mapValues { String(describing: $0) })
             hasher.combine(settings.setupCompleted)
             hasher.combine(settings.widgetShowsNutrition)

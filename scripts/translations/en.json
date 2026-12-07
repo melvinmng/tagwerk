@@ -3441,5 +3441,27 @@
   "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk.",
   "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine": "Reminders, notifications, default, lead time, time blocks, events",
   "1 Erinnerung": "1 reminder",
-  "%lld Erinnerungen": "%lld reminders"
+  "%lld Erinnerungen": "%lld reminders",
+  "Tagesplan": "Day plan",
+  "Die nächsten Einträge des Tages auf einen Blick.": "The day’s next entries at a glance.",
+  "Aufgaben ohne Tag und der schnellste Weg, sie einzuplanen.": "Tasks without a day and the quickest way to schedule them.",
+  "+ %lld weitere": "+ %lld more",
+  "Tagesplan, nichts mehr offen": "Day plan, nothing left open",
+  "UNGEPLANT": "UNPLANNED",
+  "Alles eingeplant": "All scheduled",
+  "Einplanen ›": "Schedule ›",
+  "Ungeplant, alles eingeplant": "Unplanned, everything scheduled",
+  "Steuerbelege": "Tax receipts",
+  "Spaziergang": "Walk",
+  "Folien Seminar": "Seminar slides",
+  "Arzttermin ausmachen": "Book a doctor’s appointment",
+  "TAGESPLAN · %@ %lld. %@": "DAY PLAN · %1$@ %3$@ %2$lld",
+  "Tagesplan, %lld Einträge offen": {
+    "one": "Day plan, %lld entry open",
+    "other": "Day plan, %lld entries open"
+  },
+  "Ungeplant, %lld Aufgaben": {
+    "one": "Unplanned, %lld task",
+    "other": "Unplanned, %lld tasks"
+  }
 }
