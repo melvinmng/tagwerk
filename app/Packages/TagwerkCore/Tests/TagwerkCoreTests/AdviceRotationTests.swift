@@ -81,6 +81,23 @@ struct AdviceRotationTests {
         #expect(dates[2] == PlanDay(year: 2027, month: 3, day: 30).startDate(in: calendar))
     }
 
+    @Test func timelineDatesGiveSevenConsecutiveCardNumbers() {
+        let calendar = Self.berlin
+        // 3 January 2027 is card 28: the week runs 28, 29, 30 and wraps to 1, 2, 3, 4.
+        let now = PlanDay(year: 2027, month: 1, day: 3).date(wallMinutes: 23 * 60 + 30, calendar: calendar)
+        let dates = AdviceRotation.timelineDates(from: now, calendar: calendar)
+        let numbers = dates.map { AdviceRotation.cardNumber(at: $0, calendar: calendar, count: 30) }
+        #expect(numbers == [28, 29, 30, 1, 2, 3, 4])
+    }
+
+    @Test func cardNumberAtADateUsesTheCalendarDayOfTheCalendar() {
+        let calendar = Self.berlin
+        let lateEvening = PlanDay(year: 2026, month: 12, day: 7).date(wallMinutes: 23 * 60 + 59, calendar: calendar)
+        let afterMidnight = PlanDay(year: 2026, month: 12, day: 8).date(wallMinutes: 1, calendar: calendar)
+        #expect(AdviceRotation.cardNumber(at: lateEvening, calendar: calendar, count: 30) == 1)
+        #expect(AdviceRotation.cardNumber(at: afterMidnight, calendar: calendar, count: 30) == 2)
+    }
+
     @Test func timelineHonoursTheRequestedNumberOfDays() {
         let calendar = Self.berlin
         let now = PlanDay(year: 2026, month: 12, day: 7).startDate(in: calendar)
