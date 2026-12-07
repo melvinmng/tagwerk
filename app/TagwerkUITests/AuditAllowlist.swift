@@ -290,6 +290,23 @@ enum AuditAllowlist {
             + "the layout change of `TimelineLine`, before it 36 x 204 pt in a column of 48 pt). The AX5 audit of the list reports no clipping. A "
             + "partial lack of support that a text does not show in the measurement of its own size is the behaviour of the audit that the entries "
             + "for the rows of \"Aufgaben\" and \"Suche\" above record for lists as well."),
+        Entry(auditType: .dynamicType, labels: ["Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe\\."], screens: ["Planen (Liste)"], reason:
+            "The hint of the empty section \"Geplant ohne Uhrzeit\" of the day list (`TaskSections`: a plain `Text` in `.subheadline` in a list row, no "
+            + "fixed font size, line limit, scale factor or frame). The audit reports it as \"partially unsupported\", but the text does grow: frames read "
+            + "from the accessibility tree in runs with the size forced inside the app (`-TagwerkUITestTextSize`, 2026-12-06) are 370 x 68 pt at the "
+            + "default size, 370 x 138 pt at AX2 and 370 x 321 pt at AX5 (wrapping onto more lines at the same width; the header above it measures "
+            + "40, 60 and 145 pt). The report does not depend on the position: the Dynamic "
+            + "Type check alone named the hint in every state of the list in which it was on the screen (top of the hint at 225, 248, 386 and "
+            + "638 pt on the 874 pt screen; 6 passes at 4 positions), and with it the other plain `Text` of two lines of the page, the footer \"„Heute“ legt die "
+            + "Aufgabe für heute fest; …\" (also built by `DayPanelText`), and not the one-line section headers. It is the behaviour of the audit that "
+            + "the entries for single-line `.subheadline` texts of \"Aufgaben\" and the lunch break row above record for lists. "
+            + "Variants of the hint (`.body` instead of `.subheadline`, `.frame(maxWidth: .infinity)`, `.fixedSize(horizontal: false, vertical: true)`, the text "
+            + "without the quotation marks, `Text(LocalizedStringKey(…))`) were each named in three of three passes of the Dynamic Type check alone "
+            + "(run 47701814709, CI), so neither the font style, the frame, the quotation marks nor the way the string is built decides it. "
+            + "In the combined pass of CI the findings of the "
+            + "Dynamic Type check come with or without their element (see `audit`): the eight findings without an element of the first pass "
+            + "were unconfirmed in each of the eight launches of run 47687717825, while this finding came with its element in all three passes "
+            + "of run 47680398449 (host load 216 to 258) and failed the test. Stays on the device test list (large text)."),
         Entry(auditType: .dynamicType, labels: [
             "HEUTE · KW \\d+", "[A-Z][a-z]\\. \\d+\\. [A-Z][a-zä]+\\.", "[A-Z][a-zäöü]+, \\d+\\. [A-Z][a-zä]+\\.?", "Auswählen",
         ], screens: ["Aufgaben"] + gridScreens + listScreens, reason:
@@ -606,7 +623,7 @@ enum AuditAllowlist {
             // In collect mode the audit goes on, so the flaky screens are listed with their findings.
             return collectsFindings
         }
-        let passes = auditTypes.contains(.contrast) && auditTypes != .contrast ? [.contrast, auditTypes.subtracting(.contrast)] : [auditTypes]
+        let passes = auditPasses(for: auditTypes)
         var abandoned = false
         for pass in passes {
             // Before each pass: a screen that is still changing (late loading, layout, an animation) gives findings that
@@ -654,6 +671,39 @@ enum AuditAllowlist {
         }
         if !abandoned { _ = try settled() }
         recordStats(screen: screen)
+    }
+
+    /// Splits the audit types of one `audit` call into the passes that run one after the other: contrast, the rest, and element detection last.
+    ///
+    /// Contrast is separate because it measures pixels and is sensitive to the system bars (see `underSystemBar`). Element detection is
+    /// separate because, in a pass together with other checks, it reports "Potentially inaccessible text" without an element (no label,
+    /// frame 0 x 0) on a screen that does not change. Measured on "Projekt-Board" (2026-12-06, a settled screen, only the set of types
+    /// varied, alternating in one launch): all types but contrast reported it in 23 of 120 passes, element detection with Dynamic Type in
+    /// 8 of 120, and element detection alone in none of 120 (and in none of 240 earlier passes of that kind on the same screen). All types
+    /// but contrast and Dynamic Type reported it 82 times in 156 audits of the board, so Dynamic Type is not the only check that causes it.
+    /// With element detection as a pass of its own after the other checks, 156 audits of the board reported it never.
+    /// The probable cause is that the audit changes the text size of the app for its checks of larger text, and element detection
+    /// reads the screen in the middle of that re-layout; this is not measured. The board is the screen that changes most with the text
+    /// size (the bar of the columns becomes a picker, the cards stack their content).
+    ///
+    /// The order matters: as a pass of its own before the rest, element detection made the text "may be clipped" finding without an element
+    /// on "Projektseite" appear in 3 of 13 real runs of `testAuditProjectProgress` (the old order: 0 of 8), after the rest 0 of 12.
+    /// The cause of that is not known either. Types that are the only ones of a call form one pass.
+    private static func auditPasses(for auditTypes: XCUIAccessibilityAuditType) -> [XCUIAccessibilityAuditType] {
+        var passes: [XCUIAccessibilityAuditType] = []
+        var remaining = auditTypes
+        if remaining.contains(.contrast) && remaining != .contrast {
+            passes.append(.contrast)
+            remaining.subtract(.contrast)
+        }
+        if remaining.contains(.elementDetection) && remaining != .elementDetection {
+            remaining.subtract(.elementDetection)
+            passes.append(remaining)
+            passes.append(.elementDetection)
+        } else {
+            passes.append(remaining)
+        }
+        return passes
     }
 
     /// Thrown by the confirmation pass when the screen stopped settling, so `audit` can report the first-pass findings instead of dropping them.
@@ -719,18 +769,18 @@ enum AuditAllowlist {
                     return true
                 }
             } catch where isAuditTimeout(error) && attempt < attempts {
-                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(UITestCase.hostLoad())), running it again")
+                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(describe(auditTypes)), \(UITestCase.hostLoad())), running it again")
                 continue
             } catch {
                 if isAuditTimeout(error) {
-                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(UITestCase.hostLoad()))")
+                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(describe(auditTypes)), \(UITestCase.hostLoad()))")
                 }
                 throw error
             }
             // The margin to the time limit, so a slow runner shows in the log before it turns into a failure.
             let duration = Date().timeIntervalSince(started)
             if duration > slowAuditSeconds {
-                print("Slow accessibility audit pass: \(seconds(since: started)) s (\(UITestCase.hostLoad()))")
+                print("Slow accessibility audit pass: \(seconds(since: started)) s (\(describe(auditTypes)), \(UITestCase.hostLoad()))")
             }
             issues.forEach(collect)
             return
@@ -741,6 +791,17 @@ enum AuditAllowlist {
     private static let slowAuditSeconds: TimeInterval = 8
 
     private static func seconds(since start: Date) -> String { String(format: "%.1f", Date().timeIntervalSince(start)) }
+
+    /// The names of the audit types of one pass for the log, so a slow pass shows which checks it ran (the Dynamic Type and the clipping
+    /// check, which resize the text, take longest).
+    private static func describe(_ types: XCUIAccessibilityAuditType) -> String {
+        let names: [(XCUIAccessibilityAuditType, String)] = [
+            (.contrast, "contrast"), (.elementDetection, "elementDetection"), (.hitRegion, "hitRegion"),
+            (.sufficientElementDescription, "sufficientElementDescription"), (.dynamicType, "dynamicType"), (.textClipped, "textClipped"),
+            (.trait, "trait"),
+        ]
+        return names.filter { types.contains($0.0) }.map(\.1).joined(separator: "+")
+    }
 
     private static func isAccepted(_ issue: XCUIAccessibilityAuditIssue, element: XCUIElement?) -> Bool {
         let coverage = coverage(of: issue, element: element)

@@ -3,7 +3,11 @@ import XCTest
 final class PlanUITests: UITestCase {
     // A new time block starts at the next full hour of "now", and the hour grid scrolls to "now". A fixed morning time keeps the
     // test independent of the hour of the run; the late-evening rounding is covered by `BlockStartTests`.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : []) }
+    override var extraLaunchArguments: [String] {
+        Self.morningClockArguments + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
+            // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
+            + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
+    }
 
     /// The day title element carries the relative day ("Heute", "Morgen") as its value and the date as its label.
     private func dayTitle(startingWith caption: String) -> XCUIElement {
@@ -70,6 +74,15 @@ final class PlanUITests: UITestCase {
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
+    }
+
+    /// The route `plan/unplanned` (widget "Ungeplant", #363) opens the week of today with the drawer "Ungeplant" at medium height:
+    /// in the collapsed drawer the search field lies below the screen, so it is only reachable when the drawer is open.
+    func testUnplannedRequestOpensDrawerInWeek() {
+        let search = app.textFields["Ungeplante suchen"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The drawer 'Ungeplant' did not appear")
+        eventually("The drawer stayed collapsed") { search.isHittable }
+        eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
     }
 
     /// The month pages by dragging sideways over the grid (PL7b): the title moves on to the next month.

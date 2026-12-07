@@ -123,7 +123,8 @@ struct EventEditSheet: View {
     /// The alarms to write: `nil` leaves them alone (nothing changed, or a new event without any).
     private func alarmsToWrite() -> [ReminderOffset]? {
         let list = reminderList.offsets
-        if existing == nil { return list.isEmpty ? nil : list }
+        // A new event always carries Tagwerk's list, also an empty one, so the default alert iOS adds is removed (#358).
+        if existing == nil { return list }
         return list == initialReminders && draft.isAllDay == existing?.isAllDay ? nil : list
     }
 

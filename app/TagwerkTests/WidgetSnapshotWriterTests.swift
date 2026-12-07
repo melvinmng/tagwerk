@@ -78,6 +78,13 @@ struct WidgetSnapshotEnvironmentTests {
         #expect(snapshot.days[1].intake == nil)
     }
 
+    @Test func makeSnapshot_carriesUnplanned_evenWithoutNutrition() async throws {
+        let environment = try environment()
+        environment.settings.widgetShowsNutrition = false
+        // No tasks loaded: the field is present and empty, not missing (a missing field means "not written yet").
+        #expect(environment.makeSnapshot().unplanned == SnapshotUnplanned(count: 0, titles: []))
+    }
+
     @Test func makeSnapshot_withoutNutritionSetting_noIntake() async throws {
         let environment = try environment()
         environment.settings.widgetShowsNutrition = false
@@ -184,6 +191,18 @@ struct WidgetSnapshotEnvironmentTests {
         environment.intake.addDrink(DrinkValue(id: UUID(), date: .now.addingTimeInterval(-86_400), milliliters: 900))
         environment.writeSnapshot()
         #expect(environment.snapshotWriter.current()?.days[0].intake?.waterMilliliters == 400)
+    }
+
+    @Test func writeSnapshot_sourcesNotLoaded_keepsUnplannedOfTheExistingFile() throws {
+        let environment = try environment()
+        let today = PlanDay(date: .now, calendar: environment.planning.calendar)
+        let unplanned = SnapshotUnplanned(count: 5, titles: ["Steuer", "Fahrrad"])
+        environment.snapshotWriter.write(WidgetSnapshot(createdAt: .now,
+                                                        days: [SnapshotDay(day: today, entries: [], deadlineCount: 0, intake: nil)],
+                                                        unplanned: unplanned))
+        #expect(environment.taskList.sourceStates.isEmpty)
+        environment.writeSnapshot()
+        #expect(environment.snapshotWriter.current()?.unplanned == unplanned)
     }
 
     @Test func writeSnapshot_beforeSetup_writesEmptyPlan() throws {

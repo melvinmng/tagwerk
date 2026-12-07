@@ -26,6 +26,9 @@ enum UITestMode {
     static let lockAuthenticationArgument = "-TagwerkUITestLockAuthentication"
     static let screenArgument = "-TagwerkUITestScreen"
     static let weekdayArgument = "-TagwerkUITestWeekday"
+    /// `-TagwerkUITestRoute <path>`: the app handles the `tagwerk://` route (e.g. `plan/unplanned`) once at launch, as if a link or a
+    /// widget had opened it, so a UI test reaches a route target without leaving the app.
+    static let routeArgument = "-TagwerkUITestRoute"
     /// `-TagwerkUITestScan <pages>`: "Dokument scannen" delivers that many test pages instead of opening the document camera.
     static let scanArgument = "-TagwerkUITestScan"
     /// `-TagwerkUITestGitHubCatalog`: the search finds invented repositories and projects, as if GitHub were connected.
@@ -92,6 +95,13 @@ enum UITestMode {
         isActive ? UITestScreen.named(in: ProcessInfo.processInfo.arguments) : nil
     }
 
+    /// The route of `-TagwerkUITestRoute`; `nil` without the argument and for a path that is no route.
+    static var route: AppRoute? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isActive, let index = arguments.firstIndex(of: routeArgument), index + 1 < arguments.count else { return nil }
+        return AppRoute(rawValue: arguments[index + 1])
+    }
+
     /// The number of test pages that stand in for the document camera, or `nil` for the real camera.
     static var scanPageCount: Int? {
         let arguments = ProcessInfo.processInfo.arguments
@@ -127,11 +137,19 @@ enum UITestMode {
     static var dynamicTypeSize: DynamicTypeSize? { nil }
     static var colorScheme: ColorScheme? { nil }
     static var screen: UITestScreen? { nil }
+    static var route: AppRoute? { nil }
     static var scanPageCount: Int? { nil }
     static var githubCatalog: GitHubCatalog? { nil }
     @MainActor
     static func calendarStore(wrapping store: CalendarStore) -> CalendarStore { store }
     #endif
+
+    /// Prints a progress line of the app start in the UI test mode (and nowhere else). The console output of the app is part of the
+    /// diagnostics of a CI run, so a start that stalls shows how far it got.
+    static func trace(_ message: @autoclosure () -> String) {
+        guard isActive else { return }
+        print("UITestMode: \(message())")
+    }
 
     /// The date that a value of `-TagwerkUITestNow` names: "HH:mm" is that time on `today`, "yyyy-MM-ddTHH:mm" is that time on that date.
     /// `nil` for a value in any other form.

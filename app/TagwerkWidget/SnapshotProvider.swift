@@ -32,12 +32,15 @@ struct SnapshotProvider: TimelineProvider {
     }
 
     func placeholder(in context: Context) -> SnapshotTimelineEntry {
-        SnapshotTimelineEntry(date: .now, snapshot: .sample(now: .now))
+        SnapshotTimelineEntry(date: WidgetSnapshot.sampleMoment(now: .now), snapshot: .sample(now: .now))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (SnapshotTimelineEntry) -> Void) {
-        let snapshot = context.isPreview ? WidgetSnapshot.sample(now: .now) : WidgetSnapshot.load(from: Self.directory)
-        completion(SnapshotTimelineEntry(date: .now, snapshot: snapshot))
+        if context.isPreview {
+            completion(placeholder(in: context))
+        } else {
+            completion(SnapshotTimelineEntry(date: .now, snapshot: WidgetSnapshot.load(from: Self.directory)))
+        }
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotTimelineEntry>) -> Void) {
@@ -54,6 +57,12 @@ struct SnapshotProvider: TimelineProvider {
 }
 
 extension WidgetSnapshot {
+    /// The moment the sample content describes: the morning of the day of `now`. The gallery shows the sample as of this
+    /// moment, so the entries are still to come at every hour of the day instead of "nothing more planned" in the evening.
+    static func sampleMoment(now: Date) -> Date {
+        Calendar.widget.date(bySettingHour: 9, minute: 0, second: 0, of: now) ?? now
+    }
+
     /// Neutral sample content for the widget gallery and placeholders.
     static func sample(now: Date) -> WidgetSnapshot {
         let calendar = Calendar.widget
@@ -65,11 +74,21 @@ extension WidgetSnapshot {
                           kind: .block, colorHex: nil, isAllDay: false),
             SnapshotEntry(id: "3", title: String(localized: "Vorlesung"), start: start.addingTimeInterval(16200), end: start.addingTimeInterval(21600),
                           kind: .event, colorHex: "#34C759", isAllDay: false),
+            SnapshotEntry(id: "4", title: String(localized: "Einkauf"), start: start.addingTimeInterval(25200), end: start.addingTimeInterval(27000),
+                          kind: .block, colorHex: nil, isAllDay: false),
+            SnapshotEntry(id: "5", title: String(localized: "Abendessen"), start: start.addingTimeInterval(30600), end: start.addingTimeInterval(37800),
+                          kind: .event, colorHex: "#FF9500", isAllDay: false),
+            SnapshotEntry(id: "6", title: String(localized: "Steuerbelege"), start: start.addingTimeInterval(36000), end: start.addingTimeInterval(39600),
+                          kind: .block, colorHex: nil, isAllDay: false),
+            SnapshotEntry(id: "7", title: String(localized: "Spaziergang"), start: start.addingTimeInterval(41400), end: start.addingTimeInterval(43200),
+                          kind: .event, colorHex: "#34C759", isAllDay: false),
         ]
         let intake = SnapshotIntake(kcal: 1240, hasEstimate: true, goalKcal: 2300, waterMilliliters: 1200, goalWaterMilliliters: 2000,
                                     steps: 6412, goalSteps: 8000)
+        let unplanned = SnapshotUnplanned(count: 5, titles: [String(localized: "Folien Seminar"), String(localized: "Arzttermin ausmachen")])
         return WidgetSnapshot(createdAt: now, days: [
-            SnapshotDay(day: PlanDay(date: now, calendar: calendar), entries: entries, deadlineCount: 1, intake: intake),
-        ])
+            SnapshotDay(day: PlanDay(date: now, calendar: calendar), entries: entries, deadlineCount: 1, intake: intake,
+                        habits: SnapshotHabits(done: 3, total: 5)),
+        ], unplanned: unplanned)
     }
 }

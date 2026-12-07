@@ -302,9 +302,8 @@ struct RootView: View {
         switch request.route {
         case .planToday: showDay(environment.planning.today)
         case .planUnplanned:
-            // Provisional target: "Planen" today. The strand "Planen-Widgets" replaces this line with the week view
-            // and the open drawer.
-            showDay(environment.planning.today)
+            environment.planning.showUnplanned()
+            selectedTab = 0
         case .adviceToday:
             if environment.advice.isEnabled, environment.advice.currentCard != nil {
                 showDay(environment.planning.today)

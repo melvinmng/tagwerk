@@ -66,11 +66,36 @@ class UITestCase: XCTestCase {
     func launchApp(extraArguments: [String] = []) {
         let app = XCUIApplication()
         app.launchArguments = ["-TagwerkUITest", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + extraLaunchArguments + extraArguments
-        app.launch()
         self.app = app
         let ready = app.descendants(matching: .any)[AccessibilityID.App.demoReady]
-        XCTAssertTrue(ready.waitForExistence(timeout: 60), "The demo data was not created (calendar/reminder access granted?)")
+        // A start that works shows the marker within seconds: the launch call returns when the app is idle, and the 53 launches of the
+        // CI run 47694528010 (also the ones under a host load of 260) waited 3.3 s at most. A start that stalls (run 47694528010, retry
+        // of the day list audit: the app stood on the setup page for 60 s and printed nothing) does not recover by waiting longer, so the
+        // first attempt gives up early and the app is started once more, with a note in the log. The second attempt waits the full time.
+        for attempt in 1...Self.launchAttempts {
+            app.launch()
+            let isLastAttempt = attempt == Self.launchAttempts
+            if ready.waitForExistence(timeout: isLastAttempt ? Self.demoDataTimeout : Self.demoDataStallTimeout) { return }
+            if isLastAttempt { break }
+            print("The demo data was not ready \(Int(Self.demoDataStallTimeout)) s after the launch (attempt \(attempt) of \(Self.launchAttempts), "
+                + "\(Self.hostLoad()), setup page showing: \(Self.isShowingSetupPage(app))), starting the app again")
+            app.terminate()
+        }
+        XCTFail("The demo data was not created (calendar/reminder access granted?). Setup page showing: \(Self.isShowingSetupPage(app))")
     }
+
+    /// Whether the setup page ("Willkommen") is on screen, which is what an app shows whose start never reached the demo data. In German
+    /// and in English: the failure of run 47694528010 showed the English page although the app was started in German.
+    private static func isShowingSetupPage(_ app: XCUIApplication) -> Bool {
+        app.navigationBars.matching(NSPredicate(format: "identifier IN %@", ["Willkommen", "Welcome"])).firstMatch.exists
+    }
+
+    /// How often `launchApp` starts the app before it gives up.
+    private static let launchAttempts = 2
+    /// How long the first attempt of `launchApp` waits for the demo data; see there.
+    private static let demoDataStallTimeout: TimeInterval = 25
+    /// How long the last attempt of `launchApp` waits for the demo data.
+    private static let demoDataTimeout: TimeInterval = 60
 
     /// Reports the audit findings that `AuditAllowlist.audit` collected during the test, each as a failure of its own at the call site of
     /// the audit, followed by a compact summary. Without findings nothing happens.

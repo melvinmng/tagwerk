@@ -12,6 +12,7 @@ struct TagwerkApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        UITestMode.trace("process started, arguments: \(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: " "))")
         do {
             let container = try ModelContainerFactory.make(inMemory: UITestMode.isActive)
             var health: (any HealthStoring)?
@@ -55,13 +56,16 @@ struct TagwerkApp: App {
                 .environment(environment)
                 .modifier(UITestAppearance())
                 .task {
+                    UITestMode.trace("start task entered")
                     // A focus session that survived the app being closed or killed; first, before the slow network calls.
                     await environment.focus.restore()
+                    UITestMode.trace("focus session restored")
                     // UI test mode: the observation runs before the seeding, so the EventKit echo of the demo data is handled
                     // (and waited for by `DemoData`) instead of arriving later, while a test already runs.
                     if UITestMode.isActive { environment.startObservingChanges() }
                     #if DEBUG && targetEnvironment(simulator)
                     let demoDataCreated = await DemoData.seedIfRequested(environment)
+                    UITestMode.trace("demo data created: \(demoDataCreated)")
                     #else
                     let demoDataCreated = false
                     #endif
@@ -87,7 +91,10 @@ struct TagwerkApp: App {
                     // Last statements of the start: the UI tests wait for the marker this sets, so nothing of the start
                     // may change the screen afterwards. A screen asked for with `-TagwerkUITestScreen` opens in the same update.
                     #if DEBUG && targetEnvironment(simulator)
-                    if demoDataCreated { environment.openUITestScreen() }
+                    if demoDataCreated {
+                        environment.openUITestScreen()
+                        environment.openUITestRoute()
+                    }
                     #endif
                     if demoDataCreated { environment.isDemoDataReady = true }
                 }
