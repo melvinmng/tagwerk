@@ -43,6 +43,7 @@ NoteLockDeniedUITests 200
 NoteLockUITests 260
 NotesUITests 240
 NowMarkerUITests 50
+PagedNeighboursAccessibilityUITests 180
 PlanUITests 260
 ProjectBoardUITests 660
 ProjectProgressPageUITests 530

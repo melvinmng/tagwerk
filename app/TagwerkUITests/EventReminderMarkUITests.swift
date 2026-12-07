@@ -49,13 +49,11 @@ final class EventReminderMarkUITests: UITestCase {
         toggleChoiceAndClose(choice, file: file, line: line)
     }
 
-    /// Taps the button of the shown day: the neighbouring pages of the day view hold buttons with the same name outside the screen.
+    /// Taps the button of the shown day once it can be hit.
     private func tapShownButton(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", title))
-        eventually("The button \(title) of the shown day is not on screen", file: file, line: line) {
-            buttons.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
-        }
-        buttons.allElementsBoundByIndex.first { $0.exists && $0.isHittable }?.tap()
+        let button = app.buttons[title].firstMatch
+        eventually("The button \(title) of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
+        button.tap()
     }
 
     private func showList(file: StaticString = #filePath, line: UInt = #line) {
