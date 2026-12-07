@@ -80,9 +80,9 @@ final class TaskFlowUITests: UITestCase {
         waitForDayCaption("Morgen")
     }
 
-    /// The first element on screen whose label starts with the title; the page previews and the other tabs stay in the tree.
+    /// The title of a row of the plan's list that is on screen. The capsule "Rückgängig" shows the same title, but outside a list row.
     private func hittableRow(_ title: String) -> XCUIElement? {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).allElementsBoundByIndex
+        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
             .first { $0.exists && $0.isHittable }
     }
 
