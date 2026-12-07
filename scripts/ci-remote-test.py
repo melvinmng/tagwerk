@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""Sends a long UI test run to GitHub Actions instead of running it on this machine, waits for it and prints a compact result.
+"""Sends a UI test run to GitHub Actions (or, while the macOS runners are full and this Mac has room, runs it here), waits for it and
+prints a compact result.
 
 The workflow .github/workflows/tests.yml has a manual trigger (workflow_dispatch) with inputs for a selection of UI tests and for
 repetitions of it. This script is the way for agents to use it: it checks that the branch is pushed, dispatches the workflow with a
@@ -22,6 +23,22 @@ Options:
   --dry-run            check everything and print the dispatch command, start nothing
   --allow-dirty        do not warn about uncommitted changes (they are not part of a run in any case)
   --branch NAME        branch to run (default: the current branch)
+  --where auto|github|local   where the run goes (default auto, or the value of the environment variable TAGWERK_CI_WHERE):
+                       github  as before: dispatch the workflow and wait for it
+                       local   run it on this Mac (the load gate applies; a closed gate is a refusal with the reasons, exit 3)
+                       auto    GitHub, unless its five macOS jobs are taken (running + queued + the jobs of this run > 5) and this Mac
+                               has room; then the run goes to this Mac, and back to GitHub if the Mac stops having room (see below)
+  --explain            print where the run would go and every measured value next to its threshold; start nothing
+  --ignore-load        with --where local (or auto): start although the gate before the start is closed; the monitor during the run stays on
+
+Local fallback (scripts/ci_local_fallback.py, README "Lange Läufe auf GitHub"): a worktree at exactly the pushed commit is created below
+~/Library/Developer/Tagwerk/local-ci/<token>, app/test-all.sh runs there (selection, repetitions, --fast yes and --collect as on GitHub,
+at a lower priority, never waiting for another UI stage), and the worktree and its DerivedData are removed at the end in every case;
+the logs stay in ~/Library/Developer/Tagwerk/local-ci-logs/<token>. The gate before the start: memory pressure normal, load average
+below 1.5 x CPUs, AC power, 25 GB free, no other UI stage on the Mac, no other local fallback run. During the run, every 15 s: when the
+memory pressure is warn or critical, or swap grew by more than 1.5 GB since the start, for 60 s in a row, the run is stopped (only the
+processes of this run), cleaned up and the same selection is dispatched to GitHub. --full, --no-wait and runs whose estimate exceeds the
+local budget (30 min) never run locally. All thresholds are environment variables (TAGWERK_CI_*, see Settings in ci_local_fallback.py).
 
 What a run tests: the pushed head of the branch (not the working tree); before dispatching, the script refuses a branch that is not
 pushed or is not at the same commit as its remote branch, because a run of another commit would answer another question. The same
@@ -30,9 +47,12 @@ that do not fit the time budget of a job are refused in seconds.
 
 Exit codes: 0 all jobs passed, 1 a job failed (tests failed), 2 usage error, 3 refused before dispatch (branch state or inputs),
 4 the wait timed out (the run keeps going: --attach RUN_ID), 5 the dispatch worked but the run was not found, 6 the run was cancelled.
+A local run uses the same codes (0 passed, 1 failed, 3 refused, 6 stopped by a signal); a run that moved to GitHub ends with the code of
+the GitHub run.
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -44,6 +64,18 @@ import time
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+
+
+def load_sibling(module_name, file_name):
+    """Loads a script of this folder by its path (the folder is not a package, and the hyphen in ci-dispatch-plan.py forbids `import`)."""
+    spec = importlib.util.spec_from_file_location(module_name, SCRIPT_DIR / file_name)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+local = load_sibling("ci_local_fallback", "ci_local_fallback.py")
 WORKFLOW_FILE = "tests.yml"
 EXIT_PASSED, EXIT_FAILED, EXIT_USAGE, EXIT_REFUSED, EXIT_TIMEOUT, EXIT_NOT_FOUND, EXIT_CANCELLED = 0, 1, 2, 3, 4, 5, 6
 
@@ -321,8 +353,82 @@ def print_result(run_id, view, out_dir):
     print(f"All of them: gh run download {run_id} -D <folder>   (logs of a failed job: test-failure-*; per job log: gh run view {run_id} --log-failed)")
 
 
+# --- local fallback (the logic is in scripts/ci_local_fallback.py) ---------------------------------------------------------------------
+
+def tagwerk_home():
+    return Path(os.environ.get("TAGWERK_CI_HOME") or os.path.expanduser("~/Library/Developer/Tagwerk"))
+
+
+def lock_dir():
+    return Path(os.environ.get("TAGWERK_LOCK_DIR") or tagwerk_home() / "locks")
+
+
+def gh_text(arguments):
+    return run_command(["gh", *arguments]).stdout
+
+
+def read_gate_snapshot(override):
+    """The measurement the start gate is judged on (the synthetic one while TAGWERK_CI_TEST_GATE is set)."""
+    if override is not None:
+        return override.snapshot()
+    return local.read_snapshot(lock_dir=lock_dir())
+
+
+def estimate_per_repetition(selection):
+    """Seconds of one repetition of the selection by the same estimate that the workflow plan uses (scripts/ci-dispatch-plan.py)."""
+    plan_module = load_sibling("ci_dispatch_plan", "ci-dispatch-plan.py")
+    shards = plan_module.load_shards_module()
+    classes = shards.read_classes(plan_module.ROOT / "app" / "TagwerkUITests")
+    durations = shards.read_durations(plan_module.ROOT / "app" / "TagwerkUITests" / "ui-test-durations.txt")
+    return plan_module.seconds_per_repetition(plan_module.parse_selection(selection, classes), classes, durations)
+
+
+def needed_macos_jobs(plan):
+    """The macOS jobs a run of this plan occupies: the UI jobs, the fast job and the script tests."""
+    return int(plan.get("ui_shard_total", "1")) + (plan.get("run_fast") == "true") + (plan.get("run_scripts") == "true")
+
+
+def make_local_runner(settings, override):
+    return local.LocalRunner(settings, git=lambda *arguments: git(*arguments), home=tagwerk_home(), lock_dir=lock_dir(),
+                             snapshot_reader=lambda: read_gate_snapshot(override), test_gate=override)
+
+
+def failed_tests_of_logs(folder):
+    """Failed tests named in the xcodebuild logs of a stage folder (the script log local-run.log has the progress, not these lines)."""
+    names = []
+    for log in sorted(Path(folder).glob("*.log")):
+        if log.name == "local-run.log":
+            continue
+        for name in failed_tests_from_log(log.read_text(errors="replace")):
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def print_local_result(result):
+    print()
+    print(f"Local run on this Mac: {result.status}   logs: {result.log_dir}")
+    for name, code, folder in result.stages:
+        print(f"  stage {name}: exit code {code}   ({folder})")
+        report = Path(folder) / "ui-repetition-report.txt"
+        if report.is_file():
+            print("\nREPORT OF THE REPETITIONS (local, ui-repetition-report.txt):")
+            print(report.read_text().rstrip())
+        failed = failed_tests_of_logs(folder)
+        if code != 0 and failed:
+            print(f"\nFAILED TESTS in the local stage {name} (from the xcodebuild logs):")
+            print("\n".join(f"  - {item}" for item in failed))
+        retried = Path(folder) / "retried-ui-tests.md"
+        if retried.is_file() and "  none" not in retried.read_text():
+            print(f"\nRETRIED UI TESTS in the local stage {name} (failed once, passed the second time):")
+            print(retried.read_text().rstrip())
+    samples = Path(result.log_dir) / "gate-samples.txt"
+    if samples.is_file():
+        print(f"Gate samples of the run (every 15 s): {samples}")
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(description="Runs UI tests on GitHub Actions.", add_help=True)
+    parser = argparse.ArgumentParser(description="Runs UI tests on GitHub Actions or, while that is full and this Mac has room, here.", add_help=True)
     parser.add_argument("tests", nargs="*", help="Class or Class/testMethod entries")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--repeat", type=int, default=1)
@@ -336,41 +442,14 @@ def build_parser():
     parser.add_argument("--allow-dirty", action="store_true")
     parser.add_argument("--branch")
     parser.add_argument("--attach", metavar="RUN_ID")
+    parser.add_argument("--where", choices=["auto", "github", "local"], default=os.environ.get("TAGWERK_CI_WHERE") or "auto")
+    parser.add_argument("--explain", action="store_true")
+    parser.add_argument("--ignore-load", action="store_true")
     return parser
 
 
-def main(argv):
-    arguments = build_parser().parse_args(argv)
-    out_dir = Path(arguments.out) if arguments.out else Path(tempfile.mkdtemp(prefix="tagwerk-ci-"))
-
-    if arguments.attach:
-        view = wait_for_run(arguments.attach, arguments.timeout)
-        if view is None:
-            print(f"Timed out after {arguments.timeout} minutes; the run is still going: scripts/ci-remote-test.py --attach {arguments.attach}")
-            return EXIT_TIMEOUT
-        print_result(arguments.attach, view, out_dir)
-        return exit_code_for(view, view.get("jobs", []))
-
-    selection = normalize_selection(arguments.tests)
-    if bool(selection) == arguments.full:
-        print("Give the UI tests to run (Class or Class/testMethod ...) or --full for the whole set, not both and not neither.", file=sys.stderr)
-        return EXIT_USAGE
-    if arguments.repeat < 1:
-        print("--repeat needs a positive number.", file=sys.stderr)
-        return EXIT_USAGE
-    collect = "collect-all" if arguments.collect_all else "collect" if arguments.collect else "none"
-
-    try:
-        branch = arguments.branch or git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-        head_sha = check_branch(branch, arguments.allow_dirty)
-        plan = check_plan(selection, arguments.repeat, arguments.fast, collect)
-    except Refused as refusal:
-        print(f"Refused: {refusal}", file=sys.stderr)
-        return EXIT_REFUSED
-    except RuntimeError as failure:
-        print(f"Error: {failure}", file=sys.stderr)
-        return EXIT_USAGE
-
+def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir):
+    """The GitHub path: dispatch, find the run, wait, print the result. Returns the exit code."""
     token = new_token()
     fields = dispatch_arguments(selection, arguments.repeat, arguments.fast, collect, token)
     print(f"Branch {branch} at {head_sha[:10]}: {plan.get('reason', '')}")
@@ -400,6 +479,128 @@ def main(argv):
         return EXIT_TIMEOUT
     print_result(run_id, view, out_dir)
     return exit_code_for(view, view.get("jobs", []))
+
+
+def decide_where(arguments, selection, plan, settings, override, branch_note=None):
+    """Measures what the decision needs and returns (decision, explanation lines). `plan` is None for an --explain without tests."""
+    full = arguments.full
+    needed = needed_macos_jobs(plan) if plan else 1
+    run_fast = bool(plan) and plan.get("run_fast") == "true"
+    estimate = None
+    if selection and not full:
+        estimate = local.estimate_seconds(estimate_per_repetition(selection), arguments.repeat, run_fast, settings)
+    blockers = local.local_blockers(full, arguments.no_wait, estimate, settings)
+    snapshot = read_gate_snapshot(override)
+    gate_reasons = local.evaluate_start_gate(snapshot, settings)
+    github, github_error = None, None
+    if arguments.where == "auto" or arguments.explain:
+        try:
+            github = local.fetch_github_load(gh_text)
+        except local.GithubUnavailable as failure:
+            github_error = str(failure)
+    decision = local.decide(arguments.where, github, needed, blockers, gate_reasons, arguments.ignore_load, settings.job_limit)
+    lines = local.explain_lines(github, needed, snapshot, gate_reasons, settings, estimate, blockers, decision, github_error)
+    if arguments.where == "auto" and github is None and decision.target == "github" and github_error:
+        decision.reasons.append(github_error)
+    if branch_note:
+        lines.insert(0, branch_note)
+    return decision, lines
+
+
+def main(argv):
+    arguments = build_parser().parse_args(argv)
+    out_dir = Path(arguments.out) if arguments.out else Path(tempfile.mkdtemp(prefix="tagwerk-ci-"))
+
+    if arguments.attach:
+        view = wait_for_run(arguments.attach, arguments.timeout)
+        if view is None:
+            print(f"Timed out after {arguments.timeout} minutes; the run is still going: scripts/ci-remote-test.py --attach {arguments.attach}")
+            return EXIT_TIMEOUT
+        print_result(arguments.attach, view, out_dir)
+        return exit_code_for(view, view.get("jobs", []))
+
+    if arguments.where not in ("auto", "github", "local"):
+        print(f"TAGWERK_CI_WHERE={arguments.where!r} is not valid (auto, github or local).", file=sys.stderr)
+        return EXIT_USAGE
+    selection = normalize_selection(arguments.tests)
+    explain_only = arguments.explain and not selection and not arguments.full
+    if bool(selection) == arguments.full and not explain_only:
+        print("Give the UI tests to run (Class or Class/testMethod ...) or --full for the whole set, not both and not neither.", file=sys.stderr)
+        return EXIT_USAGE
+    if arguments.repeat < 1:
+        print("--repeat needs a positive number.", file=sys.stderr)
+        return EXIT_USAGE
+    if arguments.where == "local" and arguments.no_wait:
+        print("--where local runs here and waits for the result: it cannot be combined with --no-wait.", file=sys.stderr)
+        return EXIT_USAGE
+    collect = "collect-all" if arguments.collect_all else "collect" if arguments.collect else "none"
+    try:
+        settings = local.Settings.from_env(os.environ)
+        override = local.GateOverride(os.environ["TAGWERK_CI_TEST_GATE"]) if os.environ.get("TAGWERK_CI_TEST_GATE") else None
+    except local.SettingsError as failure:
+        print(f"Error: {failure}", file=sys.stderr)
+        return EXIT_USAGE
+
+    branch_note, head_sha, plan = None, None, None
+    try:
+        branch = arguments.branch or git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        try:
+            head_sha = check_branch(branch, arguments.allow_dirty)
+        except Refused as refusal:
+            if not arguments.explain:
+                raise
+            branch_note = f"Note (a real run would be refused): {refusal}"
+        if not explain_only:
+            plan = check_plan(selection, arguments.repeat, arguments.fast, collect)
+    except Refused as refusal:
+        print(f"Refused: {refusal}", file=sys.stderr)
+        return EXIT_REFUSED
+    except RuntimeError as failure:
+        print(f"Error: {failure}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if arguments.where == "github" and not arguments.explain:
+        return run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir)
+
+    if override is not None:
+        print("NOTE: TAGWERK_CI_TEST_GATE is set: the measurements of this Mac are replaced by test values.", file=sys.stderr)
+    try:
+        decision, lines = decide_where(arguments, selection, plan, settings, override, branch_note)
+    except Refused as refusal:
+        print(f"Refused: {refusal}", file=sys.stderr)
+        return EXIT_REFUSED
+    if arguments.explain:
+        print("\n".join(lines))
+        return EXIT_PASSED
+    if decision.target == "refused":
+        print(f"Refused: {' '.join(decision.reasons)}", file=sys.stderr)
+        return EXIT_REFUSED
+    print(f"Where: {decision.target.upper()} ({'; '.join(decision.reasons)})")
+    if decision.target == "github":
+        return run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir)
+
+    if arguments.dry_run:
+        print(f"Dry run: would run locally at {head_sha[:10]}: selection {selection!r} x {arguments.repeat}, fast {plan.get('run_fast')}, "
+              f"collect {collect}, then move to GitHub if the Mac stops having room.")
+        return EXIT_PASSED
+    runner = make_local_runner(settings, override)
+    local.prune_old_logs(tagwerk_home())
+    local_plan = local.LocalPlan(selection=selection, repeat=arguments.repeat, run_fast=plan.get("run_fast") == "true", collect=collect,
+                                 token=new_token(), sha=head_sha)
+    print(f"Branch {branch} at {head_sha[:10]}: running here, token {local_plan.token}", flush=True)
+    try:
+        result = runner.run(local_plan)
+    except KeyboardInterrupt:
+        print("Interrupted: the local run was stopped and cleaned up.", file=sys.stderr)
+        return EXIT_CANCELLED
+    except RuntimeError as failure:
+        print(f"The local run could not start: {failure}", file=sys.stderr)
+        result = local.LocalResult("moved", f"the local run could not start ({failure})")
+    if result.status == "moved":
+        print(f"\nMOVED TO GITHUB: {result.reason}. Logs of the local attempt: {result.log_dir or '-'}", flush=True)
+        return run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir)
+    print_local_result(result)
+    return EXIT_PASSED if result.status == "passed" else EXIT_FAILED
 
 
 if __name__ == "__main__":
