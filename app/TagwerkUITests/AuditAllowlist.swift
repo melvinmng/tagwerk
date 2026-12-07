@@ -746,6 +746,8 @@ enum AuditAllowlist {
             let duration = Date().timeIntervalSince(started)
             if duration > slowAuditSeconds {
                 print("Slow accessibility audit pass: \(seconds(since: started)) s (\(UITestCase.hostLoad()))")
+            } else {
+                print("Accessibility audit pass: \(seconds(since: started)) s (\(UITestCase.hostLoad()))")
             }
             issues.forEach(collect)
             return
