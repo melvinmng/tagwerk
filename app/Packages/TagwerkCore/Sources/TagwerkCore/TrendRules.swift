@@ -45,6 +45,11 @@ public struct TrendBucket: Sendable, Hashable, Identifiable {
     public var waterMilliliters: Double?
     /// Days with an entry that counts as eaten.
     public var daysWithEntries: Int
+    /// The days the means of protein, fibre and water are taken over. They differ from `daysWithEntries` (a day can hold water and no
+    /// meal) and from each other, so a mean over several bars weighs each bar with the days of its own value.
+    public var proteinDays = 0
+    public var fiberDays = 0
+    public var waterDays = 0
 
     public var id: PlanDay { first }
     public var isOverBudget: Bool { (eatenKcal ?? 0) > (budgetKcal ?? .infinity) }
@@ -100,8 +105,23 @@ public enum TrendRules {
                                eatenKcal: mean(eaten.compactMap(\.eatenKcal)), budgetKcal: mean(eaten.compactMap(\.budgetKcal)),
                                proteinGrams: mean(figures.compactMap(\.proteinGrams)), fiberGrams: mean(figures.compactMap(\.fiberGrams)),
                                waterMilliliters: mean(figures.compactMap { $0.waterMilliliters.map(Double.init) }),
-                               daysWithEntries: eaten.count)
+                               daysWithEntries: eaten.count,
+                               proteinDays: figures.compactMap(\.proteinGrams).count, fiberDays: figures.compactMap(\.fiberGrams).count,
+                               waterDays: figures.compactMap(\.waterMilliliters).count)
         }
+    }
+
+    /// The mean per day of protein, fibre and water over all bars. Every day counts alike: a bar is weighted with the days its value
+    /// is taken over, so a month with one logged day does not weigh as much as a month with thirty (as `TrendText.intakeSummary`
+    /// does for the energy). `nil` without a day that has the value.
+    public static func means(of buckets: [TrendBucket]) -> (protein: Double?, fiber: Double?, water: Double?) {
+        func mean(_ value: KeyPath<TrendBucket, Double?>, days: KeyPath<TrendBucket, Int>) -> Double? {
+            let total = buckets.reduce(0) { $0 + $1[keyPath: days] }
+            guard total > 0 else { return nil }
+            let sum = buckets.reduce(0.0) { $0 + ($1[keyPath: value] ?? 0) * Double($1[keyPath: days]) }
+            return sum / Double(total)
+        }
+        return (mean(\.proteinGrams, days: \.proteinDays), mean(\.fiberGrams, days: \.fiberDays), mean(\.waterMilliliters, days: \.waterDays))
     }
 
     /// The span of a weight period, ending today.
