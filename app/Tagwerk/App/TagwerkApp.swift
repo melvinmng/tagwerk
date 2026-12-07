@@ -88,7 +88,10 @@ struct TagwerkApp: App {
                     // Last statements of the start: the UI tests wait for the marker this sets, so nothing of the start
                     // may change the screen afterwards. A screen asked for with `-TagwerkUITestScreen` opens in the same update.
                     #if DEBUG && targetEnvironment(simulator)
-                    if demoDataCreated { environment.openUITestScreen() }
+                    if demoDataCreated {
+                        environment.openUITestScreen()
+                        environment.openUITestRoute()
+                    }
                     #endif
                     if demoDataCreated { environment.isDemoDataReady = true }
                 }

@@ -552,6 +552,14 @@ final class PlanningModel {
         }
     }
 
+    /// The unplanned tasks for the widget snapshot: the number and the first titles, by the same rule as the drawer
+    /// "Ungeplant" (`UnplannedRule`). Read-only like `snapshotInput`; `unplanned` and `days` stay as they are.
+    func snapshotUnplanned(today: PlanDay) -> SnapshotUnplanned {
+        let open = taskList.items.filter { !$0.isCompleted }
+        let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
+        return SnapshotUnplanned.make(open: open, assignments: planStore.assignments(in: everything), today: today, calendar: calendar)
+    }
+
     /// Day picked in the month grid (mockup E1); see `monthSelection`.
     var selectedDay: PlanDay?
 
@@ -602,6 +610,7 @@ final class PlanningModel {
     /// first entry. Paging with `step(_:)` never does this.
     func jump(to day: PlanDay) {
         anchor = day
+        unplannedDrawerRequestServed()
         if day == today {
             pendingOpeningDay = nil
             nowAlignmentToken += 1
@@ -614,6 +623,35 @@ final class PlanningModel {
     /// The day view has taken over the opening of the jumped-to day.
     func openingHandled() {
         pendingOpeningDay = nil
+    }
+
+    // MARK: Drawer "Ungeplant" on request
+
+    /// How many times the drawer "Ungeplant" was asked for (link `plan/unplanned`, widget "Ungeplant"). The drawer reacts to every
+    /// request, also to a second one while the week is already shown.
+    private(set) var unplannedDrawerRequests = 0
+    /// A request that no drawer has served yet. The week view may not exist when the request arrives, and a drawer without
+    /// unplanned tasks is not on screen; the drawer that appears next serves it. Dropped when a day is opened (`jump`), so a late
+    /// drawer never opens for a request of the past. Leaving the tab or the app does not drop it: a link that arrives while the
+    /// app returns from the background changes the visibility of the tab around the same time.
+    private(set) var unplannedDrawerRequestIsOpen = false
+
+    func requestUnplannedDrawer() {
+        unplannedDrawerRequests += 1
+        unplannedDrawerRequestIsOpen = true
+    }
+
+    /// The drawer took the request over, or it became obsolete.
+    func unplannedDrawerRequestServed() {
+        unplannedDrawerRequestIsOpen = false
+    }
+
+    /// The week of today with the drawer "Ungeplant" at medium height: the view in which tasks are dragged onto days. Like
+    /// `openPlanWeek` of the weekly review; the drawer appears only while there are unplanned tasks.
+    func showUnplanned() {
+        scope = .week
+        anchor = today
+        requestUnplannedDrawer()
     }
 
     /// The plan tab left the screen (another tab, or the app went to the background).

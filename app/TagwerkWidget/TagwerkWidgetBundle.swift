@@ -7,6 +7,8 @@ struct TagwerkWidgetBundle: WidgetBundle {
     var body: some Widget {
         NextUpWidget()
         TodayWidget()
+        DayPlanWidget()
+        UnplannedWidget()
         FocusLiveActivity()
         WaterControl()
         HabitControl()

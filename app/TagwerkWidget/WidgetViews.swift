@@ -14,8 +14,12 @@ struct WidgetContent {
     let state: State
     let deadlines: Int
     let intake: SnapshotIntake?
-    /// Today's habit counter; only the "Heute" widget on the home screen shows it.
+    /// Today's habit counter; "Heute" and "Tagesplan" show it.
     let habits: SnapshotHabits?
+    /// All pending entries of the shown day, also those cut off by `limit`; 0 for a stale file.
+    let totalCount: Int
+    /// Timed entries of today that are running or still to come; `nil` for a stale file. The round "Tagesplan" shows it.
+    let openCount: Int?
 
     init(entry: SnapshotTimelineEntry, limit: Int) {
         let calendar = Calendar.widget
@@ -24,9 +28,13 @@ struct WidgetContent {
             deadlines = 0
             intake = nil
             habits = nil
+            totalCount = 0
+            openCount = nil
             return
         }
         let upcoming = snapshot.upcoming(at: entry.date, calendar: calendar, limit: limit)
+        totalCount = upcoming.totalCount
+        openCount = snapshot.openCount(at: entry.date, calendar: calendar)
         if upcoming.entries.isEmpty {
             state = .nothingLeft
         } else {
@@ -38,6 +46,14 @@ struct WidgetContent {
     }
 
     static func time(_ date: Date) -> String { DateText.time(date, calendar: .widget) }
+
+    /// The parts of the date in the header of "Heute" and "Tagesplan": "Mi", 18, "Nov" for "Mi 18. Nov". Abbreviations come
+    /// without their dots ("Mi." → "Mi"), so the header adds the one dot after the day itself.
+    static func dateParts(of date: Date) -> (weekday: String, day: Int, month: String) {
+        let weekday = date.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        let month = date.formatted(.dateTime.month(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        return (weekday, Calendar.widget.dateComponents([.day], from: date).day ?? 1, month)
+    }
 
     /// "10:30–12:00"; deadlines only "18:00".
     static func span(_ entry: SnapshotEntry) -> String {
@@ -55,6 +71,9 @@ struct WidgetContent {
     static func habitCounter(_ counter: SnapshotHabits) -> String {
         String(localized: "✓ \(counter.done) von \(counter.total)")
     }
+
+    /// "+ 2 weitere": the pending entries that no row shows.
+    static func moreText(_ count: Int) -> String { String(localized: "+ \(count) weitere") }
 
     static var staleText: String { String(localized: "Tagwerk öffnen, um den Plan zu laden") }
     static var nothingLeftText: String { String(localized: "Heute nichts mehr geplant") }
@@ -238,10 +257,7 @@ struct TodayView: View {
 
     /// Fixes the date part, e.g. "HEUTE · Mi 18 Nov" → "HEUTE · Mi 18. Nov".
     private var headerText: String {
-        let parts = Calendar.widget.dateComponents([.day], from: entry.date)
-        let weekday = entry.date.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
-        let month = entry.date.formatted(.dateTime.month(.abbreviated)).replacingOccurrences(of: ".", with: "")
-        let day = parts.day ?? 1
+        let (weekday, day, month) = WidgetContent.dateParts(of: entry.date)
         return String(localized: "HEUTE · \(weekday) \(day). \(month)")
     }
 

@@ -184,6 +184,37 @@ struct PlanningModelTests {
         #expect(Set(model.unplanned.map(\.title)) == ["Abgabe", "Login"])
     }
 
+    // MARK: Widget snapshot: unplanned tasks (#363)
+
+    @Test func snapshotUnplanned_countsLikeTheDrawer_andOrdersTitlesLikeTheTaskList() async {
+        // Planned for tomorrow: not unplanned. Left on a past day: unplanned again.
+        planStore.assign(id("Abgabe"), to: PlanDay(year: 2026, month: 11, day: 19))
+        planStore.assign(id("Fahrrad"), to: PlanDay(year: 2026, month: 11, day: 16))
+        let model = await model()
+        let snapshot = model.snapshotUnplanned(today: today)
+        #expect(snapshot.count == model.unplanned.count)
+        #expect(snapshot.count == 2)
+        #expect(snapshot.titles == sortedTasks(model.unplanned, calendar: calendar).map(\.title))
+        #expect(Set(snapshot.titles) == ["Fahrrad", "Login"])
+    }
+
+    @Test func snapshotUnplanned_isReadOnly() async {
+        planStore.assign(id("Fahrrad"), to: PlanDay(year: 2026, month: 11, day: 16))
+        let model = await model()
+        let before = model.unplanned
+        let daysBefore = model.days
+        _ = model.snapshotUnplanned(today: today.adding(days: 30, calendar: calendar))
+        #expect(model.unplanned == before)
+        #expect(model.days == daysBefore)
+    }
+
+    @Test func snapshotUnplanned_withoutOpenTasks_isEmpty() async {
+        local.tasks = []
+        github.tasks = []
+        let model = await model()
+        #expect(model.snapshotUnplanned(today: today) == SnapshotUnplanned(count: 0, titles: []))
+    }
+
     @Test func overdue_showPastOpenAssignments() async {
         planStore.assign(id("Fahrrad"), to: PlanDay(year: 2026, month: 11, day: 16))
         let model = await model()

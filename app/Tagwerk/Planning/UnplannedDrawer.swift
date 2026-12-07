@@ -21,6 +21,9 @@ struct UnplannedDrawer: View {
             case .large: 560
             }
         }
+
+        /// The height after a request: a closed drawer opens to the middle, an open one stays as it is.
+        var afterRequest: Height { self == .collapsed ? .medium : self }
     }
 
     /// Fixed height, moved by an offset: the views behind keep their layout while the drawer follows the finger.
@@ -41,7 +44,16 @@ struct UnplannedDrawer: View {
             // field) off the top of the screen; searching opens the drawer fully.
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .onChange(of: isSearching) { _, searching in if searching { height = .large } }
+            .onAppear(perform: serveRequest)
+            .onChange(of: model.unplannedDrawerRequests) { serveRequest() }
         }
+    }
+
+    /// Opens the drawer for a request of the link or the widget "Ungeplant"; an open drawer stays as it is.
+    private func serveRequest() {
+        guard model.unplannedDrawerRequestIsOpen else { return }
+        height = height.afterRequest
+        model.unplannedDrawerRequestServed()
     }
 
     private var handle: some View {
