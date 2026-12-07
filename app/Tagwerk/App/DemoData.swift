@@ -24,10 +24,12 @@ enum DemoData {
         let store = EKEventStore()
         let handledBeforeSeed = environment.storeChangesHandled
         do {
+            UITestMode.trace("requesting calendar and reminder access")
             guard try await store.requestFullAccessToEvents(), try await store.requestFullAccessToReminders() else {
                 print("DemoData: calendar or reminder access denied; grant it with simctl privacy")
                 return false
             }
+            UITestMode.trace("access granted, seeding")
             try wipe(store)
             let ids = try seed(store, leadTimeMinutes: environment.settings.leadTimeMinutes)
             environment.gateway.discardCachedData()
