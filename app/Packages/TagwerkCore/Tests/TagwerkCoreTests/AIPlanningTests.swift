@@ -235,6 +235,34 @@ struct AIPlanningTests {
         #expect(result.violations.map(\.reason) == [PlanViolation.Reason.noEffect])
     }
 
+    /// The day has 480 min of working time and 450 min of load: it is not overbooked, so a longer day only "helps" the new block
+    /// through the added capacity. Once the longer day is dropped as without effect, the block has to fit the real day.
+    @Test func dayChange_droppedAsWithoutEffect_revalidatesTheBlocksAgainstTheOriginalHours() {
+        let day = planDay(today, planned: 450)
+        #expect(day.plannedMinutes <= day.availableMinutes)
+        let output = PlanOutput.day(DayPlanOutput(blocks: [block("a", "14:00", 60)], unscheduled: [], risks: [], estimates: [],
+                                                  dayChanges: [PlanDayChange(day: "2026-11-18", start: "09:00", end: "20:00", reason: "r")]))
+        let result = validate(output, input: input(days: [day], tasks: [task("a")]))
+        guard case .day(let plan) = result.accepted else { return }
+        #expect(plan.dayChanges.isEmpty)
+        #expect(plan.blocks.isEmpty)
+        #expect(result.violations.map(\.reason) == [PlanViolation.Reason.noEffect, PlanViolation.Reason.overCapacity])
+    }
+
+    @Test func dayChange_droppedAsWithoutEffect_keepsAPrivilegedBlockAndReportsTheOverbooking() {
+        let day = planDay(today, planned: 450)
+        var p1 = task("a")
+        p1.priority = .p1
+        let output = PlanOutput.day(DayPlanOutput(blocks: [block("a", "14:00", 60)], unscheduled: [], risks: [], estimates: [],
+                                                  dayChanges: [PlanDayChange(day: "2026-11-18", start: "09:00", end: "20:00", reason: "r")]))
+        let result = validate(output, input: input(days: [day], tasks: [p1]))
+        guard case .day(let plan) = result.accepted else { return }
+        #expect(plan.dayChanges.isEmpty)
+        #expect(plan.blocks.map(\.taskId) == ["local:a"])
+        #expect(plan.risks.last == "Danach noch 30 min zu viel.")
+        #expect(result.violations.map(\.reason) == [PlanViolation.Reason.noEffect])
+    }
+
     @Test func validate_dropsUnknownEstimatesAndUnscheduled() {
         let output = PlanOutput.day(DayPlanOutput(
             blocks: [], unscheduled: [PlanUnscheduled(taskId: "local:ghost", reason: "x"), PlanUnscheduled(taskId: "local:a", reason: "voll")],

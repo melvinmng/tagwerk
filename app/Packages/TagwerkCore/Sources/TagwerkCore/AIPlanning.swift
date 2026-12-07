@@ -635,7 +635,7 @@ public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanO
             violations.append(PlanViolation(taskId: block.taskId, reason: .duplicate))
         }
         blocks.removeAll { movedIDs.contains($0.taskId) }
-        let (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(blocks, input: stage.input, tasks: effectiveTasks)
+        var (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(blocks, input: stage.input, tasks: effectiveTasks)
         // A longer day needs an effect: a block in the added time or an overbooked day (proposal §3).
         var dayChanges = stage.dayChanges
         if let original = input.days.first {
@@ -647,6 +647,12 @@ public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanO
             if !overbooked && !blockOutside {
                 violations += dayChanges.map { PlanViolation(taskId: "day:\($0.day)", reason: .noEffect) }
                 dayChanges = []
+                // The blocks were checked against the longer day. Without it they have to fit the hours the day really has;
+                // the moves stay, they do not depend on the working hours of this day.
+                let unchanged = validateChanges(dayChanges: [], moves: plan.moves, input: input, tasks: tasks,
+                                                estimates: estimateMap(estimates)).input
+                let unchangedTasks = Dictionary(unchanged.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                (acceptedBlocks, blockViolations, overbookedAfter) = validateBlocks(blocks, input: unchanged, tasks: unchangedTasks)
             }
         }
         var risks = plan.risks
