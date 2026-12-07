@@ -204,6 +204,9 @@ struct RootView: View {
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
             case .leftover: LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
             case .week: WeekPlanningSheet(model: environment.makeWeekPlanningModel())
+            case .advice:
+                // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.
+                AdviceSheet(model: environment.advice).modifier(UITestAppearance())
             }
         }
         .sheet(item: $recurringEdit) { edit in
@@ -302,8 +305,13 @@ struct RootView: View {
             environment.planning.showUnplanned()
             selectedTab = 0
         case .adviceToday:
-            // Provisional target: "Planen" today. The strand "Rat in der App" replaces this line with the advice sheet.
-            showDay(environment.planning.today)
+            if environment.advice.isEnabled, environment.advice.currentCard != nil {
+                showDay(environment.planning.today)
+                presentRoutine(afterSheetClosed: hadOpenSheet) { environment.advice.open() }
+            } else {
+                // Switched off: the link leads to the place where that can be changed (it never changes anything itself).
+                environment.openSettings(SettingsTarget(path: [.routines], anchor: nil))
+            }
         case .capture, .captureMeal, .captureWorkout, .review: selectedTab = 3
         case .shopping: environment.openShopping()
         case .routineStart:

@@ -147,6 +147,8 @@ struct RoutineStoreTests {
         #expect(settings.morningReminderMinutes == 450)
         #expect(settings.showsRoutinesInPlan)
         #expect(!settings.noteSuggestionConsent)
+        #expect(settings.adviceEnabled && settings.adviceShowsInMorning && settings.adviceShowsInPlan)
+        #expect(settings.adviceRowDismissedDayKey == nil && settings.adviceSeenDayKey == nil)
     }
 
     @Test func noteAssistantConsent_defaultsToFalse() throws {

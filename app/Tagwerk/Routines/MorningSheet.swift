@@ -27,6 +27,7 @@ struct MorningSheet: View {
     @State private var bibleSheet: JournalSheetTarget?
     @State private var isEnteringWeight = false
     @State private var weight = WeightOverview()
+    @State private var isAdviceFlipped = false
 
     /// The first field, then one more each time the previous one is filled (at most three).
     private var visibleFields: Int {
@@ -59,6 +60,7 @@ struct MorningSheet: View {
                     TimeWithGodSection(day: day, showsJournal: false, showsBibleStudy: true, onJournal: {}, onBibleStudy: { openBibleStudy() })
                 }
                 if Self.showsWeightRow(enabled: model.settings.morningWeightEnabled, day: day, today: model.today) { weightSection }
+                if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
                 if day == model.today { focusSection }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -138,6 +140,16 @@ struct MorningSheet: View {
             bibleSheet = JournalSheetTarget(id: last.noteID)
         } else {
             isStartingBibleStudy = true
+        }
+    }
+
+    /// "Rat des Tages" (WR1c): today's card turns in place; no sheet opens over this one. Showing the answer marks the card as seen.
+    private func adviceSection(_ card: AdviceCard) -> some View {
+        Section {
+            AdviceCardView(card: card, model: environment.advice, isFlipped: $isAdviceFlipped, onShowAnswer: { environment.advice.markSeen() })
+                .padding(.vertical, 4)
+        } header: {
+            Text("Rat des Tages")
         }
     }
 

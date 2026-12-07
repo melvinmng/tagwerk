@@ -4,6 +4,7 @@ import SwiftData
 import SwiftUI
 import TagwerkCore
 import UserNotifications
+import WidgetKit
 
 @main
 struct TagwerkApp: App {
@@ -26,7 +27,8 @@ struct TagwerkApp: App {
                                                  snapshotWriter: isTestHost ? nil : .live(),
                                                  shareInbox: isTestHost ? nil : AppGroup.shareInboxDirectory.map { ShareInbox(directory: $0) },
                                                  controlState: isTestHost ? nil : .live(),
-                                                 controlReloader: isTestHost ? nil : SystemControlReloader())
+                                                 controlReloader: isTestHost ? nil : SystemControlReloader(),
+                                                 adviceWidgetReloader: isTestHost ? { _ in } : { WidgetCenter.shared.reloadTimelines(ofKind: $0) })
             _environment = State(initialValue: environment)
             // App Intents run in this process and share the one model container (phase 4 design §8).
             let services = IntentServices(environment: environment)
@@ -85,6 +87,7 @@ struct TagwerkApp: App {
                     environment.startFocusUpdates()
                     environment.startHabitSourceUpdates()
                     environment.startSnapshotUpdates()
+                    environment.startAdviceWidgetSync()
                     // Last statements of the start: the UI tests wait for the marker this sets, so nothing of the start
                     // may change the screen afterwards. A screen asked for with `-TagwerkUITestScreen` opens in the same update.
                     #if DEBUG && targetEnvironment(simulator)

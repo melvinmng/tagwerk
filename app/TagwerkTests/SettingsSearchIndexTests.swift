@@ -53,6 +53,8 @@ struct SettingsSearchIndexTests {
         #expect(ids("Pomodoro").contains("focus.pomodoro"))
         #expect(ids("Stimme").contains("page.aiVoice"))
         #expect(ids("Backup").contains("page.backup"))
+        #expect(ids("Carnegie").contains("routines.advice"))
+        #expect(ids("Rat des Tages").contains("routines.advice"))
     }
 
     @Test func hits_ignoreCaseAndUmlauts() {

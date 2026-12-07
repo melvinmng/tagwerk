@@ -57,6 +57,8 @@ enum DemoData {
                 // The card "Wochenplanung" shows on the planning weekday (Sunday by default); the tests keep it hidden, so the screens
                 // do not depend on the weekday of the run. The rules of the card are covered by unit tests.
                 settings.weekPlanningCardDismissedDayKey = today.dayKey
+                // The daily advice adds a row to "Planen" and a section to the morning sheet; it is off unless a test asks for it.
+                settings.adviceEnabled = UITestMode.isAdviceRequested
             }
             await environment.taskList.reload()
             await planSamples(environment)
