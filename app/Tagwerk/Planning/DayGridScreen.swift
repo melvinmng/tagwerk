@@ -43,6 +43,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var panelHeaderMinY: CGFloat = .greatestFiniteMagnitude
     @State private var panelBodyHeight: CGFloat = 0
     @State private var scrollPosition = ScrollPosition()
+    @State private var debugDrop = ""
+    @State private var debugGeometry = ""
     /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
     /// -1 scrolls up, 1 down while a dragged task is near the edge of the visible grid; derived from the drag, so it
@@ -97,6 +99,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             TaskGripDrag.EdgeScrollExtent(contentOffsetY: $0.contentOffset.y, topInset: $0.contentInsets.top,
                                           contentHeight: $0.contentSize.height, containerHeight: $0.containerSize.height)
         } action: { _, extent in scrollExtent = extent }
+        .onScrollGeometryChange(for: String.self) {
+            "off=\($0.contentOffset.y) content=\($0.contentSize.height) container=\($0.containerSize.height) insTop=\($0.contentInsets.top) insBottom=\($0.contentInsets.bottom)"
+        } action: { _, text in debugGeometry = text }
+        .overlay(alignment: .topLeading) {
+            if UITestMode.isActive, !isPreview {
+                let text = "\(debugGeometry) extent=\(scrollExtent) canvas=\(canvasFrame) scroll=\(scrollFrame) drop=\(debugDrop)"
+                Text(text).font(.system(size: 1)).opacity(0.02).allowsHitTesting(false)
+                    .accessibilityLabel(text).accessibilityIdentifier("dayGrid.scrollDebug")
+            }
+        }
         .onChange(of: previewOffset) { _, offset in
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
@@ -492,9 +504,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 }
                 .onEnded { value in
                     // `taskDrag` is a gesture state and may be reset already here, so the drop zone must not depend on it.
+                    debugDrop = "ended at=\(value.location) zone=\(isDropZone(value.location, dragging: true)) limit=\(dropLimitY(dragging: true))"
                     guard TaskGripDrag.hasStarted(translation: value.translation),
                           isDropZone(value.location, dragging: true) else { return }
                     let minutes = canvasMinutes(atY: value.location.y)
+                    debugDrop = "at=\(value.location) minutes=\(minutes) limit=\(dropLimitY(dragging: true)) zone=\(isDropZone(value.location, dragging: true))"
                     drops += 1
                     Task { await model.dropTask(key: task.id.key, atMinutes: minutes, on: plan.day) }
                 })

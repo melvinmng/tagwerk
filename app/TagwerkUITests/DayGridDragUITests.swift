@@ -9,7 +9,7 @@ final class DayGridDragUITests: UITestCase {
 
     private static let gripLabel = "Ins Raster ziehen"
     /// The label of an entry in the grid: title, then the time range ("Literatur sichten, 18:45–19:45").
-    private static let blockLabelPattern = ".+, \\d{2}:\\d{2}–\\d{2}:\\d{2}.*"
+    private static let blockLabelPattern = "[^,]+, \\d{2}:\\d{2}–\\d{2}:\\d{2}.*"
 
     /// How long the finger rests at the lower edge: the grid needs about two seconds for the way to its end, the rest is spent at the end.
     private static let restAtTheEnd: TimeInterval = 8
@@ -72,6 +72,8 @@ final class DayGridDragUITests: UITestCase {
             .press(forDuration: 0.2, thenDragTo: pointAboveTheTabBar(by: 100), withVelocity: .slow, thenHoldForDuration: Self.restAtTheEnd)
         waitUntilScreenIsStable()
 
+        let debug = app.descendants(matching: .any)["dayGrid.scrollDebug"].firstMatch
+        print("SCROLL DEBUG after the drop: \(debug.exists ? debug.label : "missing")")
         assertGridStaysAtTheEnd("After the drop at the end of the day")
         let added = entryLabels().subtracting(before)
         XCTAssertEqual(added.count, 1, "The drop did not add exactly one entry: \(added)")
