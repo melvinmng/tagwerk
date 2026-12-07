@@ -203,6 +203,35 @@ public final class EventKitGateway: ReminderStore {
         try store.save(reminder, commit: true)
     }
 
+    public func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {
+        guard let oldDue, let reminder = ekReminder(id: id), let (anchor, isAllDay) = Self.alarmAnchor(of: reminder, calendar: calendar) else {
+            return
+        }
+        let changed = Self.reanchorAlarms(of: reminder, offsets: offsets, oldAnchor: oldDue.startDate(in: calendar),
+                                          oldIsAllDay: !oldDue.hasTime, newAnchor: anchor, newIsAllDay: isAllDay, calendar: calendar)
+        if changed { try store.save(reminder, commit: true) }
+    }
+
+    /// Moves the alarms of the time-of-day `offsets` from the distance they had to `oldAnchor` to the distance that gives
+    /// the same time of day from `newAnchor`. Returns whether an alarm changed.
+    @discardableResult
+    nonisolated static func reanchorAlarms(of reminder: EKReminder, offsets: [ReminderOffset], oldAnchor: Date, oldIsAllDay: Bool,
+                                           newAnchor: Date, newIsAllDay: Bool, calendar: Calendar) -> Bool {
+        var changed = false
+        for offset in offsets {
+            guard case .at = offset,
+                  let wanted = AlarmMapping.relativeOffset(for: offset, anchor: newAnchor, isAllDay: newIsAllDay, calendar: calendar) else { continue }
+            let stale = (reminder.alarms ?? []).first {
+                $0.absoluteDate == nil
+                    && alarm($0, matches: offset, anchor: oldAnchor, isAllDay: oldIsAllDay, calendar: calendar, includingAbsolute: false)
+            }
+            guard let stale, abs(stale.relativeOffset - wanted) >= 1 else { continue }
+            stale.relativeOffset = wanted
+            changed = true
+        }
+        return changed
+    }
+
     /// Removes the fixed alarms at `anchor` itself; returns whether there was one.
     @discardableResult
     nonisolated static func removeDueTimeAlarms(from reminder: EKReminder, anchor: Date) -> Bool {

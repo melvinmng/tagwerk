@@ -104,6 +104,13 @@ final class InMemoryReminderStore: ReminderStore {
         return stored
     }
 
+    /// The calls of `reanchorAlarms`, oldest first.
+    private(set) var reanchorCalls: [(offsets: [ReminderOffset], oldDue: DueDate?, id: String)] = []
+
+    func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {
+        reanchorCalls.append((offsets, oldDue, id))
+    }
+
     func removeDueTimeAlarm(forReminder id: String) throws {
         guard var record = records[id] else { throw TaskWriteError.notFound }
         dueTimeAlarmRemovals.append(id)

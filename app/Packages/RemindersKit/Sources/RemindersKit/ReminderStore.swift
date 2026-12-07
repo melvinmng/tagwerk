@@ -37,6 +37,10 @@ public protocol ReminderStore: AnyObject {
     /// Removes the fixed alarm at the due time that `create` adds for a reminder with a time of day. It is also what the
     /// Reminders app adds, so only Tagwerk calls this, for a reminder it has just created. Every other alarm stays.
     func removeDueTimeAlarm(forReminder id: String) throws
+    /// EventKit keeps an alarm as a distance from the due date, so an alarm like "the evening before at 18:00" moves with the
+    /// due time. This rewrites the alarms for `offsets` (time-of-day reminders) that were written for `oldDue` so they fall on
+    /// the same time of day from the current due date. Every other alarm stays.
+    func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws
 }
 
 extension ReminderStore {
@@ -57,6 +61,9 @@ extension ReminderStore {
 
     /// Stores that add no alarm on creation (fakes) have nothing to remove.
     public func removeDueTimeAlarm(forReminder id: String) throws {}
+
+    /// Stores that keep alarms as `ReminderOffset`s (fakes) have no distance to rewrite.
+    public func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {}
 
     /// Default sequential fallback when a store does not override with a single atomic save.
     public func replaceAlarms(removing: [ReminderOffset], adding: [ReminderOffset], forReminder id: String) throws {
