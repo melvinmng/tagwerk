@@ -34,23 +34,33 @@ final class TaskFlowUITests: UITestCase {
     }
 
     /// A task that was planned for a day: "Erledigt" in the plan takes it off the day, and "Rückgängig" brings it back to that day
-    /// (the plan forgot the day with the completion before). The demo plans the reminder "Einkaufen" for tomorrow without a time and
-    /// without a due date, so it is shown on that day only because of its planned day. The UI test mode keeps the capsule on screen,
+    /// (the plan forgot the day with the completion before). The task is a local one planned for tomorrow without a time and without
+    /// a due date, so the plan shows it on that day only because of its planned day. The UI test mode keeps the capsule on screen,
     /// so the tap does not race the five seconds.
     func testUndoOfACompletedPlannedTaskBringsItBackToItsDay() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: "UI-Test Geplant")
+        tapButton("Hinzufügen")
+        let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Geplant")]
+        // The menu of the row plans it for tomorrow; the source stays unchanged.
+        scrollClearOfTabBar(created).press(forDuration: 1.0)
+        onScreen(label: "Morgen").tap()
+
+        tab("Planen")
         waitFor("Sprechstunde")
         tapButton("Als Liste zeigen")
         tapButton("Nächster Tag")
         waitForDayCaption("Morgen")
-        eventually("The planned task is not on tomorrow's page") { self.hittableRow("Einkaufen") != nil }
+        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Geplant") != nil }
 
-        let row = hittableRow("Einkaufen")
-        row?.press(forDuration: 1.0)
+        hittableRow("UI-Test Geplant")?.press(forDuration: 1.0)
         onScreen(label: "Erledigt").tap()
-        eventually("The completed task is still on the day") { self.hittableRow("Einkaufen") == nil }
+        eventually("The completed task is still on the day") { self.hittableRow("UI-Test Geplant") == nil }
 
         onScreen(label: "Rückgängig").tap()
-        eventually("The task did not come back to the day it was planned for") { self.hittableRow("Einkaufen") != nil }
+        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Geplant") != nil }
     }
 
     /// The first element on screen whose label starts with the title; the page previews and the other tabs stay in the tree.

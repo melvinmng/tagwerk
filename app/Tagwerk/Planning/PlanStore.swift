@@ -79,11 +79,13 @@ final class PlanStore {
     @discardableResult
     func prune(keeping openTaskIDs: Set<TaskID>) -> [TaskID: PlanDay] {
         var removed: [TaskID: PlanDay] = [:]
+        var changed = false
         for record in allAssignments() where !(TaskID(key: record.taskKey).map(openTaskIDs.contains) ?? false) {
             if let id = TaskID(key: record.taskKey) { removed[id] = record.planDay }
             context.delete(record)
+            changed = true
         }
-        if !removed.isEmpty { save() }
+        if changed { save() }
         return removed
     }
 
