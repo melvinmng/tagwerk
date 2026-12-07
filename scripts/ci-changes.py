@@ -27,7 +27,7 @@ import fnmatch
 import sys
 
 # Scripts that the UI test run uses (test-all.sh sources test-env.sh, starts the sampler, the watchdog and the log reader, the
-# workflow runs the mtime restore, the artifact collection and the plan of a manual run; the repetition loop prints the report). A change runs fast, ui and script tests.
+# workflow runs the mtime restore, the artifact collection, the plan of a manual run and the second look of the UI gate; the repetition loop prints the report). A change runs fast, ui and script tests.
 UI_RUN_SCRIPTS = [
     "scripts/test-env.sh",
     "scripts/ui-hang-sampler.py",
@@ -38,6 +38,7 @@ UI_RUN_SCRIPTS = [
     "scripts/ci-collect-artifacts.sh",
     "scripts/ci-changes.py",
     "scripts/ci-dispatch-plan.py",
+    "scripts/ci-shard-gate.py",
     "scripts/stress-report.py",
     "scripts/run-script-tests.sh",
 ]

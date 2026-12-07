@@ -14,7 +14,9 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 #                   their measured durations, app/TagwerkUITests/ui-test-durations.txt)
 #   scripts         "Script tests": the tests of the helper scripts (scripts/run-script-tests.sh), no build, a few minutes
 #   gate-fast       "Tests (fast)": cheap Linux job that is green when the jobs fast and scripts are green or were skipped
-#   gate-ui         "Tests (ui)": the same for the UI shards
+#   gate-ui         "Tests (ui)": the same for the UI shards; besides the result of the matrix it lists the shard jobs of its run
+#                   (scripts/ci-shard-gate.py, tested by scripts/tests/test_ci_shard_gate.py) and waits for a shard whose conclusion
+#                   the jobs API still reports as null (see "Second look" in the job)
 #   report          "UI report": only in a repetition series (manual run with a selection and repetitions, see "Manual runs"): joins the
 #                   logs of all UI jobs into one report of runs, failures and aborted runs per test
 # Required checks: main requires exactly "Tests (fast)" and "Tests (ui)" (branch protection, enforce_admins). Those names belong
@@ -69,7 +71,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 #   documentation only (docs/**, *.md, TODO.md)     nothing; the gates still start and finish green
 #   app/**, .github/**, scripts of the test run     fast, ui, script tests (the scripts of the test run are test-env.sh,
 #                                                   ui-hang-sampler.py, ui-test-log.py, ui-test-shards.py, ui-watchdog.py,
-#                                                   ci-restore-mtimes.py, ci-collect-artifacts.sh)
+#                                                   ci-restore-mtimes.py, ci-collect-artifacts.sh, ci-shard-gate.py, ...)
 #   scripts of the String Catalog stage only        fast and script tests, no UI tests (check-strings.py, check-colors.py, ...)
 #   other scripts/**                                script tests only
 #   any other path                                  everything (the safe default)
@@ -866,6 +868,15 @@ jobs:
       contents: read
       actions: read
     steps:
+      # Only the script of the second look; the job needs nothing else of the repository.
+      - name: Check out the gate script
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: scripts/ci-shard-gate.py
+          sparse-checkout-cone-mode: false
+
       - name: Check the results
         env:
           GH_TOKEN: ${{ github.token }}
@@ -891,24 +902,15 @@ jobs:
             failed=1
           fi
           # Second look at the shard jobs themselves: the result of a matrix job as a whole is not documented in detail, so the gate
-          # also counts the finished "UI shard (n/N)" jobs of this run and wants every one of them to be a success.
+          # also lists the "UI shard (n/N)" jobs of this run and wants every one of them to be a success. The jobs API is
+          # eventually consistent: right after the matrix finished it can still report a null conclusion for a shard that just
+          # succeeded (nightly run 47511504141: all shards green, the listing showed "UI shard (4/4)" without a conclusion). The
+          # script therefore lists again, up to 6 times 10 s apart, while a conclusion is missing; a real failure or cancellation,
+          # a wrong number of shard jobs, or a conclusion that is still missing after the last listing fails the gate (the wait
+          # stays far below the 5 minutes of the job). If the jobs cannot be listed at all it warns and the matrix result counts.
           if [[ "$UI_RUNS" == "true" ]]; then
-            if shard_jobs=$(gh api --paginate "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" \
-                --jq '.jobs[] | select(.name | startswith("UI shard (")) | "\(.name)\t\(.conclusion)"' 2>&1); then
-              echo "$shard_jobs"
-              shard_count=$(grep -c . <<<"$shard_jobs" || true)
-              unsuccessful=$(grep -vc $'\tsuccess$' <<<"$shard_jobs" || true)
-              if [[ "$shard_count" != "$SHARDS" ]]; then
-                echo "::error::Expected $SHARDS UI shard jobs in this run, found $shard_count"
-                failed=1
-              fi
-              if [[ "$unsuccessful" != "0" ]]; then
-                echo "::error::$unsuccessful UI shard job(s) did not succeed"
-                failed=1
-              fi
-            else
-              echo "::warning::The shard jobs could not be listed ($shard_jobs); the gate relies on the result of the matrix job."
-            fi
+            python3 -I scripts/ci-shard-gate.py --repository "$REPOSITORY" --run-id "$RUN_ID" --expected "$SHARDS" \
+              --attempts 6 --delay 10 || failed=1
           fi
           {
             echo "### Tests (ui)"
