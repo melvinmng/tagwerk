@@ -1518,6 +1518,48 @@ struct PlanningModelTests {
         #expect(calendarStore.storedEvents.contains { $0.start == at(20, 10) })
     }
 
+    @Test func applyPlanning_newBlockOnAnotherDay_isNotMovedByTheDayChange() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        var edit = model.plannedEdit(for: task)
+        #expect(edit.originalDay == nil)
+        edit.day = PlanDay(year: 2026, month: 11, day: 19)
+        edit.moveBlocks = true
+        edit.newBlocks = [PlannedEdit.NewBlock(start: at(20, 10), minutes: 60)]
+        await model.applyPlanning(edit, for: task)
+        // The day change must not drag the block it was just given to the new working day.
+        #expect(calendarStore.storedEvents.map(\.start) == [at(20, 10)])
+        #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 19))
+    }
+
+    @Test func applyPlanning_newBlockAfterDayChangeWithoutMoving_survivesTheDeletionOfOldBlocks() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        let old = try blocks.createBlock(for: task, start: at(19, 9), minutes: 60)
+        var edit = model.plannedEdit(for: task)
+        #expect(edit.originalDay == PlanDay(year: 2026, month: 11, day: 19))
+        edit.day = PlanDay(year: 2026, month: 11, day: 20)
+        edit.moveBlocks = false
+        edit.newBlocks = [PlannedEdit.NewBlock(start: at(20, 10), minutes: 60)]
+        await model.applyPlanning(edit, for: task)
+        #expect(calendarStore.event(id: old.id) == nil)  // old future blocks are deleted as chosen
+        #expect(calendarStore.storedEvents.map(\.start) == [at(20, 10)])  // the new one stays
+        #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 20))
+    }
+
+    @Test func applyPlanning_removingTheDayWhileAddingABlock_keepsTheDayOfTheBlock() async throws {
+        let model = await model()
+        let task = try #require(taskList.items.first { $0.title == "Fahrrad" })
+        planStore.assign(task.id, to: PlanDay(year: 2026, month: 11, day: 19))
+        var edit = model.plannedEdit(for: task)
+        edit.day = nil
+        edit.newBlocks = [PlannedEdit.NewBlock(start: at(20, 10), minutes: 60)]
+        await model.applyPlanning(edit, for: task)
+        #expect(calendarStore.storedEvents.map(\.start) == [at(20, 10)])
+        // A block plans its task for its day, so the assignment of the block is not wiped right after it is written.
+        #expect(planStore.assignment(for: task.id) == PlanDay(year: 2026, month: 11, day: 20))
+    }
+
     @Test func applyPlanning_unchanged_writesNothing() async throws {
         let model = await model()
         let task = try #require(taskList.items.first { $0.title == "Fahrrad" })

@@ -754,7 +754,7 @@ final class PlanningModel {
         }, recurringMinutes: recurring?.minutes, originalDay: info.day, originalRecurringMinutes: recurring?.minutes)
     }
 
-    /// Writes only what changed: blocks first (so moving the day sees their new times), then the day and effort.
+    /// Writes only what changed: changed blocks first (so moving the day sees their new times), then the day, then new blocks and effort.
     func applyPlanning(_ edit: PlannedEdit, for task: TaskItem) async {
         for block in edit.blocks {
             let original = Int(block.event.end.timeIntervalSince(block.event.start) / 60)
@@ -770,6 +770,15 @@ final class PlanningModel {
                 lastError = TaskListModel.message(for: error)
             }
         }
+        // The day change comes before the new blocks: moving the day moves or deletes the future blocks of the task, which
+        // must only touch the blocks that existed before this edit, never the ones written below.
+        if edit.day != edit.originalDay {
+            if let day = edit.day {
+                await assign(task.id, to: day, moveBlocks: edit.moveBlocks)
+            } else {
+                planStore.unassign(task.id)
+            }
+        }
         for new in edit.newBlocks {
             do {
                 try blocks.createBlock(for: task, start: new.start, minutes: max(15, new.minutes))
@@ -777,12 +786,9 @@ final class PlanningModel {
                 lastError = TaskListModel.message(for: error)
             }
         }
-        if edit.day != edit.originalDay {
-            if let day = edit.day {
-                await assign(task.id, to: day, moveBlocks: edit.moveBlocks)
-            } else {
-                planStore.unassign(task.id)
-            }
+        // Writing a block plans the task for the day of the block; a working day the user changed in this edit wins.
+        if !edit.newBlocks.isEmpty, edit.day != edit.originalDay, let day = edit.day {
+            planStore.assign(task.id, to: day)
         }
         if edit.recurringMinutes != edit.originalRecurringMinutes, recurringItem(for: task, on: today) != nil {
             await setRecurringEffort(edit.recurringMinutes, task: task.id, day: today, forAll: edit.recurringForAll)
