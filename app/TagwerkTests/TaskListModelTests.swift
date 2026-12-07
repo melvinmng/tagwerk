@@ -455,6 +455,66 @@ struct TaskListModelTests {
     }
 }
 
+/// Apple Reminders keeps a repeating reminder open when it is completed and moves its due date to the next occurrence, so
+/// "Rückgängig" has to write the earlier due date back; reopening alone changes nothing.
+@MainActor
+struct RecurringReminderCompletionTests {
+    let due = DueDate(year: 2026, month: 11, day: 18, hour: 8, minute: 0)
+    let nextDue = DueDate(year: 2026, month: 11, day: 19, hour: 8, minute: 0)
+    let provider: FakeTaskProvider
+    let model: TaskListModel
+    let id: TaskID
+
+    init() {
+        var task = makeTask("Vitamine", source: .reminders, due: DueDate(year: 2026, month: 11, day: 18, hour: 8, minute: 0))
+        task.recurrence = Recurrence(rule: .daily(interval: 1), start: PlanDay(task.due!), end: nil, count: nil)
+        id = task.id
+        provider = FakeTaskProvider(source: .reminders, tasks: [task])
+        provider.advanceDueOnCompletion = { _ in DueDate(year: 2026, month: 11, day: 19, hour: 8, minute: 0) }
+        model = TaskListModel(providers: [provider], now: testNow, calendar: testCalendar())
+    }
+
+    @Test func undoComplete_putsTheEarlierDueDateBack() async throws {
+        await model.reload()
+        await model.complete(id)
+        #expect(model.items.first { $0.id == id }?.due == nextDue)
+
+        await model.undoComplete()
+
+        #expect(model.items.first { $0.id == id }?.due == due)
+        #expect(provider.tasks.first { $0.id == id }?.due == due)
+        #expect(model.lastError == nil)
+    }
+
+    @Test func undoComplete_afterTheDueDateMovedMeanwhile_changesNothingAndReportsTheConflict() async throws {
+        await model.reload()
+        await model.complete(id)
+        // The reminder was moved to another day in the Reminders app before the capsule was tapped.
+        let moved = DueDate(year: 2026, month: 11, day: 25, hour: 8, minute: 0)
+        var stored = try #require(provider.tasks.first { $0.id == id })
+        stored.due = moved
+        stored.version = "elsewhere"
+        provider.conflictOnNextApply = stored
+
+        await model.undoComplete()
+
+        #expect(provider.tasks.first { $0.id == id }?.due == moved)
+        #expect(model.lastError == "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
+    }
+
+    @Test func undoComplete_ofAReminderWithoutRepetition_writesNoDueDate() async throws {
+        let plain = makeTask("Einkaufen", source: .reminders, due: due)
+        provider.tasks.append(plain)
+        await model.reload()
+        await model.complete(plain.id)
+
+        await model.undoComplete()
+
+        let applied = try #require(provider.appliedEdits.last)
+        #expect(applied.edit.due.isUnchanged)
+    }
+}
+
 /// Ticking off a repeating local task keeps it in the list with its next due date (plan 2026-11-18, stage 2).
 @MainActor
 struct RecurringLocalCompletionTests {

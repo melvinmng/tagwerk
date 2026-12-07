@@ -116,6 +116,9 @@ final class TaskListModel {
     @ObservationIgnored var onActivityReverted: (([TaskActivityEntry]) -> Void)?
     /// What the completion offered for "Rückgängig" wrote to the activity log.
     @ObservationIgnored private var completionActivity: [TaskActivityEntry] = []
+    /// The due date a repeating reminder had before it was completed. The source advances the same reminder to its next occurrence and
+    /// keeps it open, so "Rückgängig" has to write this date back.
+    @ObservationIgnored private var completionDueToRestore: DueDate??
     /// The hooks of the latest completion, which run one after the other; "Rückgängig" waits for them.
     @ObservationIgnored private var completionHooks: Task<Void, Never>?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
@@ -277,6 +280,15 @@ final class TaskListModel {
         lastCompleted = completed
         undoToken = UUID()
         completionActivity = TaskActivityRules.entries(before: before, after: completed, at: now())
+        completionDueToRestore = Self.dueToRestore(completing: before, result: completed)
+    }
+
+    /// The due date to put back when the completion of a repeating reminder is undone: the reminder is still open after it was
+    /// completed and its due date moved on to the next occurrence. A local repeating task restores its occurrence itself.
+    static func dueToRestore(completing before: TaskItem?, result: TaskItem) -> DueDate?? {
+        guard let before, before.id.source == .reminders, !result.isCompleted, before.recurrence != nil,
+              before.due != result.due else { return nil }
+        return .some(before.due)
     }
 
     /// Runs the hooks of a completion after those of the earlier one, and returns when they ended.
@@ -325,12 +337,14 @@ final class TaskListModel {
     func undoComplete() async {
         guard let completed = lastCompleted else { return }
         let completionLog = completionActivity
+        let dueToRestore = completionDueToRestore
         lastCompleted = nil
         // The hooks of the completion (focus timer, effort, calendar blocks) end first; their report of the completion must not arrive
         // after the report of the reopening.
         await completionHooks?.value
         var edit = TaskEdit()
         edit.isCompleted = .set(false)
+        if let dueToRestore { edit.due = .set(dueToRestore) }
         guard let reopened = await writeUndo(edit, to: completed.id, completed: completed) else { return }
         replace(reopened)
         if !completionLog.isEmpty { onActivityReverted?(completionLog) }
@@ -354,6 +368,8 @@ final class TaskListModel {
                     nextGeneration(for: id.source)
                     return current
                 }
+                // A repeating reminder that moved to another date meanwhile is not the occurrence this undo is about.
+                if !edit.due.isUnchanged, current.due != completed.due { throw TaskWriteError.conflict(current: current) }
                 reopened = try await provider.apply(edit, to: id, expectedVersion: current.version)
             }
             nextGeneration(for: id.source)
