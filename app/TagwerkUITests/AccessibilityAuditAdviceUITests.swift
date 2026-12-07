@@ -4,7 +4,7 @@ import XCTest
 /// launch (default size, light), so no launch runs long enough to hit the audit timeout of the CI runners. The AX5/dark variant is in
 /// `AccessibilityAuditAdviceLargeTextUITests`.
 class AdviceAuditCase: UITestCase {
-    override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments + ["-TagwerkUITestAdvice"] }
+    override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments + Self.adviceArguments }
 
     func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
@@ -68,7 +68,7 @@ final class AccessibilityAuditAdviceUITests: AdviceAuditCase {
 /// the nightly set only, like the AX5 variants of the other screens that change rarely.
 final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
     override var extraLaunchArguments: [String] {
-        ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + AuditAllowlist.fixedClockArguments + ["-TagwerkUITestAdvice"]
+        ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + AuditAllowlist.fixedClockArguments + Self.adviceArguments
     }
 
     func testAuditAdviceCardLargestTextAndDark() throws {

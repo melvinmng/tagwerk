@@ -192,7 +192,6 @@ struct RoutineSettingsView: View {
         }
     }
 
-    /// Routine reminders are exempt from the quiet hours; the hint says so where one of them falls into the window.
     /// "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck
     /// could not be loaded) only the first sentence.
     static func adviceFooter(number: Int?, count: Int) -> String {
@@ -201,6 +200,7 @@ struct RoutineSettingsView: View {
         return intro + " " + String(localized: "Heute: Karte \(number) von \(count).")
     }
 
+    /// Routine reminders are exempt from the quiet hours; the hint says so where one of them falls into the window.
     private static var quietHoursNote: String {
         String(localized: "Eine dieser Erinnerungen liegt in den Ruhezeiten. Routine-Erinnerungen kommen trotzdem.")
     }

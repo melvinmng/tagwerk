@@ -40,7 +40,7 @@ extension UITestCase {
 
 final class AdviceUITests: UITestCase {
     /// The advice is off in UI tests unless the launch argument asks for it, so the layout tests of "Planen" do not depend on it.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments + ["-TagwerkUITestAdvice"] }
+    override var extraLaunchArguments: [String] { Self.morningClockArguments + Self.adviceArguments }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch

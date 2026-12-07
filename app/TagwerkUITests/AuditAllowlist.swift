@@ -361,7 +361,7 @@ enum AuditAllowlist {
             "Kritik macht Menschen defensiv\\. Sie rechtfertigen sich, statt nachzudenken, und merken sich vor allem die Kränkung\\.",
             "Bevor du kritisierst: frag dich, warum der andere so gehandelt hat\\. Verstehen bringt mehr als Urteilen\\.",
         ], screens: ["Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)"], reason:
-            "Question and two paragraphs of the card of 7 Dec 2026 (card 1) at the default size: plain `Text` of two to three lines, direct children "
+            "Question and two paragraphs of card 1 (the UI tests pin it with `-TagwerkUITestAdviceCard 1`) at the default size: plain `Text` of two to three lines, direct children "
             + "of the face of the card in a `ScrollView` with no fixed height and `fixedSize(horizontal: false, vertical: true)`. The audit reports its generic "
             + "warning \"may be clipped at larger Dynamic Type sizes\" in 3 of 3 iterations of a repeat series (CI run 47714911934), always for the texts of "
             + "two lines or more and for none of the shorter ones, whatever the nesting of the stacks (flattened in the commit before). The texts are "

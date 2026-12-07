@@ -39,12 +39,22 @@ enum UITestMode {
     /// `-TagwerkUITestAdvice`: the daily advice is switched on in the demo data. Without it the advice is off in UI tests, so the
     /// extra row in "Planen" and the extra section in the morning sheet do not move the layout the other tests rely on.
     static let adviceArgument = "-TagwerkUITestAdvice"
+    /// `-TagwerkUITestAdviceCard <number>`: the daily advice shows this card instead of the card of the real date, so the screens, the
+    /// screenshots and the accepted audit findings of the advice do not change from day to day.
+    static let adviceCardArgument = "-TagwerkUITestAdviceCard"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
     /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
     static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
+
+    /// The card number that `-TagwerkUITestAdviceCard` names, `nil` without the argument.
+    static var adviceCardOverride: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isActive, let index = arguments.firstIndex(of: adviceCardArgument), index + 1 < arguments.count else { return nil }
+        return Int(arguments[index + 1])
+    }
 
     /// The current time of the app. `-TagwerkUITestNow HH:mm` pins the time of day (the date stays today's), so a run
     /// that depends on the position of the "now" marker (the hour grid of "Planen" scrolls to it) gives the same result
@@ -131,6 +141,7 @@ enum UITestMode {
     #else
     static var isActive: Bool { false }
     static var isAdviceRequested: Bool { false }
+    static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }
     static var weekdayOverride: Int? { nil }
     static var lockAuthentication: [Bool]? { nil }

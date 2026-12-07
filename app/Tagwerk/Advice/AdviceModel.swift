@@ -18,11 +18,14 @@ final class AdviceModel {
     @ObservationIgnored private let controlState: ControlState?
     @ObservationIgnored private let reloadWidget: () -> Void
     @ObservationIgnored private let openSheet: () -> Void
+    @ObservationIgnored private let pinnedCardNumber: Int?
 
     /// `controlState` is the App Group the widget reads (`nil` in tests and without the group); `reloadWidget` asks WidgetKit to
-    /// reload the timeline of the advice widget; `openSheet` shows the card sheet over the tabs.
+    /// reload the timeline of the advice widget; `openSheet` shows the card sheet over the tabs; `pinnedCardNumber` replaces the
+    /// card of the rotation (UI tests only).
     init(settings: AppSettings, deck: AdviceDeck, calendar: Calendar = .tagwerk, now: @escaping () -> Date = { UITestMode.now() },
-         controlState: ControlState? = nil, reloadWidget: @escaping () -> Void = {}, openSheet: @escaping () -> Void = {}) {
+         controlState: ControlState? = nil, reloadWidget: @escaping () -> Void = {}, openSheet: @escaping () -> Void = {},
+         pinnedCardNumber: Int? = UITestMode.adviceCardOverride) {
         self.settings = settings
         self.deck = deck
         self.calendar = calendar
@@ -30,15 +33,17 @@ final class AdviceModel {
         self.controlState = controlState
         self.reloadWidget = reloadWidget
         self.openSheet = openSheet
+        self.pinnedCardNumber = pinnedCardNumber
     }
 
     var today: PlanDay { PlanDay(date: now(), calendar: calendar) }
 
     var isEnabled: Bool { settings.adviceEnabled }
 
-    /// The card of today by the rotation, whatever the switches say (the list of all cards marks it).
+    /// The card of today by the rotation, whatever the switches say (the list of all cards marks it). A card pinned for the UI
+    /// tests (`-TagwerkUITestAdviceCard`) takes the place of the rotation.
     var currentCard: AdviceCard? {
-        deck.card(number: AdviceRotation.cardNumber(on: today, count: deck.count))
+        deck.card(number: pinnedCardNumber ?? AdviceRotation.cardNumber(on: today, count: deck.count))
     }
 
     /// The card that is shown today; `nil` while the advice is switched off or the deck could not be loaded.
