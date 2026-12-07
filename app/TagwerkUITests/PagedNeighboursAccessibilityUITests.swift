@@ -1,10 +1,10 @@
 import XCTest
 
 /// The neighbour pages of `PagedContainer` (previous and next day, week, review week) are built beside the screen so a drag finds them
-/// ready. Their accessibility elements must not stay in the tree: VoiceOver and the accessibility audits would walk through every page
-/// twice more (measured on the day list: 432 elements in the tree, 195 of them beside the window), and tests would find same-named
-/// controls that cannot be hit. `.accessibilityHidden(true)` alone does not remove them (see `PagedContainer.neighbour`). Elements without a label, value and identifier
-/// (the empty containers of the scroll views) are not counted: they carry nothing to read or to find.
+/// ready. Their accessibility elements must not stay in the tree: VoiceOver would reach pages that are not shown, and tests would find
+/// same-named controls that cannot be hit. `.accessibilityHidden(true)` alone does not remove them (see `PagedContainer.neighbour`; CI
+/// run 47784417484 without the change: 76 named elements beside the window on the day list, 71 on "Erfassen"). Elements without a label,
+/// value and identifier (the empty containers of the scroll views) are not counted: they carry nothing to read or to find.
 final class PagedNeighboursAccessibilityUITests: UITestCase {
     override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
 
