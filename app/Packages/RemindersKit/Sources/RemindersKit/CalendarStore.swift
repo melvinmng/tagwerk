@@ -55,6 +55,17 @@ public struct EventDraft: Sendable, Equatable {
         self.init(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay,
                   calendarID: event.calendarID, notes: event.notes, location: event.location, url: event.url)
     }
+
+    /// `false` when the event ends before it starts, which EventKit rejects.
+    public var hasValidRange: Bool { end >= start }
+
+    /// Moves the start and shifts the end by the same distance, so the duration stays (like Apple Calendar). An inverted
+    /// range is repaired to an event without length.
+    public mutating func moveStart(to newStart: Date) {
+        let duration = max(0, end.timeIntervalSince(start))
+        start = newStart
+        end = newStart.addingTimeInterval(duration)
+    }
 }
 
 /// Read access to calendar events and write access to every writable calendar (design §13.10).
