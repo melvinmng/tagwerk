@@ -22,8 +22,18 @@ enum TaskGripDrag {
         return 0
     }
 
-    /// Points the grid scrolls per step of the edge scrolling (one step every 16 ms).
+    /// Points per second the grid scrolls while a dragged task rests at its edge (6 pt every 16 ms).
+    static let edgeScrollSpeed: CGFloat = 375
+    /// The nominal step of one 16 ms tick, `edgeScrollSpeed` over that time.
     static let edgeScrollStep: CGFloat = 6
+    /// Longest time one step may cover: after a stall (a loaded device) the grid does not leap, it catches up in a few steps.
+    static let longestStepDuration: TimeInterval = 0.1
+
+    /// How far the grid scrolls in `elapsed` seconds since the last step. The speed does not depend on how often the ticks arrive,
+    /// so a slow device scrolls as fast as a fast one.
+    static func edgeScrollDistance(elapsed: TimeInterval) -> CGFloat {
+        CGFloat(min(max(elapsed, 0), longestStepDuration)) * edgeScrollSpeed
+    }
 
     /// The vertical scroll range of the grid in the coordinates of `ScrollPosition.scrollTo(y:)`, where 0 is the top of the content.
     /// The content offset of the scroll geometry is another coordinate: it starts at minus the top inset (the bar above the grid),

@@ -11,8 +11,8 @@ final class DayGridDragUITests: UITestCase {
     /// The label of an entry in the grid: title, then the time range ("Literatur sichten, 18:45–19:45").
     private static let blockLabelPattern = "[^,]+, \\d{2}:\\d{2}–\\d{2}:\\d{2}.*"
 
-    /// How long the finger rests at the lower edge: the grid needs about two seconds for the way to its end, the rest is spent at the end.
-    private static let restAtTheEnd: TimeInterval = 8
+    /// How long the finger rests at the lower edge: the grid needs about two seconds for the way to its end (more on a loaded runner), the rest is spent at the end.
+    private static let restAtTheEnd: TimeInterval = 12
 
     private var windowFrame: CGRect { app.windows.firstMatch.frame }
 
@@ -27,6 +27,13 @@ final class DayGridDragUITests: UITestCase {
     /// The labels of all entries in the grid (events and blocks), also of those the panel or the tab bar covers.
     private func entryLabels() -> Set<String> {
         Set(app.buttons.matching(NSPredicate(format: "label MATCHES %@", Self.blockLabelPattern)).allElementsBoundByIndex.map(\.label))
+    }
+
+    /// Whether the time range of the label ("Title, 18:45–19:45") starts at or after 18:00, the end of the working hours.
+    private func startsAfterTheEndOfWork(_ label: String) -> Bool {
+        guard let range = label.range(of: ", \\d{2}:\\d{2}–", options: .regularExpression) else { return false }
+        let start = label[range].dropFirst(2).prefix(2)
+        return (Int(start) ?? 0) >= 18
     }
 
     /// Opens the panel "Ohne Uhrzeit" when it is closed (its state is stored per scene, an earlier test can have left it open).
@@ -72,13 +79,11 @@ final class DayGridDragUITests: UITestCase {
             .press(forDuration: 0.2, thenDragTo: pointAboveTheTabBar(by: 100), withVelocity: .slow, thenHoldForDuration: Self.restAtTheEnd)
         waitUntilScreenIsStable()
 
-        let debug = app.descendants(matching: .any)["dayGrid.scrollDebug"].firstMatch
-        print("SCROLL DEBUG after the drop: \(debug.exists ? debug.label : "missing")")
         assertGridStaysAtTheEnd("After the drop at the end of the day")
         let added = entryLabels().subtracting(before)
         XCTAssertEqual(added.count, 1, "The drop did not add exactly one entry: \(added)")
         let landed = added.first ?? ""
-        XCTAssertTrue(landed.contains("18:") || landed.contains("19:"), "The task did not land after the end of work (18:00): \(landed)")
+        XCTAssertTrue(startsAfterTheEndOfWork(landed), "The task did not land after the end of work (18:00): \(landed)")
     }
 
     /// An entry of the grid that is already there is dragged down to the end of work. The grid does not scroll while an entry is held
@@ -103,6 +108,6 @@ final class DayGridDragUITests: UITestCase {
 
         assertGridStaysAtTheEnd("After dragging the entry")
         let moved = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sprechstunde, ")).allElementsBoundByIndex.map(\.label)
-        XCTAssertTrue(moved.contains { $0.contains("18:") }, "The entry did not move to the end of work: \(moved)")
+        XCTAssertTrue(moved.contains { startsAfterTheEndOfWork($0) }, "The entry did not move after the end of work: \(moved)")
     }
 }

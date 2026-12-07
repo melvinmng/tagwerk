@@ -99,4 +99,15 @@ struct TaskGripDragTests {
         #expect(current.y == current.maxY)
         #expect(steps == 161)  // ceil(961.67 / 6)
     }
+
+    @Test func edgeScrollDistance_isTheSpeedOverTheElapsedTime() {
+        #expect(abs(TaskGripDrag.edgeScrollDistance(elapsed: 0.016) - 6) < 0.001)
+        #expect(abs(TaskGripDrag.edgeScrollDistance(elapsed: 0.032) - 12) < 0.001)
+    }
+
+    @Test func edgeScrollDistance_afterAStall_isCappedAndNeverNegative() {
+        #expect(abs(TaskGripDrag.edgeScrollDistance(elapsed: 2) - 37.5) < 0.001)
+        #expect(TaskGripDrag.edgeScrollDistance(elapsed: -1) == 0)
+        #expect(TaskGripDrag.edgeScrollDistance(elapsed: 0) == 0)
+    }
 }
