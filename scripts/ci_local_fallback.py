@@ -74,7 +74,7 @@ class Settings:
     require_ac: bool = True             # start only on AC power
     priority: str = "utility"           # utility | background | nice | none: how the test script is started (see priority_prefix)
     terminate_wait_seconds: float = 150.0   # how long an aborted run may take to stop itself before it is killed
-    local_overhead_seconds: float = 900.0   # estimate: worktree, cold build and simulator boot of a local run
+    local_overhead_seconds: float = 600.0   # estimate: worktree, cold build and simulator boot (measured on an M4: 150 s build + 50 s boot + setup, about 210 s)
     local_fast_seconds: float = 1200.0      # estimate: the fast stage (package and app unit tests) of a local run
 
     @classmethod
@@ -131,6 +131,11 @@ PRIORITY_PREFIXES = {
     "nice": ["nice", "-n", "10"],
     "none": [],
 }
+
+
+def say_now(text):
+    """Prints at once: the output goes to a pipe or a file when an agent runs the script, and a buffered line would show up minutes late."""
+    print(text, flush=True)
 
 
 def priority_prefix(settings):
@@ -623,7 +628,7 @@ def processes_of_run(table, base, own_pid):
 class LocalRunner:
     """Runs a LocalPlan on this Mac. Every outside effect is a parameter, so the tests replace them."""
 
-    def __init__(self, settings, git, home, lock_dir, snapshot_reader, environment=None, say=print, clock=time.monotonic, sleep=time.sleep,
+    def __init__(self, settings, git, home, lock_dir, snapshot_reader, environment=None, say=say_now, clock=time.monotonic, sleep=time.sleep,
                  spawn=None, runner=run_text, test_gate=None, repo_root=None):
         self.settings, self.git, self.home, self.lock_dir = settings, git, Path(home), Path(lock_dir)
         self.read = snapshot_reader

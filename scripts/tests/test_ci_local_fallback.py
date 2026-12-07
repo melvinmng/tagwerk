@@ -363,8 +363,8 @@ class DecisionTests(unittest.TestCase):
 
 class EstimateTests(unittest.TestCase):
     def test_estimateAddsOverheadRepetitionsAndTheFastStage(self):
-        self.assertAlmostEqual(fallback.estimate_seconds(60, 1, False, SETTINGS), 900 + 60 * 1.3)
-        self.assertAlmostEqual(fallback.estimate_seconds(60, 10, True, SETTINGS), 900 + 600 * 1.3 + 1200)
+        self.assertAlmostEqual(fallback.estimate_seconds(60, 1, False, SETTINGS), 600 + 60 * 1.3)
+        self.assertAlmostEqual(fallback.estimate_seconds(60, 10, True, SETTINGS), 600 + 600 * 1.3 + 1200)
 
     def test_blockers(self):
         self.assertEqual(fallback.local_blockers(False, False, 600, SETTINGS), [])
