@@ -320,8 +320,7 @@ class EveningAuditCase: UITestCase {
     /// "Tagesabschluss" with the section of the leftover tasks.
     func auditLeftoverWrapUp(screen: String, audit: (String) throws -> Void) throws {
         tab("Erfassen")
-        // In the large text size the entry lies below the fold of the list. "Planen" and "Erfassen" keep copies of the
-        // neighbouring pages in the tree, so only a hittable match counts.
+        // In the large text size the entry lies below the fold of the list: scroll until a match can be tapped.
         let entries = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Tagesabschluss.*"))
         var opened = false
         for _ in 0..<12 where !opened {

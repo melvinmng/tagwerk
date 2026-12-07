@@ -6,7 +6,7 @@ final class HabitUITests: UITestCase {
     /// up while the row is below the screen, then down when a drag moved it past the top (a row above the screen may not be in the
     /// tree any more, so scrolling in one direction only would never find the row again). The drags have a fixed length and no
     /// inertia (`dragPage`), so the page stands still when the next query runs.
-    /// "Erfassen" keeps the neighbouring days as page previews in the tree, so only a hittable match counts.
+    /// Only a hittable match counts: a row scrolled out of view can stay in the tree.
     private func hittableButton(_ prefix: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let query = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
         let maxSwipesUp = 12
@@ -17,7 +17,7 @@ final class HabitUITests: UITestCase {
         while swipesUp < maxSwipesUp || swipesDown < maxSwipesDown {
             let matches = query.allElementsBoundByIndex.filter { $0.exists }
             if let found = matches.first(where: { $0.isHittable }) { return found }
-            // A match of the shown page (the previews of the neighbouring days sit beside the window) above the top edge: scroll back.
+            // A match above the top edge of the window: scroll back.
             let window = app.windows.firstMatch.frame
             if matches.contains(where: { $0.frame.maxY <= window.minY && window.minX <= $0.frame.midX && $0.frame.midX <= window.maxX }) {
                 isScrollingUp = false

@@ -893,8 +893,8 @@ enum AuditAllowlist {
         // accessibility tree, but content that the list scrolls under it is measured against its glass as well (list of the day at the
         // "now" position: the lines of the capacity card at y 141 to 155 pt under the glass that reaches to y 166 pt).
         if let navigationBar = result.bars.first(where: { $0.name == "navigation bar" }) {
-            // The copies of the neighbouring day pages lie outside the screen; only controls inside it and right below the bar count. The
-            // row is the one of "Planen": it is recognised by the arrows of the day, and the segmented control beside them belongs to it.
+            // Only controls inside the screen and right below the bar count. The row is the one of "Planen": it is recognised by the
+            // arrows of the day, and the segmented control beside them belongs to it.
             func frames(of query: XCUIElementQuery) -> [CGRect] {
                 query.allElementsBoundByIndex.compactMap { control in
                     guard let snapshot = try? control.snapshot(), result.screen.contains(snapshot.frame),

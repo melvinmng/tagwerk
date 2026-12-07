@@ -4,8 +4,7 @@ import XCTest
 /// sheet and the switches of the settings. The tests check identifiers and fixed interface texts, never the wording of a card: the
 /// card of the day changes with the date, and the texts belong to the deck.
 extension UITestCase {
-    /// The first element with this identifier that can be hit. "Planen" keeps the neighbouring days as page previews in the tree, and
-    /// they hold a copy of the row far outside the screen.
+    /// The first element with this identifier that can be hit (a row scrolled out of view can stay in the tree).
     ///
     /// `revealingByScrollingUp` drags the page down until the element shows: "Planen" opens with the grid scrolled to the clock, so the
     /// cards in the head of the day lie above the visible part.
