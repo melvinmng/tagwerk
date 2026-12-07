@@ -21,7 +21,8 @@ struct ReloadAfterRestoreTests {
 
     @Test func reloadAfterRestore_showsRestoredFocusMarksInThePlan() async throws {
         let (environment, context) = try makeEnvironment()
-        let today = PlanDay(date: now, calendar: environment.planning.calendar)
+        // The routines follow the app clock (`UITestMode.now()`), not the pinned one of the notification routines.
+        let today = environment.routines.today
         #expect(environment.planning.focusTaskIDs.isEmpty)
         // The restore writes the records straight into the context, behind the stores. A GitHub task keeps its mark here: that
         // source never answered in this test, so the focus update cannot tell the task has left the list.
