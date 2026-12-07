@@ -13,7 +13,9 @@
 #   --force         stop the processes also outside GitHub Actions (without it, they are only stopped when GITHUB_ACTIONS is set,
 #                   so a developer machine is never touched; the runner of a job is a machine of its own)
 #   --kill-pattern  regular expression for the command lines of the processes to stop (default: the test processes)
-# Writes "diagnostics=true" to $GITHUB_OUTPUT when the folders contain diagnostics of a hang (hang-*, watchdog-*).
+# Writes "diagnostics=true" to $GITHUB_OUTPUT when the folders contain diagnostics of a hang (hang-*, watchdog-*), and
+# "retried=true" when the report retried-ui-tests.md of test-all.sh in one of the folders lists a UI test that passed only on the
+# retry. The workflow uploads the archive for both, also when the job is green, so a flake that the retry hid can be diagnosed.
 # Always exits 0 when the archive was written: this is a cleanup step, it must not hide the result of the test step.
 set -u
 
@@ -89,17 +91,22 @@ else
   echo "Not on GitHub Actions: leftover processes are not stopped (use --force)."
 fi
 
-existing=() diagnostics=false
+existing=() diagnostics=false retried=false
 for folder in "$@"; do
   [[ -d "$folder" ]] || continue
   existing+=("$folder")
+  # The report is "RETRIED UI TESTS" followed by "  none" or one line per retried test (see report_retried_ui_tests in test-all.sh).
+  report="$folder/retried-ui-tests.md"
+  if [[ -f "$report" ]] && grep -qE '^  [^ ]' "$report" && ! grep -qE '^  none$' "$report"; then
+    retried=true
+  fi
   if [[ -n "$(find "$folder" -maxdepth 2 \( -name 'hang-*' -o -name 'watchdog-*' \) -print -quit 2> /dev/null)" ]]; then
     diagnostics=true
   fi
 done
 if (( ${#existing} == 0 )); then
   echo "No folder to pack."
-  [[ -z "${GITHUB_OUTPUT:-}" ]] || echo "diagnostics=false" >> "$GITHUB_OUTPUT"
+  [[ -z "${GITHUB_OUTPUT:-}" ]] || printf 'diagnostics=false\nretried=false\n' >> "$GITHUB_OUTPUT"
   rm -f "$archive"
   exit 0
 fi
@@ -120,5 +127,5 @@ else
   echo "Packed ${existing[*]} into $archive ($(du -h "$archive" 2> /dev/null | cut -f1))"
 fi
 rm -f "$archive.errors"
-[[ -z "${GITHUB_OUTPUT:-}" ]] || echo "diagnostics=$diagnostics" >> "$GITHUB_OUTPUT"
+[[ -z "${GITHUB_OUTPUT:-}" ]] || printf 'diagnostics=%s\nretried=%s\n' "$diagnostics" "$retried" >> "$GITHUB_OUTPUT"
 exit 0
