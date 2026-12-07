@@ -339,6 +339,22 @@ enum AuditAllowlist {
             + "puts the button under the texts and lifts the line limit at accessibility sizes) reports no clipping, and its screenshot shows title, "
             + "due date and button in full on four lines. The report is bound to the position at the lower edge, as the Dynamic Type finding of the "
             + "lunch break above."),
+        Entry(auditType: .textClipped, labels: [
+            "Warum bringt Kritik selten eine Verhaltensänderung\\?",
+            "Kritik macht Menschen defensiv\\. Sie rechtfertigen sich, statt nachzudenken, und merken sich vor allem die Kränkung\\.",
+            "Bevor du kritisierst: frag dich, warum der andere so gehandelt hat\\. Verstehen bringt mehr als Urteilen\\.",
+        ], screens: ["Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)"], reason:
+            "Question and two paragraphs of the card of 7 Dec 2026 (card 1) at the default size: plain `Text` of two to three lines, direct children "
+            + "of the face of the card in a `ScrollView` with no fixed height and `fixedSize(horizontal: false, vertical: true)`. The audit reports its generic "
+            + "warning \"may be clipped at larger Dynamic Type sizes\" in 3 of 3 iterations of a repeat series (CI run 47714911934), always for the texts of "
+            + "two lines or more and for none of the shorter ones, whatever the nesting of the stacks (flattened in the commit before). The texts are "
+            + "complete on the screenshots of the card (default size and AX5/dark, CI run 47699716611: front, back and the lower part of the back); "
+            + "at AX5 the audit does not report them. Large text is checked by `AccessibilityAuditAdviceLargeTextUITests`."),
+        Entry(auditType: .textClipped, labels: ["Teil \\d · .+"], screens: ["AX5/dark Rat des Tages (Alle Karten)"], reason:
+            "Part heading of the list of all cards at AX5 (\"Teil 1 · Grundregeln im Umgang mit Menschen\"): a `Text` with `fixedSize(horizontal: false, "
+            + "vertical: true)` in a `Section` header, so it wraps to as many lines as it needs and is not cut (the same fix removed the real cut-off of the "
+            + "part line of the card, confirmed on a screenshot of CI run 47699716611). The audit reports its generic warning \"may be clipped at larger "
+            + "Dynamic Type sizes\" for the header in 3 of 3 iterations (CI run 47714911934); the list scrolls, so the header is reached in full."),
         Entry(auditType: .textClipped, labels: ["Britisches Englisch", "Markennamen lassen"], screens: ["Einkaufsliste › Übersetzung", "AX5/dark Einkaufsliste › Übersetzung"], reason:
             "Quick replies of the follow-up of the translation preview (plan ki-vorschlaege-anpassen, task D5): bordered buttons in a horizontal "
             + "scroll row (`FollowUpBar`, shared with the quick replies of \"Tag planen\"). The row scrolls sideways, so a chip wider than the "
