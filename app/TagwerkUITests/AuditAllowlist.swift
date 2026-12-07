@@ -223,6 +223,18 @@ enum AuditAllowlist {
             + "second line of a `NavigationLink` row), not the wiring or a fixed height of the row. The AX5 run (collect run of 2026-12-03) "
             + "checks the clipping and reports nothing for the page that is not already accepted. Stays on the device test list (large text)."),
         Entry(auditType: .dynamicType, labels: [
+            "Eingeplant", "Investiert", "Offene Schätzungen",
+            "–|Kein Kalenderzugriff|Keine Schätzungen|\\d+ h( \\d+ min)?|\\d+ min|.+ · \\d+ mit, \\d+ ohne Schätzung",
+        ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
+            "The three value rows of the time section (`ProjectProgressDetailView.valueRow`: a `LabeledContent` of two `Text`s in the text styles "
+            + "of a list row, wrapped in one accessibility element). Reported \"partially unsupported\" once, for \"Investiert\" and its value \"4 h\" "
+            + "(frames 70 x 20 and 25 x 20 pt at the default size), in run 47756898541 of 2026-12-07 (`AccessibilityAuditUITests/testAuditProjectProgress`, "
+            + "part \"Projektseite Zeit\"); the same view code passed in runs 47747298521 and 47747385513 and in four repetitions of run 47783484521 "
+            + "(4 of 4), and the change of that run (neighbour pages of `PagedContainer`) does not reach the project page, which is pushed from the "
+            + "list and not paged. So it is the behaviour of the audit that the entries above record for other rows of lists (a text is named in one run "
+            + "and not in the next, with its frame and without a defect that the size shows). Which of the three rows is named varies, so the three "
+            + "titles and their values are accepted together. Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: [
             "Spalten und Felder wie in der Ansicht „.+“ auf GitHub\\.", "Stand: .+",
         ], screens: ["Projekt-Board", "Projekt-Board Erledigt"], reason:
             "The two footnotes at the end of the board (#355): the line \"Spalten und Felder wie in der Ansicht … auf GitHub.\" and \"Stand: …\", "
