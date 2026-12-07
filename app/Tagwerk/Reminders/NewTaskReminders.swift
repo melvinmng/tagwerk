@@ -52,8 +52,7 @@ final class NewTaskReminders {
     /// must not leave it behind. The default list keeps it: it never reaches this point.
     private func dropDueTimeAlarmIfNotChosen(_ own: [ReminderOffset], created: TaskItem, reminderStore: (any ReminderStore)?) throws {
         guard created.id.source == .reminders, created.due?.hasTime == true else { return }
-        let atDueTime = ReminderOffset.before(amount: 0, unit: .minutes)
-        guard !own.contains(where: { $0.isEquivalent(to: atDueTime) }) else { return }
+        guard !own.contains(where: { $0.isEquivalent(to: TaskReminderModel.atDueTime) }) else { return }
         try reminderStore?.removeDueTimeAlarm(forReminder: created.id.rawValue)
     }
 }

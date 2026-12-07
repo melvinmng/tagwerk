@@ -400,6 +400,21 @@ struct TaskReminderTests {
         #expect(store.records[created.id.rawValue]?.alarms.contains(.before(amount: 0, unit: .minutes)) == true)
     }
 
+    @Test func appleReminder_takingDueTimeOffTheList_removesTheAlarmAtTheDueTime() async throws {
+        let store = appleStore()
+        let created = try createdAppleReminder(in: store)
+        let reminders = NewTaskReminders(defaults: defaults, source: .reminders, hasTime: true)
+        reminders.list.setList([.before(amount: 0, unit: .minutes), .before(amount: 1, unit: .days)])
+        try reminders.save(for: created, overrides: overrides, reminderStore: store)
+        #expect(store.records[created.id.rawValue]?.alarms.contains(.before(amount: 0, unit: .minutes)) == true)
+
+        // Later, in the editor, the entry is taken off the list again.
+        let (model, editorReminders, _) = editor(created, store: store)
+        editorReminders.list.toggle(.before(amount: 0, unit: .minutes))
+        #expect(await model.save())
+        #expect(store.records[created.id.rawValue]?.alarms == [.before(amount: 1, unit: .days)])
+    }
+
     @Test func newAppleReminder_defaultList_keepsTheAlarmAtTheDueTime() throws {
         let store = appleStore()
         let created = try createdAppleReminder(in: store)

@@ -788,8 +788,11 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
     guard let day = input.days.first else {
         return ([], blocks.map { PlanViolation(taskId: $0.taskId, reason: .outsidePeriod) }, 0)
     }
+    // The model's times are wall-clock. Everything it is compared with here counts elapsed minutes since the start of the day
+    // (events, blocks, travel, lunch, work hours), which differs by an hour after a daylight-saving change.
+    let elapsedLunch = day.elapsedLunch
     // Events keep the buffer distance, travel time does not (as in `capacity(_:)`).
-    let busy = bufferedEventIntervals(day.eventBusy, lunch: day.lunch, travel: day.travel, buffer: day.bufferMinutes) + day.travel
+    let busy = bufferedEventIntervals(day.eventBusy, lunch: elapsedLunch, travel: day.travel, buffer: day.bufferMinutes) + day.travel
     var seen = Set<String>()
     var accepted: [(block: PlanBlock, range: Range<Int>)] = []
 
@@ -799,21 +802,24 @@ private func validateBlocks(_ blocks: [PlanBlock], input: PlanInput,
         guard let task = tasks[block.taskId] else { reject(.unknownTask); continue }
         seen.insert(block.taskId)
         guard block.minutes > 0 else { reject(.invalidMinutes); continue }
-        guard let start = minutes(fromTime: block.start) else { reject(.invalidTime); continue }
+        guard let wallStart = minutes(fromTime: block.start) else { reject(.invalidTime); continue }
+        let start = day.elapsedMinutes(forWall: wallStart)
         let range = start..<(start + block.minutes)
         if day.day < input.today || (day.day == input.today && start < input.nowMinutes) { reject(.inThePast); continue }
-        guard let hours = day.hours, hours.minutes > 0 else { reject(.dayOff); continue }
+        guard let hours = day.elapsedHours, hours.minutes > 0 else { reject(.dayOff); continue }
         guard range.lowerBound >= hours.startMinutes, range.upperBound <= hours.endMinutes else {
             reject(.outsideWorkHours); continue
         }
-        if let lunch = day.lunch, lunch.overlaps(range) { reject(.overlapsLunch); continue }
+        if let lunch = elapsedLunch, lunch.overlaps(range) { reject(.overlapsLunch); continue }
         if busy.contains(where: { $0.overlaps(range) }) { reject(.overlapsEvent); continue }
         let bufferedBlocks = day.blocks.map { ($0.lowerBound - day.bufferMinutes)..<($0.upperBound + day.bufferMinutes) }
         if bufferedBlocks.contains(where: { $0.overlaps(range) }) || accepted.contains(where: { $0.range.overlaps(range) }) {
             reject(.overlapsBlock); continue
         }
-        if isLate(day: day.day, endMinutes: range.upperBound, limit: task.due, input: input) { reject(.afterDue); continue }
-        if isLate(day: day.day, endMinutes: range.upperBound, limit: task.anchor, input: input) { reject(.afterDeadline); continue }
+        // Due times are wall-clock.
+        let wallEnd = day.wallMinutes(forElapsed: range.upperBound)
+        if isLate(day: day.day, endMinutes: wallEnd, limit: task.due, input: input) { reject(.afterDue); continue }
+        if isLate(day: day.day, endMinutes: wallEnd, limit: task.anchor, input: input) { reject(.afterDeadline); continue }
         accepted.append((block, range))
     }
 
@@ -1002,9 +1008,11 @@ extension PlanInput {
                 overbookedBy: day.plannedMinutes > day.availableMinutes && day.hours != nil ? day.plannedMinutes - day.availableMinutes : nil,
                 busyEvents: nil, deadlines: withDeadlines ? deadlines(day) : nil)
         }
+        // `nowMinutes` counts elapsed minutes of today; the model reads wall-clock times.
+        let wallNow = (days + laterDays).first { $0.day == today }?.wallMinutes(forElapsed: nowMinutes) ?? nowMinutes
         let body = Body(
             scope: scope.rawValue,
-            now: dayString(today) + "T" + timeString(nowMinutes),
+            now: dayString(today) + "T" + timeString(wallNow),
             timeZone: timeZoneID,
             defaultTaskMinutes: defaultTaskMinutes,
             days: days.map { isDayPlan ? planningDay($0) : summaryDay($0, withDeadlines: true) },

@@ -99,6 +99,47 @@ struct PlanInputDayDaylightSavingTests {
         #expect(full.unplaced == ["b"])
     }
 
+    private func planInput(_ day: PlanInputDay, today: PlanDay) -> PlanInput {
+        PlanInput(scope: .day, days: [day], tasks: [PlanInputTask(id: "local:a", source: .local, title: "a", due: nil, priority: nil,
+                                                                  minutes: 30, important: false, plannedDay: nil, anchor: nil)],
+                  today: today, nowMinutes: 0, timeZoneID: "Europe/Berlin", defaultTaskMinutes: 30)
+    }
+
+    private func validated(_ start: String, on day: PlanInputDay, today: PlanDay) -> [PlanViolation.Reason] {
+        let block = PlanBlock(taskId: "local:a", start: start, minutes: 30, reason: "r")
+        let output = PlanOutput.day(DayPlanOutput(blocks: [block], unscheduled: [], risks: [], estimates: []))
+        return validate(output, input: planInput(day, today: today)).violations.map(\.reason)
+    }
+
+    @Test func validate_readsTheModelsTimesAsWallClock_onTheDayTheClocksChange() {
+        let today = PlanDay(year: 2027, month: 3, day: 26)
+        // 16:30-17:30 wall-clock is a busy event; work ends at 17:00.
+        let day = input(springForward, events: [event(springForward, from: (16, 30), to: (17, 30))])
+        #expect(validated("16:00", on: day, today: today).isEmpty)  // ends when the event starts
+        #expect(validated("16:15", on: day, today: today) == [.overlapsEvent])
+        #expect(validated("09:00", on: day, today: today).isEmpty)  // the first half hour of work
+    }
+
+    @Test func validate_blockAfterTheRepeatedHour_staysInsideTheWorkWindow() {
+        let today = PlanDay(year: 2027, month: 10, day: 29)
+        let day = input(fallBack)
+        #expect(validated("16:30", on: day, today: today).isEmpty)
+        #expect(validated("16:45", on: day, today: today) == [.outsideWorkHours])
+    }
+
+    @Test func modelJSON_showsWallClockTimes_onTheDayTheClocksChange() throws {
+        let today = PlanDay(year: 2027, month: 3, day: 26)
+        let day = input(springForward, events: [event(springForward, from: (16, 30), to: (17, 30))])
+        let json = try #require(try JSONSerialization.jsonObject(with: planInput(day, today: today).modelJSON()) as? [String: Any])
+        let first = try #require((json["days"] as? [[String: Any]])?.first)
+        #expect(first["workStart"] as? String == "09:00")
+        let slots = try #require(first["freeSlots"] as? [[String: String]])
+        #expect(slots.first?["start"] == "09:00")
+        #expect(slots.last?["end"] == "16:30")  // where the event starts
+        let events = try #require(first["busyEvents"] as? [[String: String]])
+        #expect(events.first?["start"] == "16:30")
+    }
+
     @Test func wallClockAndElapsedMinutesConvertBothWays() {
         let day = input(springForward)
         #expect(day.elapsedMinutes(forWall: 9 * 60) == 8 * 60)

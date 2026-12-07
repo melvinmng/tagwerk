@@ -104,7 +104,9 @@ final class AIPlanner {
         for suggestion in pinned where suggestion.kind == .block {
             guard let start = suggestion.startMinutes, let minutes = suggestion.minutes,
                   let index = input.days.firstIndex(where: { $0.day == suggestion.day }) else { continue }
-            input.days[index].blocks.append(start..<(start + minutes))
+            // The suggestion's time is wall-clock; the intervals of the day count elapsed minutes.
+            let elapsedStart = input.days[index].elapsedMinutes(forWall: start)
+            input.days[index].blocks.append(elapsedStart..<(elapsedStart + minutes))
         }
         guard !input.tasks.isEmpty, !input.days.isEmpty else {
             state = .idle

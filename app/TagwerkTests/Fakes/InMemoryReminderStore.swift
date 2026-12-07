@@ -134,7 +134,11 @@ final class InMemoryReminderStore: ReminderStore {
         if let alarmWriteError { throw TaskWriteError.failed(alarmWriteError) }
         guard var record = records[id] else { throw TaskWriteError.notFound }
         alarmWrites += 1
-        record.alarms.removeAll { alarm in offsets.contains { $0.isEquivalent(to: alarm) } }
+        // Like the real store: the fixed alarm at the due time is not removed by distance, only by `removeDueTimeAlarm`.
+        let atDue = ReminderOffset.before(amount: 0, unit: .minutes)
+        record.alarms.removeAll { alarm in
+            !(addsDueTimeAlarmOnCreate && alarm.isEquivalent(to: atDue)) && offsets.contains { $0.isEquivalent(to: alarm) }
+        }
         records[id] = record
     }
 
