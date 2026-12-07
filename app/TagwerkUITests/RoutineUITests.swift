@@ -104,6 +104,11 @@ final class RoutineUITests: UITestCase {
         brainDump.typeText("Kopf voll wegen Umzug")
         waitFor("Willst du etwas ändern?")
         waitFor("Als Aufgabe anlegen")
+        // The sheet hangs on the stack of the morning sheet, not on the brain dump row: "Als Aufgabe anlegen" opens it.
+        tapButton("Als Aufgabe anlegen")
+        XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "The new task sheet did not open")
+        tapButton("Abbrechen")
+        waitUntilGone(app.navigationBars["Neue Aufgabe"])
     }
 
     /// RO8b: the questions of the weekly reflection stay above their fields, also after something was typed.
