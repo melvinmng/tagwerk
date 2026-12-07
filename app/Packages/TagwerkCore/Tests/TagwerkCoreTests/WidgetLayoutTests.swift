@@ -24,6 +24,17 @@ struct WidgetLayoutTests {
         #expect(!UnplannedWidgetLayout.showsTitles(for: .accessibility5))
     }
 
+    @Test func adviceWidget_dropsTitleAndPracticeAndShortensTheHeaderAtAccessibilitySizes() {
+        #expect(AdviceWidgetLayout.showsTitle(for: .standard))
+        #expect(AdviceWidgetLayout.showsPractice(for: .standard))
+        #expect(!AdviceWidgetLayout.usesShortHeader(for: .standard))
+        for size in WidgetTextSize.allCases where size >= .accessibility1 {
+            #expect(!AdviceWidgetLayout.showsTitle(for: size))
+            #expect(!AdviceWidgetLayout.showsPractice(for: size))
+            #expect(AdviceWidgetLayout.usesShortHeader(for: size))
+        }
+    }
+
     @Test func textSizes_areOrderedFromSmallToLarge() {
         #expect(WidgetTextSize.allCases == [.standard, .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5])
         #expect(WidgetTextSize.standard < .accessibility1)
