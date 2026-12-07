@@ -100,7 +100,8 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Artifacts: after the test step, "Stop leftover processes and pack the logs" stops what a timeout or a cancel left running
 # (xcodebuild, runner, sampler; they kept writing while the artifact was zipped, which broke the upload of a hung run) and packs
 # the log folder and the result bundles into one tar.gz. It is uploaded when the job failed or was cancelled (a timeout counts as
-# failed), and also when the run produced hang diagnostics.
+# failed), when the run produced hang diagnostics, and when a UI test passed only on the retry (the first attempt's result bundle
+# is the only place with the failure reason).
 # Build cache: a cold build takes about 34 minutes (ui) and 37 minutes (fast), so DerivedData is cached per job
 # (restore always, save only for runs on main, see the cache steps below) and the sources get the modification time of
 # their last commit, which lets Xcode skip everything that did not change. Pull requests restore the cache that main
@@ -695,7 +696,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload test logs and result bundles
-        if: ${{ failure() || cancelled() || steps.pack.outputs.diagnostics == 'true' }}
+        # Also for a green job in which a test passed only on the retry: the retry hides the failure message, and without the
+        # result bundle of the first attempt a flake cannot be diagnosed (run 47812839764: two tests, no reason in the log).
+        if: ${{ failure() || cancelled() || steps.pack.outputs.diagnostics == 'true' || steps.pack.outputs.retried == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: test-failure-ui-shard-${{ matrix.shard }}

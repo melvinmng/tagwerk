@@ -33,13 +33,28 @@ listing=$(tar -tzf "$WORK_DIR/b.tar.gz")
 check "the archive holds the logs" "1" "$(print -r -- "$listing" | grep -c 'logs/app-UI-tests.log$')"
 check "the archive holds the diagnostics" "1" "$(print -r -- "$listing" | grep -c 'watchdog-ui-120000/summary.txt$')"
 check "the archive holds the result bundle" "1" "$(print -r -- "$listing" | grep -c 'results/app-UI-tests.xcresult$')"
-check "diagnostics are reported to the workflow" "diagnostics=true" "$(cat "$WORK_DIR/output.txt")"
+check "diagnostics are reported to the workflow" "diagnostics=true retried=false" "$(tr '\n' ' ' < "$WORK_DIR/output.txt" | sed 's/ $//')"
 
 # Without diagnostics the output says false; without any folder there is no archive.
 rm -rf "$WORK_DIR/logs/watchdog-ui-120000"
 : > "$WORK_DIR/output.txt"
 GITHUB_OUTPUT="$WORK_DIR/output.txt" "$SCRIPT" --force --kill-pattern '^sleep 4343' "$WORK_DIR/c.tar.gz" "$WORK_DIR/logs" > /dev/null 2>&1
-check "no diagnostics: false" "diagnostics=false" "$(cat "$WORK_DIR/output.txt")"
+check "no diagnostics: false" "diagnostics=false retried=false" "$(tr '\n' ' ' < "$WORK_DIR/output.txt" | sed 's/ $//')"
+
+# A report without retried tests ("none") does not count; a listed retried test does, also without hang diagnostics.
+print $'RETRIED UI TESTS\n  none' > "$WORK_DIR/logs/retried-ui-tests.md"
+: > "$WORK_DIR/output.txt"
+GITHUB_OUTPUT="$WORK_DIR/output.txt" "$SCRIPT" --force --kill-pattern '^sleep 4343' "$WORK_DIR/f.tar.gz" "$WORK_DIR/logs" > /dev/null 2>&1
+check "retried report with none: false" "diagnostics=false retried=false" "$(tr '\n' ' ' < "$WORK_DIR/output.txt" | sed 's/ $//')"
+print $'RETRIED UI TESTS\n  - SomeUITests/testFlaky' > "$WORK_DIR/logs/retried-ui-tests.md"
+: > "$WORK_DIR/output.txt"
+GITHUB_OUTPUT="$WORK_DIR/output.txt" "$SCRIPT" --force --kill-pattern '^sleep 4343' "$WORK_DIR/g.tar.gz" "$WORK_DIR/logs" > /dev/null 2>&1
+check "retried test listed: retried=true" "diagnostics=false retried=true" "$(tr '\n' ' ' < "$WORK_DIR/output.txt" | sed 's/ $//')"
+print $'RETRIED UI TESTS\n  The log reports failed attempts, but no test names could be read from it (log: x)' > "$WORK_DIR/logs/retried-ui-tests.md"
+: > "$WORK_DIR/output.txt"
+GITHUB_OUTPUT="$WORK_DIR/output.txt" "$SCRIPT" --force --kill-pattern '^sleep 4343' "$WORK_DIR/h.tar.gz" "$WORK_DIR/logs" > /dev/null 2>&1
+check "unparsed retry report: retried=true" "diagnostics=false retried=true" "$(tr '\n' ' ' < "$WORK_DIR/output.txt" | sed 's/ $//')"
+rm -f "$WORK_DIR/logs/retried-ui-tests.md"
 "$SCRIPT" --force --kill-pattern '^sleep 4343' "$WORK_DIR/d.tar.gz" "$WORK_DIR/none" > /dev/null 2>&1
 check "no folder: no archive, exit code 0" "0 0" "$? $([[ -e "$WORK_DIR/d.tar.gz" ]] && print 1 || print 0)"
 
