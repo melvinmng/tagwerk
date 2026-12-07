@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Rückgängig-Kapsel · UNDO-6 Option G2</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 18px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --red: #ff453a; --sheet: #1c1c1e; --frame: #2a2a2c;
+    --glass: rgba(58,58,62,.72); --glassline: rgba(255,255,255,.22); --glass2: rgba(120,120,128,.36); --scrim: rgba(0,0,0,.5);
+    background: var(--bg); color: var(--text); border-radius: 28px; border: 6px solid var(--frame);
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif;
+    width: 390px; max-width: 100%; height: 620px; box-sizing: border-box; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #34c759; --red: #ff3b30; --sheet: #f2f2f7; --frame: #c7c7cc;
+    --glass: rgba(255,255,255,.74); --glassline: rgba(255,255,255,.9); --glass2: rgba(120,120,128,.16); --scrim: rgba(0,0,0,.28);
+  }
+  .phone.short { height: 250px; }
+  .pad { padding: 14px 12px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+  .nav b { font: 700 19px system-ui; }
+  .nav small { display: block; font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--blue); }
+  .nav span { color: var(--sub); font-size: 18px; }
+  .seg { display: flex; background: var(--card2); border-radius: 99px; padding: 2px; margin-bottom: 12px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 2px; font-size: 13px; border-radius: 99px; color: var(--dim); }
+  .seg .on { background: var(--card); color: var(--text); font-weight: 600; }
+  .card { background: var(--card); border-radius: 18px; padding: 2px 14px; }
+  .row { display: flex; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--sep); }
+  .row:last-child { border-bottom: 0; }
+  .row .bar { width: 4px; align-self: stretch; border-radius: 2px; background: var(--blue); }
+  .row .t { flex: 1; }
+  .row .s { font-size: 12.5px; color: var(--sub); }
+  .row .circle { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sub); box-sizing: border-box; }
+  .sect { font: 600 13px system-ui; color: var(--sub); margin: 14px 6px 6px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 12px; }
+  .chips span { background: var(--card2); border-radius: 99px; padding: 7px 14px; font-size: 14px; }
+  .chips .on { outline: 2px solid var(--text); }
+  .more { color: var(--blue); font-weight: 700; letter-spacing: 1px; }
+
+  .tabbar { position: absolute; left: 18px; right: 18px; bottom: 12px; height: 56px; border-radius: 99px; background: var(--glass);
+    border: 1px solid var(--glassline); backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: space-around;
+    font-size: 10.5px; color: var(--dim); }
+  .tabbar span { text-align: center; padding: 6px 14px; border-radius: 99px; }
+  .tabbar .on { color: var(--blue); background: var(--glass2); font-weight: 600; }
+  .tabbar i { display: block; font-style: normal; font-size: 17px; }
+
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  .sheet { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 360px; background: var(--sheet); border-radius: 30px 30px 24px 24px;
+    padding: 10px 12px; box-sizing: border-box; box-shadow: 0 -4px 30px rgba(0,0,0,.35); }
+  .sheet.tall { height: 520px; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--sub); opacity: .5; margin: 0 auto 8px; }
+  .shead { display: flex; align-items: center; justify-content: center; position: relative; height: 40px; font-weight: 600; margin-bottom: 8px; }
+  .shead span { position: absolute; right: 0; background: var(--card2); padding: 8px 14px; border-radius: 99px; font-weight: 600; font-size: 14px; }
+  .link { color: var(--blue); }
+  .gone { color: var(--sub); text-decoration: line-through; }
+
+  /* The capsule of mockup 1A */
+  .capsule { position: absolute; left: 14px; right: 14px; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px;
+    border-radius: 26px; background: var(--glass); border: 1px solid var(--glassline); backdrop-filter: blur(14px);
+    box-shadow: 0 6px 22px rgba(0,0,0,.28); box-sizing: border-box; }
+  .capsule.static { position: relative; left: 0; right: 0; }
+  .capsule.stack { flex-direction: column; align-items: flex-start; }
+  .capsule .check { width: 26px; height: 26px; border-radius: 50%; background: var(--green); color: #000; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex-shrink: 0; }
+  .capsule .txt { flex: 1; min-width: 0; }
+  .capsule .txt small { display: block; font-size: 12px; color: var(--sub); }
+  .capsule .txt b { font-size: 14.5px; font-weight: 600; display: block; }
+  .undo { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; padding: 8px 14px 8px 10px; border-radius: 99px; min-height: 30px; flex-shrink: 0; }
+  .undo.glass { background: var(--glass2); border: 1px solid var(--glassline); box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .undo.tint { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
+  .undo.bare { padding-right: 8px; }
+  .ring { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800;
+    background: conic-gradient(var(--blue) 0 62%, var(--glass2) 62% 100%); position: relative; }
+  .ring::after { content: "↩"; position: absolute; inset: 3px; border-radius: 50%; background: var(--card); display: grid; place-items: center; color: var(--text); }
+  .phone.light .ring::after { background: #fff; }
+  .ghost { opacity: .35; outline: 2px dashed var(--red); outline-offset: 2px; }
+  .hit { outline: 2px dashed #ff9f0a; outline-offset: 3px; }
+  .note { position: absolute; font: 600 11px system-ui; color: #ff9f0a; }
+  .zoom { padding: 26px 16px; display: flex; flex-direction: column; gap: 18px; height: auto; }
+  .zoom .wall { position: absolute; inset: 0; background: linear-gradient(160deg, #16264a, #4a3470 60%, #8a4660); opacity: .55; }
+  .phone.light.zoom .wall { background: linear-gradient(160deg, #9cc5f0, #d6c3ee 60%, #f6c9b8); }
+  .zoom > * { position: relative; }
+  .cap { font: 600 11px system-ui; color: var(--dim); margin: 0 0 -10px 6px; text-transform: uppercase; letter-spacing: .4px; }
+</style>
+</head>
+<body>
+<h1>Tagwerk · Rückgängig-Kapsel · UNDO-6 Option G2</h1>
+<p class="lead">Kapsel und Taste bleiben beide Glas, liegen aber in einem gemeinsamen GlassEffectContainer.</p>
+<div class="grid">
+<div><p class="label"><b>Dunkel</b> · orange gestrichelt = Tippfläche</p><div class="phone zoom"><div class="wall"></div><p class="cap">Standard</p><div class="capsule static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Einkaufen</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div><p class="cap">Langer Titel (zweizeilig, Taste bleibt rechts)</p><div class="capsule static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Nebenkosten ablesen und Zählerstände melden</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div><p class="cap">Bedienungshilfen-Größe (gestapelt)</p><div class="capsule stack static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Nebenkosten ablesen</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div></div></div>
+<div><p class="label"><b>Hell</b> · orange gestrichelt = Tippfläche</p><div class="phone light zoom"><div class="wall"></div><p class="cap">Standard</p><div class="capsule static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Einkaufen</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div><p class="cap">Langer Titel (zweizeilig, Taste bleibt rechts)</p><div class="capsule static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Nebenkosten ablesen und Zählerstände melden</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div><p class="cap">Bedienungshilfen-Größe (gestapelt)</p><div class="capsule stack static" style=""><div style="display:flex;gap:10px;align-items:center;flex:1;min-width:0"><span class="check">✓</span><div class="txt"><small>Erledigt</small><b>Nebenkosten ablesen</b></div></div><div class="undo glass hit"><span class="ring"></span>Rückgängig</div></div></div></div>
+</div>
+<div class="box warn"><h3>G2 · Zwei Glasflächen im <code>GlassEffectContainer</code></h3><ul>
+<li><b>Struktur:</b> <code>GlassEffectContainer { Kapsel.glassEffect(…); Button.buttonStyle(.glass) }</code>.</li>
+<li><b>Vorteil:</b> sieht aus wie heute.</li>
+<li><b>Risiko:</b> Glasflächen in einem Container verschmelzen, wenn sie sich berühren; die Taste liegt vollständig in der Kapsel.
+Ob der Umriss der Taste dabei erhalten bleibt, ist nicht geprüft und müsste am Gerät verifiziert werden.</li></ul></div>
+</body>
+</html>
