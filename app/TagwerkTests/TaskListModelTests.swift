@@ -137,6 +137,29 @@ struct TaskListModelTests {
         #expect(local.appliedEdits.count == writesBefore + 1)
     }
 
+    /// "Rückgängig" while the completion is still in its hooks (focus timer, effort, calendar blocks) must not overtake them: the
+    /// hook of the reopening would run first and the late hook of the completion would mark the effort as done again.
+    @Test func undoComplete_waitsForTheCompletionHooks() async {
+        let model = makeModel()
+        await model.reload()
+        let id = TaskID(source: .local, rawValue: "Fahrrad")
+        let gate = Gate()
+        var reported: [Bool] = []
+        model.onCompletedItem = { _, _ in await gate.wait() }
+        model.onCompletionChanged = { _, isCompleted in reported.append(isCompleted) }
+
+        let completing = Task { await model.complete(id) }
+        await gate.waitUntilEntered()
+        let undoing = Task { await model.undoComplete() }
+        await waitUntil { local.appliedEdits.count >= 2 }
+        gate.open()
+        await completing.value
+        await undoing.value
+
+        #expect(reported == [true, false])
+        #expect(model.items.contains { $0.id == id && !$0.isCompleted })
+    }
+
     @Test func didSave_editingAnAlreadyCompletedTask_offersNoUndo() async {
         let model = makeModel()
         await model.reload()
@@ -470,6 +493,22 @@ struct RecurringLocalCompletionTests {
         await model.complete(id)
         await model.undoComplete()
         #expect(model.items.filter { $0.id == id }.map(\.due) == [due])
+    }
+
+    /// A repeating task stays open after "Erledigt", so an open item in the conflict answer does not mean that it was reopened
+    /// already. When the occurrence cannot be taken back any more, the list says so instead of keeping the next due date silently.
+    @Test func undoComplete_afterALaterEdit_reportsTheConflictInsteadOfAdoptingTheOpenTask() async throws {
+        let id = try await repeatingTask()
+        await model.complete(id)
+        var edit = TaskEdit()
+        edit.title = .set("Training am Abend")
+        let current = try #require(try await provider.task(id: id))
+        _ = try await provider.apply(edit, to: id, expectedVersion: current.version)
+
+        await model.undoComplete()
+
+        #expect(model.lastError == "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
+        #expect(model.items.filter { $0.id == id }.map(\.due) == [nextDue])
     }
 
     /// The assistant's "complete_task" also frees the day's effort of the series.

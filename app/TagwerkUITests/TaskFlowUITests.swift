@@ -33,6 +33,32 @@ final class TaskFlowUITests: UITestCase {
         scrollTo(edited)
     }
 
+    /// A task that was planned for a day: "Erledigt" in the plan takes it off the day, and "Rückgängig" brings it back to that day
+    /// (the plan forgot the day with the completion before). The demo plans the reminder "Einkaufen" for tomorrow without a time and
+    /// without a due date, so it is shown on that day only because of its planned day. The UI test mode keeps the capsule on screen,
+    /// so the tap does not race the five seconds.
+    func testUndoOfACompletedPlannedTaskBringsItBackToItsDay() {
+        waitFor("Sprechstunde")
+        tapButton("Als Liste zeigen")
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        eventually("The planned task is not on tomorrow's page") { self.hittableRow("Einkaufen") != nil }
+
+        let row = hittableRow("Einkaufen")
+        row?.press(forDuration: 1.0)
+        onScreen(label: "Erledigt").tap()
+        eventually("The completed task is still on the day") { self.hittableRow("Einkaufen") == nil }
+
+        onScreen(label: "Rückgängig").tap()
+        eventually("The task did not come back to the day it was planned for") { self.hittableRow("Einkaufen") != nil }
+    }
+
+    /// The first element on screen whose label starts with the title; the page previews and the other tabs stay in the tree.
+    private func hittableRow(_ title: String) -> XCUIElement? {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", title)).allElementsBoundByIndex
+            .first { $0.exists && $0.isHittable }
+    }
+
     /// The row "Erinnerungen" appears in the sheet once a due date is set, shows the default and opens the selection page.
     func testNewTaskOffersRemindersOnceDueIsSet() {
         tab("Aufgaben")
