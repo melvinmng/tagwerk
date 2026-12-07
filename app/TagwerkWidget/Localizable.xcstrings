@@ -415,6 +415,36 @@
         }
       }
     },
+    "Heute: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today: %@"
+          }
+        }
+      }
+    },
+    "In Tagwerk einschalten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on in Tagwerk"
+          }
+        }
+      }
+    },
+    "Jeden Tag ein Rat aus den Carnegie-Lernkarten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A piece of advice every day from the Carnegie learning cards."
+          }
+        }
+      }
+    },
     "Kurze Pause" : {
       "localizations" : {
         "en" : {
@@ -599,6 +629,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Phase over"
+          }
+        }
+      }
+    },
+    "RAT DES TAGES · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DAILY ADVICE · %lld"
+          }
+        }
+      }
+    },
+    "RAT DES TAGES · KARTE %lld VON %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "RAT DES TAGES · KARTE %1$lld VON %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DAILY ADVICE · CARD %1$lld OF %2$lld"
+          }
+        }
+      }
+    },
+    "RAT · %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ADVICE · %lld"
+          }
+        }
+      }
+    },
+    "Rat des Tages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily advice"
+          }
+        }
+      }
+    },
+    "Rat des Tages ist ausgeschaltet. In Tagwerk einschalten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily advice is turned off. Turn it on in Tagwerk."
+          }
+        }
+      }
+    },
+    "Rat des Tages, Karte %lld: %@. %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rat des Tages, Karte %1$lld: %2$@. %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily advice, card %1$lld: %2$@. %3$@."
           }
         }
       }

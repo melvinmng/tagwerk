@@ -3479,5 +3479,13 @@
   "Ungeplant, %lld Aufgaben": {
     "one": "Unplanned, %lld task",
     "other": "Unplanned, %lld tasks"
-  }
+  },
+  "Jeden Tag ein Rat aus den Carnegie-Lernkarten.": "A piece of advice every day from the Carnegie learning cards.",
+  "RAT · %lld": "ADVICE · %lld",
+  "RAT DES TAGES · %lld": "DAILY ADVICE · %lld",
+  "RAT DES TAGES · KARTE %lld VON %lld": "DAILY ADVICE · CARD %1$lld OF %2$lld",
+  "Heute: %@": "Today: %@",
+  "In Tagwerk einschalten": "Turn on in Tagwerk",
+  "Rat des Tages ist ausgeschaltet. In Tagwerk einschalten.": "Daily advice is turned off. Turn it on in Tagwerk.",
+  "Rat des Tages, Karte %lld: %@. %@.": "Daily advice, card %1$lld: %2$@. %3$@."
 }
