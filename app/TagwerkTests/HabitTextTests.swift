@@ -127,6 +127,30 @@ struct HabitTextTests {
         }
     }
 
+    @Test func countingWorkout_isTheFirstLongEnoughWorkoutOfTheGivenDay() {
+        func workout(_ id: String, minutes: Int) -> WorkoutValue {
+            WorkoutValue(id: id, activity: .running, start: testNow(), minutes: minutes, kilocalories: nil, sourceName: nil, isOwn: true)
+        }
+        let short = workout("short", minutes: IntakeRules.minimumWorkoutMinutes - 1)
+        let long = workout("long", minutes: 42)
+        #expect(HabitText.countingWorkout(in: [short, long]) == long)
+        #expect(HabitText.countingWorkout(in: [short]) == nil)
+        #expect(HabitText.countingWorkout(in: []) == nil, "a day without a workout names none, whatever today holds")
+    }
+
+    @Test func stateLine_namesTheWorkoutOfTheRowsOwnDay() {
+        let german = Locale(identifier: "de_DE")
+        let training = habit(start: day(11, 1), source: .workout)
+        let trainingRow = row(training, .automaticDone)
+        let yesterday = today.adding(days: -1, calendar: calendar)
+        let run = WorkoutValue(id: "1", activity: .running, start: testNow(), minutes: 42, kilocalories: nil, sourceName: nil, isOwn: true)
+        // Yesterday's preview has no workout of its own: it must not borrow the one of today.
+        #expect(HabitText.stateLine(trainingRow, on: yesterday, facts: .empty, workout: HabitText.countingWorkout(in: []), locale: german)
+                == "Automatisch erfüllt")
+        #expect(HabitText.stateLine(trainingRow, on: today, facts: .empty, workout: HabitText.countingWorkout(in: [run]), locale: german)
+                == "Automatisch erfüllt · Laufen 42 min")
+    }
+
     @Test func stateLine_perState() {
         var data = HabitFacts.empty
         data.goalWaterMilliliters = 2000
