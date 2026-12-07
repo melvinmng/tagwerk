@@ -16,14 +16,11 @@ class DayListAuditCase: UITestCase {
     func showDayList(file: StaticString = #filePath, line: UInt = #line) {
         waitFor("Sprechstunde", file: file, line: line)
         alignDayGridToNow(file: file, line: line)
-        // The neighbouring pages of the day view hold buttons with the same name outside the screen: take the one that can be hit. In the
-        // largest text size the header "Ablauf" lies below the fold of the grid page, so the page is dragged until the button shows.
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Als Liste zeigen"))
-        for _ in 0..<12 where !buttons.allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable }) { dragPage(towardsTop: false) }
-        eventually("The button \"Als Liste zeigen\" of the shown day is not on screen", file: file, line: line) {
-            buttons.allElementsBoundByIndex.contains { $0.exists && $0.isHittable }
-        }
-        buttons.allElementsBoundByIndex.first { $0.exists && $0.isHittable }?.tap()
+        // In the largest text size the header "Ablauf" lies below the fold of the grid page, so the page is dragged until the button shows.
+        let button = app.buttons["Als Liste zeigen"].firstMatch
+        for _ in 0..<12 where !(button.exists && button.isHittable) { dragPage(towardsTop: false) }
+        eventually("The button \"Als Liste zeigen\" of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
+        button.tap()
         eventually("The day did not switch to the list", file: file, line: line) {
             self.app.buttons["Als Stundenraster zeigen"].firstMatch.exists
         }
