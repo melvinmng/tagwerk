@@ -36,7 +36,7 @@ class DayListAuditCase: UITestCase {
     /// four drags are enough on a Mac that is not busy, and each drag takes about 3 s on a starved CI runner (run 47680398449: 25 drags in
     /// 73 s), which the test would spend dragging a list that does not move any more.
     func scrollToEndOfList() {
-        // The header of the shown page: the copies on the neighbouring pages lie beside the screen (x below 0 or from 402 pt on).
+        // The header of the shown page, at the leading edge of the screen.
         let header = app.staticTexts.matching(NSPredicate(format: "label == %@", "Überfällig"))
         func headerTop() -> CGFloat? {
             header.allElementsBoundByIndex.lazy.map(\.frame).first { $0.minX >= 0 && $0.minX < 100 }?.minY

@@ -16,8 +16,8 @@ final class DayGridDragUITests: UITestCase {
 
     private var windowFrame: CGRect { app.windows.firstMatch.frame }
 
-    /// The elements with this label that lie inside the window and can be hit. "Planen" keeps the neighbouring days as page previews
-    /// in the tree, so a plain query also finds copies beside the window.
+    /// The elements with this label that lie inside the window and can be hit (an element of the grid scrolled out of view can stay in the
+    /// tree).
     private func onScreenElements(label: String) -> [XCUIElement] {
         let window = windowFrame
         return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
