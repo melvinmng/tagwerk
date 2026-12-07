@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// Rules of dragging a task from the "Ohne Uhrzeit" panel into the grid, kept apart from the view so they can be tested.
 /// The drag state itself lives in a `@GestureState` of the screen: the system resets it when the gesture ends or is
