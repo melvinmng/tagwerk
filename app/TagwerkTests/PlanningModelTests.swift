@@ -854,6 +854,57 @@ struct PlanningModelTests {
         #expect(calendarStore.event(id: block.id)?.start == at(20, 10))
     }
 
+    @Test func moveTask_dayScope_checksTheCollisionsOfAnotherDay() async throws {
+        addTask("Lesen", estimate: 60)
+        await taskList.reload()
+        let lesen = try #require(taskList.items.first { $0.title == "Lesen" })
+        let block = try blocks.createBlock(for: lesen, start: at(19, 9), minutes: 60)
+        planStore.assign(lesen.id, to: PlanDay(year: 2026, month: 11, day: 19))
+        calendarStore.storedEvents.append(CalendarEvent(id: "busy", externalID: nil, calendarID: "work", title: "Termin",
+                                                        start: at(20, 9), end: at(20, 10), isAllDay: false, url: nil,
+                                                        isBusy: true, version: "1"))
+        let model = await model()
+        #expect(model.scope == .day)  // the shown range holds only today, not the target day
+
+        await model.moveTask(lesen.id, to: PlanDay(year: 2026, month: 11, day: 20))
+
+        #expect(calendarStore.event(id: block.id)?.start == at(20, 10))
+    }
+
+    @Test func moveTasks_dayScope_reservesTheStretchForTheNextTask() async throws {
+        addTask("Lesen", estimate: 60)
+        addTask("Schreiben", estimate: 60)
+        await taskList.reload()
+        let lesen = try #require(taskList.items.first { $0.title == "Lesen" })
+        let schreiben = try #require(taskList.items.first { $0.title == "Schreiben" })
+        let first = try blocks.createBlock(for: lesen, start: at(19, 9), minutes: 60)
+        let second = try blocks.createBlock(for: schreiben, start: at(19, 9), minutes: 60)
+        planStore.assign(lesen.id, to: PlanDay(year: 2026, month: 11, day: 19))
+        planStore.assign(schreiben.id, to: PlanDay(year: 2026, month: 11, day: 19))
+        let model = await model()
+
+        await model.moveTasks([lesen.id, schreiben.id], to: PlanDay(year: 2026, month: 11, day: 20))
+
+        let starts = [first.id, second.id].compactMap { calendarStore.event(id: $0)?.start }.sorted()
+        #expect(starts == [at(20, 9), at(20, 10)])  // no overlap on the target day
+    }
+
+    @Test func moveTask_toToday_neverPlacesTheBlockBeforeNow() async throws {
+        addTask("Lesen", estimate: 60)
+        await taskList.reload()
+        let lesen = try #require(taskList.items.first { $0.title == "Lesen" })
+        // 09:00 on the target day has passed (now is 10:00), so the kept time is not free any more.
+        let block = try blocks.createBlock(for: lesen, start: at(19, 9), minutes: 60)
+        planStore.assign(lesen.id, to: PlanDay(year: 2026, month: 11, day: 19))
+        let model = await model()
+
+        await model.moveTask(lesen.id, to: today)
+
+        let moved = try #require(calendarStore.event(id: block.id))
+        #expect(moved.start >= testNow())
+        #expect(calendar.isDate(moved.start, inSameDayAs: testNow()))
+    }
+
     @Test func stepSelectedDay_crossesIntoNextMonth() async {
         let model = await model()
         model.scope = .month
