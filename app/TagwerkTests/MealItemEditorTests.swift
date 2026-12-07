@@ -3,6 +3,7 @@ import Testing
 import TagwerkCore
 @testable import Tagwerk
 
+@MainActor
 struct MealItemEditorTests {
     /// An estimate of the AI with values that have more decimal places than a number field shows.
     private func estimate() -> MealItem {
