@@ -82,20 +82,25 @@ struct NoteImportGateTests {
 }
 
 @MainActor
+final class CancellationProbe {
+    var sawCancellation: Bool?
+}
+
+@MainActor
 struct NoteImportTasksTests {
     @Test func cancelAll_cancelsRunningImports() async {
         let tasks = NoteImportTasks()
-        var cancelledAfterWaiting: Bool?
+        let probe = CancellationProbe()
         await withCheckedContinuation { (finished: CheckedContinuation<Void, Never>) in
             tasks.start {
                 try? await Task.sleep(for: .seconds(60))
-                cancelledAfterWaiting = Task.isCancelled
+                probe.sawCancellation = Task.isCancelled
                 finished.resume()
             }
             #expect(tasks.isRunning)
             tasks.cancelAll()
         }
-        #expect(cancelledAfterWaiting == true)
+        #expect(probe.sawCancellation == true)
         #expect(!tasks.isRunning)
     }
 
