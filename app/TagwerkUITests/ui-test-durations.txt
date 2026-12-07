@@ -40,7 +40,7 @@ KeyboardDismissalUITests 75
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
-NoteLockUITests 260
+NoteLockUITests 300
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
