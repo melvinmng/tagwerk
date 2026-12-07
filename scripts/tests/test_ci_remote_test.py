@@ -235,7 +235,9 @@ sys.stdout.write(output)
 '''
 
 
-class FlowTests(GitFixture):
+class FlowFixture(GitFixture):
+    """A pushed branch, a stub gh that answers from canned JSON and a stubbed check of the inputs."""
+
     def setUp(self):
         super().setUp()
         self.git(self.work, "push", "-u", "origin", "feature")
@@ -249,8 +251,10 @@ class FlowTests(GitFixture):
         gh.chmod(0o755)
         self.state_path = Path(self.directory.name) / "state.json"
         self.write_state({"head": self.head, "view": self.view("completed", "success", ["success", "success"]), "report": ""})
+        # The default of the script is auto, which reads this Mac and the queue of GitHub; the flow tests of the GitHub path pin the old
+        # behaviour, the tests of the local fallback below choose their own.
         environment = mock.patch.dict(os.environ, {"PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "STUB_GH_STATE": str(self.state_path),
-                                                   "CI_REMOTE_TEST_POLL_SECONDS": "0.01"})
+                                                   "CI_REMOTE_TEST_POLL_SECONDS": "0.01", "TAGWERK_CI_WHERE": "github"})
         environment.start()
         self.addCleanup(environment.stop)
         plan = mock.patch.object(remote, "check_plan", return_value={"reason": "stub plan"})
@@ -275,6 +279,9 @@ class FlowTests(GitFixture):
             code = remote.main(["--branch", "feature", "--out", str(Path(self.directory.name) / "out"), *arguments])
         return code, output.getvalue()
 
+
+
+class FlowTests(FlowFixture):
     def test_aPassingSelectionRun_dispatchesWithTheTokenAndPrintsTheResult(self):
         (Path(self.directory.name) / "out").mkdir()
         state = self.read_state()
@@ -349,6 +356,179 @@ class FlowTests(GitFixture):
         self.assertEqual(code, remote.EXIT_REFUSED)
         self.assertIn("Unknown UI test class", output)
         self.assertEqual(self.read_state().get("calls", []), [])
+
+
+class LocalFallbackFlowTests(FlowFixture):
+    """The choice between GitHub and this Mac, with the measurements and the local run replaced. The tests of the logic are in
+    test_ci_local_fallback.py; here it is only checked that the script follows the decision and prints what an agent needs."""
+
+    def setUp(self):
+        super().setUp()
+        fallback = remote.local
+        self.fallback = fallback
+        self.full_queue = fallback.GithubLoad(running=5, queued=11, runs=16)
+        self.gate = fallback.Snapshot(pressure=1, swap_used_gb=7.0, load1=4.0, ncpu=10, power_source="AC Power", disk_free_gb=60.0)
+        self.queue = mock.patch.object(fallback, "fetch_github_load", side_effect=lambda gh: self.full_queue)
+        self.snapshot = mock.patch.object(remote, "read_gate_snapshot", side_effect=lambda override: self.gate)
+        self.estimate = mock.patch.object(remote, "estimate_per_repetition", return_value=60.0)
+        self.runner_calls = []
+        self.local_result = fallback.LocalResult("passed", log_dir=str(Path(self.directory.name) / "logs"),
+                                                 stages=[("ui", 0, str(Path(self.directory.name) / "logs" / "ui"))])
+        outer = self
+
+        class FakeRunner:
+            def run(self, plan):
+                outer.runner_calls.append(plan)
+                return outer.local_result
+
+        self.make_runner = mock.patch.object(remote, "make_local_runner", return_value=FakeRunner())
+        self.prune = mock.patch.object(fallback, "prune_old_logs")
+        for patcher in (self.queue, self.snapshot, self.estimate, self.make_runner, self.prune):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = mock.patch.dict(os.environ, {"TAGWERK_CI_WHERE": "auto"})
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def dispatched(self):
+        return [call for call in self.read_state().get("calls", []) if call[:2] == ["workflow", "run"]]
+
+    def test_explainShowsTheDecisionAndTheValuesAndStartsNothing(self):
+        code, output = self.run_main("ShortUITests", "--explain")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("5 running, 11 queued", output)
+        self.assertIn("Local gate (measured): open", output)
+        self.assertIn("Decision: LOCAL: GitHub is full: 5 running + 11 queued + 1 needed > 5 macOS jobs", output)
+        self.assertEqual((self.dispatched(), self.runner_calls), ([], []))
+
+    def test_explainWithoutTestsAndForAnUnpushedBranch(self):
+        self.commit("local only")
+        code, output = self.run_main("--explain")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Note (a real run would be refused)", output)
+        self.assertIn("Decision:", output)
+
+    def test_explainWithWhereGithubSaysSo(self):
+        code, output = self.run_main("ShortUITests", "--explain", "--where", "github")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Decision: GITHUB: --where github", output)
+
+    def test_aFullGithubAndAMacWithRoomRunsLocallyWithoutDispatching(self):
+        code, output = self.run_main("ShortUITests", "--repeat", "3", "--collect")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Where: LOCAL", output)
+        self.assertEqual(self.dispatched(), [])
+        plan = self.runner_calls[0]
+        self.assertEqual((plan.selection, plan.repeat, plan.collect, plan.run_fast, plan.sha), ("ShortUITests", 3, "collect", False, self.head))
+        self.assertRegex(plan.token, r"^rt-\d{14}-[0-9a-f]{6}$")
+        self.assertIn("Local run on this Mac: passed", output)
+
+    def test_aFreeGithubGetsTheRun(self):
+        self.full_queue = self.fallback.GithubLoad(running=1, queued=0, runs=1)
+        code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Where: GITHUB (GitHub starts it at once", output)
+        self.assertEqual(len(self.dispatched()), 1)
+        self.assertEqual(self.runner_calls, [])
+
+    def test_aClosedGateQueuesOnGithub(self):
+        self.gate.pressure = 2
+        code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Where: GITHUB", output)
+        self.assertIn("memory pressure is warn", output)
+        self.assertEqual((len(self.dispatched()), self.runner_calls), (1, []))
+
+    def test_aQueueThatCannotBeReadMeansGithub(self):
+        self.queue.stop()
+        failing = mock.patch.object(self.fallback, "fetch_github_load", side_effect=self.fallback.GithubUnavailable("HTTP 502"))
+        failing.start()
+        self.addCleanup(failing.stop)
+        code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Where: GITHUB (the queue of GitHub could not be read", output)
+        self.assertEqual(len(self.dispatched()), 1)
+
+    def test_aFullRunAndANoWaitRunNeverRunLocally(self):
+        for arguments in (["--full"], ["ShortUITests", "--no-wait"]):
+            code, output = self.run_main(*arguments)
+            self.assertEqual(code, remote.EXIT_PASSED, output)
+            self.assertIn("Where: GITHUB", output)
+        self.assertEqual(self.runner_calls, [])
+
+    def test_aRunThatDoesNotFitTheLocalBudgetGoesToGithub(self):
+        with mock.patch.object(remote, "estimate_per_repetition", return_value=600.0):
+            code, output = self.run_main("ShortUITests", "--repeat", "10")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("does not fit the local budget of 30 min", output)
+        self.assertEqual(self.runner_calls, [])
+
+    def test_aFailedLocalRunExitsWithOneAndNamesTheFailedTests(self):
+        logs = Path(self.directory.name) / "logs" / "ui"
+        logs.mkdir(parents=True)
+        (logs / "iteration-1.log").write_text("Test Case '-[TagwerkUITests.NotesUITests testOther]' failed (3.0 seconds).\n")
+        (logs / "ui-repetition-report.txt").write_text("Iterations: 1 of 1 expected\n")
+        self.local_result = self.fallback.LocalResult("failed", log_dir=str(logs.parent), stages=[("ui", 1, str(logs))])
+        code, output = self.run_main("NotesUITests")
+        self.assertEqual(code, remote.EXIT_FAILED, output)
+        self.assertIn("Local run on this Mac: failed", output)
+        self.assertIn("Iterations: 1 of 1 expected", output)
+        self.assertIn("- NotesUITests/testOther", output)
+        self.assertEqual(self.dispatched(), [])
+
+    def test_aRunThatMovedIsDispatchedToGithubWithTheReason(self):
+        self.local_result = self.fallback.LocalResult("moved", "memory pressure is warn (level 2) for 60 s", log_dir="/logs/x")
+        code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("MOVED TO GITHUB: memory pressure is warn (level 2) for 60 s. Logs of the local attempt: /logs/x", output)
+        self.assertIn("Run 77 started", output)
+        dispatch = self.dispatched()[0]
+        self.assertIn("selection=ShortUITests", dispatch)
+        self.assertIn("repeat=1", dispatch)
+
+    def test_whereLocalWithAClosedGateIsRefusedWithTheReasons(self):
+        self.gate.load1 = 30.0
+        code, output = self.run_main("ShortUITests", "--where", "local")
+        self.assertEqual(code, remote.EXIT_REFUSED, output)
+        self.assertIn("load average 30.0", output)
+        self.assertIn("--ignore-load", output)
+        self.assertEqual((self.dispatched(), self.runner_calls), ([], []))
+
+    def test_ignoreLoadStartsLocallyAnyway(self):
+        self.gate.load1 = 30.0
+        code, output = self.run_main("ShortUITests", "--where", "local", "--ignore-load")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertEqual(len(self.runner_calls), 1)
+
+    def test_whereLocalForAFullRunIsRefused(self):
+        code, output = self.run_main("--full", "--where", "local")
+        self.assertEqual(code, remote.EXIT_REFUSED, output)
+        self.assertIn("--full never runs locally", output)
+
+    def test_whereLocalAndNoWaitAreAUsageError(self):
+        self.assertEqual(self.run_main("ShortUITests", "--where", "local", "--no-wait")[0], remote.EXIT_USAGE)
+
+    def test_theEnvironmentVariableChoosesTheDefaultAndAWrongValueIsAUsageError(self):
+        with mock.patch.dict(os.environ, {"TAGWERK_CI_WHERE": "github"}):
+            code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertEqual((len(self.dispatched()), self.runner_calls), (1, []))
+        with mock.patch.dict(os.environ, {"TAGWERK_CI_WHERE": "moon"}):
+            self.assertEqual(self.run_main("ShortUITests")[0], remote.EXIT_USAGE)
+        with mock.patch.dict(os.environ, {"TAGWERK_CI_LOAD_FACTOR": "lots"}):
+            self.assertEqual(self.run_main("ShortUITests")[0], remote.EXIT_USAGE)
+
+    def test_dryRunLocalStartsNothing(self):
+        code, output = self.run_main("ShortUITests", "--dry-run")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("Dry run: would run locally", output)
+        self.assertEqual((self.dispatched(), self.runner_calls), ([], []))
+
+    def test_theTestGateOverrideIsAnnounced(self):
+        with mock.patch.dict(os.environ, {"TAGWERK_CI_TEST_GATE": "open"}):
+            code, output = self.run_main("ShortUITests")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertIn("TAGWERK_CI_TEST_GATE is set", output)
 
 
 if __name__ == "__main__":
