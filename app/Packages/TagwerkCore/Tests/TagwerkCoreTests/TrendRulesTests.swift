@@ -51,6 +51,41 @@ struct TrendRulesTests {
         #expect(november?.isOverBudget == false)
     }
 
+    @Test func means_inTheYearWeighEveryDayAlike() {
+        // 30 days of November with 100 g of protein, a single day of October with 200 g: the unweighted mean of the two bars would be 150.
+        var days: [PlanDay: DayFigure] = [:]
+        for offset in 0..<20 {
+            let item = figure(-offset, kcal: 2000, protein: 100, water: 2000)
+            days[item.0] = item.1
+        }
+        let october = PlanDay(year: 2026, month: 10, day: 15)
+        days[october] = DayFigure(day: october, eatenKcal: 1800, proteinGrams: 200, waterMilliliters: 3000)
+        let buckets = TrendRules.buckets(.year, days: days, today: today, calendar: calendar)
+        let means = TrendRules.means(of: buckets)
+        #expect(means.protein == (20 * 100.0 + 200) / 21)
+        #expect(means.water == (20 * 2000.0 + 3000) / 21)
+        #expect(means.fiber == nil, "no day has fibre")
+    }
+
+    @Test func means_countOnlyTheDaysThatHaveTheValue() {
+        // Protein on two days, water on one other: each mean is taken over its own days.
+        var days: [PlanDay: DayFigure] = [:]
+        for (offset, protein) in [(0, 90.0), (-1, 110.0)] {
+            let item = figure(offset, kcal: 2000, protein: protein)
+            days[item.0] = item.1
+        }
+        let water = figure(-2, kcal: nil, water: 1500)
+        days[water.0] = water.1
+        let means = TrendRules.means(of: TrendRules.buckets(.week, days: days, today: today, calendar: calendar))
+        #expect(means.protein == 100)
+        #expect(means.water == 1500)
+    }
+
+    @Test func means_withoutBuckets_areUnknown() {
+        let means = TrendRules.means(of: [])
+        #expect(means.protein == nil && means.fiber == nil && means.water == nil)
+    }
+
     @Test func isOverBudget_comparesTheMeans() {
         let bucket = TrendBucket(first: today, last: today, eatenKcal: 2500, budgetKcal: 2400, daysWithEntries: 1)
         #expect(bucket.isOverBudget)

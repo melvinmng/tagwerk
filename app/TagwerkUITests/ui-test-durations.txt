@@ -49,7 +49,7 @@ ProjectBoardUITests 660
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
-RoutineUITests 390
+RoutineUITests 400
 SearchUITests 170
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165

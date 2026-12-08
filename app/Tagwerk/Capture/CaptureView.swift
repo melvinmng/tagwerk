@@ -148,7 +148,7 @@ struct CaptureView: View {
                     Section { HealthCard(model: model) }
                 }
                 RoutinesSection(model: environment.routines, day: data.day)
-                HabitsSection(model: environment.habits, capture: model, day: data.day) { showsHabitList = true }
+                HabitsSection(model: environment.habits, day: data.day, workouts: data.workouts) { showsHabitList = true }
                 // Below the routine cards: the card is an overview of the day, so the cards of the day stay within reach of the head.
                 // The nutrients come before the entry to the trends (#318): the card belongs to the day, the entry is a way out of it.
                 Section { NutrientCardView(rows: model.nutrientRows(for: data.figures)) }

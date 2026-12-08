@@ -213,20 +213,16 @@ final class NoteFieldModel {
 /// dream log of the morning start, a plain field with a microphone that is never sent anywhere.
 struct NoteField: View {
     let model: NoteFieldModel
+    /// The state the sheets of this field need; owned by the sheet around the form (see `NoteFieldSession`).
+    @Bindable var session: NoteFieldSession
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
-    @State private var voice: VoiceInputModel?
-    @State private var creatingTask = false
-    @State private var suggestions: NoteSuggestionModel?
-    @State private var asksConsent = false
-    /// The issue card whose target is being chosen.
-    @State private var targetCardID: String?
-    /// The card whose sheet "Vorschlag anpassen" is open.
-    @State private var adjustingCardID: String?
     @State private var flushID = UUID()
     @FocusState private var followUpFocused: Bool
 
     private var isDreamLog: Bool { model.kind == .dream }
+    private var voice: VoiceInputModel? { session.voice }
+    private var suggestions: NoteSuggestionModel? { session.suggestions }
 
     /// Title, folder symbol and folder role of the field (RO4): the brain dump of both sheets wears the symbol and colour
     /// of the folder "Brain Dump", the dream log those of "Dream Log", so field and folder are recognised as the same thing.
@@ -279,37 +275,6 @@ struct NoteField: View {
                 environment.notes.unregisterFlush(id: flushID)
                 model.flush()
             }
-            .onChange(of: environment.routines.sheet) { _, sheet in
-                guard sheet == nil else { return }
-                // The sheet closed: a recording ends, open cards expire and no answer may arrive for it later.
-                voice?.cancel()
-                model.flush()
-                suggestions?.reset()
-            }
-            .sheet(isPresented: $creatingTask) {
-                NewTaskSheet(model: environment.taskList, prefilledTitle: model.taskTitle, onCreated: { model.taskCreated() })
-            }
-            .sheet(item: Binding(get: { targetCardID.map(TargetRequest.init) }, set: { targetCardID = $0?.id })) { request in
-                if let suggestions, let sheet = suggestions.targetSheetModel(for: request.id) {
-                    IssueTargetSheet(model: sheet) { repository, projectIDs, assignees in
-                        suggestions.setTarget(request.id, repository: repository, projectIDs: projectIDs, assignees: assignees)
-                    }
-                }
-            }
-            .sheet(item: Binding(get: { adjustingCardID.map(TargetRequest.init) }, set: { adjustingCardID = $0?.id })) { request in
-                if let suggestions, let card = suggestions.cards.first(where: { $0.id == request.id }) {
-                    ProposalAdjustSheet(assistant: suggestions, call: card.call)
-                }
-            }
-            .sheet(isPresented: $asksConsent) {
-                NoteConsentSheet(
-                    onAgree: {
-                        environment.settings.noteSuggestionConsent = true
-                        asksConsent = false
-                        fetchSuggestions()
-                    },
-                    onDecline: { asksConsent = false })
-            }
         } header: {
             HStack {
                 let label = Self.headerLabel(for: model.kind)
@@ -358,13 +323,13 @@ struct NoteField: View {
             Text("Vielleicht hat dir der Brain Dump Klarheit gegeben.").foregroundStyle(.secondaryText)
             if card.offersSuggestions {
                 Button {
-                    if environment.settings.noteSuggestionConsent { fetchSuggestions() } else { asksConsent = true }
+                    if environment.settings.noteSuggestionConsent { fetchSuggestions() } else { session.asksConsent = true }
                 } label: {
                     Label("Vorschläge holen", systemImage: "sparkles")
                 }
                 .disabled(suggestions?.phase == .loading)
             }
-            Button { creatingTask = true } label: { Label("Als Aufgabe anlegen", systemImage: "plus.circle") }
+            Button { session.creatingTask = true } label: { Label("Als Aufgabe anlegen", systemImage: "plus.circle") }
         } header: {
             Text("Willst du etwas ändern?")
                 .foregroundStyle(.secondaryText)
@@ -402,7 +367,7 @@ struct NoteField: View {
                                    onDecline: { suggestions.decline(card.id) },
                                    canConfirm: !card.needsTarget,
                                    accessory: targetRow(card, in: suggestions),
-                                   onAdjust: card.status == .pending && card.text.canAdjust ? { adjustingCardID = card.id } : nil)
+                                   onAdjust: card.status == .pending && card.text.canAdjust ? { session.adjustingCardID = card.id } : nil)
                 }
                 // Cards that wait for a target are not part of it (review focus 10).
                 if suggestions.confirmableCount > 1 {
@@ -462,7 +427,7 @@ struct NoteField: View {
         }
         let value = suggestions.targetValue(of: card)
         return AnyView(
-            Button { targetCardID = card.id } label: {
+            Button { session.targetCardID = card.id } label: {
                 HStack(spacing: 4) {
                     Text(summary).font(.subheadline)
                     Image(systemName: "chevron.right").imageScale(.small)
@@ -478,7 +443,37 @@ struct NoteField: View {
     }
 
     /// Saves the note first, so the text that is sent is the text that is stored.
-    private func fetchSuggestions() {
+    private func fetchSuggestions() { session.fetchSuggestions(for: model) }
+
+    private func prepareVoice() {
+        // The dream log has no suggestions, so it needs no model that could send anything.
+        if suggestions == nil, !isDreamLog { session.suggestions = environment.makeNoteSuggestionModel() }
+        guard voice == nil else { return }
+        let input = VoiceInputFactory.make(environment, place: .notes)
+        input.readDraft = { model.draftBeforeCursor() }
+        input.writeDraft = { model.writeDictation($0) }
+        input.onSend = { _ in }
+        session.voice = input
+    }
+}
+
+/// What the sheets of a `NoteField` need to present and to clean up: the voice input, the suggestions and the flags of the four
+/// sheets (new task, consent, target of a card, adjusting a card). A `NoteField` is a few rows of a `Form`, and a row that scrolls
+/// out of sight is taken down by the list, together with the sheets and the observers attached to it. So the owner of the form
+/// (`MorningSheet`, `EveningSheet`) holds this object and attaches `noteFieldSheets` outside of the form, where they stay mounted.
+@MainActor @Observable
+final class NoteFieldSession {
+    var voice: VoiceInputModel?
+    var suggestions: NoteSuggestionModel?
+    var creatingTask = false
+    var asksConsent = false
+    /// The issue card whose target is being chosen.
+    var targetCardID: String?
+    /// The card whose sheet "Vorschlag anpassen" is open.
+    var adjustingCardID: String?
+
+    /// Saves the note first, so the text that is sent is the text that is stored.
+    func fetchSuggestions(for model: NoteFieldModel) {
         guard let suggestions else { return }
         model.flush()
         guard let noteID = model.noteID else { return }
@@ -487,15 +482,57 @@ struct NoteField: View {
         Task { await suggestions.fetch(noteID: noteID, text: text, kind: kind) }
     }
 
-    private func prepareVoice() {
-        // The dream log has no suggestions, so it needs no model that could send anything.
-        if suggestions == nil, !isDreamLog { suggestions = environment.makeNoteSuggestionModel() }
-        guard voice == nil else { return }
-        let input = VoiceInputFactory.make(environment, place: .notes)
-        input.readDraft = { model.draftBeforeCursor() }
-        input.writeDraft = { model.writeDictation($0) }
-        input.onSend = { _ in }
-        voice = input
+    /// The sheet that holds the field closed: a recording ends, open cards expire and no answer may arrive for it later.
+    func sheetClosed(model: NoteFieldModel) {
+        voice?.cancel()
+        model.flush()
+        suggestions?.reset()
+    }
+}
+
+extension View {
+    /// The sheets of a `NoteField` and the clean-up when the sheet around it closes. Attach it to a view that stays mounted, not to
+    /// a row of the form: a sheet on a row that has scrolled away does not present, and the clean-up would not run.
+    func noteFieldSheets(model: NoteFieldModel, session: NoteFieldSession) -> some View {
+        modifier(NoteFieldSheets(model: model, session: session))
+    }
+}
+
+private struct NoteFieldSheets: ViewModifier {
+    let model: NoteFieldModel
+    @Bindable var session: NoteFieldSession
+    @Environment(AppEnvironment.self) private var environment
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: environment.routines.sheet) { _, sheet in
+                guard sheet == nil else { return }
+                session.sheetClosed(model: model)
+            }
+            .sheet(isPresented: $session.creatingTask) {
+                NewTaskSheet(model: environment.taskList, prefilledTitle: model.taskTitle, onCreated: { model.taskCreated() })
+            }
+            .sheet(item: Binding(get: { session.targetCardID.map(TargetRequest.init) }, set: { session.targetCardID = $0?.id })) { request in
+                if let suggestions = session.suggestions, let sheet = suggestions.targetSheetModel(for: request.id) {
+                    IssueTargetSheet(model: sheet) { repository, projectIDs, assignees in
+                        suggestions.setTarget(request.id, repository: repository, projectIDs: projectIDs, assignees: assignees)
+                    }
+                }
+            }
+            .sheet(item: Binding(get: { session.adjustingCardID.map(TargetRequest.init) }, set: { session.adjustingCardID = $0?.id })) { request in
+                if let suggestions = session.suggestions, let card = suggestions.cards.first(where: { $0.id == request.id }) {
+                    ProposalAdjustSheet(assistant: suggestions, call: card.call)
+                }
+            }
+            .sheet(isPresented: $session.asksConsent) {
+                NoteConsentSheet(
+                    onAgree: {
+                        environment.settings.noteSuggestionConsent = true
+                        session.asksConsent = false
+                        session.fetchSuggestions(for: model)
+                    },
+                    onDecline: { session.asksConsent = false })
+            }
     }
 }
 

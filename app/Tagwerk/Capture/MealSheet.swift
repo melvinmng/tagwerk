@@ -771,22 +771,53 @@ struct EditedItem: Identifiable {
 }
 
 /// Values of one item. Saving typed values makes the item exact (no "~").
-private struct MealItemEditor: View {
+struct MealItemEditor: View {
     let item: MealItem
     let onSave: (MealItem) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var amount = ""
+    @State private var name: String
+    @State private var amount: String
     @State private var kcal: Double?
     @State private var protein: Double?
     @State private var carbs: Double?
     @State private var fat: Double?
     /// The further nutrients per portion; an empty field is unknown.
-    @State private var nutrients = NutrientValues()
-    @State private var showsFurtherNutrients = false
-    @State private var prepared = false
+    @State private var nutrients: NutrientValues
+    @State private var showsFurtherNutrients: Bool
     /// The nutrients the user has switched on (fiber and sugar are always there).
     let visibleNutrients: [Nutrient]
+
+    /// The fields start with the values of the item. A `DecimalField` reads its value once when it is created, so they are set
+    /// before the first render and not in `onAppear` (the order of the `onAppear` calls of a parent and its fields is not defined).
+    init(item: MealItem, onSave: @escaping (MealItem) -> Void, visibleNutrients: [Nutrient]) {
+        self.item = item
+        self.onSave = onSave
+        self.visibleNutrients = visibleNutrients
+        _name = State(initialValue: item.name)
+        _amount = State(initialValue: item.amount)
+        _kcal = State(initialValue: item.kcal > 0 ? item.kcal : nil)
+        _protein = State(initialValue: item.protein)
+        _carbs = State(initialValue: item.carbs)
+        _fat = State(initialValue: item.fat)
+        _nutrients = State(initialValue: item.nutrients)
+        _showsFurtherNutrients = State(initialValue: visibleNutrients.contains { item.nutrients[$0] != nil })
+    }
+
+    /// The item after "Übernehmen": typed energy or macros make it exact (no "~", no range); a change of the name, the amount or
+    /// the further nutrients alone keeps an estimate an estimate. A field the user did not touch holds the exact value of the item.
+    static func updated(_ item: MealItem, name: String, amount: String, kcal: Double?, protein: Double?, carbs: Double?, fat: Double?,
+                        nutrients: NutrientValues) -> MealItem {
+        var updated = item
+        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.amount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+        let changedValues = kcal != item.kcal || protein != item.protein || carbs != item.carbs || fat != item.fat
+        if changedValues || !item.isEstimated {
+            updated = updated.overridden(kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0)
+        }
+        // The nutrients come from the fields; changing only them does not turn an estimate into typed values.
+        updated.nutrients = nutrients
+        return updated
+    }
 
     var body: some View {
         NavigationStack {
@@ -829,32 +860,12 @@ private struct MealItemEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
-                        var updated = item
-                        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        updated.amount = amount.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let changedValues = kcal != item.kcal || protein != item.protein || carbs != item.carbs || fat != item.fat
-                        if changedValues || !item.isEstimated {
-                            updated = updated.overridden(kcal: kcal ?? 0, protein: protein ?? 0, carbs: carbs ?? 0, fat: fat ?? 0)
-                        }
-                        // The nutrients come from the fields; changing only them does not turn an estimate into typed values.
-                        updated.nutrients = nutrients
-                        onSave(updated)
+                        onSave(Self.updated(item, name: name, amount: amount, kcal: kcal, protein: protein, carbs: carbs, fat: fat,
+                                            nutrients: nutrients))
                         dismiss()
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !(kcal.map { $0.isFinite && $0 > 0 } ?? false))
                 }
-            }
-            .onAppear {
-                guard !prepared else { return }
-                prepared = true
-                name = item.name
-                amount = item.amount
-                kcal = item.kcal > 0 ? item.kcal : nil
-                protein = item.protein
-                carbs = item.carbs
-                fat = item.fat
-                nutrients = item.nutrients
-                showsFurtherNutrients = visibleNutrients.contains { nutrients[$0] != nil }
             }
         }
         .presentationDetents([.medium, .large])
@@ -872,10 +883,18 @@ private struct MealItemEditor: View {
 
 /// A number field that updates its value on every keystroke (a `value:` text field only commits on return,
 /// and the decimal pad has none). Accepts comma or point.
+///
+/// The text is derived from the value once, when the field is created, and the value is only written back when the user
+/// types. Showing a value therefore never changes it: a value with more decimal places than the field shows (239.04 kcal
+/// is shown as "239,0") keeps its full precision until the user edits the field.
 struct DecimalField: View {
     @Binding var value: Double?
-    @State private var text = ""
-    @State private var loaded = false
+    @State private var text: String
+
+    init(value: Binding<Double?>) {
+        _value = value
+        _text = State(initialValue: value.wrappedValue.map { Self.format($0) } ?? "")
+    }
 
     var body: some View {
         TextField("–", text: $text)
@@ -883,15 +902,15 @@ struct DecimalField: View {
             .keyboardDoneButton()
             .multilineTextAlignment(.trailing)
             .frame(maxWidth: 100)
-            .onAppear {
-                guard !loaded else { return }
-                loaded = true
-                text = value.map { Self.format($0) } ?? ""
-            }
             .onChange(of: text) { _, newText in
-                let parsed = Double(newText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
-                value = parsed.flatMap { $0.isFinite ? $0 : nil }
+                value = Self.parse(newText)
             }
+    }
+
+    /// The value of typed text: comma or point, empty or unreadable text is unknown.
+    static func parse(_ text: String) -> Double? {
+        let parsed = Double(text.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces))
+        return parsed.flatMap { $0.isFinite ? $0 : nil }
     }
 
     /// "5" or "1,5" in German, "1.5" in English: the decimal separator follows the locale; typing accepts both.

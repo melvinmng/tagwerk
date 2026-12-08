@@ -9,6 +9,8 @@ struct EveningSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var review: RoutinesModel.DayReview?
     @State private var note: NoteFieldModel
+    /// The sheets and clean-up of the field hang on the stack below, not on its rows.
+    @State private var noteSession = NoteFieldSession()
     @State private var journalSheet: JournalSheetTarget?
     @State private var isStartingBibleStudy = false
     @State private var bibleSheet: JournalSheetTarget?
@@ -79,7 +81,7 @@ struct EveningSheet: View {
                     }
                 }
 
-                NoteField(model: note)
+                NoteField(model: note, session: noteSession)
 
                 TimeWithGodSection(day: day, showsJournal: true,
                                    showsBibleStudy: model.settings.bibleStudyOffer.isOffered(in: .routineEvening),
@@ -136,6 +138,7 @@ struct EveningSheet: View {
                 review = local
                 review = await model.addingClosedIssues(to: local, day: day)
             }
+            .noteFieldSheets(model: note, session: noteSession)
             .sheet(item: $journalSheet) { target in NoteEditorSheet(noteID: target.id) }
             .sheet(isPresented: $isStartingBibleStudy) {
                 BibleStudyStartSheet(store: environment.notes) { noteID in bibleSheet = JournalSheetTarget(id: noteID) }
