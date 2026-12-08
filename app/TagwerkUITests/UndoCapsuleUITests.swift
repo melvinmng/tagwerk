@@ -1,0 +1,143 @@
+import XCTest
+
+/// The central capsule with "Rückgängig" (plan 2026-12-07, UNDO-5/UNDO-6): it appears where the user ticks a task off, also in the
+/// plan and in sheets, and undoing brings the task back to its day or its due date. The UI test mode keeps the capsule on screen
+/// (no five-second timer), so a tap does not race the time; the timer itself is covered by the unit tests of `UndoCenter`.
+final class UndoCapsuleUITests: UITestCase {
+    /// Pinned to the morning (09:30) like the other task flow tests, so the day views give the same result at every hour.
+    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+
+    private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
+
+    /// Creates a local task through "Neue Aufgabe" in "Aufgaben".
+    private func createLocalTask(_ title: String) {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: title)
+        tapButton("Hinzufügen")
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].waitForExistence(timeout: Self.timeout),
+                      "The new task is not in the list")
+    }
+
+    /// The title of a row of the plan's list that is on screen (the capsule shows the same title, but outside a list row).
+    private func hittableRow(_ title: String) -> XCUIElement? {
+        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+            .first { $0.exists && $0.isHittable }
+    }
+
+    /// The plan of tomorrow as a list (the grid hides tasks without a time).
+    private func showTomorrowInThePlan() {
+        tab("Planen")
+        if app.buttons["Als Liste zeigen"].firstMatch.isHittable { tapButton("Als Liste zeigen") }
+        if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
+            tapButton("Nächster Tag")
+        }
+        waitForDayCaption("Morgen")
+    }
+
+    /// The owner's case: a task planned for a day, ticked off in "Planen" with the menu of its row. The capsule shows, the row is gone,
+    /// and "Rückgängig" puts the task back on that day.
+    func testCompletingAPlannedTaskInThePlanOffersUndoAndBringsItBackToItsDay() {
+        createLocalTask("UI-Test Plan Erledigt")
+        // The menu of the row plans it for tomorrow; the source stays unchanged.
+        let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Plan Erledigt")]
+        scrollClearOfTabBar(created).press(forDuration: 1.0)
+        onScreen(label: "Morgen").tap()
+
+        showTomorrowInThePlan()
+        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Plan Erledigt") != nil }
+
+        hittableRow("UI-Test Plan Erledigt")?.press(forDuration: 1.0)
+        onScreen(label: "Erledigt").tap()
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
+        eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
+
+        undoButtons.firstMatch.tap()
+        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Plan Erledigt") != nil }
+        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+    }
+
+    /// The owner's second case: a repeating reminder moves on to its next date when it is ticked off; "Rückgängig" puts the earlier
+    /// date back. In the same run, exactly one capsule serves all tabs: after changing to "Planen" there is one button, not two.
+    func testUndoOfARepeatingReminderRestoresItsDueDate_andOneCapsuleServesAllTabs() {
+        tab("Aufgaben")
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        scrollTo(row)
+        XCTAssertTrue(row.label.contains("fällig heute"), "The reminder is not due today: \(row.label)")
+
+        row.swipeRight()
+        tapButton("Erledigt")
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after ticking off")
+
+        // One capsule on the topmost surface, whichever tab is shown.
+        tab("Planen")
+        eventually("There is not exactly one \"Rückgängig\" after changing the tab") { self.undoButtons.count == 1 }
+        tab("Aufgaben")
+        eventually("There is not exactly one \"Rückgängig\" back in the task list") { self.undoButtons.count == 1 }
+
+        undoButtons.firstMatch.tap()
+        let restored = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        scrollTo(restored)
+        eventually("The due date did not come back: \(restored.label)") { restored.label.contains("fällig heute") }
+    }
+
+    /// The search sheet stays open after "Erledigt" of a hit: the capsule belongs inside it, and "Rückgängig" opens the task again.
+    func testCompletingAHitInTheSearchOffersUndoInsideTheSheet() {
+        createLocalTask("UI-Test Suche Erledigt")
+        openSearch(typing: "Suche Erledigt")
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Suche Erledigt")].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
+        hit.press(forDuration: 1.0)
+        onScreen(label: "Erledigt").tap()
+
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the search sheet")
+        XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the search sheet")
+        undo.tap()
+        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+
+        // The task is open again: its menu offers "Erledigt" once more.
+        hit.press(forDuration: 1.0)
+        _ = onScreen(label: "Erledigt")
+    }
+
+    /// "Erledigt" in the sheet of a time block leaves the sheet open: the capsule shows inside it, and "Rückgängig" brings the task back
+    /// into the sheet.
+    func testCompletingTheLinkedTaskInTheTimeBlockSheetOffersUndoInsideTheSheet() {
+        // A time block through the task editor, "Geplant" › "Zeitblock hinzufügen" (like PlanUITests).
+        waitFor("Sprechstunde")
+        tab("Aufgaben")
+        let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
+        XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing")
+        dragPage(towardsTop: false)
+        let save = app.buttons["Sichern"].firstMatch
+        var attempts = 0
+        while !save.exists && attempts < 3 {
+            if !task.isHittable { dragPage(towardsTop: false) }
+            if task.isHittable { task.tap() }
+            _ = save.waitForExistence(timeout: Self.timeout / 2)
+            attempts += 1
+        }
+        XCTAssertTrue(save.exists, "The task editor did not open")
+        let addBlock = app.buttons["Zeitblock hinzufügen"].firstMatch
+        scrollTo(addBlock)
+        addBlock.tap()
+        tapButton("Sichern")
+        tab("Planen")
+
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
+        block.tap()
+        let done = app.buttons["Erledigt"].firstMatch
+        scrollTo(done)
+        done.tap()
+
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the sheet of the time block")
+        XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the sheet")
+        undo.tap()
+        XCTAssertTrue(app.buttons["Aufgabe zeigen"].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The task did not come back into the sheet of the block")
+    }
+}
