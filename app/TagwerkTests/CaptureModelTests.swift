@@ -424,7 +424,9 @@ struct CaptureModelTests {
         // The second notice replaced the first; the state of the model follows the newer one.
         #expect(center.notice?.id == model.undo?.id)
         center.perform()
-        await awaitCondition("the entry was undone") { model.intake.waterMilliliters == 250 }
+        // The undo runs in a task of its own; the test ends only after it has finished (it writes to the store of the test).
+        await awaitCondition("the entry was undone") { model.undoneCount == 1 }
+        #expect(model.intake.waterMilliliters == 250)
         #expect(model.undo == nil)
         center.perform()
         #expect(model.intake.waterMilliliters == 250)

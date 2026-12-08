@@ -65,7 +65,9 @@ final class CaptureUITests: UITestCase {
         onScreen(label: "250 Milliliter Wasser erfassen").tap()
         eventually("The water value did not change from \(before)") { waterValue.label != before }
         onScreen(label: "Trinken").tap()
-        let row = app.cells.containing(.staticText, identifier: "250 ml").firstMatch
+        // The row reads "<time>, 250 ml"; the buttons that add water above the list have no time.
+        let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #".*[0-9]{1,2}[:.][0-9]{2}.*250 ml.*"#))
+        let row = rows.firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The drink is not listed in the sheet")
         row.swipeLeft()
         tapButton("Löschen")
@@ -73,8 +75,7 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the sheet after deleting")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the sheet")
         undo.tap()
-        XCTAssertTrue(app.cells.containing(.staticText, identifier: "250 ml").firstMatch.waitForExistence(timeout: Self.timeout),
-                      "The drink did not come back")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drink did not come back")
     }
 
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
