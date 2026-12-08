@@ -52,6 +52,8 @@ struct EntrySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
         }
+        // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.
+        .undoCapsuleHost(.sheet)
         // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
         .interactiveDismissDisabled(eventReminders?.hasChanges == true)
         .presentationDetents([.medium, .large])

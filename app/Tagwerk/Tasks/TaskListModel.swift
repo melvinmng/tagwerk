@@ -121,6 +121,24 @@ final class TaskListModel {
     @ObservationIgnored private var completionDueToRestore: DueDate??
     /// The hooks of the latest completion, which run one after the other; "Rückgängig" waits for them.
     @ObservationIgnored private var completionHooks: Task<Void, Never>?
+    /// The write of the latest completion, chained behind the one before. The capsule appears and the row goes before the write
+    /// has ended, so "Rückgängig" waits for this task: it needs the item as written and the due date to put back.
+    @ObservationIgnored private var completionWrite: Task<Void, Never>?
+    /// The offer whose capsule ran out while its completion was still being written; it must not become undoable afterwards.
+    @ObservationIgnored private var expiredWhileWriting: UUID?
+    /// A completion is shown to the user as an offer of "Rückgängig" (the central capsule): the title and the token of the offer.
+    struct UndoOffer: Equatable {
+        let token: UUID
+        let title: String
+    }
+    /// Called when a completion starts (before it is written) or an offer is made for a task that was written already.
+    @ObservationIgnored var onUndoOffered: ((UndoOffer) -> Void)?
+    /// Called after a completion failed and its row came back: the plan dropped the planned day with the row and puts it back.
+    @ObservationIgnored var onCompletionFailed: ((TaskID) async -> Void)?
+    /// Called when a completion failed: the offer with this token is void.
+    @ObservationIgnored var onUndoWithdrawn: ((UUID) -> Void)?
+    /// Called with the notice "Vergeben" (and its siblings) when an issue left the user's lists.
+    @ObservationIgnored var onHandedOverNotice: ((HandedOverNotice) -> Void)?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
     @ObservationIgnored var onHandedOver: ((TaskID) async -> Void)?
     let now: () -> Date
@@ -264,23 +282,71 @@ final class TaskListModel {
         onSignedOut?(source)
     }
 
+    /// Completes the task. The row goes and the capsule with "Rückgängig" appears at once; the write follows. If it fails, the row
+    /// comes back, the capsule goes and the reason is in `lastError`. A repeating task leaves the list the same way and returns
+    /// with its next occurrence.
     func complete(_ id: TaskID) async {
+        guard provider(for: id.source) != nil, let before = items.first(where: { $0.id == id }) else { return }
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
-        let before = items.first { $0.id == id }
-        guard let updated = await write(edit, to: id) else { return }
-        // A repeating local task stays open and moves on to its next occurrence.
+        // Loads that started before this moment must not bring the row back with their older snapshot.
+        nextGeneration(for: id.source)
+        let token = beginUndoOffer(title: before.title)
+        items.removeAll { $0.id == id }
+        let previous = completionWrite
+        let write = Task { @MainActor [self] in
+            await previous?.value
+            await finishCompletion(edit, of: before, token: token)
+        }
+        completionWrite = write
+        await write.value
+    }
+
+    private func finishCompletion(_ edit: TaskEdit, of before: TaskItem, token: UUID) async {
+        let id = before.id
+        let (written, conflicted) = await performWrite(edit, to: id, version: before.version, previous: before)
+        guard let updated = written else {
+            // The row comes back (after a conflict the reload decided what the source lists) and the offer is void.
+            if !conflicted, provider(for: id.source) != nil, !items.contains(where: { $0.id == id }) {
+                items.append(before)
+                refreshReminderMarks()
+            }
+            if expiredWhileWriting == token { expiredWhileWriting = nil }
+            onUndoWithdrawn?(token)
+            await onCompletionFailed?(id)
+            return
+        }
+        // A repeating task stays open and moves on to its next occurrence.
         if updated.isCompleted { items.removeAll { $0.id == id } } else { replace(updated) }
-        offerUndo(of: updated, loggedFrom: before)
+        if expiredWhileWriting == token {
+            expiredWhileWriting = nil
+        } else {
+            commitUndo(of: updated, loggedFrom: before, token: token)
+        }
         await runCompletionHooks(of: updated)
     }
 
-    /// Makes `completed` the task "Rückgängig" reopens, with a capsule of its own.
-    private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
+    /// Starts an offer of "Rückgängig": a new token, the earlier offer is void, and the capsule is shown.
+    private func beginUndoOffer(title: String) -> UUID {
+        let token = UUID()
+        undoToken = token
+        lastCompleted = nil
+        onUndoOffered?(UndoOffer(token: token, title: title))
+        return token
+    }
+
+    /// Makes `completed` the task "Rückgängig" reopens.
+    private func commitUndo(of completed: TaskItem, loggedFrom before: TaskItem?, token: UUID) {
+        guard undoToken == token else { return }
         lastCompleted = completed
-        undoToken = UUID()
         completionActivity = TaskActivityRules.entries(before: before, after: completed, at: now())
         completionDueToRestore = Self.dueToRestore(completing: before, result: completed)
+    }
+
+    /// Offers "Rückgängig" for a completion that was written already (editor, status).
+    private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
+        let token = beginUndoOffer(title: completed.title)
+        commitUndo(of: completed, loggedFrom: before, token: token)
     }
 
     /// The due date to put back when the completion of a repeating reminder is undone: the reminder is still open after it was
@@ -335,6 +401,8 @@ final class TaskListModel {
 
     /// Reopens the task completed last ("Rückgängig").
     func undoComplete() async {
+        // The completion may still be written: "Rückgängig" needs its result.
+        await completionWrite?.value
         guard let completed = lastCompleted else { return }
         let completionLog = completionActivity
         let dueToRestore = completionDueToRestore
@@ -443,6 +511,13 @@ final class TaskListModel {
 
     func dismissUndo() {
         lastCompleted = nil
+    }
+
+    /// The capsule of the offer with `token` ran out (or was replaced). Does nothing when a newer offer exists.
+    func expireUndo(token: UUID) {
+        guard undoToken == token else { return }
+        lastCompleted = nil
+        if completionWrite != nil { expiredWhileWriting = token }
     }
 
     func dismissHandedOver() {
@@ -595,23 +670,30 @@ final class TaskListModel {
 
     /// `previous` is the state before the write for a task that is not in `items` (a search hit); otherwise the displayed item.
     private func write(_ edit: TaskEdit, to id: TaskID, version: String? = nil, previous: TaskItem? = nil) async -> TaskItem? {
+        await performWrite(edit, to: id, version: version, previous: previous).item
+    }
+
+    /// Like `write`; also tells whether the write failed because of a conflict (the list reloaded then).
+    private func performWrite(_ edit: TaskEdit, to id: TaskID, version: String? = nil,
+                              previous: TaskItem? = nil) async -> (item: TaskItem?, conflicted: Bool) {
         guard let provider = provider(for: id.source),
-              let expected = version ?? items.first(where: { $0.id == id })?.version else { return nil }
+              let expected = version ?? items.first(where: { $0.id == id })?.version else { return (nil, false) }
         do {
             let before = previous ?? items.first(where: { $0.id == id })
             let updated = try await provider.apply(edit, to: id, expectedVersion: expected)
             nextGeneration(for: id.source)
             logActivity(before: before, after: updated)
-            return updated
+            return (updated, false)
         } catch TaskWriteError.conflict {
             lastError = String(localized: "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
             await reload()
+            return (nil, true)
         } catch TaskWriteError.signedOut {
             signOut(id.source)
         } catch {
             lastError = Self.message(for: error)
         }
-        return nil
+        return (nil, false)
     }
 
     private func logActivity(before: TaskItem?, after: TaskItem) {
@@ -636,7 +718,11 @@ final class TaskListModel {
     /// Takes the item out of the list. The planned day and future time blocks go with it (`onHandedOver`).
     private func handOver(_ item: TaskItem, reason: UnlistedReason, announce: Bool) {
         items.removeAll { $0.id == item.id }
-        if announce { lastHandedOver = HandedOverNotice(item: item, reason: reason) }
+        if announce {
+            let notice = HandedOverNotice(item: item, reason: reason)
+            lastHandedOver = notice
+            onHandedOverNotice?(notice)
+        }
     }
 
     /// Warning for people the source dropped silently. `created` names the new issue number first.

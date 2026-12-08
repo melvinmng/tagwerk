@@ -937,6 +937,11 @@ final class PlanningModel {
         if restoredDay || unmarked { await reload() }
     }
 
+    /// A completion failed after its row had left the list: the planned day the plan dropped with the row comes back.
+    func didFailCompletion(_ id: TaskID) async {
+        if restoreDroppedAssignment(of: id) { await reload() }
+    }
+
     /// Puts the planned day back that `pruneAssignments` dropped with the completed task. Returns whether a day was restored.
     @discardableResult
     private func restoreDroppedAssignment(of id: TaskID) -> Bool {

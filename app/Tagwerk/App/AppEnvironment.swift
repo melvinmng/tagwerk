@@ -37,6 +37,8 @@ final class AppEnvironment {
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
     let taskList: TaskListModel
+    /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
+    let undo = UndoCenter()
     let planning: PlanningModel
     /// Travel times before events with a place; asks Apple Maps only for addresses (#168).
     let travelTimes: TravelTimeService
@@ -509,6 +511,7 @@ final class AppEnvironment {
             await MainActor.run { routines.focusChanged(id, isCompleted: isCompleted) }
         }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
+        taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
         let taskActivity = TaskActivityStore(context: context)
         self.taskActivity = taskActivity
         taskList.onActivity = { entries in taskActivity.record(entries) }
@@ -550,6 +553,35 @@ final class AppEnvironment {
             guard let self, let id = TaskID(key: key) else { return }
             if !taskList.items.contains(where: { $0.id == id }) { await loadTasksInBackground() }
             await taskList.complete(id)
+        }
+        // The confirmation capsule: the task list offers "Rückgängig" (also before the write has ended) and tells when an issue
+        // left the lists; the central capsule shows it on the topmost surface.
+        let undo = self.undo
+        taskList.onUndoOffered = { [weak self] offer in
+            var notice = UndoCenter.Notice(id: offer.token, title: offer.title, action: {
+                Task {
+                    await taskList.undoComplete()
+                    await planning.reload()
+                    await self?.activeSearch?.refresh()
+                    await projectProgress.refreshLoaded(includingGitHub: false)
+                }
+            })
+            notice.onExpire = { taskList.expireUndo(token: offer.token) }
+            undo.show(notice)
+        }
+        taskList.onUndoWithdrawn = { token in undo.dismiss(token) }
+        taskList.onHandedOverNotice = { handedOver in
+            var notice = UndoCenter.Notice(id: UUID(), title: handedOver.title, action: { taskList.dismissHandedOver() })
+            notice.caption = handedOver.caption
+            notice.symbol = handedOver.symbol
+            notice.actionTitle = "Auf GitHub öffnen"
+            notice.actionSymbol = "arrow.up.right"
+            notice.actionHint = "Öffnet das Issue im Browser"
+            notice.announcement = handedOver.announcement
+            notice.link = handedOver.url
+            notice.duration = 8
+            notice.onExpire = { if taskList.lastHandedOver == handedOver { taskList.dismissHandedOver() } }
+            undo.show(notice)
         }
         // Closing the lock rebuilds the rows of an open search, so no passage of a hidden note stays in the model (NL4a).
         noteLock.onLock = { [weak self] in

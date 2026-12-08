@@ -17,89 +17,81 @@ struct PlanView: View {
     @State private var windowWidth: CGFloat = 0
 
     @Environment(AppEnvironment.self) private var environment
+    /// The notice of the `UndoCenter` each confirmation of the plan handed over, to withdraw it when its state is cleared.
+    @State private var localNoticeIDs: [LocalUndo: UUID] = [:]
+
+    /// The confirmations of the plan ("Verworfen", "Dupliziert", "Verschoben", "Übernommen") are notices of the central
+    /// `UndoCenter`, so there is one capsule on the topmost surface and a younger one replaces an older one. The models keep the state
+    /// the undo needs; this view hands it over when it appears and withdraws the notice when the state is cleared.
+    private enum LocalUndo: Hashable { case dismissed, duplicate, move, moveGroup, acceptAll }
+
+    private func sync(_ kind: LocalUndo, _ notice: UndoCenter.Notice?) {
+        if let notice {
+            localNoticeIDs[kind] = notice.id
+            environment.undo.show(notice)
+        } else if let id = localNoticeIDs.removeValue(forKey: kind) {
+            environment.undo.dismiss(id)
+        }
+    }
 
     /// "Vorschläge verworfen" with "Rückgängig" after "Verwerfen".
-    @ViewBuilder
-    private var dismissUndo: some View {
-        let dismissed = environment.planner.lastDismissed
-        if !dismissed.isEmpty {
-            let count = environment.planner.dismissedCount
-            UndoCapsule(title: String(localized: "\(count) Vorschläge"), caption: "Verworfen",
-                        symbol: "sparkles", duration: 5,
-                        onUndo: { Task { await environment.planner.undoDismissAll() } },
-                        onExpire: { environment.planner.clearDismissUndo() })
-                .padding(.bottom, capsuleInset)
-        }
+    private var dismissNotice: UndoCenter.Notice? {
+        let planner = environment.planner
+        guard !planner.lastDismissed.isEmpty else { return nil }
+        var notice = UndoCenter.Notice(title: String(localized: "\(planner.dismissedCount) Vorschläge"),
+                                       action: { Task { await planner.undoDismissAll() } })
+        notice.caption = "Verworfen"
+        notice.symbol = "sparkles"
+        notice.onExpire = { planner.clearDismissUndo() }
+        return notice
     }
 
     /// "Dupliziert" with "Rückgängig" after duplicating a block (mockup DU1).
-    @ViewBuilder
-    private var duplicateUndo: some View {
-        if let copy = model.lastDuplicate {
-            UndoCapsule(title: copy.title, caption: "Dupliziert", symbol: "plus.square.on.square", duration: 5,
-                        onUndo: { Task { await model.undoDuplicate() } },
-                        onExpire: { if model.lastDuplicate?.id == copy.id { model.clearDuplicateUndo() } })
-                .padding(.bottom, capsuleInset)
-        }
+    private var duplicateNotice: UndoCenter.Notice? {
+        guard let copy = model.lastDuplicate else { return nil }
+        let model = model
+        var notice = UndoCenter.Notice(title: copy.title, action: { Task { await model.undoDuplicate() } })
+        notice.caption = "Dupliziert"
+        notice.symbol = "plus.square.on.square"
+        notice.onExpire = { if model.lastDuplicate?.id == copy.id { model.clearDuplicateUndo() } }
+        return notice
     }
 
     /// After dragging a task to another day (mockup WT1): which blocks came along, with "Rückgängig".
-    @ViewBuilder
-    private var moveUndo: some View {
-        if let move = model.lastMove, let task = model.taskList.items.first(where: { $0.id == move.taskID }) {
-            let caption: LocalizedStringResource = switch move.movedBlocks {
-            case 0: "Verschoben"
-            default: "Verschoben · \(move.movedBlocks) Zeitblöcke mitgenommen"
-            }
-            UndoCapsule(title: task.title, caption: caption, symbol: "arrow.left.arrow.right.circle.fill", duration: 5,
-                        onUndo: { Task { await model.undoMove() } },
-                        onExpire: { if model.lastMove == move { model.clearMoveUndo() } })
-                .padding(.bottom, capsuleInset)
+    private var moveNotice: UndoCenter.Notice? {
+        guard let move = model.lastMove, let task = model.taskList.items.first(where: { $0.id == move.taskID }) else { return nil }
+        let model = model
+        var notice = UndoCenter.Notice(title: task.title, action: { Task { await model.undoMove() } })
+        notice.caption = switch move.movedBlocks {
+        case 0: "Verschoben"
+        default: "Verschoben · \(move.movedBlocks) Zeitblöcke mitgenommen"
         }
+        notice.symbol = "arrow.left.arrow.right.circle.fill"
+        notice.onExpire = { if model.lastMove == move { model.clearMoveUndo() } }
+        return notice
     }
 
     /// After "Alle auf morgen" (plan-tomorrow, MP2): one "Rückgängig" for every moved task.
-    @ViewBuilder
-    private var moveGroupUndo: some View {
-        if let moves = model.lastMoveGroup {
-            UndoCapsule(title: String(localized: "\(moves.count) Aufgaben"), caption: "Verschoben",
-                        symbol: "arrow.left.arrow.right.circle.fill", duration: 5,
-                        onUndo: { Task { await model.undoMoveGroup() } },
-                        onExpire: { if model.lastMoveGroup == moves { model.clearMoveGroupUndo() } })
-                .padding(.bottom, capsuleInset)
-        }
-    }
-
-    /// After "Erledigt" (context menu, editor) or a status that completes the issue: "Rückgängig" as in the task list.
-    @ViewBuilder
-    private var completeUndo: some View {
-        let taskList = environment.taskList
-        if let completed = taskList.lastCompleted {
-            let token = taskList.undoToken
-            UndoCapsule(title: completed.title, duration: 5,
-                        onUndo: { Task { await taskList.undoComplete(); await model.reload() } },
-                        onExpire: { if taskList.undoToken == token { taskList.dismissUndo() } })
-                .id(token)
-                .padding(.bottom, capsuleInset)
-        }
+    private var moveGroupNotice: UndoCenter.Notice? {
+        guard let moves = model.lastMoveGroup else { return nil }
+        let model = model
+        var notice = UndoCenter.Notice(title: String(localized: "\(moves.count) Aufgaben"), action: { Task { await model.undoMoveGroup() } })
+        notice.caption = "Verschoben"
+        notice.symbol = "arrow.left.arrow.right.circle.fill"
+        notice.onExpire = { if model.lastMoveGroup == moves { model.clearMoveGroupUndo() } }
+        return notice
     }
 
     /// After "Alle übernehmen": one "Rückgängig" for blocks, days, hours and moves (mockup AW1).
-    @ViewBuilder
-    private var acceptAllUndo: some View {
-        if let undo = environment.planner.lastAcceptAll {
-            UndoCapsule(title: String(localized: "\(undo.count) Vorschläge"), caption: "Übernommen",
-                        symbol: "sparkles", duration: 6,
-                        onUndo: { Task { await environment.planner.undoAcceptAll() } },
-                        onExpire: { environment.planner.clearAcceptUndo() })
-                .padding(.bottom, capsuleInset)
-        }
-    }
-
-    /// The capsules sit higher while the focus bar or the bar of a Bible study session is shown above the tabs (`RootView`).
-    private var capsuleInset: CGFloat {
-        UndoCapsuleMetrics.bottomInset(accessoryVisible: UndoCapsuleMetrics.isAccessoryVisible(
-            focusRunning: environment.focus.isRunning, bibleSessionOpen: environment.notes.latestOpenSession != nil))
+    private var acceptAllNotice: UndoCenter.Notice? {
+        let planner = environment.planner
+        guard let undo = planner.lastAcceptAll else { return nil }
+        var notice = UndoCenter.Notice(title: String(localized: "\(undo.count) Vorschläge"), action: { Task { await planner.undoAcceptAll() } })
+        notice.caption = "Übernommen"
+        notice.symbol = "sparkles"
+        notice.duration = 6
+        notice.onExpire = { planner.clearAcceptUndo() }
+        return notice
     }
 
     var body: some View {
@@ -119,15 +111,13 @@ struct PlanView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaBar(edge: .top) { PlanControlRow(model: model) }
-            .overlay(alignment: .bottom) { dismissUndo }
-            .overlay(alignment: .bottom) { duplicateUndo }
-            .overlay(alignment: .bottom) { moveUndo }
-            .overlay(alignment: .bottom) { moveGroupUndo }
-            .overlay(alignment: .bottom) { acceptAllUndo }
-            .overlay(alignment: .bottom) { completeUndo }
-            .overlay(alignment: .bottom) { HandedOverCapsule(model: environment.taskList).padding(.bottom, capsuleInset) }
-            .animation(.spring(duration: 0.35), value: environment.taskList.lastHandedOver)
-            .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
+            .onChange(of: environment.planner.lastDismissed.map(\.id)) { _, _ in sync(.dismissed, dismissNotice) }
+            .onChange(of: model.lastDuplicate?.id) { _, _ in sync(.duplicate, duplicateNotice) }
+            .onChange(of: model.lastMove) { _, _ in sync(.move, moveNotice) }
+            .onChange(of: model.lastMoveGroup) { _, _ in sync(.moveGroup, moveGroupNotice) }
+            .onChange(of: environment.planner.lastAcceptAll.map { "\($0.count)-\($0.batches.map(\.id))" }) { _, _ in
+                sync(.acceptAll, acceptAllNotice)
+            }
             .navigationTitle("Planen")
             .toolbarTitleDisplayMode(.inline)
             // The date title replaces the bar title; the tab bar already says "Planen" (mockup PK2).
