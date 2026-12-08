@@ -1236,6 +1236,95 @@ struct PlanningModelTests {
         #expect(model.days.first?.recurring.first?.isDone == false)
     }
 
+    /// The reminder moved on to a new occurrence with a new identifier, so the completed one is no longer in the open reminders.
+    @Test func reopening_unmarksTheOccurrenceEvenWhenTheSeriesNoLongerListsTheTask() async throws {
+        recurringTraining()
+        let model = await model()
+        let training = TaskID(source: .reminders, rawValue: "k")
+        await model.didChangeCompletion(training, isCompleted: true)
+        #expect(model.efforts.isDone(task: training, day: today))
+        var next = try #require(accessStore.openRecords.first)
+        next.id = "k-next"
+        accessStore.openRecords = [next]
+        await model.reload()
+        #expect(!model.recurringTaskIDs.contains(training))
+
+        await model.didChangeCompletion(training, isCompleted: false)
+
+        #expect(model.efforts.isDone(task: training, day: today) == false)
+    }
+
+    // MARK: "Rückgängig" after completing a planned task (UNDO-1)
+
+    /// The planning reloads whenever the task list changes, so it has dropped the planned day of the completed task before "Rückgängig".
+    private func wireCompletionHook(_ model: PlanningModel) {
+        taskList.onCompletionChanged = { id, isCompleted in await model.didChangeCompletion(id, isCompleted: isCompleted) }
+    }
+
+    @Test func undoComplete_putsTheTaskBackOnItsPlannedDay() async {
+        planStore.assign(id("Fahrrad"), to: today)
+        let model = await model()
+        wireCompletionHook(model)
+
+        await taskList.complete(id("Fahrrad"))
+        await model.reload()
+        #expect(planStore.assignment(for: id("Fahrrad")) == nil, "The reload must have dropped the day of the completed task")
+
+        await taskList.undoComplete()
+        await model.reload()
+
+        #expect(planStore.assignment(for: id("Fahrrad")) == today)
+        #expect(model.days.first { $0.day == today }?.assigned.map(\.id) == [id("Fahrrad")])
+    }
+
+    /// The view reloads as soon as the item leaves the list, which happens before the completion hooks (focus, effort) have run.
+    @Test func undoComplete_restoresTheDayWhenTheReloadRunsBeforeTheCompletionHooksEnd() async {
+        planStore.assign(id("Fahrrad"), to: today)
+        let model = await model()
+        wireCompletionHook(model)
+        let gate = Gate()
+        taskList.onCompletedItem = { _, _ in await gate.wait() }
+
+        let completing = Task { await taskList.complete(id("Fahrrad")) }
+        await gate.waitUntilEntered()
+        await model.reload()
+        gate.open()
+        await completing.value
+        #expect(planStore.assignment(for: id("Fahrrad")) == nil)
+
+        await taskList.undoComplete()
+        await model.reload()
+
+        #expect(planStore.assignment(for: id("Fahrrad")) == today)
+    }
+
+    /// A day the user chose after the completion is newer than the one the completion removed.
+    @Test func undoComplete_keepsADayAssignedInTheMeantime() async {
+        planStore.assign(id("Fahrrad"), to: today)
+        let model = await model()
+        wireCompletionHook(model)
+        await taskList.complete(id("Fahrrad"))
+        await model.reload()
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        planStore.assign(id("Fahrrad"), to: tomorrow)
+
+        await taskList.undoComplete()
+        await model.reload()
+
+        #expect(planStore.assignment(for: id("Fahrrad")) == tomorrow)
+    }
+
+    /// Reopening a task that was never planned must not invent a day.
+    @Test func undoComplete_ofAnUnplannedTask_plansNothing() async {
+        let model = await model()
+        wireCompletionHook(model)
+        await taskList.complete(id("Fahrrad"))
+        await model.reload()
+        await taskList.undoComplete()
+        await model.reload()
+        #expect(planStore.assignment(for: id("Fahrrad")) == nil)
+    }
+
     @Test func completingNonRecurring_doesNotMarkOccurrence() async {
         recurringTraining()
         let model = await model()

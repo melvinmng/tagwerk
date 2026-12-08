@@ -75,10 +75,11 @@ struct PlanView: View {
     private var completeUndo: some View {
         let taskList = environment.taskList
         if let completed = taskList.lastCompleted {
+            let token = taskList.undoToken
             UndoCapsule(title: completed.title, duration: 5,
                         onUndo: { Task { await taskList.undoComplete(); await model.reload() } },
-                        onExpire: { if taskList.lastCompleted?.id == completed.id { taskList.dismissUndo() } })
-                .id(completed.id)
+                        onExpire: { if taskList.undoToken == token { taskList.dismissUndo() } })
+                .id(token)
                 .padding(.bottom, capsuleInset)
         }
     }
@@ -95,8 +96,11 @@ struct PlanView: View {
         }
     }
 
-    /// The capsules sit higher while the focus bar is shown above the tabs.
-    private var capsuleInset: CGFloat { UndoCapsuleMetrics.bottomInset(focusBarVisible: environment.focus.isRunning) }
+    /// The capsules sit higher while the focus bar or the bar of a Bible study session is shown above the tabs (`RootView`).
+    private var capsuleInset: CGFloat {
+        UndoCapsuleMetrics.bottomInset(accessoryVisible: UndoCapsuleMetrics.isAccessoryVisible(
+            focusRunning: environment.focus.isRunning, bibleSessionOpen: environment.notes.latestOpenSession != nil))
+    }
 
     var body: some View {
         NavigationStack {
@@ -123,7 +127,7 @@ struct PlanView: View {
             .overlay(alignment: .bottom) { completeUndo }
             .overlay(alignment: .bottom) { HandedOverCapsule(model: environment.taskList).padding(.bottom, capsuleInset) }
             .animation(.spring(duration: 0.35), value: environment.taskList.lastHandedOver)
-            .animation(.spring(duration: 0.35), value: environment.taskList.lastCompleted?.id)
+            .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
             .navigationTitle("Planen")
             .toolbarTitleDisplayMode(.inline)
             // The date title replaces the bar title; the tab bar already says "Planen" (mockup PK2).
@@ -175,8 +179,8 @@ struct PlanView: View {
                 PreparationSheet(deadline: deadline, model: model)
             }
             .alert("Hinweis", isPresented: hasError) {
-                Button("OK") { model.clearError() }
-            } message: { Text(model.lastError ?? "") }
+                Button("OK") { model.clearError(); environment.taskList.clearError() }
+            } message: { Text(model.lastError ?? environment.taskList.lastError ?? "") }
         }
     }
 
@@ -221,7 +225,10 @@ struct PlanView: View {
         Binding(get: { model.pendingBlockDecision != nil }, set: { if !$0 { model.cancelBlockDecision() } })
     }
 
+    /// The errors of the plan and those of the task list: a failed "Rückgängig", "Erledigt" or reschedule from the plan reports in the
+    /// task list, which `PlanView` did not show (the search and the task list do).
     private var hasError: Binding<Bool> {
-        Binding(get: { model.lastError != nil }, set: { if !$0 { model.clearError() } })
+        Binding(get: { model.lastError != nil || environment.taskList.lastError != nil },
+                set: { if !$0 { model.clearError(); environment.taskList.clearError() } })
     }
 }

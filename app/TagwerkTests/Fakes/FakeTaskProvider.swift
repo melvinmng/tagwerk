@@ -32,6 +32,8 @@ final class FakeTaskProvider: TaskProvider {
     var selectedSubContainerIDs: Set<String>?
     /// Stages of every sub-container the fake creates for a GitHub issue.
     var statusOptions = ["Backlog", "Ready", "In progress", "Done"]
+    /// Like Apple Reminders: completing a repeating task keeps the same task open and moves its due date to the next occurrence.
+    var advanceDueOnCompletion: ((DueDate) -> DueDate)?
     private(set) var createdDrafts: [TaskDraft] = []
     private(set) var openTasksCalls = 0
     private(set) var appliedEdits: [AppliedEdit] = []
@@ -73,6 +75,10 @@ final class FakeTaskProvider: TaskProvider {
         if case .set(let priority) = edit.priority { item.priority = priority }
         if case .set(let minutes) = edit.estimateMinutes { item.estimateMinutes = minutes }
         if case .set(let completed) = edit.isCompleted { item.isCompleted = completed }
+        if case .set(true) = edit.isCompleted, item.recurrence != nil, let due = item.due, let advance = advanceDueOnCompletion {
+            item.isCompleted = false
+            item.due = advance(due)
+        }
         if case .set(let recurrence) = edit.recurrence { item.recurrence = recurrence }
         applyStatusChanges(edit.statusChanges, to: &item)
         if case .set(let change) = edit.assignees {

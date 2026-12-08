@@ -136,6 +136,12 @@ final class PlanningModel {
     private(set) var pendingOpeningDay: PlanDay?
     /// When the plan tab went out of sight (another tab or the background); the first one counts until it returns.
     @ObservationIgnored private var hiddenSince: Date?
+    /// The planned days that the reload dropped together with completed tasks, oldest first. Only kept in memory for "Rückgängig":
+    /// it serves the undo of a completion, it is no history of the plan.
+    @ObservationIgnored private var droppedAssignments: [(id: TaskID, day: PlanDay, at: Date)] = []
+    private static let droppedAssignmentLimit = 50
+    /// How long after the completion a reopening still puts the planned day back.
+    private static let droppedAssignmentLifetime: TimeInterval = 3600
     private(set) var days: [DayPlan] = []
     /// Plans of the neighbouring days (day scope) or weeks (week scope) for the page previews while swiping. They
     /// carry no AI suggestions; see `loadNeighbours()`.
@@ -921,14 +927,31 @@ final class PlanningModel {
     }
 
     /// Completing a repeating task in Tagwerk frees today's effort; reopening reserves it again (design §13.3).
+    /// Reopening also puts the task back on the day it was planned for: the reload after the completion dropped that day (`pruneAssignments`).
     func didChangeCompletion(_ id: TaskID, isCompleted: Bool) async {
-        guard recurringTaskIDs.contains(id) else { return }
-        if isCompleted {
+        guard !isCompleted else {
+            guard recurringTaskIDs.contains(id) else { return }
             efforts.markDone(task: id, day: today)
-        } else {
-            efforts.unmarkDone(task: id, day: today)
+            await reload()
+            return
         }
-        await reload()
+        let restoredDay = restoreDroppedAssignment(of: id)
+        // Not tied to `recurringTaskIDs`: the reload after the completion has rebuilt it from the open tasks, and a series that moved
+        // on to a new occurrence (a reminder gets a new identifier) no longer lists the task that is reopened now.
+        let unmarked = efforts.isDone(task: id, day: today)
+        if unmarked { efforts.unmarkDone(task: id, day: today) }
+        if restoredDay || unmarked { await reload() }
+    }
+
+    /// Puts the planned day back that `pruneAssignments` dropped with the completed task. Returns whether a day was restored.
+    @discardableResult
+    private func restoreDroppedAssignment(of id: TaskID) -> Bool {
+        guard let index = droppedAssignments.lastIndex(where: { $0.id == id }) else { return false }
+        let dropped = droppedAssignments.remove(at: index)
+        // A day chosen since the completion is newer than the one that was dropped.
+        guard now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime, planStore.assignment(for: id) == nil else { return false }
+        planStore.assign(id, to: dropped.day)
+        return true
     }
 
     /// Blocks of a task that start after this moment; exactly those a hand-over deletes.
@@ -2275,7 +2298,17 @@ final class PlanningModel {
         let loaded = Set(taskList.sourceStates.filter { $0.value == .loaded }.map(\.key))
         let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
         let keep = Set(open.map(\.id)).union(planStore.assignments(in: everything).keys.filter { !loaded.contains($0.source) })
-        planStore.prune(keeping: keep)
+        // Whatever the reload drops with a completed task must come back with "Rückgängig". The reload can run at any moment (the plan
+        // view reloads when the list changes, EventKit reports changes), also before the completion has reported itself, so the
+        // snapshot is taken here, where the day is deleted, and not when the completion is reported.
+        let removed = planStore.prune(keeping: keep)
+        guard !removed.isEmpty else { return }
+        let at = now()
+        droppedAssignments.removeAll { dropped in removed[dropped.id] != nil || at.timeIntervalSince(dropped.at) > Self.droppedAssignmentLifetime }
+        droppedAssignments += removed.map { (id: $0.key, day: $0.value, at: at) }
+        if droppedAssignments.count > Self.droppedAssignmentLimit {
+            droppedAssignments.removeFirst(droppedAssignments.count - Self.droppedAssignmentLimit)
+        }
     }
 
     private func weekStart(of day: PlanDay) -> PlanDay { Self.weekStart(of: day, calendar: calendar) }

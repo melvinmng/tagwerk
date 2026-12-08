@@ -33,6 +33,59 @@ final class TaskFlowUITests: UITestCase {
         scrollTo(edited)
     }
 
+    /// A task that was planned for a day: "Erledigt" in the plan takes it off the day, and "Rückgängig" brings it back to that day
+    /// (the plan forgot the day with the completion before). The task is a local one planned for tomorrow without a time and without
+    /// a due date, so the plan shows it on that day only because of its planned day. The UI test mode keeps the capsule on screen,
+    /// so the tap does not race the five seconds.
+    func testUndoOfACompletedPlannedTaskBringsItBackToItsDay() {
+        tab("Aufgaben")
+        tapButton("Neue Aufgabe")
+        onScreen(label: "Lokal").tap()
+        typeIn("Titel", text: "UI-Test Geplant")
+        tapButton("Hinzufügen")
+        let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Geplant")]
+        // The menu of the row plans it for tomorrow; the source stays unchanged.
+        scrollClearOfTabBar(created).press(forDuration: 1.0)
+        onScreen(label: "Morgen").tap()
+
+        tab("Planen")
+        waitFor("Sprechstunde")
+        showTomorrowInThePlan()
+        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Geplant") != nil }
+
+        // Complete it in the list with the swipe action; the plan forgets the day with the completion.
+        tab("Aufgaben")
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Geplant")]
+        scrollTo(row)
+        row.swipeRight()
+        tapButton("Erledigt")
+        waitUntilGone(row)
+        tab("Planen")
+        eventually("The completed task is still on the day") { self.hittableRow("UI-Test Geplant") == nil }
+
+        // The capsule of the list stays on screen in the UI test mode; undoing brings the task back to its day.
+        tab("Aufgaben")
+        tapButton("Rückgängig")
+        showTomorrowInThePlan()
+        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Geplant") != nil }
+    }
+
+    /// The plan of tomorrow as a list (the grid hides tasks without a time).
+    private func showTomorrowInThePlan() {
+        tab("Planen")
+        if app.buttons["Als Liste zeigen"].firstMatch.isHittable { tapButton("Als Liste zeigen") }
+        if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
+            tapButton("Nächster Tag")
+        }
+        waitForDayCaption("Morgen")
+    }
+
+    /// The title of a row of the plan's list that is on screen. The capsule "Rückgängig" shows the same title, but outside a list row.
+    private func hittableRow(_ title: String) -> XCUIElement? {
+        app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
+            .first { $0.exists && $0.isHittable }
+    }
+
     /// The row "Erinnerungen" appears in the sheet once a due date is set, shows the default and opens the selection page.
     func testNewTaskOffersRemindersOnceDueIsSet() {
         tab("Aufgaben")

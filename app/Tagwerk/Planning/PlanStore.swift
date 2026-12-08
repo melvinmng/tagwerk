@@ -74,14 +74,19 @@ final class PlanStore {
             .filter(openTaskIDs.contains)
     }
 
-    /// Removes assignments of tasks that are no longer open (completed, deleted, closed).
-    func prune(keeping openTaskIDs: Set<TaskID>) {
+    /// Removes assignments of tasks that are no longer open (completed, deleted, closed). Returns what was removed, so a caller can
+    /// put it back when the completion is undone.
+    @discardableResult
+    func prune(keeping openTaskIDs: Set<TaskID>) -> [TaskID: PlanDay] {
+        var removed: [TaskID: PlanDay] = [:]
         var changed = false
         for record in allAssignments() where !(TaskID(key: record.taskKey).map(openTaskIDs.contains) ?? false) {
+            if let id = TaskID(key: record.taskKey) { removed[id] = record.planDay }
             context.delete(record)
             changed = true
         }
         if changed { save() }
+        return removed
     }
 
     // MARK: Overrides

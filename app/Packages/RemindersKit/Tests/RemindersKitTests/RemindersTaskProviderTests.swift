@@ -272,6 +272,19 @@ struct RemindersTaskProviderRecurrenceTests {
         #expect(store.records["s"]?.recurrence == weekly)
     }
 
+    /// The undo of a completed repeating reminder: the series already moved on to its next occurrence and is open, so the edit
+    /// writes the earlier due date back and leaves the rule as it is.
+    @Test func apply_earlierDueOnAnOpenSeries_movesItBackAndKeepsTheRule() async throws {
+        store.records["s"]?.due = DueDate(year: 2026, month: 11, day: 26)
+        let restored = try await provider.apply(
+            edit { $0.isCompleted = .set(false); $0.due = .set(due) }, to: itemID, expectedVersion: nil)
+        #expect(restored.due == due)
+        #expect(restored.isCompleted == false)
+        #expect(store.records["s"]?.due == due)
+        #expect(store.recurrenceChanges == [.unchanged])
+        #expect(store.records["s"]?.recurrence?.rule == weekly.rule)
+    }
+
     @Test func apply_recurrence_replacesRule() async throws {
         let saved = try await provider.apply(edit { $0.recurrence = .set(everySecondDay) }, to: itemID, expectedVersion: nil)
         #expect(store.recurrenceChanges == [.set(everySecondDay)])
