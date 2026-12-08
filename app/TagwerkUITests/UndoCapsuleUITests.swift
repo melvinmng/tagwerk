@@ -72,23 +72,21 @@ final class UndoCapsuleUITests: UITestCase {
         scrollToRow("UI-Test Plan Erledigt", message: "The planned task is not on tomorrow's page")
 
         hittableRow("UI-Test Plan Erledigt")?.press(forDuration: 1.0)
-        // The circle buttons of the task list behind the plan are in the tree as well, so the menu entry is the wide "Erledigt" (the
-        // circles are 20 pt). XCUITest can report an entry of this tall menu as not hittable although it is on screen: it is then
-        // tapped by its coordinate.
-        var menuEntry: XCUIElement?
-        eventually("The menu of the row has no entry \"Erledigt\"") {
-            menuEntry = self.app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).allElementsBoundByIndex
-                .first { $0.exists && $0.frame.width > 100 }
-            return menuEntry != nil
-        }
-        // The menu is still opening when its entries first exist; wait until the position holds before tapping.
+        // The menu of a plan row is taller than the screen: its last entry starts below the lower edge (CI diagnostics: frame
+        // y 849 on an 874 pt screen) and is reached by scrolling the menu.
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))
-        menuEntry = app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).allElementsBoundByIndex
-            .first { $0.exists && $0.frame.width > 100 } ?? menuEntry
-        if let menuEntry {
-            print("UNDO TEST: menu entry frame \(menuEntry.frame), hittable \(menuEntry.isHittable)")
-            if menuEntry.isHittable { menuEntry.tap() } else { menuEntry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        var drags = 0
+        while drags < 6 {
+            let entry = app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).allElementsBoundByIndex
+                .first { $0.exists && $0.frame.width > 100 }
+            if let entry, entry.isHittable {
+                entry.tap()
+                break
+            }
+            dragPage(towardsTop: false)
+            drags += 1
         }
+        XCTAssertLessThan(drags, 6, "The entry \"Erledigt\" of the row menu could not be scrolled into reach")
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
         eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
 
