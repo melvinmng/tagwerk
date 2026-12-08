@@ -34,8 +34,15 @@ final class UndoCapsuleUITests: UITestCase {
             tapButton("Nächster Tag")
         }
         waitForDayCaption("Morgen")
-        if app.buttons["Als Liste zeigen"].firstMatch.waitForExistence(timeout: 5) {
-            onScreen(label: "Als Liste zeigen").tap()
+        // The grid starts scrolled to the current time, which can leave the toggle above the screen: scroll back to it.
+        let toggle = app.buttons["Als Liste zeigen"].firstMatch
+        if toggle.waitForExistence(timeout: 5) {
+            var drags = 0
+            while !toggle.isHittable, drags < 6 {
+                dragPage(towardsTop: true)
+                drags += 1
+            }
+            toggle.tap()
         }
     }
 
