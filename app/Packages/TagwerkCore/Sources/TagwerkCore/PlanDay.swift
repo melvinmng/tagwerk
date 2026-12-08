@@ -58,6 +58,16 @@ public struct PlanDay: Sendable, Hashable, Codable, Comparable {
         return min(max(0, Int(date(wallMinutes: wallMinutes, calendar: calendar).timeIntervalSince(dayStart) / 60)), dayLength)
     }
 
+    /// Wall-clock minutes since midnight at `elapsedMinutes` after `startDate(in:)` (the inverse of `elapsedMinutes(forWallMinutes:)`;
+    /// 1440 at the end of the day).
+    public func wallMinutes(forElapsedMinutes elapsedMinutes: Int, calendar: Calendar) -> Int {
+        if elapsedMinutes <= 0 { return 0 }
+        if elapsedMinutes >= dayLengthMinutes(in: calendar) { return 24 * 60 }
+        let instant = startDate(in: calendar).addingTimeInterval(TimeInterval(elapsedMinutes * 60))
+        let parts = calendar.dateComponents([.hour, .minute], from: instant)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
     public static func < (lhs: PlanDay, rhs: PlanDay) -> Bool {
         (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
     }
