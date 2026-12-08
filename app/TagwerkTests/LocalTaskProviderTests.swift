@@ -315,15 +315,20 @@ struct LocalTaskRecurrenceTests {
         #expect(provider.completionDates(in: week).isEmpty)
     }
 
-    /// Reopening after a later change keeps that change: only the state written by the completion is undone.
-    @Test func reopen_afterLaterEdit_keepsCurrentDue() async throws {
+    /// Only the state written by the completion can be undone. After a later change the reopening is a conflict: it neither undoes the
+    /// occurrence nor claims to have reopened the task, and it does not raise the revision of a write that changed nothing.
+    @Test func reopen_afterLaterEdit_isAConflictAndChangesNothing() async throws {
         let done = try await complete(try await repeating(count: 3))
         var edit = TaskEdit()
         edit.title = .set("Vokabeln")
         let edited = try await provider.apply(edit, to: done.id, expectedVersion: done.version)
-        let reopened = try await reopen(edited, version: nil)
-        #expect(reopened.due == done.due)
-        #expect(reopened.recurrence?.count == 2)
+
+        await #expect(throws: TaskWriteError.self) { try await reopen(edited, version: nil) }
+
+        let current = try #require(try await provider.task(id: done.id))
+        #expect(current.due == done.due)
+        #expect(current.recurrence?.count == 2)
+        #expect(current.version == edited.version)
         #expect(provider.completionDates(in: week).count == 1)
     }
 
