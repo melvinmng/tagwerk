@@ -81,7 +81,12 @@ final class UndoCapsuleUITests: UITestCase {
                 .first { $0.exists && $0.frame.width > 100 }
             return menuEntry != nil
         }
+        // The menu is still opening when its entries first exist; wait until the position holds before tapping.
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        menuEntry = app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).allElementsBoundByIndex
+            .first { $0.exists && $0.frame.width > 100 } ?? menuEntry
         if let menuEntry {
+            print("UNDO TEST: menu entry frame \(menuEntry.frame), hittable \(menuEntry.isHittable)")
             if menuEntry.isHittable { menuEntry.tap() } else { menuEntry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         }
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
