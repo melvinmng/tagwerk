@@ -17,6 +17,11 @@ final class ReminderOverrideStore {
         self.now = now
     }
 
+    /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.
+    func noteExternalChange() {
+        revision += 1
+    }
+
     /// All readable overrides by `itemKey`.
     func overrides() -> [String: [ReminderOverride]] {
         let records = (try? context.fetch(FetchDescriptor<ReminderOverrideRecord>())) ?? []

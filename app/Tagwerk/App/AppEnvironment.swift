@@ -1059,6 +1059,13 @@ final class AppEnvironment {
         await planning.reload()
         await shopping.reload()
         await capture.reload()
+        // The restore wrote routine days, the evening checklist, focus marks and reminder lists straight into the store.
+        routineStore.noteExternalChange()
+        reminderOverrides.noteExternalChange()
+        routines.refreshFocus()
+        // Local notifications were planned from the replaced data.
+        notifications.scheduleSoon()
+        await routineNotifications.reschedule()
         writeSnapshot()
     }
 

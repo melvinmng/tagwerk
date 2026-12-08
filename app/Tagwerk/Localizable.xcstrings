@@ -26917,6 +26917,16 @@
         }
       }
     },
+    "Termin nicht gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event not saved"
+          }
+        }
+      }
+    },
     "Termin suchen": {
       "localizations": {
         "en": {

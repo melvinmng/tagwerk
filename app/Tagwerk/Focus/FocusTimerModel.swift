@@ -183,8 +183,9 @@ final class FocusTimerModel {
             if snap.phase.isBreak {
                 await skipBreak()
             } else if snap.phase == .finished {
-                // A finished session is closed with its piece, the next one starts for the same task.
-                await end(.completed)
+                // A finished session is closed with its piece, the next one starts for the same task. The sheet stays open
+                // meanwhile: closing it and presenting it again right away would drop the second presentation.
+                await end(.completed, dismissSheet: false)
                 await startFollowUp(of: current)
             }
         }
@@ -318,14 +319,15 @@ final class FocusTimerModel {
         }
     }
 
-    /// Ends the running session with `outcome` and removes the Live Activity and the notification.
-    private func end(_ outcome: FocusOutcome) async {
+    /// Ends the running session with `outcome` and removes the Live Activity and the notification. The sheet closes with it
+    /// unless `dismissSheet` is false, for an end that is followed by a new session in the same sheet.
+    private func end(_ outcome: FocusOutcome, dismissSheet: Bool = true) async {
         guard let record else { return }
         _ = bumpOutputGeneration()
         close(record, at: now(), as: outcome)
         wake?.cancel()
         session = nil
-        isPresented = false
+        if dismissSheet { isPresented = false }
         self.record = nil
         publishControlState()
         await activity.end()

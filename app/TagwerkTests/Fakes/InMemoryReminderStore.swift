@@ -18,6 +18,9 @@ final class InMemoryReminderStore: ReminderStore {
     /// Saving one of these fails with `TaskWriteError.failed`.
     var failingSaveIDs: Set<String> = []
     private(set) var createCount = 0
+    /// Like the real store: a new reminder with a time of day gets an alarm at the due time.
+    var addsDueTimeAlarmOnCreate = false
+    private(set) var dueTimeAlarmRemovals: [String] = []
     private(set) var saveCount = 0
     /// How often `openReminders` was asked, i.e. how many full reloads a model started.
     private(set) var openReminderCalls = 0
@@ -95,8 +98,24 @@ final class InMemoryReminderStore: ReminderStore {
         let record = ReminderRecord(id: "new-\(createCount)", title: title, notes: notes, due: due, ekPriority: ekPriority,
                                     isCompleted: false, listID: list, lastModified: now(), recurrence: recurrence,
                                     createdAt: now())
-        records[record.id] = record
-        return record
+        var stored = record
+        if addsDueTimeAlarmOnCreate, due?.hasTime == true { stored.alarms = [.before(amount: 0, unit: .minutes)] }
+        records[stored.id] = stored
+        return stored
+    }
+
+    /// The calls of `reanchorAlarms`, oldest first.
+    private(set) var reanchorCalls: [(offsets: [ReminderOffset], oldDue: DueDate?, id: String)] = []
+
+    func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {
+        reanchorCalls.append((offsets, oldDue, id))
+    }
+
+    func removeDueTimeAlarm(forReminder id: String) throws {
+        guard var record = records[id] else { throw TaskWriteError.notFound }
+        dueTimeAlarmRemovals.append(id)
+        record.alarms.removeAll { $0.isEquivalent(to: .before(amount: 0, unit: .minutes)) }
+        records[id] = record
     }
 
     /// When set, writing or removing alarms fails with this message.
@@ -115,7 +134,11 @@ final class InMemoryReminderStore: ReminderStore {
         if let alarmWriteError { throw TaskWriteError.failed(alarmWriteError) }
         guard var record = records[id] else { throw TaskWriteError.notFound }
         alarmWrites += 1
-        record.alarms.removeAll { alarm in offsets.contains { $0.isEquivalent(to: alarm) } }
+        // Like the real store: the fixed alarm at the due time is not removed by distance, only by `removeDueTimeAlarm`.
+        let atDue = ReminderOffset.before(amount: 0, unit: .minutes)
+        record.alarms.removeAll { alarm in
+            !(addsDueTimeAlarmOnCreate && alarm.isEquivalent(to: atDue)) && offsets.contains { $0.isEquivalent(to: alarm) }
+        }
         records[id] = record
     }
 

@@ -23,6 +23,9 @@ struct BackupSettingsView: View {
     @State private var folderSummary: (count: Int, bytes: Int)?
     /// Number of safety copies, for the row; read when the page opens and after a restore.
     @State private var safetyCopyCount: Int?
+    /// The content of a safety copy the user chose to restore. The list of safety copies closes first; the comparison, the password
+    /// question and the result are shown from this page once it is visible again, never while it is covered.
+    @State private var safetyCopyToOpen: Data?
 
     var body: some View {
         let service = environment.backup
@@ -37,6 +40,11 @@ struct BackupSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $isShowingEncryption) { BackupEncryptionView() }
         .task { refreshFolderSummary(service) }
+        .onAppear {
+            guard let data = safetyCopyToOpen else { return }
+            safetyCopyToOpen = nil
+            open(data, password: nil, service: service)
+        }
         .onChange(of: environment.settings.backupFolderBookmark) { refreshFolderSummary(service) }
         .onChange(of: environment.settings.lastAutoBackupAt) { refreshFolderSummary(service) }
         .onChange(of: environment.settings.autoBackupEnabled) { askForPasswordOnce() }
@@ -153,7 +161,7 @@ struct BackupSettingsView: View {
     private func safetyCopySection(_ service: BackupService) -> some View {
         Section {
             NavigationLink {
-                SafetyCopiesView(onRestore: { data in open(data, password: nil, service: service) })
+                SafetyCopiesView(onRestore: { data in safetyCopyToOpen = data })
             } label: {
                 LabeledContent("Sicherheitskopien", value: safetyCopyCount.map { "\($0)" } ?? "")
             }

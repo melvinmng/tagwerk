@@ -48,11 +48,22 @@ final class NoteInsertUITests: UITestCase {
 
     // MARK: Drawing
 
-    /// A stroke across the middle of the screen, on the canvas.
-    private func drawStroke() {
+    /// A stroke across the middle of the screen, on the canvas. The canvas takes a moment to accept touches after it opened, and
+    /// a stroke drawn too early is lost (the drawing stays empty and nothing is inserted); "Rückgängig" turns on once a stroke
+    /// has arrived, so the stroke is repeated until it did.
+    private func drawStroke(file: StaticString = #filePath, line: UInt = #line) {
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6))
-        start.press(forDuration: 0.1, thenDragTo: end)
+        let undo = app.buttons["Rückgängig"]
+        for _ in 0..<3 {
+            start.press(forDuration: 0.1, thenDragTo: end)
+            let deadline = Date().addingTimeInterval(3)
+            while Date() < deadline {
+                if undo.exists, undo.isEnabled { return }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            }
+        }
+        XCTFail("The stroke did not reach the canvas", file: file, line: line)
     }
 
     private func occurrences(of text: String, in string: String?) -> Int {
