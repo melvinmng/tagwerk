@@ -199,4 +199,4 @@ Sichtprüfung mit Animationen (UI-Tests sehen Timer und Animationen nicht): Debu
 ### Schritt 6 · Nicht Teil dieses Plans
 
 - E3 (wiederkehrende Erinnerungen): eigener Schreibpfad. Das `UndoCenter` braucht dafür nichts außer der Aktion; die Wiederherstellung der Fälligkeit gehört in `TaskListModel.undoComplete()` und `RemindersTaskProvider`.
-- Zweiter Schritt aus E4 (übrige Kapseln auf das `UndoCenter`).
+- Zweiter Schritt aus E4 (übrige Kapseln auf das `UndoCenter`): erledigt in `feature/central-undo-local-capsules`. Erfassen, Trinken, Gewicht und Einkauf nutzen `environment.undo.show(...)`; der Adapter `UndoCapsule` mit lokalem Timer ist entfernt. Erfassen meldet seine Meldungen über `CaptureModel.onUndoOffered` / `onUndoWithdrawn` (verdrahtet in `AppEnvironment`), der Einkauf über `ShoppingTranslationModel.undoNoticeID` in `ShoppingListView`. Hosts: `DrinkSheet` und `ShoppingListSheet` (`.sheet`); `WeightDetailView` und die Seiten der Tabs liegen unter dem Host der `RootView`.

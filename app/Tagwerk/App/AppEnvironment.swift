@@ -570,6 +570,10 @@ final class AppEnvironment {
             undo.show(notice)
         }
         taskList.onUndoWithdrawn = { token in undo.dismiss(token) }
+        // The entries of "Erfassen" (water, meals, workouts, weights, deletions) use the same capsule.
+        let capture = self.capture
+        capture.onUndoOffered = { notice in undo.show(notice.centerNotice(for: capture)) }
+        capture.onUndoWithdrawn = { id in undo.dismiss(id) }
         taskList.onHandedOverNotice = { handedOver in
             var notice = UndoCenter.Notice(id: UUID(), title: handedOver.title, action: { taskList.dismissHandedOver() })
             notice.caption = handedOver.caption

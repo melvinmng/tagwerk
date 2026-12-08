@@ -12410,6 +12410,16 @@
         }
       }
     },
+    "Entfernt den Eintrag wieder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the entry again"
+          }
+        }
+      }
+    },
     "Entpacke die ZIP-Datei in der Dateien-App (Tipp auf die Datei). Tagwerk liest keine ZIP-Datei selbst.": {
       "localizations": {
         "en": {
@@ -25911,6 +25921,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Passage, e.g. 3,21–31"
+          }
+        }
+      }
+    },
+    "Stellt den Eintrag wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the entry"
           }
         }
       }

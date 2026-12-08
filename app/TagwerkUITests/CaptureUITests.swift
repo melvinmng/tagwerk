@@ -39,6 +39,44 @@ final class CaptureUITests: UITestCase {
         eventually("The water value did not change from \(before)") { waterValue.label != before }
     }
 
+    private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
+
+    /// The entries of "Erfassen" use the one central capsule: exactly one "Rückgängig" while the user changes the tab, and undoing from
+    /// another tab takes the entry away again.
+    func testQuickWater_capsuleIsTheCentralOne_andSurvivesATabChange() {
+        tab("Erfassen")
+        let before = waterValue.label
+        onScreen(label: "250 Milliliter Wasser erfassen").tap()
+        eventually("The water value did not change from \(before)") { waterValue.label != before }
+        eventually("There is not exactly one \"Rückgängig\" after the quick entry") { self.undoButtons.count == 1 }
+        tab("Planen")
+        eventually("There is not exactly one \"Rückgängig\" after changing the tab") { self.undoButtons.count == 1 }
+        undoButtons.firstMatch.tap()
+        eventually("The capsule stayed after \"Rückgängig\"") { self.undoButtons.count == 0 }
+        tab("Erfassen")
+        eventually("The water value did not return to \(before)") { waterValue.label == before }
+    }
+
+    /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
+    /// brings the entry back.
+    func testDrinkSheet_deleteOffersUndoInsideTheSheet() {
+        tab("Erfassen")
+        let before = waterValue.label
+        onScreen(label: "250 Milliliter Wasser erfassen").tap()
+        eventually("The water value did not change from \(before)") { waterValue.label != before }
+        onScreen(label: "Trinken").tap()
+        let row = app.cells.containing(.staticText, identifier: "250 ml").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The drink is not listed in the sheet")
+        row.swipeLeft()
+        tapButton("Löschen")
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the sheet after deleting")
+        XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the sheet")
+        undo.tap()
+        XCTAssertTrue(app.cells.containing(.staticText, identifier: "250 ml").firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The drink did not come back")
+    }
+
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
     func testCaptureHead_showsBudgetEquation() {
         tab("Erfassen")

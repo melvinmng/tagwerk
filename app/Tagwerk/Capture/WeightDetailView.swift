@@ -49,15 +49,8 @@ struct WeightDetailView: View {
         .sheet(item: $sheet) { target in
             WeightSheet(model: model.capture, existing: target.weight) { Task { await model.reload() } }
         }
-        .safeAreaInset(edge: .bottom) {
-            // Deleting here must be undoable here: the capsule of the tab lies behind this page.
-            if let notice = model.capture.undo, case .restore = notice.action {
-                UndoCapsule(title: notice.text, caption: "Gelöscht", symbol: "trash.circle.fill", duration: HealthMirror.undoWindow,
-                            onUndo: { Task { await model.capture.undoLast(); await model.reload() } },
-                            onExpire: { model.capture.clearUndo(notice) })
-                    .id(notice.id)
-            }
-        }
+        // The capsule of an undone entry is drawn by the tab; the entries are read again once it is undone.
+        .onChange(of: model.capture.undoneCount) { Task { await model.reload() } }
         .task { await model.reload() }
     }
 

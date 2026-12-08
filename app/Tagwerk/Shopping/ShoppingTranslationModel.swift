@@ -32,6 +32,8 @@ final class ShoppingTranslationModel {
     private(set) var draft: ShoppingTranslationDraft?
     /// Items renamed by the last "Übernehmen"; not empty while the capsule shows.
     private(set) var undo: [ShoppingModel.Renamed] = []
+    /// Identifies the notice of the last rename in the central capsule; `nil` while there is nothing to undo.
+    private(set) var undoNoticeID: UUID?
     /// A line for the notice above the input field, set by `translate()` and `apply(_:)`; the view takes and clears it.
     var notice: String?
 
@@ -185,6 +187,7 @@ final class ShoppingTranslationModel {
             languageBeforeApply = before
             settings.shoppingItemsLanguage = language.rawValue
             undo = report.renamed
+            undoNoticeID = UUID()
         }
         refreshOffer()
         return Self.reportLine(report, total: chosen.count)
@@ -209,6 +212,7 @@ final class ShoppingTranslationModel {
     func undoLast() async {
         let renamed = undo
         undo = []
+        undoNoticeID = nil
         guard !renamed.isEmpty else { return }
         await shopping.undoRename(renamed)
         settings.shoppingItemsLanguage = languageBeforeApply
@@ -216,6 +220,11 @@ final class ShoppingTranslationModel {
         refreshOffer()
     }
 
-    /// The capsule ran out: the rename stays.
-    func capsuleExpired() { undo = [] }
+    /// The capsule ran out or a newer notice replaced it: the rename stays. A notice that a newer rename replaced does not clear the
+    /// state of that newer rename.
+    func capsuleExpired(_ id: UUID? = nil) {
+        guard id == nil || id == undoNoticeID else { return }
+        undo = []
+        undoNoticeID = nil
+    }
 }

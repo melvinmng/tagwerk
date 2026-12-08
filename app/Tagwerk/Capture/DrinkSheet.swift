@@ -54,20 +54,12 @@ struct DrinkSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
             .onAppear { time = model.entryDate }
-            .safeAreaInset(edge: .bottom) {
-                // Deleting here must be undoable here; the tab's capsule is hidden behind this sheet.
-                if let notice = model.undo, case .restore = notice.action {
-                    UndoCapsule(title: notice.text, caption: "Gelöscht", symbol: "trash.circle.fill",
-                                duration: HealthMirror.undoWindow,
-                                onUndo: { Task { await model.undoLast() } },
-                                onExpire: { model.clearUndo(notice) })
-                        .id(notice.id)
-                }
-            }
             .sheet(item: $editing) { drink in
                 DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
             }
         }
+        // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
+        .undoCapsuleHost(.sheet)
         .presentationDetents([.medium, .large])
     }
 

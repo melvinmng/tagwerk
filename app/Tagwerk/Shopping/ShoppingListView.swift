@@ -137,6 +137,7 @@ struct ShoppingListView: View {
             }
             // The menu names the number of completed items, so it follows every check-off and removal.
             .onChange(of: model.completedItems.count) { refreshCompletedTotal() }
+            .onChange(of: translation?.undoNoticeID) { old, new in syncUndoNotice(old: old, new: new) }
             .onChange(of: translation?.notice) { _, line in
                 guard let line else { return }
                 notice = line
@@ -191,7 +192,6 @@ struct ShoppingListView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
                         translationCard
-                        undoCapsule
                         ShoppingInputBar(model: model, notice: $notice)
                     }
                 }
@@ -555,16 +555,22 @@ struct ShoppingListView: View {
         }
     }
 
-    @ViewBuilder private var undoCapsule: some View {
-        if let translation, !translation.undo.isEmpty {
-            let caption: LocalizedStringResource = environment.settings.contentLanguages.shoppingLanguage() == .english ? "Englisch" : "Deutsch"
-            UndoCapsule(title: String(localized: "\(translation.undo.count) Artikel übersetzt"), caption: caption, duration: 8,
-                        actionHint: "Stellt die alten Namen wieder her",
-                        onUndo: { Task { await translation.undoLast() } },
-                        onExpire: { translation.capsuleExpired() })
-                .id(translation.undo.map(\.id))
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+    /// "N Artikel übersetzt" with "Rückgängig" is a notice of the central `UndoCenter`: it stays on the topmost surface and its timer
+    /// survives leaving this page. The model keeps the state the undo needs; the view hands the notice over when a rename happened and
+    /// withdraws it when the state is cleared (undone).
+    private func syncUndoNotice(old: UUID?, new: UUID?) {
+        guard let new, let translation, !translation.undo.isEmpty else {
+            if let old { environment.undo.dismiss(old) }
+            return
         }
+        let caption: LocalizedStringResource = environment.settings.contentLanguages.shoppingLanguage() == .english ? "Englisch" : "Deutsch"
+        var notice = UndoCenter.Notice(id: new, title: String(localized: "\(translation.undo.count) Artikel übersetzt"),
+                                       action: { Task { await translation.undoLast() } })
+        notice.caption = caption
+        notice.actionHint = "Stellt die alten Namen wieder her"
+        notice.duration = 8
+        notice.onExpire = { translation.capsuleExpired(new) }
+        environment.undo.show(notice)
     }
 
     /// The first tap asks for the consent; nothing is sent before the user agreed.
