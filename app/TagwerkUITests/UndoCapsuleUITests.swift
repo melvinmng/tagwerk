@@ -72,11 +72,18 @@ final class UndoCapsuleUITests: UITestCase {
         scrollToRow("UI-Test Plan Erledigt", message: "The planned task is not on tomorrow's page")
 
         hittableRow("UI-Test Plan Erledigt")?.press(forDuration: 1.0)
-        // The menu of a plan row is as tall as the screen; XCUITest reports its last entry as not hittable although it is on screen, so
-        // it is tapped by its coordinate once it exists. The plan rows have no circle button, so the only "Erledigt" is the menu entry.
-        let menuEntry = app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).firstMatch
-        XCTAssertTrue(menuEntry.waitForExistence(timeout: Self.timeout), "The menu of the row has no entry \"Erledigt\"")
-        menuEntry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // The circle buttons of the task list behind the plan are in the tree as well, so the menu entry is the wide "Erledigt" (the
+        // circles are 20 pt). XCUITest can report an entry of this tall menu as not hittable although it is on screen: it is then
+        // tapped by its coordinate.
+        var menuEntry: XCUIElement?
+        eventually("The menu of the row has no entry \"Erledigt\"") {
+            menuEntry = self.app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).allElementsBoundByIndex
+                .first { $0.exists && $0.frame.width > 100 }
+            return menuEntry != nil
+        }
+        if let menuEntry {
+            if menuEntry.isHittable { menuEntry.tap() } else { menuEntry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        }
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
         eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
 
