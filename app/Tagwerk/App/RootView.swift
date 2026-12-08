@@ -97,6 +97,9 @@ struct RootView: View {
                                          onComplete: { completeBibleSession(session) })
             }
         }
+        // The one confirmation capsule over the tab bar; a sheet that stays open after "Erledigt" shows it itself.
+        .undoCapsuleHost(.tabLevel(accessoryVisible: UndoCapsuleMetrics.isAccessoryVisible(
+            focusRunning: environment.focus.isRunning, bibleSessionOpen: sessionCapsule != nil)))
         .sheet(item: $endingBibleSession) { model in
             BibleSessionEndSheet(model: model) {}
         }
@@ -201,9 +204,12 @@ struct RootView: View {
                 EveningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
                     .modifier(UITestAppearance())
+                    .undoCapsuleHost(.sheet)
             case .start(let day): MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
-            case .leftover: LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
+            case .leftover:
+                LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
+                    .undoCapsuleHost(.sheet)
             case .week: WeekPlanningSheet(model: environment.makeWeekPlanningModel())
             case .advice:
                 // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.

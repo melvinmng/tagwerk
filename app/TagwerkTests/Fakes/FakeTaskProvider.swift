@@ -22,6 +22,8 @@ final class FakeTaskProvider: TaskProvider {
     var cachedTasks: [TaskItem] { cached }
     /// When set, `openTasks` takes its snapshot first and then waits for the gate (a slow source).
     var gate: Gate?
+    /// When set, `apply` records the edit and then waits for the gate (a slow write).
+    var applyGate: Gate?
     /// Login of the signed-in user; with it, only tasks assigned to that login are listed (GitHub).
     var viewerLogin: String?
     /// Logins the source drops silently when writing, like GitHub does for people who cannot be assigned.
@@ -62,6 +64,7 @@ final class FakeTaskProvider: TaskProvider {
 
     func apply(_ edit: TaskEdit, to id: TaskID, expectedVersion: String?) async throws -> TaskItem {
         appliedEdits.append(AppliedEdit(edit: edit, id: id, expectedVersion: expectedVersion))
+        if let applyGate { await applyGate.wait() }
         if let applyError { throw applyError }
         if let conflict = conflictOnNextApply {
             conflictOnNextApply = nil

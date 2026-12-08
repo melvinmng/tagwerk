@@ -75,7 +75,7 @@ struct SearchSheet: View {
             .listStyle(.insetGrouped)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .top, spacing: 0) { header }
-            .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
+            .undoCapsuleHost(.sheet)
             .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -131,17 +131,6 @@ struct SearchSheet: View {
     /// After a sheet over the search closed, the hits may have changed (title, completion, date).
     private func refreshAfterSheet() {
         Task { await model.refresh() }
-    }
-
-    @ViewBuilder private var undoBar: some View {
-        if let completed = environment.taskList.lastCompleted {
-            let token = environment.taskList.undoToken
-            UndoCapsule(title: completed.title, duration: 5,
-                        onUndo: { Task { await environment.taskList.undoComplete(); await model.refresh() } },
-                        onExpire: { if environment.taskList.undoToken == token { environment.taskList.dismissUndo() } })
-                .id(token)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
     }
 
     // MARK: Actions

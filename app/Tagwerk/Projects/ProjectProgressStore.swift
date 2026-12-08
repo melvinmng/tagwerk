@@ -171,6 +171,13 @@ final class ProjectProgressStore {
     /// The layout of the board of a project; `nil` while nothing is known of it.
     func layout(of reference: ProjectProgressReference) -> ProjectBoardLayout? { state(of: reference).load?.layout }
 
+    /// Loads the projects again that are shown, after "Rückgängig" changed a task they list. GitHub projects only when `includingGitHub`.
+    func refreshLoaded(includingGitHub: Bool) async {
+        for reference in catalog.references where state(of: reference).load != nil && (includingGitHub || !reference.kind.isGitHub) {
+            await load(reference, force: true)
+        }
+    }
+
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
     /// A forced call that finds a load running still reads the project again afterwards, because the running load may have started
     /// before the change the caller wants to see. Forced calls that wait for the same load share that one reload.
