@@ -26,14 +26,17 @@ final class UndoCapsuleUITests: UITestCase {
             .first { $0.exists && $0.isHittable }
     }
 
-    /// The plan of tomorrow as a list (the grid hides tasks without a time).
+    /// The plan of tomorrow as a list (the grid hides tasks without a time). The toggle is waited for, because it is not hittable while
+    /// the page is still moving to the next day.
     private func showTomorrowInThePlan() {
         tab("Planen")
-        if app.buttons["Als Liste zeigen"].firstMatch.isHittable { tapButton("Als Liste zeigen") }
         if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
             tapButton("Nächster Tag")
         }
         waitForDayCaption("Morgen")
+        if app.buttons["Als Liste zeigen"].firstMatch.waitForExistence(timeout: 5) {
+            onScreen(label: "Als Liste zeigen").tap()
+        }
     }
 
     /// The owner's case: a task planned for a day, ticked off in "Planen" with the menu of its row. The capsule shows, the row is gone,
