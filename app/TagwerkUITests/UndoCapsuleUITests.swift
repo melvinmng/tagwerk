@@ -45,6 +45,8 @@ final class UndoCapsuleUITests: UITestCase {
         scrollClearOfTabBar(created).press(forDuration: 1.0)
         onScreen(label: "Morgen").tap()
 
+        tab("Planen")
+        waitFor("Sprechstunde")
         showTomorrowInThePlan()
         eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Plan Erledigt") != nil }
 
