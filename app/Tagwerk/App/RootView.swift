@@ -87,7 +87,8 @@ struct RootView: View {
         }
         // FO5b: the running focus session sits in the accessory of the tab bar, in every tab. A running Bible Study session takes
         // the place when no focus session runs (the tab bar has one accessory; the focus timer counts down, so it wins).
-        .tabViewBottomAccessory(isEnabled: environment.focus.isRunning || sessionCapsule != nil) {
+        .tabViewBottomAccessory(isEnabled: UndoCapsuleMetrics.isAccessoryVisible(focusRunning: environment.focus.isRunning,
+                                                                           bibleSessionOpen: sessionCapsule != nil)) {
             if environment.focus.isRunning {
                 FocusAccessoryBar()
             } else if let session = sessionCapsule {
