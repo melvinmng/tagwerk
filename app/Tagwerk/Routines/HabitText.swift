@@ -135,6 +135,11 @@ enum HabitText {
         goal > 0 ? min(1, max(0, Double(value) / Double(goal))) : nil
     }
 
+    /// The workout of a day that counts for a habit (long enough), by start; `workouts` are those of the day the row belongs to.
+    static func countingWorkout(in workouts: [WorkoutValue]) -> WorkoutValue? {
+        workouts.first { $0.minutes >= IntakeRules.minimumWorkoutMinutes }
+    }
+
     /// The line under the subtitle of a row, by state:
     /// (2) "Automatisch erfüllt · 2,1 l von 2,0 l", (3) "5.600 von 8.000 Schritten · hakt sich selbst ab",
     /// (4) "Von Hand abgehakt · Tagebuch noch offen"; `nil` for habits by hand. A source without a measure says

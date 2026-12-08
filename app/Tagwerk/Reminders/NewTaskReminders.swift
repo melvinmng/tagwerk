@@ -44,5 +44,15 @@ final class NewTaskReminders {
         model.list.setList(own)
         model.reach = .allFollowing
         try model.save(due: created.due, recurring: created.recurrence != nil)
+        try dropDueTimeAlarmIfNotChosen(own, created: created, reminderStore: reminderStore)
+    }
+
+    /// The Reminders app gets a new reminder with a time together with a fixed alarm at the due time. That alarm is
+    /// Tagwerk's own doing, not one the user made there, so an own list without "Zur Fälligkeitszeit" (also an empty one)
+    /// must not leave it behind. The default list keeps it: it never reaches this point.
+    private func dropDueTimeAlarmIfNotChosen(_ own: [ReminderOffset], created: TaskItem, reminderStore: (any ReminderStore)?) throws {
+        guard created.id.source == .reminders, created.due?.hasTime == true else { return }
+        guard !own.contains(where: { $0.isEquivalent(to: TaskReminderModel.atDueTime) }) else { return }
+        try reminderStore?.removeDueTimeAlarm(forReminder: created.id.rawValue)
     }
 }

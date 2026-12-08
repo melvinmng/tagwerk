@@ -4,9 +4,10 @@ import TagwerkCore
 /// The "Gewohnheiten" section of "Erfassen" (design §7.1): rows for the shown day, "Bearbeiten" in the header.
 struct HabitsSection: View {
     let model: HabitsModel
-    let capture: CaptureModel
     /// The day of the page this section belongs to (the shown day or a neighbour while it is dragged in).
     let day: PlanDay
+    /// The workouts of `day`; the detail line of a row names the workout of its own day, not of the shown one.
+    let workouts: [WorkoutValue]
     let onEdit: () -> Void
     @State private var sheet: Habit?
     @State private var creating = false
@@ -24,7 +25,7 @@ struct HabitsSection: View {
                 Text("An diesem Tag ist keine Gewohnheit aktiv.").foregroundStyle(.secondaryText)
             }
             ForEach(rows) { row in
-                HabitRow(row: row, model: model, capture: capture, onOpen: { sheet = row.habit }, onBlockedTap: { text in
+                HabitRow(row: row, model: model, day: day, workouts: workouts, onOpen: { sheet = row.habit }, onBlockedTap: { text in
                     hint = text
                     hintTaps += 1
                     AccessibilityNotification.Announcement(text).post()
@@ -63,7 +64,9 @@ struct HabitsSection: View {
 private struct HabitRow: View {
     let row: HabitsModel.Row
     let model: HabitsModel
-    let capture: CaptureModel
+    /// The day of the page the row belongs to, and that day's workouts.
+    let day: PlanDay
+    let workouts: [WorkoutValue]
     let onOpen: () -> Void
     /// A tap on a row that its source fulfilled: it stays checked, and the section explains why.
     let onBlockedTap: (String) -> Void
@@ -130,8 +133,7 @@ private struct HabitRow: View {
     }
 
     private var stateLine: String? {
-        let workout = capture.workouts.first { $0.minutes >= IntakeRules.minimumWorkoutMinutes }
-        return HabitText.stateLine(row, on: model.day, facts: model.facts, workout: workout)
+        HabitText.stateLine(row, on: day, facts: model.facts, workout: HabitText.countingWorkout(in: workouts))
     }
 
     private func accessibilityValue(subtitle: String, line: String?) -> String {

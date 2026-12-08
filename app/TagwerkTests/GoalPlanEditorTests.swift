@@ -69,6 +69,26 @@ struct GoalPlanEditorTests {
         #expect(!settings.proteinGoalEnabled, "the single goal fields still follow the plan for the screens that read them")
     }
 
+    @Test func earlierPlanRanges_endTheDayBeforeTheSuccessorBegins() {
+        // Plans from 20 Oct. (2300), 5 Nov. (2200) and, edited today, 22 Nov. (2000).
+        goals.adopt(GoalPlan(validFrom: PlanDay(year: 2026, month: 11, day: 5), kcal: 2200, waterMilliliters: 2000, stepsPerDay: 8000,
+                             workoutMinutesPerWeek: 150))
+        let editor = makeEditor()
+        editor.set(\.kcal, to: 2000)
+        let ranges = editor.earlierPlanRanges
+        #expect(ranges.map(\.plan.kcal) == [2200, 2300], "newest first")
+        #expect(ranges[0].lastDay == PlanDay(year: 2026, month: 11, day: 21), "the 5 Nov. plan held until the day before today's plan")
+        #expect(ranges[1].lastDay == PlanDay(year: 2026, month: 11, day: 4), "the 20 Oct. plan held until the day before the 5 Nov. plan")
+    }
+
+    @Test func ranges_acrossAMonthBoundary() {
+        let older = GoalPlan(validFrom: PlanDay(year: 2026, month: 9, day: 15), kcal: 2400, waterMilliliters: 2000, stepsPerDay: 8000,
+                             workoutMinutesPerWeek: 150)
+        let ranges = GoalPlanEditor.ranges(of: [older], currentFrom: PlanDay(year: 2026, month: 10, day: 1), calendar: calendar)
+        #expect(ranges.map(\.lastDay) == [PlanDay(year: 2026, month: 9, day: 30)])
+        #expect(GoalPlanEditor.ranges(of: [], currentFrom: today, calendar: calendar).isEmpty)
+    }
+
     @Test func earlierPlans_areNewestFirst_withoutTheCurrentOne() {
         let editor = makeEditor()
         #expect(editor.earlierPlans.isEmpty)

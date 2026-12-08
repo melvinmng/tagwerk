@@ -13,6 +13,9 @@ struct EventEditSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var draft: EventDraft
     @State private var askingSpan = false
+    /// The reason EventKit refused to save; the sheet stays open with the input so nothing is lost.
+    @State private var saveError: String?
+    @State private var isSaving = false
     @State private var systemEditor: SystemEditorRequest?
     /// The alarms of the event (plan P4). A new event starts with the default for events.
     @State private var reminderList: ReminderListModel
@@ -46,7 +49,7 @@ struct EventEditSheet: View {
                 Section {
                     TextField("Titel", text: $draft.title)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
-                    DatePicker("Beginn", selection: $draft.start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                    DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
                 } footer: {
                     if !draft.isAllDay {
@@ -87,9 +90,12 @@ struct EventEditSheet: View {
                     Button("Sichern") {
                         if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
                     }
-                    .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty || draft.calendarID.isEmpty)
+                    .disabled(!canSave)
                 }
             }
+            .alert("Termin nicht gesichert", isPresented: showsSaveError) {
+                Button("OK", role: .cancel) { saveError = nil }
+            } message: { Text(saveError ?? "") }
             .confirmationDialog("Dieser Termin wiederholt sich", isPresented: $askingSpan, titleVisibility: .visible) {
                 Button("Nur diesen Termin") { save(span: .thisEvent) }
                 Button("Diesen und alle folgenden") { save(span: .futureEvents) }
@@ -107,6 +113,19 @@ struct EventEditSheet: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    /// Moving the start moves the end with it, so the duration stays and the range cannot invert.
+    private var start: Binding<Date> {
+        Binding(get: { draft.start }, set: { draft.moveStart(to: $0) })
+    }
+
+    private var canSave: Bool {
+        !isSaving && !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && draft.hasValidRange
+    }
+
+    private var showsSaveError: Binding<Bool> {
+        Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
     }
 
     private var notes: Binding<String> {
@@ -129,14 +148,21 @@ struct EventEditSheet: View {
     }
 
     private func save(span: EventSpan) {
+        guard draft.hasValidRange else { return }
         draft.alarms = alarmsToWrite()
+        isSaving = true
         Task {
-            if let existing {
-                await model.updateEvent(existing, with: draft, span: span)
-            } else {
-                await model.createEvent(draft)
+            defer { isSaving = false }
+            do {
+                if let existing {
+                    _ = try await model.updateEventReportingErrors(existing, with: draft, span: span)
+                } else {
+                    _ = try await model.createEventReportingErrors(draft)
+                }
+                dismiss()
+            } catch {
+                saveError = TaskListModel.message(for: error)
             }
-            dismiss()
         }
     }
 
@@ -145,7 +171,7 @@ struct EventEditSheet: View {
         Task {
             var id = existing?.id
             var created: CalendarEvent?
-            if id == nil, !draft.title.isEmpty {
+            if id == nil, !draft.title.isEmpty, draft.hasValidRange {
                 draft.alarms = alarmsToWrite()
                 created = await model.createEvent(draft)
                 id = created?.id

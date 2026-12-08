@@ -44,6 +44,29 @@ final class GoalPlanEditor {
         goals.plans().filter { $0.validFrom < plan.validFrom }.reversed()
     }
 
+    /// An earlier plan with the last day it held: the day before its successor began (not before it began itself).
+    struct EarlierPlan: Identifiable, Equatable {
+        let plan: GoalPlan
+        let lastDay: PlanDay
+        var id: UUID { plan.id }
+    }
+
+    /// The earlier plans, newest first, each with the last day it held. `plans` are newest first and `currentFrom` is the day the
+    /// current plan begins, which ends the newest of the earlier plans.
+    static func ranges(of plans: [GoalPlan], currentFrom: PlanDay, calendar: Calendar) -> [EarlierPlan] {
+        var successorStart = currentFrom
+        return plans.map { plan in
+            let range = EarlierPlan(plan: plan, lastDay: successorStart.adding(days: -1, calendar: calendar))
+            successorStart = plan.validFrom
+            return range
+        }
+    }
+
+    /// `earlierPlans` with the last day each one held ("Bis 21. Nov.").
+    var earlierPlanRanges: [EarlierPlan] {
+        Self.ranges(of: earlierPlans, currentFrom: plan.validFrom, calendar: calendar)
+    }
+
     /// A binding-friendly accessor: reads one value of the plan, writes it through `update`.
     func value<Value>(_ keyPath: WritableKeyPath<GoalPlan, Value>) -> Value { plan[keyPath: keyPath] }
 

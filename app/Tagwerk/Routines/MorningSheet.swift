@@ -23,6 +23,9 @@ struct MorningSheet: View {
     @State private var isLoaded = false
     @State private var note: NoteFieldModel
     @State private var dream: NoteFieldModel
+    /// The sheets and clean-up of the two fields hang on the stack below, not on their rows.
+    @State private var noteSession = NoteFieldSession()
+    @State private var dreamSession = NoteFieldSession()
     @State private var isStartingBibleStudy = false
     @State private var bibleSheet: JournalSheetTarget?
     @State private var isEnteringWeight = false
@@ -43,7 +46,7 @@ struct MorningSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                NoteField(model: dream)
+                NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in
                         HStack(spacing: 10) {
@@ -55,7 +58,7 @@ struct MorningSheet: View {
                 } header: {
                     FolderSectionHeader(title: "Dankbar für", symbol: NotesFoldersView.symbol(for: .morningRoutine), role: .morningRoutine)
                 }
-                NoteField(model: note)
+                NoteField(model: note, session: noteSession)
                 if model.settings.bibleStudyOffer.isOffered(in: .routineStart) {
                     TimeWithGodSection(day: day, showsJournal: false, showsBibleStudy: true, onJournal: {}, onBibleStudy: { openBibleStudy() })
                 }
@@ -93,6 +96,8 @@ struct MorningSheet: View {
             .sheet(isPresented: $isEnteringWeight) {
                 WeightSheet(model: environment.capture, existing: nil) { Task { await loadWeight() } }
             }
+            .noteFieldSheets(model: note, session: noteSession)
+            .noteFieldSheets(model: dream, session: dreamSession)
             .task { await loadWeight() }
         }
     }

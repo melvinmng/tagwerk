@@ -40,7 +40,7 @@ KeyboardDismissalUITests 75
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
-NoteLockUITests 260
+NoteLockUITests 300
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
@@ -49,7 +49,7 @@ ProjectBoardUITests 660
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
-RoutineUITests 390
+RoutineUITests 400
 SearchUITests 170
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165

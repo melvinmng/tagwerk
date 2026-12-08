@@ -129,11 +129,9 @@ final class TrendModel {
 
     var showsBodyFat: Bool { settings.bodyFatEnabled && visibleMeasurements.contains { $0.bodyFatPercent != nil } }
 
-    /// Means over the days of the selected period that have a value, for the cards next to the goals.
-    var means: (protein: Double?, fiber: Double?, water: Double?) {
-        func mean(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
-        return (mean(buckets.compactMap(\.proteinGrams)), mean(buckets.compactMap(\.fiberGrams)), mean(buckets.compactMap(\.waterMilliliters)))
-    }
+    /// Means over the days of the selected period that have a value, for the cards next to the goals. In the year, where a bar is a
+    /// month, every day counts alike (`TrendRules.means`), as in `intakeMean`.
+    var means: (protein: Double?, fiber: Double?, water: Double?) { TrendRules.means(of: buckets) }
 
     /// Mean eaten energy and mean budget over the days with entries (weighted by the days of each bar).
     var intakeMean: (eaten: Double, budget: Double)? {

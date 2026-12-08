@@ -47,6 +47,16 @@ final class NoteInsertState {
     /// Whether something covers the page. A cover makes SwiftUI report the page as gone, and the page must not remove an
     /// empty note or trim its attachments then (the result of the cover is what goes into the note).
     var isPresenting: Bool { cover != nil || sharing != nil || tableSession != nil || wideTable != nil }
+
+    /// Closes everything that covers the page, e.g. when the note is locked. The revision stays: it counts changes of the
+    /// attachments, not presentations.
+    func dismissAll() {
+        cover = nil
+        renaming = nil
+        sharing = nil
+        tableSession = nil
+        wideTable = nil
+    }
 }
 
 /// What the covers and prompts report back to the editor.

@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 extension NoteEditorView {
     var insertMenu: some View {
         NoteInsertMenu(onChoosePhoto: { isChoosingPhotos = true }, onTakePhoto: { isTakingPhoto = true },
-                       onScanDocument: startScan, onPaste: { providers in Task { await addPasted(providers) } },
+                       onScanDocument: startScan, onPaste: { providers in imports.start { await addPasted(providers) } },
                        onChooseFile: { isChoosingFile = true }, onDrawing: startDrawing, onTable: startNewTable)
     }
 
@@ -31,11 +31,12 @@ extension NoteEditorView {
         let day = PlanDay(date: UITestMode.now(), calendar: environment.planning.calendar)
         let name = ScanPDFBuilder.fileName(for: day, existing: attachments.attachments(of: noteID).map(\.fileName))
         let pageCount = pages.count
-        Task { @MainActor in
+        imports.start {
             let pdf = await Task.detached(priority: .userInitiated) {
                 ScanPDFBuilder.pdf(pages: pages)
             }.value
-            guard !Task.isCancelled, !wasDeleted, isLoaded else { return }
+            // The page may have closed or locked the note while the PDF was built (see `NoteImportGate`).
+            guard mayWriteImport else { return }
             var scanID: UUID?
             run { () throws -> NoteAttachmentRecord in
                 let record = try attachments.addData(pdf, fileName: name, type: .pdf, role: .scan, to: noteID, pageCount: pageCount)
@@ -165,9 +166,18 @@ extension NoteEditorView {
 
     // MARK: Actions
 
+    /// Whether an import that waited may still write into the note: not cancelled, the page still holds the stored text of
+    /// this note, the note is not locked, trashed or gone. Checked after every wait of an import and before every write.
+    var mayWriteImport: Bool {
+        NoteImportGate.mayWrite(noteID: noteID, store: store, lock: environment.noteLock, isLoaded: isLoaded, wasDeleted: wasDeleted)
+    }
+
     func addPhotos(_ items: [PhotosPickerItem]) async {
         for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self) else {
+            let data = try? await item.loadTransferable(type: Data.self)
+            // The download may take long; the note can be locked or closed meanwhile.
+            guard mayWriteImport else { return }
+            guard let data else {
                 failureText = Self.message(for: .unreadable)
                 continue
             }
@@ -177,7 +187,9 @@ extension NoteEditorView {
 
     func addPasted(_ providers: [NSItemProvider]) async {
         for provider in providers {
-            guard let data = await Self.imageData(from: provider) else {
+            let data = await Self.imageData(from: provider)
+            guard mayWriteImport else { return }
+            guard let data else {
                 failureText = Self.message(for: .unreadable)
                 continue
             }
@@ -271,7 +283,9 @@ extension NoteEditorView {
     }
 
     /// Stores an attachment and puts its reference into the text; shows a failure as an alert.
+    /// Nothing is stored while the page does not hold the note's text, so no attachment is left without its reference.
     func run<Result>(_ store: () throws -> Result, insert reference: (Result) -> String) {
+        guard mayWriteImport else { return }
         do {
             let result = try store()
             insertReference(reference(result))
@@ -284,6 +298,8 @@ extension NoteEditorView {
 
     /// Inserts the reference at the cursor (at the end without one) and switches to writing, so the user sees where it went.
     func insertReference(_ reference: String) {
+        // Never write into a text that is not loaded: it would be saved over the stored note.
+        guard isLoaded, !wasDeleted else { return }
         var range: Range<String.Index>?
         if case .selection(let selected)? = selection?.indices { range = selected }
         let result = NoteInsertMenu.inserting(reference, into: text, replacing: range)
