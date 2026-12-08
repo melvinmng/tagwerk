@@ -44,6 +44,8 @@ struct NoteEditorView: View {
     @State var inserts = NoteInsertState()
     /// The checkbox line of a Bible Study note that is about to become a task.
     @State var checkboxTask: CheckboxTaskDraft?
+    /// The attachment imports that are still waiting (photos, clipboard, scan); they end when the page goes away or locks.
+    @State var imports = NoteImportTasks()
 
     /// Stage C switch of the line mapping: `false` renders the page without edit links and shows the pencil button again,
     /// so the editor opens with the cursor at the end. A constant, not a setting (decided by the device check).
@@ -116,7 +118,7 @@ struct NoteEditorView: View {
             .onChange(of: photoItems) { _, items in
                 guard !items.isEmpty else { return }
                 photoItems = []
-                Task { await addPhotos(items) }
+                imports.start { await addPhotos(items) }
             }
             .fullScreenCover(isPresented: $isTakingPhoto) {
                 CameraPicker { image in
@@ -185,19 +187,42 @@ struct NoteEditorView: View {
                 let isConcealed = store.note(id: noteID).map { environment.noteLock.isConcealed($0, in: store) } ?? false
                 defer {
                     if isConcealed {
+                        // A running import must not write into the text that is loaded after the unlock.
+                        imports.cancelAll()
                         text = ""
                         lastSavedText = ""
                         selection = nil
                         isLoaded = false
+                        resetPresentations()
                     }
                 }
                 // The camera and Quick Look cover this page; SwiftUI may report that as the page going away. The note is
                 // neither an empty one to remove nor an attachment list to trim while one of them is open.
                 guard !isTakingPhoto, previewURL == nil, !inserts.isPresenting else { return }
+                // The page is really going away: an import that still waits would write attachment files for a note that
+                // `deleteIfEmpty` removes now.
+                imports.cancelAll()
                 store.deleteIfEmpty(noteID)
                 // An attachment goes only when its reference is gone from the saved text, not while the user is still writing.
                 if store.note(id: noteID) != nil { store.attachments?.removeUnreferenced(noteID: noteID, text: savedText) }
             }
+    }
+
+    /// Closes everything the page presents on top of the note (camera, pickers, Quick Look, sheets, alerts). Called when the
+    /// note is locked: the page keeps its state while the lock screen stands in for it, and after the unlock a stale cover would
+    /// show again (Quick Look on a deleted export file, the camera, a sheet about the old text).
+    private func resetPresentations() {
+        previewURL = nil
+        isTakingPhoto = false
+        isChoosingPhotos = false
+        isChoosingFile = false
+        photoItems = []
+        isAddingToShopping = false
+        translation = nil
+        checkboxTask = nil
+        inserts.dismissAll()
+        failureText = nil
+        notice = nil
     }
 
     /// The bar above the keyboard; a Bible Study note adds "Als Aufgabe" (#307).
@@ -263,6 +288,8 @@ struct NoteEditorView: View {
     /// Writes the text to the store. Every write of this page goes through here, so `lastSavedText` always names what the
     /// page stored itself (`NoteEditorSync`).
     func saveText() {
+        // A page that holds no text (the note is locked or the page is closed) must not write its empty text over the note.
+        guard isLoaded, !wasDeleted else { return }
         lastSavedText = text
         store.updateText(noteID, text: text)
     }
