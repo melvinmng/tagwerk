@@ -72,7 +72,5 @@ struct ShoppingListSheet: View {
             ShoppingListView(model: environment.shopping)
                 .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Fertig") { dismiss() } } }
         }
-        // "N Artikel übersetzt" with "Rückgängig" belongs inside the sheet that covers the capsule of the tab.
-        .undoCapsuleHost(.sheet)
     }
 }

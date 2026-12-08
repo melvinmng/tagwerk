@@ -118,7 +118,8 @@ enum UndoCapsuleMetrics {
     }
 }
 
-/// Where the central capsule is drawn: over the tab bar of the root view, or inside a sheet (as bottom inset of its content).
+/// Where the central capsule is drawn: over the tab bar of the root view, or as bottom inset of a surface's content (a sheet, or a page
+/// with a bar of its own at the bottom, where the capsule sits above the bar).
 enum UndoCapsulePlacement: Equatable {
     case tabLevel(accessoryVisible: Bool)
     case sheet

@@ -189,6 +189,9 @@ struct ShoppingListView: View {
         switch model.state {
         case .ready:
             list
+                // The capsule ("N Artikel übersetzt", and any other notice while this page is on top) sits above the input bar
+                // instead of floating over it; a host inside the bar's inset is placed above the bar.
+                .undoCapsuleHost(.sheet)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
                         translationCard
