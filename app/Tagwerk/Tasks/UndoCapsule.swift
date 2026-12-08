@@ -88,14 +88,19 @@ struct UndoCapsule: View {
 
 /// Where the confirmation capsules that float over a tab (not those inside a safe area inset) sit (FO5b).
 enum UndoCapsuleMetrics {
-    /// Distance of a capsule from the bottom edge without the focus bar.
+    /// Distance of a capsule from the bottom edge without an accessory above the tab bar.
     static let baseInset: CGFloat = 60
-    /// Height the bar for a running focus session takes above the tab bar.
-    static let focusBarHeight: CGFloat = 52
+    /// Height the accessory above the tab bar takes: the bar of a running focus session or of a running Bible study session.
+    static let accessoryHeight: CGFloat = 52
 
-    /// Distance of an undo capsule from the bottom edge; larger while the focus bar is shown.
-    static func bottomInset(focusBarVisible: Bool) -> CGFloat {
-        baseInset + (focusBarVisible ? focusBarHeight : 0)
+    /// The tab bar has one accessory (see `RootView`): the focus bar, or else the bar of the open Bible study session.
+    static func isAccessoryVisible(focusRunning: Bool, bibleSessionOpen: Bool) -> Bool {
+        focusRunning || bibleSessionOpen
+    }
+
+    /// Distance of an undo capsule from the bottom edge; larger while an accessory is shown above the tab bar.
+    static func bottomInset(accessoryVisible: Bool) -> CGFloat {
+        baseInset + (accessoryVisible ? accessoryHeight : 0)
     }
 }
 

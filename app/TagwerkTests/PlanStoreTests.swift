@@ -82,6 +82,13 @@ struct PlanStoreTests {
         #expect(store.assignment(for: b) == today)
     }
 
+    @Test func prune_returnsTheRemovedDays() {
+        store.assign(a, to: today)
+        store.assign(b, to: today.adding(days: 1, calendar: Calendar(identifier: .gregorian)))
+        #expect(store.prune(keeping: [b]) == [a: today])
+        #expect(store.prune(keeping: [b]).isEmpty)
+    }
+
     @Test func override_setAndClear() {
         let hours = WorkHours(startMinutes: 600, endMinutes: 1200)
         store.setOverride(.hours(hours), on: today)

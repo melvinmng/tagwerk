@@ -80,6 +80,12 @@ final class TaskListModel {
     @ObservationIgnored var reminderMarkInputs: (() -> (overrides: [String: [ReminderOverride]], defaults: ReminderDefaults))?
     private(set) var sourceStates: [TaskSource: SourceState] = [:]
     private(set) var lastCompleted: TaskItem?
+    /// Identifies the offer of "Rückgängig" that `lastCompleted` belongs to. A new completion gets a new token even when it completes
+    /// the same task again (a repeating task stays open and keeps its identity), so the capsule restarts and an older capsule's timer
+    /// cannot close the newer one.
+    private(set) var undoToken = UUID()
+    /// `undoToken` while a completion can be undone, otherwise `nil`: the value the capsule animates on.
+    var undoOffer: UUID? { lastCompleted == nil ? nil : undoToken }
     /// Task to scroll to and mark briefly after "Aufgabe zeigen" (design §13.8 G3).
     private(set) var highlightedTaskID: TaskID?
     private(set) var lastError: String?
@@ -106,6 +112,15 @@ final class TaskListModel {
     /// Called with the changes the user made to a task through Tagwerk (created, completed, reopened, status, due date): the local
     /// activity log of the project progress (#332).
     @ObservationIgnored var onActivity: (([TaskActivityEntry]) -> Void)?
+    /// Called with the entries the completion had written when it is undone, so the log does not keep a completion that was taken back.
+    @ObservationIgnored var onActivityReverted: (([TaskActivityEntry]) -> Void)?
+    /// What the completion offered for "Rückgängig" wrote to the activity log.
+    @ObservationIgnored private var completionActivity: [TaskActivityEntry] = []
+    /// The due date a repeating reminder had before it was completed. The source advances the same reminder to its next occurrence and
+    /// keeps it open, so "Rückgängig" has to write this date back.
+    @ObservationIgnored private var completionDueToRestore: DueDate??
+    /// The hooks of the latest completion, which run one after the other; "Rückgängig" waits for them.
+    @ObservationIgnored private var completionHooks: Task<Void, Never>?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
     @ObservationIgnored var onHandedOver: ((TaskID) async -> Void)?
     let now: () -> Date
@@ -252,12 +267,47 @@ final class TaskListModel {
     func complete(_ id: TaskID) async {
         var edit = TaskEdit()
         edit.isCompleted = .set(true)
+        let before = items.first { $0.id == id }
         guard let updated = await write(edit, to: id) else { return }
         // A repeating local task stays open and moves on to its next occurrence.
         if updated.isCompleted { items.removeAll { $0.id == id } } else { replace(updated) }
-        lastCompleted = updated
-        await onCompletedItem?(updated, now())
-        await onCompletionChanged?(id, true)
+        offerUndo(of: updated, loggedFrom: before)
+        await runCompletionHooks(of: updated)
+    }
+
+    /// Makes `completed` the task "Rückgängig" reopens, with a capsule of its own.
+    private func offerUndo(of completed: TaskItem, loggedFrom before: TaskItem?) {
+        lastCompleted = completed
+        undoToken = UUID()
+        completionActivity = TaskActivityRules.entries(before: before, after: completed, at: now())
+        completionDueToRestore = Self.dueToRestore(completing: before, result: completed)
+    }
+
+    /// The due date to put back when the completion of a repeating reminder is undone: the reminder is still open after it was
+    /// completed and its due date moved on to the next occurrence. A local repeating task restores its occurrence itself.
+    static func dueToRestore(completing before: TaskItem?, result: TaskItem) -> DueDate?? {
+        guard let before, before.id.source == .reminders, !result.isCompleted, before.recurrence != nil,
+              before.due != result.due else { return nil }
+        return .some(before.due)
+    }
+
+    /// Runs the hooks of a completion after those of the earlier one, and returns when they ended.
+    private func runCompletionHooks(of completed: TaskItem) async {
+        await enqueueCompletionHooks { [self] in
+            await onCompletedItem?(completed, now())
+            await onCompletionChanged?(completed.id, true)
+        }.value
+    }
+
+    @discardableResult
+    private func enqueueCompletionHooks(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let previous = completionHooks
+        let hooks = Task { @MainActor in
+            await previous?.value
+            await work()
+        }
+        completionHooks = hooks
+        return hooks
     }
 
     /// Sets the status of a task in one sub-container (GitHub: one Project). Finishing it in every writable
@@ -265,12 +315,12 @@ final class TaskListModel {
     func setStatus(_ id: TaskID, subContainerID: String, to status: String) async {
         var edit = TaskEdit()
         edit.statusChanges = [subContainerID: status]
+        let before = items.first { $0.id == id }
         guard let provider = provider(for: id.source), let updated = await write(edit, to: id) else { return }
         if updated.isCompleted {
             items.removeAll { $0.id == id }
-            lastCompleted = updated
-            await onCompletedItem?(updated, now())
-            await onCompletionChanged?(id, true)
+            offerUndo(of: updated, loggedFrom: before)
+            await runCompletionHooks(of: updated)
         } else {
             // Done in the selected project only: the issue leaves the list with a capsule that says why.
             await settle(updated, provider: provider, announce: true)
@@ -286,29 +336,40 @@ final class TaskListModel {
     /// Reopens the task completed last ("Rückgängig").
     func undoComplete() async {
         guard let completed = lastCompleted else { return }
+        let completionLog = completionActivity
+        let dueToRestore = completionDueToRestore
         lastCompleted = nil
+        // The hooks of the completion (focus timer, effort, calendar blocks) end first; their report of the completion must not arrive
+        // after the report of the reopening.
+        await completionHooks?.value
         var edit = TaskEdit()
         edit.isCompleted = .set(false)
-        guard let reopened = await writeUndo(edit, to: completed.id, version: completed.version) else { return }
+        if let dueToRestore { edit.due = .set(dueToRestore) }
+        guard let reopened = await writeUndo(edit, to: completed.id, completed: completed) else { return }
         replace(reopened)
+        if !completionLog.isEmpty { onActivityReverted?(completionLog) }
         await onCompletionChanged?(completed.id, false)
     }
 
     /// Writes the reopening of "Rückgängig". Completing often changes the item once more on the source side
     /// (GitHub project workflows set the status after closing), so the version from the completion is stale
     /// within seconds. The edit only touches the completion, so a conflict is retried once against the
-    /// current version while the item is still completed. If it is open already, that state is adopted.
-    private func writeUndo(_ edit: TaskEdit, to id: TaskID, version: String) async -> TaskItem? {
+    /// current version while the item is still completed. If it is open already, that state is adopted. A repeating task stays open
+    /// when it is completed, so for it an open item is no sign of a reopening elsewhere: the retry decides (the source refuses it when
+    /// the occurrence cannot be taken back any more).
+    private func writeUndo(_ edit: TaskEdit, to id: TaskID, completed: TaskItem) async -> TaskItem? {
         guard let provider = provider(for: id.source) else { return nil }
         do {
             let reopened: TaskItem
             do {
-                reopened = try await provider.apply(edit, to: id, expectedVersion: version)
+                reopened = try await provider.apply(edit, to: id, expectedVersion: completed.version)
             } catch TaskWriteError.conflict(let current) {
-                guard current.isCompleted else {
+                guard current.isCompleted || !completed.isCompleted else {
                     nextGeneration(for: id.source)
                     return current
                 }
+                // A repeating reminder that moved to another date meanwhile is not the occurrence this undo is about.
+                if !edit.due.isUnchanged, current.due != completed.due { throw TaskWriteError.conflict(current: current) }
                 reopened = try await provider.apply(edit, to: id, expectedVersion: current.version)
             }
             nextGeneration(for: id.source)
@@ -439,7 +500,7 @@ final class TaskListModel {
         let previousCompletion = displayed?.isCompleted ?? (wasCompleted ? true : nil)
         if let previousCompletion, previousCompletion != item.isCompleted, let hook = onCompletionChanged {
             let completedHook = onCompletedItem, moment = now()
-            Task {
+            enqueueCompletionHooks {
                 if item.isCompleted { await completedHook?(item, moment) }
                 await hook(item.id, item.isCompleted)
             }
@@ -447,7 +508,7 @@ final class TaskListModel {
         if item.isCompleted {
             items.removeAll { $0.id == item.id }
             // Completed in the editor ("Erledigt" or a Done status): same "Rückgängig" capsule as in the list.
-            if previousCompletion == false { lastCompleted = item }
+            if previousCompletion == false { offerUndo(of: item, loggedFrom: earlier) }
         } else if let provider = provider(for: item.id.source), let reason = provider.unlistedReason(item) {
             handOver(item, reason: reason, announce: true)
             if let hook = onHandedOver {

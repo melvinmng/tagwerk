@@ -211,13 +211,25 @@ struct ProjectBoardView: View {
     }
 
     /// Tapping a card (rule 16): a task Tagwerk has loaded opens in the editor like in the search, otherwise the issue opens on GitHub;
-    /// `nil` when there is neither.
+    /// a completed task without a link (a reminder or a local task) is read from its source and opens in the editor too, where it can be
+    /// reopened. `nil` when there is none of these.
     private func opener(for fact: ProjectItemFact) -> (() -> Void)? {
         if let key = fact.taskKey, let item = environment.taskList.items.first(where: { $0.id.key == key }) {
             return { open(item) }
         }
         if let url = fact.url { return { openURL(url) } }
+        if let key = fact.taskKey, let id = TaskID(key: key), environment.taskList.provider(for: id.source) != nil {
+            return { openCompleted(id) }
+        }
         return nil
+    }
+
+    /// The completed tasks are not in the task list, so the source is asked for the task. A task that is gone opens nothing.
+    private func openCompleted(_ id: TaskID) {
+        Task {
+            guard let item = try? await environment.taskList.provider(for: id.source)?.task(id: id) else { return }
+            open(item)
+        }
     }
 
     private func open(_ item: TaskItem) {
