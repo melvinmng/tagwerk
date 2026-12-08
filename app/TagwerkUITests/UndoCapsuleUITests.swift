@@ -49,7 +49,11 @@ final class UndoCapsuleUITests: UITestCase {
         eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Plan Erledigt") != nil }
 
         hittableRow("UI-Test Plan Erledigt")?.press(forDuration: 1.0)
-        onScreen(label: "Erledigt").tap()
+        // The menu of a plan row is as tall as the screen; XCUITest reports its last entry as not hittable although it is on screen, so
+        // it is tapped by its coordinate once it exists. The plan rows have no circle button, so the only "Erledigt" is the menu entry.
+        let menuEntry = app.buttons.matching(NSPredicate(format: "label == %@", "Erledigt")).firstMatch
+        XCTAssertTrue(menuEntry.waitForExistence(timeout: Self.timeout), "The menu of the row has no entry \"Erledigt\"")
+        menuEntry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off in the plan")
         eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
 
