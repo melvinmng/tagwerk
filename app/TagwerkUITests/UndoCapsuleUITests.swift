@@ -16,8 +16,8 @@ final class UndoCapsuleUITests: UITestCase {
         onScreen(label: "Lokal").tap()
         typeIn("Titel", text: title)
         tapButton("Hinzufügen")
-        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].waitForExistence(timeout: Self.timeout),
-                      "The new task is not in the list")
+        // A task without a due date sits at the end of the list, which builds its rows only when scrolled to; callers scroll to it.
+        waitUntilGone(app.textFields["Titel"].firstMatch)
     }
 
     /// The title of a row of the plan's list that is on screen (the capsule shows the same title, but outside a list row).
