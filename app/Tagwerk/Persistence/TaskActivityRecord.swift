@@ -75,6 +75,24 @@ final class TaskActivityStore {
         try? context.save()
     }
 
+    /// Drops the newest record of each entry, when "Rückgängig" took back the change it describes (a completion with the status changes
+    /// that came with it). An entry without a record (the task was not loaded when it changed) leaves the log as it is.
+    func remove(_ entries: [TaskActivityEntry]) {
+        var removed = false
+        for entry in entries {
+            let key = entry.taskKey, kind = entry.kind.rawValue
+            let descriptor = FetchDescriptor<TaskActivityRecord>(
+                predicate: #Predicate { $0.taskKey == key && $0.kindRaw == kind },
+                sortBy: [SortDescriptor(\.occurredAt, order: .reverse)])
+            let newest = ((try? context.fetch(descriptor)) ?? []).first { $0.fromValue == entry.from && $0.toValue == entry.to }
+            if let newest {
+                context.delete(newest)
+                removed = true
+            }
+        }
+        if removed { try? context.save() }
+    }
+
     /// The entries since `date`, newest first; all of them without a date.
     func entries(since date: Date? = nil) -> [TaskActivityEntry] {
         var descriptor = FetchDescriptor<TaskActivityRecord>(sortBy: [SortDescriptor(\.occurredAt, order: .reverse)])

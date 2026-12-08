@@ -512,6 +512,8 @@ final class AppEnvironment {
         let taskActivity = TaskActivityStore(context: context)
         self.taskActivity = taskActivity
         taskList.onActivity = { entries in taskActivity.record(entries) }
+        // "Rückgängig" after completing a task takes the completion out of the log again, so the progress does not count it.
+        taskList.onActivityReverted = { entries in taskActivity.remove(entries) }
         // A move of the planned work day in "Planen" is a reschedule as well (the due date is logged by the task list).
         planStore.onDayMoved = { id, from, to in
             taskActivity.recordPlanDayMove(of: id, from: from, to: to, among: taskList.items, at: taskList.now())

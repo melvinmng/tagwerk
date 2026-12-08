@@ -39,6 +39,38 @@ struct TaskActivityStoreTests {
         #expect(entries.first?.from == "2026-11-18" && entries.first?.to == "2026-11-20")
     }
 
+    /// The wiring of `AppEnvironment` for a completion: written by the task list, taken back with "Rückgängig".
+    @Test func undoingACompletionTakesItsEntryOutOfTheLog() async {
+        let provider = FakeTaskProvider(source: .local, tasks: [makeTask("Bericht", source: .local)])
+        let taskList = TaskListModel(providers: [provider], now: testNow, calendar: testCalendar())
+        taskList.onActivity = { [log] entries in log.record(entries) }
+        taskList.onActivityReverted = { [log] entries in log.remove(entries) }
+        await taskList.reload()
+        let id = TaskID(source: .local, rawValue: "Bericht")
+
+        await taskList.complete(id)
+        #expect(log.entries().map(\.kind) == [.completed])
+        await taskList.undoComplete()
+
+        #expect(log.entries().isEmpty)
+    }
+
+    @Test func removingAnEntryDropsOnlyTheNewestMatchingRecord() {
+        let task = makeTask("Bericht", source: .local)
+        let completed = TaskActivityEntry(kind: .completed, taskKey: task.id.key, title: "Bericht", projectKeys: [], occurredAt: now)
+        let earlier = TaskActivityEntry(kind: .completed, taskKey: task.id.key, title: "Bericht", projectKeys: [],
+                                        occurredAt: now.addingTimeInterval(-86_400))
+        let other = TaskActivityEntry(kind: .reopened, taskKey: task.id.key, title: "Bericht", projectKeys: [], occurredAt: now)
+        log.record([earlier, completed, other])
+
+        log.remove([completed])
+
+        #expect(log.entries().map(\.kind) == [.reopened, .completed])
+        #expect(log.entries().last?.occurredAt == earlier.occurredAt)
+        log.remove([TaskActivityEntry(kind: .completed, taskKey: "other", title: "", projectKeys: [], occurredAt: now)])
+        #expect(log.entries().count == 2)
+    }
+
     @Test func aMoveOfALoadedTaskIsLoggedWithItsProjects() {
         let task = makeTask("Bericht", source: .reminders)
         connect([task])

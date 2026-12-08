@@ -108,10 +108,8 @@ struct TaskListView: View {
                 }
             }
             }
-            .safeAreaInset(edge: .bottom) {
-                isSelecting ? AnyView(selectionBar) : AnyView(VStack(spacing: 0) { HandedOverCapsule(model: model); undoBar })
-            }
-            .animation(.spring(duration: 0.35), value: model.lastCompleted?.id)
+            .safeAreaInset(edge: .bottom) { bottomBar }
+            .animation(.spring(duration: 0.35), value: model.undoOffer)
             .animation(.spring(duration: 0.35), value: model.lastHandedOver)
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
@@ -375,12 +373,22 @@ struct TaskListView: View {
         Task { await action(ids) }
     }
 
+    /// The selection bar while selecting, otherwise the confirmations of the last actions.
+    @ViewBuilder private var bottomBar: some View {
+        if isSelecting {
+            selectionBar
+        } else {
+            VStack(spacing: 0) { HandedOverCapsule(model: model); undoBar }
+        }
+    }
+
     @ViewBuilder private var undoBar: some View {
         if let completed = model.lastCompleted {
+            let token = model.undoToken
             UndoCapsule(title: completed.title, duration: 5,
                         onUndo: { Task { await model.undoComplete() } },
-                        onExpire: { if model.lastCompleted?.id == completed.id { model.dismissUndo() } })
-                .id(completed.id)
+                        onExpire: { if model.undoToken == token { model.dismissUndo() } })
+                .id(token)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
