@@ -26,6 +26,17 @@ final class UndoCapsuleUITests: UITestCase {
             .first { $0.exists && $0.isHittable }
     }
 
+    /// Scrolls the day list until the row with this title is on screen; tasks without a time sit below the timeline.
+    private func scrollToRow(_ title: String, message: String, file: StaticString = #filePath, line: UInt = #line) {
+        var drags = 0
+        while hittableRow(title) == nil, drags < 8 {
+            if app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch.waitForExistence(timeout: 1) { break }
+            dragPage(towardsTop: false)
+            drags += 1
+        }
+        eventually(message, file: file, line: line) { self.hittableRow(title) != nil }
+    }
+
     /// The plan of tomorrow as a list (the grid hides tasks without a time). The toggle is waited for, because it is not hittable while
     /// the page is still moving to the next day.
     private func showTomorrowInThePlan() {
@@ -58,7 +69,7 @@ final class UndoCapsuleUITests: UITestCase {
         tab("Planen")
         waitFor("Sprechstunde")
         showTomorrowInThePlan()
-        eventually("The planned task is not on tomorrow's page") { self.hittableRow("UI-Test Plan Erledigt") != nil }
+        scrollToRow("UI-Test Plan Erledigt", message: "The planned task is not on tomorrow's page")
 
         hittableRow("UI-Test Plan Erledigt")?.press(forDuration: 1.0)
         // The menu of a plan row is as tall as the screen; XCUITest reports its last entry as not hittable although it is on screen, so
@@ -70,7 +81,7 @@ final class UndoCapsuleUITests: UITestCase {
         eventually("The ticked task is still in the day list") { self.hittableRow("UI-Test Plan Erledigt") == nil }
 
         undoButtons.firstMatch.tap()
-        eventually("The task did not come back to the day it was planned for") { self.hittableRow("UI-Test Plan Erledigt") != nil }
+        scrollToRow("UI-Test Plan Erledigt", message: "The task did not come back to the day it was planned for")
         XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
     }
 
