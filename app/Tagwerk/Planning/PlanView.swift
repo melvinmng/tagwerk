@@ -23,7 +23,7 @@ struct PlanView: View {
     /// The confirmations of the plan ("Verworfen", "Dupliziert", "Verschoben", "Übernommen") are notices of the central
     /// `UndoCenter`, so there is one capsule on the topmost surface and a younger one replaces an older one. The models keep the state
     /// the undo needs; this view hands it over when it appears and withdraws the notice when the state is cleared.
-    private enum LocalUndo: Hashable { case dismissed, duplicate, move, moveGroup, acceptAll }
+    fileprivate enum LocalUndo: Hashable { case dismissed, duplicate, move, moveGroup, acceptAll }
 
     private func sync(_ kind: LocalUndo, _ notice: UndoCenter.Notice?) {
         if let notice {
@@ -94,6 +94,14 @@ struct PlanView: View {
         return notice
     }
 
+    /// Hands the confirmations of the plan over to the `UndoCenter` when their state changes (a modifier of its own keeps the body
+    /// light enough for the type checker).
+    private var notices: PlanNoticeSync {
+        PlanNoticeSync(model: model, planner: environment.planner, sync: { sync($0, $1) },
+                       dismissed: { dismissNotice }, duplicate: { duplicateNotice }, move: { moveNotice },
+                       moveGroup: { moveGroupNotice }, acceptAll: { acceptAllNotice })
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -111,13 +119,7 @@ struct PlanView: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaBar(edge: .top) { PlanControlRow(model: model) }
-            .onChange(of: environment.planner.lastDismissed.map(\.id)) { _, _ in sync(.dismissed, dismissNotice) }
-            .onChange(of: model.lastDuplicate?.id) { _, _ in sync(.duplicate, duplicateNotice) }
-            .onChange(of: model.lastMove) { _, _ in sync(.move, moveNotice) }
-            .onChange(of: model.lastMoveGroup) { _, _ in sync(.moveGroup, moveGroupNotice) }
-            .onChange(of: environment.planner.lastAcceptAll.map { "\($0.count)-\($0.batches.map(\.id))" }) { _, _ in
-                sync(.acceptAll, acceptAllNotice)
-            }
+            .modifier(notices)
             .navigationTitle("Planen")
             .toolbarTitleDisplayMode(.inline)
             // The date title replaces the bar title; the tab bar already says "Planen" (mockup PK2).
@@ -220,5 +222,30 @@ struct PlanView: View {
     private var hasError: Binding<Bool> {
         Binding(get: { model.lastError != nil || environment.taskList.lastError != nil },
                 set: { if !$0 { model.clearError(); environment.taskList.clearError() } })
+    }
+}
+
+/// Watches the states of the plan's confirmations and shows or withdraws the matching notice of the `UndoCenter`.
+private struct PlanNoticeSync: ViewModifier {
+    let model: PlanningModel
+    let planner: AIPlanner
+    let sync: (PlanView.LocalUndo, UndoCenter.Notice?) -> Void
+    let dismissed: () -> UndoCenter.Notice?
+    let duplicate: () -> UndoCenter.Notice?
+    let move: () -> UndoCenter.Notice?
+    let moveGroup: () -> UndoCenter.Notice?
+    let acceptAll: () -> UndoCenter.Notice?
+
+    private var acceptKey: String? {
+        planner.lastAcceptAll.map { "\($0.count)-\($0.batches.map(\.id))" }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: planner.lastDismissed.map(\.id)) { _, _ in sync(.dismissed, dismissed()) }
+            .onChange(of: model.lastDuplicate?.id) { _, _ in sync(.duplicate, duplicate()) }
+            .onChange(of: model.lastMove) { _, _ in sync(.move, move()) }
+            .onChange(of: model.lastMoveGroup) { _, _ in sync(.moveGroup, moveGroup()) }
+            .onChange(of: acceptKey) { _, _ in sync(.acceptAll, acceptAll()) }
     }
 }
