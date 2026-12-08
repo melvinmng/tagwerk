@@ -181,6 +181,45 @@ struct FocusTimerModelTests {
         #expect(store.finishedSessions().first?.outcome == .completed)
     }
 
+    /// A Live Activity that notes whether the sheet is still presented at the moment the activity ends: the model suspends there.
+    @MainActor
+    private final class PresentationProbeActivity: FocusActivityControlling {
+        weak var model: FocusTimerModel?
+        private(set) var presentedAtEnd: [Bool] = []
+        func adopt() -> Bool { false }
+        func start(_ content: FocusActivityContent) async {}
+        func update(_ content: FocusActivityContent) async {}
+        func end() async { presentedAtEnd.append(model?.isPresented ?? false) }
+    }
+
+    @Test func finishKeepGoing_keepsTheSheetOpenWhileTheFinishedSessionEnds() async {
+        let probe = PresentationProbeActivity()
+        let model = FocusTimerModel(store: store, settings: { FocusTimerSettings(isPomodoro: false) }, activity: probe,
+                                    notifications: notifications, now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
+                                    asksDurationAtStart: { true })
+        probe.model = model
+        await model.start(task: makeTask("Aufgabe", source: .local), block: nil)
+        clock.advance(minutes: 26)
+        await model.finish(.keepGoing)
+        // The sheet must never close in between: a presentation set again right after a dismissal is dropped by SwiftUI.
+        #expect(probe.presentedAtEnd == [true])
+        #expect(model.isPresented)
+        #expect(model.session != nil)
+    }
+
+    @Test func stop_closesTheSheetBeforeTheActivityEnds() async {
+        let probe = PresentationProbeActivity()
+        let model = FocusTimerModel(store: store, settings: { FocusTimerSettings(isPomodoro: false) }, activity: probe,
+                                    notifications: notifications, now: { [clock] in clock.now }, wakesAtPhaseEnd: false,
+                                    asksDurationAtStart: { true })
+        probe.model = model
+        await model.start(task: makeTask("Aufgabe", source: .local), block: nil)
+        clock.advance(minutes: 10)
+        await model.stop()
+        #expect(probe.presentedAtEnd == [false])
+        #expect(!model.isPresented)
+    }
+
     @Test func stopWithinAMinute_discardsTheSession() async {
         let model = makeModel()
         await model.start(task: nil, block: nil)

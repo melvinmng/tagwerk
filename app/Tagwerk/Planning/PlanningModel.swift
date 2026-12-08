@@ -760,7 +760,7 @@ final class PlanningModel {
         }, recurringMinutes: recurring?.minutes, originalDay: info.day, originalRecurringMinutes: recurring?.minutes)
     }
 
-    /// Writes only what changed: blocks first (so moving the day sees their new times), then the day and effort.
+    /// Writes only what changed: changed blocks first (so moving the day sees their new times), then the day, then new blocks and effort.
     func applyPlanning(_ edit: PlannedEdit, for task: TaskItem) async {
         for block in edit.blocks {
             let original = Int(block.event.end.timeIntervalSince(block.event.start) / 60)
@@ -776,6 +776,15 @@ final class PlanningModel {
                 lastError = TaskListModel.message(for: error)
             }
         }
+        // The day change comes before the new blocks: moving the day moves or deletes the future blocks of the task, which
+        // must only touch the blocks that existed before this edit, never the ones written below.
+        if edit.day != edit.originalDay {
+            if let day = edit.day {
+                await assign(task.id, to: day, moveBlocks: edit.moveBlocks)
+            } else {
+                planStore.unassign(task.id)
+            }
+        }
         for new in edit.newBlocks {
             do {
                 try blocks.createBlock(for: task, start: new.start, minutes: max(15, new.minutes))
@@ -783,12 +792,9 @@ final class PlanningModel {
                 lastError = TaskListModel.message(for: error)
             }
         }
-        if edit.day != edit.originalDay {
-            if let day = edit.day {
-                await assign(task.id, to: day, moveBlocks: edit.moveBlocks)
-            } else {
-                planStore.unassign(task.id)
-            }
+        // Writing a block plans the task for the day of the block; a working day the user changed in this edit wins.
+        if !edit.newBlocks.isEmpty, edit.day != edit.originalDay, let day = edit.day {
+            planStore.assign(task.id, to: day)
         }
         if edit.recurringMinutes != edit.originalRecurringMinutes, recurringItem(for: task, on: today) != nil {
             await setRecurringEffort(edit.recurringMinutes, task: task.id, day: today, forAll: edit.recurringForAll)
@@ -1558,43 +1564,52 @@ final class PlanningModel {
     /// ahead move along, at the same time, or into the next free stretch of the new day if that time is taken.
     func moveTask(_ id: TaskID, to day: PlanDay) async {
         var taken: [Range<Int>] = []
-        await moveTaskWithoutReload(id, to: day, taken: &taken)
+        var inputs: [PlanDay: PlanInputDay?] = [:]
+        await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
         await reload()
+    }
+
+    /// The plan of the target day for the collision check. The shown range may not contain it (the day view holds only its
+    /// anchor, and a move goes to another day), so it is read like `reload()` would; the batch reads each day once.
+    private func targetInput(on day: PlanDay, cache: inout [PlanDay: PlanInputDay?]) async -> PlanInputDay? {
+        if let cached = cache[day] { return cached }
+        let input: PlanInputDay?
+        if let shown = days.first(where: { $0.day == day }) {
+            input = shown.planInput
+        } else {
+            input = await planInputs(in: day...day).first
+        }
+        cache[day] = .some(input)
+        return input
     }
 
     /// `taken` holds the stretches of the target day that blocks moved before this one already occupy; a batch passes the same
     /// array to every call, because the plan of the target day is only read again after the last move.
-    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>]) async {
+    private func moveTaskWithoutReload(_ id: TaskID, to day: PlanDay, taken: inout [Range<Int>],
+                                       inputs: inout [PlanDay: PlanInputDay?]) async {
         let previous = planStore.assignment(for: id)
         var moved: [(id: String, start: Date)] = []
         if let previous, previous != day {
             let current = now()
             let origin = previous.startDate(in: calendar)
             let originEnd = previous.adding(days: 1, calendar: calendar).startDate(in: calendar)
-            let target = days.first { $0.day == day }?.planInput
             for block in blocks.futureBlocks(for: id, after: max(current, origin)) where block.start < originEnd {
                 let length = Int(block.end.timeIntervalSince(block.start) / 60)
                 let startParts = calendar.dateComponents([.hour, .minute], from: block.start)
                 let sourceWallMinutes = (startParts.hour ?? 0) * 60 + (startParts.minute ?? 0)
                 var targetStart = day.date(wallMinutes: sourceWallMinutes, calendar: calendar)
                 var reservedSlot: Range<Int>?
-                if var input = target {
-                    let targetWallHours = workHours(on: day)
-                    let targetElapsedHours = targetWallHours.map {
-                        WorkHours(startMinutes: day.elapsedMinutes(forWallMinutes: $0.startMinutes, calendar: calendar),
-                                  endMinutes: day.elapsedMinutes(forWallMinutes: $0.endMinutes, calendar: calendar))
-                    }
+                if var input = await targetInput(on: day, cache: &inputs) {
+                    // The plan input converts its wall-clock hours and lunch itself; slots count elapsed minutes.
                     let targetElapsedStart = day.elapsedMinutes(forWallMinutes: sourceWallMinutes, calendar: calendar)
                     var slot = targetElapsedStart..<(targetElapsedStart + length)
-                    input.hours = targetElapsedHours
-                    input.lunch = input.lunch.map { lunch in
-                        let start = day.elapsedMinutes(forWallMinutes: lunch.lowerBound, calendar: calendar)
-                        return start..<(start + lunch.count)
-                    }
                     input.blocks += taken
-                    let free = freeGaps(input, fromMinutes: day == today ? minutes(current, from: day.startDate(in: calendar)) : nil)
+                    // On today nothing may land before now, neither the kept time nor the next free stretch.
+                    let fromMinutes = day == today ? minutes(current, from: day.startDate(in: calendar)) : nil
+                    let free = freeGaps(input, fromMinutes: fromMinutes)
                     if !free.contains(where: { $0.contains(slot.lowerBound) && $0.upperBound >= slot.upperBound }),
-                       let next = nextFreeSlot(input, after: targetElapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: nil),
+                       let next = nextFreeSlot(input, after: input.elapsedHours?.startMinutes ?? 0, minutes: length,
+                                               fromMinutes: fromMinutes),
                        next.count >= length {
                         slot = next
                         targetStart = day.startDate(in: calendar).addingTimeInterval(TimeInterval(slot.lowerBound * 60))
@@ -1669,8 +1684,9 @@ final class PlanningModel {
     func moveTasks(_ ids: [TaskID], to day: PlanDay) async {
         var moves: [DayMove] = []
         var taken: [Range<Int>] = []
+        var inputs: [PlanDay: PlanInputDay?] = [:]
         for id in ids {
-            await moveTaskWithoutReload(id, to: day, taken: &taken)
+            await moveTaskWithoutReload(id, to: day, taken: &taken, inputs: &inputs)
             if let move = lastMove { moves.append(move) }
         }
         lastMove = nil

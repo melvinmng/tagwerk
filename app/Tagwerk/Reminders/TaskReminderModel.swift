@@ -61,7 +61,10 @@ final class TaskReminderModel {
     /// Writes the list. A task without due date keeps what it had. Throws when the Reminders app refuses the alarms; the
     /// override is then left as it was.
     func save(due: DueDate?, recurring: Bool) throws {
-        guard due != nil, hasChanges else { return }
+        guard due != nil else { return }
+        // Before the list is written: the alarms Tagwerk wrote earlier still sit at the distance of the old due date.
+        if item.id.source == .reminders { try reanchorAppleAlarms(to: due) }
+        guard hasChanges else { return }
         let key = ReminderOverride.key(task: item.id)
         switch item.id.source {
         case .reminders:
@@ -100,6 +103,22 @@ final class TaskReminderModel {
         }
     }
 
+    /// An Apple reminder keeps its alarms as distances from the due date. A reminder like "1 Tag vorher um 18:00" would fire
+    /// at another time of day once the due time (or its presence) changed, while Tagwerk still shows 18:00.
+    private func reanchorAppleAlarms(to due: DueDate?) throws {
+        guard let reminderStore, let oldDue = item.due, let due, due != oldDue else { return }
+        let key = ReminderOverride.key(task: item.id)
+        guard let written = overrides.overrides(for: key).first(where: { $0.scope == .always && $0.storage == .eventKit }) else { return }
+        let timeOfDay = written.offsets.filter { offset in
+            if case .at = offset { return true }
+            return false
+        }
+        guard !timeOfDay.isEmpty else { return }
+        try reminderStore.reanchorAlarms(timeOfDay, from: oldDue, forReminder: item.id.rawValue)
+    }
+
+    static let atDueTime = ReminderOffset.before(amount: 0, unit: .minutes)
+
     private func saveAppleReminder(key: String) throws {
         guard let reminderStore else { throw TaskWriteError.failed(String(localized: "Die Erinnerungen-App ist nicht erreichbar.")) }
         let id = item.id.rawValue
@@ -119,6 +138,11 @@ final class TaskReminderModel {
         case .custom(let offsets):
             let dropped = previous?.offsets.filter { old in !offsets.contains { $0.isEquivalent(to: old) } } ?? []
             try reminderStore.replaceAlarms(removing: dropped, adding: offsets, forReminder: id)
+            // "Zur Fälligkeitszeit" is the fixed alarm at the due time (the Reminders app and a new reminder carry it), which a
+            // removal by distance leaves alone. Taking the entry off the list takes this alarm off as well.
+            if dropped.contains(where: { $0.isEquivalent(to: Self.atDueTime) }) {
+                try reminderStore.removeDueTimeAlarm(forReminder: id)
+            }
             do {
                 try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: offsets))
             } catch {

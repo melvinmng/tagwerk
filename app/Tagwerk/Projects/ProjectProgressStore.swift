@@ -172,11 +172,18 @@ final class ProjectProgressStore {
     func layout(of reference: ProjectProgressReference) -> ProjectBoardLayout? { state(of: reference).load?.layout }
 
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
+    /// A forced call that finds a load running still reads the project again afterwards, because the running load may have started
+    /// before the change the caller wants to see. Forced calls that wait for the same load share that one reload.
     func load(_ reference: ProjectProgressReference, force: Bool = false) async {
         let key = reference.key
         if let task = running[key] {
             await task.value
-            return
+            guard force else { return }
+            // A task that is registered now was started after this call began: it already reads what the caller wants to see.
+            if let newer = running[key], newer != task {
+                await newer.value
+                return
+            }
         }
         var stale = state(of: reference).load
         // The first load of a GitHub project after a start begins with what the device kept: it counts like an earlier result, so it is
@@ -210,7 +217,8 @@ final class ProjectProgressStore {
         }
         running[key] = task
         await task.value
-        running[key] = nil
+        // A forced call that waited for this load may have registered the next one already; that one stays.
+        if running[key] == task { running[key] = nil }
     }
 
     // MARK: Moving a card

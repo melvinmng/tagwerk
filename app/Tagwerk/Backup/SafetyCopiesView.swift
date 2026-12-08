@@ -5,7 +5,9 @@ import TagwerkCore
 /// backup folder, so this list is the place to find them again.
 struct SafetyCopiesView: View {
     @Environment(AppEnvironment.self) private var environment
-    /// Opens the content of a copy in the comparison before a restore; the page that owns the restore flow handles it.
+    @Environment(\.dismiss) private var dismiss
+    /// Hands the content of a copy to the page that owns the restore flow; this page closes right after, so that page shows the
+    /// comparison, the password question and the result on the visible level.
     let onRestore: (Data) -> Void
     @State private var copies: [SafetyCopy] = []
     @State private var isInBackupFolder = false
@@ -105,6 +107,7 @@ struct SafetyCopiesView: View {
     private func restore(_ copy: SafetyCopy, service: BackupService) {
         do {
             onRestore(try service.safetyCopyData(copy))
+            dismiss()
         } catch {
             alertText = String(localized: "Die Sicherheitskopie ließ sich nicht lesen. Der Sicherungsordner ist vielleicht nicht erreichbar.")
         }

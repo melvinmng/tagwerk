@@ -48,6 +48,11 @@ struct ProjectProgressStoreTests {
         ProjectFactsLoad(facts: facts, fetchedAt: date)
     }
 
+    /// Lets the calls that were just started run up to their first suspension, so a test opens a gate only after they joined.
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+    }
+
     private func makeStore(_ recorder: Recorder, cache: ProjectProgressCache? = nil) -> ProjectProgressStore {
         ProjectProgressStore(sources: recorder.sources(), cache: cache, now: { recorder.clock })
     }
@@ -96,6 +101,55 @@ struct ProjectProgressStoreTests {
         gate.open()
         _ = await (first, second)
         #expect(recorder.loads[github.key] == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func load_forceAfterARunningLoadReloadsAgain() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .success(load())
+        let gate = Gate()
+        recorder.gate = gate
+        let store = makeStore(recorder)
+        async let first: Void = store.load(github)
+        await gate.waitUntilEntered()
+        // The running load may still answer with the state before a write; the forced one has to read after it.
+        async let forced: Void = store.load(github, force: true)
+        await settle()
+        gate.open()
+        _ = await (first, forced)
+        #expect(recorder.loads[github.key] == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func load_twoForcedCallsDuringARunningLoadShareOneReload() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .success(load())
+        let gate = Gate()
+        recorder.gate = gate
+        let store = makeStore(recorder)
+        async let first: Void = store.load(github)
+        await gate.waitUntilEntered()
+        async let forcedA: Void = store.load(github, force: true)
+        async let forcedB: Void = store.load(github, force: true)
+        await settle()
+        gate.open()
+        _ = await (first, forcedA, forcedB)
+        #expect(recorder.loads[github.key] == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func load_forceDuringAForcedReloadStartsAnotherOne() async {
+        let recorder = Recorder()
+        recorder.answers[github.key] = .success(load())
+        let store = makeStore(recorder)
+        await store.load(github)
+        let gate = Gate()
+        recorder.gate = gate
+        // A forced reload is in flight; a write that finished after it started needs a reload of its own.
+        async let forcedA: Void = store.load(github, force: true)
+        await gate.waitUntilEntered()
+        async let forcedB: Void = store.load(github, force: true)
+        await settle()
+        gate.open()
+        _ = await (forcedA, forcedB)
+        #expect(recorder.loads[github.key] == 3)
     }
 
     @Test func load_failureWithoutEarlierResult_hasNoFacts() async {

@@ -58,7 +58,8 @@ public enum LeftoverPlacement {
         for task in ordered {
             func slot(in index: Int) -> Range<Int>? {
                 let day = sortedDays[index]
-                guard let hours = day.hours, hours.minutes > 0 else { return nil }
+                // Elapsed minutes, like the blocks and events of the day and `nowMinutes`.
+                guard let hours = day.elapsedHours, hours.minutes > 0 else { return nil }
                 let from = day.day == today ? nowMinutes : nil
                 guard let found = nextFreeSlot(day, after: hours.startMinutes, minutes: task.minutes, fromMinutes: from),
                       found.count >= task.minutes else { return nil }

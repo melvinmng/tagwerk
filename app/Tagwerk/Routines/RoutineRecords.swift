@@ -354,6 +354,11 @@ final class RoutineStore {
         itemRecords().first { $0.id == id }
     }
 
+    /// The records were replaced behind the store (a restore): views and observers that follow `revision` read them again.
+    func noteExternalChange() {
+        revision += 1
+    }
+
     private func save() {
         try? context.save()
         revision += 1
