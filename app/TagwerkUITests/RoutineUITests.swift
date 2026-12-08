@@ -105,10 +105,9 @@ final class RoutineUITests: UITestCase {
         waitFor("Willst du etwas ändern?")
         waitFor("Als Aufgabe anlegen")
         // The sheet hangs on the stack of the morning sheet, not on the brain dump row: "Als Aufgabe anlegen" opens it.
-        // The keyboard of the field is still up, so the button is scrolled into reach first.
-        let newTask = app.buttons["Als Aufgabe anlegen"].firstMatch
-        scrollTo(newTask)
-        newTask.tap()
+        // `tap` scrolls the button into view itself. `scrollTo` only drags towards the end of the form, so it carries a button that is
+        // not hittable yet (the keyboard is still up) out of the screen and never finds it again.
+        tapButton("Als Aufgabe anlegen")
         XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "The new task sheet did not open")
         tapButton("Abbrechen")
         waitUntilGone(app.navigationBars["Neue Aufgabe"])
