@@ -174,4 +174,28 @@ struct BibleStudyRemindersPlanTests {
         // A session typed as free text gives no next verse.
         #expect(BibleStudyReminders.nextPassageText(bookName: "Römer", next: nil, showsPassage: true, locale: german) == nil)
     }
+
+    // MARK: Reading plan (#239)
+
+    private var plannedSection: BiblePassage { BiblePassage(start: BibleReference(chapter: 9, verse: 1), end: BibleReference(chapter: 9, verse: 33)) }
+
+    @Test func planPassageText_namesBookAndSection() {
+        #expect(BibleStudyReminders.planPassageText(bookName: "Römer", passage: plannedSection, showsPassage: true, locale: german) == "Leseplan: Römer 9,1–33")
+        #expect(BibleStudyReminders.planPassageText(bookName: "Romans", passage: plannedSection, showsPassage: true, locale: Locale(identifier: "en_US"))
+                == "Reading plan: Romans 9,1–33")
+    }
+
+    @Test func planPassageText_switchedOff_isNil() {
+        #expect(BibleStudyReminders.planPassageText(bookName: "Römer", passage: plannedSection, showsPassage: false, locale: german) == nil)
+    }
+
+    @Test func planPassageText_withoutBookOrPassage_isNil() {
+        #expect(BibleStudyReminders.planPassageText(bookName: nil, passage: plannedSection, showsPassage: true, locale: german) == nil)
+        #expect(BibleStudyReminders.planPassageText(bookName: "Römer", passage: nil, showsPassage: true, locale: german) == nil)
+    }
+
+    @Test func plan_bodyCarriesThePlanPassage() {
+        let text = BibleStudyReminders.planPassageText(bookName: "Römer", passage: plannedSection, showsPassage: true, locale: german)
+        #expect(plan(passage: text).first?.body == "Zeit für Bible Study. Leseplan: Römer 9,1–33.")
+    }
 }

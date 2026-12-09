@@ -4656,6 +4656,26 @@
         }
       }
     },
+    "Ab heute neu verteilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reschedule from today"
+          }
+        }
+      }
+    },
+    "Ab hier wieder öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen from here"
+          }
+        }
+      }
+    },
     "Abbrechen": {
       "localizations": {
         "en": {
@@ -8131,6 +8151,16 @@
         }
       }
     },
+    "Bis hier als gelesen markieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark as read up to here"
+          }
+        }
+      }
+    },
     "Bis wohin gelesen?": {
       "localizations": {
         "en": {
@@ -10526,7 +10556,18 @@
         }
       }
     },
+    "Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The notification names the book and the next verse, for example “Continue in Romans from 3,27”. With a reading plan it names the plan's next section. It also shows on the lock screen. Switched off, it only says “Time for Bible Study.”"
+          }
+        }
+      }
+    },
     "Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17984,6 +18025,16 @@
         }
       }
     },
+    "Kein Leseplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reading plan"
+          }
+        }
+      }
+    },
     "Kein Plan-Kalender": {
       "localizations": {
         "en": {
@@ -19254,12 +19305,74 @@
         }
       }
     },
+    "Leseplan beenden? Sitzungen und Notizen bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End the reading plan? Sessions and notes are kept."
+          }
+        }
+      }
+    },
     "Leseplan beginnt am %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Reading plan starts on %@"
+          }
+        }
+      }
+    },
+    "Leseplan löschen? Sitzungen und Notizen bleiben erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the reading plan? Sessions and notes are kept."
+          }
+        }
+      }
+    },
+    "Leseplan · Abschnitt %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Leseplan · Abschnitt %1$lld von %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan · Section %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Leseplan · Rest von Abschnitt %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan · Rest of section %lld"
+          }
+        }
+      }
+    },
+    "Leseplan, %@, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Leseplan, %1$@, %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan, %1$@, %2$@"
           }
         }
       }
@@ -21315,6 +21428,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan the new week"
+          }
+        }
+      }
+    },
+    "Neuen Leseplan anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create new reading plan"
           }
         }
       }
@@ -23387,6 +23510,16 @@
         }
       }
     },
+    "Pensum ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change pace"
+          }
+        }
+      }
+    },
     "Personen konnten nicht geladen werden": {
       "localizations": {
         "en": {
@@ -23413,6 +23546,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Personal"
+          }
+        }
+      }
+    },
+    "Plan beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End plan"
+          }
+        }
+      }
+    },
+    "Plan löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete plan"
           }
         }
       }
@@ -25541,6 +25694,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Session completed ✓"
+          }
+        }
+      }
+    },
+    "Sitzung fortsetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue session"
           }
         }
       }

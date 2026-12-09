@@ -3539,5 +3539,20 @@
   "Lesetage: An den anderen Tagen steht kein Abschnitt an.": "Reading days: no section is due on the other days.",
   "Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.": "Each chapter is split into equal parts; a section never runs past the end of a chapter.",
   "Leseplan anlegen": "Create reading plan",
-  "Ein Buch in festen Abschnitten lesen": "Read a book in fixed sections"
+  "Ein Buch in festen Abschnitten lesen": "Read a book in fixed sections",
+  "Leseplan · Rest von Abschnitt %lld": "Reading plan · Rest of section %lld",
+  "Leseplan · Abschnitt %lld von %lld": "Reading plan · Section %1$lld of %2$lld",
+  "Leseplan, %@, %@": "Reading plan, %1$@, %2$@",
+  "Kein Leseplan": "No reading plan",
+  "Neuen Leseplan anlegen": "Create new reading plan",
+  "Ab heute neu verteilen": "Reschedule from today",
+  "Sitzung fortsetzen": "Continue session",
+  "Bis hier als gelesen markieren": "Mark as read up to here",
+  "Ab hier wieder öffnen": "Reopen from here",
+  "Pensum ändern": "Change pace",
+  "Plan beenden": "End plan",
+  "Plan löschen": "Delete plan",
+  "Leseplan beenden? Sitzungen und Notizen bleiben erhalten.": "End the reading plan? Sessions and notes are kept.",
+  "Leseplan löschen? Sitzungen und Notizen bleiben erhalten.": "Delete the reading plan? Sessions and notes are kept.",
+  "Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“": "The notification names the book and the next verse, for example “Continue in Romans from 3,27”. With a reading plan it names the plan's next section. It also shows on the lock screen. Switched off, it only says “Time for Bible Study.”"
 }

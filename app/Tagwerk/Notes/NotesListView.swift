@@ -7,6 +7,7 @@ struct NotesListView: View {
     @Environment(AppEnvironment.self) var environment
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     let store: NoteStore
     let scope: NotesScope
 
@@ -213,7 +214,7 @@ struct NotesListView: View {
             BibleStudyStartSheet(store: store) { noteID in environment.tasksPath.append(.note(noteID)) }
         }
         .sheet(isPresented: $isCreatingReadingPlan) {
-            BibleReadingPlanSheet(store: store) { _ in }
+            BibleReadingPlanSheet(store: store) { _ in environment.tasksPath.append(.readingPlan) }
         }
         .sheet(item: $importTarget) { target in
             // The list is already the folder, so "Zum Tagebuch" only closes the sheet.
@@ -265,14 +266,19 @@ struct NotesListView: View {
         }
     }
 
-    /// The reading plan (#239) under "Bible Study starten": without a plan it offers to create one.
+    /// The reading plan (#239) under "Bible Study starten": the overview while a plan exists, else the way to create one.
     @ViewBuilder private var readingPlanRow: some View {
-        let title = String(localized: "Leseplan anlegen")
-        let subtitle = String(localized: "Ein Buch in festen Abschnitten lesen")
-        Button { isCreatingReadingPlan = true } label: {
+        let calendar = environment.planning.calendar
+        let offer = store.readingPlanOffer(today: environment.routines.eveningDay, calendar: calendar)
+        let existing = store.activeReadingPlan ?? store.latestClosedReadingPlan
+        let title = existing == nil ? String(localized: "Leseplan anlegen") : String(localized: "Leseplan")
+        let subtitle = readingPlanSubtitle(offer: offer, existing: existing, calendar: calendar)
+        Button {
+            if existing == nil { isCreatingReadingPlan = true } else { environment.tasksPath.append(.readingPlan) }
+        } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText)
+                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText) }
             }
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
@@ -280,8 +286,15 @@ struct NotesListView: View {
         .buttonStyle(.plain)
         // The name stays the label and the second line is the value, like the rows of "Zeit mit Gott".
         .accessibilityLabel(title)
-        .accessibilityValue(subtitle)
+        .accessibilityValue(subtitle ?? "")
         .accessibilityIdentifier("readingPlan.row")
+    }
+
+    private func readingPlanSubtitle(offer: ReadingPlanOffer?, existing: BibleReadingPlanRecord?, calendar: Calendar) -> String? {
+        guard let existing else { return String(localized: "Ein Buch in festen Abschnitten lesen") }
+        if let offer { return BibleReadingPlanText.rowSubtitle(offer, calendar: calendar, locale: locale) }
+        guard let book = BibleBooks.book(key: existing.book) else { return nil }
+        return BibleReadingPlanText.closedRowSubtitle(book: book, isFinished: existing.plan?.isFinished ?? false, locale: locale)
     }
 
     /// "Abschließen" of an open session asks "Bis wohin gelesen?" like the bar in the note; a passage typed as free text has
