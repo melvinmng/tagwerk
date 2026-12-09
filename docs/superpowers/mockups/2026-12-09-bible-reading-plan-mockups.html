@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Bible Study: Leseplan · Mockups LP</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 38px 0 4px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,.3); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .area { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 9px; background: #0a84ff; color: #fff; font: 800 14px system-ui; flex-shrink: 0; box-sizing: border-box; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: var(--foreground, CanvasText); border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .code.r { background: #30d158; color: #000; }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 16px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.neutral { border-color: rgba(128,128,128,.4); background: rgba(128,128,128,.07); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+  .tablewrap { overflow-x: auto; }
+  table.sum { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.sum td, table.sum th { padding: 5px 14px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128,128,128,.22); }
+  table.sum th { font-size: 12px; color: var(--muted-foreground, #777); }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --sheet: #111113; --row: #2c2c2e; --segon: #636366; --frame: #2a2a2c;
+    background: var(--bg); color: var(--text); border-radius: 28px; padding: 14px 12px;
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif; border: 6px solid var(--frame);
+    width: 390px; max-width: 100%; box-sizing: border-box; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #248a3d; --orange: #b25000; --sheet: #f2f2f7; --row: #fff; --segon: #fff; --frame: #c7c7cc;
+  }
+  .phone.sheetbg { background: var(--sheet); }
+  .new { box-shadow: inset 3px 0 0 #ffd60a; }
+
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 15px system-ui; padding: 2px 6px 10px; }
+  .nb span { color: var(--blue); font-weight: 400; min-width: 86px; }
+  .nb span:last-child { text-align: right; }
+  .nb span.b { font-weight: 600; }
+  .big { font: 700 28px system-ui; padding: 0 6px 8px; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 12px 4px; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 3px 12px 8px; }
+  .fs { background: var(--row); border-radius: 14px; margin-bottom: 4px; overflow: hidden; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--sep); font-size: 14.5px; min-height: 24px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .v { color: var(--blue); text-align: right; font-size: 14px; white-space: nowrap; }
+  .fr .g { color: var(--sub); }
+  .fr.col { display: block; }
+  .fr small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+  .fr.a { color: var(--blue); }
+  .fr.d { color: #ff453a; }
+  .seg { display: flex; background: var(--card2); border-radius: 9px; padding: 2px; }
+  .seg span { flex: 1; text-align: center; padding: 6px 12px; font-size: 13px; border-radius: 7px; color: var(--dim); }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; }
+  .step { display: flex; align-items: center; gap: 10px; }
+  .step i { font-style: normal; background: var(--card2); border-radius: 8px; padding: 3px 13px; font-size: 17px; color: var(--text); }
+  .days { display: flex; gap: 5px; padding: 9px 12px; }
+  .days span { flex: 1; text-align: center; padding: 9px 0; border-radius: 99px; background: var(--card2); color: var(--dim); font: 600 12.5px system-ui; }
+  .days span.on { background: var(--blue); color: #fff; }
+  .chips { display: flex; gap: 8px; padding: 8px 12px; overflow: hidden; }
+  .chips span { padding: 9px 13px; border-radius: 99px; background: var(--card2); font-size: 14px; white-space: nowrap; }
+  .chips span.on { background: rgba(10,132,255,.3); }
+  .pb { background: var(--blue); color: #fff; text-align: center; font: 600 15px system-ui; border-radius: 14px; padding: 12px; margin-top: 12px; }
+  .pb.off { opacity: .4; }
+  .sumrow { padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+  .sumrow b { display: block; font-size: 15px; }
+  .sumrow small { color: var(--sub); font-size: 12.5px; }
+
+  /* Plan card of the start sheet and of the folder */
+  .plan { background: var(--row); border-radius: 14px; padding: 11px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .plan.sel { outline: 2px solid var(--blue); }
+  .plan .ic { font-size: 18px; width: 24px; text-align: center; color: var(--blue); }
+  .plan .t { flex: 1; min-width: 0; }
+  .plan .t b { display: block; font-size: 15px; }
+  .plan .t .p { font: 700 19px/1.3 system-ui; margin: 1px 0; }
+  .plan .t small { display: block; color: var(--sub); font-size: 12.5px; line-height: 1.35; }
+  .plan .ck { color: var(--blue); font-size: 17px; }
+  .plan .use { color: var(--blue); font: 600 13px system-ui; white-space: nowrap; padding-top: 2px; }
+  .ok { color: var(--green); }
+  .warn { color: var(--orange); }
+
+  /* Progress */
+  .bar { height: 8px; border-radius: 99px; background: var(--card2); overflow: hidden; margin: 8px 0 6px; }
+  .bar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; }
+  .head { background: var(--row); border-radius: 14px; padding: 12px; margin-bottom: 4px; }
+  .head b { font-size: 17px; }
+  .head .n { display: flex; justify-content: space-between; font-size: 13px; color: var(--sub); }
+  .head .n span:first-child { color: var(--text); font-weight: 600; }
+  .sr { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14.5px; }
+  .sr:last-child { border-bottom: 0; }
+  .sr .m { width: 22px; text-align: center; font-size: 16px; color: var(--sub); }
+  .sr .m.ok { color: var(--green); }
+  .sr .t { flex: 1; }
+  .sr .t small { display: block; color: var(--sub); font-size: 12px; margin-top: 1px; }
+  .sr .no { color: var(--sub); font: 12px ui-monospace, monospace; width: 22px; text-align: right; }
+  .sr.cur { background: rgba(10,132,255,.14); }
+  .sr.cur .t b { font-weight: 600; }
+  .more { text-align: center; color: var(--sub); font-size: 12.5px; padding: 7px; }
+  .lr { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sep); font-size: 15px; }
+  .lr:last-child { border-bottom: 0; }
+  .lr .ic { color: var(--blue); width: 24px; text-align: center; }
+  .lr .t { flex: 1; }
+  .lr .t small { display: block; color: var(--sub); font-size: 12.5px; margin-top: 1px; }
+  .lr .ch { color: var(--sub); }
+</style>
+</head>
+<body>
+
+<h1>Bible Study: Leseplan (#239)</h1>
+<p class="lead">Stand 9. Dezember 2026. Nichts davon ist gebaut. Die Bilder zeigen den Vorschlag für den Umsetzungsplan
+<code>docs/superpowers/plans/2026-12-09-bible-reading-plan.md</code>. Grün markierte Varianten sind die Voreinstellung, mit der die Umsetzung
+beginnt; jede lässt sich später ändern. Gelb am linken Rand: neue Fläche. Beispiel in allen Bildern: Römer (16 Kapitel, 433 Verse laut
+Verstabelle der App), heute ist Mittwoch, der 9. Dezember 2026. Zahlen und Daten in den Bildern sind nachgerechnet.</p>
+
+<div class="box neutral">
+  <h3>So funktioniert der Leseplan in einem Absatz</h3>
+  Ein Leseplan teilt ein Buch (ganz oder Kapitel von–bis) in feste Abschnitte, je Lesetag einer. Die App merkt sich, bis zu welchem Vers
+  gelesen ist. Eine abgeschlossene Sitzung im Buch des Plans, die an dieser Stelle anschließt, schiebt den Plan weiter; wer weiter liest als
+  der Abschnitt reicht, erledigt mehrere Abschnitte auf einmal. Beim Start einer Sitzung steht der nächste Abschnitt schon in den Rädern.
+  Verpasste Tage holt niemand nach: Der Plan wartet, und das voraussichtliche Ende rückt nach hinten.
+</div>
+
+<h2><span class="area">LP-A</span> Plan anlegen</h2>
+<p class="lead">Ein Blatt aus dem Ordner „Bible Study“ (Zeile „Leseplan anlegen“). Unten steht immer, was herauskommt: Zahl der Abschnitte und
+letzter Lesetag. Die Verszahlen kommen aus der vorhandenen Tabelle <code>BibleVerseCounts</code>.</p>
+<div class="grid">
+  <div>
+    <p class="label"><span class="code r">LP-A1</span> <b>Ganze Kapitel</b> <span class="rec">Voreinstellung</span></p>
+    <div class="phone sheetbg">
+      <div class="nb"><span>Abbrechen</span>Leseplan<span class="b">Anlegen</span></div>
+      <div class="fh">Buch</div>
+      <div class="fs new">
+        <div class="fr">Buch<span class="v">Römer ›</span></div>
+        <div class="fr">Umfang<div class="seg"><span class="on">Ganzes Buch</span><span>Kapitel von–bis</span></div></div>
+      </div>
+      <div class="fh">Pensum</div>
+      <div class="fs new">
+        <div class="fr">Einteilung<div class="seg"><span class="on">Kapitel</span><span>Verse</span></div></div>
+        <div class="fr">1 Kapitel je Lesetag<div class="step"><i>−</i><i>+</i></div></div>
+        <div class="days"><span class="on">Mo</span><span class="on">Di</span><span class="on">Mi</span><span class="on">Do</span><span class="on">Fr</span><span class="on">Sa</span><span class="on">So</span></div>
+      </div>
+      <div class="ff">Lesetage: An den anderen Tagen steht kein Abschnitt an.</div>
+      <div class="fs new"><div class="fr">Beginn<span class="v">Heute, 09.12.2026</span></div></div>
+      <div class="fh">Ergebnis</div>
+      <div class="fs new"><div class="sumrow"><b>16 Abschnitte · bis Do., 24.12.2026</b><small>Erster Abschnitt: 1,1–32 · letzter Abschnitt: 16,1–27</small></div></div>
+      <div class="ff">Bleibt auf deinem iPhone und geht nie an ChatGPT.</div>
+    </div>
+    <p class="pc"><b>Vorteil:</b> Kapitelgrenzen sind die einzigen Sinngrenzen, die die App kennt. <b>Nachteil:</b> Kapitel sind ungleich lang
+    (Römer 13: 14 Verse, Römer 8: 39 Verse).</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-A2</span> <b>Etwa gleich viele Verse</b>, Lesetage Mo–Fr (auch gebaut, wählbar)</p>
+    <div class="phone sheetbg">
+      <div class="nb"><span>Abbrechen</span>Leseplan<span class="b">Anlegen</span></div>
+      <div class="fh">Buch</div>
+      <div class="fs">
+        <div class="fr">Buch<span class="v">Römer ›</span></div>
+        <div class="fr">Umfang<div class="seg"><span class="on">Ganzes Buch</span><span>Kapitel von–bis</span></div></div>
+      </div>
+      <div class="fh">Pensum</div>
+      <div class="fs new">
+        <div class="fr">Einteilung<div class="seg"><span>Kapitel</span><span class="on">Verse</span></div></div>
+        <div class="fr">Etwa 15 Verse je Lesetag<div class="step"><i>−</i><i>+</i></div></div>
+        <div class="days"><span class="on">Mo</span><span class="on">Di</span><span class="on">Mi</span><span class="on">Do</span><span class="on">Fr</span><span>Sa</span><span>So</span></div>
+      </div>
+      <div class="ff">Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.</div>
+      <div class="fs"><div class="fr">Beginn<span class="v">Heute, 09.12.2026</span></div></div>
+      <div class="fh">Ergebnis</div>
+      <div class="fs new"><div class="sumrow"><b>29 Abschnitte · bis Mo., 18.01.2027</b><small>Erster Abschnitt: 1,1–16 · letzter Abschnitt: 16,15–27</small></div></div>
+      <div class="ff">Bleibt auf deinem iPhone und geht nie an ChatGPT.</div>
+    </div>
+    <p class="pc"><b>Vorteil:</b> gleichmäßiges Pensum, passt zum Studieren kurzer Stellen (die bisherigen Sitzungen sind etwa 3,21–31).
+    <b>Nachteil:</b> Die Schnitte folgen der Verszahl, nicht dem Sinn; wer weiterliest, stellt das Ende beim Abschließen wie bisher selbst ein.</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-A3</span> <b>Kapitel von–bis</b> und Fehlerfall</p>
+    <div class="phone sheetbg">
+      <div class="nb"><span>Abbrechen</span>Leseplan<span class="b" style="opacity:.4">Anlegen</span></div>
+      <div class="fh">Buch</div>
+      <div class="fs new">
+        <div class="fr">Buch<span class="v">Römer ›</span></div>
+        <div class="fr">Umfang<div class="seg"><span>Ganzes Buch</span><span class="on">Kapitel von–bis</span></div></div>
+        <div class="fr">Von Kapitel<span class="v">9</span></div>
+        <div class="fr">Bis Kapitel<span class="v">11</span></div>
+      </div>
+      <div class="fh">Pensum</div>
+      <div class="fs">
+        <div class="fr">Einteilung<div class="seg"><span class="on">Kapitel</span><span>Verse</span></div></div>
+        <div class="fr">1 Kapitel je Lesetag<div class="step"><i>−</i><i>+</i></div></div>
+        <div class="days"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+      </div>
+      <div class="ff warn">Wähle mindestens einen Lesetag.</div>
+      <div class="fs"><div class="fr">Beginn<span class="v">Mo., 14.12.2026</span></div></div>
+      <div class="fh">Ergebnis</div>
+      <div class="fs"><div class="sumrow"><b>3 Abschnitte</b><small>Erster Abschnitt: 9,1–33 · letzter Abschnitt: 11,1–36</small></div></div>
+    </div>
+    <p class="pc">Ohne Lesetag ist „Anlegen“ gesperrt und das Enddatum fehlt. Der Beginn darf in der Zukunft liegen; bis dahin heißt es beim
+    Start „Leseplan beginnt am 14.12.“, lesen darf man trotzdem schon.</p>
+  </div>
+</div>
+
+<h2><span class="area">LP-B</span> Sitzungsstart mit dem nächsten Abschnitt</h2>
+<p class="lead">Das vorhandene Blatt „Bible Study starten“ bekommt oben den Abschnitt „Leseplan“. Beispiel: Plan Römer, 1 Kapitel je Tag, Beginn
+Montag, 30. November; gelesen bis 8,39 (8 von 16). Bis gestern wären 9 Abschnitte fällig gewesen: 1 Lesetag im Rückstand.</p>
+<div class="grid">
+  <div>
+    <p class="label"><span class="code r">LP-B1</span> <b>Planabschnitt ist vorausgewählt</b> <span class="rec">Voreinstellung</span></p>
+    <div class="phone sheetbg">
+      <div class="nb"><span>Abbrechen</span>Bible Study starten<span>Heute nicht</span></div>
+      <div class="fh">Leseplan</div>
+      <div class="plan sel new">
+        <div class="ic">▤</div>
+        <div class="t"><b>Römer · Abschnitt 9 von 16</b><div class="p">9,1–33</div>
+          <small>1 Lesetag im Rückstand · Ende voraussichtlich 16.12.</small></div>
+        <div class="ck">✓</div>
+      </div>
+      <div class="fh">Buch</div>
+      <div class="fs"><div class="chips"><span class="on">Römer</span><span>Johannes</span><span>Psalmen</span><span>Anderes …</span></div></div>
+      <div class="fh">Stelle</div>
+      <div class="fs">
+        <div class="fr col">Von<span class="v" style="float:right">9,1</span><small>Leseplan · Abschnitt 9 von 16</small></div>
+        <div class="fr">Bis<span class="v">9,33 ›</span></div>
+        <div class="fr a">Stelle frei eingeben</div>
+      </div>
+      <div class="ff">Geht nie an ChatGPT.</div>
+      <div class="pb">Sitzung starten · Römer 9,1–33</div>
+    </div>
+    <p class="pc">Der Knopf nennt wie bisher Buch und Stelle. Beim Abschließen fragt „Bis wohin gelesen?“ mit 9,33 als Vorgabe; wer bei 9,18
+    aufhört, bekommt morgen „Rest von Abschnitt 9: 9,19–33“.</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-B2</span> <b>Anderes Buch gewählt</b>: der Plan bleibt einen Tipp entfernt</p>
+    <div class="phone sheetbg">
+      <div class="nb"><span>Abbrechen</span>Bible Study starten<span>Heute nicht</span></div>
+      <div class="fh">Leseplan</div>
+      <div class="plan new">
+        <div class="ic">▤</div>
+        <div class="t"><b>Römer · Abschnitt 9 von 16</b><div class="p">9,1–33</div>
+          <small>1 Lesetag im Rückstand · Ende voraussichtlich 16.12.</small></div>
+        <div class="use">Übernehmen</div>
+      </div>
+      <div class="fh">Buch</div>
+      <div class="fs"><div class="chips"><span class="on">Psalmen</span><span>Römer</span><span>Johannes</span><span>Anderes …</span></div></div>
+      <div class="fh">Stelle</div>
+      <div class="fs">
+        <div class="fr col">Von<span class="v" style="float:right">23,1</span><small>Kapitel 22 ist gelesen (bis 22,32 am 02.12.)</small></div>
+        <div class="fr">Bis<span class="v g">offen ›</span></div>
+        <div class="fr a">Stelle frei eingeben</div>
+      </div>
+      <div class="ff">Geht nie an ChatGPT.</div>
+      <div class="pb">Sitzung starten · Psalmen 23,1</div>
+    </div>
+    <p class="pc">Eine Sitzung in einem anderen Buch ändert am Plan nichts. Sie erfüllt wie bisher die Gewohnheit „Bible Study“.</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-B3</span> <b>Heute schon gelesen</b> (heller Modus)</p>
+    <div class="phone sheetbg light">
+      <div class="nb"><span>Abbrechen</span>Bible Study starten<span>Heute nicht</span></div>
+      <div class="fh">Leseplan</div>
+      <div class="plan sel new">
+        <div class="ic">▤</div>
+        <div class="t"><b>Römer · Abschnitt 11 von 16</b><div class="p">11,1–36</div>
+          <small><span class="ok">✓ Der Abschnitt von heute ist gelesen</span> · dieser ist für Do., 10.12. geplant</small></div>
+        <div class="ck">✓</div>
+      </div>
+      <div class="fh">Buch</div>
+      <div class="fs"><div class="chips"><span class="on">Römer</span><span>Johannes</span><span>Psalmen</span><span>Anderes …</span></div></div>
+      <div class="fh">Stelle</div>
+      <div class="fs">
+        <div class="fr col">Von<span class="v" style="float:right">11,1</span><small>Leseplan · Abschnitt 11 von 16</small></div>
+        <div class="fr">Bis<span class="v">11,36 ›</span></div>
+        <div class="fr a">Stelle frei eingeben</div>
+      </div>
+      <div class="ff">Geht nie an ChatGPT.</div>
+      <div class="pb">Sitzung starten · Römer 11,1–36</div>
+    </div>
+    <p class="pc">Vorauslesen ist erlaubt und macht nichts kaputt: Der Plan ist dann einen Abschnitt voraus, das Ende rückt nach vorn.</p>
+  </div>
+</div>
+
+<h2><span class="area">LP-C</span> Fortschritt und Übersicht</h2>
+<p class="lead">Eine Seite im Ordner „Bible Study“ (Zeile „Leseplan“). Zustand nie nur als Farbe: Haken, Text und VoiceOver-Wert sagen dasselbe.</p>
+<div class="grid">
+  <div>
+    <p class="label"><span class="code r">LP-C1</span> <b>Kopf mit Balken, darunter alle Abschnitte</b> <span class="rec">Voreinstellung</span></p>
+    <div class="phone">
+      <div class="nb"><span>‹ Bible Study</span><span></span><span>•••</span></div>
+      <div class="big">Leseplan</div>
+      <div class="head new">
+        <b>Römer</b>
+        <div class="bar"><i style="width:50%"></i></div>
+        <div class="n"><span>8 von 16 Abschnitten gelesen</span><span>Ende voraussichtlich 16.12.</span></div>
+        <div class="n" style="margin-top:6px"><span class="warn" style="font-weight:400">1 Lesetag im Rückstand</span><span style="color:var(--blue)">Ab heute neu verteilen</span></div>
+      </div>
+      <div class="pb new" style="margin:8px 0 10px">Sitzung starten · Römer 9,1–33</div>
+      <div class="fs new">
+        <div class="sr"><span class="m ok">✓</span><span class="t">7,1–25<small>gelesen</small></span><span class="no">7</span></div>
+        <div class="sr"><span class="m ok">✓</span><span class="t">8,1–39<small>gelesen</small></span><span class="no">8</span></div>
+        <div class="sr cur"><span class="m">○</span><span class="t"><b>9,1–33</b><small>als Nächstes · war für gestern geplant</small></span><span class="no">9</span></div>
+        <div class="sr"><span class="m">○</span><span class="t">10,1–21<small>geplant für Do., 10.12.</small></span><span class="no">10</span></div>
+        <div class="sr"><span class="m">○</span><span class="t">11,1–36<small>geplant für Fr., 11.12.</small></span><span class="no">11</span></div>
+        <div class="more">… 16 Abschnitte, die Seite rollt zum nächsten</div>
+      </div>
+      <div class="ff">Tippe auf einen Abschnitt, um bis dorthin als gelesen zu markieren oder ihn wieder zu öffnen.</div>
+    </div>
+    <p class="pc">Menü „•••“: <b>Pensum ändern</b> (teilt nur den ungelesenen Rest neu ein), <b>Plan beenden</b>, <b>Plan löschen</b>. Löschen
+    und Beenden lassen Sitzungen und Notizen unberührt.</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-C2</span> <b>Tipp auf einen Abschnitt</b> und <b>Menü</b></p>
+    <div class="phone">
+      <div class="nb"><span>‹ Bible Study</span><span></span><span>•••</span></div>
+      <div class="big">Leseplan</div>
+      <div class="fs">
+        <div class="sr cur"><span class="m">○</span><span class="t"><b>9,1–33</b><small>als Nächstes · war für gestern geplant</small></span><span class="no">9</span></div>
+        <div class="sr"><span class="m">○</span><span class="t">10,1–21<small>geplant für Do., 10.12.</small></span><span class="no">10</span></div>
+      </div>
+      <div class="fh">Tipp auf Abschnitt 10</div>
+      <div class="fs new">
+        <div class="fr a">Bis hier als gelesen markieren</div>
+        <div class="fr g">Markiert die Abschnitte 9 und 10.</div>
+      </div>
+      <div class="fh">Tipp auf Abschnitt 7 (gelesen)</div>
+      <div class="fs new">
+        <div class="fr a">Ab hier wieder öffnen</div>
+        <div class="fr g">Öffnet die Abschnitte 7 und 8 wieder.</div>
+      </div>
+      <div class="fh">Menü •••</div>
+      <div class="fs new">
+        <div class="fr">Pensum ändern</div>
+        <div class="fr">Plan beenden</div>
+        <div class="fr d">Plan löschen</div>
+      </div>
+    </div>
+    <p class="pc">Der Plan ist eine Reihe: Markieren und Öffnen wirken immer bis zu der getippten Stelle. Beide Wege brauchen keine
+    Sitzung, etwa nach dem Lesen in der gedruckten Bibel.</p>
+  </div>
+  <div>
+    <p class="label"><span class="code">LP-C3</span> <b>Einstieg im Ordner</b>, <b>ohne Plan</b> und <b>fertig</b></p>
+    <div class="phone">
+      <div class="nb"><span>‹ Ordner</span><span></span><span>•••</span></div>
+      <div class="big">Bible Study</div>
+      <div class="fs">
+        <div class="lr"><span class="ic">▥</span><span class="t" style="color:var(--blue)">Bible Study starten</span></div>
+        <div class="lr new"><span class="ic">▤</span><span class="t">Leseplan<small>Römer · Abschnitt 9 von 16 · heute 9,1–33</small></span><span class="ch">›</span></div>
+      </div>
+      <div class="fh">Ohne Plan</div>
+      <div class="fs">
+        <div class="lr new"><span class="ic">▤</span><span class="t" style="color:var(--blue)">Leseplan anlegen<small>Ein Buch in festen Abschnitten lesen</small></span></div>
+      </div>
+      <div class="fh">Plan fertig (Seite „Leseplan“)</div>
+      <div class="head new">
+        <b>Römer</b>
+        <div class="bar"><i style="width:100%;background:var(--green)"></i></div>
+        <div class="n"><span class="ok">✓ Zu Ende gelesen am 15.12.2026</span><span>16 von 16</span></div>
+      </div>
+      <div class="fs new"><div class="fr a">Neuen Leseplan anlegen</div></div>
+      <div class="fh">Zeit mit Gott (Tagesabschluss)</div>
+      <div class="fs">
+        <div class="lr new"><span class="ic">▥</span><span class="t">Bible Study starten<small>Leseplan: Römer 9,1–33</small></span><span class="ch">›</span></div>
+      </div>
+    </div>
+    <p class="pc">Dieselbe zweite Zeile steht in „Aufgaben“ unter „Bible Study“. Die Erinnerung nennt mit dem Schalter „Stelle in der Mitteilung
+    zeigen“ den Abschnitt: „Zeit für Bible Study. Leseplan: Römer 9,1–33.“ Ein Widget gibt es in dieser Runde nicht.</p>
+  </div>
+</div>
+
+<h2><span class="area">LP</span> Entscheidungen im Überblick</h2>
+<div class="tablewrap">
+<table class="sum">
+  <tr><th>Kürzel</th><th>Frage</th><th>Voreinstellung (damit beginnt die Umsetzung)</th><th>Alternative</th></tr>
+  <tr><td>LP1</td><td>Abschnitte nach Kapiteln oder Versen</td><td>Ganze Kapitel, 1 je Lesetag; „Verse“ ist im Blatt wählbar (LP-A2)</td><td>Nur Kapitel, Einteilung „Verse“ entfällt</td></tr>
+  <tr><td>LP2</td><td>Umfang eines Plans</td><td>Ein Buch, ganz oder Kapitel von–bis</td><td>Mehrere Bücher in Folge (z. B. Neues Testament)</td></tr>
+  <tr><td>LP3</td><td>Eingabe des Tempos</td><td>Pensum je Lesetag; das Enddatum wird angezeigt</td><td>Zieldatum eingeben, das Pensum wird errechnet</td></tr>
+  <tr><td>LP4</td><td>Lesetage</td><td>Wochentage wählbar, alle sieben vorgewählt</td><td>Immer täglich, keine Auswahl</td></tr>
+  <tr><td>LP5</td><td>Verpasste Tage</td><td>Der Plan wartet; Hinweis „n Lesetage im Rückstand“, Ende rückt nach hinten, Knopf „Ab heute neu verteilen“</td><td>Festes Enddatum, der Rest wird auf die verbleibenden Lesetage verteilt</td></tr>
+  <tr><td>LP6</td><td>Ein Plan oder mehrere</td><td>Ein laufender Plan; beendete bleiben sichtbar</td><td>Mehrere Pläne nebeneinander</td></tr>
+  <tr><td>LP7</td><td>Wie ein Abschnitt als gelesen zählt</td><td>Abgeschlossene Sitzung, die an der Planstelle anschließt; dazu von Hand in der Übersicht</td><td>Nur von Hand abhaken</td></tr>
+  <tr><td>LP8</td><td>Sitzungsstart</td><td>Planabschnitt ist vorausgewählt (LP-B1)</td><td>Vorschlag bleibt die letzte Sitzung, der Plan ist nur eine Karte zum Übernehmen</td></tr>
+  <tr><td>LP9</td><td>Erinnerung</td><td>Nennt den Planabschnitt, wenn die Stelle gezeigt werden darf</td><td>Text bleibt wie bisher</td></tr>
+  <tr><td>LP10</td><td>Widget</td><td>Keines; Zeilen in „Zeit mit Gott“ und „Aufgaben“</td><td>Kleines Widget „Leseplan“ in einer späteren Runde</td></tr>
+  <tr><td>LP11</td><td>Sicherung</td><td>Mit dem Schalter „Tagebuch und Bible Study einschließen“, wie die Sitzungen</td><td>Immer gesichert (der Plan enthält keinen Notiztext)</td></tr>
+</table>
+</div>
+
+</body>
+</html>
