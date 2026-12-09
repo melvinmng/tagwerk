@@ -152,6 +152,16 @@ struct BackupTests {
         session.endChapter = 4
         session.endVerse = 9
         context.insert(session)
+        let readingPlan = BibleReadingPlanRecord(book: "45", unit: .verses, amount: 15, startDayKey: "2026-11-16", createdAt: now)
+        var readingPlanValue = BibleReadingPlan(
+            book: 45, sections: BibleReadingPlanBuilder.sections(book: 45, from: BibleReference(chapter: 1, verse: 1), toChapter: 16,
+                                                                 unit: .verses, amount: 15),
+            weekdays: [2, 3, 4, 5, 6], anchorDay: PlanDay(year: 2026, month: 11, day: 16))
+        readingPlanValue.markRead(throughSection: 3)
+        readingPlanValue.redistribute(from: PlanDay(year: 2026, month: 11, day: 18))
+        readingPlan.apply(readingPlanValue)
+        readingPlan.closedAt = now
+        context.insert(readingPlan)
 
         let habit = Habit(name: "Lesen", symbol: "book", order: 1, source: .journal, daysPerWeek: 5, daylightMinutes: 30, start: day,
                           pausedSince: nil, pauses: [HabitPause(from: day, to: day.adding(days: 2, calendar: testCalendar()))])
@@ -877,6 +887,63 @@ struct BackupTests {
         let session = try #require(try target.container.mainContext.fetch(FetchDescriptor<BibleStudySessionRecord>()).first)
         #expect(session.passage == "3,21-31" && session.completedAt != nil)
         #expect(session.startChapter == 3 && session.startVerse == 21 && session.endChapter == 4 && session.endVerse == 9)
+    }
+
+    // MARK: Reading plans
+
+    @Test func readingPlans_roundTripWithPrivateContent() throws {
+        let original = try #require(try source.mainContext.fetch(FetchDescriptor<BibleReadingPlanRecord>()).first)
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let restored = try #require(try target.container.mainContext.fetch(FetchDescriptor<BibleReadingPlanRecord>()).first)
+        #expect(restored.id == original.id && restored.book == "45" && restored.unitRaw == "verses" && restored.amount == 15)
+        #expect(restored.weekdayMask == original.weekdayMask && restored.sectionsData == original.sectionsData && restored.sectionsData != nil)
+        #expect(restored.startDayKey == "2026-11-16" && restored.anchorDayKey == "2026-11-18" && restored.anchorSection == original.anchorSection)
+        #expect(restored.readChapter == original.readChapter && restored.readVerse == original.readVerse && restored.readChapter > 0)
+        #expect(restored.createdAt == original.createdAt && restored.closedAt == original.closedAt && restored.closedAt != nil)
+        #expect(restored.plan == original.plan && restored.plan != nil)
+    }
+
+    @Test func readingPlans_areLeftOutWithoutPrivateContent() throws {
+        let data = try backup.makeBackupData(includePrivate: false)
+        let inspection = try makeTarget().service.inspect(data)
+        #expect(inspection.entities.bibleReadingPlans.isEmpty)
+    }
+
+    @Test func restore_withoutPrivateContent_keepsReadingPlansOfThisDevice() throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let local = BibleReadingPlanRecord(book: "43", unit: .chapters, amount: 1, startDayKey: "2026-12-01", createdAt: clock.now)
+        context.insert(local)
+        try context.save()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData(includePrivate: false)))
+        let plans = try context.fetch(FetchDescriptor<BibleReadingPlanRecord>())
+        #expect(plans.map(\.id) == [local.id])
+    }
+
+    @Test func restore_withPrivateContent_replacesReadingPlansOfThisDevice() throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let local = BibleReadingPlanRecord(book: "43", unit: .chapters, amount: 1, startDayKey: "2026-12-01", createdAt: clock.now)
+        context.insert(local)
+        try context.save()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let plans = try context.fetch(FetchDescriptor<BibleReadingPlanRecord>())
+        #expect(plans.count == 1 && plans.first?.book == "45" && plans.first?.id != local.id)
+    }
+
+    @Test func restore_fileFromBeforeReadingPlans_reads() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        #expect(entities["bibleReadingPlans"] != nil)
+        entities["bibleReadingPlans"] = nil
+        object["entities"] = entities
+        let target = try makeTarget()
+        let inspection = try target.service.inspect(try JSONSerialization.data(withJSONObject: object))
+        #expect(inspection.entities.bibleReadingPlans.isEmpty)
+        try target.service.restore(inspection)
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<BibleReadingPlanRecord>()) == 0)
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<BibleStudySessionRecord>()) == 1)
     }
 
     @Test func session_fromAnOlderBackup_restoresWithUnknownReference() throws {

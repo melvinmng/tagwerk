@@ -856,6 +856,55 @@ struct BibleStudySessionBackup: BackupEntity {
     }
 }
 
+struct BibleReadingPlanBackup: BackupEntity {
+    static let modelName = "BibleReadingPlanRecord"
+    var id: UUID
+    var book: String
+    var unitRaw: String
+    var amount: Int
+    var weekdayMask: Int
+    /// The sections as JSON, kept as the bytes the app stored (JSON writes them as Base64).
+    var sectionsData: Data?
+    var startDayKey: String
+    var anchorDayKey: String
+    var anchorSection: Int
+    var readChapter: Int
+    var readVerse: Int
+    var createdAt: Date
+    var closedAt: Date?
+
+    init(_ record: BibleReadingPlanRecord) {
+        id = record.id
+        book = record.book
+        unitRaw = record.unitRaw
+        amount = record.amount
+        weekdayMask = record.weekdayMask
+        sectionsData = record.sectionsData
+        startDayKey = record.startDayKey
+        anchorDayKey = record.anchorDayKey
+        anchorSection = record.anchorSection
+        readChapter = record.readChapter
+        readVerse = record.readVerse
+        createdAt = record.createdAt
+        closedAt = record.closedAt
+    }
+
+    func makeRecord() -> BibleReadingPlanRecord {
+        let record = BibleReadingPlanRecord(book: book, unit: BibleReadingUnit(rawValue: unitRaw) ?? .chapters, amount: amount,
+                                            startDayKey: startDayKey, createdAt: createdAt)
+        record.id = id
+        record.unitRaw = unitRaw
+        record.weekdayMask = weekdayMask
+        record.sectionsData = sectionsData
+        record.anchorDayKey = anchorDayKey
+        record.anchorSection = anchorSection
+        record.readChapter = readChapter
+        record.readVerse = readVerse
+        record.closedAt = closedAt
+        return record
+    }
+}
+
 struct HabitBackup: BackupEntity {
     static let modelName = "HabitRecord"
     var id: UUID
@@ -1841,6 +1890,8 @@ struct BackupEntities: Codable, Equatable {
     var noteFolders: [NoteFolderBackup] = []
     var noteAttachments: [NoteAttachmentBackup] = []
     var bibleStudySessions: [BibleStudySessionBackup] = []
+    /// Reading plans (#239) are private like the sessions: with the switch off they are neither written nor replaced.
+    var bibleReadingPlans: [BibleReadingPlanBackup] = []
     var habits: [HabitBackup] = []
     var habitChecks: [HabitCheckBackup] = []
     var routineDays: [RoutineDayBackup] = []
@@ -1895,6 +1946,7 @@ struct BackupEntities: Codable, Equatable {
         noteFolders = try container.decodeIfPresent([NoteFolderBackup].self, forKey: .noteFolders) ?? []
         noteAttachments = try container.decodeIfPresent([NoteAttachmentBackup].self, forKey: .noteAttachments) ?? []
         bibleStudySessions = try container.decodeIfPresent([BibleStudySessionBackup].self, forKey: .bibleStudySessions) ?? []
+        bibleReadingPlans = try container.decodeIfPresent([BibleReadingPlanBackup].self, forKey: .bibleReadingPlans) ?? []
         habits = try container.decodeIfPresent([HabitBackup].self, forKey: .habits) ?? []
         habitChecks = try container.decodeIfPresent([HabitCheckBackup].self, forKey: .habitChecks) ?? []
         routineDays = try container.decodeIfPresent([RoutineDayBackup].self, forKey: .routineDays) ?? []
@@ -1910,7 +1962,7 @@ struct BackupEntities: Codable, Equatable {
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
-    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName]
+    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName]
 }
 
 extension BackupEntities {
@@ -1958,6 +2010,7 @@ extension BackupEntities {
                 .compactMap { record in store.data(for: record.id).map { NoteAttachmentBackup(record, data: $0) } }
         } ?? []
         bibleStudySessions = includePrivate ? Self.fetch(BibleStudySessionRecord.self, in: context).map(BibleStudySessionBackup.init) : []
+        bibleReadingPlans = includePrivate ? Self.fetch(BibleReadingPlanRecord.self, in: context).map(BibleReadingPlanBackup.init) : []
         habits = Self.fetch(HabitRecord.self, in: context).map(HabitBackup.init)
         habitChecks = Self.fetch(HabitCheckRecord.self, in: context).map(HabitCheckBackup.init)
         routineDays = Self.fetch(RoutineDayRecord.self, in: context).map(RoutineDayBackup.init)
@@ -2061,6 +2114,7 @@ extension BackupEntities {
         Self.delete(NoteRecord.self, in: context) { replacePrivate || Self.isInDefaultBackup(noteKind: $0.kind, folderID: $0.folderID, privateFolderIDs: existingPrivateFolders) }
         Self.delete(NoteFolderRecord.self, in: context) { replacePrivate || !existingPrivateFolders.contains($0.id) }
         if replacePrivate { Self.delete(BibleStudySessionRecord.self, in: context) { _ in true } }
+        if replacePrivate { Self.delete(BibleReadingPlanRecord.self, in: context) { _ in true } }
         Self.delete(HabitRecord.self, in: context) { _ in true }
         Self.delete(HabitCheckRecord.self, in: context) { _ in true }
         Self.delete(RoutineDayRecord.self, in: context) { _ in true }
@@ -2122,6 +2176,7 @@ extension BackupEntities {
             }
         }
         if replacePrivate { for item in bibleStudySessions { context.insert(item.makeRecord()) } }
+        if replacePrivate { for item in bibleReadingPlans { context.insert(item.makeRecord()) } }
         for item in habits { context.insert(item.makeRecord()) }
         for item in habitChecks { context.insert(item.makeRecord()) }
         for item in routineDays { context.insert(item.makeRecord()) }
