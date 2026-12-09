@@ -20,6 +20,7 @@ struct NotesListView: View {
     @State private var confirmsEmptyTrash = false
     @State var deletingForGood: [UUID] = []
     @State private var isStartingBibleStudy = false
+    @State private var isCreatingReadingPlan = false
     @State private var endingSession: BibleSessionEndModel?
     @State private var isCreatingRecipe = false
     @State private var importTarget: NotionImportTarget?
@@ -211,6 +212,9 @@ struct NotesListView: View {
         .sheet(isPresented: $isStartingBibleStudy) {
             BibleStudyStartSheet(store: store) { noteID in environment.tasksPath.append(.note(noteID)) }
         }
+        .sheet(isPresented: $isCreatingReadingPlan) {
+            BibleReadingPlanSheet(store: store) { _ in }
+        }
         .sheet(item: $importTarget) { target in
             // The list is already the folder, so "Zum Tagebuch" only closes the sheet.
             NotionImportView(fixedTarget: target)
@@ -242,6 +246,7 @@ struct NotesListView: View {
                 Label("Bible Study starten", systemImage: "book.pages").foregroundStyle(.tint)
             }
             .buttonStyle(.plain)
+            readingPlanRow
             ForEach(store.sessions().filter { $0.completedAt == nil }.sorted { $0.startedAt > $1.startedAt }, id: \.id) { session in
                 HStack {
                     Button { environment.tasksPath.append(.note(session.noteID)) } label: {
@@ -258,6 +263,25 @@ struct NotesListView: View {
                 }
             }
         }
+    }
+
+    /// The reading plan (#239) under "Bible Study starten": without a plan it offers to create one.
+    @ViewBuilder private var readingPlanRow: some View {
+        let title = String(localized: "Leseplan anlegen")
+        let subtitle = String(localized: "Ein Buch in festen Abschnitten lesen")
+        Button { isCreatingReadingPlan = true } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
+                Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // The name stays the label and the second line is the value, like the rows of "Zeit mit Gott".
+        .accessibilityLabel(title)
+        .accessibilityValue(subtitle)
+        .accessibilityIdentifier("readingPlan.row")
     }
 
     /// "Abschließen" of an open session asks "Bis wohin gelesen?" like the bar in the note; a passage typed as free text has

@@ -81,7 +81,7 @@ enum TimeWithGodText {
     }
 
     /// "heute", "gestern", else the weekday within the last six days, else "12.11.".
-    private static func dayText(_ day: PlanDay, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
+    static func dayText(_ day: PlanDay, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
         let distance = calendar.dateComponents([.day], from: day.startDate(in: calendar), to: today.startDate(in: calendar)).day ?? 0
         switch distance {
         case 0: return String(localized: "heute")
