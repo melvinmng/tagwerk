@@ -81,6 +81,8 @@ struct ShoppingListView: View {
                 Text(Self.remindersNotice)
             }
             .task {
+                // A reason that arrived while the page was not shown is stale by now.
+                model.undoFailure = nil
                 if translation == nil {
                     translation = ShoppingTranslationModel(shopping: model, settings: environment.settings,
                                                            translator: environment.shoppingTranslator)
