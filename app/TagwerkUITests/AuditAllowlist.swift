@@ -328,11 +328,11 @@ enum AuditAllowlist {
             + "Header design: #188 / #175."),
         Entry(auditType: .dynamicType, labels: [
             "Punkte in den Einstellungen anlegen", "(Morgen|[A-Z][a-z]\\.) planen", "Abschließen", "Brain Dump", "Leitfragen einfügen", "\\d+\\.\\d+\\.", "Wochenplanung starten",
-            "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Unerledigtes verschieben · .*",
+            "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Leseplan: .*", "Unerledigtes verschieben · .*",
         ], screens: ["Tagesabschluss", "Tagesabschluss (Abend)"], reason: "Texts of the evening sheet (hint line, buttons, date of the next planning day, the rows of "
             + "\"Zeit mit Gott\", the leftover row with `.subheadline` that wraps) report a partial lack of Dynamic Type support; no fixed frame, line limit or fixed font in the code, 15 view "
             + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size)."),
-        Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
+        Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Leseplan: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
             "Title and second line of the row \"Bible Study\" in \"Aufgaben\" (where the last session ended): `.subheadline` in the same entry label as the "
             + "row of the notes, so it grows with the text size and is not clipped in the large text run; the audit reports a partial lack of "
             + "support for single-line `.subheadline` texts from run to run, as for the evening sheet above. Stays on the device test list (large text)."),
