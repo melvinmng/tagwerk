@@ -422,9 +422,18 @@ class FlowTests(FlowFixture):
         self.write_state(state)
         with mock.patch.object(remote, "RETRY_DELAYS", (0.0, 0.0, 0.0)):
             code, output = self.run_main("--attach", "77")
-        self.assertEqual(code, remote.EXIT_USAGE, output)
+        self.assertEqual(code, remote.EXIT_NOT_FOUND, output)
         self.assertEqual(sum(1 for call in self.read_state()["calls"] if call[:2] == ["run", "view"]), 1)
         self.assertNotIn("Traceback", output)
+
+    def test_aFailedLoginDuringTheWait_isAUsageErrorAndNotRetried(self):
+        state = self.read_state()
+        state["view_failures"] = ["HTTP 401: Bad credentials (https://api.github.com/graphql)"]
+        self.write_state(state)
+        with mock.patch.object(remote, "RETRY_DELAYS", (0.0, 0.0)):
+            code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_USAGE, output)
+        self.assertEqual(sum(1 for call in self.read_state()["calls"] if call[:2] == ["run", "view"]), 1)
 
     def test_aGithubThatStaysDown_endsTheWaitLikeATimeoutAndKeepsTheRun(self):
         state = self.read_state()

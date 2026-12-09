@@ -88,14 +88,18 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
     }
 
-    /// Goes back from the board to the list of tasks (board, project page, overview).
+    /// Goes back from the board to the list of tasks, one page at a time: board, project page, overview. Each step waits for the page it
+    /// leads to, so a tap never lands on a button of the page after it.
     private func leaveTheBoardToTheTaskList(file: StaticString = #filePath, line: UInt = #line) {
-        let entry = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
-        var pops = 0
-        while !entry.exists, pops < 4 {
-            app.navigationBars.buttons.firstMatch.tap()
-            pops += 1
+        for (current, previous) in [("Board", "Beispiel-Projekt"), ("Beispiel-Projekt", "Projektfortschritt")] {
+            let bar = app.navigationBars[current]
+            XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page \(current) is not open", file: file, line: line)
+            bar.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars[previous].waitForExistence(timeout: Self.timeout), "The page \(previous) did not come back",
+                          file: file, line: line)
         }
+        app.navigationBars["Projektfortschritt"].buttons.element(boundBy: 0).tap()
+        let entry = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The list of tasks did not come back\n\(app.debugDescription)", file: file, line: line)
     }
 

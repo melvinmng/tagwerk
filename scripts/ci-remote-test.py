@@ -525,7 +525,7 @@ def wait_and_print(run_id, timeout_minutes, out_dir):
         return EXIT_TIMEOUT
     except RuntimeError as failure:
         print(f"Error: {failure}", file=sys.stderr)
-        return EXIT_USAGE
+        return EXIT_NOT_FOUND if "HTTP 404" in str(failure) else EXIT_USAGE
     if view is None:
         print(f"Timed out after {timeout_minutes} minutes; the run is still going: scripts/ci-remote-test.py --attach {run_id}")
         return EXIT_TIMEOUT

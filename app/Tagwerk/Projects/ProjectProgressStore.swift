@@ -130,6 +130,9 @@ final class ProjectProgressStore {
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
     /// Counts the sign-outs: a load that was started before one must neither show nor store its result.
     @ObservationIgnored private var signOutCount = 0
+    /// How many readings a change of a task has caused, and the number of the latest one per project (`changeMark`).
+    @ObservationIgnored private var changeRefreshCount = 0
+    @ObservationIgnored private var changeRefreshes: [String: ChangeRefresh] = [:]
 
     init(sources: ProjectProgressSources, cache: ProjectProgressCache? = nil, now: @escaping () -> Date = Date.init) {
         self.sources = sources
@@ -187,10 +190,49 @@ final class ProjectProgressStore {
     /// left to that move, which reads the project again itself.
     func refreshLoaded(containingTask id: TaskID) async {
         guard !movingIDs.contains(id.rawValue) else { return }
-        for reference in catalog.references where reference.kind.taskSource == id.source {
-            guard let loaded = state(of: reference).load, loaded.facts.contains(where: { $0.id == id.rawValue }) else { continue }
-            await load(reference, force: true)
+        await refreshLoaded(source: id.source, rawValue: id.rawValue)
+    }
+
+    private func refreshLoaded(source: TaskSource, rawValue: String, except excluded: String? = nil) async {
+        let references = catalog.references.filter { reference in
+            guard reference.kind.taskSource == source, reference.key != excluded,
+                  let loaded = state(of: reference).load else { return false }
+            return loaded.facts.contains { $0.id == rawValue }
         }
+        guard !references.isEmpty else { return }
+        // Counted before the first suspension, so a page that closes right after the change can tell that the reading is on its way.
+        changeRefreshCount += 1
+        for reference in references { changeRefreshes[reference.key] = ChangeRefresh(count: changeRefreshCount, rawValue: rawValue) }
+        for reference in references { await load(reference, force: true) }
+    }
+
+    /// The latest reading of a project that a change of a task caused: its number and the task (`TaskID.rawValue`).
+    private struct ChangeRefresh {
+        let count: Int
+        let rawValue: String
+    }
+
+    /// What `reloadAfterEditing` needs to know about the moment an editor opened.
+    struct EditMark {
+        fileprivate let count: Int
+        fileprivate let rawValue: String
+    }
+
+    /// The moment an editor opens for the task `rawValue` (`TaskID.rawValue`) of a project.
+    func editMark(of reference: ProjectProgressReference, task rawValue: String) -> EditMark {
+        EditMark(count: changeRefreshes[reference.key]?.count ?? 0, rawValue: rawValue)
+    }
+
+    /// Reads a project after the editor of one of its cards closed, unless the completion or reopening that the editor made has caused
+    /// a reading of the project since `mark`: that reading has the state the editor left, and a second one would be a second request for
+    /// the same change. A change of another task does not count (it may have been read before the editor saved). A running reading is
+    /// awaited.
+    func reloadAfterEditing(_ reference: ProjectProgressReference, since mark: EditMark) async {
+        guard let refresh = changeRefreshes[reference.key], refresh.count > mark.count, refresh.rawValue == mark.rawValue else {
+            await load(reference, force: true)
+            return
+        }
+        if let task = running[reference.key] { await task.value }
     }
 
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
@@ -300,6 +342,11 @@ final class ProjectProgressStore {
         var isCompletion = false
         if case .completion = before.layout.kind { isCompletion = true }
         if move.stateChange != nil || isCompletion { await reloadAfterWrite(reference) }
+        // The move closed or reopened the issue: its card in the other loaded projects (a second project, the repository) changes too.
+        // A move in the completion layout goes through the task list, which reports it to `refreshLoaded(containingTask:)` itself.
+        if move.stateChange != nil, reference.kind.isGitHub {
+            await refreshLoaded(source: reference.kind.taskSource, rawValue: fact.id, except: key)
+        }
         return nil
     }
 

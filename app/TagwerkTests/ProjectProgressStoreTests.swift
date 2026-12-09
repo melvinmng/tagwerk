@@ -427,6 +427,80 @@ struct ProjectProgressStoreTests {
         #expect(recorder.loads[local.key] == 2, "the first load and the one after the move")
     }
 
+    @Test(.timeLimit(.minutes(1))) func reloadAfterEditing_joinsTheReadingThatTheCompletionCaused() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "issue-1", title: "A")], at: recorder.clock))
+        let store = makeStore(recorder)
+        await store.loadAll()
+        // The editor of the card opens; its save completes the issue, the task list reports it and the project is read once.
+        let mark = store.editMark(of: github, task: "issue-1")
+        let gate = Gate()
+        recorder.gate = gate
+        let refreshing = Task { await store.refreshLoaded(containingTask: github1) }
+        await gate.waitUntilEntered()
+        // The editor closes while that reading is on its way.
+        let closing = Task { await store.reloadAfterEditing(github, since: mark) }
+        await settle()
+        gate.open()
+        await refreshing.value
+        await closing.value
+        #expect(recorder.loads[github.key] == 2, "the first load and one reading for the change, not one more for the closing editor")
+    }
+
+    @Test func reloadAfterEditing_withoutAChangeReadsTheProject() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "issue-1", title: "A")], at: recorder.clock))
+        let store = makeStore(recorder)
+        await store.loadAll()
+        let mark = store.editMark(of: github, task: "issue-1")
+        await store.reloadAfterEditing(github, since: mark)
+        #expect(recorder.loads[github.key] == 2, "the editor may have changed the title or the due date")
+    }
+
+    @Test func reloadAfterEditing_theChangeOfAnotherTaskDoesNotCount() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "issue-1", title: "A"), ProjectItemFact(id: "issue-2", title: "B")],
+                                                     at: recorder.clock))
+        let store = makeStore(recorder)
+        await store.loadAll()
+        let mark = store.editMark(of: github, task: "issue-1")
+        await store.refreshLoaded(containingTask: TaskID(source: .github, rawValue: "issue-2"))
+        await store.reloadAfterEditing(github, since: mark)
+        #expect(recorder.loads[github.key] == 3, "the reading for issue-2 may have come before the editor of issue-1 saved")
+    }
+
+    @Test func move_closingAnIssueReadsTheOtherLoadedProjectsThatListIt() async {
+        let repository = ProjectProgressReference(kind: .gitHubRepository, id: "owner/name", title: "Repository")
+        let unrelated = ProjectProgressReference(kind: .gitHubProject, id: "PVT_2", title: "Anderes Projekt")
+        let recorder = Recorder()
+        recorder.catalog.references = [github, repository, unrelated]
+        recorder.answers[repository.key] = .success(load([card("a")], at: recorder.clock))
+        recorder.answers[unrelated.key] = .success(load([card("z")], at: recorder.clock))
+        let store = await boardStore(recorder, cards: [card("a"), card("b")])
+        await store.reloadCatalog()
+        await store.load(repository)
+        await store.load(unrelated)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_done")) == nil)
+        #expect(recorder.loads[github.key] == 2, "the project of the board is read once after the write")
+        #expect(recorder.loads[repository.key] == 2, "the repository lists the issue, which is closed now")
+        #expect(recorder.loads[unrelated.key] == 1, "a project without the issue is left alone")
+    }
+
+    @Test func move_withoutAChangeOfTheStateLeavesTheOtherProjectsAlone() async {
+        let repository = ProjectProgressReference(kind: .gitHubRepository, id: "owner/name", title: "Repository")
+        let recorder = Recorder()
+        recorder.catalog.references = [github, repository]
+        recorder.answers[repository.key] = .success(load([card("a")], at: recorder.clock))
+        let store = await boardStore(recorder, cards: [card("a")])
+        await store.reloadCatalog()
+        await store.load(repository)
+        #expect(await store.move(card("a"), in: github, to: .option(id: "O_progress")) == nil)
+        #expect(recorder.loads[repository.key] == 1)
+    }
+
     @Test func clearGitHub_dropsStatesAndStoredEntries() async {
         let recorder = Recorder()
         recorder.catalog.references = [github, list]

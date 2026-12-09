@@ -101,6 +101,13 @@ struct ProjectBoardColumnBar: View {
         } isTargeted: { isTargeted in
             outline.report(column.key, isTargeted: isTargeted)
         }
+        // The session reports its own end: the finger left the entry, the drop was made or refused, or the drag was cancelled.
+        .onDropSessionUpdated { session in
+            switch session.phase {
+            case .exiting, .ended, .dataTransferCompleted: outline.report(column.key, isTargeted: false)
+            default: break
+            }
+        }
     }
 
     private func isDropTarget(_ column: ProjectBoardColumn) -> Bool {

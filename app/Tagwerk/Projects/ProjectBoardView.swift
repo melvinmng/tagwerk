@@ -15,6 +15,8 @@ struct ProjectBoardView: View {
     /// The task whose editor is open, and the containers the editor offers (like the search reads them).
     @State private var editing: TaskItem?
     @State private var editingContainers: [TaskContainer] = []
+    /// The state of the store when the editor opened (`ProjectProgressStore.editMark`).
+    @State private var editingMark: ProjectProgressStore.EditMark?
     @Environment(\.openURL) private var openURL
     /// The reason a card was not moved, shown in an alert.
     @State private var failureText: String?
@@ -45,8 +47,13 @@ struct ProjectBoardView: View {
         }
         .navigationTitle(ProjectBoardTexts.title)
         .navigationBarTitleDisplayMode(.inline)
-        // What the editor changed (the due date, the state) shows on the board after it closes.
-        .sheet(item: $editing, onDismiss: { Task { await store.load(reference, force: true) } }) { item in
+        // What the editor changed (the due date, the state) shows on the board after it closes. A completion or reopening has caused a
+        // reading of the project already (`reloadAfterEditing`).
+        .sheet(item: $editing, onDismiss: { [editingMark] in
+            Task {
+                if let editingMark { await store.reloadAfterEditing(reference, since: editingMark) } else { await store.load(reference, force: true) }
+            }
+        }) { item in
             AppTaskEditorSheet(item: item, containers: editingContainers, allowsComments: true, respectsOffline: true)
         }
         .alert(ProjectBoardTexts.moveFailedTitle, isPresented: Binding(get: { failureText != nil }, set: { if !$0 { failureText = nil } })) {
@@ -243,6 +250,7 @@ struct ProjectBoardView: View {
     private func open(_ item: TaskItem) {
         Task {
             editingContainers = item.editableFields.contains(.container) ? await environment.taskList.containers(for: item.id.source) : []
+            editingMark = store.editMark(of: reference, task: item.id.rawValue)
             editing = item
         }
     }
