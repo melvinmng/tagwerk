@@ -255,7 +255,7 @@ struct TaskReminderTests {
         }
         let overrides = self.overrides
         let provider = RemindersTaskProvider(store: store, selectedListIDs: { nil },
-                                             timeOfDayAlarms: { overrides.timeOfDayAlarms(forAppleReminder: $0) })
+                                             alarmAnchors: overrides)
         let model = TaskEditorModel(item: item, provider: provider)
         model.reminders = TaskReminderModel(item: item, overrides: overrides, reminderStore: store, defaults: defaults)
         return (model, store)
@@ -468,7 +468,7 @@ struct TaskReminderTests {
         }
         let overrides = self.overrides
         let provider = RemindersTaskProvider(store: store, selectedListIDs: { nil },
-                                             timeOfDayAlarms: { overrides.timeOfDayAlarms(forAppleReminder: $0) })
+                                             alarmAnchors: overrides)
         let list = TaskListModel(providers: [provider], now: testNow, calendar: testCalendar())
         await list.reload()
         return (list, store, id)
@@ -512,16 +512,18 @@ struct TaskReminderTests {
         #expect(store.reanchorCalls.allSatisfy { $0.offsets == [evening] })
     }
 
-    @Test func timeOfDayAlarms_areOnlyTheOwnAtOffsetsOfTheEventKitList() throws {
+    @Test func writtenAlarms_areOnlyTheOwnAtOffsetsOfTheEventKitList() throws {
         let id = TaskID(source: .reminders, rawValue: "r1")
         let key = ReminderOverride.key(task: id)
-        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1").isEmpty)
+        #expect(overrides.writtenAlarms(forReminder: "r1") == nil)
         let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
         try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: [evening, .before(amount: 2, unit: .hours)]))
-        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1") == [evening])
+        #expect(overrides.writtenAlarms(forReminder: "r1") == WrittenAlarms(offsets: [evening], anchor: nil))
+        #expect(overrides.writtenAlarms() == ["r1": WrittenAlarms(offsets: [evening], anchor: nil)])
         // A list of Tagwerk's own storage is not an alarm of the Reminders app.
         try overrides.remove(itemKey: key, scope: .always)
         try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .tagwerk, offsets: [evening]))
-        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1").isEmpty)
+        #expect(overrides.writtenAlarms(forReminder: "r1") == nil)
+        #expect(overrides.writtenAlarms().isEmpty)
     }
 }

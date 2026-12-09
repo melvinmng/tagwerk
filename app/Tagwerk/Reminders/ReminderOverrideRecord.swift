@@ -19,6 +19,10 @@ final class ReminderOverrideRecord {
     /// JSON of `[ReminderOffset]`.
     var offsetsData: Data = Data()
     var updatedAt: Date = Date.now
+    /// JSON of the `DueDate` the alarms in the Reminders app currently match; only for the entry-wide list of an Apple reminder
+    /// that Tagwerk wrote there (`storage == .eventKit`). `nil` for every other record, and for a list written before this
+    /// was stored. Optional, so the store migrates without a mapping.
+    var anchorDueData: Data?
 
     init(_ override: ReminderOverride, updatedAt: Date = .now) {
         let (raw, value) = Self.encode(override.scope)
@@ -39,7 +43,13 @@ final class ReminderOverrideRecord {
                                 offsets: offsets)
     }
 
-    /// Replaces the stored values with those of `override` (same key).
+    /// The due date the alarms in the Reminders app match; `nil` when unknown.
+    var anchorDue: DueDate? {
+        get { anchorDueData.flatMap { try? JSONDecoder().decode(DueDate.self, from: $0) } }
+        set { anchorDueData = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// Replaces the stored values with those of `override` (same key). The anchor stays as it is.
     func update(from override: ReminderOverride, at date: Date) {
         storageRaw = override.storage.rawValue
         offsetsData = (try? JSONEncoder().encode(override.offsets)) ?? Data()

@@ -221,7 +221,7 @@ final class AppEnvironment {
         let reminders = RemindersTaskProvider(store: reminderStore, estimates: SwiftDataEstimateStore(context: context),
                                               selectedListIDs: { settings.selectedReminderListIDs.map(Set.init) },
                                               excludedListID: { settings.shoppingListID },
-                                              timeOfDayAlarms: { reminderOverrides.timeOfDayAlarms(forAppleReminder: $0) })
+                                              alarmAnchors: reminderOverrides)
         self.settings = settings
         self.gateway = gateway
         self.reminderStore = reminderStore
