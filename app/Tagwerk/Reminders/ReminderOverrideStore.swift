@@ -34,6 +34,15 @@ final class ReminderOverrideStore {
         return records.compactMap(\.override)
     }
 
+    /// The time-of-day reminders (`.at`) Tagwerk wrote as alarms of an Apple reminder. Apple reminders keep one list for all
+    /// repetitions (`.always`, written to EventKit); alarms made in the Reminders app and distances before the due date are not
+    /// part of it, because only a time of day has to be rewritten when the due date moves.
+    func timeOfDayAlarms(forAppleReminder id: String) -> [ReminderOffset] {
+        let key = ReminderOverride.key(task: TaskID(source: .reminders, rawValue: id))
+        guard let written = overrides(for: key).first(where: { $0.scope == .always && $0.storage == .eventKit }) else { return [] }
+        return written.offsets.filter { if case .at = $0 { true } else { false } }
+    }
+
     /// Stores the override, replacing one with the same item and scope.
     func save(_ override: ReminderOverride) throws {
         let key = ReminderOverrideRecord.key(itemKey: override.itemKey, scope: override.scope)
@@ -71,6 +80,29 @@ final class ReminderOverrideStore {
         }
         if removed > 0, (try? context.save()) != nil { revision += 1 }
         return removed
+    }
+
+    /// A repeating local task was moved to another due date by hand: its "only this one" list goes along, because it belongs to
+    /// this occurrence, which is still the same one. A list that exists for the new due date already stays. Does not save (the
+    /// write of the task saves); returns whether a record changed.
+    @discardableResult
+    static func moveOnlyDue(itemKey: String, from oldDue: DueDate, to newDue: DueDate, in context: ModelContext) -> Bool {
+        guard oldDue != newDue else { return false }
+        let oldKey = ReminderOverrideRecord.key(itemKey: itemKey, scope: .onlyDue(oldDue))
+        let newKey = ReminderOverrideRecord.key(itemKey: itemKey, scope: .onlyDue(newDue))
+        let descriptor = FetchDescriptor<ReminderOverrideRecord>(predicate: #Predicate { $0.itemKey == itemKey })
+        let records = (try? context.fetch(descriptor)) ?? []
+        guard let old = records.first(where: { $0.key == oldKey }) else { return false }
+        if records.contains(where: { $0.key == newKey }) {
+            context.delete(old)
+        } else if let moved = old.override {
+            context.delete(old)
+            context.insert(ReminderOverrideRecord(ReminderOverride(itemKey: itemKey, scope: .onlyDue(newDue), storage: moved.storage,
+                                                                    offsets: moved.offsets), updatedAt: old.updatedAt))
+        } else {
+            return false
+        }
+        return true
     }
 
     /// Deletes every record of an entry without saving (used by the deletion of a local task, which saves itself).

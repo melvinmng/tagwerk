@@ -47,7 +47,14 @@ final class LocalTaskProvider: TaskProvider {
         let occurrence = try occurrenceToUndo(for: edit, task: task)
         if case .set(let title) = edit.title { task.title = title }
         if case .set(let notes) = edit.notes { task.notes = notes }
-        if case .set(let due) = edit.due { task.due = due }
+        if case .set(let due) = edit.due {
+            // A due date moved by hand takes the "only this one" reminder list of the occurrence along; completing an occurrence
+            // does not come through here, and its list stays with the occurrence that was completed.
+            if edit.isCompleted.isUnchanged, task.recurrenceData != nil, let oldDue = task.due, let due {
+                ReminderOverrideStore.moveOnlyDue(itemKey: ReminderOverride.key(task: id), from: oldDue, to: due, in: context)
+            }
+            task.due = due
+        }
         if case .set(let priority) = edit.priority { task.priority = priority }
         if case .set(let minutes) = edit.estimateMinutes { task.estimateMinutes = minutes }
         if case .set(let newRecurrence) = recurrence { task.recurrence = newRecurrence }
