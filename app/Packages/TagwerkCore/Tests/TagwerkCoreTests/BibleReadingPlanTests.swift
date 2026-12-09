@@ -138,45 +138,52 @@ struct BibleReadingPlanTests {
 
     @Test func advance_contiguousSession_movesPointer() {
         var plan = makePlan(readThrough: ref(8, 39))
-        #expect(plan.advance(sessionStart: ref(9, 1), sessionEnd: ref(9, 33)))
+        let changed = plan.advance(sessionStart: ref(9, 1), sessionEnd: ref(9, 33))
+        #expect(changed)
         #expect(plan.doneCount == 9)
     }
 
     @Test func advance_sessionPastSectionEnd_completesSeveralSections() {
         var plan = makePlan(readThrough: ref(8, 39))
-        #expect(plan.advance(sessionStart: ref(9, 1), sessionEnd: ref(10, 21)))
+        let changed = plan.advance(sessionStart: ref(9, 1), sessionEnd: ref(10, 21))
+        #expect(changed)
         #expect(plan.doneCount == 10)
     }
 
     @Test func advance_sessionStartingEarlier_stillCounts() {
         var plan = makePlan(readThrough: ref(8, 39))
-        #expect(plan.advance(sessionStart: ref(8, 30), sessionEnd: ref(9, 10)))
+        let changed = plan.advance(sessionStart: ref(8, 30), sessionEnd: ref(9, 10))
+        #expect(changed)
         #expect(plan.readThrough == ref(9, 10))
     }
 
     @Test func advance_sessionAfterGap_changesNothing() {
         var plan = makePlan(readThrough: ref(8, 39))
-        #expect(!plan.advance(sessionStart: ref(10, 1), sessionEnd: ref(10, 21)))
+        let changed = plan.advance(sessionStart: ref(10, 1), sessionEnd: ref(10, 21))
+        #expect(!changed)
         #expect(plan.readThrough == ref(8, 39))
     }
 
     @Test func advance_sessionBehindPointer_changesNothing() {
         var plan = makePlan(readThrough: ref(8, 39))
-        #expect(!plan.advance(sessionStart: ref(3, 1), sessionEnd: ref(3, 31)))
+        let changed = plan.advance(sessionStart: ref(3, 1), sessionEnd: ref(3, 31))
+        #expect(!changed)
         #expect(plan.readThrough == ref(8, 39))
     }
 
     @Test func advance_endPastPlanEnd_clampsAndFinishes() {
         let sections = BibleReadingPlanBuilder.sections(book: romans, from: ref(9, 1), toChapter: 11, unit: .chapters, amount: 1)
         var plan = makePlan(readThrough: ref(10, 21), sections: sections)
-        #expect(plan.advance(sessionStart: ref(11, 1), sessionEnd: ref(12, 5)))
+        let changed = plan.advance(sessionStart: ref(11, 1), sessionEnd: ref(12, 5))
+        #expect(changed)
         #expect(plan.readThrough == ref(11, 36))
         #expect(plan.isFinished)
     }
 
     @Test func advance_firstSessionAtPlanStart_counts() {
         var plan = makePlan()
-        #expect(plan.advance(sessionStart: ref(1, 1), sessionEnd: ref(1, 32)))
+        let changed = plan.advance(sessionStart: ref(1, 1), sessionEnd: ref(1, 32))
+        #expect(changed)
         #expect(plan.doneCount == 1)
     }
 
