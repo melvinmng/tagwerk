@@ -248,6 +248,7 @@ struct TaskReminderTests {
         let item = TaskItem(id: TaskID(source: .reminders, rawValue: "r1"), title: "Abgabe", notes: nil, due: due, priority: nil,
                             estimateMinutes: nil, isCompleted: false, container: base.container, url: nil, version: "1",
                             editableFields: base.editableFields)
+        try overrides.removeAll(itemKey: ReminderOverride.key(task: item.id))
         if let offsets {
             try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: item.id), scope: .always, storage: .eventKit,
                                                 offsets: offsets))
@@ -265,7 +266,7 @@ struct TaskReminderTests {
         let (model, store) = try appleEditor(offsets: [evening, .before(amount: 2, unit: .hours)])
         model.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
 
-        #expect(await model.save())
+        #expect(await model.saveAnyway())
 
         // Only the time-of-day alarm is rewritten, once, from the due date the reminder had.
         #expect(store.reanchorCalls.count == 1)
@@ -277,12 +278,12 @@ struct TaskReminderTests {
     @Test func appleReminder_unchangedDue_orWithoutTimeOfDayAlarms_reanchorsNothing() async throws {
         let (model, store) = try appleEditor(offsets: [.before(amount: 1, unit: .days)])
         model.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
-        #expect(await model.save())
+        #expect(await model.saveAnyway())
         #expect(store.reanchorCalls.isEmpty)  // a distance moves with the due date on its own
 
         let (untouched, otherStore) = try appleEditor(offsets: nil)
         untouched.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
-        #expect(await untouched.save())
+        #expect(await untouched.saveAnyway())
         #expect(otherStore.reanchorCalls.isEmpty)  // without a list of Tagwerk's own, nothing of Tagwerk's was written
     }
 
@@ -461,6 +462,7 @@ struct TaskReminderTests {
         if recurring { record.recurrence = weekly(from: due) }
         let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)], records: [record])
         let id = TaskID(source: .reminders, rawValue: "r1")
+        try overrides.removeAll(itemKey: ReminderOverride.key(task: id))
         if let offsets {
             try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: id), scope: .always, storage: .eventKit, offsets: offsets))
         }
