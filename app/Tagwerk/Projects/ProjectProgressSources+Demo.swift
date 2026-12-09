@@ -13,8 +13,10 @@ private final class DemoItems {
 
 extension ProjectProgressSources {
     /// Fixed projects for the UI test mode: no network, no EventKit, and the same numbers on every run (all dates count back from `now`).
+    /// With `gitHubIssues` the cards of "Beispiel-Projekt" are backed by invented GitHub issues (`-TagwerkUITestGitHubTasks`): the issues
+    /// are taken from the cards, and the cards follow what happens to the issues (completing, reopening) when the project is read again.
     @MainActor
-    static func demo(now: @escaping () -> Date) -> ProjectProgressSources {
+    static func demo(now: @escaping () -> Date, gitHubIssues: DemoGitHubIssues? = nil) -> ProjectProgressSources {
         let calendar = Calendar.tagwerk
         func ago(_ days: Int, hour: Int = 10) -> Date {
             let day = calendar.date(byAdding: .day, value: -days, to: calendar.startOfDay(for: now())) ?? now()
@@ -102,6 +104,7 @@ extension ProjectProgressSources {
             ],
         ])
         let references = [tagwerk, home, studies, local]
+        gitHubIssues?.seed(from: items.facts[tagwerk.key] ?? [])
         // Time of the demo project "Beispiel-Projekt", all inside the last three weeks and before now, so the numbers are the same
         // on every run: planned 3 h + 2 h + 2 h = 7 h (one block was cut at completion: planned until 12:00, ended 11:00),
         // invested 2 h (the cut block up to the completion of #320) + 1 h + 1 h (two focus sessions) = 4 h.
@@ -139,10 +142,14 @@ extension ProjectProgressSources {
         return ProjectProgressSources(
             catalog: { ProjectCatalog(references: references, gitHubConnected: true, remindersAccess: true) },
             facts: { reference in
-                guard let facts = items.facts[reference.key] else { throw ProjectLoadFailure.other }
+                guard var facts = items.facts[reference.key] else { throw ProjectLoadFailure.other }
                 // "Beispiel-Projekt" has the board of a GitHub view; the other projects show open and done.
                 let layout = reference.key == tagwerk.key
                     ? boardLayout : ProjectFactsMapping.completionLayout(for: reference.kind, canMove: true)
+                if reference.key == tagwerk.key, let gitHubIssues {
+                    facts = gitHubIssues.reconciled(facts, layout: layout, completedColumn: .option(id: "O_done"),
+                                                    reopenedColumn: .option(id: "O_ready"))
+                }
                 return ProjectFactsLoad(facts: facts, fetchedAt: now(), layout: layout)
             },
             time: { _, _ in timeInputs },
@@ -151,6 +158,10 @@ extension ProjectProgressSources {
                 // Two fixed cases for the UI tests: the card "Widget-Größen prüfen" (t10) cannot be moved to "Blocked" without a
                 // connection; "App-Sperre im Fokus-Modus" (t6) has no right to close its issue, which the rules report before this runs.
                 if reference.key == tagwerk.key, move.fact.id == "t10", move.to == .option(id: "O_blocked") { throw ProjectMoveFailure.offline }
+                // A move into or out of "Done" closes or reopens the issue behind the card.
+                if reference.key == tagwerk.key, let change = move.stateChange {
+                    gitHubIssues?.setCompleted(change == .close, rawValue: move.fact.id)
+                }
                 // The demo keeps the move, so a project that is read again after it shows the card where it was put.
                 items.facts[reference.key] = ProjectBoardRules.applying(move, to: items.facts[reference.key] ?? [], layout: layout, now: now())
             })
