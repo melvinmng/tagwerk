@@ -79,6 +79,7 @@ struct TagwerkApp: App {
                         await environment.taskList.reload()
                         await environment.planning.reload()
                         await environment.shopping.reload()
+                        environment.eventAlarmDefaults.requestRun()
                     }
                     await environment.activateGitHubIfSignedIn()
                     environment.startReconnectWatch()
@@ -111,6 +112,7 @@ struct TagwerkApp: App {
                             await environment.retryGitHubIfNeeded()
                             // Remaining time and "today" move on while the app is in the background.
                             await environment.planning.reload()
+                            environment.eventAlarmDefaults.requestRun()
                             // The permission may have changed in the iOS settings; the time zone may have changed.
                             await environment.notifications.reschedule()
                             await environment.routineNotifications.reschedule()

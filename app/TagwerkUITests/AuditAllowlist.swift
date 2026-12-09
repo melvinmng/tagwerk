@@ -535,7 +535,7 @@ enum AuditAllowlist {
 
         // MARK: Default reminders (KE3b)
         Entry(auditType: .dynamicType, labels: [
-            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "Gilt für alles ohne eigene Erinnerungen\\. Kalendertermine bekommen die Liste einmal; Zeitblöcke beim Einplanen in Tagwerk\\.",
             "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*", "Eigene …",
         ], screens: reminderDefaultsScreens, reason:
             "The two footers and the row \"Eigene …\" of the pages \"Standard-Erinnerungen\" and \"Zeitblöcke\" are plain `Text` in a `Section` footer "
@@ -544,7 +544,7 @@ enum AuditAllowlist {
             + "of this audit (2026-12-03, two repetitions, `ReminderDefaultsUITests.testAuditReminderDefaults`): these three patterns were the only "
             + "Dynamic Type findings of the two pages. The AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) audits clipping and contrast."),
         Entry(auditType: .textClipped, labels: [
-            "Gilt für alles ohne eigene Erinnerungen\\. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk\\.",
+            "Gilt für alles ohne eigene Erinnerungen\\. Kalendertermine bekommen die Liste einmal; Zeitblöcke beim Einplanen in Tagwerk\\.",
             "(?s)Antippen setzt oder entfernt eine Erinnerung\\..*",
         ], screens: reminderDefaultsScreens, reason:
             "The audit warns that the two footers \"may be clipped at larger Dynamic Type sizes\": plain `Text` in a `Section` footer without a "
