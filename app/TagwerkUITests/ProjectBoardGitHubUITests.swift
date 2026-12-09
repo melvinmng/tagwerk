@@ -32,7 +32,8 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     /// Flips "Erledigt" in the open editor, saves and waits until the editor is closed.
     private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
         let wasOn = isOn(completedSwitch)
-        completedSwitch.tap()
+        // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
+        completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         eventually("The switch Erledigt did not change", file: file, line: line) { self.isOn(self.completedSwitch) != wasOn }
         let save = app.buttons["Sichern"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
