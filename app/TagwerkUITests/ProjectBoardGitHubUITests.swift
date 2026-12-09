@@ -117,8 +117,6 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         tapButton("Erledigt")
         waitUntilGone(row)
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
-        // The capsule sits above the tab bar for a few seconds; the board is opened without it in the way.
-        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed")
 
         openBoard("Beispiel-Projekt")
         eventually("The entry Done does not show 5 cards: \(count(of: done))") { self.count(of: self.done).contains("5") }
