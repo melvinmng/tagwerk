@@ -60,8 +60,10 @@ public enum EventAlarmHandling {
     public static func storedAlarms(for offsets: [ReminderOffset], event: CalendarEvent, calendar: Calendar) -> [StoredAlarm] {
         ReminderOffset.normalized(offsets, isAllDay: event.isAllDay).compactMap { offset in
             if case .absolute(let date) = offset { return StoredAlarm(absoluteDate: date) }
-            guard let relative = AlarmMapping.relativeOffset(for: offset, anchor: event.start, isAllDay: event.isAllDay, calendar: calendar)
+            // Rounded to whole seconds: the difference of two dates carries floating-point noise, and the calendar keeps whole seconds.
+            guard let distance = AlarmMapping.relativeOffset(for: offset, anchor: event.start, isAllDay: event.isAllDay, calendar: calendar)
             else { return nil }
+            let relative = distance.rounded()
             if !event.isAllDay, relative > 0 { return nil }
             return StoredAlarm(relativeOffset: relative)
         }
