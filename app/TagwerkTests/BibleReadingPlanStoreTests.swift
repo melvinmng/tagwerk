@@ -214,12 +214,15 @@ struct BibleReadingPlanStoreTests {
     @Test func offer_namesNextSectionStatusAndEnd() throws {
         let record = try createRomansPlan()
         store.markReadingPlanRead(record, throughSection: 7)
-        let offer = try #require(store.readingPlanOffer(today: today, calendar: calendar))
+        // The plan starts on 9 December with one section per day, so 9 sections are due through 17 December: on the 18th, 8 read
+        // sections are one reading day behind, and the 8 sections left fill the days from the 18th to the 25th.
+        let later = PlanDay(year: 2026, month: 12, day: 18)
+        let offer = try #require(store.readingPlanOffer(today: later, calendar: calendar))
         #expect(offer.planID == record.id && offer.book.number == 45)
         #expect(offer.next.passage == BiblePassage(start: ref(9, 1), end: ref(9, 33)))
         #expect(offer.number == 9 && offer.sectionCount == 16)
         #expect(offer.status == .behind(readingDays: 1))
-        #expect(offer.projectedEnd == PlanDay(year: 2026, month: 12, day: 16))
+        #expect(offer.projectedEnd == PlanDay(year: 2026, month: 12, day: 25))
     }
 
     @Test func offer_withoutActivePlan_isNil() throws {
