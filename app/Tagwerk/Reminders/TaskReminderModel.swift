@@ -58,12 +58,11 @@ final class TaskReminderModel {
         item.id.source == .local && recurring && due != nil && hasChanges
     }
 
-    /// Writes the list. A task without due date keeps what it had. Throws when the Reminders app refuses the alarms; the
-    /// override is then left as it was.
+    /// Writes the list. A task without due date keeps what it had. The time-of-day alarms of an Apple reminder follow a changed
+    /// due date in `RemindersTaskProvider`, which writes the due date, so no screen has to remember it. Throws when the
+    /// Reminders app refuses the alarms; the override is then left as it was.
     func save(due: DueDate?, recurring: Bool) throws {
         guard due != nil else { return }
-        // Before the list is written: the alarms Tagwerk wrote earlier still sit at the distance of the old due date.
-        if item.id.source == .reminders { try reanchorAppleAlarms(to: due) }
         guard hasChanges else { return }
         let key = ReminderOverride.key(task: item.id)
         switch item.id.source {
@@ -101,20 +100,6 @@ final class TaskReminderModel {
                 }
             }
         }
-    }
-
-    /// An Apple reminder keeps its alarms as distances from the due date. A reminder like "1 Tag vorher um 18:00" would fire
-    /// at another time of day once the due time (or its presence) changed, while Tagwerk still shows 18:00.
-    private func reanchorAppleAlarms(to due: DueDate?) throws {
-        guard let reminderStore, let oldDue = item.due, let due, due != oldDue else { return }
-        let key = ReminderOverride.key(task: item.id)
-        guard let written = overrides.overrides(for: key).first(where: { $0.scope == .always && $0.storage == .eventKit }) else { return }
-        let timeOfDay = written.offsets.filter { offset in
-            if case .at = offset { return true }
-            return false
-        }
-        guard !timeOfDay.isEmpty else { return }
-        try reminderStore.reanchorAlarms(timeOfDay, from: oldDue, forReminder: item.id.rawValue)
     }
 
     static let atDueTime = ReminderOffset.before(amount: 0, unit: .minutes)

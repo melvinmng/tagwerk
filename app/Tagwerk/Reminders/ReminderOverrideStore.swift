@@ -34,6 +34,15 @@ final class ReminderOverrideStore {
         return records.compactMap(\.override)
     }
 
+    /// The time-of-day reminders (`.at`) Tagwerk wrote as alarms of an Apple reminder. Apple reminders keep one list for all
+    /// repetitions (`.always`, written to EventKit); alarms made in the Reminders app and distances before the due date are not
+    /// part of it, because only a time of day has to be rewritten when the due date moves.
+    func timeOfDayAlarms(forAppleReminder id: String) -> [ReminderOffset] {
+        let key = ReminderOverride.key(task: TaskID(source: .reminders, rawValue: id))
+        guard let written = overrides(for: key).first(where: { $0.scope == .always && $0.storage == .eventKit }) else { return [] }
+        return written.offsets.filter { if case .at = $0 { true } else { false } }
+    }
+
     /// Stores the override, replacing one with the same item and scope.
     func save(_ override: ReminderOverride) throws {
         let key = ReminderOverrideRecord.key(itemKey: override.itemKey, scope: override.scope)

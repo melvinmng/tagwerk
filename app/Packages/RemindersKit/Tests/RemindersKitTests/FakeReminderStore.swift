@@ -19,6 +19,12 @@ final class FakeReminderStore: ReminderStore {
     private(set) var recurrenceChanges: [FieldChange<Recurrence?>] = []
     /// The recurrence passed with every create, in order.
     private(set) var createdRecurrences: [Recurrence?] = []
+    /// The calls of `reanchorAlarms`, oldest first.
+    private(set) var reanchorCalls: [(offsets: [ReminderOffset], oldDue: DueDate?, id: String)] = []
+    /// When set, `reanchorAlarms` throws this error.
+    var reanchorError: Error?
+    /// Like Apple Reminders: completing a repeating reminder keeps it open and moves its due date to the next occurrence.
+    var advanceDueOnCompletion: ((DueDate) -> DueDate)?
     private var clock = Date(timeIntervalSince1970: 1_000)
 
     func requestAccess() async throws -> AccessState { accessState }
@@ -57,6 +63,11 @@ final class FakeReminderStore: ReminderStore {
         stored.recurrence = records[record.id]?.recurrence
         if case .set(let newRecurrence) = recurrence { stored.recurrence = newRecurrence }
         if let due = stored.due { stored.recurrence?.start = PlanDay(due) } else { stored.recurrence = nil }
+        if let advance = advanceDueOnCompletion, stored.isCompleted, records[record.id]?.isCompleted != true,
+           stored.recurrence != nil, let due = stored.due {
+            stored.due = advance(due)
+            stored.isCompleted = false
+        }
         stored.lastModified = tick()
         // Alarms change only through setAlarms and removeAlarms.
         stored.alarms = records[record.id]?.alarms ?? []
@@ -98,6 +109,11 @@ final class FakeReminderStore: ReminderStore {
         record.alarms.removeAll { alarm in offsets.contains { $0.isEquivalent(to: alarm) } }
         record.lastModified = tick()
         records[id] = record
+    }
+
+    func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {
+        if let reanchorError { throw reanchorError }
+        reanchorCalls.append((offsets, oldDue, id))
     }
 
     func delete(id: String) throws {
