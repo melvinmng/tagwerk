@@ -112,7 +112,8 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         leaveTheBoardToTheTaskList()
 
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Sprachmodell wechseln")].firstMatch
-        scrollTo(row)
+        // The row must lie clear of the tab bar: a swipe from its middle behind the bar changes the tab instead of opening the actions.
+        _ = scrollClearOfTabBar(row)
         row.swipeRight()
         tapButton("Erledigt")
         waitUntilGone(row)
