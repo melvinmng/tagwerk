@@ -26,9 +26,9 @@ AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
 AssistantReviseAllUITests 70
 BackupUITests 125
-BibleReadingPlanLargeTextUITests 240
-BibleReadingPlanProgressUITests 360
-BibleReadingPlanUITests 200
+BibleReadingPlanLargeTextUITests 250
+BibleReadingPlanProgressUITests 630
+BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
 CaptureUITests 470
