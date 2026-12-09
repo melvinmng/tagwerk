@@ -1021,6 +1021,22 @@
         }
       }
     },
+    "%@ · Abschnitt %lld von %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · Abschnitt %2$lld von %3$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Section %2$lld of %3$lld"
+          }
+        }
+      }
+    },
     "%@ · Rest %@": {
       "localizations": {
         "de": {
@@ -1063,6 +1079,48 @@
         }
       }
     },
+    "%@ · als Nächstes %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · als Nächstes %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · next %2$@"
+          }
+        }
+      }
+    },
+    "%@ · beendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · ended"
+          }
+        }
+      }
+    },
+    "%@ · bis %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · bis %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · until %2$@"
+          }
+        }
+      }
+    },
     "%@ · diktiert": {
       "localizations": {
         "en": {
@@ -1089,6 +1147,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · estimated"
+          }
+        }
+      }
+    },
+    "%@ · heute %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · heute %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · today %2$@"
           }
         }
       }
@@ -1141,6 +1215,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · no home address"
+          }
+        }
+      }
+    },
+    "%@ · zu Ende gelesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · finished"
           }
         }
       }
@@ -1373,6 +1457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld Abschnitte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sections"
           }
         }
       }
@@ -1985,6 +2079,16 @@
         }
       }
     },
+    "%lld Kapitel je Lesetag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld chapters per reading day"
+          }
+        }
+      }
+    },
     "%lld Karte(n)": {
       "localizations": {
         "de": {
@@ -2031,6 +2135,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld shortcuts"
+          }
+        }
+      }
+    },
+    "%lld Lesetage im Rückstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld reading days behind"
+          }
+        }
+      }
+    },
+    "%lld Lesetage im Rückstand · Ende voraussichtlich %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld Lesetage im Rückstand · Ende voraussichtlich %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld reading days behind · expected to end %2$@"
           }
         }
       }
@@ -3260,6 +3390,22 @@
         }
       }
     },
+    "%lld von %lld Abschnitten gelesen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld von %2$lld Abschnitten gelesen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld sections read"
+          }
+        }
+      }
+    },
     "%lld von %lld Artikeln · %@": {
       "localizations": {
         "de": {
@@ -4138,6 +4284,16 @@
         }
       }
     },
+    "1 Abschnitt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 section"
+          }
+        }
+      }
+    },
     "1 Artikel wurde inzwischen geändert und bleibt.": {
       "localizations": {
         "en": {
@@ -4194,6 +4350,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 year"
+          }
+        }
+      }
+    },
+    "1 Kapitel je Lesetag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 chapter per reading day"
+          }
+        }
+      }
+    },
+    "1 Lesetag im Rückstand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 reading day behind"
+          }
+        }
+      }
+    },
+    "1 Lesetag im Rückstand · Ende voraussichtlich %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 reading day behind · expected to end %@"
           }
         }
       }
@@ -4637,6 +4823,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Graduation cap"
+          }
+        }
+      }
+    },
+    "Abschnitt %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section %lld"
           }
         }
       }
@@ -7417,6 +7613,22 @@
         }
       }
     },
+    "Beendet am %@ · %lld von %lld Abschnitten gelesen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Beendet am %1$@ · %2$lld von %3$lld Abschnitten gelesen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended on %1$@ · %2$lld of %3$lld sections read"
+          }
+        }
+      }
+    },
     "Beginn": {
       "localizations": {
         "en": {
@@ -7905,6 +8117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "On date"
+          }
+        }
+      }
+    },
+    "Bis Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To chapter"
           }
         }
       }
@@ -9328,6 +9550,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning effort"
+          }
+        }
+      }
+    },
+    "Der Abschnitt von heute ist gelesen · dieser ist für %@ geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's section is read · this one is planned for %@"
           }
         }
       }
@@ -11698,6 +11930,16 @@
         }
       }
     },
+    "Ein Buch in festen Abschnitten lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read a book in fixed sections"
+          }
+        }
+      }
+    },
     "Ein Ordner lässt sich nicht in sich selbst bewegen.": {
       "localizations": {
         "en": {
@@ -12169,6 +12411,16 @@
         }
       }
     },
+    "Einteilung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split by"
+          }
+        }
+      }
+    },
     "Einteilung überarbeitet.": {
       "localizations": {
         "en": {
@@ -12346,6 +12598,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "End"
+          }
+        }
+      }
+    },
+    "Ende voraussichtlich %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expected to end %@"
           }
         }
       }
@@ -13017,6 +13279,22 @@
         }
       }
     },
+    "Erster Abschnitt: %@ · letzter Abschnitt: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Erster Abschnitt: %1$@ · letzter Abschnitt: %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First section: %1$@ · last section: %2$@"
+          }
+        }
+      }
+    },
     "Erweitert": {
       "localizations": {
         "en": {
@@ -13163,6 +13441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Have ChatGPT read a label"
+          }
+        }
+      }
+    },
+    "Etwa %lld Verse je Lesetag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %lld verses per reading day"
           }
         }
       }
@@ -14426,6 +14714,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open the full weekly review"
+          }
+        }
+      }
+    },
+    "Ganzes Buch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole book"
           }
         }
       }
@@ -16084,12 +16382,32 @@
         }
       }
     },
+    "Heute fällig · Ende voraussichtlich %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due today · expected to end %@"
+          }
+        }
+      }
+    },
     "Heute geschrieben · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Written today · %@"
+          }
+        }
+      }
+    },
+    "Heute ist kein Lesetag · dieser Abschnitt ist für %@ geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reading today · this section is planned for %@"
           }
         }
       }
@@ -17210,6 +17528,16 @@
         }
       }
     },
+    "Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each chapter is split into equal parts; a section never runs past the end of a chapter."
+          }
+        }
+      }
+    },
     "Jetzt sichern": {
       "localizations": {
         "en": {
@@ -17463,6 +17791,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chapter %1$lld is read (up to %2$@ on %3$@)"
+          }
+        }
+      }
+    },
+    "Kapitel von–bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapters from–to"
           }
         }
       }
@@ -18896,6 +19234,62 @@
         }
       }
     },
+    "Leseplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan"
+          }
+        }
+      }
+    },
+    "Leseplan anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create reading plan"
+          }
+        }
+      }
+    },
+    "Leseplan beginnt am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan starts on %@"
+          }
+        }
+      }
+    },
+    "Leseplan: %@ %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Leseplan: %1$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan: %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Lesetage: An den anderen Tagen steht kein Abschnitt an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading days: no section is due on the other days."
+          }
+        }
+      }
+    },
     "Letzte 7 Tage": {
       "localizations": {
         "en": {
@@ -19423,6 +19817,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep brand names"
+          }
+        }
+      }
+    },
+    "Markiert Abschnitt %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marks section %lld."
+          }
+        }
+      }
+    },
+    "Markiert die Abschnitte %lld bis %lld.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Markiert die Abschnitte %1$lld bis %2$lld."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marks sections %1$lld to %2$lld."
           }
         }
       }
@@ -21330,6 +21750,32 @@
         }
       }
     },
+    "Noch %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ left"
+          }
+        }
+      }
+    },
+    "Noch %@ · bis %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Noch %1$@ · bis %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ left · until %2$@"
+          }
+        }
+      }
+    },
     "Noch %lld Tage": {
       "extractionState": "stale",
       "localizations": {
@@ -22927,6 +23373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paused days neither count toward the rate nor break a streak."
+          }
+        }
+      }
+    },
+    "Pensum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pace"
           }
         }
       }
@@ -27581,6 +28037,16 @@
         }
       }
     },
+    "Umfang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scope"
+          }
+        }
+      }
+    },
     "Unbekannte Funktion %@.": {
       "localizations": {
         "en": {
@@ -28047,6 +28513,16 @@
         }
       }
     },
+    "Verse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verses"
+          }
+        }
+      }
+    },
     "Verstanden, verschlüsseln": {
       "localizations": {
         "en": {
@@ -28153,6 +28629,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edit manually"
+          }
+        }
+      }
+    },
+    "Von Kapitel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From chapter"
           }
         }
       }
@@ -29896,6 +30382,16 @@
         }
       }
     },
+    "Wähle mindestens einen Lesetag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose at least one reading day."
+          }
+        }
+      }
+    },
     "Wähle zuerst einen Ordner für die automatische Sicherung.": {
       "localizations": {
         "en": {
@@ -30472,6 +30968,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add to deadline …"
+          }
+        }
+      }
+    },
+    "Zu Ende gelesen am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished on %@"
           }
         }
       }
@@ -31345,6 +31851,36 @@
         }
       }
     },
+    "als Nächstes · geplant für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next · planned for %@"
+          }
+        }
+      }
+    },
+    "als Nächstes · heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next · today"
+          }
+        }
+      }
+    },
+    "als Nächstes · war für %@ geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next · was planned for %@"
+          }
+        }
+      }
+    },
     "anderen zugewiesen": {
       "localizations": {
         "en": {
@@ -31886,12 +32422,42 @@
         }
       }
     },
+    "gelesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read"
+          }
+        }
+      }
+    },
+    "gelesen bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "read up to %@"
+          }
+        }
+      }
+    },
     "geplant %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "planned %@"
+          }
+        }
+      }
+    },
+    "geplant für %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "planned for %@"
           }
         }
       }
@@ -33538,6 +34104,16 @@
         }
       }
     },
+    "Öffnet Abschnitt %lld wieder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopens section %lld."
+          }
+        }
+      }
+    },
     "Öffnet Aktionen zur Fahrzeit": {
       "localizations": {
         "en": {
@@ -33654,6 +34230,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens the morning start of this day so you can change it."
+          }
+        }
+      }
+    },
+    "Öffnet die Abschnitte %lld bis %lld wieder.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Öffnet die Abschnitte %1$lld bis %2$lld wieder."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopens sections %1$lld to %2$lld."
           }
         }
       }
