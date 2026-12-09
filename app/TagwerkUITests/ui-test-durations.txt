@@ -28,7 +28,7 @@ AssistantReviseAllUITests 70
 BackupUITests 125
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
-CaptureUITests 430
+CaptureUITests 470
 EventReminderUITests 800
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55

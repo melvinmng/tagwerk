@@ -361,6 +361,88 @@ struct CaptureModelTests {
         #expect(model.undo == nil)
     }
 
+    @Test func offeringANotice_tellsTheCapsule_andUndoWithdrawsIt() async throws {
+        let model = make()
+        await model.reload()
+        var offered: [CaptureModel.UndoNotice] = []
+        var withdrawn: [UUID] = []
+        model.onUndoOffered = { offered.append($0) }
+        model.onUndoWithdrawn = { withdrawn.append($0) }
+        await model.addWater(250)
+        let notice = try #require(model.undo)
+        #expect(offered.map(\.id) == [notice.id])
+        await model.undoLast()
+        #expect(withdrawn == offered.map(\.id))
+        #expect(model.undoneCount == 1)
+    }
+
+    @Test func addWater_withoutOfferingUndo_tellsNobody() async {
+        let model = make()
+        var offered = 0
+        model.onUndoOffered = { _ in offered += 1 }
+        await model.addWater(250, offersUndo: false)
+        #expect(offered == 0 && model.undo == nil)
+    }
+
+    @Test func undoLast_ofAReplacedNotice_doesNothing() async throws {
+        let model = make()
+        await model.reload()
+        await model.addWater(250)
+        let first = try #require(model.undo)
+        await model.addWater(500)
+        await model.undoLast(first)
+        #expect(model.intake.waterMilliliters == 750, "the button of the replaced notice must not undo the newer entry")
+        #expect(model.undoneCount == 0)
+    }
+
+    @Test func centerNotice_keepsCaptionsSymbolsAndDurationOfTheLocalCapsule() async throws {
+        let model = make()
+        await model.reload()
+        await model.addWater(250)
+        let added = try #require(model.undo).centerNotice(for: model)
+        #expect(String(localized: added.caption) == String(localized: "Erfasst"))
+        #expect(added.symbol == "checkmark.circle.fill")
+        #expect(String(localized: added.actionTitle) == String(localized: "Rückgängig"))
+        #expect(added.duration == HealthMirror.undoWindow)
+        let lunch = meal("Salat", at: now)
+        store.addMeal(lunch, estimatedAt: nil)
+        await model.reload()
+        await model.delete(lunch.id)
+        let deleted = try #require(model.undo).centerNotice(for: model)
+        #expect(String(localized: deleted.caption) == String(localized: "Gelöscht"))
+        #expect(deleted.symbol == "trash.circle.fill")
+        #expect(deleted.title == "Eintrag gelöscht")
+    }
+
+    @Test func centerNotice_throughTheCenter_undoesOnceAndAReplacementClearsTheState() async throws {
+        let model = make()
+        await model.reload()
+        let center = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.onUndoOffered = { center.show($0.centerNotice(for: model)) }
+        await model.addWater(250)
+        await model.addWater(500)
+        // The second notice replaced the first; the state of the model follows the newer one.
+        #expect(center.notice?.id == model.undo?.id)
+        center.perform()
+        // The undo runs in a task of its own; the test ends only after it has finished (it writes to the store of the test).
+        await awaitCondition("the entry was undone") { model.undoneCount == 1 }
+        #expect(model.intake.waterMilliliters == 250)
+        #expect(model.undo == nil)
+        center.perform()
+        #expect(model.intake.waterMilliliters == 250)
+    }
+
+    @Test func centerNotice_replacedByAnotherAreaNotice_endsTheOfferWithoutUndoing() async throws {
+        let model = make()
+        await model.reload()
+        let center = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        model.onUndoOffered = { center.show($0.centerNotice(for: model)) }
+        await model.addWater(250)
+        center.show(UndoCenter.Notice(title: "Aufgabe", action: {}))
+        #expect(model.undo == nil, "a replaced notice counts as expired")
+        #expect(model.intake.waterMilliliters == 250)
+    }
+
     @Test func repeatMeal_usesNow_kindByTime_copiesItems() async {
         let breakfast = meal("Müsli", at: now.addingTimeInterval(-86_400 - 5 * 3600))
         store.addMeal(breakfast, estimatedAt: nil)

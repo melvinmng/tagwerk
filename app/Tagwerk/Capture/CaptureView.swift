@@ -69,17 +69,6 @@ struct CaptureView: View {
                 HabitListView(model: environment.habits)
             }
             .assistantToolbarButton { .capture }
-            .safeAreaInset(edge: .bottom) {
-                if let notice = model.undo {
-                    let isDeletion = if case .restore = notice.action { true } else { false }
-                    UndoCapsule(title: notice.text, caption: isDeletion ? "Gelöscht" : "Erfasst",
-                                symbol: isDeletion ? "trash.circle.fill" : "checkmark.circle.fill",
-                                duration: HealthMirror.undoWindow,
-                                onUndo: { Task { await model.undoLast() } },
-                                onExpire: { model.clearUndo(notice) })
-                        .id(notice.id)
-                }
-            }
             .task {
                 await model.reload()
                 await environment.habits.reload(day: model.day)

@@ -75,15 +75,6 @@ struct UndoCenterTests {
         #expect(center.notice == nil)
     }
 
-    @Test func dismissCurrent_countsAsExpiry() {
-        let center = makeCenter()
-        let expiries = Counter()
-        center.show(notice("Eins", expiries: expiries))
-        center.dismissCurrent()
-        #expect(center.notice == nil)
-        #expect(expiries.count == 1)
-    }
-
     @Test func withoutTimers_theNoticeStaysAndHasNoExpiry() async {
         let center = makeCenter(timers: false)
         let expiries = Counter()

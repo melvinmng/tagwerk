@@ -100,6 +100,12 @@ final class CaptureModel {
     /// Today's steps with their day, so a value from before midnight is never shown as today's.
     private var todayStepsValue: DaySteps?
     private(set) var undo: UndoNotice?
+    /// Counts the undone entries, so a page that shows entries (the weight page) knows when to read them again.
+    private(set) var undoneCount = 0
+    /// Told when a notice is offered; the app hands it to the central capsule (`UndoCenter`), which owns the timer.
+    @ObservationIgnored var onUndoOffered: (@MainActor (UndoNotice) -> Void)?
+    /// Told when the notice with this id ended without the capsule (an undo that did not come from the capsule).
+    @ObservationIgnored var onUndoWithdrawn: (@MainActor (UUID) -> Void)?
     /// Weight of today, yesterday and the 7-day mean for the row "Verlauf und Ziele"; read with every reload.
     private(set) var weightOverview = WeightOverview()
     @ObservationIgnored private var weekForeign: [WorkoutValue] = []
@@ -509,7 +515,7 @@ final class CaptureModel {
     func addWater(_ milliliters: Int, at date: Date? = nil, offersUndo: Bool = true) async {
         let drink = DrinkValue(id: UUID(), date: date ?? entryDate, milliliters: milliliters)
         store.addDrink(drink)
-        if offersUndo { undo = UndoNotice(text: String(localized: "\(String(milliliters)) ml Wasser erfasst"), action: .remove(drink.id)) }
+        if offersUndo { offer(UndoNotice(text: String(localized: "\(String(milliliters)) ml Wasser erfasst"), action: .remove(drink.id))) }
         await changed()
     }
 
@@ -521,7 +527,7 @@ final class CaptureModel {
     func saveMeal(_ meal: MealValue, estimatedAt: Date?, isNew: Bool) async {
         if isNew {
             store.addMeal(meal, estimatedAt: estimatedAt)
-            undo = UndoNotice(text: String(localized: "\(meal.title) erfasst"), action: .remove(meal.id))
+            offer(UndoNotice(text: String(localized: "\(meal.title) erfasst"), action: .remove(meal.id)))
         } else {
             store.updateMeal(meal, estimatedAt: estimatedAt)
         }
@@ -539,7 +545,7 @@ final class CaptureModel {
     func saveWorkout(_ workout: WorkoutValue, isNew: Bool) async {
         if isNew {
             store.addWorkout(workout)
-            undo = UndoNotice(text: String(localized: "\(workout.displayName) erfasst"), action: .remove(UUID(uuidString: workout.id) ?? UUID()))
+            offer(UndoNotice(text: String(localized: "\(workout.displayName) erfasst"), action: .remove(UUID(uuidString: workout.id) ?? UUID())))
         } else {
             store.updateWorkout(workout)
         }
@@ -551,7 +557,7 @@ final class CaptureModel {
     func saveWeight(_ weight: WeightValue, isNew: Bool) async {
         if isNew {
             store.addWeight(weight)
-            undo = UndoNotice(text: String(localized: "\(WeightFormat.kilograms(weight.kilograms)) erfasst"), action: .remove(weight.id))
+            offer(UndoNotice(text: String(localized: "\(WeightFormat.kilograms(weight.kilograms)) erfasst"), action: .remove(weight.id)))
         } else {
             store.updateWeight(weight)
         }
@@ -589,15 +595,17 @@ final class CaptureModel {
     func delete(_ id: UUID) async {
         guard let deleted = store.delete(id, healthNotBefore: now().addingTimeInterval(HealthMirror.undoWindow)) else { return }
         deletedEntries[id] = deleted
-        undo = UndoNotice(text: String(localized: "Eintrag gelöscht"), action: .restore(id))
+        offer(UndoNotice(text: String(localized: "Eintrag gelöscht"), action: .restore(id)))
         refreshLocal()
         mirror.syncAfterUndoWindow()
     }
 
-    func undoLast() async {
-        guard let notice = undo else { return }
+    /// Undoes the entry of the notice shown. `notice` guards the capsule: a button of a notice that a newer one replaced does nothing.
+    func undoLast(_ notice: UndoNotice? = nil) async {
+        guard let current = undo, notice == nil || notice == current else { return }
         undo = nil
-        switch notice.action {
+        onUndoWithdrawn?(current.id)
+        switch current.action {
         case .remove(let id):
             store.delete(id, healthNotBefore: now())
             await changed()
@@ -606,10 +614,17 @@ final class CaptureModel {
             store.restore(deleted)
             await changed()
         }
+        undoneCount += 1
     }
 
+    /// The capsule ran out (or a newer notice replaced it): the entry stays as it is.
     func clearUndo(_ notice: UndoNotice) {
         if undo == notice { undo = nil }
+    }
+
+    private func offer(_ notice: UndoNotice) {
+        undo = notice
+        onUndoOffered?(notice)
     }
 
     /// Shows the change at once; the Health mirror runs afterwards and never holds up a sheet.

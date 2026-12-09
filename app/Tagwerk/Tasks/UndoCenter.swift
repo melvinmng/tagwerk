@@ -113,13 +113,6 @@ final class UndoCenter {
         notice = nil
     }
 
-    /// Closes whatever is shown; its `onExpire` runs (a capsule of another part of the app took the place).
-    func dismissCurrent() {
-        guard let current = notice else { return }
-        dismiss(current.id)
-        current.onExpire()
-    }
-
     // MARK: Hosts
 
     func register(host: UUID) {
