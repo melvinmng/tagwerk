@@ -293,6 +293,31 @@ struct ShoppingTranslationModelTests {
         #expect(store.records["a"]?.title == "Apples", "after the capsule the rename stays")
     }
 
+    @Test func apply_offersANoticeIdThatUndoAndExpiryClear() async throws {
+        let model = await model()
+        model.refreshOffer()
+        responder.enqueue(answer(english))
+        await model.translate()
+        #expect(model.undoNoticeID == nil)
+        _ = await model.apply(try #require(model.preview).changes)
+        let id = try #require(model.undoNoticeID)
+        // A notice that a newer rename replaced must not clear the state of the newer one.
+        model.capsuleExpired(UUID())
+        #expect(!model.undo.isEmpty && model.undoNoticeID == id)
+        model.capsuleExpired(id)
+        #expect(model.undo.isEmpty && model.undoNoticeID == nil)
+    }
+
+    @Test func undoLast_clearsTheNoticeId() async throws {
+        let model = await model()
+        model.refreshOffer()
+        responder.enqueue(answer(english))
+        await model.translate()
+        _ = await model.apply(try #require(model.preview).changes)
+        await model.undoLast()
+        #expect(model.undoNoticeID == nil)
+    }
+
     @Test func reportLine_namesFailuresAndSkips() {
         var report = ShoppingModel.RenameReport(renamed: [], skipped: 0, failed: 0)
         #expect(ShoppingTranslationModel.reportLine(report, total: 3) == nil)

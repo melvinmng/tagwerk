@@ -34,6 +34,16 @@ struct GitHubTaskProviderWriteTests {
         return edit
     }
 
+    /// The board opens a completed issue in the editor: reading a task by its ID must not filter by state.
+    @Test func task_ofAClosedIssue_isReadAsCompletedWithItsLink() async throws {
+        let provider = makeProvider()
+        transport.enqueueJSON("/graphql", Fixtures.issue(state: "CLOSED"))
+        let item = try #require(try await provider.task(id: issueID))
+        #expect(item.isCompleted)
+        #expect(item.url?.absoluteString == "https://github.com/beispiel/app/issues/1")
+        #expect(item.title == "Issue 1")
+    }
+
     @Test func addComment_postsToIssueOfTheTask() async throws {
         let provider = makeProvider()
         _ = try await loadItem(provider)

@@ -100,50 +100,6 @@ struct UndoCapsuleButtonStyle: ButtonStyle {
     }
 }
 
-/// Confirmation capsule with a timer of its own, for the parts of the app that are not on the central `UndoCenter` yet (capture,
-/// weight, drinks, shopping). Showing one closes the central capsule: the younger confirmation wins.
-struct UndoCapsule: View {
-    let title: String
-    var caption: LocalizedStringResource = "Erledigt"
-    var symbol = "checkmark.circle.fill"
-    let duration: TimeInterval
-    var actionTitle: LocalizedStringResource = "Rückgängig"
-    var actionSymbol = "arrow.uturn.backward"
-    var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
-    /// Spoken on appear; `nil` keeps "<caption>: <title>. Rückgängig verfügbar."
-    var announcement: String? = nil
-    /// Action of the button.
-    let onUndo: () -> Void
-    let onExpire: () -> Void
-
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
-    @Environment(AppEnvironment.self) private var environment: AppEnvironment?
-    @State private var startedAt = Date()
-
-    /// No countdown for screen-reader users and in the UI test mode: the ring stays full.
-    private var expiresAt: Date? {
-        voiceOverEnabled || UITestMode.isActive ? nil : startedAt.addingTimeInterval(duration)
-    }
-
-    var body: some View {
-        UndoCapsuleContent(title: title, caption: caption, symbol: symbol, actionTitle: actionTitle, actionSymbol: actionSymbol,
-                           actionHint: actionHint, duration: duration, expiresAt: expiresAt, onAction: onUndo)
-            .onAppear {
-                environment?.undo.dismissCurrent()
-                let spokenCaption = String(localized: caption)
-                AccessibilityNotification.Announcement(
-                    announcement ?? String(localized: "\(spokenCaption): \(title). Rückgängig verfügbar.")).post()
-            }
-            .task {
-                // Screen-reader users get no time limit; the capsule stays until the next action.
-                // The UI tests need time between the action and the tap on "Rückgängig", like screen-reader users.
-                guard !voiceOverEnabled, !UITestMode.isActive else { return }
-                try? await Task.sleep(for: .seconds(duration))
-                if !Task.isCancelled { onExpire() }
-            }
-    }
-}
-
 /// Where the confirmation capsules that float over a tab (not those inside a safe area inset) sit (FO5b).
 enum UndoCapsuleMetrics {
     /// Distance of a capsule from the bottom edge without an accessory above the tab bar.
@@ -162,7 +118,8 @@ enum UndoCapsuleMetrics {
     }
 }
 
-/// Where the central capsule is drawn: over the tab bar of the root view, or inside a sheet (as bottom inset of its content).
+/// Where the central capsule is drawn: over the tab bar of the root view, or as bottom inset of a surface's content (a sheet, or a page
+/// with a bar of its own at the bottom, where the capsule sits above the bar).
 enum UndoCapsulePlacement: Equatable {
     case tabLevel(accessoryVisible: Bool)
     case sheet
