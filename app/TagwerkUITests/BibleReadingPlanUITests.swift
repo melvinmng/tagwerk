@@ -32,8 +32,21 @@ class BibleReadingPlanUITestCase: BibleStudyUITestCase {
         XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The row \"Leseplan\" is missing", file: file, line: line)
         XCTAssertEqual(planRow.label, "Leseplan", file: file, line: line)
         planRow.tap()
-        XCTAssertTrue(app.buttons["readingPlan.startSession"].waitForExistence(timeout: Self.timeout), "The overview of the plan did not open",
+        // The button below the progress can lie below the fold (a lazy list creates no row there at the largest text size), so the title
+        // of the page tells that it is open.
+        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout), "The overview of the plan did not open",
                       file: file, line: line)
+    }
+
+    /// Pulls the start sheet up to its large detent. At the medium detent the page behind the sheet and the cut-off form stay in the
+    /// tree, and the audit reports them (clipped text, contrast against the dimmed page); the large detent is the screen a reader sees
+    /// while choosing a section at the largest text size as well.
+    func expandStartSheet() {
+        let title = app.navigationBars["Bible Study starten"].firstMatch
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
+        let tabBar = app.tabBars.firstMatch
+        eventually("The start sheet did not grow to its large detent") { !tabBar.exists || !tabBar.isHittable || title.frame.minY < 120 }
     }
 
     /// The value of the progress bar of the overview; the page is scrolled to its top first, because the list starts at the next section.
@@ -155,6 +168,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
     func testStartSheetWithPlanAudit() throws {
         openStartSheetFromFolder()
         XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
+        expandStartSheet()
         try AuditAllowlist.audit(app, screen: "Bible Study starten (Leseplan)", for: .all)
     }
 
@@ -255,6 +269,7 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
     func testStartSheetWithPlanAuditLargestTextAndDark() throws {
         openStartSheetFromFolder()
         XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
+        expandStartSheet()
         try audit("Bible Study starten (Leseplan)")
     }
 

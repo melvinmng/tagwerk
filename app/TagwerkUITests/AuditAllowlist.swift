@@ -84,6 +84,9 @@ enum AuditAllowlist {
         "Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte",
         // The sheet of the daily advice: "Fertig" on the glass of the navigation bar (CI collect run of 2026-12-06).
         "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)", "Rat des Tages (Rückseite, unten)",
+        // The sheets of the reading plan (#239): "Abbrechen" in the navigation bar and the prominent button "Anlegen" of the setup sheet
+        // (CI runs 48360754711 and 48369002254).
+        "Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)",
     ]) + gridScreens
 
     private static let entries: [Entry] = [
@@ -150,7 +153,7 @@ enum AuditAllowlist {
             + "so the audit measures the text in `secondaryText` against the glass of the bar, not against the grouped background. Position "
             + "artefact of the demo data, the same group as the last rows of \"Aufgaben\" behind the bar."),
         Entry(auditType: .contrast, labels: [
-            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
+            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Anlegen", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
         ], screens: glassButtonScreens, reason: "Button and segment texts on Liquid Glass or on bordered tint (navigation bar, filter marks, quick entry). The accent colour "
             + "(`AccentColor`, #005FCC) is not the cause any more: \"Alle\" and the accent texts of the recipe screens pass since strand K. What "
             + "remains is text whose background the system draws and lets the list scroll behind; no own colour to change without replacing the "
