@@ -154,6 +154,108 @@ struct EventReminderMarkModelTests {
         #expect(model.reminderMark(for: single, taskID: nil) == .reminders(count: 1))
     }
 
+    // MARK: Bell on events without reminders (read-only calendars, the default list)
+
+    @Test func mark_readOnlyEvent_calendarAlarmsAreNoReminderOfTheUser() async {
+        // The alarms of a read-only calendar are the server's; the sheet lists none, so the grid draws no bell.
+        let model = await model()
+        #expect(model.reminderMark(for: event(alarms: [oneHour], editable: false), taskID: nil) == nil)
+    }
+
+    @Test func mark_invitation_calendarAlarmsAreNoReminderOfTheUser() async {
+        var invitation = event(alarms: [oneHour])
+        invitation.isInvitation = true
+        let model = await model()
+        #expect(model.reminderMark(for: invitation, taskID: nil) == nil)
+    }
+
+    @Test func mark_readOnlyEvent_followsTheDefaultListForCalendarEvents() async {
+        settings.reminderDefaults.set([oneHour, oneDay], for: .event, isAllDay: false)
+        let model = await model()
+        #expect(model.reminderMark(for: event(alarms: [oneDay], editable: false), taskID: nil) == .reminders(count: 2))
+    }
+
+    @Test func mark_changeableEvent_doesNotCountTheDefaultList() async {
+        // The default is applied to the alarms of the event; an event without alarms has no reminder, whatever the setting says.
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        let model = await model()
+        #expect(model.reminderMark(for: event(), taskID: nil) == nil)
+        #expect(model.reminderMark(for: event(alarms: [oneDay]), taskID: nil) == .reminders(count: 1))
+    }
+
+    @Test func mark_readOnlyEvent_withTheDefaultNone_hasNoBell() async {
+        settings.reminderDefaults.set([], for: .event, isAllDay: false)
+        let model = await model()
+        #expect(model.reminderMark(for: event(editable: false), taskID: nil) == nil)
+    }
+
+    @Test func mark_readOnlyEvent_ownEmptyList_winsOverTheDefault() async throws {
+        let readOnly = event(editable: false)
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(eventSeries: seriesIdentifier(of: readOnly.id)),
+                                            scope: .occurrence(readOnly.id), storage: .tagwerk, offsets: []))
+        let model = await model()
+        #expect(model.reminderMark(for: readOnly, taskID: nil) == nil)
+    }
+
+    @Test func mark_readOnlyEvent_listOfAnotherEvent_doesNotApplyButTheDefaultDoes() async throws {
+        let readOnly = event(editable: false)
+        let other = event(id: "anderer", editable: false)
+        try setList([oneDay, oneHour], for: other)
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        let model = await model()
+        #expect(model.reminderMark(for: other, taskID: nil) == .reminders(count: 2))
+        #expect(model.reminderMark(for: readOnly, taskID: nil) == .reminders(count: 1))
+    }
+
+    @Test func mark_readOnlyDeadlineEvent_ignoresTheDefaultList() async {
+        // A deadline plans its own reminders; the default for calendar events must not draw a second bell.
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        settings.deadlineCalendarIDs = ["pruefungen"]
+        let model = await model()
+        #expect(model.reminderMark(for: event(calendarID: "pruefungen", editable: false), taskID: nil) == nil)
+    }
+
+    @Test func mark_readOnlySeries_followsTheDefaultOnEveryOccurrence() async {
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        let model = await model()
+        for day in [13, 20, 27] {
+            var entry = occurrence(day: day)
+            entry.isEditable = false
+            #expect(model.reminderMark(for: entry, taskID: nil) == .reminders(count: 1), "occurrence on the \(day)th")
+        }
+    }
+
+    @Test func mark_readOnlySeries_listFromADayOn_replacesTheDefaultFromThatDay() async throws {
+        var first = occurrence(day: 20)
+        first.isEditable = false
+        try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(eventSeries: seriesIdentifier(of: first.id)),
+                                            scope: .seriesFrom(PlanDay(date: first.start, calendar: calendar)), storage: .tagwerk,
+                                            offsets: []))
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        let model = await model()
+        var earlier = occurrence(day: 13)
+        earlier.isEditable = false
+        var later = occurrence(day: 27)
+        later.isEditable = false
+        #expect(model.reminderMark(for: earlier, taskID: nil) == .reminders(count: 1))
+        #expect(model.reminderMark(for: first, taskID: nil) == nil)
+        #expect(model.reminderMark(for: later, taskID: nil) == nil)
+    }
+
+    @Test func mark_readOnlyAllDayEvent_followsTheAllDayList() async {
+        let start = calendar.startOfDay(for: at(20, 0))
+        var holiday = CalendarEvent(id: "feiertag", externalID: nil, calendarID: "abo", title: "Feiertag", start: start,
+                                    end: start.addingTimeInterval(86_400), isAllDay: true, url: nil, isBusy: false, version: "1")
+        holiday.isEditable = false
+        settings.reminderDefaults.set([oneHour], for: .event, isAllDay: false)
+        let model = await model()
+        // Only a list for timed events is set: an all-day event has none.
+        #expect(model.reminderMark(for: holiday, taskID: nil) == nil)
+        settings.reminderDefaults.set([.at(daysBefore: 1, hour: 18, minute: 0)], for: .event, isAllDay: true)
+        #expect(model.reminderMark(for: holiday, taskID: nil) == .reminders(count: 1))
+    }
+
     // MARK: Time blocks
 
     private func block(alarms: [ReminderOffset]? = nil) async throws -> (PlanningModel, CalendarEvent, TaskID) {
