@@ -1,4 +1,8 @@
 name: Tagwerk
+# The watch app and its complications are optional: they join the project only with TAGWERK_WATCH=1 (see project-watch.yml).
+include:
+  - path: project-watch.yml
+    enable: ${TAGWERK_WATCH}
 options:
   bundleIdPrefix: local.tagwerk
   developmentLanguage: de
