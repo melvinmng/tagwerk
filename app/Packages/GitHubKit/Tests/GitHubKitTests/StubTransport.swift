@@ -59,6 +59,19 @@ final class StubTransport: HTTPTransport {
 }
 
 /// Records requested sleeps instead of sleeping.
+/// A sleep that waits until the test opens the gate, so work started in the background runs only after the test has queued its replies.
+final class SleepGate: Sendable {
+    private let isOpen = Mutex(false)
+
+    func open() { isOpen.withLock { $0 = true } }
+
+    var sleep: @Sendable (Duration) async throws -> Void {
+        { [self] _ in
+            while !self.isOpen.withLock({ $0 }) { await Task.yield() }
+        }
+    }
+}
+
 final class SleepRecorder: Sendable {
     private let recorded = Mutex<[Duration]>([])
     var sleeps: [Duration] { recorded.withLock { $0 } }

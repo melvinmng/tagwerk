@@ -48,7 +48,7 @@ struct ProjectBoardMoveTests {
         let reopen = try move(closed, to: .option(id: "O_ready"), layout: layout()).route(reference: project, layout: layout())
         #expect(reopen == .gitHubItem(ProjectItemMove(projectID: "PVT_1", itemID: "PVTI_1", issueID: "I_1", fieldID: "F_status",
                                                       value: .singleSelectOption("O_ready"), previous: .singleSelectOption("O_done"),
-                                                      stateChange: .reopen)))
+                                                      stateChange: .reopen, workflowValue: .singleSelectOption("O_ready"))))
         let empty = try move(card(in: nil), to: .option(id: "O_ready"), layout: layout()).route(reference: project, layout: layout())
         guard case .gitHubItem(let itemMove)? = empty else {
             Issue.record("expected a GitHub move")

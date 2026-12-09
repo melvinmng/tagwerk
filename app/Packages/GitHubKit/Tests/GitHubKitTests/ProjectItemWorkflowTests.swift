@@ -87,9 +87,10 @@ struct ProjectItemWorkflowTests {
                                   selectedProjectIDs: { nil }, now: { fixedNow }, settling: settling)
     }
 
-    private func reopen(to option: String) -> ProjectItemMove {
+    private func reopen(to option: String, workflowValue: String? = "OPT_ready") -> ProjectItemMove {
         ProjectItemMove(projectID: "PVT_1", itemID: "PVTI_1", issueID: "I_1", fieldID: "F_status", value: .singleSelectOption(option),
-                        previous: .singleSelectOption("OPT_done"), stateChange: .reopen)
+                        previous: .singleSelectOption("OPT_done"), stateChange: .reopen,
+                        workflowValue: workflowValue.map { .singleSelectOption($0) })
     }
 
     @Test func workflowOverridesTheStatus_theChosenColumnIsWrittenAgain() async throws {
@@ -109,12 +110,34 @@ struct ProjectItemWorkflowTests {
         #expect(transport.requests.filter { $0 == "field" }.count == 2)
     }
 
-    @Test func targetIsTheWorkflowsOwnValue_isNeverWrittenAgain() async throws {
+    @Test func targetIsTheWorkflowsOwnValue_isNotWatched() async throws {
         let transport = WorkflowTransport(workflowValue: "OPT_ready")
         try await makeProvider(transport).moveProjectItem(reopen(to: "OPT_ready"))
         #expect(transport.status == "OPT_ready")
+        #expect(transport.requests == ["field", "reopen"], "nothing to correct, so the card is not locked for the watch")
+    }
+
+    @Test func unknownWorkflowValue_targetThatHolds_isReadOnlyAndBounded() async throws {
+        let transport = WorkflowTransport(workflowValue: "OPT_ready")
+        try await makeProvider(transport).moveProjectItem(reopen(to: "OPT_ready", workflowValue: nil))
+        #expect(transport.status == "OPT_ready")
         #expect(transport.requests.filter { $0 == "field" }.count == 1, "only the move's own write")
         #expect(transport.requests.filter { $0 == "read" }.count == WorkflowSettling.immediate.maxChecks, "reads only, and bounded")
+    }
+
+    @Test func unknownWorkflowValue_replacedValueIsStillCorrected() async throws {
+        let transport = WorkflowTransport()
+        try await makeProvider(transport).moveProjectItem(reopen(to: "OPT_review", workflowValue: nil))
+        #expect(transport.status == "OPT_review")
+        #expect(transport.requests == ["field", "reopen", "read", "read", "field", "read"])
+    }
+
+    @Test func aValueOtherThanTheWorkflowsIsKept_someoneElseMovedTheCard() async throws {
+        // Another device moves the card to "In progress" right after the reopening; that is not the workflow's "Ready".
+        let transport = WorkflowTransport(workflowValue: "OPT_progress")
+        try await makeProvider(transport).moveProjectItem(reopen(to: "OPT_review"))
+        #expect(transport.status == "OPT_progress")
+        #expect(transport.requests == ["field", "reopen", "read", "read"], "the watch ends at the foreign value and writes nothing")
     }
 
     @Test func noWorkflow_readsAreBoundedAndNothingIsRewritten() async throws {
