@@ -107,6 +107,8 @@ final class TaskReminderModel {
     private func saveAppleReminder(key: String) throws {
         guard let reminderStore else { throw TaskWriteError.failed(String(localized: "Die Erinnerungen-App ist nicht erreichbar.")) }
         let id = item.id.rawValue
+        // The alarms written earlier have to sit at the due date the reminder has now before they are changed by their distance.
+        AlarmAnchorReconciler(store: reminderStore, anchors: overrides).reconcile(reminderID: id)
         let previous = overrides.overrides(for: key).first { $0.scope == .always && $0.storage == .eventKit }
         switch list.result {
         case .useDefault:
@@ -129,7 +131,9 @@ final class TaskReminderModel {
                 try reminderStore.removeDueTimeAlarm(forReminder: id)
             }
             do {
-                try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: offsets))
+                // The anchor is the due date the store holds now, which `replaceAlarms` counted from.
+                try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: offsets),
+                                   anchorDue: .set(reminderStore.reminder(id: id)?.due))
             } catch {
                 let added = offsets.filter { new in !(previous?.offsets.contains { $0.isEquivalent(to: new) } ?? false) }
                 try? reminderStore.replaceAlarms(removing: added, adding: previous?.offsets ?? [], forReminder: id)

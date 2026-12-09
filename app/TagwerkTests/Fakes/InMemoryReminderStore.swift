@@ -113,7 +113,11 @@ final class InMemoryReminderStore: ReminderStore {
     /// The calls of `reanchorAlarms`, oldest first.
     private(set) var reanchorCalls: [(offsets: [ReminderOffset], oldDue: DueDate?, id: String)] = []
 
+    /// When set, `reanchorAlarms` fails with this message and records no call.
+    var reanchorError: String?
+
     func reanchorAlarms(_ offsets: [ReminderOffset], from oldDue: DueDate?, forReminder id: String) throws {
+        if let reanchorError { throw TaskWriteError.failed(reanchorError) }
         reanchorCalls.append((offsets, oldDue, id))
     }
 

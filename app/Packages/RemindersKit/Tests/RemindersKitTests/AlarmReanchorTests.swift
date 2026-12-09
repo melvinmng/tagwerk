@@ -90,6 +90,29 @@ struct AlarmReanchorTests {
         #expect(reminder.alarms?.map(\.relativeOffset) == [-19 * 3600])  // 18:00 CET to 14:00 CEST is 19 hours
     }
 
+    @Test @MainActor func weeklyRepeatLandingOnTheChangeDay_keepsTheTimeOfDay() {
+        let reminder = EKReminder(eventStore: EKEventStore())
+        reminder.addAlarm(EKAlarm(relativeOffset: -20 * 3600))  // 18:00 the day before a 14:00 due time
+
+        // The repeating reminder was completed outside Tagwerk and moved from 22 to 29 March.
+        let changed = EventKitGateway.reanchorAlarms(of: reminder, offsets: [eveningBefore], oldAnchor: march(22, 14), oldIsAllDay: false,
+                                                      newAnchor: march(29, 14), newIsAllDay: false, calendar: calendar)
+
+        #expect(changed)
+        #expect(reminder.alarms?.map(\.relativeOffset) == [-19 * 3600])
+    }
+
+    @Test @MainActor func weeklyRepeatFromWinterToSummerTime_needsNoRewrite() {
+        let reminder = EKReminder(eventStore: EKEventStore())
+        reminder.addAlarm(EKAlarm(relativeOffset: -20 * 3600))
+        // 27 March (winter time) to 3 April (summer time): the day before at 18:00 is 20 hours before 14:00 on both.
+        let changed = EventKitGateway.reanchorAlarms(of: reminder, offsets: [eveningBefore], oldAnchor: march(27, 14), oldIsAllDay: false,
+                                                      newAnchor: calendar.date(from: DateComponents(year: 2026, month: 4, day: 3, hour: 14))!,
+                                                      newIsAllDay: false, calendar: calendar)
+        #expect(!changed)
+        #expect(reminder.alarms?.map(\.relativeOffset) == [-20 * 3600])
+    }
+
     @Test @MainActor func moveBackAcrossTheChange_restoresTheOriginalDistance() {
         let reminder = EKReminder(eventStore: EKEventStore())
         reminder.addAlarm(EKAlarm(relativeOffset: -19 * 3600))
