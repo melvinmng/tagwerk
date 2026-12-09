@@ -333,6 +333,31 @@ struct ProjectProgressStoreTests {
         #expect(cache.keys() == [github.key], "no GitHub connection says nothing about the projects")
     }
 
+    @Test func refreshLoadedGitHub_readsOnlyTheLoadedGitHubProjectsThatListTheIssue() async {
+        let other = ProjectProgressReference(kind: .gitHubProject, id: "PVT_2", title: "Anderes Projekt")
+        let recorder = Recorder()
+        recorder.catalog.references = [github, other, list]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "issue-1", title: "A")], at: recorder.clock))
+        recorder.answers[other.key] = .success(load([ProjectItemFact(id: "issue-2", title: "B")], at: recorder.clock))
+        recorder.answers[list.key] = .success(load([ProjectItemFact(id: "issue-1", title: "C")], at: recorder.clock))
+        let store = makeStore(recorder)
+        await store.loadAll()
+        await store.refreshLoadedGitHub(containingIssue: "issue-1")
+        #expect(recorder.loads[github.key] == 2, "the project that lists the issue is read again")
+        #expect(recorder.loads[other.key] == 1, "a GitHub project without the issue is left alone")
+        #expect(recorder.loads[list.key] == 1, "a list of another source is no GitHub project")
+    }
+
+    @Test func refreshLoadedGitHub_skipsAProjectThatWasNeverLoaded() async {
+        let recorder = Recorder()
+        recorder.catalog.references = [github]
+        recorder.answers[github.key] = .success(load([ProjectItemFact(id: "issue-1", title: "A")], at: recorder.clock))
+        let store = makeStore(recorder)
+        await store.reloadCatalog()
+        await store.refreshLoadedGitHub(containingIssue: "issue-1")
+        #expect(recorder.loads[github.key] == nil)
+    }
+
     @Test func clearGitHub_dropsStatesAndStoredEntries() async {
         let recorder = Recorder()
         recorder.catalog.references = [github, list]

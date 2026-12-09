@@ -1,0 +1,89 @@
+import XCTest
+
+/// The cards of GitHub issues on the board of "Beispiel-Projekt" (#355, rule 16): what a tap opens, and what completing and reopening
+/// an issue does to the board. UI tests have no GitHub account, so the class starts the app with `-TagwerkUITestGitHubTasks`: a GitHub
+/// task source with invented issues in memory (`DemoGitHubIssues`, taken from the cards of the board) is registered in the task list,
+/// as it is for a connected account. The cards of the open issues of the user ("Sprachmodell wechseln" and three more) are tasks of
+/// Tagwerk and open in the editor; the completed ones are read from the source by their node ID and open there too, where they can be
+/// reopened. No test taps the link "Auf GitHub öffnen", which would leave the app.
+final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
+    override var extraLaunchArguments: [String] { ["-TagwerkUITestGitHubTasks"] }
+
+    private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
+
+    private var completedSwitch: XCUIElement { app.switches["Erledigt"].firstMatch }
+
+    private var editorTitle: XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.editorTitle].firstMatch }
+
+    /// Taps a card and waits until the editor of its task is open.
+    private func openEditor(of title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = card(title)
+        XCTAssertTrue(target.waitForExistence(timeout: Self.timeout), "The card \(title) is not on the board", file: file, line: line)
+        target.tap()
+        XCTAssertTrue(editorTitle.waitForExistence(timeout: Self.timeout), "The editor of \(title) did not open\n\(app.debugDescription)",
+                      file: file, line: line)
+        XCTAssertTrue(completedSwitch.waitForExistence(timeout: Self.timeout), "The editor has no switch Erledigt", file: file, line: line)
+    }
+
+    private func isOn(_ toggle: XCUIElement) -> Bool {
+        (toggle.value as? String) == "1"
+    }
+
+    /// Flips "Erledigt" in the open editor, saves and waits until the editor is closed.
+    private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
+        let wasOn = isOn(completedSwitch)
+        completedSwitch.tap()
+        eventually("The switch Erledigt did not change", file: file, line: line) { self.isOn(self.completedSwitch) != wasOn }
+        let save = app.buttons["Sichern"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
+        save.tap()
+        waitUntilGone(editorTitle, file: file, line: line)
+    }
+
+    func testTappingACompletedGitHubCardOpensTheEditorWithALinkToTheIssue() {
+        openBoard("Beispiel-Projekt")
+        choose(done)
+        openEditor(of: "Strichcode-Scan")
+        XCTAssertTrue(isOn(completedSwitch), "The editor of a completed issue does not show it as completed")
+        let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Auf GitHub öffnen")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: Self.timeout), "The editor of the issue offers no \"Auf GitHub öffnen\"")
+        app.buttons["Abbrechen"].firstMatch.tap()
+        waitUntilGone(editorTitle)
+        XCTAssertTrue(card("Strichcode-Scan").exists, "The card left Done although nothing was changed")
+        XCTAssertTrue(count(of: done).contains("4"), "Done shows another number: \(count(of: done))")
+    }
+
+    func testCompletingAnOpenGitHubIssueFromTheBoardOffersUndoAndBringsTheCardBack() {
+        openBoard("Beispiel-Projekt")
+        openEditor(of: "Sprachmodell wechseln")
+        XCTAssertFalse(isOn(completedSwitch), "The editor of an open issue shows it as completed")
+        toggleCompletedAndSave()
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
+        // The board is read again when the editor closes: the card is in Done now.
+        waitUntilGone(card("Sprachmodell wechseln"))
+        eventually("The entry Ready does not show 1 card") { self.count(of: self.ready).contains("1") }
+        eventually("The entry Done does not show 5 cards") { self.count(of: self.done).contains("5") }
+        undoButtons.firstMatch.tap()
+        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout), "The card did not come back to Ready")
+        eventually("The entry Ready does not show 2 cards again") { self.count(of: self.ready).contains("2") }
+        eventually("The entry Done does not show 4 cards again") { self.count(of: self.done).contains("4") }
+        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertFalse(card("Sprachmodell wechseln").label.contains("erledigt"), "The card is still marked as done: \(card("Sprachmodell wechseln").label)")
+    }
+
+    func testReopeningACompletedGitHubCardFromTheEditorMovesItToAnOpenColumn() {
+        openBoard("Beispiel-Projekt")
+        choose(done)
+        openEditor(of: "Strichcode-Scan")
+        XCTAssertTrue(isOn(completedSwitch))
+        toggleCompletedAndSave()
+        // The project is read again when the editor closes: the card is open again and has left Done.
+        waitUntilGone(card("Strichcode-Scan"))
+        eventually("The entry Done does not show 3 cards") { self.count(of: self.done).contains("3") }
+        eventually("The entry Ready does not show 3 cards") { self.count(of: self.ready).contains("3") }
+        choose(ready)
+        let reopened = card("Strichcode-Scan")
+        XCTAssertTrue(reopened.waitForExistence(timeout: Self.timeout), "The reopened card is not in Ready")
+        XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
+    }
+}

@@ -399,11 +399,12 @@ final class TaskListModel {
         return lastError
     }
 
-    /// Reopens the task completed last ("Rückgängig").
-    func undoComplete() async {
+    /// Reopens the task completed last ("Rückgängig"). Returns the reopened task, `nil` when there was nothing to reopen or the write failed.
+    @discardableResult
+    func undoComplete() async -> TaskItem? {
         // The completion may still be written: "Rückgängig" needs its result.
         await completionWrite?.value
-        guard let completed = lastCompleted else { return }
+        guard let completed = lastCompleted else { return nil }
         let completionLog = completionActivity
         let dueToRestore = completionDueToRestore
         lastCompleted = nil
@@ -413,10 +414,11 @@ final class TaskListModel {
         var edit = TaskEdit()
         edit.isCompleted = .set(false)
         if let dueToRestore { edit.due = .set(dueToRestore) }
-        guard let reopened = await writeUndo(edit, to: completed.id, completed: completed) else { return }
+        guard let reopened = await writeUndo(edit, to: completed.id, completed: completed) else { return nil }
         replace(reopened)
         if !completionLog.isEmpty { onActivityReverted?(completionLog) }
         await onCompletionChanged?(completed.id, false)
+        return reopened
     }
 
     /// Writes the reopening of "Rückgängig". Completing often changes the item once more on the source side

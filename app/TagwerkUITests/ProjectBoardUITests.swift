@@ -1,14 +1,12 @@
 import XCTest
 
-/// The board of a project (#355). The UI test mode serves "Beispiel-Projekt" with the board of a GitHub view (column field "Status": Ohne
-/// Status, Backlog, Ready, In progress, Blocked, Review, Done; fixed cards, see `ProjectProgressSources.demo`) and the reminder list
-/// "Privat & Haushalt" with the two columns Offen and Erledigt. Two moves have fixed outcomes: "Widget-Größen prüfen" cannot be moved to
-/// "Blocked" (no connection), and "App-Sperre im Fokus-Modus" cannot be closed (no right in its repository).
-final class ProjectBoardUITests: ProjectProgressUITestCase {
+/// Shared steps of the board UI tests: the board of "Beispiel-Projekt" and of a reminder list, its column bar and its cards.
+@MainActor
+class ProjectBoardUITestCase: ProjectProgressUITestCase {
     // MARK: Steps
 
     /// The overview, the page of the project and its row "Board", opened.
-    private func openBoard(_ project: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openBoard(_ project: String, file: StaticString = #filePath, line: UInt = #line) {
         openOverview(file: file, line: line)
         openProject(project, file: file, line: line)
         let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
@@ -18,19 +16,34 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
     }
 
     /// An entry of the column bar, by the id of its column ("option:O_ready", "open", "done").
-    private func column(_ id: String) -> XCUIElement {
+    func column(_ id: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectBoard.column(id)].firstMatch
     }
 
-    private func card(_ title: String) -> XCUIElement {
+    func card(_ title: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectBoard.card(title)].firstMatch
     }
 
     /// Chooses a column of the bar and waits until it is the chosen one.
-    private func choose(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+    func choose(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         chooseBoardColumn(id, pickerEntry: id, file: file, line: line)
     }
 
+    func count(of id: String) -> String {
+        (column(id).value as? String) ?? ""
+    }
+
+    let ready = "option:O_ready"
+    let progress = "option:O_progress"
+    let blocked = "option:O_blocked"
+    let done = "option:O_done"
+}
+
+/// The board of a project (#355). The UI test mode serves "Beispiel-Projekt" with the board of a GitHub view (column field "Status": Ohne
+/// Status, Backlog, Ready, In progress, Blocked, Review, Done; fixed cards, see `ProjectProgressSources.demo`) and the reminder list
+/// "Privat & Haushalt" with the two columns Offen and Erledigt. Two moves have fixed outcomes: "Widget-Größen prüfen" cannot be moved to
+/// "Blocked" (no connection), and "App-Sperre im Fokus-Modus" cannot be closed (no right in its repository).
+final class ProjectBoardUITests: ProjectBoardUITestCase {
     /// Moves a card through its menu "•••": the entry of the column is the item with that name (the entries of the bar have an
     /// identifier, the items of the menu have none).
     private func move(_ title: String, to columnName: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -41,15 +54,6 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
         XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(columnName)\n\(app.debugDescription)", file: file, line: line)
         item.tap()
     }
-
-    private func count(of id: String) -> String {
-        (column(id).value as? String) ?? ""
-    }
-
-    private let ready = "option:O_ready"
-    private let progress = "option:O_progress"
-    private let blocked = "option:O_blocked"
-    private let done = "option:O_done"
 
     // MARK: Tests
 

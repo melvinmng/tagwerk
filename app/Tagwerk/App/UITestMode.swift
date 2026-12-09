@@ -33,6 +33,10 @@ enum UITestMode {
     static let scanArgument = "-TagwerkUITestScan"
     /// `-TagwerkUITestGitHubCatalog`: the search finds invented repositories and projects, as if GitHub were connected.
     static let githubCatalogArgument = "-TagwerkUITestGitHubCatalog"
+    /// `-TagwerkUITestGitHubTasks`: a GitHub task source with the invented issues of "Beispiel-Projekt" is registered in the task list
+    /// (in memory), so the cards of the board open in the editor, complete and reopen like the issues of a connected account. Without
+    /// it there is no GitHub source in UI tests, which the other tests rely on (the sign-in, the catalog, the empty states).
+    static let githubTasksArgument = "-TagwerkUITestGitHubTasks"
     /// `-TagwerkUITestReadOnlyCalendar <title>`: the events of the calendar with that title count as read-only (the app cannot
     /// create a read-only calendar, but the page for subscribed calendars and invitations needs one to be tested).
     static let readOnlyCalendarArgument = "-TagwerkUITestReadOnlyCalendar"
@@ -48,6 +52,9 @@ enum UITestMode {
 
     /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
     static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
+
+    /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
+    static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }
 
     /// The card number that `-TagwerkUITestAdviceCard` names, `nil` without the argument.
     static var adviceCardOverride: Int? {
@@ -141,6 +148,7 @@ enum UITestMode {
     #else
     static var isActive: Bool { false }
     static var isAdviceRequested: Bool { false }
+    static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }
     static var weekdayOverride: Int? { nil }
