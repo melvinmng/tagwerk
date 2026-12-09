@@ -301,7 +301,10 @@ final class ProjectProgressStore {
     ///
     /// Only a project in the state `.loaded` takes a move: not during a load and not with an old state after a failed load (rule 8).
     /// After a move that changes the state of the issue, and after every move in the completion layout (a repeating reminder stays
-    /// open and moves on), the project is read again, because workflows of the project can change the status.
+    /// open and moves on), the project is read again, because workflows of the project can change the status. A move that reopens an
+    /// issue returns only after the source has watched the item for the workflow "Item reopened" and written the chosen column again
+    /// if the workflow replaced it (up to about 15 s); the card stays locked and shown in the target column meanwhile, and the read
+    /// that follows shows the settled state.
     func move(_ fact: ProjectItemFact, in reference: ProjectProgressReference, to target: ProjectBoardColumn.Key) async -> ProjectMoveFailure? {
         let key = reference.key
         guard case .loaded(let before) = state(of: reference), !movingIDs.contains(fact.id) else { return .notAllowed }
