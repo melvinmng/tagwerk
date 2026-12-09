@@ -239,7 +239,8 @@ struct TaskReminderTests {
         #expect(reminders.list.displayed == [.before(amount: 2, unit: .hours)])
     }
 
-    @Test func appleReminder_changedDueTime_reanchorsTheTimeOfDayAlarms() async throws {
+    /// An Apple reminder open in the editor, written through the real provider as in the app.
+    private func appleEditor(offsets: [ReminderOffset]?) throws -> (TaskEditorModel, InMemoryReminderStore) {
         let record = ReminderRecord(id: "r1", title: "Abgabe", notes: nil, due: due, ekPriority: 0, isCompleted: false, listID: "list",
                                     lastModified: Date(timeIntervalSince1970: 1))
         let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)], records: [record])
@@ -247,15 +248,27 @@ struct TaskReminderTests {
         let item = TaskItem(id: TaskID(source: .reminders, rawValue: "r1"), title: "Abgabe", notes: nil, due: due, priority: nil,
                             estimateMinutes: nil, isCompleted: false, container: base.container, url: nil, version: "1",
                             editableFields: base.editableFields)
+        try overrides.removeAll(itemKey: ReminderOverride.key(task: item.id))
+        if let offsets {
+            try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: item.id), scope: .always, storage: .eventKit,
+                                                offsets: offsets))
+        }
+        let overrides = self.overrides
+        let provider = RemindersTaskProvider(store: store, selectedListIDs: { nil },
+                                             timeOfDayAlarms: { overrides.timeOfDayAlarms(forAppleReminder: $0) })
+        let model = TaskEditorModel(item: item, provider: provider)
+        model.reminders = TaskReminderModel(item: item, overrides: overrides, reminderStore: store, defaults: defaults)
+        return (model, store)
+    }
+
+    @Test func appleReminder_changedDueTime_reanchorsTheTimeOfDayAlarms() async throws {
         let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
-        try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: item.id), scope: .always, storage: .eventKit,
-                                            offsets: [evening, .before(amount: 2, unit: .hours)]))
-        let (model, _, _) = editor(item, store: store)
+        let (model, store) = try appleEditor(offsets: [evening, .before(amount: 2, unit: .hours)])
         model.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
 
-        #expect(await model.save())
+        #expect(await model.saveAnyway())
 
-        // Only the time-of-day alarm is rewritten, from the due date the reminder had.
+        // Only the time-of-day alarm is rewritten, once, from the due date the reminder had.
         #expect(store.reanchorCalls.count == 1)
         #expect(store.reanchorCalls.first?.offsets == [evening])
         #expect(store.reanchorCalls.first?.oldDue == due)
@@ -263,19 +276,15 @@ struct TaskReminderTests {
     }
 
     @Test func appleReminder_unchangedDue_orWithoutTimeOfDayAlarms_reanchorsNothing() async throws {
-        let record = ReminderRecord(id: "r1", title: "Abgabe", notes: nil, due: due, ekPriority: 0, isCompleted: false, listID: "list",
-                                    lastModified: Date(timeIntervalSince1970: 1))
-        let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)], records: [record])
-        let base = task("Abgabe", source: .reminders)
-        let item = TaskItem(id: TaskID(source: .reminders, rawValue: "r1"), title: "Abgabe", notes: nil, due: due, priority: nil,
-                            estimateMinutes: nil, isCompleted: false, container: base.container, url: nil, version: "1",
-                            editableFields: base.editableFields)
-        try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: item.id), scope: .always, storage: .eventKit,
-                                            offsets: [.before(amount: 1, unit: .days)]))
-        let (model, _, _) = editor(item, store: store)
+        let (model, store) = try appleEditor(offsets: [.before(amount: 1, unit: .days)])
         model.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
-        #expect(await model.save())
+        #expect(await model.saveAnyway())
         #expect(store.reanchorCalls.isEmpty)  // a distance moves with the due date on its own
+
+        let (untouched, otherStore) = try appleEditor(offsets: nil)
+        untouched.draft.due = DueDate(year: 2026, month: 11, day: 27, hour: 9)
+        #expect(await untouched.saveAnyway())
+        #expect(otherStore.reanchorCalls.isEmpty)  // without a list of Tagwerk's own, nothing of Tagwerk's was written
     }
 
     @Test func alarmWriteFailure_keepsTheTaskSaved_andShowsTheError() async throws {
@@ -441,5 +450,78 @@ struct TaskReminderTests {
         reminders.list.setList([.before(amount: 1, unit: .weeks), .before(amount: 1, unit: .hours)])
         reminders.configure(source: .local, hasTime: false)
         #expect(reminders.ownList == [.before(amount: 1, unit: .weeks)])
+    }
+
+    // MARK: Due changes outside the editor
+
+    /// The list of tasks as the context menu, the swipe actions and the plan use it, over the real provider and a fake store.
+    private func listWithAppleReminder(offsets: [ReminderOffset]?, recurring: Bool = false)
+        async throws -> (TaskListModel, InMemoryReminderStore, TaskID) {
+        var record = ReminderRecord(id: "r1", title: "Abgabe", notes: nil, due: due, ekPriority: 0, isCompleted: false, listID: "list",
+                                    lastModified: Date(timeIntervalSince1970: 1))
+        if recurring { record.recurrence = weekly(from: due) }
+        let store = InMemoryReminderStore(lists: [ListInfo(id: "list", title: "Liste", colorHex: nil, kind: .local)], records: [record])
+        let id = TaskID(source: .reminders, rawValue: "r1")
+        try overrides.removeAll(itemKey: ReminderOverride.key(task: id))
+        if let offsets {
+            try overrides.save(ReminderOverride(itemKey: ReminderOverride.key(task: id), scope: .always, storage: .eventKit, offsets: offsets))
+        }
+        let overrides = self.overrides
+        let provider = RemindersTaskProvider(store: store, selectedListIDs: { nil },
+                                             timeOfDayAlarms: { overrides.timeOfDayAlarms(forAppleReminder: $0) })
+        let list = TaskListModel(providers: [provider], now: testNow, calendar: testCalendar())
+        await list.reload()
+        return (list, store, id)
+    }
+
+    @Test func rescheduleFromTheListActions_reanchorsTheTimeOfDayAlarms() async throws {
+        let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        let (list, store, id) = try await listWithAppleReminder(offsets: [evening])
+
+        await list.reschedule(id, option: .nextMonday)
+
+        #expect(store.reanchorCalls.count == 1)
+        #expect(store.reanchorCalls.first?.offsets == [evening])
+        #expect(store.reanchorCalls.first?.oldDue == due)
+    }
+
+    @Test func rescheduleFromTheAssistantAndPlan_reanchors_andWithoutOverridesTouchesNothing() async throws {
+        let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        let (list, store, id) = try await listWithAppleReminder(offsets: [evening])
+        _ = try await list.rescheduleReturning(id, to: DueDate(year: 2026, month: 12, day: 2))
+        #expect(store.reanchorCalls.map(\.oldDue) == [due])
+
+        let (otherList, otherStore, otherID) = try await listWithAppleReminder(offsets: nil)
+        _ = try await otherList.rescheduleReturning(otherID, to: DueDate(year: 2026, month: 12, day: 2))
+        #expect(otherStore.reanchorCalls.isEmpty)
+    }
+
+    @Test func completingARepeatingReminderAndUndoing_reanchorsBothWays() async throws {
+        let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        let (list, store, id) = try await listWithAppleReminder(offsets: [evening], recurring: true)
+        let next = DueDate(year: 2026, month: 12, day: 4, hour: 12)
+        store.advanceDueOnCompletion = { _ in next }
+
+        await list.complete(id)
+        #expect(store.reanchorCalls.map(\.oldDue) == [due])
+        #expect(store.records["r1"]?.due == next)
+
+        await list.undoComplete()
+        #expect(store.records["r1"]?.due == due)
+        #expect(store.reanchorCalls.map(\.oldDue) == [due, next])
+        #expect(store.reanchorCalls.allSatisfy { $0.offsets == [evening] })
+    }
+
+    @Test func timeOfDayAlarms_areOnlyTheOwnAtOffsetsOfTheEventKitList() throws {
+        let id = TaskID(source: .reminders, rawValue: "r1")
+        let key = ReminderOverride.key(task: id)
+        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1").isEmpty)
+        let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
+        try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .eventKit, offsets: [evening, .before(amount: 2, unit: .hours)]))
+        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1") == [evening])
+        // A list of Tagwerk's own storage is not an alarm of the Reminders app.
+        try overrides.remove(itemKey: key, scope: .always)
+        try overrides.save(ReminderOverride(itemKey: key, scope: .always, storage: .tagwerk, offsets: [evening]))
+        #expect(overrides.timeOfDayAlarms(forAppleReminder: "r1").isEmpty)
     }
 }
