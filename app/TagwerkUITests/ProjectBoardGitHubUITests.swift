@@ -33,8 +33,16 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
         let wasOn = isOn(completedSwitch)
         // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
-        completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        eventually("The switch Erledigt did not change", file: file, line: line) { self.isOn(self.completedSwitch) != wasOn }
+        // A tap that arrives while the sheet is still settling can be lost on a loaded runner (CI run 48259221499: the switch did not
+        // change); a tap that changed nothing is made once more, as a user would, and the log says so.
+        for attempt in 1...3 {
+            completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let deadline = Date().addingTimeInterval(attempt == 3 ? Self.timeout : 3)
+            while Date() < deadline, isOn(completedSwitch) == wasOn { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
+            if isOn(completedSwitch) != wasOn { break }
+            print("The tap on the switch Erledigt changed nothing (attempt \(attempt) of 3)")
+        }
+        XCTAssertNotEqual(isOn(completedSwitch), wasOn, "The switch Erledigt did not change", file: file, line: line)
         let save = app.buttons["Sichern"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
         save.tap()
