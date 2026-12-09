@@ -350,7 +350,8 @@ report_retried_ui_tests() {
 
   {
     echo "RETRIED UI TESTS"
-    if [[ -f "$UI_RUNNER_RETRY_MARKER" ]]; then
+    # Not set when the functions are sourced alone (TAGWERK_SOURCE_ONLY).
+    if [[ -n "${UI_RUNNER_RETRY_MARKER:-}" && -f "$UI_RUNNER_RETRY_MARKER" ]]; then
       echo "  - all tests of the selection: the test runner could not be reached in the first attempt"
     elif [[ -z "$retried" ]]; then
       echo "  none"
