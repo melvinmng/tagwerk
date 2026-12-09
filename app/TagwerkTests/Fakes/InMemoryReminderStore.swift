@@ -22,6 +22,8 @@ final class InMemoryReminderStore: ReminderStore {
     var addsDueTimeAlarmOnCreate = false
     private(set) var dueTimeAlarmRemovals: [String] = []
     private(set) var saveCount = 0
+    /// Like Apple Reminders: completing a repeating reminder keeps it open and moves its due date to the next occurrence.
+    var advanceDueOnCompletion: ((DueDate) -> DueDate)?
     /// How often `openReminders` was asked, i.e. how many full reloads a model started.
     private(set) var openReminderCalls = 0
     /// The periods `completedReminders` was asked for.
@@ -77,6 +79,10 @@ final class InMemoryReminderStore: ReminderStore {
         stored.recurrence = previous.recurrence
         stored.alarms = previous.alarms
         if case .set(let newRecurrence) = recurrence { stored.recurrence = newRecurrence }
+        if let advance = advanceDueOnCompletion, stored.isCompleted, !previous.isCompleted, stored.recurrence != nil, let due = stored.due {
+            stored.due = advance(due)
+            stored.isCompleted = false
+        }
         stored.lastModified = now()
         stored.createdAt = previous.createdAt
         // Like EventKit: the completion date follows the completed flag.

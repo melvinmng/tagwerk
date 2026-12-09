@@ -60,6 +60,22 @@ struct NotificationSchedulerRemindersTests {
         #expect(center.pendingIDs == ["tagwerk.task.local:A#0"])
     }
 
+    @Test func localTask_movedThroughTheList_isPlannedAtTheNewDue() async throws {
+        local.tasks = [makeTask("A", source: .local, due: due(25))]
+        let list = await loadedList([local])
+        let scheduler = makeScheduler(list)
+        await scheduler.reschedule()
+        #expect(center.pending["tagwerk.task.local:A#0"]?.fireDate == at(25, 10))
+
+        // The list replaces the item whichever screen moved it, and the app plans again when the items change.
+        let before = list.items
+        _ = try await list.rescheduleReturning(TaskID(source: .local, rawValue: "A"), to: due(27, 15))
+        #expect(list.items != before)
+        await scheduler.reschedule()
+        #expect(center.pendingIDs == ["tagwerk.task.local:A#0"])
+        #expect(center.pending["tagwerk.task.local:A#0"]?.fireDate == at(27, 13))
+    }
+
     @Test func reschedule_keepsRoutineAndForeignPrefixes() async {
         center.seed("tagwerk.routine.morning", fireDate: nil)
         center.seed("tagwerk.routine.evening.X", fireDate: nil)
