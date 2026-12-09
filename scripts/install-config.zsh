@@ -9,6 +9,8 @@ DEVICE_ID=""
 DEVELOPMENT_TEAM=""
 TAGWERK_BUNDLE_ID=""
 GITHUB_CLIENT_ID=""
+WATCH_ENABLED=""
+WATCH_DEVICE_ID=""
 
 while IFS= read -r line || [[ -n "$line" ]]; do
   line="${line%$'\r'}"
@@ -42,6 +44,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     DEVELOPMENT_TEAM) DEVELOPMENT_TEAM="$val" ;;
     TAGWERK_BUNDLE_ID) TAGWERK_BUNDLE_ID="$val" ;;
     GITHUB_CLIENT_ID) GITHUB_CLIENT_ID="$val" ;;
+    WATCH_ENABLED) WATCH_ENABLED="$val" ;;
+    WATCH_DEVICE_ID) WATCH_DEVICE_ID="$val" ;;
     *)
       echo "Unknown configuration key '$key' in $CONFIG_FILE." >&2
       return 64
@@ -64,3 +68,17 @@ BUILD_SETTINGS=(
   "TAGWERK_BUNDLE_ID=$TAGWERK_BUNDLE_ID"
   "GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}"
 )
+
+# Apple Watch: the watch targets (app/project-watch.yml) join the project only when WATCH_ENABLED=1. Until the one-time signing
+# in Xcode is done (README, "Apple Watch"), leave it unset: the device build then signs the phone app alone and keeps working.
+# WATCH_DEVICE_ID is optional (see "xcrun devicectl list devices") and only used by install-dev.sh for a direct watch install.
+if [[ -n "$WATCH_ENABLED" && ! "$WATCH_ENABLED" =~ '^[01]$' ]]; then
+  echo "WATCH_ENABLED in $CONFIG_FILE must be 0 or 1." >&2
+  return 64
+fi
+if [[ -n "$WATCH_DEVICE_ID" && ! "$WATCH_DEVICE_ID" =~ '^[A-Za-z0-9-]+$' ]]; then
+  echo "WATCH_DEVICE_ID in $CONFIG_FILE is not a valid device identifier." >&2
+  return 64
+fi
+# Read by xcodegen (project.yml, "include ... enable"); an inherited value must not turn the watch on behind the config's back.
+if [[ "$WATCH_ENABLED" == "1" ]]; then export TAGWERK_WATCH=1; else unset TAGWERK_WATCH; fi
