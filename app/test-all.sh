@@ -44,8 +44,9 @@
 #                              UI stage run once more, alone, in a second xcodebuild call (-only-testing, own log
 #                              app-UI-tests-retry.log and result bundle); the stage is green when all of them pass the second time
 #                              and red when one fails twice. At most 5 failed tests are retried: more is not a flake. The tests
-#                              that only passed on the second attempt are listed under "RETRIED UI TESTS". "0" or empty: no
-#                              retry, for a local run that should show every wobbling test. UI stage only; the package and
+#                              that only passed on the second attempt are listed under "RETRIED UI TESTS". When the first call
+#                              could not reach the test runner and no test started, the whole selection runs once more instead.
+#                              "0" or empty: no retry, for a local run that should show every wobbling test. UI stage only; the package and
 #                              app unit stages never retry. The retry is a call of its own because xcodebuild's
 #                              -retry-tests-on-failure did not repeat tests that failed an assertion (the runner process ends after the
 #                              failure of a test with continueAfterFailure = false). A test is one unit for the retry however many failures
@@ -349,7 +350,9 @@ report_retried_ui_tests() {
 
   {
     echo "RETRIED UI TESTS"
-    if [[ -z "$retried" ]]; then
+    if [[ -f "$UI_RUNNER_RETRY_MARKER" ]]; then
+      echo "  - all tests of the selection: the test runner could not be reached in the first attempt"
+    elif [[ -z "$retried" ]]; then
       echo "  none"
     elif [[ "$retried" == "UNPARSED" ]]; then
       echo "  The log reports failed attempts, but no test names could be read from it (log: $*)"
@@ -606,7 +609,20 @@ stop_ui_hang_sampler() {
   UI_HANG_SAMPLER_PID=""
 }
 
+# Written by run_ui_tests when the first attempt never reached the test runner and the whole selection ran once more; read by
+# report_retried_ui_tests.
+UI_RUNNER_RETRY_MARKER="$LOG_DIR/ui-runner-unreachable"
+
+# True when LOG shows that xcodebuild could not start the test runner and no test started at all.
+# Usage: ui_runner_never_started LOG
+ui_runner_never_started() {
+  local log="$1"
+  grep -qE "Failed to establish communication with the test runner|Test runner never began executing tests" "$log" \
+    && ! grep -qE "Test [Cc]ase '[^']+' started" "$log"
+}
+
 # Runs the UI tests of the stage and, when some fail, those tests once more alone (see TAGWERK_UI_TEST_RETRIES in the header).
+# When the test runner could not be reached and no test started, the whole selection runs once more instead.
 # Returns the status of the last attempt: 0 when every test passed, in the first or in the second attempt.
 # The retry is a second xcodebuild call, not -retry-tests-on-failure: a failed assertion ends the runner process, and
 # xcodebuild then did not repeat the test (the retry list stayed empty in every pull request run of 2026-11-23).
@@ -617,7 +633,7 @@ run_ui_tests() {
   local retry_log="$LOG_DIR/$retry_label.log"
   local attempt_status=0
 
-  rm -f "$retry_log"
+  rm -f "$retry_log" "$UI_RUNNER_RETRY_MARKER"
   start_ui_hang_sampler "$first_log"
   run_tests test-without-building "$@" "${UI_SELECTION_ARGS[@]}" || attempt_status=$?
   stop_ui_hang_sampler
@@ -633,6 +649,19 @@ run_ui_tests() {
 
   local failed_tests=() failed_test retry_args=()
   failed_tests=(${(f)"$(/usr/bin/python3 -I "$SCRIPT_DIR/../scripts/ui-test-log.py" failed "$first_log")"})
+  if (( ${#failed_tests} == 0 )) && ui_runner_never_started "$first_log"; then
+    # xcodebuild could not reach the test runner, so no test ran (pull request 413, run 48268927618, UI shard 1: "Failed to
+    # establish communication with the test runner. (Underlying Error: Channel disconnected)" after a simulator boot of 310 s).
+    # That is a fault of the host, not of a test, so the whole selection runs once more.
+    echo "    the test runner could not be reached and no test started; running the whole selection once more" >&2
+    : > "$UI_RUNNER_RETRY_MARKER"
+    attempt_status=0
+    : > "$retry_log"
+    start_ui_hang_sampler "$retry_log"
+    RUN_TESTS_LABEL="$retry_label" run_tests test-without-building "$@" "${UI_SELECTION_ARGS[@]}" || attempt_status=$?
+    stop_ui_hang_sampler
+    return $attempt_status
+  fi
   if (( ${#failed_tests} == 0 )); then
     echo "    no failed test could be read from the log, so nothing is retried (log: $first_log)" >&2
     return $attempt_status
