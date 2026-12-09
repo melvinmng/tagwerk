@@ -754,11 +754,22 @@ enum AuditAllowlist {
     }
 
 
-    /// Error of `performAccessibilityAudit` when the audit did not finish in its (not configurable) time limit: domain
-    /// "com.apple.xcode.xctest.accessibilityAudit", code -56, "Audit failed to complete in time".
+    /// Errors of `performAccessibilityAudit` that say nothing about the screen, only that the runner was too slow:
+    /// - the audit did not finish in its (not configurable) time limit: domain "com.apple.xcode.xctest.accessibilityAudit",
+    ///   code -56, "Audit failed to complete in time";
+    /// - a screenshot the audit needs (contrast, clipping, Dynamic Type) was not delivered in time: "Failed to get screenshot:
+    ///   Timed out while requesting screenshot." (run 48206972051 of 2026-12-09, `testAuditCreateRecipe`: the pass hung 92 s at
+    ///   a host load above 200, the same screen passed its other passes in under a second). Its domain and code are not
+    ///   documented, so it is recognised by its text and both are printed with every retry.
     private static func isAuditTimeout(_ error: Error) -> Bool {
         let nsError = error as NSError
-        return nsError.domain == "com.apple.xcode.xctest.accessibilityAudit" && nsError.code == -56
+        if nsError.domain == "com.apple.xcode.xctest.accessibilityAudit" && nsError.code == -56 { return true }
+        return nsError.localizedDescription.localizedCaseInsensitiveContains("Timed out while requesting screenshot")
+    }
+
+    private static func describe(_ error: Error) -> String {
+        let nsError = error as NSError
+        return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
     }
 
     /// Runs one audit pass and hands every issue to `collect`. The audit has no timeout setting: on the CI runners (3 cores, 7 GB) it gave
@@ -768,7 +779,8 @@ enum AuditAllowlist {
     /// attempt are dropped, so no finding is lost or counted twice. An attempt starts only when the app answers quickly again
     /// (`UITestCase.waitUntilAppAnswersQuickly`): the audit that ran out of time may still be working in the app, and a second one on
     /// top of it makes both slower (in two of the three runs the runner or the whole simulator hung after the repeated attempts).
-    /// Every other error, and a timeout in the last attempt, still fails the test.
+    /// A screenshot that timed out inside the audit is handled the same way. Every other error, and a timeout in the last attempt,
+    /// still fails the test.
     private static func runAudit(_ app: XCUIApplication, for auditTypes: XCUIAccessibilityAuditType,
                                  attempts: Int = 3, collect: (XCUIAccessibilityAuditIssue) -> Void) throws {
         for attempt in 1...attempts {
@@ -781,11 +793,11 @@ enum AuditAllowlist {
                     return true
                 }
             } catch where isAuditTimeout(error) && attempt < attempts {
-                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(describe(auditTypes)), \(UITestCase.hostLoad())), running it again")
+                print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(describe(auditTypes)), \(UITestCase.hostLoad()), \(describe(error))), running it again")
                 continue
             } catch {
                 if isAuditTimeout(error) {
-                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(describe(auditTypes)), \(UITestCase.hostLoad()))")
+                    print("Accessibility audit timed out after \(seconds(since: started)) s (last attempt, \(describe(auditTypes)), \(UITestCase.hostLoad()), \(describe(error)))")
                 }
                 throw error
             }
