@@ -33,8 +33,16 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
     private func toggleCompletedAndSave(file: StaticString = #filePath, line: UInt = #line) {
         let wasOn = isOn(completedSwitch)
         // The element covers the whole row; a tap in its middle hits the label, which does not switch. The switch sits at the trailing edge.
-        completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        eventually("The switch Erledigt did not change", file: file, line: line) { self.isOn(self.completedSwitch) != wasOn }
+        // A tap that arrives while the sheet is still settling can be lost on a loaded runner (CI run 48259221499: the switch did not
+        // change); a tap that changed nothing is made once more, as a user would, and the log says so.
+        for attempt in 1...3 {
+            completedSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let deadline = Date().addingTimeInterval(attempt == 3 ? Self.timeout : 3)
+            while Date() < deadline, isOn(completedSwitch) == wasOn { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
+            if isOn(completedSwitch) != wasOn { break }
+            print("The tap on the switch Erledigt changed nothing (attempt \(attempt) of 3)")
+        }
+        XCTAssertNotEqual(isOn(completedSwitch), wasOn, "The switch Erledigt did not change", file: file, line: line)
         let save = app.buttons["Sichern"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: Self.timeout), "The editor has no Sichern", file: file, line: line)
         save.tap()
@@ -86,5 +94,45 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         let reopened = card("Strichcode-Scan")
         XCTAssertTrue(reopened.waitForExistence(timeout: Self.timeout), "The reopened card is not in Ready")
         XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
+    }
+
+    /// Goes back from the board to the list of tasks, one page at a time: board, project page, overview. Each step waits for the page it
+    /// leads to, so a tap never lands on a button of the page after it.
+    private func leaveTheBoardToTheTaskList(file: StaticString = #filePath, line: UInt = #line) {
+        for (current, previous) in [("Board", "Beispiel-Projekt"), ("Beispiel-Projekt", "Projektfortschritt")] {
+            let bar = app.navigationBars[current]
+            XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page \(current) is not open", file: file, line: line)
+            bar.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.navigationBars[previous].waitForExistence(timeout: Self.timeout), "The page \(previous) did not come back",
+                          file: file, line: line)
+        }
+        app.navigationBars["Projektfortschritt"].buttons.element(boundBy: 0).tap()
+        let entry = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The list of tasks did not come back\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    /// A board that was open and is opened again shows what happened to its issues meanwhile, without the minutes the project waits
+    /// before it reads again: completing the issue in the list of tasks (swipe) moves its card to Done.
+    func testCompletingAnIssueInTheTaskListMovesItsCardWhenTheBoardIsOpenedAgain() {
+        openBoard("Beispiel-Projekt")
+        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout), "The card is not in Ready")
+        XCTAssertTrue(count(of: ready).contains("2"), "The entry Ready does not show 2 cards: \(count(of: ready))")
+        leaveTheBoardToTheTaskList()
+
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Sprachmodell wechseln")].firstMatch
+        // The row must lie clear of the tab bar: a swipe from its middle behind the bar changes the tab instead of opening the actions.
+        _ = scrollClearOfTabBar(row)
+        row.swipeRight()
+        tapButton("Erledigt")
+        waitUntilGone(row)
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
+
+        openBoard("Beispiel-Projekt")
+        eventually("The entry Done does not show 5 cards: \(count(of: done))") { self.count(of: self.done).contains("5") }
+        eventually("The entry Ready does not show 1 card: \(count(of: ready))") { self.count(of: self.ready).contains("1") }
+        choose(done)
+        let completed = card("Sprachmodell wechseln")
+        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "The completed issue is not in Done")
+        XCTAssertTrue(completed.label.contains("erledigt"), "The card is not marked as done: \(completed.label)")
     }
 }

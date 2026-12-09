@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RemindersKit
 import SwiftData
 import TagwerkCore
 
@@ -34,23 +35,19 @@ final class ReminderOverrideStore {
         return records.compactMap(\.override)
     }
 
-    /// The time-of-day reminders (`.at`) Tagwerk wrote as alarms of an Apple reminder. Apple reminders keep one list for all
-    /// repetitions (`.always`, written to EventKit); alarms made in the Reminders app and distances before the due date are not
-    /// part of it, because only a time of day has to be rewritten when the due date moves.
-    func timeOfDayAlarms(forAppleReminder id: String) -> [ReminderOffset] {
-        let key = ReminderOverride.key(task: TaskID(source: .reminders, rawValue: id))
-        guard let written = overrides(for: key).first(where: { $0.scope == .always && $0.storage == .eventKit }) else { return [] }
-        return written.offsets.filter { if case .at = $0 { true } else { false } }
-    }
-
-    /// Stores the override, replacing one with the same item and scope.
-    func save(_ override: ReminderOverride) throws {
+    /// Stores the override, replacing one with the same item and scope. `anchorDue` is the due date the alarms of an Apple
+    /// reminder were written for; left as it is unless set (`.set(nil)` forgets it).
+    func save(_ override: ReminderOverride, anchorDue: FieldChange<DueDate?> = .unchanged) throws {
         let key = ReminderOverrideRecord.key(itemKey: override.itemKey, scope: override.scope)
+        let record: ReminderOverrideRecord
         if let existing = try fetch(key: key) {
             existing.update(from: override, at: now())
+            record = existing
         } else {
-            context.insert(ReminderOverrideRecord(override, updatedAt: now()))
+            record = ReminderOverrideRecord(override, updatedAt: now())
+            context.insert(record)
         }
+        if case .set(let due) = anchorDue { record.anchorDue = due }
         try context.save()
         revision += 1
     }
@@ -118,5 +115,50 @@ final class ReminderOverrideStore {
         var descriptor = FetchDescriptor<ReminderOverrideRecord>(predicate: #Predicate { $0.key == key })
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
+    }
+}
+
+/// The time-of-day alarms Tagwerk wrote for Apple reminders, and the due date they match (see `AlarmAnchorReconciler`). Apple
+/// reminders keep one list for all repetitions (`.always`, written to EventKit). Alarms made in the Reminders app and
+/// distances before the due date are not part of it: only a time of day has to be written again when the due date moves.
+extension ReminderOverrideStore: AlarmAnchorStore {
+    private static let recordPrefix = ReminderOverride.key(task: TaskID(source: .reminders, rawValue: ""))
+
+    func writtenAlarms() -> [String: WrittenAlarms] {
+        var result: [String: WrittenAlarms] = [:]
+        for record in appleListRecords() where record.itemKey.hasPrefix(Self.recordPrefix) {
+            guard let alarms = Self.timeOfDayAlarms(of: record) else { continue }
+            result[String(record.itemKey.dropFirst(Self.recordPrefix.count))] = alarms
+        }
+        return result
+    }
+
+    func writtenAlarms(forReminder id: String) -> WrittenAlarms? {
+        let itemKey = ReminderOverride.key(task: TaskID(source: .reminders, rawValue: id))
+        return appleListRecords().first { $0.itemKey == itemKey }.flatMap(Self.timeOfDayAlarms(of:))
+    }
+
+    /// Does not change `revision`: the anchor does not alter any notification.
+    func setAnchors(_ anchors: [String: DueDate]) {
+        var changed = false
+        for record in appleListRecords() where record.itemKey.hasPrefix(Self.recordPrefix) {
+            guard let due = anchors[String(record.itemKey.dropFirst(Self.recordPrefix.count))], record.anchorDue != due else { continue }
+            record.anchorDue = due
+            changed = true
+        }
+        if changed { try? context.save() }
+    }
+
+    private func appleListRecords() -> [ReminderOverrideRecord] {
+        let storage = ReminderOverride.Storage.eventKit.rawValue
+        let always = "always"
+        let descriptor = FetchDescriptor<ReminderOverrideRecord>(predicate: #Predicate { $0.storageRaw == storage && $0.scopeRaw == always })
+        return (try? context.fetch(descriptor)) ?? []
+    }
+
+    /// `nil` for a list without a time-of-day alarm, which has nothing to keep on its due date.
+    private static func timeOfDayAlarms(of record: ReminderOverrideRecord) -> WrittenAlarms? {
+        let timeOfDay = (record.override?.offsets ?? []).filter { if case .at = $0 { true } else { false } }
+        return timeOfDay.isEmpty ? nil : WrittenAlarms(offsets: timeOfDay, anchor: record.anchorDue)
     }
 }

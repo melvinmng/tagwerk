@@ -1,5 +1,4 @@
 import Foundation
-import os
 import TagwerkCore
 
 /// Local effort for reminders: EventKit cannot store one, so it lives in Tagwerk.
@@ -18,21 +17,22 @@ public final class RemindersTaskProvider: TaskProvider {
     private let selectedListIDs: @MainActor () -> Set<String>?
     /// The shopping list, if one is chosen: its reminders are not tasks and it receives no new task.
     private let excludedListID: @MainActor () -> String?
-    /// The time-of-day reminders ("1 day before at 18:00") Tagwerk wrote as alarms of a reminder, by reminder ID.
-    private let timeOfDayAlarms: @MainActor (String) -> [ReminderOffset]
-    private static let log = Logger(subsystem: "local.tagwerk", category: "reminders")
+    /// Keeps the time-of-day alarms ("1 day before at 18:00") Tagwerk wrote for a reminder on its due date; `nil` without
+    /// `alarmAnchors`.
+    private let alarmReconciler: AlarmAnchorReconciler?
 
-    /// `timeOfDayAlarms` tells which `.at` alarms Tagwerk wrote for a reminder. EventKit keeps them as distances from the due
-    /// date, so every write that changes the due date writes them again here, whichever screen made the change.
+    /// `alarmAnchors` tells which `.at` alarms Tagwerk wrote for a reminder and for which due date. EventKit keeps them as
+    /// distances from the due date, so they are written again when the due date changed: after every write made here,
+    /// whichever screen made it, and after every load, which catches a change made outside Tagwerk.
     public init(store: ReminderStore, estimates: EstimateStore? = nil,
                 selectedListIDs: @escaping @MainActor () -> Set<String>?,
                 excludedListID: @escaping @MainActor () -> String? = { nil },
-                timeOfDayAlarms: @escaping @MainActor (String) -> [ReminderOffset] = { _ in [] }) {
+                alarmAnchors: (any AlarmAnchorStore)? = nil) {
         self.store = store
         self.estimates = estimates
         self.selectedListIDs = selectedListIDs
         self.excludedListID = excludedListID
-        self.timeOfDayAlarms = timeOfDayAlarms
+        self.alarmReconciler = alarmAnchors.map { AlarmAnchorReconciler(store: store, anchors: $0) }
     }
 
     public func openTasks() async throws -> [TaskItem] {
@@ -40,7 +40,10 @@ public final class RemindersTaskProvider: TaskProvider {
         let lists = listsByID()
         let listIDs = ShoppingListFilter.taskListIDs(selected: selectedListIDs(), all: store.lists().map(\.id),
                                                      shopping: excludedListID())
-        return await store.openReminders(in: listIDs).map { map($0, lists: lists) }
+        let reminders = await store.openReminders(in: listIDs)
+        // Alarms were written for a due date; one that moved outside Tagwerk takes them along.
+        alarmReconciler?.reconcile(loaded: reminders)
+        return reminders.map { map($0, lists: lists) }
     }
 
     /// Reminders completed within `interval` in the lists that feed tasks (without the shopping list),
@@ -89,24 +92,9 @@ public final class RemindersTaskProvider: TaskProvider {
         let saved = try perform {
             try store.save(ReminderMapping.applying(reminderEdit, to: current), recurrence: reminderEdit.recurrence)
         }
-        reanchorTimeOfDayAlarms(of: saved, from: current.due)
+        alarmReconciler?.reanchor(afterWriting: saved, previousDue: current.due)
         persistEstimate(edit.estimateMinutes, for: current.id)
         return map(saved, lists: lists)
-    }
-
-    /// An alarm like "the evening before at 18:00" is a distance from the due date, so it fires at another time of day once
-    /// the due date moved (a new time, a time added or removed, a day change across a daylight-saving change, the next
-    /// occurrence of a repeating reminder or its restoration). The write of the due date has happened already; a failure
-    /// here is logged and does not make that write look failed.
-    private func reanchorTimeOfDayAlarms(of saved: ReminderRecord, from oldDue: DueDate?) {
-        guard let oldDue, let newDue = saved.due, oldDue != newDue else { return }
-        let offsets = timeOfDayAlarms(saved.id).filter { if case .at = $0 { true } else { false } }
-        guard !offsets.isEmpty else { return }
-        do {
-            try store.reanchorAlarms(offsets, from: oldDue, forReminder: saved.id)
-        } catch {
-            Self.log.error("Could not rewrite the time-of-day alarms of a reminder: \(error.localizedDescription, privacy: .public)")
-        }
     }
 
     public func delete(_ id: TaskID, expectedVersion: String?) async throws {

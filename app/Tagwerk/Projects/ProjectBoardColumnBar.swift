@@ -10,7 +10,7 @@ struct ProjectBoardColumnBar: View {
     /// A card was dropped onto an entry; returns whether the drop is taken. `nil` switches dropping off.
     var onDrop: ((ProjectBoardColumn.Key, [String]) -> Bool)?
     /// The entry under the finger while a card is dragged over the bar; it gets a dashed outline when it is a target.
-    @State private var targeted: ProjectBoardColumn.Key?
+    @State private var outline = ProjectBoardDropOutline()
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -52,6 +52,15 @@ struct ProjectBoardColumnBar: View {
                 withAnimation { proxy.scrollTo(key, anchor: .center) }
             }
         }
+        // A drag can end without `isTargeted(false)` (see `ProjectBoardDropOutline`): the outline never outlives the cases that end it.
+        .onChange(of: selection) { outline.clear() }
+        .onChange(of: onDrop == nil) { outline.clear() }
+        .onDisappear { outline.clear() }
+        .task(id: outline.key) {
+            guard outline.key != nil else { return }
+            try? await Task.sleep(for: ProjectBoardDropOutline.staleAfter)
+            if !Task.isCancelled { outline.clear() }
+        }
         .accessibilityIdentifier(AccessibilityID.ProjectBoard.columnBar)
     }
 
@@ -75,7 +84,7 @@ struct ProjectBoardColumnBar: View {
         .overlay(Capsule().strokeBorder(Color.primary, lineWidth: isSelected ? 1.5 : 0))
         // The outline of a drop target is the sign itself, not a colour: dashed, in the accent colour.
         .overlay(Capsule().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2.5, dash: [5, 3]))
-            .opacity(targeted == column.key && isDropTarget(column) ? 1 : 0))
+            .opacity(outline.isShown(for: column.key, isDropTarget: isDropTarget(column)) ? 1 : 0))
         .contentShape(Capsule())
         .onTapGesture { selection = column.key }
         .accessibilityElement(children: .combine)
@@ -84,11 +93,20 @@ struct ProjectBoardColumnBar: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier(AccessibilityID.ProjectBoard.column(column.key.id))
         .dropDestination(for: String.self) { items, _ in
+            // The drag ends with the drop, taken or refused; the report `isTargeted(false)` is not relied on.
+            outline.clear()
             // The card that is dragged lies in the chosen column, so a column takes it when it is a target and not that one.
             guard isDropTarget(column) else { return false }
             return onDrop?(column.key, items) ?? false
         } isTargeted: { isTargeted in
-            if isTargeted { targeted = column.key } else if targeted == column.key { targeted = nil }
+            outline.report(column.key, isTargeted: isTargeted)
+        }
+        // The session reports its own end: the finger left the entry, the drop was made or refused, or the drag was cancelled.
+        .onDropSessionUpdated { session in
+            switch session.phase {
+            case .exiting, .ended, .dataTransferCompleted: outline.report(column.key, isTargeted: false)
+            default: break
+            }
         }
     }
 

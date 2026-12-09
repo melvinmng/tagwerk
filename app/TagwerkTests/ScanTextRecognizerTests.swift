@@ -48,7 +48,8 @@ struct ScanTextRecognizerTests {
 
     // MARK: The recogniser
 
-    @Test func recognizer_findsGermanWord() async throws {
+    // CI run 48259221499 hung here for 900 s until the watchdog stopped the whole stage; a limit turns such a hang into one failed test.
+    @Test(.timeLimit(.minutes(2))) func recognizer_findsGermanWord() async throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let size = CGSize(width: 1400, height: 300)

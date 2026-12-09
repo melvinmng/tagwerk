@@ -773,6 +773,34 @@ struct BackupTests {
         #expect(single.offsets.isEmpty)
     }
 
+    @Test func backup_keepsTheAnchorOfAnAppleReminderList_andReadsAFileWithoutOne() throws {
+        let context = source.mainContext
+        let anchor = DueDate(year: 2026, month: 3, day: 29, hour: 14)
+        let record = ReminderOverrideRecord(ReminderOverride(itemKey: "task:reminders:r1", scope: .always, storage: .eventKit,
+                                                             offsets: [.at(daysBefore: 1, hour: 18, minute: 0)]), updatedAt: clock.now)
+        record.anchorDue = anchor
+        context.insert(record)
+        try context.save()
+        let data = try backup.makeBackupData()
+
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(data))
+        let restored = try target.container.mainContext.fetch(FetchDescriptor<ReminderOverrideRecord>()).first { $0.itemKey == "task:reminders:r1" }
+        #expect(restored?.anchorDue == anchor)
+
+        // A file from before the anchor existed has no such key: the list comes back without one.
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        var lists = try #require(entities["reminderOverrides"] as? [[String: Any]])
+        for index in lists.indices { lists[index]["anchorDueData"] = nil }
+        entities["reminderOverrides"] = lists
+        object["entities"] = entities
+        let older = try makeTarget()
+        try older.service.restore(try older.service.inspect(JSONSerialization.data(withJSONObject: object)))
+        let readBack = try older.container.mainContext.fetch(FetchDescriptor<ReminderOverrideRecord>()).first { $0.itemKey == "task:reminders:r1" }
+        #expect(readBack != nil && readBack?.anchorDue == nil)
+    }
+
     @Test func restore_backupWithoutEventLists_plansNoEventNotifications() throws {
         // The fixture holds a deadline list but no event list, like every backup written before event lists existed.
         let target = try makeTarget()

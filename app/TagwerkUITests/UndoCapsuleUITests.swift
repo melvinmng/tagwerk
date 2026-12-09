@@ -57,6 +57,23 @@ final class UndoCapsuleUITests: UITestCase {
         }
     }
 
+    /// Drags the open menu of a plan row up by itself. The menu opens above or below the row, wherever there is room, and is cut off
+    /// at its lower edge, so a drag at a fixed place on the screen can start beside it and move the list behind it instead: in CI run
+    /// 48228281998 the menu ended at 598 pt of 874 pt and the drag started at 612 pt, six times, in both attempts. The drag starts on
+    /// the lowest entry of the menu that can be hit. Returns `false` when no menu is found, so the caller can fall back to the page.
+    private func dragOpenMenuUp() -> Bool {
+        // "Ausplanen" is in the menu of a planned row only, not in the day list behind it.
+        let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", "Ausplanen")).firstMatch
+        guard menu.exists else { return false }
+        let lowest = menu.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }.max { $0.frame.midY < $1.frame.midY }
+        guard let lowest else { return false }
+        let distance = min(250, lowest.frame.midY - menu.frame.minY - 20)
+        guard distance > 40 else { return false }
+        let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
+        return true
+    }
+
     /// The owner's case: a task planned for a day, ticked off in "Planen" with the menu of its row. The capsule shows, the row is gone,
     /// and "Rückgängig" puts the task back on that day.
     func testCompletingAPlannedTaskInThePlanOffersUndoAndBringsItBackToItsDay() {
@@ -83,7 +100,7 @@ final class UndoCapsuleUITests: UITestCase {
                 entry.tap()
                 break
             }
-            dragPage(towardsTop: false)
+            if !dragOpenMenuUp() { dragPage(towardsTop: false) }
             drags += 1
         }
         XCTAssertLessThan(drags, 6, "The entry \"Erledigt\" of the row menu could not be scrolled into reach")
