@@ -244,7 +244,11 @@ final class AppEnvironment {
         let shoppingCategories = ShoppingCategoryStore(context: context, settings: settings)
         self.shoppingCategories = shoppingCategories
         self.shopping = ShoppingModel(store: reminderStore, settings: settings, categories: shoppingCategories)
-        let taskList = TaskListModel(providers: [reminders, LocalTaskProvider(context: context)])
+        // UI tests with `-TagwerkUITestGitHubTasks` have a GitHub source with invented issues in memory (no account, no network).
+        let demoGitHubIssues = UITestMode.isGitHubTasksRequested ? DemoGitHubIssues(now: { UITestMode.now() }) : nil
+        var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
+        if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
+        let taskList = TaskListModel(providers: taskProviders)
         self.taskList = taskList
         let planStore = PlanStore(context: context)
         let suggestionStore = SuggestionStore(context: context)
@@ -529,7 +533,7 @@ final class AppEnvironment {
         // The UI test mode shows fixed demo data and keeps nothing on the device.
         let projectProgress = ProjectProgressStore(
             sources: UITestMode.isActive
-                ? .demo(now: { UITestMode.now() })
+                ? .demo(now: { UITestMode.now() }, gitHubIssues: demoGitHubIssues)
                 : .live(taskList: taskList, settings: settings, reminderStore: reminderStore, gitHub: gitHubProvider,
                         estimates: SwiftDataEstimateStore(context: context),
                         time: ProjectTimeReader(focusStore: focusStore,
@@ -561,10 +565,14 @@ final class AppEnvironment {
         taskList.onUndoOffered = { [weak self] offer in
             var notice = UndoCenter.Notice(id: offer.token, title: offer.title, action: {
                 Task {
-                    await taskList.undoComplete()
+                    let reopened = await taskList.undoComplete()
                     await planning.reload()
                     await self?.activeSearch?.refresh()
                     await projectProgress.refreshLoaded(includingGitHub: false)
+                    // A board of GitHub that is open shows the reopened issue as completed until its project is read again.
+                    if let reopened, reopened.id.source == .github {
+                        await projectProgress.refreshLoadedGitHub(containingIssue: reopened.id.rawValue)
+                    }
                 }
             })
             notice.onExpire = { taskList.expireUndo(token: offer.token) }

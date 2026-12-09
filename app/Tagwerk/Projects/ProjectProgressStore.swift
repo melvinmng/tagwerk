@@ -178,6 +178,15 @@ final class ProjectProgressStore {
         }
     }
 
+    /// Loads the GitHub projects again that are shown and list the issue `nodeID`, after "Rückgängig" reopened it: a board that is open
+    /// would otherwise show the card as completed until the next load. Other GitHub projects stay as they are (one request per project).
+    func refreshLoadedGitHub(containingIssue nodeID: String) async {
+        for reference in catalog.references where reference.kind.isGitHub {
+            guard let loaded = state(of: reference).load, loaded.facts.contains(where: { $0.id == nodeID }) else { continue }
+            await load(reference, force: true)
+        }
+    }
+
     /// Loads one project. A result younger than `maxAge` is kept unless `force`; a load that is running is awaited, not started twice.
     /// A forced call that finds a load running still reads the project again afterwards, because the running load may have started
     /// before the change the caller wants to see. Forced calls that wait for the same load share that one reload.
