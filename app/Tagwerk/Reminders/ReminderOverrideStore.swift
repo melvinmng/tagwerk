@@ -82,6 +82,29 @@ final class ReminderOverrideStore {
         return removed
     }
 
+    /// A repeating local task was moved to another due date by hand: its "only this one" list goes along, because it belongs to
+    /// this occurrence, which is still the same one. A list that exists for the new due date already stays. Does not save (the
+    /// write of the task saves); returns whether a record changed.
+    @discardableResult
+    static func moveOnlyDue(itemKey: String, from oldDue: DueDate, to newDue: DueDate, in context: ModelContext) -> Bool {
+        guard oldDue != newDue else { return false }
+        let oldKey = ReminderOverrideRecord.key(itemKey: itemKey, scope: .onlyDue(oldDue))
+        let newKey = ReminderOverrideRecord.key(itemKey: itemKey, scope: .onlyDue(newDue))
+        let descriptor = FetchDescriptor<ReminderOverrideRecord>(predicate: #Predicate { $0.itemKey == itemKey })
+        let records = (try? context.fetch(descriptor)) ?? []
+        guard let old = records.first(where: { $0.key == oldKey }) else { return false }
+        if records.contains(where: { $0.key == newKey }) {
+            context.delete(old)
+        } else if let moved = old.override {
+            context.delete(old)
+            context.insert(ReminderOverrideRecord(ReminderOverride(itemKey: itemKey, scope: .onlyDue(newDue), storage: moved.storage,
+                                                                    offsets: moved.offsets), updatedAt: old.updatedAt))
+        } else {
+            return false
+        }
+        return true
+    }
+
     /// Deletes every record of an entry without saving (used by the deletion of a local task, which saves itself).
     @discardableResult
     static func deleteRecords(itemKey: String, in context: ModelContext) -> Int {

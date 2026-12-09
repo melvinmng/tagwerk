@@ -84,8 +84,8 @@ struct RemindersTaskProviderReanchorTests {
 
     @Test func completingARepeatingReminder_andUndoingIt_reanchorsToTheOccurrenceThatCounts() async throws {
         store.records["r1"]?.recurrence = Recurrence(rule: .weekly(interval: 1, weekdays: []), start: PlanDay(timed), end: nil, count: nil)
-        store.advanceDueOnCompletion = { DueDate(year: $0.year, month: $0.month, day: $0.day + 7, hour: $0.hour) }
         let next = DueDate(year: 2026, month: 4, day: 3, hour: 14)
+        store.advanceDueOnCompletion = { _ in next }
         let sut = provider()
 
         var complete = TaskEdit()

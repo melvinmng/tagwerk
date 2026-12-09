@@ -497,8 +497,8 @@ struct TaskReminderTests {
     @Test func completingARepeatingReminderAndUndoing_reanchorsBothWays() async throws {
         let evening = ReminderOffset.at(daysBefore: 1, hour: 18, minute: 0)
         let (list, store, id) = try await listWithAppleReminder(offsets: [evening], recurring: true)
-        store.advanceDueOnCompletion = { DueDate(year: $0.year, month: $0.month, day: $0.day + 7, hour: $0.hour, minute: $0.minute) }
         let next = DueDate(year: 2026, month: 12, day: 4, hour: 12)
+        store.advanceDueOnCompletion = { _ in next }
 
         await list.complete(id)
         #expect(store.reanchorCalls.map(\.oldDue) == [due])
