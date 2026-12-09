@@ -144,34 +144,44 @@ extension UITestCase {
         XCTAssertTrue(element.exists && element.isHittable, "\(what) is not reachable by scrolling", file: file, line: line)
     }
 
-    /// Drags the page up in small steps until no text or row is covered by less than half by the navigation bar or the tab bar. The
+    /// Drags the page in small steps until no text or row is covered by less than half by the navigation bar or the tab bar. The
     /// contrast check measures a line that straddles the edge of a bar partly against the glass of the bar and reports a real failure;
     /// only text that a bar covers by half or more is accepted (`SystemBarOverlap`). Where a list happens to stop after the drags depends
     /// on timing, so the part of the page the audit looks at is moved until the row at each edge is mostly under the bar or clear of it.
+    /// The page is dragged up first; when a step does not move it (the list stands at its end), the steps go down instead.
     func scrollPageClearOfBarEdges() {
         let screen = app.windows.firstMatch.frame
         let navigationBar = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: app.navigationBars.firstMatch.frame.maxY)
         let tabBar = app.tabBars.firstMatch.frame
-        for _ in 0..<12 {
+        var towardsEnd = true
+        var previous: CGRect?
+        for _ in 0..<16 {
             guard let snapshot = try? app.snapshot(),
-                  Self.hasPartlyCoveredElement(in: snapshot, bars: [navigationBar, tabBar], screen: screen) else { return }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.66)))
+                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen) else { return }
+            // The same element at the same place after a step: the list did not follow, so it stands at its end.
+            if let previous, abs(previous.minY - covered.minY) < 1, abs(previous.height - covered.height) < 1 { towardsEnd.toggle() }
+            previous = covered
+            let (from, to): (CGFloat, CGFloat) = towardsEnd ? (0.7, 0.66) : (0.66, 0.7)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+            waitUntilScreenIsStable()
         }
     }
 
-    private static func hasPartlyCoveredElement(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect) -> Bool {
+    /// The frame of the first text or row that a bar covers by more than nothing and less than half; `nil` when there is none.
+    private static func partlyCoveredFrame(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect) -> CGRect? {
         for child in snapshot.children {
             let frame = child.frame
-            // Containers (the list, the window) are as high as the screen; rows and texts are not.
-            if frame.width > 0, frame.height > 0, frame.height < 120, [.staticText, .cell].contains(child.elementType),
+            // Containers (the list, the window) are as high as the screen; rows and texts are not, but reach about 400 pt at AX5
+            // ("Literatur sichten" in the day list: 125 pt, run 48381120357).
+            if frame.width > 0, frame.height > 0, frame.height < screen.height / 2, [.staticText, .cell].contains(child.elementType),
                bars.contains(where: {
                    let share = SystemBarOverlap.coveredShare(of: frame, by: $0, within: screen)
                    return share > 0 && share < SystemBarOverlap.minimumCoveredShare
-               }) { return true }
-            if hasPartlyCoveredElement(in: child, bars: bars, screen: screen) { return true }
+               }) { return frame }
+            if let frame = partlyCoveredFrame(in: child, bars: bars, screen: screen) { return frame }
         }
-        return false
+        return nil
     }
 
     /// Chooses a column of the board: an entry of the bar (it scrolls sideways and keeps the chosen entry in the middle, so an entry outside
