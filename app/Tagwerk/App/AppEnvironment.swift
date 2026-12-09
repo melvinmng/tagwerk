@@ -509,12 +509,6 @@ final class AppEnvironment {
             await focus.didComplete(taskKey: item.id.key)
             if await effort.didComplete(item, at: date) { await planning.reload() }
         }
-        taskList.onCompletionChanged = { id, isCompleted in
-            // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
-            if !isCompleted, await effort.didReopen(id) { await planning.reload() }
-            await planning.didChangeCompletion(id, isCompleted: isCompleted)
-            await MainActor.run { routines.focusChanged(id, isCompleted: isCompleted) }
-        }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
         taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
         let taskActivity = TaskActivityStore(context: context)
@@ -544,6 +538,15 @@ final class AppEnvironment {
             cache: UITestMode.isActive ? nil : SwiftDataProjectProgressCache(context: context),
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
+        taskList.onCompletionChanged = { id, isCompleted in
+            // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
+            if !isCompleted, await effort.didReopen(id) { await planning.reload() }
+            await planning.didChangeCompletion(id, isCompleted: isCompleted)
+            await MainActor.run { routines.focusChanged(id, isCompleted: isCompleted) }
+            // A project that is open (the board of GitHub, a list of Reminders) lists the task in its old state otherwise, up to five
+            // minutes. The reading runs on its own: the hooks of the next completion and "Rückgängig" do not wait for the network.
+            Task { @MainActor in await projectProgress.refreshLoaded(containingTask: id) }
+        }
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {
@@ -565,14 +568,10 @@ final class AppEnvironment {
         taskList.onUndoOffered = { [weak self] offer in
             var notice = UndoCenter.Notice(id: offer.token, title: offer.title, action: {
                 Task {
-                    let reopened = await taskList.undoComplete()
+                    // The projects that list the task follow through `onCompletionChanged`, like for any other completion.
+                    await taskList.undoComplete()
                     await planning.reload()
                     await self?.activeSearch?.refresh()
-                    await projectProgress.refreshLoaded(includingGitHub: false)
-                    // A board of GitHub that is open shows the reopened issue as completed until its project is read again.
-                    if let reopened, reopened.id.source == .github {
-                        await projectProgress.refreshLoadedGitHub(containingIssue: reopened.id.rawValue)
-                    }
                 }
             })
             notice.onExpire = { taskList.expireUndo(token: offer.token) }

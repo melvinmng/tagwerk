@@ -67,6 +67,72 @@ class FindRunTests(unittest.TestCase):
             remote.find_run(self.RUNS, "rt-mine", OTHER_SHA)
 
 
+class TransientFailureTests(unittest.TestCase):
+    def test_serverErrorsAndBrokenConnectionsAreTransient(self):
+        for text in ("HTTP 502: Bad Gateway (https://api.github.com/graphql)", "gh: Service Unavailable (HTTP 503)",
+                     "HTTP 504: Gateway Timeout", "HTTP 500: Internal Server Error",
+                     'Get "https://api.github.com/repos": read tcp 10.0.0.2:5555->140.82.121.6:443: read: connection reset by peer',
+                     'Post "https://api.github.com/graphql": net/http: TLS handshake timeout', "error connecting to api.github.com",
+                     'Get "https://api.github.com": dial tcp: lookup api.github.com: i/o timeout', "unexpected EOF"):
+            self.assertTrue(remote.is_transient_failure(text), text)
+
+    def test_answersOfTheClientAreHardErrors(self):
+        for text in ("HTTP 404: Not Found (https://api.github.com/repos/o/r/actions/runs/1)", "gh: Not Found (HTTP 404)",
+                     "HTTP 401: Bad credentials", "HTTP 403: API rate limit exceeded", "HTTP 422: Validation Failed",
+                     "could not find any workflows named tests.yml", "unknown flag: --allow-escape-sequences", ""):
+            self.assertFalse(remote.is_transient_failure(text), text)
+
+    def test_aStatusOfTheClientWinsOverAWordOfAServerError(self):
+        self.assertFalse(remote.is_transient_failure("HTTP 404: Not Found (Bad Gateway page)"))
+
+
+def completed(returncode, stdout="", stderr=""):
+    return subprocess.CompletedProcess(["gh"], returncode, stdout, stderr)
+
+
+class RunGhTests(unittest.TestCase):
+    def setUp(self):
+        self.pauses = []
+        for patcher in (mock.patch.object(remote.time, "sleep", side_effect=self.pauses.append),
+                        mock.patch.object(remote, "RETRY_DELAYS", (1.0, 2.0, 4.0))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.errors = io.StringIO()
+        redirect = contextlib.redirect_stderr(self.errors)
+        redirect.__enter__()
+        self.addCleanup(redirect.__exit__, None, None, None)
+
+    def test_aTransientFailureIsTriedAgainAfterGrowingPausesAndThenSucceeds(self):
+        answers = [completed(1, stderr="HTTP 502: Bad Gateway"), completed(1, stderr="connection reset by peer"), completed(0, "{}")]
+        with mock.patch.object(remote, "run_command", side_effect=answers) as run:
+            self.assertEqual(remote.run_gh(["run", "view", "1"]).stdout, "{}")
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(self.pauses, [1.0, 2.0])
+        self.assertIn("trying again in 1 s (attempt 2 of 4)", self.errors.getvalue())
+
+    def test_aHardErrorIsReportedAtOnce(self):
+        with mock.patch.object(remote, "run_command", return_value=completed(1, stderr="HTTP 404: Not Found")) as run:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 404") as raised:
+                remote.run_gh(["run", "view", "1"])
+        self.assertNotIsInstance(raised.exception, remote.TransientError)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(self.pauses, [])
+
+    def test_theTriesAreBounded_andTheLastErrorIsRaised(self):
+        with mock.patch.object(remote, "run_command", return_value=completed(1, stderr="HTTP 503: Service Unavailable")) as run:
+            with self.assertRaises(remote.TransientError):
+                remote.run_gh(["run", "view", "1"])
+        self.assertEqual(run.call_count, 4, "the first try and one for every pause")
+        self.assertEqual(self.pauses, [1.0, 2.0, 4.0])
+
+    def test_withoutCheckTheLastResultIsReturnedForTheCallerToJudge(self):
+        with mock.patch.object(remote, "run_command", return_value=completed(1, stderr="HTTP 404: Not Found")):
+            self.assertEqual(remote.run_gh(["run", "download", "1"], check=False).returncode, 1)
+        with mock.patch.object(remote, "run_command", return_value=completed(1, stderr="HTTP 502: Bad Gateway")) as run:
+            self.assertEqual(remote.run_gh(["run", "download", "1"], check=False).returncode, 1)
+        self.assertEqual(run.call_count, 4)
+
+
 class RemoteStateTests(unittest.TestCase):
     def test_messages(self):
         self.assertEqual(remote.remote_state_message(SHA, SHA, False, False), "")
@@ -217,6 +283,12 @@ elif arguments[:2] == ["run", "list"]:
     state["polls"] = state.get("polls", 0) + 1
     output = json.dumps(runs)
 elif arguments[:2] == ["run", "view"]:
+    failures = state.get("view_failures", [])
+    if failures:
+        message = failures.pop(0) if len(failures) > 1 or not state.get("view_failures_repeat") else failures[0]
+        json.dump(state, open(state_path, "w"))
+        sys.stderr.write(message + "\n")
+        sys.exit(1)
     output = json.dumps(state["view"])
 elif arguments[:2] == ["run", "download"]:
     out = arguments[arguments.index("-D") + 1]
@@ -333,6 +405,46 @@ class FlowTests(FlowFixture):
         code, output = self.run_main("--attach", "77")
         self.assertEqual(code, remote.EXIT_PASSED, output)
         self.assertEqual([call for call in self.read_state()["calls"] if call[:2] == ["workflow", "run"]], [])
+
+    def test_aBadGatewayWhilePolling_doesNotEndTheWait(self):
+        state = self.read_state()
+        state["view_failures"] = ["HTTP 502: Bad Gateway (https://api.github.com/graphql)", "error connecting to api.github.com"]
+        self.write_state(state)
+        with mock.patch.object(remote, "RETRY_DELAYS", (0.0, 0.0, 0.0)):
+            code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_PASSED, output)
+        self.assertEqual(sum(1 for call in self.read_state()["calls"] if call[:2] == ["run", "view"]), 3)
+        self.assertIn("trying again", output)
+
+    def test_aRunThatIsNotFound_isReportedAtOnceAsAnError(self):
+        state = self.read_state()
+        state["view_failures"] = ["HTTP 404: Not Found (https://api.github.com/repos/o/r/actions/runs/1)"]
+        self.write_state(state)
+        with mock.patch.object(remote, "RETRY_DELAYS", (0.0, 0.0, 0.0)):
+            code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_NOT_FOUND, output)
+        self.assertEqual(sum(1 for call in self.read_state()["calls"] if call[:2] == ["run", "view"]), 1)
+        self.assertNotIn("Traceback", output)
+
+    def test_aFailedLoginDuringTheWait_isAUsageErrorAndNotRetried(self):
+        state = self.read_state()
+        state["view_failures"] = ["HTTP 401: Bad credentials (https://api.github.com/graphql)"]
+        self.write_state(state)
+        with mock.patch.object(remote, "RETRY_DELAYS", (0.0, 0.0)):
+            code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_USAGE, output)
+        self.assertEqual(sum(1 for call in self.read_state()["calls"] if call[:2] == ["run", "view"]), 1)
+
+    def test_aGithubThatStaysDown_endsTheWaitLikeATimeoutAndKeepsTheRun(self):
+        state = self.read_state()
+        state["view_failures"] = ["HTTP 502: Bad Gateway"]
+        state["view_failures_repeat"] = True
+        self.write_state(state)
+        with mock.patch.object(remote, "RETRY_DELAYS", (0.0,)), mock.patch.object(remote, "OUTAGE_LIMIT_SECONDS", 0.0):
+            code, output = self.run_main("--attach", "77")
+        self.assertEqual(code, remote.EXIT_TIMEOUT, output)
+        self.assertIn("--attach 77", output)
+        self.assertNotIn("Traceback", output)
 
     def test_dryRunDispatchesNothing(self):
         code, output = self.run_main("ShortUITests", "--dry-run")
