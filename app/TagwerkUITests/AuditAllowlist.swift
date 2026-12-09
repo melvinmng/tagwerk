@@ -89,6 +89,9 @@ enum AuditAllowlist {
         "Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)",
     ]) + gridScreens
 
+    /// The start sheet with the reading plan card and the setup sheet of a plan (#239), in the default size and in AX5/dark.
+    private static let readingPlanSheetScreens = withLargeText(["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"])
+
     private static let entries: [Entry] = [
         // MARK: Contrast (every group needs a colour decision, section "Designpunkte für #188")
         Entry(auditType: .contrast, labels: [
@@ -153,7 +156,7 @@ enum AuditAllowlist {
             + "so the audit measures the text in `secondaryText` against the glass of the bar, not against the grouped background. Position "
             + "artefact of the demo data, the same group as the last rows of \"Aufgaben\" behind the bar."),
         Entry(auditType: .contrast, labels: [
-            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Anlegen", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
+            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Anlegen", "Heute nicht", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
         ], screens: glassButtonScreens, reason: "Button and segment texts on Liquid Glass or on bordered tint (navigation bar, filter marks, quick entry). The accent colour "
             + "(`AccentColor`, #005FCC) is not the cause any more: \"Alle\" and the accent texts of the recipe screens pass since strand K. What "
             + "remains is text whose background the system draws and lets the list scroll behind; no own colour to change without replacing the "
@@ -478,6 +481,28 @@ enum AuditAllowlist {
             + "in the AX5 run of the same sheets every text grows and passes. The button is the same `Button(\"Abbrechen\")` in a "
             + "`ToolbarItem(placement: .cancellationAction)` as on the other sheets (see the entry for the recipe screens above), the headers are "
             + "plain `Text` with a text style in a `Section` header."),
+        // MARK: Reading plan sheets (#239)
+        Entry(auditType: .contrast, labels: [
+            "Buch", "Stelle", "Leseplan", "Pensum", "Ergebnis", "Lesetage: .*", "Geht nie an ChatGPT\\.", "Sitzung starten · .*", "Stelle frei eingeben",
+        ], screens: readingPlanSheetScreens, reason: "Section headers and footers (`Section` with a `Text` header, system style) and the prominent button at the foot of the "
+            + "start sheet and of the setup sheet of a reading plan, reported \"nearly passed\" in the default size and the AX5/dark run (collect run 48376197320 "
+            + "of 2026-12-09, one iteration; the same texts of the notes overview are accepted by the entry of the secondary texts). The headers "
+            + "are the system's grey on the grouped background; the sheets set no colour of their own for them. The sheet \"Bible Study starten\" "
+            + "existed before the plan; the audit had not looked at it until the plan added its card."),
+        Entry(auditType: .dynamicType, labels: [
+            "Abbrechen", "Anlegen", "Beginn", "Lesetage: .*", "Geht nie an ChatGPT\\.", "Heute nicht", "Stelle", "Von", "Bis", "\\d+,\\d+",
+            "Leseplan · Abschnitt \\d+ von \\d+",
+        ], screens: ["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"], reason: "Navigation bar buttons, section headers, footers, "
+            + "the labels of the wheel rows and the plan card of the two sheets in the default size: the audit reports a partial lack of Dynamic "
+            + "Type support (collect run 48376197320). Every one of these is a `Text` or `Button` with a text style (`.font(.subheadline)`, "
+            + "`.footnote`, `.title3`) and no fixed size; in the AX5 run of the same sheets (`BibleReadingPlanLargeTextUITests`) all of them grow and "
+            + "wrap, which is the proof that the text is scalable. Same group as the entry for the picker sheets of a GitHub issue above."),
+        Entry(auditType: .textClipped, labels: ["\\d+ Lesetage? im Rückstand · Ende voraussichtlich .*", "Bible Study starten"],
+              screens: withLargeText(["Bible Study starten (Leseplan)"]), reason: "The status line of the plan card (a `Text` in `.footnote` without a "
+            + "line limit, in a `Button` whose accessibility element is the whole card) and the title of the navigation bar of the start sheet (a "
+            + "`UILabel` of the system): the audit reports both as possibly clipped at larger sizes in the default size and in AX5/dark, with the "
+            + "sheet at its large detent (collect run 48376197320). The card has no fixed height (`frame(minHeight:)` only) and the "
+            + "title is drawn by the system, so no frame of the app cuts either text off; the AX5 run reports the same two findings with the sheet at its large detent."),
         Entry(auditType: .textClipped, labels: ["Tagwerk-Kurzbefehle"], screens: siriScreens, reason: "The `ShortcutsLink` is a system control; its "
             + "label \"Tagwerk-Kurzbefehle\" is drawn by the system, and the audit reports it as possibly clipped (default size and AX5). The control "
             + "is not part of the app's own layout and cannot be given a line limit or another style (#188 SI2b)."),
