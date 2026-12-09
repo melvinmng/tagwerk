@@ -56,6 +56,10 @@ check "no fallback when marker missing"   ""  "$(fallback_commit abc123 "" def45
 check "no fallback when installed differs" "" "$(fallback_commit abc123 xyz789 def456)"
 check "no fallback when head is last good" "" "$(fallback_commit abc123 abc123 abc123)"
 
+# Only a profile refresh lets xcodebuild open the Apple ID (provisioning updates); an install of a new commit signs with the cache.
+check "refresh asks for provisioning updates" $'-allowProvisioningUpdates\n-allowProvisioningDeviceRegistration' "$(provisioning_args 1)"
+check "new commit signs with cached profiles" "" "$(provisioning_args 0)"
+
 # should_install <due> <remote head> <last installed> <last good> <last failed>
 check "nothing new, profile fine"         no  "$(should_install no new1 new1 new1 "")"
 check "new main on the device's old state" yes "$(should_install no new2 old1 old1 "")"

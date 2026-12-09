@@ -71,6 +71,17 @@ should_warn() {
   (( $1 - $2 < WARN_WITHIN_SECONDS )) && print yes || print no
 }
 
+# provisioning_args <renew profiles 0|1> -> the xcodebuild arguments for signing, one per line.
+# Only a profile refresh lets xcodebuild talk to Apple (-allowProvisioningUpdates). That reads the Apple ID from the keychain, and
+# when its credentials are incomplete ("missing Xcode-Username") xcodebuild removes the account from Xcode: every loss seen so far
+# (2026-11-24, 2026-12-03, 2026-12-04, 2026-12-09) came right after an hourly install of a new commit. A build without the switch
+# signs with the cached profiles and does not open the account at all.
+provisioning_args() {
+  if [[ "$1" == "1" ]]; then
+    print -l -- -allowProvisioningUpdates -allowProvisioningDeviceRegistration
+  fi
+}
+
 # should_install <due> <remote head> <last installed> <last good> <last failed> -> yes|no
 # Decides whether this run builds and installs. <due> is the profile-refresh state (yes|no, yes with --force).
 # <last installed> is "dev" or empty when the device state is unknown (scripts/install-dev.sh, missing marker).
@@ -358,10 +369,25 @@ attempt_build_and_install() {
     restore_profiles "$PROFILES_ASIDE_DIR" "$PROFILES_DIR"
   fi
 
-  if ! xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
+  local -a provisioning
+  provisioning=(${(f)"$(provisioning_args "$RENEW_PROFILES")"})
+  local build_status=0
+  xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
       -destination "id=$DEVICE_ID" -derivedDataPath "$derived" \
-      -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-      "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1; then
+      "${provisioning[@]}" "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1 || build_status=$?
+  # The cached profiles may not cover the build (a new target or capability, a profile Xcode no longer accepts): then it signs
+  # once more with the provisioning updates, as every build did before.
+  if (( build_status != 0 && RENEW_PROFILES == 0 )) && [[ "$(build_log_has_signing_error "$build_log")" == "yes" \
+      || "$(build_log_missing_account "$build_log")" == "yes" ]]; then
+    log "build: the cached profiles do not sign this build; trying once more with provisioning updates"
+    cp -f -- "$build_log" "${build_log%.log}-cached-profiles.log"
+    provisioning=(${(f)"$(provisioning_args 1)"})
+    build_status=0
+    xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
+        -destination "id=$DEVICE_ID" -derivedDataPath "$derived" \
+        "${provisioning[@]}" "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1 || build_status=$?
+  fi
+  if (( build_status != 0 )); then
     if [[ "$(build_log_missing_account "$build_log")" == "yes" ]]; then
       attempt_account_missing=1
       attempt_message="build: signing failed, no account in Xcode (see $build_log)"
