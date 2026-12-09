@@ -1,14 +1,12 @@
 import XCTest
 
-/// The board of a project (#355). The UI test mode serves "Beispiel-Projekt" with the board of a GitHub view (column field "Status": Ohne
-/// Status, Backlog, Ready, In progress, Blocked, Review, Done; fixed cards, see `ProjectProgressSources.demo`) and the reminder list
-/// "Privat & Haushalt" with the two columns Offen and Erledigt. Two moves have fixed outcomes: "Widget-Größen prüfen" cannot be moved to
-/// "Blocked" (no connection), and "App-Sperre im Fokus-Modus" cannot be closed (no right in its repository).
-final class ProjectBoardUITests: ProjectProgressUITestCase {
+/// Shared steps of the board UI tests: the board of "Beispiel-Projekt" and of a reminder list, its column bar and its cards.
+@MainActor
+class ProjectBoardUITestCase: ProjectProgressUITestCase {
     // MARK: Steps
 
     /// The overview, the page of the project and its row "Board", opened.
-    private func openBoard(_ project: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openBoard(_ project: String, file: StaticString = #filePath, line: UInt = #line) {
         openOverview(file: file, line: line)
         openProject(project, file: file, line: line)
         let entry = app.descendants(matching: .any)[AccessibilityID.ProjectBoard.entryRow].firstMatch
@@ -18,19 +16,34 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
     }
 
     /// An entry of the column bar, by the id of its column ("option:O_ready", "open", "done").
-    private func column(_ id: String) -> XCUIElement {
+    func column(_ id: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectBoard.column(id)].firstMatch
     }
 
-    private func card(_ title: String) -> XCUIElement {
+    func card(_ title: String) -> XCUIElement {
         app.descendants(matching: .any)[AccessibilityID.ProjectBoard.card(title)].firstMatch
     }
 
     /// Chooses a column of the bar and waits until it is the chosen one.
-    private func choose(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
+    func choose(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
         chooseBoardColumn(id, pickerEntry: id, file: file, line: line)
     }
 
+    func count(of id: String) -> String {
+        (column(id).value as? String) ?? ""
+    }
+
+    let ready = "option:O_ready"
+    let progress = "option:O_progress"
+    let blocked = "option:O_blocked"
+    let done = "option:O_done"
+}
+
+/// The board of a project (#355). The UI test mode serves "Beispiel-Projekt" with the board of a GitHub view (column field "Status": Ohne
+/// Status, Backlog, Ready, In progress, Blocked, Review, Done; fixed cards, see `ProjectProgressSources.demo`) and the reminder list
+/// "Privat & Haushalt" with the two columns Offen and Erledigt. Two moves have fixed outcomes: "Widget-Größen prüfen" cannot be moved to
+/// "Blocked" (no connection), and "App-Sperre im Fokus-Modus" cannot be closed (no right in its repository).
+final class ProjectBoardUITests: ProjectBoardUITestCase {
     /// Moves a card through its menu "•••": the entry of the column is the item with that name (the entries of the bar have an
     /// identifier, the items of the menu have none).
     private func move(_ title: String, to columnName: String, file: StaticString = #filePath, line: UInt = #line) {
@@ -41,15 +54,6 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
         XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(columnName)\n\(app.debugDescription)", file: file, line: line)
         item.tap()
     }
-
-    private func count(of id: String) -> String {
-        (column(id).value as? String) ?? ""
-    }
-
-    private let ready = "option:O_ready"
-    private let progress = "option:O_progress"
-    private let blocked = "option:O_blocked"
-    private let done = "option:O_done"
 
     // MARK: Tests
 
@@ -171,9 +175,24 @@ final class ProjectBoardUITests: ProjectProgressUITestCase {
         XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
         let target = column(progress)
         XCTAssertTrue(target.waitForExistence(timeout: Self.timeout))
-        // Slow and with a hold over the target: on a loaded runner a fast drag ends before the drag session has lifted the card
-        // or before the bar entry reports itself as targeted, so the drop never happens.
-        source.press(forDuration: 1.5, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
+        // The card has a context menu and a drag, and both start from the same long press: after the card has been lifted, the menu
+        // "Verschieben nach" opens unless the finger has started to move. When the menu wins, the card stays and the drop never happens:
+        // the recording of CI run 48160785056 (hold 1.5 s) shows the menu open while the finger is dragged, and the same happened in
+        // the failures of the probe series with other holds. Whether the drag or the menu wins depends on the hold, measured on the CI
+        // runners with the same slow drag (passed of runs): 0.35 s 3 of 12, 0.45 s 9 of 12, 0.5 s 19 of 20, 0.55 s 12 of 12,
+        // 0.7 s 1 of 8, 1.0 s 4 of 8, 1.5 s 8 of 8 (and one failure under load in run 48160785056). The drag rests on the bar
+        // entry, so the entry reports itself as targeted before the finger lifts.
+        //
+        // The second cause is the load of the runner: in one run of 16 the card was lifted, but the finger events of the slow drag did
+        // not reach the bar entry (no outline, no drop; the recording shows the card dropping back where it was). A drop that does
+        // not happen changes nothing, so the gesture is made once more, as a user would; the log says when that was needed.
+        for attempt in 1...2 {
+            source.press(forDuration: 0.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
+            if source.waitForNonExistence(timeout: attempt == 1 ? 6 : Self.timeout) { break }
+            print("The drag of the board card did not drop (attempt \(attempt) of 2)")
+            // A menu that opened instead of the drag closes with a tap on the title of the page.
+            if app.staticTexts["Verschieben nach"].exists { app.navigationBars["Board"].staticTexts["Board"].tap() }
+        }
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry In progress does not show 2 cards") { self.count(of: self.progress).contains("2") }
     }
