@@ -339,4 +339,66 @@ struct LocalTaskRecurrenceTests {
         #expect(last.isCompleted)
         #expect(provider.completionDates(in: week).count == 2)
     }
+
+    // MARK: "Only this one" reminder list of a repeating task
+
+    private func repeatingTask(due: DueDate) async throws -> TaskItem {
+        let recurrence = Recurrence(rule: .weekly(interval: 1, weekdays: []), start: PlanDay(due), end: nil, count: nil)
+        return try await provider.create(TaskDraft(title: "Wöchentlich", due: due, recurrence: recurrence))
+    }
+
+    private func onlyDueScopes(of id: TaskID) -> [ReminderOverride.Scope] {
+        ReminderOverrideStore(context: container.mainContext).overrides(for: ReminderOverride.key(task: id)).map(\.scope)
+    }
+
+    @Test func movingARepeatingTask_takesItsOnlyThisOneListAlong() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 27, hour: 12)
+        let moved = DueDate(year: 2026, month: 11, day: 30, hour: 9)
+        let created = try await repeatingTask(due: due)
+        let store = ReminderOverrideStore(context: container.mainContext)
+        let key = ReminderOverride.key(task: created.id)
+        try store.save(ReminderOverride(itemKey: key, scope: .onlyDue(due), offsets: [.before(amount: 1, unit: .days)]))
+        try store.save(ReminderOverride(itemKey: key, scope: .always, offsets: [.before(amount: 3, unit: .hours)]))
+
+        var edit = TaskEdit()
+        edit.due = .set(moved)
+        _ = try await provider.apply(edit, to: created.id, expectedVersion: nil)
+
+        let overrides = store.overrides(for: key)
+        #expect(Set(overrides.map(\.scope)) == [.always, .onlyDue(moved)])
+        #expect(overrides.first { $0.scope == .onlyDue(moved) }?.offsets == [.before(amount: 1, unit: .days)])
+        #expect(overrides.first { $0.scope == .always }?.offsets == [.before(amount: 3, unit: .hours)])
+    }
+
+    @Test func completingAnOccurrence_keepsItsListWithTheOccurrence() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 27, hour: 12)
+        let created = try await repeatingTask(due: due)
+        let store = ReminderOverrideStore(context: container.mainContext)
+        try store.save(ReminderOverride(itemKey: ReminderOverride.key(task: created.id), scope: .onlyDue(due),
+                                        offsets: [.before(amount: 1, unit: .days)]))
+
+        var complete = TaskEdit()
+        complete.isCompleted = .set(true)
+        let advanced = try await provider.apply(complete, to: created.id, expectedVersion: nil)
+        #expect(advanced.due != due)
+        #expect(onlyDueScopes(of: created.id) == [.onlyDue(due)])
+
+        // "Rückgängig" brings the occurrence back, and with it the list that belongs to it.
+        var undo = TaskEdit()
+        undo.isCompleted = .set(false)
+        let reopened = try await provider.apply(undo, to: created.id, expectedVersion: nil)
+        #expect(reopened.due == due)
+        #expect(onlyDueScopes(of: created.id) == [.onlyDue(due)])
+    }
+
+    @Test func movingATaskThatDoesNotRepeat_leavesTheListsAlone() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 27, hour: 12)
+        let created = try await provider.create(TaskDraft(title: "Einmalig", due: due))
+        let store = ReminderOverrideStore(context: container.mainContext)
+        try store.save(ReminderOverride(itemKey: ReminderOverride.key(task: created.id), scope: .always, offsets: [.before(amount: 1, unit: .days)]))
+        var edit = TaskEdit()
+        edit.due = .set(DueDate(year: 2026, month: 11, day: 30, hour: 9))
+        _ = try await provider.apply(edit, to: created.id, expectedVersion: nil)
+        #expect(onlyDueScopes(of: created.id) == [.always])
+    }
 }

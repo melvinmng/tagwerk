@@ -217,9 +217,11 @@ final class AppEnvironment {
         settings.migrateVoiceAnswerLanguageIfNeeded()
         let gateway = EventKitGateway()
         let reminderStore: any ReminderStore = reminderStore ?? gateway
+        let reminderOverrides = ReminderOverrideStore(context: context)
         let reminders = RemindersTaskProvider(store: reminderStore, estimates: SwiftDataEstimateStore(context: context),
                                               selectedListIDs: { settings.selectedReminderListIDs.map(Set.init) },
-                                              excludedListID: { settings.shoppingListID })
+                                              excludedListID: { settings.shoppingListID },
+                                              timeOfDayAlarms: { reminderOverrides.timeOfDayAlarms(forAppleReminder: $0) })
         self.settings = settings
         self.gateway = gateway
         self.reminderStore = reminderStore
@@ -346,7 +348,6 @@ final class AppEnvironment {
             gitHubProvider.issueReference(for: id).map { IssueReference(repository: $0.repository, number: $0.number, nodeID: $0.nodeID) }
         }
         let deadlineMarks = self.planning.deadlineMarks
-        let reminderOverrides = ReminderOverrideStore(context: context)
         self.reminderOverrides = reminderOverrides
         taskList.reminderMarkInputs = { [reminderOverrides, settings] in (reminderOverrides.overrides(), settings.reminderDefaults) }
         planning.eventReminderOverrides = { [reminderOverrides] in reminderOverrides.overrides() }
