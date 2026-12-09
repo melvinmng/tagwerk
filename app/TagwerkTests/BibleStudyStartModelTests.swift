@@ -200,4 +200,100 @@ struct BibleStudyStartModelTests {
         // No suggestion follows from free text.
         #expect(self.model().hint == nil)
     }
+
+    // MARK: Reading plan (#239)
+
+    private let today = PlanDay(year: 2026, month: 12, day: 9)
+
+    /// Romans, a chapter a day from 5 December with three sections read: the next section is 4,1–25.
+    @discardableResult
+    private func readingPlan() throws -> BibleReadingPlanRecord {
+        let record = try #require(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: .chapters, amount: 1,
+                                                          weekdays: Set(1...7), startDay: PlanDay(year: 2026, month: 12, day: 5)))
+        store.markReadingPlanRead(record, throughSection: 2)
+        return record
+    }
+
+    private func planModel() -> BibleStudyStartModel {
+        BibleStudyStartModel(store: store, calendar: calendar, locale: german, today: today)
+    }
+
+    @Test func init_withActivePlan_preselectsThePlanSection() throws {
+        try readingPlan()
+        let model = planModel()
+        #expect(model.book == romans && model.from == reference(4, 1) && model.to == reference(4, 25))
+        #expect(model.isPlanSelected && model.planOffer?.number == 4)
+        #expect(model.planTitle == "Römer · Abschnitt 4 von 16" && model.planPassage == "4,1–25")
+        #expect(model.planStatusLine?.hasPrefix("1 Lesetag im Rückstand") == true)
+    }
+
+    @Test func init_withoutPlan_keepsTheSessionSuggestion() {
+        session(romans, BiblePassage(start: reference(3, 21), end: reference(3, 31)), day: "2026-11-20")
+        let model = planModel()
+        #expect(model.planOffer == nil && !model.isPlanSelected)
+        #expect(model.from == reference(4, 1) && model.to == nil)
+    }
+
+    @Test func isPlanSelected_followsBookAndPassage() throws {
+        try readingPlan()
+        let model = planModel()
+        model.setTo(chapter: 4, verse: 10)
+        #expect(!model.isPlanSelected)
+        model.setTo(chapter: 4, verse: 25)
+        #expect(model.isPlanSelected)
+    }
+
+    @Test func select_otherBook_deselectsThePlan() throws {
+        try readingPlan()
+        let model = planModel()
+        model.select(john)
+        #expect(model.book == john && !model.isPlanSelected && model.planOffer != nil)
+    }
+
+    @Test func select_planBook_selectsThePlanAgain() throws {
+        try readingPlan()
+        let model = planModel()
+        model.select(john)
+        model.select(romans)
+        #expect(model.isPlanSelected && model.from == reference(4, 1) && model.to == reference(4, 25))
+    }
+
+    @Test func selectPlan_restoresThePlanSection_andLeavesFreeText() throws {
+        try readingPlan()
+        let model = planModel()
+        model.usesFreeText = true
+        model.freeText = "Kap. 9"
+        #expect(!model.isPlanSelected)
+        model.selectPlan()
+        #expect(model.isPlanSelected && !model.usesFreeText && model.freeText.isEmpty)
+    }
+
+    @Test func hint_withPlanSelected_namesTheSection() throws {
+        try readingPlan()
+        #expect(planModel().hint == "Leseplan · Abschnitt 4 von 16")
+    }
+
+    @Test func hint_restOfSection_saysRest() throws {
+        let record = try readingPlan()
+        var value = try #require(record.plan)
+        value.readThrough = reference(4, 9)
+        record.apply(value)
+        store.save()
+        let model = planModel()
+        #expect(model.from == reference(4, 10) && model.to == reference(4, 25))
+        #expect(model.hint == "Leseplan · Rest von Abschnitt 4")
+    }
+
+    @Test func startTitle_withPlan_namesTheWholeSection() throws {
+        try readingPlan()
+        #expect(planModel().startTitle == "Sitzung starten · Römer 4,1–25")
+    }
+
+    @Test func start_withPlanSection_storesTheChosenEnd() throws {
+        try readingPlan()
+        planModel().start(day: today)
+        let stored = try #require(store.sessions().first)
+        #expect(stored.startChapter == 4 && stored.startVerse == 1 && stored.endChapter == 4 && stored.endVerse == 25)
+        #expect(stored.passage == "4,1–25")
+    }
 }
