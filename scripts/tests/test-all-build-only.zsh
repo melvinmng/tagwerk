@@ -27,7 +27,7 @@ esac
 STUB
 cat > "$STUB_BIN/xcodegen" <<'STUB'
 #!/bin/zsh
-print -r -- "xcodegen $*" >> "$STUB_XCODEBUILD_CALLS"
+print -r -- "xcodegen watch=${TAGWERK_WATCH:-0} $*" >> "$STUB_XCODEBUILD_CALLS"
 STUB
 cat > "$STUB_BIN/xcrun" <<'STUB'
 #!/bin/zsh
@@ -61,7 +61,13 @@ DESTINATION="platform=iOS Simulator,id=$SIMULATOR_ID"
 
 # Job "fast": package stages and app scheme as build-for-testing, nothing else.
 fast_calls=$(run_script TAGWERK_BUILD_ONLY=1 TAGWERK_SKIP_UI_TESTS=1)
-check "fast: only build-for-testing calls" "0" "$(print -r -- "$fast_calls" | grep -vcE '^(build-for-testing |rc=)')"
+# The watch stage follows the app stage: one plain build of the watch scheme for the watch simulator.
+check "fast: only build-for-testing calls and the watch build" "0" \
+  "$(print -r -- "$fast_calls" | grep -vcE '^(build-for-testing |rc=|build -project Tagwerk.xcodeproj -scheme TagwerkWatch )')"
+check "fast: the watch scheme is built once for the watch simulator" "1" \
+  "$(print -r -- "$fast_calls" | grep -cxF "build -project Tagwerk.xcodeproj -scheme TagwerkWatch -destination generic/platform=watchOS Simulator -derivedDataPath $DERIVED_DIR")"
+check "fast: the project is generated for the phone first and with the watch targets for the watch stage" \
+  "xcodegen watch=0 --quiet|xcodegen watch=1 --quiet" "$(grep '^xcodegen' "$WORK_DIR/calls.txt" | paste -sd'|' -)"
 check "fast: app scheme as the test run builds it" "1" \
   "$(print -r -- "$fast_calls" | grep -cxF "build-for-testing -project Tagwerk.xcodeproj -scheme Tagwerk -destination $DESTINATION -derivedDataPath $DERIVED_DIR")"
 # Package stages: a package that declares a macOS platform is built for the Mac, a package whose tests run in the app scheme
@@ -99,6 +105,7 @@ check "ui: one build-for-testing call of the UI scheme" "$expected_ui" "$(run_sc
 check "ui: selection and retries are ignored" "$expected_ui" \
   "$(run_script TAGWERK_BUILD_ONLY=1 TAGWERK_ONLY_UI_TESTS=1 TAGWERK_UI_TEST_SET=pr TAGWERK_UI_TEST_RETRIES=1)"
 check "ui: no simulator command" "0" "$(grep -c '^xcrun' "$WORK_DIR/calls.txt")"
+check "ui: no watch build" "0" "$(grep -c 'TagwerkWatch' "$WORK_DIR/calls.txt")"
 
 # A test run builds the app and UI schemes with the very same build-for-testing calls as the build-only mode (that is what
 # the CI cache jobs rely on) and then tests without building; the tests never repeat the build.

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Runs all test stages: every local Swift package under app/Packages, the app scheme and the UI tests.
+# Runs all test stages: every local Swift package under app/Packages, the app scheme, the watch build and the UI tests.
 # Stops at the first failing stage and reports which one failed.
 #
 # Package tests run on the Mac (destination platform=macOS) where the package builds for macOS without conditional code,
@@ -19,6 +19,8 @@
 #
 # Environment overrides (unset means the local behaviour):
 #   TAGWERK_SKIP_UI_TESTS=1    skip the UI test stage (fast local iterations)
+#   TAGWERK_WATCH=1           generate the project with the watch targets (app/project-watch.yml). Not needed here: the stage
+#                              "watch build" sets it for its own xcodegen run; the stages before it build the phone alone.
 #   TAGWERK_DEVELOPER_DIR      Xcode developer directory instead of /Applications/Xcode.app
 #   TAGWERK_ONLY_UI_TESTS=1    run only the UI test stage (no package stages, no app unit tests, no String Catalog check)
 #   TAGWERK_TEST_RESULTS_DIR   folder for the .xcresult bundles: one per stage for the tests (<stage>.xcresult) and one for
@@ -856,6 +858,30 @@ else
     tagwerk_release_ui_lock
     (( ui_status == 0 )) || stage_failed
   fi
+fi
+
+# The watch app and its complications build for the watch simulator, which needs the SDK only, not a runtime. They are not part
+# of the project that the stages above built (app/project-watch.yml joins it only with TAGWERK_WATCH=1, so the device install of
+# the phone alone keeps signing); this stage generates the project once more with them, after the stages that must not
+# build the watch app along. Their rules (snapshot, next-up choice, queue, texts) live in TagwerkCore and are tested in the
+# package stage. The string catalog check below reads the .stringsdata of this build.
+CURRENT_STAGE="watch build"
+echo "==> $CURRENT_STAGE"
+if [[ -n "${TAGWERK_ONLY_UI_TESTS:-}" ]]; then
+  echo "    skipped (TAGWERK_ONLY_UI_TESTS)"
+else
+  ( cd "$SCRIPT_DIR" && TAGWERK_WATCH=1 xcodegen --quiet ) || stage_failed
+  run_xcodebuild_watched "$CURRENT_STAGE: build" "$LOG_DIR/watch-build.log" truncate build \
+      -project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme TagwerkWatch -destination 'generic/platform=watchOS Simulator' \
+      -derivedDataPath "$DERIVED" || {
+    FAILED_PHASE="build"
+    grep -E "error:" "$LOG_DIR/watch-build.log" | sort -u | tail -n 30 >&2 || true
+    echo "Full log: $LOG_DIR/watch-build.log" >&2
+    stage_failed
+  }
+  echo "    TagwerkWatch and TagwerkWatchWidget build for watchOS Simulator"
+  # There is no watch test target: the rules are tested in TagwerkCore, and nothing runs on a watch here (no runtime, no watch).
+  echo "    no on-watch tests: the rules run in the TagwerkCore tests, the phone side in TagwerkTests/WatchBridgeTests"
 fi
 
 CURRENT_STAGE="string catalogs"

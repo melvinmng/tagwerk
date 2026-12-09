@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Brings the String Catalogs in line with the source code (plan english-app, Task 1).
 #
-# App and widget: the keys come from the .stringsdata files the compiler writes during a build.
+# App, widget and watch targets (the latter only in a project generated with TAGWERK_WATCH=1): the keys come from the .stringsdata files the compiler writes during a build.
 # Packages: the keys come from the .stringsdata of the package targets in the same build.
 # Hand-maintained catalogs (InfoPlist, AppShortcuts) are not touched.
 #
@@ -54,12 +54,24 @@ trap 'rm -rf "$WORK"; tagwerk_cleanup_run' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 
+# The generated project contains the watch targets only when xcodegen ran with TAGWERK_WATCH=1 (app/project-watch.yml).
+PROJECT_HAS_WATCH=0
+if grep -q "TagwerkWatchWidget" "$APP_DIR/Tagwerk.xcodeproj/project.pbxproj" 2>/dev/null; then PROJECT_HAS_WATCH=1; fi
+
 if (( BUILD && ${#SYNC_ONE} == 0 )); then
   DESTINATION=$(tagwerk_test_destination) || exit 2
   if ! xcodebuild build-for-testing -project "$APP_DIR/Tagwerk.xcodeproj" -scheme Tagwerk -destination "$DESTINATION" \
       -derivedDataPath "$DERIVED" > "$WORK/build.log" 2>&1; then
     tail -n 20 "$WORK/build.log" >&2
     exit 2
+  fi
+  # The watch targets only exist in a project generated with TAGWERK_WATCH=1 (app/project-watch.yml); then they are built too.
+  if (( PROJECT_HAS_WATCH )); then
+    if ! xcodebuild build -project "$APP_DIR/Tagwerk.xcodeproj" -scheme TagwerkWatch -destination 'generic/platform=watchOS Simulator' \
+        -derivedDataPath "$DERIVED" > "$WORK/watch-build.log" 2>&1; then
+      tail -n 20 "$WORK/watch-build.log" >&2
+      exit 2
+    fi
   fi
 fi
 
@@ -117,6 +129,17 @@ for target in Tagwerk TagwerkWidget TagwerkShare; do
   catalog="$APP_DIR/$target/Localizable.xcstrings"
   [[ -f "$catalog" ]] || continue
   files=("$INTERMEDIATES"/*-iphonesimulator/$target.build/Objects-normal/*/*.stringsdata(N))
+  files=(${files:#*ExtractedAppShortcutsMetadata*})
+  sync_catalog "$catalog" "${files[@]}"
+done
+
+# The watch app and its complications are built for the watch simulator (scheme TagwerkWatch). Without the watch targets in
+# the project there is no build output for them, so their catalogs are left alone.
+for target in TagwerkWatch TagwerkWatchWidget; do
+  (( PROJECT_HAS_WATCH )) || { echo "Skipping the $target catalog: the project was generated without the watch targets (TAGWERK_WATCH=1)" >&2; continue; }
+  catalog="$APP_DIR/$target/Localizable.xcstrings"
+  [[ -f "$catalog" ]] || continue
+  files=("$INTERMEDIATES"/*-watchsimulator/$target.build/Objects-normal/*/*.stringsdata(N))
   files=(${files:#*ExtractedAppShortcutsMetadata*})
   sync_catalog "$catalog" "${files[@]}"
 done

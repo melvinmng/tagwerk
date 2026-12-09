@@ -404,9 +404,9 @@ jobs:
             ~/Library/Developer/Xcode/DerivedData
           # Exact key: toolchain, image, manifests and commit; it never exists for a new commit, so the restore keys
           # below pick the newest cache that main saved: same manifests first, then same image, then same Xcode.
-          key: derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
+          key: derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/project-watch.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
           restore-keys: |
-            derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-
+            derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/project-watch.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-
             derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-
 
       - name: ${{ github.event_name == 'push' && 'Build stages, no tests (fast)' || 'Run test stages (fast)' }}
@@ -501,7 +501,7 @@ jobs:
           path: |
             ~/Library/Developer/Tagwerk/DerivedData-ci
             ~/Library/Developer/Xcode/DerivedData
-          key: derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
+          key: derived-fast-${{ env.XCODE_BUILD_VERSION }}-${{ steps.prepare.outputs.image_version }}-${{ hashFiles('app/project.yml', 'app/project-watch.yml', 'app/Packages/*/Package.swift', 'app/Packages/*/Package.resolved') }}-${{ github.sha }}
 
   ui:
     # A push to main only builds (one job, it refreshes the cache); pull requests, nightly and manual runs run the shards.
