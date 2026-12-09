@@ -45,6 +45,11 @@ pushed or is not at the same commit as its remote branch, because a run of anoth
 check of the inputs runs here (scripts/ci-dispatch-plan.py) that the workflow runs: a selection that does not exist or repetitions
 that do not fit the time budget of a job are refused in seconds.
 
+Calls of `gh` that only read (the list of runs, the poll of the run, the logs) are tried again after a pause when GitHub answers with a
+server error (5xx) or the connection breaks or times out: up to five more tries (2, 5, 12, 20, 30 s), and a wait that gets no answer at
+all goes on polling for up to ten minutes. Errors of the client (not found, no access, rate limit) are reported at once. The dispatch is
+never repeated, because a try whose answer was lost could start a second run.
+
 Exit codes: 0 all jobs passed, 1 a job failed (tests failed), 2 usage error, 3 refused before dispatch (branch state or inputs),
 4 the wait timed out (the run keeps going: --attach RUN_ID), 5 the dispatch worked but the run was not found, 6 the run was cancelled.
 A local run uses the same codes (0 passed, 1 failed, 3 refused, 6 stopped by a signal); a run that moved to GitHub ends with the code of
@@ -208,6 +213,32 @@ def retried_block_from_log(text):
     return []
 
 
+# A failure of `gh` that is worth another try: an error of the server (5xx), a connection that broke or did not come up, a timeout.
+# Everything with an HTTP status of the client (401, 403, 404, 422, 429 ...) is a hard error that another try does not change.
+HARD_HTTP_ERROR = re.compile(r"\bHTTP 4\d\d\b|\(4\d\d\)")
+TRANSIENT_ERROR = re.compile(
+    r"\bHTTP 5\d\d\b|\(5\d\d\)|bad gateway|service unavailable|gateway time-?out|internal server error|"
+    r"connection reset|connection refused|connection timed out|broken pipe|unexpected eof|\beof\b|i/o timeout|timed out|"
+    r"tls handshake timeout|temporary failure in name resolution|no such host|server misbehaving|network is unreachable|"
+    r"error connecting to|stream error", re.IGNORECASE)
+# The pauses before the second, third ... attempt of a `gh` call that reads (about a minute in all); a call that fails five times in a
+# row raises its error.
+RETRY_DELAYS = (2.0, 5.0, 12.0, 20.0, 30.0)
+# How long `wait_for_run` keeps polling when every call fails with a transient error (GitHub down for a while), before it gives up and
+# says how to continue with --attach.
+OUTAGE_LIMIT_SECONDS = 600.0
+
+
+class TransientError(RuntimeError):
+    """A `gh` call failed with an error that another try could have cured, and the tries are used up."""
+
+
+def is_transient_failure(text):
+    """Whether the error text of a failed `gh` call names a transient failure of GitHub or the connection (not an answer of GitHub that a
+    second try repeats: not found, no access, a refused request)."""
+    return not HARD_HTTP_ERROR.search(text) and bool(TRANSIENT_ERROR.search(text))
+
+
 # --- side effects --------------------------------------------------------------------------------------------------------------------
 
 def run_command(arguments, check=True, input_text=None):
@@ -215,6 +246,27 @@ def run_command(arguments, check=True, input_text=None):
     if check and result.returncode != 0:
         raise RuntimeError(f"{' '.join(arguments)} failed ({result.returncode}): {(result.stderr or result.stdout).strip()}")
     return result
+
+
+def run_gh(arguments, check=True, input_text=None):
+    """Runs `gh` for a call that only reads and can be repeated; a transient failure is tried again after the pauses of RETRY_DELAYS
+    (raises TransientError when they are used up), a hard error (not found, no access) is reported at once. Never use it for a call that
+    changes something (the dispatch): a try that arrived although its answer was lost would do it twice."""
+    delays = RETRY_DELAYS
+    for attempt in range(len(delays) + 1):
+        result = run_command(["gh", *arguments], check=False, input_text=input_text)
+        if result.returncode == 0:
+            return result
+        text = (result.stderr or result.stdout).strip()
+        transient = is_transient_failure(text)
+        if not transient or attempt == len(delays):
+            if not check:
+                return result
+            message = f"gh {' '.join(arguments)} failed ({result.returncode}): {text}"
+            raise TransientError(message) if transient else RuntimeError(message)
+        print(f"Note: gh {arguments[0]} failed with a transient error ({text.splitlines()[0] if text else result.returncode}); "
+              f"trying again in {delays[attempt]:g} s (attempt {attempt + 2} of {len(delays) + 1}).", file=sys.stderr, flush=True)
+        time.sleep(delays[attempt])
 
 
 def git(*arguments, check=True):
@@ -269,8 +321,8 @@ def locate_run(branch, token, head_sha, deadline_seconds=180):
     deadline = time.monotonic() + deadline_seconds
     interval = min(5.0, poll_seconds())
     while True:
-        listing = run_command(["gh", "run", "list", "--workflow", WORKFLOW_FILE, "--event", "workflow_dispatch", "--branch", branch,
-                               "--limit", "50", "--json", "databaseId,displayTitle,headSha,status,conclusion,url,createdAt"]).stdout
+        listing = run_gh(["run", "list", "--workflow", WORKFLOW_FILE, "--event", "workflow_dispatch", "--branch", branch,
+                          "--limit", "50", "--json", "databaseId,displayTitle,headSha,status,conclusion,url,createdAt"]).stdout
         run = find_run(json.loads(listing or "[]"), token, head_sha)
         if run:
             return run
@@ -280,15 +332,30 @@ def locate_run(branch, token, head_sha, deadline_seconds=180):
 
 
 def view_run(run_id):
-    return json.loads(run_command(["gh", "run", "view", str(run_id), "--json", "status,conclusion,jobs,url,displayTitle,headSha"]).stdout)
+    return json.loads(run_gh(["run", "view", str(run_id), "--json", "status,conclusion,jobs,url,displayTitle,headSha"]).stdout)
 
 
 def wait_for_run(run_id, timeout_minutes):
-    """Polls until the run is completed; returns the final view, or None on timeout. Prints a line whenever the job states change."""
+    """Polls until the run is completed; returns the final view, or None on timeout. Prints a line whenever the job states change.
+    A poll that fails with a transient error (after the tries of `run_gh`) does not end the wait: it is repeated at the next poll, for up
+    to OUTAGE_LIMIT_SECONDS of failures in a row."""
     deadline = time.monotonic() + timeout_minutes * 60
     last_line, last_print = "", 0.0
+    failing_since = None
     while True:
-        view = view_run(run_id)
+        try:
+            view = view_run(run_id)
+            failing_since = None
+        except TransientError as failure:
+            failing_since = failing_since or time.monotonic()
+            if time.monotonic() - failing_since > OUTAGE_LIMIT_SECONDS:
+                raise
+            print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] GitHub does not answer ({failure}); the wait goes on.",
+                  file=sys.stderr, flush=True)
+            if time.monotonic() > deadline:
+                return None
+            time.sleep(poll_seconds())
+            continue
         line = progress_summary(view.get("jobs", []))
         if line != last_line or time.monotonic() - last_print > 600:
             print(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] {view.get('status')}: {line}", flush=True)
@@ -302,7 +369,7 @@ def wait_for_run(run_id, timeout_minutes):
 
 def download_report(run_id, out_dir):
     """Downloads the artifact ui-report of a repetition series; returns its text or None."""
-    result = run_command(["gh", "run", "download", str(run_id), "-n", "ui-report", "-D", str(out_dir)], check=False)
+    result = run_gh(["run", "download", str(run_id), "-n", "ui-report", "-D", str(out_dir)], check=False)
     report = Path(out_dir) / "ui-report.txt"
     return report.read_text() if result.returncode == 0 and report.is_file() else None
 
@@ -314,14 +381,14 @@ def job_log(job_id):
     """The log of a job as plain text ('' when it cannot be read). The log has terminal escape sequences, which `gh api` refuses to print
     unless it is told to (--allow-escape-sequences, gh 2.104); an older gh without the flag prints them as they are."""
     endpoint = f"repos/{{owner}}/{{repo}}/actions/jobs/{job_id}/logs"
-    result = run_command(["gh", "api", "--allow-escape-sequences", endpoint], check=False)
+    result = run_gh(["api", "--allow-escape-sequences", endpoint], check=False)
     if result.returncode != 0:
-        result = run_command(["gh", "api", endpoint], check=False)
+        result = run_gh(["api", endpoint], check=False)
     return ANSI_SEQUENCE.sub("", result.stdout) if result.returncode == 0 else ""
 
 
 def artifact_names(run_id):
-    result = run_command(["gh", "api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts", "--jq", ".artifacts[].name"], check=False)
+    result = run_gh(["api", f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/artifacts", "--jq", ".artifacts[].name"], check=False)
     return result.stdout.split() if result.returncode == 0 else []
 
 
@@ -448,6 +515,24 @@ def build_parser():
     return parser
 
 
+def wait_and_print(run_id, timeout_minutes, out_dir):
+    """Waits for the run and prints its result; returns the exit code. A GitHub that stays unreachable ends the wait like a timeout (the
+    run keeps going), not like a failed test."""
+    try:
+        view = wait_for_run(run_id, timeout_minutes)
+    except TransientError as failure:
+        print(f"Error: {failure}\nThe run is not affected: scripts/ci-remote-test.py --attach {run_id}", file=sys.stderr)
+        return EXIT_TIMEOUT
+    except RuntimeError as failure:
+        print(f"Error: {failure}", file=sys.stderr)
+        return EXIT_USAGE
+    if view is None:
+        print(f"Timed out after {timeout_minutes} minutes; the run is still going: scripts/ci-remote-test.py --attach {run_id}")
+        return EXIT_TIMEOUT
+    print_result(run_id, view, out_dir)
+    return exit_code_for(view, view.get("jobs", []))
+
+
 def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir):
     """The GitHub path: dispatch, find the run, wait, print the result. Returns the exit code."""
     token = new_token()
@@ -473,12 +558,7 @@ def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir
     print(f"Run {run_id} started: {run.get('url')}   (continue later with: scripts/ci-remote-test.py --attach {run_id})", flush=True)
     if arguments.no_wait:
         return EXIT_PASSED
-    view = wait_for_run(run_id, arguments.timeout)
-    if view is None:
-        print(f"Timed out after {arguments.timeout} minutes; the run is still going: scripts/ci-remote-test.py --attach {run_id}")
-        return EXIT_TIMEOUT
-    print_result(run_id, view, out_dir)
-    return exit_code_for(view, view.get("jobs", []))
+    return wait_and_print(run_id, arguments.timeout, out_dir)
 
 
 def decide_where(arguments, selection, plan, settings, override, branch_note=None):
@@ -512,12 +592,7 @@ def main(argv):
     out_dir = Path(arguments.out) if arguments.out else Path(tempfile.mkdtemp(prefix="tagwerk-ci-"))
 
     if arguments.attach:
-        view = wait_for_run(arguments.attach, arguments.timeout)
-        if view is None:
-            print(f"Timed out after {arguments.timeout} minutes; the run is still going: scripts/ci-remote-test.py --attach {arguments.attach}")
-            return EXIT_TIMEOUT
-        print_result(arguments.attach, view, out_dir)
-        return exit_code_for(view, view.get("jobs", []))
+        return wait_and_print(arguments.attach, arguments.timeout, out_dir)
 
     if arguments.where not in ("auto", "github", "local"):
         print(f"TAGWERK_CI_WHERE={arguments.where!r} is not valid (auto, github or local).", file=sys.stderr)
