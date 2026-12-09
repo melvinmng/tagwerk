@@ -87,4 +87,41 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         XCTAssertTrue(reopened.waitForExistence(timeout: Self.timeout), "The reopened card is not in Ready")
         XCTAssertFalse(reopened.label.contains("erledigt"), "The reopened issue is still marked as done: \(reopened.label)")
     }
+
+    /// Goes back from the board to the list of tasks (board, project page, overview).
+    private func leaveTheBoardToTheTaskList(file: StaticString = #filePath, line: UInt = #line) {
+        let entry = app.buttons[AccessibilityID.ProjectProgress.entryRow].firstMatch
+        var pops = 0
+        while !entry.exists, pops < 4 {
+            app.navigationBars.buttons.firstMatch.tap()
+            pops += 1
+        }
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The list of tasks did not come back\n\(app.debugDescription)", file: file, line: line)
+    }
+
+    /// A board that was open and is opened again shows what happened to its issues meanwhile, without the minutes the project waits
+    /// before it reads again: completing the issue in the list of tasks (swipe) moves its card to Done.
+    func testCompletingAnIssueInTheTaskListMovesItsCardWhenTheBoardIsOpenedAgain() {
+        openBoard("Beispiel-Projekt")
+        XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout), "The card is not in Ready")
+        XCTAssertTrue(count(of: ready).contains("2"), "The entry Ready does not show 2 cards: \(count(of: ready))")
+        leaveTheBoardToTheTaskList()
+
+        let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Sprachmodell wechseln")].firstMatch
+        scrollTo(row)
+        row.swipeRight()
+        tapButton("Erledigt")
+        waitUntilGone(row)
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after completing the issue")
+        // The capsule sits above the tab bar for a few seconds; the board is opened without it in the way.
+        XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed")
+
+        openBoard("Beispiel-Projekt")
+        eventually("The entry Done does not show 5 cards: \(count(of: done))") { self.count(of: self.done).contains("5") }
+        eventually("The entry Ready does not show 1 card: \(count(of: ready))") { self.count(of: self.ready).contains("1") }
+        choose(done)
+        let completed = card("Sprachmodell wechseln")
+        XCTAssertTrue(completed.waitForExistence(timeout: Self.timeout), "The completed issue is not in Done")
+        XCTAssertTrue(completed.label.contains("erledigt"), "The card is not marked as done: \(completed.label)")
+    }
 }

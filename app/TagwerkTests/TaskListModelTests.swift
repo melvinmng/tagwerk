@@ -160,6 +160,38 @@ struct TaskListModelTests {
         #expect(model.items.contains { $0.id == id && !$0.isCompleted })
     }
 
+    /// The open projects follow every completion and reopening through this one hook (`AppEnvironment`), so each path of the app that
+    /// completes or reopens a task has to report it: the selection, the editor, "Rückgängig" and the search.
+    @Test func everyWayToCompleteOrReopenReportsTheCompletionChange() async throws {
+        let extra = makeTask("Zeitung", source: .local)
+        local.tasks.append(extra)
+        let model = makeModel()
+        await model.reload()
+        var reported: [(TaskID, Bool)] = []
+        model.onCompletionChanged = { id, flag in reported.append((id, flag)) }
+        let bike = TaskID(source: .local, rawValue: "Fahrrad")
+        let shopping = TaskID(source: .reminders, rawValue: "Einkaufen")
+
+        // Context menu, swipe and the selection of several rows.
+        await model.complete([bike, shopping])
+        #expect(Set(reported.map(\.0)) == [bike, shopping] && reported.allSatisfy { $0.1 })
+        // "Rückgängig" reopens the task completed last.
+        await model.undoComplete()
+        #expect(reported.last?.0 == shopping && reported.last?.1 == false)
+        // The editor completes a task of the list.
+        reported = []
+        var edited = try #require(model.items.first { $0.id == extra.id })
+        edited.isCompleted = true
+        model.didSave(edited)
+        await waitUntil { !reported.isEmpty }
+        #expect(reported.count == 1 && reported[0].0 == extra.id && reported[0].1 == true)
+        // The search reopens a completed task that is not in the list.
+        reported = []
+        let reopened = await model.reopen(edited)
+        #expect(reopened != nil)
+        #expect(reported.count == 1 && reported[0].0 == extra.id && reported[0].1 == false)
+    }
+
     @Test func didSave_editingAnAlreadyCompletedTask_offersNoUndo() async {
         let model = makeModel()
         await model.reload()

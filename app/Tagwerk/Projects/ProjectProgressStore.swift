@@ -51,6 +51,15 @@ enum ProjectLoadFailure: Error, Equatable {
 extension ProjectProgressReference.Kind {
     /// GitHub projects and repositories: the sources whose loaded state is kept on the device.
     var isGitHub: Bool { self == .gitHubProject || self == .gitHubRepository }
+
+    /// The source of the tasks the project lists; a card of the project has the `rawValue` of its `TaskID` as `ProjectItemFact.id`.
+    var taskSource: TaskSource {
+        switch self {
+        case .gitHubProject, .gitHubRepository: .github
+        case .remindersList: .reminders
+        case .local: .local
+        }
+    }
 }
 
 /// Keeps the loaded items of the GitHub projects and repositories on the device, so the project progress shows them after a restart
@@ -171,18 +180,15 @@ final class ProjectProgressStore {
     /// The layout of the board of a project; `nil` while nothing is known of it.
     func layout(of reference: ProjectProgressReference) -> ProjectBoardLayout? { state(of: reference).load?.layout }
 
-    /// Loads the projects again that are shown, after "Rückgängig" changed a task they list. GitHub projects only when `includingGitHub`.
-    func refreshLoaded(includingGitHub: Bool) async {
-        for reference in catalog.references where state(of: reference).load != nil && (includingGitHub || !reference.kind.isGitHub) {
-            await load(reference, force: true)
-        }
-    }
-
-    /// Loads the GitHub projects again that are shown and list the issue `nodeID`, after "Rückgängig" reopened it: a board that is open
-    /// would otherwise show the card as completed until the next load. Other GitHub projects stay as they are (one request per project).
-    func refreshLoadedGitHub(containingIssue nodeID: String) async {
-        for reference in catalog.references where reference.kind.isGitHub {
-            guard let loaded = state(of: reference).load, loaded.facts.contains(where: { $0.id == nodeID }) else { continue }
+    /// Loads the projects again that are shown and list the task `id`, after it was completed or reopened anywhere in the app (the task
+    /// list, the editor, the plan, the search, the assistant functions, "Rückgängig"). A project that is open would otherwise show the
+    /// old state of the card until it is read again, up to `maxAge` later. Only the projects of the source of the task that are loaded and
+    /// list it are read (one request per GitHub project); the others stay as they are. A card that is being moved from the board is
+    /// left to that move, which reads the project again itself.
+    func refreshLoaded(containingTask id: TaskID) async {
+        guard !movingIDs.contains(id.rawValue) else { return }
+        for reference in catalog.references where reference.kind.taskSource == id.source {
+            guard let loaded = state(of: reference).load, loaded.facts.contains(where: { $0.id == id.rawValue }) else { continue }
             await load(reference, force: true)
         }
     }
