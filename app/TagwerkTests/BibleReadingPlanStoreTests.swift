@@ -1,0 +1,266 @@
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// Bible reading plans on the notes store (#239): storing, advancing from sessions, manual changes. All texts are invented.
+@MainActor
+struct BibleReadingPlanStoreTests {
+    final class Clock { var now = testNow() }
+    let container: ModelContainer
+    let clock = Clock()
+    let store: NoteStore
+    let german = Locale(identifier: "de_DE")
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "de_DE")
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        return calendar
+    }()
+    let today = PlanDay(year: 2026, month: 12, day: 9)
+
+    init() throws {
+        container = try ModelContainerFactory.make(inMemory: true)
+        let clock = self.clock
+        store = NoteStore(context: container.mainContext, now: { clock.now })
+    }
+
+    private var romans: BibleBook { BibleBooks.book(number: 45)! }
+    private var john: BibleBook { BibleBooks.book(number: 43)! }
+    private func ref(_ chapter: Int, _ verse: Int) -> BibleReference { BibleReference(chapter: chapter, verse: verse) }
+
+    @discardableResult
+    private func createRomansPlan(unit: BibleReadingUnit = .chapters, amount: Int = 1, weekdays: Set<Int> = Set(1...7)) throws -> BibleReadingPlanRecord {
+        try #require(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: unit, amount: amount,
+                                             weekdays: weekdays, startDay: today))
+    }
+
+    /// Starts and completes a session of `book` over `passage`; the end is the one chosen when completing.
+    private func readSession(book: BibleBook? = nil, _ passage: BiblePassage?, freeText: String? = nil) -> BibleStudySessionRecord {
+        let started = store.startSession(book: book ?? romans, passage: passage, freeText: freeText, dayKey: today.dayKey,
+                                         dateText: "09.12.2026", locale: german)
+        store.completeSession(started.session.id, end: passage?.end)
+        return started.session
+    }
+
+    @Test func createPlan_storesSectionsAndIsActive() throws {
+        let record = try createRomansPlan()
+        #expect(record.isActive && record.book == "45" && record.unit == .chapters && record.amount == 1)
+        #expect(record.startDayKey == "2026-12-09" && record.anchorDayKey == "2026-12-09" && record.anchorSection == 0)
+        #expect(record.weekdayMask == 127)
+        let plan = try #require(record.plan)
+        #expect(plan.sections.count == 16 && plan.doneCount == 0)
+        #expect(store.activeReadingPlan?.id == record.id)
+        #expect(store.readingPlans().count == 1)
+    }
+
+    @Test func createPlan_whileOneRuns_isRefused() throws {
+        try createRomansPlan()
+        let second = store.createReadingPlan(book: john, fromChapter: 1, toChapter: 21, unit: .chapters, amount: 1,
+                                             weekdays: Set(1...7), startDay: today)
+        #expect(second == nil && store.readingPlans().count == 1)
+    }
+
+    @Test func createPlan_invalidRange_isRefused() {
+        #expect(store.createReadingPlan(book: romans, fromChapter: 5, toChapter: 4, unit: .chapters, amount: 1,
+                                        weekdays: [], startDay: today) == nil)
+        #expect(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 17, unit: .chapters, amount: 1,
+                                        weekdays: [], startDay: today) == nil)
+        #expect(store.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: .chapters, amount: 0,
+                                        weekdays: [], startDay: today) == nil)
+        #expect(store.readingPlans().isEmpty)
+    }
+
+    @Test func record_roundTripsThroughThePlanValue() throws {
+        let record = try createRomansPlan(weekdays: [2, 3, 4, 5, 6])
+        var plan = try #require(record.plan)
+        plan.markRead(throughSection: 2)
+        plan.redistribute(from: PlanDay(year: 2026, month: 12, day: 12))
+        record.apply(plan)
+        #expect(record.plan == plan)
+        #expect(record.weekdays == [2, 3, 4, 5, 6])
+        record.sectionsData = Data("not json".utf8)
+        #expect(record.plan == nil)
+        record.sectionsData = nil
+        #expect(record.plan == nil)
+    }
+
+    @Test func completeSession_contiguous_advancesThePlan() throws {
+        let record = try createRomansPlan()
+        _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))
+        #expect(record.plan?.doneCount == 1)
+        #expect(record.plan?.next?.passage == BiblePassage(start: ref(2, 1), end: ref(2, 29)))
+    }
+
+    @Test func completeSession_openEndChosenWhileCompleting_advancesToThatEnd() throws {
+        let record = try createRomansPlan()
+        let started = store.startSession(book: romans, passage: BiblePassage(start: ref(1, 1)), dayKey: today.dayKey,
+                                         dateText: "09.12.2026", locale: german)
+        store.completeSession(started.session.id, end: ref(1, 20))
+        #expect(record.plan?.readThrough == ref(1, 20))
+        #expect(record.plan?.next?.isRest == true)
+    }
+
+    @Test func completeSession_twice_advancesOnce() throws {
+        let record = try createRomansPlan()
+        let session = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))
+        store.completeSession(session.id, end: ref(2, 29))
+        #expect(record.plan?.readThrough == ref(1, 32))
+    }
+
+    @Test func completeSession_otherBook_leavesThePlanAlone() throws {
+        let record = try createRomansPlan()
+        _ = readSession(book: john, BiblePassage(start: ref(1, 1), end: ref(1, 51)))
+        #expect(record.plan?.doneCount == 0)
+    }
+
+    @Test func completeSession_freeText_leavesThePlanAlone() throws {
+        let record = try createRomansPlan()
+        _ = readSession(nil, freeText: "Einleitung")
+        #expect(record.plan?.doneCount == 0)
+    }
+
+    @Test func completeSession_sessionAfterGap_leavesThePlanAlone() throws {
+        let record = try createRomansPlan()
+        _ = readSession(BiblePassage(start: ref(3, 1), end: ref(3, 31)))
+        #expect(record.plan?.doneCount == 0)
+    }
+
+    @Test func completeSession_lastSection_closesThePlan() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 14)
+        _ = readSession(BiblePassage(start: ref(16, 1), end: ref(16, 27)))
+        #expect(record.plan?.isFinished == true)
+        #expect(record.closedAt == clock.now)
+        #expect(store.activeReadingPlan == nil)
+        #expect(store.latestClosedReadingPlan?.id == record.id)
+    }
+
+    @Test func markRead_andReopen_moveThePointer() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 4)
+        #expect(record.plan?.doneCount == 5)
+        store.reopenReadingPlan(record, fromSection: 2)
+        #expect(record.plan?.doneCount == 2)
+        store.reopenReadingPlan(record, fromSection: 0)
+        #expect(record.plan?.readThrough == nil && record.readChapter == 0)
+    }
+
+    @Test func markRead_lastSection_closesThePlan() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 15)
+        #expect(record.closedAt != nil && store.activeReadingPlan == nil)
+    }
+
+    @Test func reopen_closedPlan_reactivatesIt_unlessAnotherRuns() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 15)
+        store.reopenReadingPlan(record, fromSection: 15)
+        #expect(record.isActive && record.plan?.doneCount == 15)
+
+        store.markReadingPlanRead(record, throughSection: 15)
+        let other = try #require(store.createReadingPlan(book: john, fromChapter: 1, toChapter: 21, unit: .chapters, amount: 1,
+                                                         weekdays: [], startDay: today))
+        store.reopenReadingPlan(record, fromSection: 15)
+        #expect(record.closedAt != nil && store.activeReadingPlan?.id == other.id)
+        #expect(record.plan?.doneCount == 15)
+    }
+
+    @Test func updatePlan_changedPace_resplitsAndReschedules() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 7)
+        let later = PlanDay(year: 2026, month: 12, day: 12)
+        store.updateReadingPlan(record, unit: .verses, amount: 15, weekdays: Set(1...7), today: later)
+        let plan = try #require(record.plan)
+        #expect(record.unit == .verses && record.amount == 15)
+        #expect(plan.doneCount == 8 && plan.sections[8].passage == BiblePassage(start: ref(9, 1), end: ref(9, 17)))
+        #expect(plan.anchorDay == later && plan.anchorSection == 8)
+        #expect(plan.status(today: later, calendar: calendar) == .dueToday)
+    }
+
+    @Test func updatePlan_onlyWeekdays_keepsSections() throws {
+        let record = try createRomansPlan()
+        let before = try #require(record.plan).sections
+        store.updateReadingPlan(record, unit: .chapters, amount: 1, weekdays: [2, 3, 4, 5, 6], today: today)
+        #expect(record.plan?.sections == before)
+        #expect(record.weekdays == [2, 3, 4, 5, 6])
+    }
+
+    @Test func redistribute_clearsTheBacklog() throws {
+        let record = try createRomansPlan()
+        let later = PlanDay(year: 2026, month: 12, day: 12)
+        #expect(record.plan?.status(today: later, calendar: calendar) == .behind(readingDays: 3))
+        store.redistributeReadingPlan(record, today: later)
+        #expect(record.plan?.status(today: later, calendar: calendar) == .dueToday)
+    }
+
+    @Test func closePlan_keepsSessionsAndNotes() throws {
+        let record = try createRomansPlan()
+        _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))
+        store.closeReadingPlan(record)
+        #expect(record.closedAt == clock.now && store.activeReadingPlan == nil)
+        #expect(store.sessions().count == 1 && store.bibleNote(bookKey: "45") != nil)
+    }
+
+    @Test func deletePlan_removesOnlyThePlan() throws {
+        let record = try createRomansPlan()
+        _ = readSession(BiblePassage(start: ref(1, 1), end: ref(1, 32)))
+        store.deleteReadingPlan(record)
+        #expect(store.readingPlans().isEmpty)
+        #expect(store.sessions().count == 1 && store.bibleNote(bookKey: "45") != nil)
+    }
+
+    @Test func offer_namesNextSectionStatusAndEnd() throws {
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 7)
+        let offer = try #require(store.readingPlanOffer(today: today, calendar: calendar))
+        #expect(offer.planID == record.id && offer.book.number == 45)
+        #expect(offer.next.passage == BiblePassage(start: ref(9, 1), end: ref(9, 33)))
+        #expect(offer.number == 9 && offer.sectionCount == 16)
+        #expect(offer.status == .behind(readingDays: 1))
+        #expect(offer.projectedEnd == PlanDay(year: 2026, month: 12, day: 16))
+    }
+
+    @Test func offer_withoutActivePlan_isNil() throws {
+        #expect(store.readingPlanOffer(today: today, calendar: calendar) == nil)
+        let record = try createRomansPlan()
+        store.closeReadingPlan(record)
+        #expect(store.readingPlanOffer(today: today, calendar: calendar) == nil)
+    }
+
+    @Test func reminderPlanPassage_namesBookAndNextSection() throws {
+        #expect(store.reminderPlanPassage() == nil)
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 7)
+        let reminder = try #require(store.reminderPlanPassage())
+        #expect(reminder.book.number == 45)
+        #expect(reminder.passage == BiblePassage(start: ref(9, 1), end: ref(9, 33)))
+    }
+
+    @Test func everyChange_notifiesBibleStudyObserver() throws {
+        var changes = 0
+        store.onBibleStudyChanged = { changes += 1 }
+        let record = try createRomansPlan()
+        #expect(changes == 1)
+        store.markReadingPlanRead(record, throughSection: 2)
+        #expect(changes == 2)
+        store.reopenReadingPlan(record, fromSection: 1)
+        #expect(changes == 3)
+        store.redistributeReadingPlan(record, today: today)
+        #expect(changes == 4)
+        store.updateReadingPlan(record, unit: .verses, amount: 15, weekdays: Set(1...7), today: today)
+        #expect(changes == 5)
+        store.closeReadingPlan(record)
+        #expect(changes == 6)
+        store.deleteReadingPlan(record)
+        #expect(changes == 7)
+    }
+
+    @Test func planChanges_doNotTouchTheHabitRevision() throws {
+        let before = store.habitRevision
+        let record = try createRomansPlan()
+        store.markReadingPlanRead(record, throughSection: 1)
+        #expect(store.habitRevision == before)
+    }
+}

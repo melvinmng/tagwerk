@@ -34,6 +34,7 @@ final class NoteStore {
     @ObservationIgnored let notesCache = NoteFetchCache<NoteRecord>()
     @ObservationIgnored let foldersCache = NoteFetchCache<NoteFolderRecord>()
     @ObservationIgnored let sessionsCache = NoteFetchCache<BibleStudySessionRecord>()
+    @ObservationIgnored let readingPlansCache = NoteFetchCache<BibleReadingPlanRecord>()
     @ObservationIgnored private var privateFolderIDsCache: Set<UUID>?
     @ObservationIgnored private var pendingFlushes: [UUID: @MainActor () -> Void] = [:]
     @ObservationIgnored nonisolated(unsafe) private var didSaveObserver: (any NSObjectProtocol)?
@@ -69,6 +70,7 @@ final class NoteStore {
         notesCache.invalidate()
         foldersCache.invalidate()
         sessionsCache.invalidate()
+        readingPlansCache.invalidate()
         privateFolderIDsCache = nil
     }
 
