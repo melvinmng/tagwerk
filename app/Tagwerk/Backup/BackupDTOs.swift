@@ -1182,6 +1182,8 @@ struct ReminderOverrideBackup: BackupEntity {
     var storageRaw: String
     var offsetsData: Data
     var updatedAt: Date
+    /// Missing in a backup written before the anchor existed.
+    var anchorDueData: Data?
 
     init(_ record: ReminderOverrideRecord) {
         key = record.key
@@ -1191,6 +1193,7 @@ struct ReminderOverrideBackup: BackupEntity {
         storageRaw = record.storageRaw
         offsetsData = record.offsetsData
         updatedAt = record.updatedAt
+        anchorDueData = record.anchorDueData
     }
 
     func makeRecord() -> ReminderOverrideRecord {
@@ -1201,6 +1204,7 @@ struct ReminderOverrideBackup: BackupEntity {
         record.scopeValue = scopeValue
         record.storageRaw = storageRaw
         record.offsetsData = offsetsData
+        record.anchorDueData = anchorDueData
         return record
     }
 }
