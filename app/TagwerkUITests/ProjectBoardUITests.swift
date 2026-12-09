@@ -182,7 +182,17 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
         // runners with the same slow drag (passed of runs): 0.35 s 3 of 12, 0.45 s 9 of 12, 0.5 s 19 of 20, 0.55 s 12 of 12,
         // 0.7 s 1 of 8, 1.0 s 4 of 8, 1.5 s 8 of 8 (and one failure under load in run 48160785056). The drag rests on the bar
         // entry, so the entry reports itself as targeted before the finger lifts.
-        source.press(forDuration: 0.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
+        //
+        // The second cause is the load of the runner: in one run of 16 the card was lifted, but the finger events of the slow drag did
+        // not reach the bar entry (no outline, no drop; the recording shows the card dropping back where it was). A drop that does
+        // not happen changes nothing, so the gesture is made once more, as a user would; the log says when that was needed.
+        for attempt in 1...2 {
+            source.press(forDuration: 0.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
+            if source.waitForNonExistence(timeout: attempt == 1 ? 6 : Self.timeout) { break }
+            print("The drag of the board card did not drop (attempt \(attempt) of 2)")
+            // A menu that opened instead of the drag closes with a tap on the title of the page.
+            if app.staticTexts["Verschieben nach"].exists { app.navigationBars["Board"].staticTexts["Board"].tap() }
+        }
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry In progress does not show 2 cards") { self.count(of: self.progress).contains("2") }
     }
