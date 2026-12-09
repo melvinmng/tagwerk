@@ -28,6 +28,15 @@ case "$*" in
   *-list*) print '{"workspace": {"schemes": []}}' ;;
   *-showBuildSettings*) print '    PRODUCT_BUNDLE_IDENTIFIER = de.tagwerk.stub' ;;
   test-without-building*-scheme\ TagwerkUITests*)
+    # STUB_UNREACHABLE_CALLS: the number of UI test calls that cannot reach the test runner (no test starts).
+    local unreachable_count=$(grep -c '^test-without-building ' "$STUB_XCODEBUILD_CALLS")
+    if (( unreachable_count <= ${STUB_UNREACHABLE_CALLS:-0} )); then
+      print "Testing started"
+      print "Testing failed:"
+      print "\tTagwerkUITests-Runner encountered an error (Failed to establish communication with the test runner. (Underlying Error: Channel disconnected))"
+      print "** TEST EXECUTE FAILED **"
+      exit 65
+    fi
     if [[ "$*" == *-only-testing:* ]]; then
       local entries=(${(M)${=*}:#-only-testing:*}) entry failed=(${=STUB_RETRY_FAILURES:-}) tests=()
       for entry in $entries; do tests+=("${entry#-only-testing:TagwerkUITests/}"); done
@@ -69,7 +78,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES STUB_UNREACHABLE_CALLS TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks"
@@ -107,6 +116,22 @@ check "a test lost with the test runner: nothing is reported as unreadable" "0" 
 check "a test lost with the test runner: the report lists it" $'RETRIED UI TESTS\n  - AuditUITests/testLost' "$(cat "$WORK_DIR/logs/retried-ui-tests.md")"
 check "a test lost with the test runner and lost again: red" "rc=1" \
   "$(run_ui_stage 'STUB_FIRST_LOST=AuditUITests/testLost' 'STUB_RETRY_FAILURES=AuditUITests/testLost')"
+
+check "the test runner cannot be reached once: the whole selection runs again and the stage is green" "rc=0" \
+  "$(run_ui_stage 'STUB_UNREACHABLE_CALLS=1')"
+check "the test runner cannot be reached once: two test calls with the same selection" $'2\n1' \
+  "$(test_calls; grep '^test-without-building ' "$WORK_DIR/calls.txt" | sed 's/-resultBundlePath [^ ]*//' | sort -u | wc -l | tr -d ' ')"
+check "the test runner cannot be reached once: the reason is named" "1" \
+  "$(grep -c 'the test runner could not be reached and no test started; running the whole selection once more' "$WORK_DIR/output.txt")"
+check "the test runner cannot be reached once: the report names the repeated selection" \
+  $'RETRIED UI TESTS\n  - all tests of the selection: the test runner could not be reached in the first attempt' \
+  "$(cat "$WORK_DIR/logs/retried-ui-tests.md")"
+check "the test runner cannot be reached twice: red, two test calls" $'rc=1\n2' \
+  "$(run_ui_stage 'STUB_UNREACHABLE_CALLS=2'; test_calls)"
+check "the test runner cannot be reached with retries off: red, one test call" $'rc=1\n1' \
+  "$(run_ui_stage 'STUB_UNREACHABLE_CALLS=1' 'TAGWERK_UI_TEST_RETRIES=0'; test_calls)"
+check "a later green run does not report the earlier repeated selection" $'rc=0\nRETRIED UI TESTS\n  none' \
+  "$(run_ui_stage; cat "$WORK_DIR/logs/retried-ui-tests.md")"
 
 check "more than five failed tests: red, not retried" "rc=1" \
   "$(run_ui_stage 'STUB_FIRST_FAILURES=A/testA B/testB C/testC D/testD E/testE F/testF')"
