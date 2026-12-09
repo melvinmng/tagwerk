@@ -23,11 +23,12 @@ enum WatchSnapshotBuilder {
                                   deadlineTaskKeys: deadlineKeys, appliedActionIDs: appliedActionIDs, now: now, calendar: calendar)
     }
 
-    /// Today's water straight from the store (correct after midnight and without a loaded capture tab).
+    /// Today's water straight from the stores (correct after midnight and without a loaded capture tab). Amount and goal come from
+    /// the same figures as the widget (`DayBudgets`: the plan of the day, other apps' water when the user counts it), so the
+    /// watch never shows a different number than the phone.
     private static func water(environment: AppEnvironment, on day: PlanDay) -> WatchWater {
-        let calendar = environment.capture.calendar
-        let milliliters = environment.intake.drinks(on: day, calendar: calendar).reduce(0) { $0 + $1.milliliters }
-        return WatchWater(milliliters: milliliters, goalMilliliters: environment.settings.goalWaterMilliliters,
+        let figures = environment.budgets.figures(on: day)
+        return WatchWater(milliliters: figures.totals.waterMilliliters, goalMilliliters: figures.plan.waterMilliliters,
                           showsInComplication: environment.settings.widgetShowsNutrition)
     }
 }

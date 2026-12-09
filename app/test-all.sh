@@ -878,12 +878,8 @@ else
     stage_failed
   }
   echo "    TagwerkWatch and TagwerkWatchWidget build for watchOS Simulator"
-  # There is no watch test target: the rules are tested in TagwerkCore, and without a watchOS runtime nothing could run on a watch.
-  if xcrun simctl list runtimes 2>/dev/null | grep -q "watchOS"; then
-    echo "    a watchOS runtime is installed, but there is no watch test target yet (rules are tested in TagwerkCore)"
-  else
-    echo "    skipped on-watch tests: no watchOS runtime installed"
-  fi
+  # There is no watch test target: the rules are tested in TagwerkCore, and nothing runs on a watch here (no runtime, no watch).
+  echo "    no on-watch tests: the rules run in the TagwerkCore tests, the phone side in TagwerkTests/WatchBridgeTests"
 fi
 
 CURRENT_STAGE="string catalogs"

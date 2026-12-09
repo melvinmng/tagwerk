@@ -61,9 +61,9 @@ DESTINATION="platform=iOS Simulator,id=$SIMULATOR_ID"
 
 # Job "fast": package stages and app scheme as build-for-testing, nothing else.
 fast_calls=$(run_script TAGWERK_BUILD_ONLY=1 TAGWERK_SKIP_UI_TESTS=1)
-# The watch stage follows the app stage: one plain build of the watch scheme for the watch simulator (and its runtime query).
+# The watch stage follows the app stage: one plain build of the watch scheme for the watch simulator.
 check "fast: only build-for-testing calls and the watch build" "0" \
-  "$(print -r -- "$fast_calls" | grep -vcE '^(build-for-testing |rc=|build -project Tagwerk.xcodeproj -scheme TagwerkWatch |xcrun simctl list runtimes)')"
+  "$(print -r -- "$fast_calls" | grep -vcE '^(build-for-testing |rc=|build -project Tagwerk.xcodeproj -scheme TagwerkWatch )')"
 check "fast: the watch scheme is built once for the watch simulator" "1" \
   "$(print -r -- "$fast_calls" | grep -cxF "build -project Tagwerk.xcodeproj -scheme TagwerkWatch -destination generic/platform=watchOS Simulator -derivedDataPath $DERIVED_DIR")"
 check "fast: the project is generated for the phone first and with the watch targets for the watch stage" \
