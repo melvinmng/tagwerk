@@ -113,7 +113,7 @@ struct EventAlarmHandlingTests {
     @Test func storedAlarms_ofAnAllDayEvent_countFromTheStartOfTheDay() {
         let alarms = EventAlarmHandling.storedAlarms(for: [.at(daysBefore: 1, hour: 18, minute: 0), .at(daysBefore: 0, hour: 9, minute: 0)],
                                                      event: event(allDay: true), calendar: calendar)
-        #expect(Set(alarms.compactMap(\.relativeOffset)) == [-6 * 3600, 9 * 3600])
+        #expect(alarms.compactMap(\.relativeOffset).sorted() == [TimeInterval(-21_600), TimeInterval(32_400)])
     }
 
     @Test func storedAlarms_ofTheDefaultNone_areEmpty() {
