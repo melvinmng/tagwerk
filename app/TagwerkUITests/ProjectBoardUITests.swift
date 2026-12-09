@@ -175,9 +175,14 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
         XCTAssertTrue(source.waitForExistence(timeout: Self.timeout))
         let target = column(progress)
         XCTAssertTrue(target.waitForExistence(timeout: Self.timeout))
-        // Slow and with a hold over the target: on a loaded runner a fast drag ends before the drag session has lifted the card
-        // or before the bar entry reports itself as targeted, so the drop never happens.
-        source.press(forDuration: 1.5, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
+        // The card has a context menu and a drag, and both start from the same long press: after the card has been lifted, the menu
+        // "Verschieben nach" opens unless the finger has started to move. When the menu wins, the card stays and the drop never happens:
+        // the recording of CI run 48160785056 (hold 1.5 s) shows the menu open while the finger is dragged, and the same happened in
+        // the failures of the probe series with other holds. Whether the drag or the menu wins depends on the hold, measured on the CI
+        // runners with the same slow drag (passed of runs): 0.35 s 3 of 12, 0.45 s 9 of 12, 0.5 s 19 of 20, 0.55 s 12 of 12,
+        // 0.7 s 1 of 8, 1.0 s 4 of 8, 1.5 s 8 of 8 (and one failure under load in run 48160785056). The drag rests on the bar
+        // entry, so the entry reports itself as targeted before the finger lifts.
+        source.press(forDuration: 0.55, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
         waitUntilGone(card("Sprachmodell wechseln"))
         eventually("The entry In progress does not show 2 cards") { self.count(of: self.progress).contains("2") }
     }
