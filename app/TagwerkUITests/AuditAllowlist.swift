@@ -250,11 +250,16 @@ enum AuditAllowlist {
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
             "Aufgaben, die nicht in Tagwerk bearbeitet wurden, haben keine Zeit\\.",
+            "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. GitHub und Erinnerungen speichern keinen Verlauf\\.",
         ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
             "The three explanation lines under the time section (stage 2, `.footnote` in a section of their own like the footer of the page). "
             + "The first line was reported \"may be clipped at larger Dynamic Type sizes\" in one full run under load (2026-11-26, frame 370 x 64 pt "
             + "for three lines) and not in four single runs of the audit class; the page is a list that grows with the text size, and the "
-            + "large text run (AX5) checks the clipping and reports nothing for these lines. Stays on the device test list (large text)."),
+            + "large text run (AX5) checks the clipping and reports nothing for these lines. The note under the status history "
+            + "(`projectProgress.statusNote`, the same `.footnote` style, three lines, frame 370 x 82 pt in the middle of the screen, part "
+            + "\"Projektseite Änderungen\") was reported the same way in the first attempt of UI shard 3 of run 48415217080 (load above 130) and "
+            + "passed in its retry and in the shards of the runs before and after it; it already stands in the Dynamic Type entry above. "
+            + "Stays on the device test list (large text)."),
         Entry(auditType: .contrast, labels: [
             "Mit ChatGPT besprechen", "Britisches Englisch", "Markennamen lassen",
             "Senden gibt die Namen deiner offenen Artikel, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT\\. Mengen gehen nicht mit\\.",
@@ -496,6 +501,14 @@ enum AuditAllowlist {
             + "styles; the audit still reports a partial lack of support, for the last button of the input on each of the two input screens "
             + "(a text style with `fontWeight(.semibold)`, as before EK3b; the allowlist names the buttons because the audit picks one of them). "
             + "In the AX5 run of the same screens (`AccessibilityAuditRecipesLargeTextUITests`) every one of these texts grows and wraps."),
+        Entry(auditType: .dynamicType, labels: [
+            "Rezept für", "Ich koche für", "\\d+", "\\d+ Artikel hinzufügen",
+        ], screens: ["Zutaten (Rezept)"], reason: "The servings steppers of the ingredient sheet (`ValueStepper`: a list row of a title and "
+            + "its value in text styles) and its add button (a text style with `fontWeight(.semibold)`, like the last buttons of the recipe "
+            + "input above). Reported \"partially unsupported\" once, for \"Ich koche für\", its value \"4\" and \"5 Artikel hinzufügen\" "
+            + "(frames 99 x 20, 11 x 20 and 370 x 50 pt), in the first attempt of UI shard 4 of run 48541202332 at a host load of 150 to 300, "
+            + "after an audit pass of the same launch had timed out; the retry of the test passed, and so did the shards of the runs before "
+            + "it on the same view code. The behaviour the entries above record for rows of lists. In the AX5 run of the sheet these texts grow."),
         Entry(auditType: .textClipped, labels: [
             "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …", "Füge die Zutatenliste oder das ganze Rezept ein\\. .*",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",
