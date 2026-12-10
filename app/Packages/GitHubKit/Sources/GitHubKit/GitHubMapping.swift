@@ -69,7 +69,7 @@ public enum GitHubMapping {
     }
 
     /// The start stage of a board: "Ready" when it has it, otherwise the first stage that is not "Done".
-    static func startOption(in options: [String]) -> String? {
+    public static func startOption(in options: [String]) -> String? {
         options.first { $0.caseInsensitiveCompare(reopenStatus) == .orderedSame }
             ?? options.first { !isDone($0) }
     }

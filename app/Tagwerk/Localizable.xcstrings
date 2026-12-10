@@ -4510,6 +4510,16 @@
         }
       }
     },
+    "Abgehakt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked off"
+          }
+        }
+      }
+    },
     "Abgehakte Punkte erinnern an dem Abend nicht mehr. Tagwerk plant die Erinnerungen für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.": {
       "localizations": {
         "en": {
@@ -9328,6 +9338,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning effort"
+          }
+        }
+      }
+    },
+    "Der Artikel ist nicht mehr auf der Liste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item is no longer on the list."
           }
         }
       }
@@ -19444,6 +19464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep brand names"
+          }
+        }
+      }
+    },
+    "Markiert den Artikel wieder als offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marks the item as open again"
           }
         }
       }

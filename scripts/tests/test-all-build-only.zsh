@@ -21,6 +21,13 @@ print -r -- "$*" >> "$STUB_XCODEBUILD_CALLS"
 case "$*" in
   *-list*) print '{"workspace": {"schemes": []}}' ;;
   *-showBuildSettings*) print '    PRODUCT_BUNDLE_IDENTIFIER = de.tagwerk.stub' ;;
+  build-for-testing*-scheme\ Tagwerk\ *)
+    # STUB_NO_DEVICE_ONCE: the first build of the app scheme sees no simulator, as on a runner whose device list was not ready.
+    if [[ -n "${STUB_NO_DEVICE_ONCE:-}" && ! -e "$STUB_NO_DEVICE_ONCE" ]]; then
+      : > "$STUB_NO_DEVICE_ONCE"
+      print "xcodebuild: error: Unable to find a device matching the provided destination specifier:"
+      exit 70
+    fi ;;
   test*) [[ -z "${STUB_XCODEBUILD_FAIL:-}" ]] || { print "error: stubbed failure"; exit 65; }; print "✔ Test run with 1 test in 1 suite passed after 0.001 seconds." ;;
   *) [[ -z "${STUB_XCODEBUILD_FAIL:-}" ]] || { print "error: stubbed failure"; exit 65; } ;;
 esac
@@ -32,6 +39,7 @@ STUB
 cat > "$STUB_BIN/xcrun" <<'STUB'
 #!/bin/zsh
 print -r -- "xcrun $*" >> "$STUB_XCODEBUILD_CALLS"
+[[ "$*" != "simctl list devices" ]] || print -r -- "    Stub iPhone ($TAGWERK_TEST_SIMULATOR) (Shutdown)"
 STUB
 chmod +x "$STUB_BIN"/*
 
@@ -130,6 +138,16 @@ check "failure: message" "1" "$(grep -c '^BUILD FAILED in stage: app UI tests$' 
 # The same in a test run: a failing build is reported as a build failure, a failing test run as a test failure.
 failed=$(run_script TAGWERK_ONLY_UI_TESTS=1 STUB_XCODEBUILD_FAIL=1)
 check "failure in a test run: the build fails first" "1" "$(grep -c '^BUILD FAILED in stage: app UI tests$' "$WORK_DIR/output.txt")"
+
+# An app build that starts without seeing the simulator (the device list of the runner was not ready) runs once more and
+# goes on; the log of the first attempt is kept.
+rm -f "$WORK_DIR/no-device-once"
+no_device=$(run_script TAGWERK_BUILD_ONLY=1 TAGWERK_SKIP_UI_TESTS=1 STUB_NO_DEVICE_ONCE="$WORK_DIR/no-device-once" TAGWERK_DEVICE_SETTLE_SECONDS=0)
+check "no device: the app scheme is built twice" "2" \
+  "$(print -r -- "$no_device" | grep -cxF "build-for-testing -project Tagwerk.xcodeproj -scheme Tagwerk -destination $DESTINATION -derivedDataPath $DERIVED_DIR")"
+check "no device: simctl is asked whether the simulator exists" "1" "$(print -r -- "$no_device" | grep -cxF 'xcrun simctl list devices')"
+check "no device: succeeds" "rc=0" "$(print -r -- "$no_device" | tail -n 1)"
+check "no device: the first attempt is kept" "1" "$(ls "$WORK_DIR/logs" | grep -c -- '-no-device.log$')"
 
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"

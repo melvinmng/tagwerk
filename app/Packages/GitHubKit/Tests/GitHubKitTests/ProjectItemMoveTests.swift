@@ -13,7 +13,7 @@ struct ProjectItemMoveTests {
         let client = DeviceFlowClient(clientID: "client", transport: transport, sleep: { _ in }, now: { fixedNow })
         let tokens = TokenManager(store: MemoryCredentialStore(signedIn ? credentials : nil), client: client, now: { fixedNow })
         return GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens, cache: MemoryGitHubCache(),
-                                  selectedProjectIDs: { nil }, now: { fixedNow })
+                                  selectedProjectIDs: { nil }, now: { fixedNow }, settling: .immediate)
     }
 
     private static let fieldOK = Fixtures.mutationOK
@@ -33,7 +33,7 @@ struct ProjectItemMoveTests {
                         stateChange: stateChange)
     }
 
-    /// One entry per request in the order they were sent: "close", "reopen", "state" (the read-back), "clear" or "field <ID>".
+    /// One entry per request in the order they were sent: "close", "reopen", "state" (the read-back of the issue), "item" (the read of the project item), "clear" or "field <ID>".
     private func calls() -> [String] {
         transport.requests.map { request in
             let body = request.bodyString
@@ -47,6 +47,7 @@ struct ProjectItemMoveTests {
             if body.contains("reopenIssue(") { return "reopen" }
             if body.contains("closeIssue(") { return "close" }
             if body.contains("... on Issue { state }") { return "state" }
+            if body.contains("ProjectV2Item {") { return "item" }
             return "other"
         }
     }
@@ -114,7 +115,7 @@ struct ProjectItemMoveTests {
     @Test func reopen_writesTheFieldFirstThenReopens() async throws {
         reply(Self.fieldOK, Self.reopenOK)
         try await makeProvider().moveProjectItem(move(.reopen, to: .singleSelectOption("OPT_ip"), previous: .singleSelectOption("OPT_done")))
-        #expect(calls() == ["field OPT_ip", "reopen"])
+        #expect(calls().prefix(2) == ["field OPT_ip", "reopen"])
     }
 
     @Test func reopen_failureWritesThePreviousValueBack() async {
@@ -136,7 +137,7 @@ struct ProjectItemMoveTests {
     @Test func reopen_alreadyOpenCountsAsDone() async throws {
         reply(Self.fieldOK, Self.failure, Self.open)
         try await makeProvider().moveProjectItem(move(.reopen, to: .singleSelectOption("OPT_ip"), previous: .singleSelectOption("OPT_done")))
-        #expect(calls() == ["field OPT_ip", "reopen", "state"], "no rollback")
+        #expect(calls().prefix(3) == ["field OPT_ip", "reopen", "state"], "no rollback")
     }
 
     @Test func reopen_rollbackFailureIsMovedButStillClosed() async {
