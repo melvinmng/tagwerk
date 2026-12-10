@@ -68,6 +68,10 @@ struct NoteMarkdownView: UIViewRepresentable {
         // (see `contextMenuConfigurationFor`), and the page loads nothing.
         webView.allowsLinkPreview = true
         context.coordinator.webView = webView
+        context.coordinator.linkProbe = { [weak webView] point in
+            guard let webView else { return false }
+            return await Coordinator.pageHasLink(at: point, in: webView)
+        }
         context.coordinator.installRules(on: configuration.userContentController)
         return webView
     }
@@ -180,17 +184,41 @@ struct NoteMarkdownView: UIViewRepresentable {
 
         // MARK: Taps the page does not answer (stage B)
 
+        /// Whether the page has a link under a point of the web view (`pageHasLink`); set with the web view, replaceable in tests.
+        /// Without it the delay alone decides.
+        var linkProbe: ((CGPoint) async -> Bool)?
+
         /// Remembers a tap at `fraction` of the page height. When no link navigation follows within the delay, the tap was
-        /// on a gap between the text, and `onUnansweredTap` gets it.
-        func registerTap(fraction: Double) {
+        /// on a gap between the text, and `onUnansweredTap` gets it, unless the page has a link at `point`: on a loaded device the
+        /// navigation of a link can come later than the delay, and the tap on a table then opened the grid sheet and started
+        /// writing as well (the page was in the text editor after the sheet closed, nightly run 48330882058).
+        func registerTap(fraction: Double, at point: CGPoint? = nil) {
             pendingTap?.cancel()
             // The navigation may come first: a tap that was answered a moment ago is not a gap.
             if let last = lastLinkActivation, ContinuousClock.now - last < delay { return }
             pendingTap = Task { [delay] in
                 try? await Task.sleep(for: delay)
                 guard !Task.isCancelled else { return }
+                if let point, let linkProbe, await linkProbe(point) { return }
+                guard !Task.isCancelled else { return }
                 onUnansweredTap?(fraction)
             }
+        }
+
+        /// Whether the element under `point` (in the coordinates of the web view) is inside a link of the page. The script runs in
+        /// the app's own content world, so it works with the JavaScript of the page turned off. `false` when the page cannot answer.
+        static func pageHasLink(at point: CGPoint, in webView: WKWebView) async -> Bool {
+            let scrollView = webView.scrollView
+            let zoom = max(scrollView.zoomScale, 0.01)
+            let documentX = Double((scrollView.contentOffset.x + point.x) / zoom)
+            let documentY = Double((scrollView.contentOffset.y + point.y) / zoom)
+            let script = """
+            const element = document.elementFromPoint(x - window.scrollX, y - window.scrollY);
+            return element !== null && element.closest("a[href]") !== null;
+            """
+            let answer = try? await webView.callAsyncJavaScript(script, arguments: ["x": documentX, "y": documentY], in: nil,
+                                                                contentWorld: .defaultClient)
+            return answer as? Bool ?? false
         }
 
         /// A link of the page was activated: the page answered the tap.
@@ -212,8 +240,8 @@ struct NoteMarkdownView: UIViewRepresentable {
             let scrollView = webView.scrollView
             // A tap that stops a scrolling page is not meant for the text.
             guard !scrollView.isDragging, !scrollView.isDecelerating, scrollView.contentSize.height > 0 else { return }
-            let y = recognizer.location(in: webView).y
-            registerTap(fraction: Double((scrollView.contentOffset.y + y) / scrollView.contentSize.height))
+            let location = recognizer.location(in: webView)
+            registerTap(fraction: Double((scrollView.contentOffset.y + location.y) / scrollView.contentSize.height), at: location)
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,

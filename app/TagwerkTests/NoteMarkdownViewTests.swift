@@ -268,6 +268,41 @@ struct NoteMarkdownViewTests {
         #expect(fractions == [0.9])
     }
 
+    @Test func coordinator_tapOnALink_isNotAGapWhenTheNavigationIsLate() async {
+        // A loaded device: the navigation of the link comes after the delay. The page says there is a link under the tap.
+        let coordinator = makeCoordinator()
+        var fractions: [Double] = []
+        var probed: [CGPoint] = []
+        coordinator.onUnansweredTap = { fractions.append($0) }
+        coordinator.linkProbe = { point in
+            probed.append(point)
+            return true
+        }
+        coordinator.registerTap(fraction: 0.4, at: CGPoint(x: 30, y: 60))
+        await coordinator.pendingTap?.value
+        #expect(probed == [CGPoint(x: 30, y: 60)])
+        #expect(fractions.isEmpty)
+    }
+
+    @Test func coordinator_tapOnAGap_withAProbe_stillStartsWriting() async {
+        let coordinator = makeCoordinator()
+        var fractions: [Double] = []
+        coordinator.onUnansweredTap = { fractions.append($0) }
+        coordinator.linkProbe = { _ in false }
+        coordinator.registerTap(fraction: 0.7, at: CGPoint(x: 30, y: 300))
+        await coordinator.pendingTap?.value
+        #expect(fractions == [0.7])
+    }
+
+    @Test func pageHasLink_answersForALinkAndForAGap() async {
+        // The probe runs in the app's content world: it must work with the JavaScript of the page turned off.
+        let body = #"<a href="tagwerk-table:0" style="display:block;height:120px">Tabelle</a><div style="height:400px"></div>"#
+        let webView = await load(NoteHTMLRenderer.page(body: body), configuration: NoteMarkdownView.makeConfiguration(attachments: nil),
+                                 readyScript: "document.querySelector('a') !== null && document.body.scrollHeight > 400")
+        #expect(await NoteMarkdownView.Coordinator.pageHasLink(at: CGPoint(x: 40, y: 60), in: webView))
+        #expect(await NoteMarkdownView.Coordinator.pageHasLink(at: CGPoint(x: 40, y: 360), in: webView) == false)
+    }
+
     @Test func configuration_stillDisablesJavaScript() {
         let configuration = NoteMarkdownView.makeConfiguration(attachments: nil)
         #expect(configuration.defaultWebpagePreferences.allowsContentJavaScript == false)
