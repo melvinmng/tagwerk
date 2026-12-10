@@ -128,9 +128,10 @@ public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent],
 
 /// Like `notificationPlan`, and also reports how many wanted notifications were left out by the limit.
 ///
-/// `eventReminders` are ordinary calendar events that may carry a list of their own (key space "event:"). An event
-/// without such a list plans nothing, and the deadline defaults never apply to it. An event that is planned as a
-/// deadline in the same run is skipped here, so no identifier is planned twice.
+/// `eventReminders` are ordinary calendar events that may carry a list of their own (key space "event:"). An event Tagwerk
+/// can change plans nothing without such a list; an event it cannot change (read-only calendar, invitation) follows the
+/// default list for calendar events (`EventReminderPolicy`). The deadline defaults never apply to either. An event that is
+/// planned as a deadline in the same run is skipped here, so no identifier is planned twice.
 public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
                                    rules: NotificationRules, now: Date, calendar: Calendar,
                                    locale: Locale = .current) -> NotificationPlanResult {
@@ -198,13 +199,12 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
     var plannedEventIDs = Set<String>(rules.includesDeadlineCalendars ? deadlineEvents.map(\.id) : [])
     for event in eventReminders where plannedEventIDs.insert(event.id).inserted {
         let day = PlanDay(date: event.start, calendar: calendar)
-        // No default behind the list: an event without an own list of its own plans nothing.
-        let resolved = ReminderOverrideResolution.resolve(
-            itemKey: ReminderOverride.key(eventSeries: rules.seriesKey[event.id] ?? event.id), occurrenceID: event.id,
-            day: day, isAllDay: event.isAllDay, overrides: rules.overrides, defaults: [])
-        guard resolved.isCustom, resolved.storage == .tagwerk else { continue }
+        // An event Tagwerk can change has no default behind its notifications: without a list of its own it plans nothing. An event
+        // Tagwerk cannot change (read-only calendar, invitation) follows the default list for calendar events (plan KE4b).
+        let offsets = EventReminderPolicy.notificationOffsets(
+            for: event, seriesKey: rules.seriesKey[event.id] ?? event.id, lists: rules.overrides, defaults: defaults, calendar: calendar)
         let time = event.isAllDay ? nil : event.start
-        for (index, fire) in deliveries(resolved.offsets, anchor: event.start, isAllDay: event.isAllDay) {
+        for (index, fire) in deliveries(offsets, anchor: event.start, isAllDay: event.isAllDay) {
             result.append(PlannedNotification(
                 id: PlannedNotification.identifier(forEvent: event.id, index: index), fireDate: fire, title: texts.title(event.title),
                 body: texts.plainEventBody(day: day, time: time, fire: fire, overdue: texts.isOverdue(day: day, time: time, fire: fire)),

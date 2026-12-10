@@ -34,6 +34,12 @@ final class ReadOnlyCalendarStore: CalendarStore {
     func createBlock(_ draft: BlockDraft, in calendarID: String) throws -> CalendarEvent { try store.createBlock(draft, in: calendarID) }
     func createEvent(_ draft: EventDraft) throws -> CalendarEvent { try store.createEvent(draft) }
     func alarms(ofEvent id: String) -> [ReminderOffset] { store.alarms(ofEvent: id) }
+    func replaceableAlarms(ofEvent id: String) -> [StoredAlarm]? { store.replaceableAlarms(ofEvent: id) }
+
+    func replaceAlarms(ofEvent id: String, with alarms: [StoredAlarm], wholeSeries: Bool) throws {
+        if let event = event(id: id) { try CalendarBlockRules.checkEditable(event) }
+        try store.replaceAlarms(ofEvent: id, with: alarms, wholeSeries: wholeSeries)
+    }
 
     func updateEvent(id: String, with draft: EventDraft, span: EventSpan, expectedVersion: String?) throws -> CalendarEvent {
         if let event = event(id: id) { try CalendarBlockRules.checkEditable(event) }

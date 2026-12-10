@@ -95,3 +95,38 @@ struct EventReminderMarkTests {
         #expect(EventReminderMark.of(timeBlock: event(), timeBlockDefault: [.at(daysBefore: 0, hour: 18, minute: 0)], calendar: calendar) == nil)
     }
 }
+
+// MARK: Events Tagwerk cannot change (the bell of a read-only calendar)
+
+extension EventReminderMarkTests {
+    private func lockedEvent(alarms: [ReminderOffset], invitation: Bool = false, readOnlyCalendar: Bool = true) -> CalendarEvent {
+        var locked = event(alarms: alarms)
+        locked.isEditable = !readOnlyCalendar
+        locked.isInvitation = invitation
+        return locked
+    }
+
+    /// The calendar alarms of a read-only event are the organizer's or the server's: the sheet does not list them, so the bell does not count them.
+    @Test func readOnlyEvent_calendarAlarmsDoNotMakeABell() {
+        let mark = EventReminderMark.of(event: lockedEvent(alarms: [.before(amount: 15, unit: .minutes)]), notificationOffsets: [])
+        #expect(mark == nil)
+    }
+
+    @Test func invitation_calendarAlarmsDoNotMakeABell() {
+        let mark = EventReminderMark.of(event: lockedEvent(alarms: [.before(amount: 15, unit: .minutes)], invitation: true,
+                                                           readOnlyCalendar: false), notificationOffsets: [])
+        #expect(mark == nil)
+    }
+
+    @Test func readOnlyEvent_countsOnlyItsNotifications() {
+        let mark = EventReminderMark.of(event: lockedEvent(alarms: [.before(amount: 15, unit: .minutes), .before(amount: 1, unit: .days)]),
+                                        notificationOffsets: [.before(amount: 1, unit: .hours)])
+        #expect(mark == .reminders(count: 1))
+    }
+
+    @Test func changeableEvent_stillCountsItsAlarms() {
+        let mark = EventReminderMark.of(event: lockedEvent(alarms: [.before(amount: 15, unit: .minutes)], readOnlyCalendar: false),
+                                        notificationOffsets: [])
+        #expect(mark == .reminders(count: 1))
+    }
+}

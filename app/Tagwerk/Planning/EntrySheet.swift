@@ -101,11 +101,11 @@ struct EntrySheet: View {
 
         if !event.isAllDay {
             Section {
-                stepRow("Beginn", value: event.start.formatted(date: .omitted, time: .shortened), enabled: model.canDrag(event)) { step in
+                stepRow(String(localized: "Beginn"), value: event.start.formatted(date: .omitted, time: .shortened), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: (range.lowerBound + step)..<(range.upperBound + step))
                 }
-                stepRow("Dauer", value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
+                stepRow(String(localized: "Dauer"), value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
                 }
@@ -265,7 +265,8 @@ struct EntrySheet: View {
                                       defaults: environment.settings.reminderDefaults, calendar: calendar, calendarAlarms: alarms)
             }
         } else {
-            let notifications = EventNotificationModel(event: event, overrides: environment.reminderOverrides, calendar: model.calendar)
+            let notifications = EventNotificationModel(event: event, overrides: environment.reminderOverrides, calendar: model.calendar,
+                                                      defaults: environment.settings.reminderDefaults)
             eventReminders = EventReminderModel(event: event, alarms: alarms, notifications: notifications)
         }
     }
