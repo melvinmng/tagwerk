@@ -586,6 +586,23 @@ build_for_testing() {
     watchdog_status=0
     run_xcodebuild_watched "$CURRENT_STAGE: build" "$log" truncate build-for-testing "${result_args[@]}" "$@" || watchdog_status=$?
   fi
+  # xcodebuild can also start without seeing a single iOS simulator of the host, not even the one this run created a minute
+  # earlier (pull request 419, run 48472803458, Fast tests: "Unable to find a device matching the provided destination
+  # specifier", only Mac, tvOS, visionOS and watchOS devices listed). It reads the device list once at its start; when simctl
+  # does list the requested simulator, the build waits for CoreSimulator to settle and runs once more.
+  local requested_simulator="${DESTINATION##*,id=}"
+  if (( watchdog_status != 0 && watchdog_status != 124 )) && [[ "$DESTINATION" == *",id="* ]] \
+      && grep -q "Unable to find a device matching the provided destination specifier" "$log" \
+      && ! grep -qE "^(SwiftCompile|CompileSwift|CompileC|SwiftDriver) " "$log" \
+      && xcrun simctl list devices 2> /dev/null | grep -qF "$requested_simulator"; then
+    local settle_seconds="${TAGWERK_DEVICE_SETTLE_SECONDS:-30}"
+    cp "$log" "${log%.log}-no-device.log"
+    echo "    xcodebuild did not see simulator $requested_simulator, which simctl lists (log: ${log%.log}-no-device.log); starting the build once more in $settle_seconds s" >&2
+    sleep "$settle_seconds"
+    [[ -z "$RESULTS_DIR" ]] || rm -rf "$RESULTS_DIR/${CURRENT_STAGE// /-}-build.xcresult"
+    watchdog_status=0
+    run_xcodebuild_watched "$CURRENT_STAGE: build" "$log" truncate build-for-testing "${result_args[@]}" "$@" || watchdog_status=$?
+  fi
   if (( watchdog_status != 0 )); then
     FAILED_PHASE="build"
     (( watchdog_status != 124 )) || FAILED_PHASE="hang"
