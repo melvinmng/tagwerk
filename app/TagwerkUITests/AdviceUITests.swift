@@ -13,12 +13,23 @@ extension UITestCase {
         let query = app.descendants(matching: .any).matching(identifier: identifier)
         func hittable() -> XCUIElement? { query.allElementsBoundByIndex.first { $0.exists && $0.isHittable } }
         if revealingByScrollingUp {
-            // The row also has to lie fully below the navigation bar: a row that peeks out under the glass bar is hittable, but a tap
-            // in its middle can still land on the bar. A drag leaves momentum, so the screen settles before the position counts.
+            // The row also has to lie fully below the navigation bar and the control row of "Planen" under it (the day, week and
+            // month switch and the arrows, a `safeAreaBar` that is no bar in the accessibility tree): a row that peeks out under them is
+            // hittable, but a tap in its middle lands on them. Run 48557487976 (UI shard 2, both attempts): the row stood at y 133 to 184,
+            // below the navigation bar (116) but under the switch (123 to 155), and the tap did not open the sheet. A drag leaves
+            // momentum, so the screen settles before the position counts.
             let navigationBar = app.navigationBars.firstMatch
+            let topControls = app.buttons.matching(NSPredicate(
+                format: "label IN %@ OR label BEGINSWITH 'Vorherige' OR label BEGINSWITH 'Nächste'", ["Tag", "Woche", "Monat"]))
+            func topEdge() -> CGFloat {
+                let barBottom = navigationBar.frame.maxY
+                // Only controls right under the navigation bar count, not buttons with the same words further down the page.
+                let controls = topControls.allElementsBoundByIndex.map(\.frame).filter { $0.minY < barBottom + 60 && $0.height > 0 }
+                return controls.map(\.maxY).reduce(barBottom, max)
+            }
             func clearOfNavigationBar() -> Bool {
                 guard let element = hittable() else { return false }
-                return element.frame.minY >= navigationBar.frame.maxY
+                return element.frame.minY >= topEdge()
             }
             var drags = 0
             while drags < 10 {
