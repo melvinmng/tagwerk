@@ -111,7 +111,8 @@ struct TagwerkApp: App {
                             await environment.focus.restore()
                             // A start before the first unlock could not read the GitHub sign-in; try again.
                             await environment.activateGitHubIfSignedIn()
-                            await environment.retryGitHubIfNeeded()
+                            // Own task: a slow GitHub answer must not hold up the steps below.
+                            Task { await environment.refreshGitHubOnForeground() }
                             // Remaining time and "today" move on while the app is in the background.
                             await environment.planning.reload()
                             environment.eventAlarmDefaults.requestRun()

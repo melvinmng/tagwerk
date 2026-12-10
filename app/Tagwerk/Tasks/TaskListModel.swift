@@ -93,6 +93,9 @@ final class TaskListModel {
     private(set) var lastHandedOver: HandedOverNotice?
     /// Sources whose current load has not finished yet.
     private(set) var loadingSources: Set<TaskSource> = []
+    /// When each source last answered live (state `.loaded`). Cache-only answers, failures and sign-outs clear the entry,
+    /// so the app never mistakes old data for a fresh load.
+    private(set) var lastLoaded: [TaskSource: Date] = [:]
 
     private(set) var providers: [any TaskProvider]
     /// Sources whose sign-in ended; their state stays visible until they are registered again.
@@ -235,15 +238,23 @@ final class TaskListModel {
         case .success(let loaded):
             items.removeAll { $0.id.source == source }
             items += loaded
-            sourceStates[source] = provider.offlineSince.map { .offline(since: $0, reason: provider.offlineReason) } ?? .loaded
+            if let offlineSince = provider.offlineSince {
+                sourceStates[source] = .offline(since: offlineSince, reason: provider.offlineReason)
+                lastLoaded[source] = nil
+            } else {
+                sourceStates[source] = .loaded
+                lastLoaded[source] = now()
+            }
         case .failure(TaskWriteError.signedOut):
             signOut(source)
         case .failure(TaskWriteError.accessDenied):
             items.removeAll { $0.id.source == source }
             sourceStates[source] = .noAccess
+            lastLoaded[source] = nil
         case .failure(let error):
             items.removeAll { $0.id.source == source }
             sourceStates[source] = .failed(Self.message(for: error))
+            lastLoaded[source] = nil
         }
     }
 
@@ -269,7 +280,24 @@ final class TaskListModel {
         loadingSources.remove(source)
         providers.removeAll { $0.source == source }
         signedOutSources.remove(source)
+        lastLoaded[source] = nil
         await reload()
+    }
+
+    /// Foreground rule for one source: reloads it (and only it) when it is registered, no load of it is running, and it either
+    /// needs a retry (offline or failed) or last answered live more than `maxAge` ago. Returns whether a load was started.
+    @discardableResult
+    func reloadOnForeground(_ source: TaskSource, maxAge: TimeInterval) async -> Bool {
+        guard ForegroundRefreshPolicy.shouldReload(
+            isRegistered: provider(for: source) != nil,
+            state: sourceStates[source],
+            lastLoad: lastLoaded[source],
+            isLoading: loadingSources.contains(source),
+            now: now(),
+            maxAge: maxAge
+        ) else { return false }
+        await reload(only: [source])
+        return true
     }
 
     private func signOut(_ source: TaskSource) {
@@ -279,6 +307,7 @@ final class TaskListModel {
         items.removeAll { $0.id.source == source }
         signedOutSources.insert(source)
         sourceStates[source] = .signedOut
+        lastLoaded[source] = nil
         onSignedOut?(source)
     }
 
