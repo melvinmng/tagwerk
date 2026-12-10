@@ -61,6 +61,8 @@ final class AppEnvironment {
     let voiceMode: VoiceModeController
     /// Per-entry reminder lists that replace the default reminders (plan P4).
     let reminderOverrides: ReminderOverrideStore
+    /// Puts the default list for calendar events into the alarms of the events of the shown calendars, once per event (see `EventAlarmDefaults`).
+    let eventAlarmDefaults: EventAlarmDefaults
     /// Deadline notifications (design 2b §9); never calls an AI feature.
     let notifications: NotificationScheduler
     /// Target of a tapped notification until the app shows it.
@@ -355,6 +357,15 @@ final class AppEnvironment {
         }
         let deadlineMarks = self.planning.deadlineMarks
         self.reminderOverrides = reminderOverrides
+        // Switched off in the UI tests (their demo calendars must stay as they are) and until the user has saved defaults of their own:
+        // the built-in "Keine" must never strip the alarms of events nobody chose it for.
+        self.eventAlarmDefaults = EventAlarmDefaults(
+            store: gateway, records: CalendarAlarmRecordStore(context: context),
+            defaults: { [gateway, settings] in
+                guard !UITestMode.isActive, gateway.calendarAccessState == .fullAccess, settings.reminderDefaultsData != nil else { return nil }
+                return settings.reminderDefaults
+            },
+            calendarIDs: { [planning = self.planning] in planning.readableCalendarIDs() })
         taskList.reminderMarkInputs = { [reminderOverrides, settings] in (reminderOverrides.overrides(), settings.reminderDefaults) }
         planning.eventReminderOverrides = { [reminderOverrides] in reminderOverrides.overrides() }
         self.notifications = NotificationScheduler(
@@ -365,8 +376,9 @@ final class AppEnvironment {
             markedDeadlines: MarkedDeadlineSource(calendarIDs: { Set(deadlineMarks.marks().map(\.calendarID)) },
                                                   markedIDs: { deadlineMarks.markedIDs(in: $0) }),
             settings: settings, reminderOverrides: reminderOverrides,
-            eventsWithReminders: { interval in
-                gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: nil) : nil
+            // The calendars Tagwerk shows: the default list reaches the events of those, not of calendars the user hid.
+            eventsWithReminders: { [planning = self.planning] interval in
+                gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
             })
         let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
@@ -1160,6 +1172,12 @@ final class AppEnvironment {
         pathMonitor = monitor
     }
 
+    /// The default reminders were changed in the settings: the notification plan and the handled calendar events follow.
+    func reminderDefaultsDidChange() {
+        notifications.scheduleSoon()
+        eventAlarmDefaults.requestRun()
+    }
+
     /// Immediate retry, e.g. when the network returns or the app comes to the foreground.
     func retryGitHubIfNeeded() async {
         guard ReconnectPolicy.needsRetry(taskList.sourceStates[.github]) else { return }
@@ -1182,6 +1200,8 @@ final class AppEnvironment {
                 await self?.shopping.reload()
                 // Deadline calendar events may have changed; this is the only consumer of `changes`.
                 self?.notifications.scheduleSoon()
+                // New events get the default alarms; the writes of this very pass echo back and find nothing left to do.
+                self?.eventAlarmDefaults.requestRun()
                 // Today's events may have changed while "Planen" shows another period.
                 self?.scheduleSnapshot()
                 self?.storeChangesHandled += 1

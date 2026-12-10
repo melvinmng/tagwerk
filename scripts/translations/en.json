@@ -3554,5 +3554,16 @@
   "Plan löschen": "Delete plan",
   "Leseplan beenden? Sitzungen und Notizen bleiben erhalten.": "End the reading plan? Sessions and notes are kept.",
   "Leseplan löschen? Sitzungen und Notizen bleiben erhalten.": "Delete the reading plan? Sessions and notes are kept.",
-  "Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“": "The notification names the book and the next verse, for example “Continue in Romans from 3,27”. With a reading plan it names the plan's next section. It also shows on the lock screen. Switched off, it only says “Time for Bible Study.”"
+  "Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“": "The notification names the book and the next verse, for example “Continue in Romans from 3,27”. With a reading plan it names the plan's next section. It also shows on the lock screen. Switched off, it only says “Time for Bible Study.”",
+  "Gilt für alles ohne eigene Erinnerungen. Kalendertermine bekommen die Liste einmal; Zeitblöcke beim Einplanen in Tagwerk.": "Applies to everything without reminders of its own. Calendar events get the list once; time blocks when planned in Tagwerk.",
+  "Tagwerk schreibt diese Liste einmal in jeden Termin deiner Kalender, den es ändern darf, und ersetzt dabei die vorhandenen Erinnerungen. Änderst oder löschst du sie später in Apple Kalender, lässt Tagwerk sie in Ruhe. Termine in schreibgeschützten Kalendern und Einladungen bekommen stattdessen Mitteilungen von Tagwerk.": "Tagwerk writes this list once into every event of your calendars that it may change, replacing the existing reminders. If you change or delete them later in Apple Calendar, Tagwerk leaves them alone. Events in read-only calendars and invitations get notifications from Tagwerk instead.",
+  "Ursprüngliche Erinnerungen wiederherstellen …": "Restore original reminders …",
+  "Ursprüngliche Erinnerungen wiederherstellen?": "Restore original reminders?",
+  "Termine, die Tagwerk geändert hat: %lld": "Events that Tagwerk changed: %lld",
+  "Erinnerungen wiederhergestellt": "Reminders restored",
+  "Stellt bei allen Terminen, die Tagwerk geändert hat, die Erinnerungen von vorher wieder her. Termine, deren Erinnerungen du seitdem selbst geändert hast, bleiben unverändert. Tagwerk wendet die Liste auf die wiederhergestellten Termine danach nicht erneut an.": "Restores the previous reminders on all events that Tagwerk changed. Events whose reminders you have changed yourself since then stay as they are. Tagwerk does not apply the list to the restored events again.",
+  "Wiederhergestellt: %lld": "Restored: %lld",
+  "Von dir geändert, unverändert: %lld": "Changed by you, left as is: %lld",
+  "Nicht mehr im Kalender: %lld": "No longer in the calendar: %lld",
+  "Nicht geschrieben, später noch einmal versuchen: %lld": "Not written, will try again later: %lld"
 }

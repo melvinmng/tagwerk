@@ -87,11 +87,24 @@ public protocol CalendarStore: AnyObject {
     func deleteEvent(id: String, span: EventSpan, expectedVersion: String?) throws
     /// The time alarms of an event (one occurrence for a series), for the editor.
     func alarms(ofEvent id: String) -> [ReminderOffset]
+    /// The alarms of an event that Tagwerk can replace (time based: before the start or at a fixed moment), exactly as stored. For a
+    /// series these are the alarms of the series. `nil` when the event is not found or the store cannot read alarms.
+    func replaceableAlarms(ofEvent id: String) -> [StoredAlarm]?
+    /// Replaces the alarms Tagwerk can replace (see `replaceableAlarms`) by `alarms`; the others (location based, after the start)
+    /// stay. `wholeSeries` writes the alarms to the series the event belongs to instead of to one occurrence. Refuses read-only
+    /// events and invitations, throws `.notFound` for an event that is gone.
+    func replaceAlarms(ofEvent id: String, with alarms: [StoredAlarm], wholeSeries: Bool) throws
 }
 
 public extension CalendarStore {
     /// Stores without alarm support report none.
     func alarms(ofEvent id: String) -> [ReminderOffset] { [] }
+
+    func replaceableAlarms(ofEvent id: String) -> [StoredAlarm]? { nil }
+
+    func replaceAlarms(ofEvent id: String, with alarms: [StoredAlarm], wholeSeries: Bool) throws {
+        throw TaskWriteError.failed(String(localized: "Dieser Kalender kann nicht geändert werden.", bundle: .module))
+    }
 
     /// Moves one occurrence of a time block, keeping its other fields.
     func moveBlock(id: String, to start: Date, end: Date, expectedVersion: String?) throws -> CalendarEvent {

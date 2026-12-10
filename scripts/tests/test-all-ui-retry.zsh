@@ -33,7 +33,7 @@ case "$*" in
     if (( unreachable_count <= ${STUB_UNREACHABLE_CALLS:-0} )); then
       print "Testing started"
       print "Testing failed:"
-      print "\tTagwerkUITests-Runner encountered an error (Failed to establish communication with the test runner. (Underlying Error: Channel disconnected))"
+      print "\tTagwerkUITests-Runner encountered an error (${STUB_UNREACHABLE_ERROR:-Failed to establish communication with the test runner. (Underlying Error: Channel disconnected)})"
       print "** TEST EXECUTE FAILED **"
       exit 65
     fi
@@ -78,7 +78,7 @@ run_ui_stage() {
   : > "$WORK_DIR/calls.txt"
   rm -rf "$WORK_DIR/logs"
   (
-    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES STUB_UNREACHABLE_CALLS TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
+    unset TAGWERK_SKIP_UI_TESTS TAGWERK_UI_ONLY TAGWERK_UI_TEST_SET TAGWERK_UI_TEST_RETRIES TAGWERK_BUILD_ONLY STUB_FIRST_FAILURES STUB_FIRST_LOST STUB_RETRY_FAILURES STUB_UNREACHABLE_CALLS STUB_UNREACHABLE_ERROR TAGWERK_RUN_BUDGET_SECONDS TAGWERK_MIN_CALL_BUDGET_SECONDS TAGWERK_MIN_RETRY_BUDGET_SECONDS
     export PATH="$STUB_BIN:$PATH" STUB_XCODEBUILD_CALLS="$WORK_DIR/calls.txt" TAGWERK_ONLY_UI_TESTS=1
     export TAGWERK_TEST_SIMULATOR="$SIMULATOR_ID" TAGWERK_TEST_DERIVED_DATA="$WORK_DIR/derived" TAGWERK_TEST_LOG_DIR="$WORK_DIR/logs"
     export TAGWERK_LOCK_DIR="$WORK_DIR/locks"
@@ -126,6 +126,8 @@ check "the test runner cannot be reached once: the reason is named" "1" \
 check "the test runner cannot be reached once: the report names the repeated selection" \
   $'RETRIED UI TESTS\n  - all tests of the selection: the test runner could not be reached in the first attempt' \
   "$(cat "$WORK_DIR/logs/retried-ui-tests.md")"
+check "testmanagerd lost before the first test: the whole selection runs again and the stage is green" $'rc=0\n2' \
+  "$(run_ui_stage 'STUB_UNREACHABLE_CALLS=1' 'STUB_UNREACHABLE_ERROR=Lost connection to testmanagerd'; test_calls)"
 check "the test runner cannot be reached twice: red, two test calls" $'rc=1\n2' \
   "$(run_ui_stage 'STUB_UNREACHABLE_CALLS=2'; test_calls)"
 check "the test runner cannot be reached with retries off: red, one test call" $'rc=1\n1' \

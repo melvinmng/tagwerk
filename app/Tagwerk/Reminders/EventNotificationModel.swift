@@ -3,9 +3,10 @@ import Observation
 import RemindersKit
 import TagwerkCore
 
-/// The Tagwerk notifications of an ordinary calendar event (plan KE4b): a list without a default behind it, stored as an
-/// override in the key space "event:". A repeating event asks whether the list is for this occurrence only or for it and all
-/// following ones. The alarms of the calendar event are not part of this model.
+/// The Tagwerk notifications of an ordinary calendar event (plan KE4b), stored as an override in the key space "event:". An event
+/// Tagwerk cannot change (read-only calendar, invitation) follows the default list for calendar events until the user sets a list
+/// of its own; every other event has no default behind its notifications. A repeating event asks whether the list is for this
+/// occurrence only or for it and all following ones. The alarms of the calendar event are not part of this model.
 @MainActor
 @Observable
 final class EventNotificationModel {
@@ -15,14 +16,18 @@ final class EventNotificationModel {
     @ObservationIgnored private let event: CalendarEvent
     @ObservationIgnored private let overrides: ReminderOverrideStore
     @ObservationIgnored private let calendar: Calendar
+    /// The defaults of the settings; only the list for calendar events plays a role, and only for an event Tagwerk cannot change.
+    @ObservationIgnored private let defaults: ReminderDefaults
     /// What the list held when it was loaded or last saved.
     @ObservationIgnored private var initial: ReminderListResult
 
-    init(event: CalendarEvent, overrides: ReminderOverrideStore, calendar: Calendar) {
+    init(event: CalendarEvent, overrides: ReminderOverrideStore, calendar: Calendar, defaults: ReminderDefaults = ReminderDefaults()) {
         self.event = event
         self.overrides = overrides
         self.calendar = calendar
-        list = ReminderListModel(list: Self.offsets(for: event, overrides: overrides, calendar: calendar), isAllDay: event.isAllDay)
+        self.defaults = defaults
+        list = ReminderListModel(list: Self.offsets(for: event, overrides: overrides, defaults: defaults, calendar: calendar),
+                                 isAllDay: event.isAllDay)
         initial = list.result
     }
 
@@ -36,21 +41,24 @@ final class EventNotificationModel {
     /// Saving asks "Nur dieser Termin" / "Dieser und alle folgenden" for a repeating event.
     var asksReach: Bool { event.isRecurring && hasChanges }
 
-    /// The list the notification plan uses for `event`; empty without an own list.
-    static func offsets(for event: CalendarEvent, overrides: ReminderOverrideStore, calendar: Calendar) -> [ReminderOffset] {
-        offsets(for: event, lists: overrides.overrides(), calendar: calendar)
+    /// The list the notification plan uses for `event`: its own list, else the default of an event Tagwerk cannot change.
+    static func offsets(for event: CalendarEvent, overrides: ReminderOverrideStore, defaults: ReminderDefaults = ReminderDefaults(),
+                        calendar: Calendar) -> [ReminderOffset] {
+        offsets(for: event, lists: overrides.overrides(), defaults: defaults, calendar: calendar)
     }
 
     /// The same resolution on lists that were read before, without any store access: the reminder mark of an entry draws from it.
-    static func offsets(for event: CalendarEvent, lists: [String: [ReminderOverride]], calendar: Calendar) -> [ReminderOffset] {
-        let resolved = resolve(event, overrides: lists, calendar: calendar)
-        return resolved.isCustom && resolved.storage == .tagwerk ? resolved.offsets : []
+    static func offsets(for event: CalendarEvent, lists: [String: [ReminderOverride]], defaults: ReminderDefaults = ReminderDefaults(),
+                        calendar: Calendar) -> [ReminderOffset] {
+        EventReminderPolicy.notificationOffsets(for: event, seriesKey: seriesIdentifier(of: event.id), lists: lists, defaults: defaults,
+                                                calendar: calendar)
     }
 
-    private static func resolve(_ event: CalendarEvent, overrides: [String: [ReminderOverride]], calendar: Calendar) -> ResolvedReminders {
+    private static func resolve(_ event: CalendarEvent, overrides: [String: [ReminderOverride]], defaults: ReminderDefaults,
+                                calendar: Calendar) -> ResolvedReminders {
         ReminderOverrideResolution.resolve(itemKey: itemKey(for: event), occurrenceID: event.id,
                                            day: PlanDay(date: event.start, calendar: calendar), isAllDay: event.isAllDay,
-                                           overrides: overrides, defaults: [])
+                                           overrides: overrides, defaults: EventReminderPolicy.defaultNotifications(for: event, defaults: defaults))
     }
 
     private static func itemKey(for event: CalendarEvent) -> String {
@@ -78,9 +86,10 @@ final class EventNotificationModel {
         case .custom, .useDefault:
             try overrides.remove(itemKey: key, scope: scope)
             if following { try removeLaterLists(of: key, from: day) }
-            // A broader list (a series list from an earlier day) would still apply: the empty list is written down explicitly.
-            let remaining = Self.resolve(event, overrides: overrides.overrides(), calendar: calendar)
-            if remaining.isCustom, !remaining.offsets.isEmpty {
+            // A broader list (a series list from an earlier day) or the default of an event Tagwerk cannot change would still apply:
+            // the empty list is written down explicitly.
+            let remaining = Self.resolve(event, overrides: overrides.overrides(), defaults: defaults, calendar: calendar)
+            if !remaining.offsets.isEmpty {
                 try overrides.save(ReminderOverride(itemKey: key, scope: scope, storage: .tagwerk, offsets: []))
             }
         }

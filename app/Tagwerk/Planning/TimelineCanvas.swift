@@ -367,21 +367,21 @@ struct TimelineCanvas: View {
         let isPicked = { if case .event(let event, _) = entry { selectingIDs?.contains(event.id) == true } else { false } }()
         ZStack {
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if isPicked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
                     Text((trimmed != nil ? "✓ " : "") + style.title).font(.caption.weight(.semibold)).lineLimit(2)
-                    // In the colour of the title: the grey of the time line was once reported on the translucent fill of a block. A
-                    // narrow column keeps the room for the title; its time line then carries the text of the mark for VoiceOver.
-                    if let mark = style.reminderMark, !narrow {
-                        EventReminderMarkView(mark: mark).font(.caption.weight(.semibold))
+                    // In the colour of the title: the grey of the time line was once reported on the translucent fill of a block. The
+                    // bell keeps its width and is laid out before the title, so in a narrow column the title is cut, never the bell
+                    // (a bell at the end of the time line was cut with it, and one that was left out of narrow columns went missing).
+                    if let mark = style.reminderMark {
+                        EventReminderMarkView(mark: mark).font(.caption.weight(.semibold)).layoutPriority(1)
                     }
                 }
                 Text((trimmed.map { FocusTimerText.trimDetail($0, short: narrow) }
                     ?? remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? timeText(range)) + style.suffix)
                     .font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
                     .accessibilityLabel((trimmed.map { FocusTimerText.trimDetail($0) }
-                        ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? timeText(range)) + style.suffix
-                        + (narrow ? style.reminderMark.map { ", " + EventReminderMarkText.text($0) } ?? "" : ""))
+                        ?? remaining.map { NowText.runningAccessibility(remainingMinutes: $0) } ?? timeText(range)) + style.suffix)
             }
             // Room for the focus button at the right edge.
             .padding(.trailing, focusEvent == nil ? 0 : (narrow ? 34 : 62))

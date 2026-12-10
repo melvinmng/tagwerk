@@ -74,6 +74,8 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
     func testAuditDayListBelow() throws {
         showDayList()
         scrollToEndOfList()
+        // No `scrollPageClearOfBarEdges` at this size: after its steps the audit reported three clipped texts without an element (frame
+        // 0x0) in both attempts of UI shard 4 of run 48541202332 and in run 48524299425, while the test passed without it on main.
         try AuditAllowlist.audit(app, screen: "Planen (Liste, unten)", for: XCUIAccessibilityAuditType.all.subtracting(.dynamicType))
     }
 }
@@ -94,6 +96,10 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Mittagspause)", for: [.textClipped, .contrast])
         scrollToEndOfList()
+        // Where the list stops decides which row straddles a bar edge (run 48381120357: "Literatur sichten" under the navigation bar,
+        // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first. Rows reach
+        // about 400 pt at this size, so they count up to half the screen.
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 }

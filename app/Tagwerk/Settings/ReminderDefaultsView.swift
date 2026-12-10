@@ -29,7 +29,7 @@ struct ReminderDefaultsView: View {
                         }
                     }
                 } footer: {
-                    Text("Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.")
+                    Text("Gilt für alles ohne eigene Erinnerungen. Kalendertermine bekommen die Liste einmal; Zeitblöcke beim Einplanen in Tagwerk.")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -41,7 +41,10 @@ struct ReminderDefaultsView: View {
         }
         .onChange(of: model?.defaults) { old, defaults in
             // The first value, when the model is created, is not a change.
-            if old != nil, let defaults { environment.settings.reminderDefaults = defaults }
+            if old != nil, let defaults {
+                environment.settings.reminderDefaults = defaults
+                environment.reminderDefaultsDidChange()
+            }
         }
     }
 }
@@ -56,6 +59,7 @@ private struct PersistsReminderDefaults: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: model.defaults) { _, defaults in
             environment.settings.reminderDefaults = defaults
+            environment.reminderDefaultsDidChange()
         }
     }
 }
@@ -87,6 +91,7 @@ struct ReminderDefaultsKindPage: View {
                 Text(Self.footer(for: kind))
                     .foregroundStyle(.secondaryText)
             }
+            if kind == .event { EventAlarmRestoreSection() }
         }
         .navigationTitle(ReminderDefaultsModel.kindTitle(kind))
         .navigationBarTitleDisplayMode(.inline)
@@ -94,7 +99,7 @@ struct ReminderDefaultsKindPage: View {
 
     private static func footer(for kind: ReminderKind) -> LocalizedStringKey {
         switch kind {
-        case .event: "Wird beim Anlegen eines Termins in Tagwerk übernommen. Bestehende Termine bleiben unverändert."
+        case .event: "Tagwerk schreibt diese Liste einmal in jeden Termin deiner Kalender, den es ändern darf, und ersetzt dabei die vorhandenen Erinnerungen. Änderst oder löschst du sie später in Apple Kalender, lässt Tagwerk sie in Ruhe. Termine in schreibgeschützten Kalendern und Einladungen bekommen stattdessen Mitteilungen von Tagwerk."
         // Time blocks open the selection page directly (see the overview); this page is never shown for them.
         case .timeBlock: "Wird beim Einplanen eines Zeitblocks übernommen, auch bei KI-Vorschlägen. Bestehende Zeitblöcke bleiben unverändert."
         case .appleReminder: "Gilt für alle Apple Erinnerungen ohne eigene Erinnerungen."
@@ -102,5 +107,56 @@ struct ReminderDefaultsKindPage: View {
         case .localTask: "Gilt für alle lokalen Aufgaben ohne eigene Erinnerungen."
         case .deadline: "Gilt für alle Deadline-Termine ohne eigene Erinnerungen."
         }
+    }
+}
+
+/// "Ursprüngliche Erinnerungen wiederherstellen": undoes what the default list for calendar events did to the events of the calendar.
+/// It asks first, because it writes to the calendar again, and says what it did and what it left alone.
+private struct EventAlarmRestoreSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var restorableCount = 0
+    @State private var isConfirming = false
+    @State private var isRestoring = false
+    @State private var result: EventAlarmDefaults.RestoreResult?
+
+    var body: some View {
+        Section {
+            // The dialog and the alert hang on the one row of the section: inside a form a section passes its modifiers on to every row.
+            Button("Ursprüngliche Erinnerungen wiederherstellen …") { isConfirming = true }
+                .disabled(restorableCount == 0 || isRestoring)
+                .task { restorableCount = environment.eventAlarmDefaults.restorableCount() }
+                .confirmationDialog("Ursprüngliche Erinnerungen wiederherstellen?", isPresented: $isConfirming, titleVisibility: .visible) {
+                    Button("Wiederherstellen", role: .destructive) { restore() }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: {
+                    Text("Termine, die Tagwerk geändert hat: \(restorableCount)")
+                }
+                .alert("Erinnerungen wiederhergestellt", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    if let result { Text(Self.summary(of: result)) }
+                }
+        } footer: {
+            Text("Stellt bei allen Terminen, die Tagwerk geändert hat, die Erinnerungen von vorher wieder her. Termine, deren Erinnerungen du seitdem selbst geändert hast, bleiben unverändert. Tagwerk wendet die Liste auf die wiederhergestellten Termine danach nicht erneut an.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    private func restore() {
+        isRestoring = true
+        Task {
+            result = await environment.eventAlarmDefaults.restoreOriginalAlarms()
+            restorableCount = environment.eventAlarmDefaults.restorableCount()
+            isRestoring = false
+        }
+    }
+
+    /// One line per outcome that happened; the counts stand after a colon, so no plural forms are needed.
+    private static func summary(of result: EventAlarmDefaults.RestoreResult) -> String {
+        var lines = [String(localized: "Wiederhergestellt: \(result.restored)")]
+        if result.changedByUser > 0 { lines.append(String(localized: "Von dir geändert, unverändert: \(result.changedByUser)")) }
+        if result.missing > 0 { lines.append(String(localized: "Nicht mehr im Kalender: \(result.missing)")) }
+        if result.failed > 0 { lines.append(String(localized: "Nicht geschrieben, später noch einmal versuchen: \(result.failed)")) }
+        return lines.joined(separator: "\n")
     }
 }
