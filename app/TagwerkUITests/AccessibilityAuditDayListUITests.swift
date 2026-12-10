@@ -74,7 +74,8 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
     func testAuditDayListBelow() throws {
         showDayList()
         scrollToEndOfList()
-        scrollPageClearOfBarEdges()
+        // No `scrollPageClearOfBarEdges` at this size: after its steps the audit reported three clipped texts without an element (frame
+        // 0x0) in both attempts of UI shard 4 of run 48541202332 and in run 48524299425, while the test passed without it on main.
         try AuditAllowlist.audit(app, screen: "Planen (Liste, unten)", for: XCUIAccessibilityAuditType.all.subtracting(.dynamicType))
     }
 }

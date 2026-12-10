@@ -501,6 +501,14 @@ enum AuditAllowlist {
             + "styles; the audit still reports a partial lack of support, for the last button of the input on each of the two input screens "
             + "(a text style with `fontWeight(.semibold)`, as before EK3b; the allowlist names the buttons because the audit picks one of them). "
             + "In the AX5 run of the same screens (`AccessibilityAuditRecipesLargeTextUITests`) every one of these texts grows and wraps."),
+        Entry(auditType: .dynamicType, labels: [
+            "Rezept für", "Ich koche für", "\\d+", "\\d+ Artikel hinzufügen",
+        ], screens: ["Zutaten (Rezept)"], reason: "The servings steppers of the ingredient sheet (`ValueStepper`: a list row of a title and "
+            + "its value in text styles) and its add button (a text style with `fontWeight(.semibold)`, like the last buttons of the recipe "
+            + "input above). Reported \"partially unsupported\" once, for \"Ich koche für\", its value \"4\" and \"5 Artikel hinzufügen\" "
+            + "(frames 99 x 20, 11 x 20 and 370 x 50 pt), in the first attempt of UI shard 4 of run 48541202332 at a host load of 150 to 300, "
+            + "after an audit pass of the same launch had timed out; the retry of the test passed, and so did the shards of the runs before "
+            + "it on the same view code. The behaviour the entries above record for rows of lists. In the AX5 run of the sheet these texts grow."),
         Entry(auditType: .textClipped, labels: [
             "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …", "Füge die Zutatenliste oder das ganze Rezept ein\\. .*",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",
