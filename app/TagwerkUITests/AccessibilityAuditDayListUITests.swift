@@ -96,8 +96,9 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Mittagspause)", for: [.textClipped, .contrast])
         scrollToEndOfList()
         // Where the list stops decides which row straddles a bar edge (run 48381120357: "Literatur sichten" under the navigation bar,
-        // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first.
-        scrollPageClearOfBarEdges()
+        // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first. Rows reach
+        // about 400 pt at this size, so they count up to half the screen.
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 }

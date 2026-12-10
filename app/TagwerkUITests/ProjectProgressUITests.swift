@@ -149,7 +149,11 @@ extension UITestCase {
     /// only text that a bar covers by half or more is accepted (`SystemBarOverlap`). Where a list happens to stop after the drags depends
     /// on timing, so the part of the page the audit looks at is moved until the row at each edge is mostly under the bar or clear of it.
     /// The page is dragged up first; when a step does not move it (the list stands at its end), the steps go down instead.
-    func scrollPageClearOfBarEdges() {
+    /// Only texts and rows lower than `tallestElement` count (120 pt; containers such as the list are as high as the screen). The day list
+    /// at AX5 passes half the screen height, as its rows reach about 400 pt there ("Literatur sichten": 125 pt, run 48381120357). The project
+    /// page keeps 120 pt: with half the screen its large rows at AX5 counted as well, and in both attempts of UI shard 2 of run 48524299425
+    /// the status history could no longer be reached by scrolling afterwards.
+    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120) {
         let screen = app.windows.firstMatch.frame
         let navigationBar = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: app.navigationBars.firstMatch.frame.maxY)
         let tabBar = app.tabBars.firstMatch.frame
@@ -157,7 +161,8 @@ extension UITestCase {
         var previous: CGRect?
         for _ in 0..<16 {
             guard let snapshot = try? app.snapshot(),
-                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen) else { return }
+                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen, tallestElement: tallestElement)
+            else { return }
             // The same element at the same place after a step: the list did not follow, so it stands at its end.
             if let previous, abs(previous.minY - covered.minY) < 1, abs(previous.height - covered.height) < 1 { towardsEnd.toggle() }
             previous = covered
@@ -169,17 +174,15 @@ extension UITestCase {
     }
 
     /// The frame of the first text or row that a bar covers by more than nothing and less than half; `nil` when there is none.
-    private static func partlyCoveredFrame(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect) -> CGRect? {
+    private static func partlyCoveredFrame(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect, tallestElement: CGFloat) -> CGRect? {
         for child in snapshot.children {
             let frame = child.frame
-            // Containers (the list, the window) are as high as the screen; rows and texts are not, but reach about 400 pt at AX5
-            // ("Literatur sichten" in the day list: 125 pt, run 48381120357).
-            if frame.width > 0, frame.height > 0, frame.height < screen.height / 2, [.staticText, .cell].contains(child.elementType),
+            if frame.width > 0, frame.height > 0, frame.height < tallestElement, [.staticText, .cell].contains(child.elementType),
                bars.contains(where: {
                    let share = SystemBarOverlap.coveredShare(of: frame, by: $0, within: screen)
                    return share > 0 && share < SystemBarOverlap.minimumCoveredShare
                }) { return frame }
-            if let frame = partlyCoveredFrame(in: child, bars: bars, screen: screen) { return frame }
+            if let frame = partlyCoveredFrame(in: child, bars: bars, screen: screen, tallestElement: tallestElement) { return frame }
         }
         return nil
     }
