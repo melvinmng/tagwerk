@@ -182,31 +182,45 @@ tagwerk_prepare_ui_simulator() {
     echo "Could not resolve the simulator or the bundle ID" >&2
     return 1
   fi
-  local boot_limit="${TAGWERK_BOOT_TIMEOUT_SECONDS:-600}" started=$SECONDS boot_status=0
-  echo "    simulator $simulator: booting (limit $boot_limit s)"
-  # A boot that hangs is reported like a bootstatus that hangs (an already booted simulator answers with an error, which is fine).
-  _tagwerk_run_limited "$boot_limit" xcrun simctl boot "$simulator" 2> /dev/null || boot_status=$?
-  if (( boot_status == 124 )); then
-    echo "Simulator $simulator did not accept the boot command within $boot_limit s" >&2
-    xcrun simctl list devices >&2 || true
-    return 1
-  fi
-  # The services go as early as possible: most of them start during the boot, and the boot is where the load peaks.
-  local stopped_early
-  stopped_early=$(tagwerk_quiet_simulator "$simulator")
-  boot_status=0
-  # bootstatus -b waits until the boot has finished and shows its progress; a simulator that never gets there is a failure with
-  # a message, not a silent wait until the step limit of the CI job (bootstatus itself has no time limit).
-  _tagwerk_run_limited "$boot_limit" xcrun simctl bootstatus "$simulator" -b || boot_status=$?
-  if (( boot_status == 124 )); then
-    echo "Simulator $simulator did not finish booting within $boot_limit s" >&2
-    xcrun simctl list devices >&2 || true
-    return 1
-  elif (( boot_status != 0 )); then
+  local boot_limit="${TAGWERK_BOOT_TIMEOUT_SECONDS:-600}" started=$SECONDS boot_status=0 boot_attempt stopped_early
+  # Two attempts: right after the start of a CI runner the simulator runtime can still be missing (run 48539158618, UI shard 3:
+  # the simulator was created on iOS 27.2, then the boot failed with "cannot determine the runtime bundle" and simctl listed every
+  # iOS 27.2 device as "unavailable, runtime profile not found"). Only that case is tried again, after a pause for the runtime to
+  # be mounted; any other failure ends the preparation at once.
+  for boot_attempt in 1 2; do
+    boot_status=0
+    echo "    simulator $simulator: booting (limit $boot_limit s)"
+    # A boot that hangs is reported like a bootstatus that hangs (an already booted simulator answers with an error, which is fine).
+    _tagwerk_run_limited "$boot_limit" xcrun simctl boot "$simulator" 2> /dev/null || boot_status=$?
+    if (( boot_status == 124 )); then
+      echo "Simulator $simulator did not accept the boot command within $boot_limit s" >&2
+      xcrun simctl list devices >&2 || true
+      return 1
+    fi
+    # The services go as early as possible: most of them start during the boot, and the boot is where the load peaks.
+    stopped_early=$(tagwerk_quiet_simulator "$simulator")
+    boot_status=0
+    # bootstatus -b waits until the boot has finished and shows its progress; a simulator that never gets there is a failure with
+    # a message, not a silent wait until the step limit of the CI job (bootstatus itself has no time limit).
+    _tagwerk_run_limited "$boot_limit" xcrun simctl bootstatus "$simulator" -b || boot_status=$?
+    if (( boot_status == 0 )); then
+      break
+    elif (( boot_status == 124 )); then
+      echo "Simulator $simulator did not finish booting within $boot_limit s" >&2
+      xcrun simctl list devices >&2 || true
+      return 1
+    fi
     echo "Simulator $simulator: bootstatus ended with status $boot_status; the simulator is not usable" >&2
     xcrun simctl list devices >&2 || true
+    if (( boot_attempt == 1 )) && _tagwerk_simulator_runtime_missing "$simulator"; then
+      local settle="${TAGWERK_RUNTIME_SETTLE_SECONDS:-60}"
+      echo "    simulator $simulator: its runtime is not available yet; waiting $settle s and booting once more" >&2
+      sleep "$settle"
+      xcrun simctl runtime list >&2 || true
+      continue
+    fi
     return 1
-  fi
+  done
   echo "    simulator $simulator: ready after $(( SECONDS - started )) s"
   if [[ "${TAGWERK_SIMULATOR_QUIET:-1}" != "0" ]]; then
     # A second pass catches the services that started after the first one.
@@ -231,6 +245,12 @@ tagwerk_prepare_ui_simulator() {
       return 1
     fi
   done
+}
+
+# True when simctl lists the simulator UDID as unavailable because its runtime cannot be found (the runtime image is not mounted).
+# Usage: _tagwerk_simulator_runtime_missing UDID
+_tagwerk_simulator_runtime_missing() {
+  xcrun simctl list devices 2> /dev/null | grep -F "($1)" | grep -qF "runtime profile not found"
 }
 
 # Runs a command with a time limit (macOS has no timeout command). Returns the status of the command, or 124 when the limit was
