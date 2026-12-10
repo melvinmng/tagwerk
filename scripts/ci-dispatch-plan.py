@@ -28,7 +28,7 @@ Outputs of `plan`:
   ui_shard_total number of UI jobs
   reason         one sentence for the job summary (the estimate of a repetition series is part of it)
 
-Time budget of a repetition job (measured values of .github/workflows/tests.yml, see its header): a job has 5400 s of run budget
+Time budget of a repetition job (measured values of .github/workflows/tests.yml, see its header): a job has 6000 s of run budget
 (TAGWERK_RUN_BUDGET_SECONDS of manual runs). One repetition takes the summed weights of the selected classes in
 app/TagwerkUITests/ui-test-durations.txt (a single method counts as its class weight divided by the number of tests of the class;
 a class without a weight counts as the mean of the listed ones), times 1.3 for a loaded runner (the same class needed up to 2.5 times
@@ -47,7 +47,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Run budget of a manual run (TAGWERK_RUN_BUDGET_SECONDS of the UI job of .github/workflows/tests.yml), in seconds.
-RUN_BUDGET_SECONDS = 5400
+RUN_BUDGET_SECONDS = 6000
 # Build with a warm cache, boot of the simulator and the permissions, in seconds.
 JOB_OVERHEAD_SECONDS = 900
 # Factor for a loaded runner.
