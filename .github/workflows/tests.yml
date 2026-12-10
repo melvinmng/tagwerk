@@ -93,7 +93,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Time budget (run 47409781710, UI shard 1, pull request 370): a shard whose calls were each within their limits still used up the
 # 85 minutes of the test step (a boot of 182 s, tests and retries on a runner at a load of 300 to 540), the step was cut off without
 # diagnostics, the steps after it ran on a runner that the simulator left behind starved, "Write job summary" hung for 10 minutes and
-# the job limit ended the job without logs. Now TAGWERK_RUN_BUDGET_SECONDS (UI job: 80 minutes for a pull request, 90 for nightly and
+# the job limit ended the job without logs. Now TAGWERK_RUN_BUDGET_SECONDS (UI job: 85 minutes for a pull request, 90 for nightly and
 # manual runs, 40 for the build of a merge) limits every xcodebuild call to what is left of the budget, so the watchdog stops a slow
 # shard with its diagnostics before the step limit, and the failed tests are only retried when 10 minutes are left. The step that
 # stops leftover processes and packs the logs runs right after the test step (limit 5 minutes), before the summary (limit 3 minutes).
@@ -127,11 +127,12 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 #         (ui-test-durations.txt, medians of 16 shard jobs) give about 2770 s per shard for the pull request set and about 3090 s for
 #         the full set; one shard needed up to 1.3 times that (run 47447529556: full set above 3600 s, run 47442168754: pull request
 #         set above 3600 s), so the 3600 s limit ended shards that were not hanging
-#         -> pull request: job 95 min, test step 85 min; nightly and manual: job 105 min, test step 95 min; a cold run (34 + 39 min)
-#            fits
+#         -> pull request: job 100 min, test step 90 min; nightly and manual: job 105 min, test step 95 min; a cold run (34 + 39 min)
+#            fits. The pull request limits were 95/85 min (budget 4800 s) until run 48415225224 (pull request 420, UI shard 1): a
+#            simulator boot of 507 s at a load of 370 and 3081 s of tests used up the budget 32 s after the last test had passed
 #   scripts  about 1 minute of tests plus the runner start -> job 15 min
 # The job limit is 10 minutes above the step limit, so the artifact upload and the cache save still run when the test step hits
-# its limit. The watchdog run time limits are set here below the step limits (UI test call: pull request 4500 s, nightly and manual
+# its limit. The watchdog run time limits are set here below the step limits (UI test call: pull request 4800 s, nightly and manual
 # 5100 s, 600 s less than the step for the build and the simulator boot; build or other call 2700 s, fast job 1800 s); they are off by default for local runs. A cold UI run (build up to 2700 s plus tests)
 # can reach the step limit before a single call reaches its own limit; the silence limits still apply there. A run with a warm cache needs well below these limits; they must also fit a cold run.
 # No secrets are used: everything runs in the iOS Simulator without code signing, with demo data only.
@@ -512,7 +513,7 @@ jobs:
     runs-on: xcode-27
     # Limits from the measured runs, see the header. The nightly and manual runs use the full UI test set and have their own,
     # higher limits. The build-only run after a merge has no test time, so its limit only has to cover a cold build.
-    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 95 || 105 }}
+    timeout-minutes: ${{ github.event_name == 'push' && 55 || github.event_name == 'pull_request' && 100 || 105 }}
     env:
       TZ: Europe/Berlin
       TEST_RUNNER_TZ: Europe/Berlin
@@ -570,7 +571,7 @@ jobs:
       - name: ${{ github.event_name == 'push' && 'Build stages, no tests (ui)' || format('Run test stages (ui shard {0}/{1})', matrix.shard, needs.changes.outputs.ui_shard_total) }}
         id: tests
         # Limits the test step below the job timeout, so the artifact upload still runs when the tests hang.
-        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 85 || 95 }}
+        timeout-minutes: ${{ github.event_name == 'push' && 45 || github.event_name == 'pull_request' && 90 || 95 }}
         env:
           # ui = UI test scheme (app and UI test runner). With TAGWERK_BUILD_ONLY (job environment) it is built, not tested.
           TAGWERK_ONLY_UI_TESTS: "1"
@@ -590,12 +591,12 @@ jobs:
           # runner, a cold build 34. The test call limit is the step limit minus 600 s for the build, the simulator boot (up to
           # 400 s) and the access grants, so a call that hits it ends before the step does and the logs are still packed.
           TAGWERK_UI_SILENCE_SECONDS: "600"
-          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '4500' || '5100' }}
+          TAGWERK_UI_MAX_SECONDS: ${{ github.event_name == 'pull_request' && '4800' || '5100' }}
           TAGWERK_STAGE_SILENCE_SECONDS: "900"
           TAGWERK_STAGE_MAX_SECONDS: "2700"
           # Time budget of the whole script, 5 minutes below the limit of this step: the calls get what is left of it as their time limit,
           # so a slow shard ends with diagnostics, logs and result bundles instead of being cut off by the step (see test-all.sh).
-          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '4800' || '5400' }}
+          TAGWERK_RUN_BUDGET_SECONDS: ${{ github.event_name == 'push' && '2400' || github.event_name == 'pull_request' && '5100' || '5400' }}
         run: app/test-all.sh
 
       # First step after the tests, before anything else reads the runner: a test step that hit its limit leaves the simulator and the
