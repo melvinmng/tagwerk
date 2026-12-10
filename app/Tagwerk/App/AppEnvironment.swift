@@ -580,6 +580,20 @@ final class AppEnvironment {
             undo.show(notice)
         }
         taskList.onUndoWithdrawn = { token in undo.dismiss(token) }
+        // Ticking an item of the shopping list offers "Rückgängig" in the same capsule, above the input bar of the page.
+        shopping.onUndoOffered = { [weak self] offer in
+            var notice = UndoCenter.Notice(id: offer.token, title: offer.title, action: {
+                Task {
+                    await shopping.undoCheckOff(token: offer.token)
+                    // An open search lists the shopping items from the model: it shows the reopened item again.
+                    await self?.activeSearch?.refresh()
+                }
+            })
+            notice.caption = "Abgehakt"
+            notice.actionHint = "Markiert den Artikel wieder als offen"
+            notice.onExpire = { shopping.expireUndo(token: offer.token) }
+            undo.show(notice)
+        }
         // The entries of "Erfassen" (water, meals, workouts, weights, deletions) use the same capsule.
         let capture = self.capture
         capture.onUndoOffered = { notice in undo.show(notice.centerNotice(for: capture)) }

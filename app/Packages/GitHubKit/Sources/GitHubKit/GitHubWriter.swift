@@ -132,6 +132,20 @@ struct GitHubWriter: Sendable {
         return data.node?.state.map { $0 == "OPEN" }
     }
 
+    /// The value one field of a project item holds now (an option or an iteration); `nil` when the field has no value or the item is gone.
+    func fieldValue(itemID: String, fieldID: String) async throws -> ProjectItemMove.Value? {
+        struct Data: Decodable {
+            struct Item: Decodable { let fieldValues: ProjectsQuery.Nodes<ProjectsQuery.FieldValueNode> }
+            let node: Item?
+        }
+        let data: Data = try await api.query(Self.itemFieldValuesQuery, variables: ["id": itemID])
+        for node in data.node?.fieldValues.nodes ?? [] where node.field?.id == fieldID {
+            if let optionID = node.optionId { return .singleSelectOption(optionID) }
+            if let iterationID = node.iterationId { return .iteration(iterationID) }
+        }
+        return nil
+    }
+
     static let closeMutation = """
     mutation($id: ID!) { closeIssue(input: {issueId: $id, stateReason: COMPLETED}) { issue { id } } }
     """
@@ -142,6 +156,13 @@ struct GitHubWriter: Sendable {
 
     static let reopenMutation = """
     mutation($id: ID!) { reopenIssue(input: {issueId: $id}) { issue { id } } }
+    """
+
+    static let itemFieldValuesQuery = """
+    query($id: ID!) { node(id: $id) { ... on ProjectV2Item { fieldValues(first: 50) { nodes {
+      ... on ProjectV2ItemFieldSingleSelectValue { optionId field { ... on ProjectV2FieldCommon { id } } }
+      ... on ProjectV2ItemFieldIterationValue { iterationId field { ... on ProjectV2FieldCommon { id } } }
+    } } } } }
     """
 
     static let issueStateQuery = """

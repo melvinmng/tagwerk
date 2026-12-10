@@ -54,7 +54,7 @@ RoutineUITests 400
 SearchUITests 170
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
-ShoppingUITests 150
+ShoppingUITests 210
 TaskFlowUITests 345
 UndoCapsuleUITests 330
 VoiceChoiceUITests 35

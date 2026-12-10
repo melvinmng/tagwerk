@@ -18,11 +18,16 @@ public final class GitHubTaskProvider: TaskProvider {
     @ObservationIgnored private let catalogStore: GitHubCatalogStore?
     @ObservationIgnored private let selectedProjectIDs: @MainActor () -> Set<String>?
     @ObservationIgnored let now: () -> Date
+    @ObservationIgnored let settling: WorkflowSettling
+    /// Watches started by an editor write that reopened an issue (`watchReopenedPlacements`); they run after the write returns.
+    @ObservationIgnored private var backgroundSettles: [Task<Void, Never>] = []
     /// Full records of visible issues, keyed by issue node ID (all placements, unfiltered).
     private(set) var records: [String: GitHubIssueRecord] = [:]
 
     public init(api: GitHubAPI, tokens: TokenManager, cache: GitHubCache, catalogStore: GitHubCatalogStore? = nil,
-                selectedProjectIDs: @escaping @MainActor () -> Set<String>?, now: @escaping () -> Date = Date.init) {
+                selectedProjectIDs: @escaping @MainActor () -> Set<String>?, now: @escaping () -> Date = Date.init,
+                settling: WorkflowSettling = .standard) {
+        self.settling = settling
         self.api = api
         self.tokens = tokens
         self.cache = cache
@@ -470,6 +475,11 @@ public final class GitHubTaskProvider: TaskProvider {
         if reopensAfterStatus {
             try await writer.updateIssue(record, title: nil, body: nil, labels: nil, state: .reopen)
         }
+        if state == .reopen {
+            // The workflow "Item reopened" sets the start stage a few seconds later; a stage chosen in the editor is kept (`settle`).
+            let chosen = writable.compactMap { placement in explicitStatus[placement.project.id].map { (placement: placement, option: $0) } }
+            watchReopenedPlacements(chosen, issueID: record.issueID, writer: writer)
+        }
 
         // Assignees come last and as a difference: adding first, removing (possibly the user) at the very
         // end. When an earlier step fails, the user is still assigned and the issue stays visible.
@@ -552,9 +562,12 @@ public struct ProjectItemMove: Sendable, Equatable {
     public let previous: Value?
     /// `.close` or `.reopen`; `nil` writes the field only.
     public let stateChange: IssueStateChange?
+    /// The value the workflow "Item reopened" of the project is expected to write (the start stage, "Ready"), for a move that reopens
+    /// the issue; `nil` when it is not known. A move into this value is not watched, and only this value is replaced by the chosen one.
+    public let workflowValue: Value?
 
     public init(projectID: String, itemID: String, issueID: String, fieldID: String, value: Value, previous: Value?,
-                stateChange: IssueStateChange?) {
+                stateChange: IssueStateChange?, workflowValue: Value? = nil) {
         self.projectID = projectID
         self.itemID = itemID
         self.issueID = issueID
@@ -562,7 +575,34 @@ public struct ProjectItemMove: Sendable, Equatable {
         self.value = value
         self.previous = previous
         self.stateChange = stateChange
+        self.workflowValue = workflowValue
     }
+}
+
+/// How a board move that reopens an issue watches the item for the workflow of the project (`GitHubTaskProvider.moveProjectItem`).
+public struct WorkflowSettling: Sendable {
+    /// Time between two reads of the item.
+    public var interval: Duration
+    /// How often the item is read at most.
+    public var maxChecks: Int
+    /// How often the chosen value is written again at most.
+    public var maxCorrections: Int
+    public var sleep: @Sendable (Duration) async throws -> Void
+
+    public init(interval: Duration, maxChecks: Int, maxCorrections: Int, sleep: @escaping @Sendable (Duration) async throws -> Void) {
+        self.interval = interval
+        self.maxChecks = maxChecks
+        self.maxCorrections = maxCorrections
+        self.sleep = sleep
+    }
+
+    /// Ten reads 1.5 s apart (15 s) and two corrections at most: at most twelve requests per move.
+    public static let standard = WorkflowSettling(interval: .milliseconds(1500), maxChecks: 10, maxCorrections: 2,
+                                                  sleep: { try await Task.sleep(for: $0) })
+    /// Reads without waiting, for tests.
+    public static let immediate = WorkflowSettling(interval: .zero, maxChecks: 10, maxCorrections: 2, sleep: { _ in })
+    /// Never watches, for tests whose transport answers a fixed sequence of requests.
+    public static let off = WorkflowSettling(interval: .zero, maxChecks: 0, maxCorrections: 0, sleep: { _ in })
 }
 
 /// A move that was written half and could not be taken back.
@@ -579,7 +619,9 @@ extension GitHubTaskProvider {
     /// take back and the state "open and Done" never exists. This deliberately does not follow the rule of
     /// `apply(_:to:expectedVersion:)` (#27: close only when "Done" in every writable project): a move on the board closes and reopens
     /// the issue directly. The method reads neither the catalog nor `records`; it works with the IDs it is given.
-    /// Throws `TaskWriteError`, or `ProjectItemMoveError` when taking the move back failed as well.
+    /// A move that reopens the issue into another column than the one the workflow "Item reopened" sets then watches the item and
+    /// writes the chosen value again when the workflow replaced it (`settle`), so the call returns up to
+    /// `settling.maxChecks * settling.interval` later (usually right after the correction); the caller keeps the card locked until then. Throws `TaskWriteError`, or `ProjectItemMoveError` when taking the move back failed as well.
     public func moveProjectItem(_ move: ProjectItemMove) async throws {
         let writer = GitHubWriter(api: api)
         func writeField(_ value: ProjectItemMove.Value?) async throws {
@@ -617,12 +659,72 @@ extension GitHubTaskProvider {
                     }
                     throw error
                 }
+                // The workflow "Item reopened" of the project sets the status a few seconds after the reopening: see `settle`.
+                await settle(writer, move)
             }
         } catch let error as ProjectItemMoveError {
             throw error
         } catch {
             throw Self.taskError(error)
         }
+    }
+
+    /// Watches the field of a reopened item and writes the chosen value again when the workflow "Item reopened" of the project has
+    /// replaced it (#355 follow-up). GitHub runs that workflow a few seconds after the reopening (observed: 2 to 5 s) and writes the
+    /// status the project configures ("Ready"), whatever the board move chose; the order of the two writes does not matter, because the
+    /// workflow runs after both. The item is read `settling.maxChecks` times, `settling.interval` apart, and the chosen value is
+    /// written again at most `settling.maxCorrections` times. Once a correction is confirmed by the next read, the watch ends.
+    ///
+    /// With a known `workflowValue`, a move into that value is not watched at all (nothing to correct), and only that value is
+    /// replaced: any other value was written by someone else after the move (another device, the web), so the watch ends and keeps it.
+    /// The move itself is written at this point: a failing read or write (offline, no right) ends the watch without an error, and the
+    /// project shows what GitHub holds when it is read again. Only a move that reopened an issue is watched; a move into "Done" agrees
+    /// with the workflow "Item closed".
+    func settle(_ writer: GitHubWriter, _ move: ProjectItemMove) async {
+        guard case .singleSelectOption = move.value, move.value != move.workflowValue else { return }
+        var corrections = 0
+        for _ in 0..<settling.maxChecks {
+            do {
+                try await settling.sleep(settling.interval)
+                let current = try await writer.fieldValue(itemID: move.itemID, fieldID: move.fieldID)
+                if current == move.value {
+                    if corrections > 0 { return }
+                    continue
+                }
+                if let expected = move.workflowValue, current != expected { return }
+                guard corrections < settling.maxCorrections else { return }
+                try await writer.setFieldValue(projectID: move.projectID, itemID: move.itemID, fieldID: move.fieldID, value: move.value)
+                corrections += 1
+            } catch {
+                return
+            }
+        }
+    }
+
+    /// Starts `settle` for every project in which an editor write reopened the issue into another stage than the start stage
+    /// (`GitHubMapping.reopenOption`, the stage the workflow "Item reopened" sets). The watch runs after the write returns, so saving an
+    /// edit never waits for it; a later read shows the settled state.
+    private func watchReopenedPlacements(_ chosen: [(placement: ProjectPlacement, option: String)], issueID: String, writer: GitHubWriter) {
+        let moves = chosen.compactMap { entry -> ProjectItemMove? in
+            let project = entry.placement.project
+            guard let field = project.field(named: GitHubMapping.statusField), let optionID = field.options[entry.option],
+                  let start = GitHubMapping.reopenOption(in: project), let startID = field.options[start], startID != optionID else { return nil }
+            return ProjectItemMove(projectID: project.id, itemID: entry.placement.itemID, issueID: issueID, fieldID: field.id,
+                                   value: .singleSelectOption(optionID), previous: nil, stateChange: .reopen,
+                                   workflowValue: .singleSelectOption(startID))
+        }
+        guard !moves.isEmpty, settling.maxChecks > 0 else { return }
+        backgroundSettles.removeAll { $0.isCancelled }
+        backgroundSettles.append(Task { [weak self] in
+            for move in moves { await self?.settle(writer, move) }
+        })
+    }
+
+    /// Waits for the watches an editor write started (`watchReopenedPlacements`); for tests.
+    func waitForBackgroundSettles() async {
+        let tasks = backgroundSettles
+        backgroundSettles.removeAll()
+        for task in tasks { await task.value }
     }
 
     /// Closes or reopens the issue. When GitHub answers with a GraphQL error and the issue already has the target state (a workflow of

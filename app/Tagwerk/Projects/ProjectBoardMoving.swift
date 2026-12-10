@@ -68,8 +68,16 @@ extension ProjectBoardMove {
             case .reopen?: .reopen
             case nil: nil
             }
+            // The workflow "Item reopened" of the project sets the start stage ("Ready") after a reopening (#355 follow-up).
+            var workflowValue: ProjectItemMove.Value?
+            if change == .reopen, field.isStatus, field.kind == .singleSelect,
+               let start = GitHubMapping.startOption(in: field.options.map(\.name)),
+               let startID = field.options.first(where: { $0.name == start })?.id {
+                workflowValue = .singleSelectOption(startID)
+            }
             return .gitHubItem(ProjectItemMove(projectID: reference.id, itemID: itemID, issueID: fact.id, fieldID: field.id,
-                                               value: value(optionID), previous: previous, stateChange: change))
+                                               value: value(optionID), previous: previous, stateChange: change,
+                                               workflowValue: workflowValue))
         case (.remindersList, .completion), (.local, .completion):
             let source: TaskSource = reference.kind == .remindersList ? .reminders : .local
             let id = TaskID(source: source, rawValue: fact.id)
