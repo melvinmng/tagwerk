@@ -25,3 +25,6 @@ PlanOverlapUITests/testOverlappingEntriesCollapseAtLargeText
 
 # The AX5/dark variant of the daily advice screens (introduced with the advice in the app).
 AccessibilityAuditAdviceLargeTextUITests
+
+# The AX5/dark variant of the reading plan screens (introduced with the reading plan, #239); the default-size audits stay in the pull request set.
+BibleReadingPlanLargeTextUITests

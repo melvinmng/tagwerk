@@ -46,12 +46,18 @@ enum UITestMode {
     /// `-TagwerkUITestAdviceCard <number>`: the daily advice shows this card instead of the card of the real date, so the screens, the
     /// screenshots and the accepted audit findings of the advice do not change from day to day.
     static let adviceCardArgument = "-TagwerkUITestAdviceCard"
+    /// `-TagwerkUITestReadingPlan`: the demo data holds a running Bible reading plan (Romans, 3 of 16 sections read, one reading day
+    /// behind). Without it there is no plan, so the start sheet and the rows of the other Bible Study tests stay as they are.
+    static let readingPlanArgument = "-TagwerkUITestReadingPlan"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
     /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
     static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
+
+    /// Whether the demo data holds a reading plan (`-TagwerkUITestReadingPlan`).
+    static var isReadingPlanRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(readingPlanArgument) }
 
     /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
     static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }
@@ -148,6 +154,7 @@ enum UITestMode {
     #else
     static var isActive: Bool { false }
     static var isAdviceRequested: Bool { false }
+    static var isReadingPlanRequested: Bool { false }
     static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }

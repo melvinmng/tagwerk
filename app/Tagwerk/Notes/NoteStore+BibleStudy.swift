@@ -126,6 +126,8 @@ extension NoteStore {
                 if let start { completeHeading(of: session, oldPassage: oldPassage, passage: BiblePassage(start: start, end: end)) }
             }
         }
+        // LP7: a session that connects to the plan's pointer moves the plan on.
+        advanceReadingPlan(afterCompleting: session)
         save()
         onBibleStudyChanged?()
     }

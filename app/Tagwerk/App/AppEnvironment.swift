@@ -485,6 +485,11 @@ final class AppEnvironment {
             center: notificationCenter ?? SystemNotificationCenter(), store: routineStore, settings: settings, now: routineClock,
             bibleStudyCompletedDays: { bibleStudyNotes.completedSessionDays(in: $0) },
             bibleStudyNextPassage: { showsPassage, locale in
+                // LP9: a running reading plan names its next section; without one the reminder continues the last session.
+                if let plan = bibleStudyNotes.reminderPlanPassage() {
+                    return BibleStudyReminders.planPassageText(bookName: plan.book.name(locale: locale), passage: plan.passage,
+                                                               showsPassage: showsPassage, locale: locale)
+                }
                 let continuation = bibleStudyNotes.reminderContinuation()
                 return BibleStudyReminders.nextPassageText(bookName: continuation?.book.name(locale: locale), next: continuation?.next,
                                                            showsPassage: showsPassage, locale: locale)

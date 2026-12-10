@@ -20,6 +20,9 @@ class UITestCase: XCTestCase {
     /// (the card follows the real date otherwise; the clock arguments pin only the time of day and the weekday).
     static let adviceArguments = ["-TagwerkUITestAdvice", "-TagwerkUITestAdviceCard", "1"]
 
+    /// The demo data holds a running Bible reading plan: Romans, 3 of 16 sections read, one reading day behind, the next section 4,1–25.
+    static let readingPlanArguments = ["-TagwerkUITestReadingPlan"]
+
     /// The morning clock with the weekday pinned to Sunday, the day on which the wrap-up offers "Wochenplanung starten": the accessibility
     /// audits use it, so their screens contain the same elements on every day of the run (the audit of "Tagesabschluss" used to find
     /// other texts on a Sunday than on the other days).

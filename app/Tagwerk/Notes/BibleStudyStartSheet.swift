@@ -40,7 +40,8 @@ struct BibleStudyStartSheet: View {
                 }
             }
             .onAppear {
-                if model == nil { model = BibleStudyStartModel(store: store, calendar: environment.planning.calendar, locale: locale) }
+                if model == nil { model = BibleStudyStartModel(store: store, calendar: environment.planning.calendar, locale: locale,
+                                                 today: environment.routines.eveningDay) }
             }
         }
         .presentationDetents([.medium, .large])
@@ -48,6 +49,7 @@ struct BibleStudyStartSheet: View {
 
     private func form(_ model: BibleStudyStartModel) -> some View {
         Form {
+            if model.planOffer != nil { planSection(model) }
             Section {
                 chips(model)
                 if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
@@ -81,6 +83,50 @@ struct BibleStudyStartSheet: View {
             .background(.bar)
             .accessibilityIdentifier("bibleStudy.start")
         }
+    }
+
+    // MARK: Reading plan
+
+    /// The next section of the running plan (#239, LP-B): one tap chooses it, also after another book was picked.
+    private func planSection(_ model: BibleStudyStartModel) -> some View {
+        Section {
+            Button {
+                model.selectPlan()
+                openWheel = nil
+            } label: {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let title = model.planTitle { Text(title).font(.subheadline).foregroundStyle(.secondaryText) }
+                        if let passage = model.planPassage { Text(passage).font(.title3.weight(.semibold)) }
+                        if let status = model.planStatusLine { Text(status).font(.footnote).foregroundStyle(.secondaryText) }
+                    }
+                    Spacer()
+                    if model.isPlanSelected {
+                        Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
+                    } else {
+                        Text("Übernehmen").foregroundStyle(.tint)
+                    }
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .tint(.primary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(planCardLabel(model))
+            .accessibilityValue(model.planStatusLine ?? "")
+            .accessibilityHint(model.isPlanSelected ? "" : String(localized: "Übernehmen"))
+            .accessibilityAddTraits(model.isPlanSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("readingPlan.start.card")
+        } header: {
+            Text("Leseplan")
+        }
+    }
+
+    /// "Leseplan, Römer · Abschnitt 9 von 16, 9,1–33".
+    private func planCardLabel(_ model: BibleStudyStartModel) -> String {
+        let title = model.planTitle ?? ""
+        let passage = model.planPassage ?? ""
+        return String(localized: "Leseplan, \(title), \(passage)")
     }
 
     // MARK: Book

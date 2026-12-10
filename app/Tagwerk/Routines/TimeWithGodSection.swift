@@ -18,7 +18,8 @@ struct TimeWithGodSection: View {
         let entry = environment.notes.journalEntry(dayKey: NoteDayKey.string(day))
         let journal = TimeWithGodText.journalState(entry: entry, isToday: day == environment.routines.eveningDay, calendar: calendar)
         let last = environment.notes.lastSession
-        let bible = TimeWithGodText.bibleState(last: last, today: environment.routines.today, calendar: calendar)
+        let planOffer = environment.notes.readingPlanOffer(today: environment.routines.eveningDay, calendar: calendar)
+        let bible = TimeWithGodText.bibleState(last: last, today: environment.routines.today, calendar: calendar, planOffer: planOffer)
         Section {
             if showsJournal {
                 row(title: journal == nil ? String(localized: "Tagebuch schreiben") : String(localized: "Tagebuch öffnen"), symbol: "book.closed",
@@ -73,7 +74,10 @@ enum TimeWithGodText {
     }
 
     /// "Zuletzt: Römer 3,21-31 · Dienstag" (until BS2 the passage is the free text that was typed); `nil` without a session.
-    static func bibleState(last: BibleStudySessionRecord?, today: PlanDay, calendar: Calendar, locale: Locale = .current) -> String? {
+    static func bibleState(last: BibleStudySessionRecord?, today: PlanDay, calendar: Calendar, locale: Locale = .current,
+                           planOffer: ReadingPlanOffer? = nil) -> String? {
+        // A running reading plan names its next section; a session that is still open keeps its own text (#239).
+        if let planOffer, last?.completedAt != nil || last == nil { return BibleReadingPlanText.routineDetail(planOffer, locale: locale) }
         guard let last, let book = BibleBooks.book(key: last.book) else { return nil }
         let passage = last.passage.isEmpty ? book.name(locale: locale) : book.name(locale: locale) + " " + last.passage
         let when = PlanDay(dayKey: last.dayKey).map { dayText($0, today: today, calendar: calendar, locale: locale) }
@@ -81,7 +85,7 @@ enum TimeWithGodText {
     }
 
     /// "heute", "gestern", else the weekday within the last six days, else "12.11.".
-    private static func dayText(_ day: PlanDay, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
+    static func dayText(_ day: PlanDay, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
         let distance = calendar.dateComponents([.day], from: day.startDate(in: calendar), to: today.startDate(in: calendar)).day ?? 0
         switch distance {
         case 0: return String(localized: "heute")

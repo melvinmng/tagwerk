@@ -1,7 +1,7 @@
 import Foundation
 
 /// A chapter and verse inside one book ("3,21").
-public struct BibleReference: Sendable, Hashable, Comparable {
+public struct BibleReference: Sendable, Hashable, Comparable, Codable {
     public var chapter: Int
     public var verse: Int
 

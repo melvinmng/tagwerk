@@ -50,6 +50,7 @@ enum ReminderListSummary {
 struct TasksEntrySection: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     /// Open reminders of the suggested list, read once for the suggestion card.
     @State private var suggestedOpenCount: Int?
 
@@ -138,6 +139,10 @@ struct TasksEntrySection: View {
         if let running {
             return BibleSessionEndModel(session: running, store: store)?.runningTitle
                 ?? String(localized: "Sitzung läuft · \(NotesListView.sessionTitle(running))")
+        }
+        let calendar = environment.planning.calendar
+        if let offer = store.readingPlanOffer(today: environment.routines.eveningDay, calendar: calendar) {
+            return BibleReadingPlanText.routineDetail(offer, locale: locale)
         }
         guard let last = store.lastSession else { return nil }
         return String(localized: "Zuletzt: \(NotesListView.sessionTitle(last))")

@@ -161,6 +161,16 @@ enum DemoData {
                                              dateText: BibleStudyStartSheet.dateText(yesterday))
             notes.updateText(started.note.id, text: started.note.text + "3,24: ohne Verdienst gerecht gemacht, aus seiner Gnade.\n")
             notes.completeSession(started.session.id)
+            // A reading plan for the tests of the plan: Romans, a chapter a day, begun four days ago with three sections read, so
+            // one reading day is outstanding and the next section is 4,1–25.
+            if UITestMode.isReadingPlanRequested {
+                let today = environment.routines.eveningDay
+                let begin = today.adding(days: -4, calendar: environment.planning.calendar)
+                if let plan = notes.createReadingPlan(book: romans, fromChapter: 1, toChapter: 16, unit: .chapters, amount: 1,
+                                                      weekdays: Set(1...7), startDay: begin) {
+                    notes.markReadingPlanRead(plan, throughSection: 2)
+                }
+            }
         }
         if let discarded = notes.create(text: "Alte Einkaufsidee\nNicht mehr nötig") {
             notes.trash(discarded.id)

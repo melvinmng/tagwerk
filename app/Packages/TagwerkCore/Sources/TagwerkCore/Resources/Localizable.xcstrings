@@ -2394,6 +2394,22 @@
         }
       }
     },
+    "Leseplan: %@ %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Leseplan: %1$@ %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading plan: %1$@ %2$@"
+          }
+        }
+      }
+    },
     "Letzte Messung %@ (%@)": {
       "localizations": {
         "de": {

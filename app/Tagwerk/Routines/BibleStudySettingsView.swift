@@ -58,7 +58,7 @@ struct BibleStudySettingsView: View {
                 Section {
                     Toggle("Stelle in der Mitteilung zeigen", isOn: $settings.bibleStudyReminderShowsPassage)
                 } footer: {
-                    Text("Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“")
+                    Text("Die Mitteilung nennt Buch und nächsten Vers, zum Beispiel „Weiter in Römer ab 3,27“. Mit einem Leseplan nennt sie dessen nächsten Abschnitt. Sie steht auch auf dem Sperrbildschirm. Ausgeschaltet heißt es nur „Zeit für Bible Study.“")
                 }
             }
 
