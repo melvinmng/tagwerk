@@ -71,6 +71,17 @@ should_warn() {
   (( $1 - $2 < WARN_WITHIN_SECONDS )) && print yes || print no
 }
 
+# provisioning_args <renew profiles 0|1> -> the xcodebuild arguments for signing, one per line.
+# Only a profile refresh lets xcodebuild talk to Apple (-allowProvisioningUpdates). That reads the Apple ID from the keychain, and
+# when its credentials are incomplete ("missing Xcode-Username") xcodebuild removes the account from Xcode: every loss seen so far
+# (2026-11-24, 2026-12-03, 2026-12-04, 2026-12-09) came right after an hourly install of a new commit. A build without the switch
+# signs with the cached profiles and does not open the account at all.
+provisioning_args() {
+  if [[ "$1" == "1" ]]; then
+    print -l -- -allowProvisioningUpdates -allowProvisioningDeviceRegistration
+  fi
+}
+
 # should_install <due> <remote head> <last installed> <last good> <last failed> -> yes|no
 # Decides whether this run builds and installs. <due> is the profile-refresh state (yes|no, yes with --force).
 # <last installed> is "dev" or empty when the device state is unknown (scripts/install-dev.sh, missing marker).
@@ -111,7 +122,8 @@ should_skip_for_load() {
 }
 
 # is_tagwerk_profile <application-identifier> <team> <bundle> -> yes|no
-# yes for exactly <team>.<bundle> (app) and <team>.<bundle>.<suffix> (extensions such as .widget).
+# yes for exactly <team>.<bundle> (app) and <team>.<bundle>.<suffix> (extensions such as .widget, and the watch app
+# .watchkitapp with its own extension .watchkitapp.widget: the suffix may have several levels).
 is_tagwerk_profile() {
   local identifier="$1" team="$2" bundle="$3"
   [[ -n "$identifier" && -n "$team" && -n "$bundle" ]] || { print no; return; }
@@ -141,8 +153,8 @@ fallback_commit() {
   return 0
 }
 
-# Signing related build errors, including those of the widget extension (profile, App Group entitlement).
-SIGNING_ERROR_PATTERN='error: .*([Pp]rovisioning|[Pp]rofile|[Ss]igning|[Cc]ertificate|[Ee]ntitlement|application-groups|App Group|TagwerkWidget.*(sign|profile|group))|Command CodeSign failed'
+# Signing related build errors, including those of the extensions and the watch targets (profile, App Group entitlement).
+SIGNING_ERROR_PATTERN='error: .*([Pp]rovisioning|[Pp]rofile|[Ss]igning|[Cc]ertificate|[Ee]ntitlement|application-groups|App Group|Tagwerk(Widget|Share|Watch|WatchWidget).*(sign|profile|group))|Command CodeSign failed'
 
 # build_log_has_signing_error <build log> -> yes|no
 # Compiler errors ("<file>.swift:<line>:<col>: error: ...") never count, even when they name a profile or a group.
@@ -196,6 +208,16 @@ restore_profiles() {
     if [[ -e "$target/${file:t}" ]]; then rm -f -- "$file"; else mv -f -- "$file" "$target/"; fi
   done
   return 0
+}
+
+# installed_profile_bundles <app bundle>: the bundles of an installed app that carry their own profile, one per line:
+# the app, its extensions (PlugIns/*.appex), the embedded watch app (Watch/*.app) and the extensions of the watch app.
+installed_profile_bundles() {
+  local app_path="$1" bundle
+  print -r -- "$app_path"
+  for bundle in "$app_path"/PlugIns/*.appex(N/) "$app_path"/Watch/*.app(N/) "$app_path"/Watch/*.app/PlugIns/*.appex(N/); do
+    print -r -- "$bundle"
+  done
 }
 
 [[ "${TAGWERK_SOURCE_ONLY:-0}" == "1" ]] && return 0
@@ -302,16 +324,16 @@ embedded_profile_expiry() {
 }
 
 # compute_installed_expiry <app bundle>: sets computed_expiry to the earliest expiry of the app profile and all
-# PlugIns/*.appex profiles, or to empty if any of them is unreadable (unknown).
+# profiles of its extensions and of the embedded watch app (installed_profile_bundles), or to empty if any of them is
+# unreadable (unknown).
 # An unreadable profile is logged and notified, and the earliest readable expiry is kept: storing nothing would make
 # every hourly run due and reinstall the app each hour.
 compute_installed_expiry() {
-  local app_path="$1" value appex
+  local app_path="$1" value bundle
   local -a values readable
-  value=$(embedded_profile_expiry "$app_path") || value=""
-  values=("$value")
-  for appex in "$app_path"/PlugIns/*.appex(N/); do
-    value=$(embedded_profile_expiry "$appex") || { log "profile: cannot read expiry of $(basename "$appex")"; value=""; }
+  values=()
+  for bundle in "${(@f)$(installed_profile_bundles "$app_path")}"; do
+    value=$(embedded_profile_expiry "$bundle") || { log "profile: cannot read expiry of $(basename "$bundle")"; value=""; }
     values+=("$value")
   done
   computed_expiry=$(earliest_expiry "${values[@]}")
@@ -358,10 +380,25 @@ attempt_build_and_install() {
     restore_profiles "$PROFILES_ASIDE_DIR" "$PROFILES_DIR"
   fi
 
-  if ! xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
+  local -a provisioning
+  provisioning=(${(f)"$(provisioning_args "$RENEW_PROFILES")"})
+  local build_status=0
+  xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
       -destination "id=$DEVICE_ID" -derivedDataPath "$derived" \
-      -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-      "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1; then
+      "${provisioning[@]}" "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1 || build_status=$?
+  # The cached profiles may not cover the build (a new target or capability, a profile Xcode no longer accepts): then it signs
+  # once more with the provisioning updates, as every build did before.
+  if (( build_status != 0 && RENEW_PROFILES == 0 )) && [[ "$(build_log_has_signing_error "$build_log")" == "yes" \
+      || "$(build_log_missing_account "$build_log")" == "yes" ]]; then
+    log "build: the cached profiles do not sign this build; trying once more with provisioning updates"
+    cp -f -- "$build_log" "${build_log%.log}-cached-profiles.log"
+    provisioning=(${(f)"$(provisioning_args 1)"})
+    build_status=0
+    xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
+        -destination "id=$DEVICE_ID" -derivedDataPath "$derived" \
+        "${provisioning[@]}" "${BUILD_SETTINGS[@]}" build > "$build_log" 2>&1 || build_status=$?
+  fi
+  if (( build_status != 0 )); then
     if [[ "$(build_log_missing_account "$build_log")" == "yes" ]]; then
       attempt_account_missing=1
       attempt_message="build: signing failed, no account in Xcode (see $build_log)"

@@ -1,0 +1,71 @@
+# The watch app and its complications. project.yml includes this file only when TAGWERK_WATCH=1 is set while xcodegen runs.
+#
+# Why optional: with the watch app embedded, every device build also signs two more App IDs (the watch app and its
+# complication extension, both with the App Group). Free Personal Teams have to confirm that once in the Xcode GUI
+# (Signing & Capabilities of both watch targets, see docs/superpowers/plans/2026-11-19-w1-watch.md). Until then the
+# hourly device install (scripts/refresh-install.sh, scripts/install-dev.sh) must keep signing the phone alone, so it
+# generates the project without this file. WATCH_ENABLED=1 in the local config turns the watch targets on for those
+# scripts; CI builds them in the stage "watch build" of app/test-all.sh.
+options:
+  deploymentTarget:
+    watchOS: "27.0"
+targets:
+  # The phone app embeds the watch app (Tagwerk.app/Watch/TagwerkWatch.app). The dependency list is appended to the one of project.yml.
+  Tagwerk:
+    dependencies:
+      - target: TagwerkWatch
+  TagwerkWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - TagwerkWatch
+    dependencies:
+      - package: TagwerkCore
+      - target: TagwerkWatchWidget
+    entitlements:
+      path: TagwerkWatch/TagwerkWatch.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(TAGWERK_BUNDLE_ID)]
+    info:
+      path: TagwerkWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Tagwerk
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: $(TAGWERK_BUNDLE_ID)
+        TagwerkAppGroup: group.$(TAGWERK_BUNDLE_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID).watchkitapp
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  TagwerkWatchWidget:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - TagwerkWatchWidget
+      - path: TagwerkWatch/Shared
+    dependencies:
+      - package: TagwerkCore
+    entitlements:
+      path: TagwerkWatchWidget/TagwerkWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(TAGWERK_BUNDLE_ID)]
+    info:
+      path: TagwerkWatchWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Tagwerk
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        TagwerkAppGroup: group.$(TAGWERK_BUNDLE_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID).watchkitapp.widget
+        GENERATE_INFOPLIST_FILE: NO
+  TagwerkTests:
+    type: bundle.unit-test
+schemes:
+  # The scheme the "watch build" stage of test-all.sh builds for the watch simulator (the app scheme embeds the same targets for devices).
+  TagwerkWatch:
+    build:
+      targets:
+        TagwerkWatch: all

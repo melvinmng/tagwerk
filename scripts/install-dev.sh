@@ -7,6 +7,11 @@
 # On success it sets last-installed.<bundle> to "dev", which disables the refresh fallback until the next refresh install.
 # The hourly refresh job keeps the dev build on the device until origin/main differs from the last refresh install
 # (new commit on main), the profile is due, or refresh-install.sh --force is used.
+# The watch app joins the build only with WATCH_ENABLED=1 in the local config (README, "Apple Watch": the signing of its two
+# App IDs has to be confirmed once in Xcode first); without it the script builds and installs the phone alone. With
+# WATCH_ENABLED=1 the iOS app carries the watch app (Tagwerk.app/Watch), and the optional WATCH_DEVICE_ID installs it on the
+# watch directly; without it, the Watch app on the iPhone installs it ("Verfügbare Apps" or automatic installation).
+# A failing direct watch install never fails the script.
 
 set -euo pipefail
 
@@ -52,6 +57,17 @@ if ! xcrun devicectl device install app --device "$DEVICE_ID" "$APP_PATH" 2>&1 |
   echo "Install failed. Last lines of the log:" >&2
   tail -n 10 "$INSTALL_LOG" >&2
   exit 2
+fi
+# Optional: the watch app straight to the watch. Best effort; the iPhone's Watch app installs it otherwise.
+if [[ "$WATCH_ENABLED" == "1" && -n "$WATCH_DEVICE_ID" ]]; then
+  WATCH_APP_PATH="$DERIVED/Build/Products/Debug-watchos/TagwerkWatch.app"
+  echo "==> Installing on watch (log: $INSTALL_LOG)"
+  if [[ -d "$WATCH_APP_PATH" ]] && xcrun devicectl device install app --device "$WATCH_DEVICE_ID" "$WATCH_APP_PATH" 2>&1 \
+      | sed "s/$WATCH_DEVICE_ID/<watch>/g" >> "$INSTALL_LOG"; then
+    echo "Watch install OK."
+  else
+    echo "Watch install skipped or failed (see $INSTALL_LOG); the Watch app on the iPhone can install it." >&2
+  fi
 fi
 # The working tree is installed, so the installed commit is unknown to the refresh fallback.
 print -r -- dev > "$STATE_DIR/last-installed.$TAGWERK_BUNDLE_ID"

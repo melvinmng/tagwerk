@@ -1078,6 +1078,16 @@
         }
       }
     },
+    "Als Nächstes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next up"
+          }
+        }
+      }
+    },
     "Alter": {
       "localizations": {
         "en": {
@@ -2426,6 +2436,16 @@
         }
       }
     },
+    "Läuft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        }
+      }
+    },
     "Mittagessen": {
       "localizations": {
         "en": {
@@ -2452,6 +2472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "After spoken messages"
+          }
+        }
+      }
+    },
+    "Nichts mehr heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing left today"
           }
         }
       }
@@ -3436,6 +3466,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "~%@ kcal per day"
+          }
+        }
+      }
+    },
+    "Öffne Tagwerk auf dem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Tagwerk on your iPhone"
           }
         }
       }
