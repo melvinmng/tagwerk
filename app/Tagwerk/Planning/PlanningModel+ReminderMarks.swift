@@ -24,14 +24,21 @@ extension PlanningModel {
         if lists != eventReminderLists { eventReminderLists = lists }
     }
 
-    /// The list Tagwerk plans for `event`, resolved as the notification plan does. It rests while the event counts as a deadline
-    /// and the deadline notifications are on: the deadline reminders replace it (so no identifier is planned twice). The deadline
-    /// test (`isDeadlineEvent`, which also looks at the marks) is only reached for an event that has a stored list; without one,
-    /// which is the normal case, drawing an entry touches neither the calendar nor the database.
+    /// The list Tagwerk plans for `event`, resolved as the notification plan does (`EventReminderPolicy`): the list the user set on
+    /// the event, or for an event Tagwerk cannot change the default list for calendar events. It rests while the event counts as a
+    /// deadline and the deadline notifications are on: the deadline reminders replace it (so no identifier is planned twice). The
+    /// deadline test (`isDeadlineEvent`, which also looks at the marks) is only reached for an event that has such a list; an event
+    /// Tagwerk can change and without a stored list, which is the normal case, touches neither the calendar nor the database.
     private func notificationOffsets(of event: CalendarEvent) -> [ReminderOffset] {
-        guard !eventReminderLists.isEmpty else { return [] }
-        let offsets = EventNotificationModel.offsets(for: event, lists: eventReminderLists, calendar: calendar)
-        guard !offsets.isEmpty else { return [] }
-        return settings.deadlineCalendarNotifications && isDeadlineEvent(event) ? [] : offsets
+        // Reading the settings decodes the stored defaults, so only an event that can follow the default asks for them.
+        let followsDefault = EventReminderPolicy.usesTagwerkNotifications(event)
+        guard !eventReminderLists.isEmpty || followsDefault else { return [] }
+        let defaults = followsDefault ? settings.reminderDefaults : ReminderDefaults()
+        let offsets = EventNotificationModel.offsets(for: event, lists: eventReminderLists, defaults: defaults, calendar: calendar)
+        guard !offsets.isEmpty, settings.deadlineCalendarNotifications else { return offsets }
+        // Drawing a read-only event must not read the database for its marks: the deadline IDs of the last load are enough there.
+        let isDeadline = eventReminderLists[ReminderOverride.key(eventSeries: seriesIdentifier(of: event.id))] != nil
+            ? isDeadlineEvent(event) : deadlineEventIDs.contains(event.id) || isInDeadlineCalendar(event)
+        return isDeadline ? [] : offsets
     }
 }

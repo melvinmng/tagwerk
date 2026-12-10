@@ -205,14 +205,21 @@ final class NotificationScheduler {
         if !ids.isEmpty { await center.removePending(ids) }
     }
 
-    /// Events of the next days that carry a Tagwerk notification list of their own (plan KE4b); `[]` while no such list
-    /// exists (the calendars are not read then), `nil` without calendar access.
+    /// Events of the next days that remind through Tagwerk notifications (plan KE4b): those with a list of their own, and the events
+    /// Tagwerk cannot change (read-only calendars, invitations) while the default list for calendar events is not empty. `[]` while
+    /// neither exists (the calendars are not read then), `nil` without calendar access.
     private func currentEventsWithLists(lists: [String: [ReminderOverride]], now: Date) -> [CalendarEvent]? {
         let prefix = ReminderOverride.key(eventSeries: "")
-        guard lists.keys.contains(where: { $0.hasPrefix(prefix) }) else { return [] }
+        let hasLists = lists.keys.contains { $0.hasPrefix(prefix) }
+        let defaults = settings.reminderDefaults
+        let hasDefault = !defaults.offsets(for: .event, isAllDay: false).isEmpty || !defaults.offsets(for: .event, isAllDay: true).isEmpty
+        guard hasLists || hasDefault else { return [] }
         let end = calendar.date(byAdding: .day, value: Self.eventHorizonDays, to: now) ?? now
         guard let events = eventsWithReminders(DateInterval(start: now, end: end)) else { return nil }
-        return events.filter { lists[ReminderOverride.key(eventSeries: seriesIdentifier(of: $0.id))] != nil }
+        return events.filter {
+            lists[ReminderOverride.key(eventSeries: seriesIdentifier(of: $0.id))] != nil
+                || (hasDefault && EventReminderPolicy.usesTagwerkNotifications($0))
+        }
     }
 
     /// Deadline events of the next days (deadline calendars and marked events, one switch for both); `[]` when

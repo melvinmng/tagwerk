@@ -12623,6 +12623,16 @@
         }
       }
     },
+    "Erinnerungen wiederhergestellt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders restored"
+          }
+        }
+      }
+    },
     "Erinnerungen, Benachrichtigungen, Standard, Vorlauf": {
       "extractionState": "stale",
       "localizations": {
@@ -15543,11 +15553,22 @@
       }
     },
     "Gilt für alles ohne eigene Erinnerungen. Für Kalendertermine und Zeitblöcke nur beim Anlegen in Tagwerk.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Applies to everything without reminders of its own. For calendar events and time blocks only when created in Tagwerk."
+          }
+        }
+      }
+    },
+    "Gilt für alles ohne eigene Erinnerungen. Kalendertermine bekommen die Liste einmal; Zeitblöcke beim Einplanen in Tagwerk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to everything without reminders of its own. Calendar events get the list once; time blocks when planned in Tagwerk."
           }
         }
       }
@@ -21119,6 +21140,16 @@
         }
       }
     },
+    "Nicht geschrieben, später noch einmal versuchen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not written, will try again later: %lld"
+          }
+        }
+      }
+    },
     "Nicht gesichert": {
       "localizations": {
         "en": {
@@ -21166,6 +21197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No longer downloaded"
+          }
+        }
+      }
+    },
+    "Nicht mehr im Kalender: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in the calendar: %lld"
           }
         }
       }
@@ -25955,6 +25996,16 @@
         }
       }
     },
+    "Stellt bei allen Terminen, die Tagwerk geändert hat, die Erinnerungen von vorher wieder her. Termine, deren Erinnerungen du seitdem selbst geändert hast, bleiben unverändert. Tagwerk wendet die Liste auf die wiederhergestellten Termine danach nicht erneut an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous reminders on all events that Tagwerk changed. Events whose reminders you have changed yourself since then stay as they are. Tagwerk does not apply the list to the restored events again."
+          }
+        }
+      }
+    },
     "Stellt den Eintrag wieder her": {
       "localizations": {
         "en": {
@@ -26720,6 +26771,16 @@
         }
       }
     },
+    "Tagwerk schreibt diese Liste einmal in jeden Termin deiner Kalender, den es ändern darf, und ersetzt dabei die vorhandenen Erinnerungen. Änderst oder löschst du sie später in Apple Kalender, lässt Tagwerk sie in Ruhe. Termine in schreibgeschützten Kalendern und Einladungen bekommen stattdessen Mitteilungen von Tagwerk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk writes this list once into every event of your calendars that it may change, replacing the existing reminders. If you change or delete them later in Apple Calendar, Tagwerk leaves them alone. Events in read-only calendars and invitations get notifications from Tagwerk instead."
+          }
+        }
+      }
+    },
     "Tagwerk sendet den Text dieser Notiz an ChatGPT. Du siehst die Übersetzung, bevor sich etwas ändert.": {
       "localizations": {
         "en": {
@@ -27128,6 +27189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events, blocks, deadlines; unlocked only"
+          }
+        }
+      }
+    },
+    "Termine, die Tagwerk geändert hat: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events that Tagwerk changed: %lld"
           }
         }
       }
@@ -27701,6 +27772,26 @@
         }
       }
     },
+    "Ursprüngliche Erinnerungen wiederherstellen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore original reminders …"
+          }
+        }
+      }
+    },
+    "Ursprüngliche Erinnerungen wiederherstellen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore original reminders?"
+          }
+        }
+      }
+    },
     "Verbinde GitHub oder erlaube Erinnerungen unter Einstellungen.": {
       "localizations": {
         "en": {
@@ -28203,6 +28294,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entered by you."
+          }
+        }
+      }
+    },
+    "Von dir geändert, unverändert: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed by you, left as is: %lld"
           }
         }
       }
@@ -29465,6 +29566,16 @@
         }
       }
     },
+    "Wiederhergestellt: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored: %lld"
+          }
+        }
+      }
+    },
     "Wiederherstellen": {
       "localizations": {
         "en": {
@@ -29597,6 +29708,7 @@
       }
     },
     "Wird beim Anlegen eines Termins in Tagwerk übernommen. Bestehende Termine bleiben unverändert.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

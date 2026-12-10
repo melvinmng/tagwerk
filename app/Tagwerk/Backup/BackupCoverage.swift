@@ -12,5 +12,6 @@ enum BackupCoverage {
         "PlanSuggestionRecord": "Open suggestions of the AI planning; short-lived and re-created on request.",
         "PendingHealthDeletion": "Open deletions in Health; tied to this device's Health store.",
         "ChatThreadRecord": "The chat history with the assistant; not part of the backup by design (open question in the plan).",
+        "CalendarAlarmRecord": "Which calendar events got the default alarms and what they carried before; keyed by calendar identifiers of this device, so it means nothing on another one.",
     ]
 }

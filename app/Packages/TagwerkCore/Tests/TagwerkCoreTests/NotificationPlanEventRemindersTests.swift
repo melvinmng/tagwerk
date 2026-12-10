@@ -167,4 +167,66 @@ struct NotificationPlanEventRemindersTests {
         #expect(without == with)
         #expect(without.notifications.count == 1)
     }
+
+    // MARK: Events Tagwerk cannot change follow the default list for calendar events
+
+    private func lockedEvent(_ id: String, start: Date, allDay: Bool = false, invitation: Bool = false) -> CalendarEvent {
+        var locked = event(id, start: start, allDay: allDay)
+        locked.isEditable = invitation
+        locked.isInvitation = invitation
+        return locked
+    }
+
+    private func eventDefaults(timed: [ReminderOffset], allDay: [ReminderOffset] = []) -> ReminderDefaults {
+        var defaults = ReminderDefaults()
+        defaults.set(timed, for: .event, isAllDay: false)
+        defaults.set(allDay, for: .event, isAllDay: true)
+        return defaults
+    }
+
+    @Test func readOnlyEvent_withoutOwnList_followsTheDefault() {
+        let item = lockedEvent("e1", start: at(20, 10))
+        let plan = result(events: [item], rules: rules(defaults: eventDefaults(timed: [.before(amount: 1, unit: .hours)]))).notifications
+        #expect(plan.count == 1)
+        #expect(plan.first?.fireDate == at(20, 9))
+        #expect(plan.first?.id == PlannedNotification.identifier(forEvent: "e1", index: 0))
+    }
+
+    @Test func invitation_withoutOwnList_followsTheDefault() {
+        let item = lockedEvent("e1", start: at(20, 10), invitation: true)
+        let plan = result(events: [item], rules: rules(defaults: eventDefaults(timed: [.before(amount: 15, unit: .minutes)]))).notifications
+        #expect(plan.map(\.fireDate) == [at(20, 9, 45)])
+    }
+
+    @Test func readOnlyEvent_allDay_followsTheAllDayDefault() {
+        let item = lockedEvent("e1", start: at(20, 0), allDay: true)
+        let plan = result(events: [item], rules: rules(defaults: eventDefaults(timed: [.before(amount: 1, unit: .hours)],
+                                                                               allDay: [.at(daysBefore: 1, hour: 18, minute: 0)]))).notifications
+        #expect(plan.map(\.fireDate) == [at(19, 18)])
+    }
+
+    @Test func readOnlyEvent_ownListWins_andEmptyMeansNone() {
+        let defaults = eventDefaults(timed: [.before(amount: 1, unit: .hours)])
+        let own = result(events: [lockedEvent("e1", start: at(20, 10))],
+                         rules: rules(overrides: list("e1", [.before(amount: 1, unit: .days)]), defaults: defaults)).notifications
+        #expect(own.map(\.fireDate) == [at(19, 10)])
+        let none = result(events: [lockedEvent("e1", start: at(20, 10))],
+                          rules: rules(overrides: list("e1", []), defaults: defaults)).notifications
+        #expect(none.isEmpty)
+    }
+
+    @Test func readOnlyEvent_withDefaultNone_plansNothing() {
+        #expect(result(events: [lockedEvent("e1", start: at(20, 10))], rules: rules(defaults: eventDefaults(timed: []))).notifications.isEmpty)
+    }
+
+    @Test func readOnlyEvent_thatIsADeadline_keepsOnlyItsDeadlineReminders() {
+        let item = lockedEvent("d1", start: at(20, 10))
+        var defaults = eventDefaults(timed: [.before(amount: 1, unit: .hours)])
+        defaults.set([.before(amount: 2, unit: .hours)], for: .deadline, isAllDay: false)
+        let plan = result(deadlines: [item], events: [item], rules: rules(defaults: defaults)).notifications
+        // One request per identifier: the event is planned once, as a deadline, and the default for calendar events stays out.
+        #expect(plan.count == 1)
+        #expect(plan.first?.fireDate == at(20, 8))
+        #expect(plan.first?.body.hasPrefix("Deadline") == true)
+    }
 }

@@ -12,11 +12,16 @@ public enum EventReminderMark: Equatable, Sendable {
     /// A crossed-out bell: a time block without alerts although the default for time blocks sets some.
     case none
 
-    /// The mark of an event: a bell from the first alert or notification on, never `.none`. The default for events plays no
-    /// role. `notificationOffsets` is the list Tagwerk plans for the event; it is empty when the event has none or when the
+    /// The mark of an event: a bell from the first alert or notification on, never `.none`. The default for calendar events is
+    /// not counted here: an event Tagwerk can change carries the alerts it has, nothing else. `notificationOffsets` is the list
+    /// Tagwerk plans for the event (`EventReminderPolicy.notificationOffsets`); it is empty when the event has none or when the
     /// list rests (the event counts as a deadline).
+    ///
+    /// The alerts of the calendar count only on an event Tagwerk can change. On a read-only calendar or an invitation they belong to
+    /// the organizer or the server; the detail sheet does not list them as reminders of the user, and neither does the mark.
     public static func of(event: CalendarEvent, notificationOffsets: [ReminderOffset]) -> EventReminderMark? {
-        let count = event.alarms.count + notificationOffsets.count
+        let calendarAlarms = EventReminderPolicy.isChangeable(event) ? event.alarms.count : 0
+        let count = calendarAlarms + notificationOffsets.count
         return count > 0 ? .reminders(count: count) : nil
     }
 

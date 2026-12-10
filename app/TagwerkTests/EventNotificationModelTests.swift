@@ -174,4 +174,75 @@ struct EventNotificationModelTests {
         reminders.discard()
         #expect(reminders.list.offsets == [oneHour])
     }
+
+    // MARK: The default list of an event Tagwerk cannot change
+
+    private func readOnlySingle() -> CalendarEvent {
+        var event = single()
+        event.isEditable = false
+        return event
+    }
+
+    private func eventDefaults(_ list: [ReminderOffset]) -> ReminderDefaults {
+        var defaults = ReminderDefaults()
+        defaults.set(list, for: .event, isAllDay: false)
+        return defaults
+    }
+
+    @Test func readOnlyEvent_startsWithTheDefaultList_andWritesNothingWhenLeftAlone() throws {
+        let event = readOnlySingle()
+        let reminders = EventNotificationModel(event: event, overrides: overrides, calendar: calendar, defaults: eventDefaults([oneHour]))
+        #expect(reminders.list.offsets == [oneHour])
+        #expect(!reminders.hasChanges)
+        try reminders.save(reach: .onlyThis)
+        #expect(stored(event).isEmpty)
+    }
+
+    @Test func readOnlyEvent_theSheetAndThePlanAgree() throws {
+        let event = readOnlySingle()
+        let defaults = eventDefaults([oneHour, oneDay])
+        let reminders = EventNotificationModel(event: event, overrides: overrides, calendar: calendar, defaults: defaults)
+        #expect(reminders.list.offsets == EventNotificationModel.offsets(for: event, overrides: overrides, defaults: defaults, calendar: calendar))
+    }
+
+    @Test func readOnlyEvent_aChangedList_isStoredAsItsOwn() throws {
+        let event = readOnlySingle()
+        let defaults = eventDefaults([oneHour])
+        let reminders = EventNotificationModel(event: event, overrides: overrides, calendar: calendar, defaults: defaults)
+        reminders.list.toggle(oneDay)
+        try reminders.save(reach: .onlyThis)
+        #expect(Set(EventNotificationModel.offsets(for: event, overrides: overrides, defaults: defaults, calendar: calendar)) == [oneHour, oneDay])
+        #expect(stored(event).count == 1)
+    }
+
+    /// "None" on an event that follows a default must be remembered as an empty list: no list at all would bring the default back.
+    @Test func readOnlyEvent_emptyingTheList_isStoredAsNone() throws {
+        let event = readOnlySingle()
+        let defaults = eventDefaults([oneHour])
+        let reminders = EventNotificationModel(event: event, overrides: overrides, calendar: calendar, defaults: defaults)
+        reminders.list.toggle(oneHour)
+        #expect(reminders.list.offsets.isEmpty)
+        try reminders.save(reach: .onlyThis)
+        #expect(EventNotificationModel.offsets(for: event, overrides: overrides, defaults: defaults, calendar: calendar).isEmpty)
+        #expect(stored(event).first?.offsets == [])
+        // Reading the event again shows the empty list, not the default.
+        let again = EventNotificationModel(event: event, overrides: overrides, calendar: calendar, defaults: defaults)
+        #expect(again.list.offsets.isEmpty)
+    }
+
+    @Test func changeableEvent_hasNoDefaultList() {
+        let reminders = EventNotificationModel(event: single(), overrides: overrides, calendar: calendar, defaults: eventDefaults([oneHour]))
+        #expect(reminders.list.offsets.isEmpty)
+    }
+
+    @Test func readOnlySeries_emptyingTheListForAllFollowing_isStoredFromThatDay() throws {
+        let occurrences = series()
+        let defaults = eventDefaults([oneHour])
+        let second = EventNotificationModel(event: occurrences[1], overrides: overrides, calendar: calendar, defaults: defaults)
+        second.list.toggle(oneHour)
+        try second.save(reach: .allFollowing)
+        #expect(EventNotificationModel.offsets(for: occurrences[0], overrides: overrides, defaults: defaults, calendar: calendar) == [oneHour])
+        #expect(EventNotificationModel.offsets(for: occurrences[1], overrides: overrides, defaults: defaults, calendar: calendar).isEmpty)
+        #expect(EventNotificationModel.offsets(for: occurrences[2], overrides: overrides, defaults: defaults, calendar: calendar).isEmpty)
+    }
 }

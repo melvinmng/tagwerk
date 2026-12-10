@@ -540,6 +540,50 @@ extension EventKitGateway: CalendarStore {
         return Self.offsets(of: event.alarms, anchor: event.startDate, isAllDay: event.isAllDay)
     }
 
+    public func replaceableAlarms(ofEvent id: String) -> [StoredAlarm]? {
+        guard let event = ekEventForAlarms(id: id, wholeSeries: true) else { return nil }
+        return Self.replaceableAlarms(of: event)
+    }
+
+    public func replaceAlarms(ofEvent id: String, with alarms: [StoredAlarm], wholeSeries: Bool) throws {
+        guard let event = ekEventForAlarms(id: id, wholeSeries: wholeSeries) else { throw TaskWriteError.notFound }
+        try CalendarBlockRules.checkEditable(Self.calendarEvent(event))
+        Self.removeReplaceableAlarms(of: event, isAllDay: event.isAllDay)
+        for stored in alarms {
+            if let date = stored.absoluteDate {
+                event.addAlarm(EKAlarm(absoluteDate: date))
+            } else if let relative = stored.relativeOffset {
+                event.addAlarm(EKAlarm(relativeOffset: relative))
+            }
+        }
+        // `.futureEvents` on the first occurrence of a series changes the whole series without splitting it; `ekEventForAlarms`
+        // hands back that first occurrence when the whole series is wanted.
+        try store.save(event, span: wholeSeries && event.hasRecurrenceRules ? .futureEvents : .thisEvent, commit: true)
+    }
+
+    /// The event whose alarms are read or written: the occurrence for `id`, or for a series the first occurrence, which stands for
+    /// the series in EventKit (the identifier of an occurrence is the identifier of its series).
+    private func ekEventForAlarms(id: String, wholeSeries: Bool) -> EKEvent? {
+        guard let occurrence = ekEvent(id: id) else { return nil }
+        guard wholeSeries, occurrence.hasRecurrenceRules, let identifier = occurrence.eventIdentifier,
+              let first = store.event(withIdentifier: identifier) else { return occurrence }
+        first.refresh()
+        return first
+    }
+
+    /// The alarms of `event` that `removeReplaceableAlarms` removes, as the calendar stores them.
+    nonisolated static func replaceableAlarms(of event: EKEvent) -> [StoredAlarm] {
+        (event.alarms ?? []).filter { isReplaceable($0, isAllDay: event.isAllDay) }.map { alarm in
+            alarm.absoluteDate.map { StoredAlarm(absoluteDate: $0) } ?? StoredAlarm(relativeOffset: alarm.relativeOffset)
+        }
+    }
+
+    /// Alarms Tagwerk can read back and write again: not location based, and either a fixed moment or a distance before the start.
+    private nonisolated static func isReplaceable(_ alarm: EKAlarm, isAllDay: Bool) -> Bool {
+        alarm.structuredLocation == nil
+            && (alarm.absoluteDate != nil || AlarmMapping.offset(relativeOffset: alarm.relativeOffset, isAllDay: isAllDay) != nil)
+    }
+
     public func deleteEvent(id: String, span: EventSpan, expectedVersion: String?) throws {
         guard let event = ekEvent(id: id) else { throw TaskWriteError.notFound }
         let current = Self.calendarEvent(event)
@@ -614,8 +658,7 @@ extension EventKitGateway: CalendarStore {
     }
 
     private nonisolated static func removeReplaceableAlarms(of event: EKEvent, isAllDay: Bool) {
-        for alarm in event.alarms ?? [] where alarm.structuredLocation == nil
-            && (alarm.absoluteDate != nil || AlarmMapping.offset(relativeOffset: alarm.relativeOffset, isAllDay: isAllDay) != nil) {
+        for alarm in event.alarms ?? [] where isReplaceable(alarm, isAllDay: isAllDay) {
             event.removeAlarm(alarm)
         }
     }
