@@ -122,5 +122,55 @@ rm -rf "$WORK_DIR/Products"
 mkdir -p "$PRODUCTS"
 check "an empty products folder passes" "rc=0" "$(run_cycle ':')"
 
+# The watch build: its products lie next to the phone products in the restored cache (Debug-watchsimulator), and its targets are
+# declared in app/project-watch.yml. The phone stages must neither record nor delete them (pull request #419 after the watch app
+# was merged), and the watch stage verifies its own bundles.
+WATCH="$WORK_DIR/Products/Debug-watchsimulator"
+cat > "$SPEC_DIR/project-watch.yml" <<'YAML'
+targets:
+  TagwerkWatch:
+    type: application
+  TagwerkWatchWidget:
+    type: app-extension
+YAML
+make_watch_products() {
+  mkdir -p "$WATCH/TagwerkWatch.app/Core_Core.bundle" "$WATCH/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex/Core_Core.bundle" \
+    "$WATCH/TagwerkWatchWidget.appex/Core_Core.bundle"
+  touch "$WATCH/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex/TagwerkWatchWidget"
+}
+# As run_cycle, for the configuration folders matching the first argument.
+run_scoped_cycle() {
+  (
+    export TAGWERK_SOURCE_ONLY=1
+    source "$ROOT/app/test-all.sh"
+    SCRIPT_DIR="$SPEC_DIR"
+    remove_embedded_resource_bundles "$WORK_DIR/Products" "$1"
+    eval "$2"
+    local rc=0
+    verify_embedded_resource_bundles "$WORK_DIR/Products" 2>&1 || rc=$?
+    print "rc=$rc"
+  )
+}
+
+make_products
+make_watch_products
+check "a phone stage does not verify the watch products" "rc=0" "$(run_scoped_cycle '*-iphonesimulator' "$restore_all")"
+check "a phone stage leaves the watch products alone" "1 1" \
+  "$([[ -d "$WATCH/TagwerkWatch.app/Core_Core.bundle" ]] && print -n 1) $([[ -f "$WATCH/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex/TagwerkWatchWidget" ]] && print 1 || print 0)"
+
+make_products
+make_watch_products
+restore_watch='mkdir -p "$WATCH/TagwerkWatch.app/Core_Core.bundle" "$WATCH/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex/Core_Core.bundle" \
+  "$WATCH/TagwerkWatchWidget.appex/Core_Core.bundle"'
+check "the watch stage passes when its bundles are back" "rc=0" "$(run_scoped_cycle '*-watchsimulator' "$restore_watch")"
+check "the watch stage leaves the phone products alone" "1" "$([[ -d "$PRODUCTS/Tagwerk.app/Core_Core.bundle" ]] && print 1 || print 0)"
+
+make_products
+make_watch_products
+expected_failure=$'Resource bundles are missing after the build (they were embedded before it):\n  Debug-watchsimulator/TagwerkWatch.app/PlugIns/TagwerkWatchWidget.appex/Core_Core.bundle\n'
+expected_failure+="A target without its resource bundle crashes at Bundle.module. Delete $WORK_DIR/Products and run again."$'\nrc=1'
+check "a missing watch extension bundle fails the watch stage" "$expected_failure" \
+  "$(run_scoped_cycle '*-watchsimulator' 'mkdir -p "$WATCH/TagwerkWatch.app/Core_Core.bundle" "$WATCH/TagwerkWatchWidget.appex/Core_Core.bundle"')"
+
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"

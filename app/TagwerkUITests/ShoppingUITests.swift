@@ -24,6 +24,32 @@ final class ShoppingUITests: UITestCase {
                       "Milch is not in the completed section")
     }
 
+    /// Ticking an item off offers "Rückgängig" in the central capsule above the input bar, like ticking off a task; the button opens the
+    /// item again in its section. The UI test mode keeps the capsule on screen (no five-second timer), so the tap does not race the time.
+    func testCheckingOffAnItemOffersUndoAndBringsItBack() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch was not added")
+
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.07, dy: 0.5)).tap()
+        waitUntilGone(row)
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule with \"Rückgängig\" after ticking off an item")
+        XCTAssertTrue(undo.isHittable, "The capsule is hidden")
+        XCTAssertLessThan(undo.frame.maxY, field.frame.minY + 1, "The capsule must sit above the input bar, not over it")
+
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Milch did not come back as an open item")
+        let header = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Kühlregal")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "Milch is not back in the category Kühlregal")
+        XCTAssertLessThan(header.frame.minY, row.frame.minY, "The category header must be above the item")
+        XCTAssertFalse(app.descendants(matching: .any)["Milch, erledigt"].firstMatch.exists, "Milch is still in the completed section")
+    }
+
     /// EK1b: the tidying entries of the menu "Mehr" sit in the third group; without completed items "Erledigte entfernen" is greyed out.
     func testRemoveCompletedDisabledWithoutCompletedItems() {
         openShoppingList()

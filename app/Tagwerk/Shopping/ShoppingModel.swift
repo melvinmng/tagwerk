@@ -244,12 +244,68 @@ final class ShoppingModel {
 
     // MARK: Changing
 
-    /// Marks the item completed; it is never deleted by this.
+    /// Marks the item completed; it is never deleted by this. An item that was open is offered for "Rückgängig" (`onUndoOffered`).
     func checkOff(id: String) async throws {
         var record = try shoppingRecord(id)
+        let wasOpen = !record.isCompleted
         record.isCompleted = true
-        _ = try store.save(record, recurrence: .unchanged)
+        let saved = try store.save(record, recurrence: .unchanged)
+        // The write has succeeded, so the offer is made before the list is read again: the capsule does not wait for the reload.
+        if wasOpen { offerUndo(of: saved) }
         await reload()
+    }
+
+    // MARK: Undoing a check-off
+
+    /// What the capsule of a check-off shows: the item name and the token of the offer (the notice carries the same one).
+    struct UndoOffer: Equatable {
+        let token: UUID
+        let title: String
+    }
+
+    /// The item the capsule "Rückgängig" reopens, with the token of its offer.
+    private struct CheckedOff {
+        let token: UUID
+        let id: String
+    }
+
+    /// Called when an item was checked off; the app hands the offer to the central capsule (`UndoCenter`), which owns the timer.
+    @ObservationIgnored var onUndoOffered: ((UndoOffer) -> Void)?
+    @ObservationIgnored private var lastCheckedOff: CheckedOff?
+    /// The reason "Rückgängig" could not reopen the item; the page shows it and clears it, like the notices of the translation.
+    var undoFailure: String?
+
+    private func offerUndo(of record: ReminderRecord) {
+        let token = UUID()
+        lastCheckedOff = CheckedOff(token: token, id: record.id)
+        onUndoOffered?(UndoOffer(token: token, title: record.title))
+    }
+
+    /// "Rückgängig": reopens the item the offer with `token` was made for. Only that offer counts; a newer one or a lapsed one
+    /// does nothing. The reminder is the same one, so the item returns to its place: the section follows its name and the order inside
+    /// the section its creation date, neither of which the check-off changed. An item that is open again meanwhile stays as it is.
+    /// An item that was removed meanwhile cannot come back; the reason is in `undoFailure`.
+    func undoCheckOff(token: UUID) async {
+        guard let pending = lastCheckedOff, pending.token == token else { return }
+        lastCheckedOff = nil
+        do {
+            var record = try shoppingRecord(pending.id)
+            if record.isCompleted {
+                record.isCompleted = false
+                _ = try store.save(record, recurrence: .unchanged)
+            }
+        } catch TaskWriteError.notFound {
+            undoFailure = String(localized: "Der Artikel ist nicht mehr auf der Liste.")
+        } catch {
+            undoFailure = TaskListModel.message(for: error)
+        }
+        await reload()
+    }
+
+    /// The capsule of the offer with `token` ran out or was replaced: "Rückgängig" is no longer available for it.
+    func expireUndo(token: UUID) {
+        guard lastCheckedOff?.token == token else { return }
+        lastCheckedOff = nil
     }
 
     /// Result of checking off several items; names for the items that were checked off, ids for the others.
