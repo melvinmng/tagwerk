@@ -96,11 +96,11 @@ class PlanTests(unittest.TestCase):
             self.plan(selection="ShortUITests", collect="all")
 
     def test_repetitionsThatDoNotFitTheJobBudget_areRejectedWithTheMaximum(self):
-        # One repetition of LongUITests is estimated at 900 s x 1.3 = 1170 s; (5400 - 900) // 1170 = 3 per job, 12 on 4 jobs.
-        self.assertEqual(self.plan(selection="LongUITests", repeat="12")["ui_shard_total"], "4")
+        # One repetition of LongUITests is estimated at 900 s x 1.3 = 1170 s; (6000 - 900) // 1170 = 4 per job, 16 on 4 jobs.
+        self.assertEqual(self.plan(selection="LongUITests", repeat="16")["ui_shard_total"], "4")
         with self.assertRaises(plan_module.PlanError) as error:
-            self.plan(selection="LongUITests", repeat="13")
-        self.assertIn("At most 12 repetition(s) fit on 4 job(s)", str(error.exception))
+            self.plan(selection="LongUITests", repeat="17")
+        self.assertIn("At most 16 repetition(s) fit on 4 job(s)", str(error.exception))
 
     def test_aSelectionThatNeverFitsOneJob_isRejected(self):
         path = Path(self.directory.name) / "huge-durations.txt"
@@ -109,17 +109,17 @@ class PlanTests(unittest.TestCase):
             plan_module.plan("LongUITests", "1", "auto", "none", 4, self.directory.name, str(path))
 
     def test_aMethodCountsAsItsShareOfTheClass(self):
-        # 900 s over 3 tests: 300 s per method, so (5400 - 900) // (300 x 1.3) = 11 per job.
-        self.assertEqual(self.plan(selection="LongUITests/testOne", repeat="44")["ui_repeat"], "44")
+        # 900 s over 3 tests: 300 s per method, so (6000 - 900) // (300 x 1.3) = 13 per job.
+        self.assertEqual(self.plan(selection="LongUITests/testOne", repeat="52")["ui_repeat"], "52")
         with self.assertRaises(plan_module.PlanError):
-            self.plan(selection="LongUITests/testOne", repeat="45")
+            self.plan(selection="LongUITests/testOne", repeat="53")
 
     def test_aClassWithoutWeight_countsAsTheMeanOfTheListedOnes(self):
         (Path(self.directory.name) / "ui-test-durations.txt").write_text("LongUITests 600\n")
-        # ShortUITests has no entry: it weighs the mean (600 s), so 600 x 1.3 = 780 s per repetition, 5 per job, 20 on 4 jobs.
-        self.assertEqual(self.plan(selection="ShortUITests", repeat="20")["ui_repeat"], "20")
+        # ShortUITests has no entry: it weighs the mean (600 s), so 600 x 1.3 = 780 s per repetition, 6 per job, 24 on 4 jobs.
+        self.assertEqual(self.plan(selection="ShortUITests", repeat="24")["ui_repeat"], "24")
         with self.assertRaises(plan_module.PlanError):
-            self.plan(selection="ShortUITests", repeat="21")
+            self.plan(selection="ShortUITests", repeat="25")
 
     def test_collectMode_isPassedOn(self):
         result = self.plan(selection="ShortUITests", repeat="2", collect="collect-all")

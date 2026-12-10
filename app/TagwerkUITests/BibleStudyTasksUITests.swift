@@ -39,6 +39,12 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
         XCTAssertTrue(box.waitForExistence(timeout: Self.pageTimeout), "The checkbox is missing", file: file, line: line)
         box.press(forDuration: 1.0)
         let action = app.buttons["Als Aufgabe anlegen"].firstMatch
+        // The first press can land right after the page was painted. On a loaded runner it then only focused the checkbox and no
+        // menu opened (run 48415225224, load above 100: the switch was "Focused", the menu never came); a second press on the same,
+        // now settled page opens it. A press that did open the menu is not repeated.
+        if !action.waitForExistence(timeout: Self.timeout) {
+            box.press(forDuration: 1.0)
+        }
         XCTAssertTrue(action.waitForExistence(timeout: Self.timeout), "The long press did not open the menu of the checkbox", file: file, line: line)
         action.tap()
         XCTAssertTrue(app.staticTexts["Der Titel wird eine normale Aufgabe und ist dann nicht mehr privat (Erinnerungen, Assistent)."]

@@ -141,23 +141,29 @@ MACOS_DESTINATION="platform=macOS"
 # verify_embedded_resource_bundles checks after the build that every recorded bundle is back, so a missing bundle fails the
 # stage with a clear message instead of crashing a test host later. Only apps and extensions are recorded: the UI scheme does
 # not build the unit test bundles, so their copies stay absent until the next run of the app scheme, which is no error.
+#
+# Both helpers look only at the configuration folders of the platform the stage builds (second argument, a glob such as
+# "*-iphonesimulator"; default: every folder). The restored cache also holds the products of the watch build
+# (Debug-watchsimulator/TagwerkWatch.app), which the phone stages neither build nor need: recorded by the app scheme stage,
+# they were reported missing after its build (pull request #419 after the watch app was merged).
 typeset -a EMBEDDED_BUNDLES_BEFORE
 EMBEDDED_BUNDLES_BEFORE=()
 
-# Usage: remove_embedded_resource_bundles PRODUCTS_FOLDER
+# Usage: remove_embedded_resource_bundles PRODUCTS_FOLDER [CONFIGURATION_FOLDER_GLOB]
 remove_embedded_resource_bundles() {
   local products_folder="$1"
+  local scope="$products_folder/${2:-*}/*"
   EMBEDDED_BUNDLES_BEFORE=()
   [[ -d "$products_folder" ]] || return 0
   local bundle
   while IFS= read -r bundle; do
     [[ -n "$bundle" ]] && EMBEDDED_BUNDLES_BEFORE+=("${bundle#$products_folder/}")
-  done < <(find "$products_folder" -mindepth 2 -type d -name "*_*.bundle" ! -path "*.xctest/*" \
+  done < <(find "$products_folder" -mindepth 2 -type d -name "*_*.bundle" -path "$scope" ! -path "*.xctest/*" \
     \( -path "*.app/*" -o -path "*.appex/*" \) -prune 2> /dev/null | sort)
   # Embedded extensions first, as a whole; their bundles are gone with them.
-  find "$products_folder" -mindepth 3 -type d -name "*.appex" -path "*.app/PlugIns/*" -prune \
+  find "$products_folder" -mindepth 3 -type d -name "*.appex" -path "$scope" -path "*.app/PlugIns/*" -prune \
     -exec rm -rf {} + 2> /dev/null || true
-  find "$products_folder" -mindepth 2 -type d -name "*_*.bundle" \
+  find "$products_folder" -mindepth 2 -type d -name "*_*.bundle" -path "$scope" \
     \( -path "*.xctest/*" -o -path "*.app/*" -o -path "*.appex/*" \) -prune \
     -exec rm -rf {} + 2> /dev/null || true
 }
@@ -165,7 +171,7 @@ remove_embedded_resource_bundles() {
 # Succeeds when a recorded bundle (path relative to the products folder) is still part of the current sources. The restored
 # DerivedData cache can hold bundles of targets or extensions that a pull request removed; they are recorded before the build
 # but legitimately do not come back, so only bundles that are still declared are verified:
-#   - A path inside <Name>.appex counts only while app/project.yml still declares the target <Name>.
+#   - A path inside <Name>.appex counts only while app/project.yml or app/project-watch.yml still declares the target <Name>.
 #   - A bundle <Package>_<Target>.bundle of a local package (app/Packages/<Package>) counts only while its Package.swift
 #     still names the target.
 #   - For a package that is not a local one, the bundle counts while the package name still appears in app/project.yml or in
@@ -174,11 +180,11 @@ remove_embedded_resource_bundles() {
 # Usage: resource_bundle_still_declared RELATIVE_PATH
 resource_bundle_still_declared() {
   local relative_path="$1" extension_name bundle_name package_name target_name
-  local project_spec="$SCRIPT_DIR/project.yml" packages_folder="$SCRIPT_DIR/Packages"
+  local project_spec="$SCRIPT_DIR/project.yml" watch_spec="$SCRIPT_DIR/project-watch.yml" packages_folder="$SCRIPT_DIR/Packages"
   if [[ "$relative_path" == *.appex/* ]]; then
     extension_name="${relative_path%%.appex/*}"
     extension_name="${extension_name:t}"
-    grep -qE "^  ${extension_name}:" "$project_spec" 2> /dev/null || return 1
+    grep -qE "^  ${extension_name}:" "$project_spec" "$watch_spec" 2> /dev/null || return 1
   fi
   bundle_name="${relative_path:t}"
   bundle_name="${bundle_name%.bundle}"
@@ -810,7 +816,7 @@ if [[ -n "${TAGWERK_ONLY_UI_TESTS:-}" ]]; then
 else
   # The scheme also runs the tests of the packages that need the simulator (AIKit). One build, then the tests.
   APP_ARGS=(-project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme Tagwerk -destination "$DESTINATION" -derivedDataPath "$DERIVED")
-  remove_embedded_resource_bundles "$DERIVED/Build/Products"
+  remove_embedded_resource_bundles "$DERIVED/Build/Products" "*-iphonesimulator"
   build_for_testing "${APP_ARGS[@]}" || stage_failed
   verify_embedded_resource_bundles "$DERIVED/Build/Products" || { FAILED_PHASE="build"; stage_failed; }
   if [[ -z "${TAGWERK_BUILD_ONLY:-}" ]]; then
@@ -829,7 +835,7 @@ else
   UI_ARGS=(-project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme TagwerkUITests -destination "$DESTINATION" -derivedDataPath "$DERIVED")
   # An invalid selection is reported before the build, not after it.
   if [[ -z "${TAGWERK_BUILD_ONLY:-}" ]]; then build_ui_selection_args || stage_failed; fi
-  remove_embedded_resource_bundles "$DERIVED/Build/Products"
+  remove_embedded_resource_bundles "$DERIVED/Build/Products" "*-iphonesimulator"
   build_for_testing "${UI_ARGS[@]}" || stage_failed
   verify_embedded_resource_bundles "$DERIVED/Build/Products" || { FAILED_PHASE="build"; stage_failed; }
   if [[ -z "${TAGWERK_BUILD_ONLY:-}" ]]; then
@@ -869,6 +875,7 @@ if [[ -n "${TAGWERK_ONLY_UI_TESTS:-}" ]]; then
   echo "    skipped (TAGWERK_ONLY_UI_TESTS)"
 else
   ( cd "$SCRIPT_DIR" && TAGWERK_WATCH=1 xcodegen --quiet ) || stage_failed
+  remove_embedded_resource_bundles "$DERIVED/Build/Products" "*-watchsimulator"
   run_xcodebuild_watched "$CURRENT_STAGE: build" "$LOG_DIR/watch-build.log" truncate build \
       -project "$SCRIPT_DIR/Tagwerk.xcodeproj" -scheme TagwerkWatch -destination 'generic/platform=watchOS Simulator' \
       -derivedDataPath "$DERIVED" || {
@@ -877,6 +884,7 @@ else
     echo "Full log: $LOG_DIR/watch-build.log" >&2
     stage_failed
   }
+  verify_embedded_resource_bundles "$DERIVED/Build/Products" || { FAILED_PHASE="build"; stage_failed; }
   echo "    TagwerkWatch and TagwerkWatchWidget build for watchOS Simulator"
   # There is no watch test target: the rules are tested in TagwerkCore, and nothing runs on a watch here (no runtime, no watch).
   echo "    no on-watch tests: the rules run in the TagwerkCore tests, the phone side in TagwerkTests/WatchBridgeTests"

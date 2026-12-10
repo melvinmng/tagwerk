@@ -9,12 +9,12 @@ struct GitHubStatusWriteTests {
     let transport = StubTransport()
     let issueID = TaskID(source: .github, rawValue: "I_1")
 
-    func makeProvider(selection: Set<String>? = nil) -> GitHubTaskProvider {
+    func makeProvider(selection: Set<String>? = nil, settling: WorkflowSettling = .off) -> GitHubTaskProvider {
         let credentials = GitHubCredentials(accessToken: "gho_valid", refreshToken: "ghr", accessExpiresAt: nil, refreshExpiresAt: nil)
         let client = DeviceFlowClient(clientID: "client", transport: transport, sleep: { _ in }, now: { fixedNow })
         let tokens = TokenManager(store: MemoryCredentialStore(credentials), client: client, now: { fixedNow })
         return GitHubTaskProvider(api: GitHubAPI(transport: transport, tokens: tokens), tokens: tokens, cache: MemoryGitHubCache(),
-                                  selectedProjectIDs: { selection }, now: { fixedNow })
+                                  selectedProjectIDs: { selection }, now: { fixedNow }, settling: settling)
     }
 
     private func load(_ provider: GitHubTaskProvider, state: String = "OPEN", _ boards: [Board]) async throws -> TaskItem {
@@ -301,6 +301,46 @@ struct GitHubStatusWriteTests {
 
         // The other project keeps Done; the field is written first so a failure cannot leave an open, hidden issue.
         #expect(writes() == ["F1_status OPT1_In progress", "PATCH open"])
+    }
+
+    @Test func statusAwayFromDone_onClosedIssue_keepsTheChosenStageAgainstTheReopenWorkflow() async throws {
+        let gate = SleepGate()
+        let provider = makeProvider(settling: WorkflowSettling(interval: .zero, maxChecks: 10, maxCorrections: 2, sleep: gate.sleep))
+        let boards = [Board(number: 1, status: "Done")]
+        let item = try await load(provider, state: "CLOSED", boards)
+        enqueueApply(state: "CLOSED", before: boards, after: boards, mutations: 1, patch: true)
+
+        _ = try await provider.apply(edit { $0.statusChanges = ["PVT_1": "In review"] }, to: issueID, expectedVersion: item.version)
+        #expect(writes() == ["F1_status OPT1_In review", "PATCH open"], "saving does not wait for the watch")
+
+        // The workflow "Item reopened" has set "Ready"; the watch writes the chosen stage again and ends once it holds.
+        transport.enqueueJSON("/graphql", Self.statusRead("OPT1_Ready"))
+        transport.enqueueJSON("/graphql", Fixtures.mutationOK)
+        transport.enqueueJSON("/graphql", Self.statusRead("OPT1_In review"))
+        gate.open()
+        await provider.waitForBackgroundSettles()
+
+        #expect(writes() == ["F1_status OPT1_In review", "PATCH open", "F1_status OPT1_In review"])
+    }
+
+    @Test func statusReady_onClosedIssue_isNotWatched() async throws {
+        let gate = SleepGate()
+        let provider = makeProvider(settling: WorkflowSettling(interval: .zero, maxChecks: 10, maxCorrections: 2, sleep: gate.sleep))
+        let boards = [Board(number: 1, status: "Done")]
+        let item = try await load(provider, state: "CLOSED", boards)
+        enqueueApply(state: "CLOSED", before: boards, after: boards, mutations: 1, patch: true)
+        let before = transport.requests.count
+
+        _ = try await provider.apply(edit { $0.statusChanges = ["PVT_1": "Ready"] }, to: issueID, expectedVersion: item.version)
+        gate.open()
+        await provider.waitForBackgroundSettles()
+
+        #expect(writes() == ["F1_status OPT1_Ready", "PATCH open"])
+        #expect(transport.requests.count == before + 4, "version check, field, PATCH and the re-read; no watch")
+    }
+
+    private static func statusRead(_ option: String) -> String {
+        #"{"data":{"node":{"fieldValues":{"nodes":[{"optionId":"\#(option)","field":{"id":"F1_status"}}]}}}}"#
     }
 
     @Test func statusDone_onClosedIssue_doesNotReopen() async throws {

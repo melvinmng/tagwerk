@@ -81,6 +81,8 @@ struct ShoppingListView: View {
                 Text(Self.remindersNotice)
             }
             .task {
+                // A reason that arrived while the page was not shown is stale by now.
+                model.undoFailure = nil
                 if translation == nil {
                     translation = ShoppingTranslationModel(shopping: model, settings: environment.settings,
                                                            translator: environment.shoppingTranslator)
@@ -192,6 +194,12 @@ struct ShoppingListView: View {
                 // The capsule ("N Artikel übersetzt", and any other notice while this page is on top) sits above the input bar
                 // instead of floating over it; a host inside the bar's inset is placed above the bar.
                 .undoCapsuleHost(.sheet)
+                // "Rückgängig" of a check-off that could not reopen the item (it was removed meanwhile) says why above the input bar.
+                .onChange(of: model.undoFailure) { _, text in
+                    guard let text else { return }
+                    notice = text
+                    model.undoFailure = nil
+                }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
                         translationCard
