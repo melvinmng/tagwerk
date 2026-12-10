@@ -137,7 +137,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#167](https://github.com/melvinmng/tagwerk/issues/167) Steuerelemente im Kontrollzentrum und auf der Aktionstaste {status: Done; prio: P3 (Medium)}
 - [x] [#168](https://github.com/melvinmng/tagwerk/issues/168) Fahrzeit zwischen Terminen berücksichtigen {status: Done; prio: P3 (Medium)}
 - [x] [#169](https://github.com/melvinmng/tagwerk/issues/169) Ruhezeiten für Benachrichtigungen {status: Done; prio: P3 (Medium)}
-- [ ] [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken {status: Backlog; prio: P4 (Low)}
+- [ ] [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken {status: In review; prio: P4 (Low)}
 - [x] [#173](https://github.com/melvinmng/tagwerk/issues/173) Designrunde zu PR #172: Befunde der Sichtprüfung und offene Entscheidungen {status: Done; prio: P3 (Medium)}
 - [x] [#175](https://github.com/melvinmng/tagwerk/issues/175) Gerätetests der Suche {status: Done; prio: P3 (Medium)}
 - [x] [#177](https://github.com/melvinmng/tagwerk/issues/177) Tagesabschluss: Tastatur der Gedanken-Notiz lässt sich nicht schließen {status: Done; prio: P3 (Medium)}
@@ -159,7 +159,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#232](https://github.com/melvinmng/tagwerk/issues/232) Rezept nachträglich übersetzen {status: Done; prio: P3 (Medium); epic: #113}
 - [x] [#233](https://github.com/melvinmng/tagwerk/issues/233) Notizen mit ChatGPT durchgehen, überarbeiten, anlegen und löschen {status: Done; prio: P3 (Medium); epic: #113}
 - [ ] [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus {status: Blocked; prio: P4 (Low)}
-- [ ] [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan {status: Backlog; prio: P4 (Low)}
+- [x] [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan {status: Done; prio: P4 (Low)}
 - [x] [#304](https://github.com/melvinmng/tagwerk/issues/304) Planen: Ziehen einer Aufgabe öffnet das Kontextmenü und friert die App ein {status: Done; prio: P1 (Very High)}
 - [x] [#305](https://github.com/melvinmng/tagwerk/issues/305) Bible Study: laufende Sitzung wirft beim Schreiben aus der Notiz {status: Done; prio: P1 (Very High)}
 - [x] [#306](https://github.com/melvinmng/tagwerk/issues/306) Bible Study: Startblatt mit „Heute nicht“ und „Starten“ nicht auffindbar {status: Done; prio: P2 (High)}
@@ -195,10 +195,11 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 
 _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeugt. Nicht von Hand bearbeiten; Aufgaben oben unter den Personen pflegen._
 
-### Backlog (3)
+### Backlog (1)
 - [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
+
+### In Prüfung (1)
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
-- [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng · Prio P4 (Low)
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
@@ -206,6 +207,7 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
+- [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng
 - [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten · @melvinmng
 - [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen · @melvinmng
@@ -215,5 +217,4 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#254](https://github.com/melvinmng/tagwerk/issues/254) Ernährung, Gewicht und Ziele mit ChatGPT · @melvinmng
 - [#313](https://github.com/melvinmng/tagwerk/issues/313) Offene Gerätetests: Bible-Study-Erinnerungen, gelernte Zeit, Etikett-Foto, Notion-Import · @melvinmng
 - [#348](https://github.com/melvinmng/tagwerk/issues/348) Suche: Repo-/Projekt-Treffer bei Namenstreffer oben, „+ Issue“ auf Projektseite und im Kontextmenü · @melvinmng
-- [#332](https://github.com/melvinmng/tagwerk/issues/332) Projektfortschritt: Übersicht über alle Projekte und detaillierte Verlaufs- und Trendanalyse pro Projekt · @melvinmng
 <!-- t3gh:end -->
