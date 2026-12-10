@@ -317,7 +317,10 @@ struct NoteMarkdownViewTests {
         let body = #"<a href="tagwerk-table:0" style="display:block;height:120px">Tabelle</a><div style="height:400px"></div>"#
         let webView = await load(NoteHTMLRenderer.page(body: body), configuration: NoteMarkdownView.makeConfiguration(attachments: nil),
                                  readyScript: "document.querySelector('a') !== null && document.body.scrollHeight > 400")
-        #expect(await NoteMarkdownView.Coordinator.pageLink(at: CGPoint(x: 40, y: 60), in: webView) == URL(string: "tagwerk-table:0"))
+        // The web view lays the page out on its own schedule after the load (in run 48492133009, at a load above 350, the first
+        // probe after the load found no element yet), so the link is asked for until it answers; the gap is asked after that.
+        let link = try? await poll({ await NoteMarkdownView.Coordinator.pageLink(at: CGPoint(x: 40, y: 60), in: webView) }, until: { _ in true })
+        #expect(link == URL(string: "tagwerk-table:0"))
         #expect(await NoteMarkdownView.Coordinator.pageLink(at: CGPoint(x: 40, y: 360), in: webView) == nil)
     }
 
