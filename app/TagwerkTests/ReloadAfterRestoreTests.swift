@@ -34,6 +34,23 @@ struct ReloadAfterRestoreTests {
         #expect(environment.planning.focusTaskIDs == [TaskID(key: "github:owner/repo#1")!])
     }
 
+    @Test func restore_reloadsReadingPlans() async throws {
+        let (environment, context) = try makeEnvironment()
+        #expect(environment.notes.activeReadingPlan == nil)
+        // The restore inserts the plan of the file straight into the context, behind the store.
+        let plan = BibleReadingPlanRecord(book: "45", unit: .chapters, amount: 1, startDayKey: "2026-11-20", createdAt: now)
+        plan.apply(BibleReadingPlan(
+            book: 45, sections: BibleReadingPlanBuilder.sections(book: 45, from: BibleReference(chapter: 1, verse: 1), toChapter: 16,
+                                                                 unit: .chapters, amount: 1),
+            anchorDay: PlanDay(year: 2026, month: 11, day: 20)))
+        context.insert(plan)
+        try context.save()
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.notes.activeReadingPlan?.id == plan.id)
+    }
+
     @Test func reloadAfterRestore_tellsRoutineAndReminderObserversToReadAgain() async throws {
         let (environment, _) = try makeEnvironment()
         let routineRevision = environment.routineStore.revision

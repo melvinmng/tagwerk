@@ -639,11 +639,13 @@ stop_ui_hang_sampler() {
 # report_retried_ui_tests.
 UI_RUNNER_RETRY_MARKER="$LOG_DIR/ui-runner-unreachable"
 
-# True when LOG shows that xcodebuild could not start the test runner and no test started at all.
+# True when LOG shows that xcodebuild could not start the test runner and no test started at all. Seen on GitHub runners:
+# "Failed to establish communication with the test runner" (pull request 413, run 48268927618) and "Lost connection to
+# testmanagerd" before the first test (pull request 417, run 48372462886, UI shard 3).
 # Usage: ui_runner_never_started LOG
 ui_runner_never_started() {
   local log="$1"
-  grep -qE "Failed to establish communication with the test runner|Test runner never began executing tests" "$log" \
+  grep -qE "Failed to establish communication with the test runner|Test runner never began executing tests|Lost connection to testmanagerd" "$log" \
     && ! grep -qE "Test [Cc]ase '[^']+' started" "$log"
 }
 

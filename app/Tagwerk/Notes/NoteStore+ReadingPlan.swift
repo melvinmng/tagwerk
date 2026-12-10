@@ -1,0 +1,146 @@
+import Foundation
+import SwiftData
+import TagwerkCore
+
+/// What the start sheet, the rows and the reminder show about the running reading plan (#239).
+struct ReadingPlanOffer: Equatable {
+    var planID: UUID
+    var book: BibleBook
+    var plan: BibleReadingPlan
+    /// The next section to read (the rest of it while it is partly read).
+    var next: BibleReadingPlan.Reading
+    var status: BibleReadingPlan.Status
+    var projectedEnd: PlanDay?
+
+    /// 1-based number of the next section.
+    var number: Int { next.index + 1 }
+    var sectionCount: Int { plan.sections.count }
+}
+
+/// Bible reading plans (#239) on top of the notes store. The plan only follows the passage read: it never touches sessions or
+/// notes. Every change is saved and reported to `onBibleStudyChanged`, because the reminder names the next section.
+extension NoteStore {
+    // MARK: Reading
+
+    /// All plans, the newest first.
+    func readingPlans() -> [BibleReadingPlanRecord] {
+        _ = revision
+        return readingPlansCache.fetch(in: context).sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// The running plan; LP6: at most one runs at a time.
+    var activeReadingPlan: BibleReadingPlanRecord? {
+        readingPlans().first { $0.isActive }
+    }
+
+    /// The plan that was closed last, for the overview while no plan runs.
+    var latestClosedReadingPlan: BibleReadingPlanRecord? {
+        readingPlans().filter { $0.closedAt != nil }.max { ($0.closedAt ?? .distantPast) < ($1.closedAt ?? .distantPast) }
+    }
+
+    /// The next section of the running plan with its status and expected end; `nil` without a running plan, for a plan that
+    /// cannot be read and for a plan with nothing left to read.
+    func readingPlanOffer(today: PlanDay, calendar: Calendar = .current) -> ReadingPlanOffer? {
+        guard let record = activeReadingPlan, let plan = record.plan, let book = BibleBooks.book(key: record.book),
+              let next = plan.next else { return nil }
+        return ReadingPlanOffer(planID: record.id, book: book, plan: plan, next: next,
+                                status: plan.status(today: today, calendar: calendar),
+                                projectedEnd: plan.projectedEnd(today: today, calendar: calendar))
+    }
+
+    /// Book and next section of the running plan for the reminder text (LP9).
+    func reminderPlanPassage() -> (book: BibleBook, passage: BiblePassage)? {
+        guard let record = activeReadingPlan, let book = BibleBooks.book(key: record.book), let next = record.plan?.next else { return nil }
+        return (book, next.passage)
+    }
+
+    // MARK: Writing
+
+    /// Creates a plan from `fromChapter` to the end of `toChapter`. `nil` while another plan runs (LP6) and for a range that
+    /// gives no sections. The first section is planned for `startDay`.
+    @discardableResult
+    func createReadingPlan(book: BibleBook, fromChapter: Int, toChapter: Int, unit: BibleReadingUnit, amount: Int,
+                           weekdays: Set<Int>, startDay: PlanDay) -> BibleReadingPlanRecord? {
+        guard activeReadingPlan == nil else { return nil }
+        let sections = BibleReadingPlanBuilder.sections(book: book.number, from: BibleReference(chapter: fromChapter, verse: 1),
+                                                        toChapter: toChapter, unit: unit, amount: amount)
+        guard !sections.isEmpty else { return nil }
+        let record = BibleReadingPlanRecord(book: book.key, unit: unit, amount: amount, startDayKey: startDay.dayKey, createdAt: now())
+        record.apply(BibleReadingPlan(book: book.number, sections: sections, weekdays: weekdays, anchorDay: startDay))
+        context.insert(record)
+        saveReadingPlans()
+        return record
+    }
+
+    /// Changes the pace: the sections read stay, the rest is cut again when the split or the amount changed, and the schedule
+    /// starts again at `today` (no backlog after a change).
+    func updateReadingPlan(_ record: BibleReadingPlanRecord, unit: BibleReadingUnit, amount: Int, weekdays: Set<Int>, today: PlanDay) {
+        guard var plan = record.plan else { return }
+        if unit != record.unit || amount != record.amount {
+            plan.resplit(unit: unit, amount: amount)
+            record.unitRaw = unit.rawValue
+            record.amount = amount
+        }
+        plan.weekdays = weekdays
+        plan.redistribute(from: today)
+        record.apply(plan)
+        saveReadingPlans()
+    }
+
+    /// Marks the sections up to `index` as read (only a running plan). The last section closes the plan.
+    func markReadingPlanRead(_ record: BibleReadingPlanRecord, throughSection index: Int) {
+        guard record.isActive, var plan = record.plan else { return }
+        plan.markRead(throughSection: index)
+        record.apply(plan)
+        closeIfFinished(record, plan)
+        saveReadingPlans()
+    }
+
+    /// Opens section `index` and the ones after it again. A closed plan runs again, unless another plan runs.
+    func reopenReadingPlan(_ record: BibleReadingPlanRecord, fromSection index: Int) {
+        guard var plan = record.plan else { return }
+        plan.reopen(fromSection: index)
+        record.apply(plan)
+        if record.closedAt != nil, activeReadingPlan == nil, !plan.isFinished { record.closedAt = nil }
+        saveReadingPlans()
+    }
+
+    /// "Ab heute neu verteilen": the backlog is gone, the next section is planned for `today`.
+    func redistributeReadingPlan(_ record: BibleReadingPlanRecord, today: PlanDay) {
+        guard var plan = record.plan else { return }
+        plan.redistribute(from: today)
+        record.apply(plan)
+        saveReadingPlans()
+    }
+
+    func closeReadingPlan(_ record: BibleReadingPlanRecord) {
+        guard record.closedAt == nil else { return }
+        record.closedAt = now()
+        saveReadingPlans()
+    }
+
+    /// Deletes the plan only; sessions and notes stay (LP12).
+    func deleteReadingPlan(_ record: BibleReadingPlanRecord) {
+        context.delete(record)
+        saveReadingPlans()
+    }
+
+    /// Moves the running plan on after a completed session (LP7): the plan must be of the same book and the session must have
+    /// a start and an end as numbers (A5). Writes into the context only; the caller saves.
+    func advanceReadingPlan(afterCompleting session: BibleStudySessionRecord) {
+        guard let record = activeReadingPlan, record.book == session.book,
+              let start = session.resolvedStart, let end = session.resolvedEnd, var plan = record.plan,
+              plan.advance(sessionStart: start, sessionEnd: end) else { return }
+        record.apply(plan)
+        closeIfFinished(record, plan)
+    }
+
+    private func closeIfFinished(_ record: BibleReadingPlanRecord, _ plan: BibleReadingPlan) {
+        if plan.isFinished, record.closedAt == nil { record.closedAt = now() }
+    }
+
+    private func saveReadingPlans() {
+        save(affectsHabits: false)
+        onBibleStudyChanged?()
+    }
+}

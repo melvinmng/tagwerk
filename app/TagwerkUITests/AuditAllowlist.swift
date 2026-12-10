@@ -84,7 +84,13 @@ enum AuditAllowlist {
         "Neue Aufgabe › Repository wählen", "Neue Aufgabe › Projekte",
         // The sheet of the daily advice: "Fertig" on the glass of the navigation bar (CI collect run of 2026-12-06).
         "Rat des Tages (Vorderseite)", "Rat des Tages (Rückseite)", "Rat des Tages (Rückseite, unten)",
+        // The sheets of the reading plan (#239): "Abbrechen" in the navigation bar and the prominent button "Anlegen" of the setup sheet
+        // (CI runs 48360754711 and 48369002254).
+        "Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)",
     ]) + gridScreens
+
+    /// The start sheet with the reading plan card and the setup sheet of a plan (#239), in the default size and in AX5/dark.
+    private static let readingPlanSheetScreens = withLargeText(["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"])
 
     private static let entries: [Entry] = [
         // MARK: Contrast (every group needs a colour decision, section "Designpunkte für #188")
@@ -150,7 +156,7 @@ enum AuditAllowlist {
             + "so the audit measures the text in `secondaryText` against the glass of the bar, not against the grouped background. Position "
             + "artefact of the demo data, the same group as the last rows of \"Aufgaben\" behind the bar."),
         Entry(auditType: .contrast, labels: [
-            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
+            "Auswählen", "Getrennt lassen", "Zusammenfassen", "Abbrechen", "Fertig", "Anlegen", "Heute nicht", "Termine", "✓ Erledigte", "Essen", "Trinken", "Training",
         ], screens: glassButtonScreens, reason: "Button and segment texts on Liquid Glass or on bordered tint (navigation bar, filter marks, quick entry). The accent colour "
             + "(`AccentColor`, #005FCC) is not the cause any more: \"Alle\" and the accent texts of the recipe screens pass since strand K. What "
             + "remains is text whose background the system draws and lets the list scroll behind; no own colour to change without replacing the "
@@ -250,11 +256,16 @@ enum AuditAllowlist {
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
             "Aufgaben, die nicht in Tagwerk bearbeitet wurden, haben keine Zeit\\.",
+            "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. GitHub und Erinnerungen speichern keinen Verlauf\\.",
         ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
             "The three explanation lines under the time section (stage 2, `.footnote` in a section of their own like the footer of the page). "
             + "The first line was reported \"may be clipped at larger Dynamic Type sizes\" in one full run under load (2026-11-26, frame 370 x 64 pt "
             + "for three lines) and not in four single runs of the audit class; the page is a list that grows with the text size, and the "
-            + "large text run (AX5) checks the clipping and reports nothing for these lines. Stays on the device test list (large text)."),
+            + "large text run (AX5) checks the clipping and reports nothing for these lines. The note under the status history "
+            + "(`projectProgress.statusNote`, the same `.footnote` style, three lines, frame 370 x 82 pt in the middle of the screen, part "
+            + "\"Projektseite Änderungen\") was reported the same way in the first attempt of UI shard 3 of run 48415217080 (load above 130) and "
+            + "passed in its retry and in the shards of the runs before and after it; it already stands in the Dynamic Type entry above. "
+            + "Stays on the device test list (large text)."),
         Entry(auditType: .contrast, labels: [
             "Mit ChatGPT besprechen", "Britisches Englisch", "Markennamen lassen",
             "Senden gibt die Namen deiner offenen Artikel, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT\\. Mengen gehen nicht mit\\.",
@@ -328,11 +339,11 @@ enum AuditAllowlist {
             + "Header design: #188 / #175."),
         Entry(auditType: .dynamicType, labels: [
             "Punkte in den Einstellungen anlegen", "(Morgen|[A-Z][a-z]\\.) planen", "Abschließen", "Brain Dump", "Leitfragen einfügen", "\\d+\\.\\d+\\.", "Wochenplanung starten",
-            "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Unerledigtes verschieben · .*",
+            "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Leseplan: .*", "Unerledigtes verschieben · .*",
         ], screens: ["Tagesabschluss", "Tagesabschluss (Abend)"], reason: "Texts of the evening sheet (hint line, buttons, date of the next planning day, the rows of "
             + "\"Zeit mit Gott\", the leftover row with `.subheadline` that wraps) report a partial lack of Dynamic Type support; no fixed frame, line limit or fixed font in the code, 15 view "
             + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size)."),
-        Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
+        Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Leseplan: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
             "Title and second line of the row \"Bible Study\" in \"Aufgaben\" (where the last session ended): `.subheadline` in the same entry label as the "
             + "row of the notes, so it grows with the text size and is not clipped in the large text run; the audit reports a partial lack of "
             + "support for single-line `.subheadline` texts from run to run, as for the evening sheet above. Stays on the device test list (large text)."),
@@ -475,6 +486,28 @@ enum AuditAllowlist {
             + "in the AX5 run of the same sheets every text grows and passes. The button is the same `Button(\"Abbrechen\")` in a "
             + "`ToolbarItem(placement: .cancellationAction)` as on the other sheets (see the entry for the recipe screens above), the headers are "
             + "plain `Text` with a text style in a `Section` header."),
+        // MARK: Reading plan sheets (#239)
+        Entry(auditType: .contrast, labels: [
+            "Buch", "Stelle", "Leseplan", "Pensum", "Ergebnis", "Lesetage: .*", "Geht nie an ChatGPT\\.", "Sitzung starten · .*", "Stelle frei eingeben",
+        ], screens: readingPlanSheetScreens, reason: "Section headers and footers (`Section` with a `Text` header, system style) and the prominent button at the foot of the "
+            + "start sheet and of the setup sheet of a reading plan, reported \"nearly passed\" in the default size and the AX5/dark run (collect run 48376197320 "
+            + "of 2026-12-09, one iteration; the same texts of the notes overview are accepted by the entry of the secondary texts). The headers "
+            + "are the system's grey on the grouped background; the sheets set no colour of their own for them. The sheet \"Bible Study starten\" "
+            + "existed before the plan; the audit had not looked at it until the plan added its card."),
+        Entry(auditType: .dynamicType, labels: [
+            "Abbrechen", "Anlegen", "Beginn", "Lesetage: .*", "Geht nie an ChatGPT\\.", "Heute nicht", "Stelle", "Von", "Bis", "\\d+,\\d+",
+            "Leseplan · Abschnitt \\d+ von \\d+",
+        ], screens: ["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"], reason: "Navigation bar buttons, section headers, footers, "
+            + "the labels of the wheel rows and the plan card of the two sheets in the default size: the audit reports a partial lack of Dynamic "
+            + "Type support (collect run 48376197320). Every one of these is a `Text` or `Button` with a text style (`.font(.subheadline)`, "
+            + "`.footnote`, `.title3`) and no fixed size; in the AX5 run of the same sheets (`BibleReadingPlanLargeTextUITests`) all of them grow and "
+            + "wrap, which is the proof that the text is scalable. Same group as the entry for the picker sheets of a GitHub issue above."),
+        Entry(auditType: .textClipped, labels: ["\\d+ Lesetage? im Rückstand · Ende voraussichtlich .*", "Bible Study starten"],
+              screens: withLargeText(["Bible Study starten (Leseplan)"]), reason: "The status line of the plan card (a `Text` in `.footnote` without a "
+            + "line limit, in a `Button` whose accessibility element is the whole card) and the title of the navigation bar of the start sheet (a "
+            + "`UILabel` of the system): the audit reports both as possibly clipped at larger sizes in the default size and in AX5/dark, with the "
+            + "sheet at its large detent (collect run 48376197320). The card has no fixed height (`frame(minHeight:)` only) and the "
+            + "title is drawn by the system, so no frame of the app cuts either text off; the AX5 run reports the same two findings with the sheet at its large detent."),
         Entry(auditType: .textClipped, labels: ["Tagwerk-Kurzbefehle"], screens: siriScreens, reason: "The `ShortcutsLink` is a system control; its "
             + "label \"Tagwerk-Kurzbefehle\" is drawn by the system, and the audit reports it as possibly clipped (default size and AX5). The control "
             + "is not part of the app's own layout and cannot be given a line limit or another style (#188 SI2b)."),
@@ -496,6 +529,14 @@ enum AuditAllowlist {
             + "styles; the audit still reports a partial lack of support, for the last button of the input on each of the two input screens "
             + "(a text style with `fontWeight(.semibold)`, as before EK3b; the allowlist names the buttons because the audit picks one of them). "
             + "In the AX5 run of the same screens (`AccessibilityAuditRecipesLargeTextUITests`) every one of these texts grows and wraps."),
+        Entry(auditType: .dynamicType, labels: [
+            "Rezept für", "Ich koche für", "\\d+", "\\d+ Artikel hinzufügen",
+        ], screens: ["Zutaten (Rezept)"], reason: "The servings steppers of the ingredient sheet (`ValueStepper`: a list row of a title and "
+            + "its value in text styles) and its add button (a text style with `fontWeight(.semibold)`, like the last buttons of the recipe "
+            + "input above). Reported \"partially unsupported\" once, for \"Ich koche für\", its value \"4\" and \"5 Artikel hinzufügen\" "
+            + "(frames 99 x 20, 11 x 20 and 370 x 50 pt), in the first attempt of UI shard 4 of run 48541202332 at a host load of 150 to 300, "
+            + "after an audit pass of the same launch had timed out; the retry of the test passed, and so did the shards of the runs before "
+            + "it on the same view code. The behaviour the entries above record for rows of lists. In the AX5 run of the sheet these texts grow."),
         Entry(auditType: .textClipped, labels: [
             "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …", "Füge die Zutatenliste oder das ganze Rezept ein\\. .*",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",

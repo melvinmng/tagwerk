@@ -120,4 +120,12 @@ public enum BibleStudyReminders {
         guard showsPassage, let bookName, case .start(let reference)? = next else { return nil }
         return Localized.string("Weiter in \(bookName) ab \(reference.text)", in: VoiceLanguage.from(locale: locale), bundle: .module)
     }
+
+    /// "Leseplan: Römer 9,1–33" from the book and the next section of the running reading plan (#239, LP9); `nil` without a book, without a
+    /// section and while the switch "Stelle in der Mitteilung zeigen" is off.
+    public static func planPassageText(bookName: String?, passage: BiblePassage?, showsPassage: Bool, locale: Locale) -> String? {
+        guard showsPassage, let bookName, let passage else { return nil }
+        let text = passage.text()
+        return Localized.string("Leseplan: \(bookName) \(text)", in: VoiceLanguage.from(locale: locale), bundle: .module)
+    }
 }
