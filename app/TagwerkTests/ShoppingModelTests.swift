@@ -167,6 +167,153 @@ struct ShoppingModelTests {
         #expect(model.openItems.contains { $0.id == "milk" })
     }
 
+    // MARK: Undo of a check-off
+
+    /// The offers the model made, oldest first.
+    private final class OfferLog {
+        var offers: [ShoppingModel.UndoOffer] = []
+    }
+
+    private func logOffers() -> OfferLog {
+        let log = OfferLog()
+        model.onUndoOffered = { log.offers.append($0) }
+        return log
+    }
+
+    @Test func checkOff_offersUndoWithTheNameOfTheItem() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        #expect(log.offers.map(\.title) == ["Milch"])
+    }
+
+    @Test func undoCheckOff_reopensTheItemWhereItWas() async throws {
+        store.records["joghurt"] = ReminderRecord(id: "joghurt", title: "Joghurt", notes: nil, due: nil, ekPriority: 0, isCompleted: false,
+                                                  listID: "shop", lastModified: nil, createdAt: now.addingTimeInterval(-5 * 86_400))
+        store.records["butter"] = ReminderRecord(id: "butter", title: "Butter", notes: nil, due: nil, ekPriority: 0, isCompleted: false,
+                                                 listID: "shop", lastModified: nil, createdAt: now.addingTimeInterval(-1 * 86_400))
+        let log = logOffers()
+        await model.reload()
+        let before = model.sections.map { $0.items.map(\.id) }
+        let sectionName = model.categoryName(of: try #require(model.openItems.first { $0.id == "milk" }))
+        try await model.checkOff(id: "milk")
+        #expect(!model.openItems.contains { $0.id == "milk" })
+
+        await model.undoCheckOff(token: try #require(log.offers.last).token)
+        #expect(store.records["milk"]?.isCompleted == false)
+        #expect(model.sections.map { $0.items.map(\.id) } == before, "same sections and same order inside them")
+        #expect(model.categoryName(of: try #require(model.openItems.first { $0.id == "milk" })) == sectionName)
+        #expect(!model.completedItems.contains { $0.id == "milk" })
+        #expect(model.undoFailure == nil)
+    }
+
+    @Test func undoCheckOff_keepsTheQuantityAndTheNotes() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        await model.undoCheckOff(token: try #require(log.offers.last).token)
+        #expect(model.openItems.first { $0.id == "milk" }?.quantity == "1")
+    }
+
+    @Test func undoCheckOff_aSecondTapDoesNothing() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        let token = try #require(log.offers.last).token
+        await model.undoCheckOff(token: token)
+        let saves = store.saveCount
+        await model.undoCheckOff(token: token)
+        #expect(store.saveCount == saves)
+    }
+
+    @Test func undoCheckOff_aNewerOfferReplacesTheOlderOne() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        try await model.checkOff(id: "bananas")
+        #expect(log.offers.map(\.title) == ["Milch", "Bananen"])
+        await model.undoCheckOff(token: log.offers[0].token)
+        #expect(store.records["milk"]?.isCompleted == true, "the first offer is void")
+        await model.undoCheckOff(token: log.offers[1].token)
+        #expect(store.records["bananas"]?.isCompleted == false && store.records["milk"]?.isCompleted == true)
+    }
+
+    @Test func expireUndo_endsTheOffer() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        let token = try #require(log.offers.last).token
+        model.expireUndo(token: token)
+        await model.undoCheckOff(token: token)
+        #expect(store.records["milk"]?.isCompleted == true)
+        #expect(model.undoFailure == nil)
+    }
+
+    @Test func expireUndo_ofAnOlderOfferKeepsTheNewerOne() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        try await model.checkOff(id: "bananas")
+        model.expireUndo(token: log.offers[0].token)   // the capsule of the first one is replaced
+        await model.undoCheckOff(token: log.offers[1].token)
+        #expect(store.records["bananas"]?.isCompleted == false)
+    }
+
+    @Test func undoCheckOff_ofAnItemRemovedMeanwhileSaysSoAndWritesNothing() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        try await model.delete(id: "milk")
+        let saves = store.saveCount
+        await model.undoCheckOff(token: try #require(log.offers.last).token)
+        #expect(model.undoFailure == "Der Artikel ist nicht mehr auf der Liste.")
+        #expect(store.saveCount == saves && store.records["milk"] == nil)
+    }
+
+    @Test func undoCheckOff_writeFailureIsReportedAndTheItemStaysChecked() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        store.failingSaveIDs = ["milk"]
+        await model.undoCheckOff(token: try #require(log.offers.last).token)
+        #expect(model.undoFailure == "save failed")
+        #expect(store.records["milk"]?.isCompleted == true)
+        #expect(model.completedItems.contains { $0.id == "milk" })
+    }
+
+    @Test func undoCheckOff_anItemOpenAgainMeanwhileStaysOpenWithoutAWrite() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "milk")
+        try await model.reopen(id: "milk")
+        let saves = store.saveCount
+        await model.undoCheckOff(token: try #require(log.offers.last).token)
+        #expect(store.saveCount == saves && store.records["milk"]?.isCompleted == false && model.undoFailure == nil)
+    }
+
+    @Test func checkOff_failureOffersNothing() async {
+        let log = logOffers()
+        await model.reload()
+        store.failingSaveIDs = ["milk"]
+        await #expect(throws: TaskWriteError.self) { try await model.checkOff(id: "milk") }
+        await #expect(throws: TaskWriteError.notFound) { try await model.checkOff(id: "essay") }
+        #expect(log.offers.isEmpty)
+    }
+
+    @Test func checkOff_ofAnItemThatIsCompletedAlreadyOffersNothing() async throws {
+        let log = logOffers()
+        await model.reload()
+        try await model.checkOff(id: "eggs-new")
+        #expect(log.offers.isEmpty)
+    }
+
+    @Test func checkOffSeveral_offersNothing() async {
+        let log = logOffers()
+        await model.reload()
+        _ = await model.checkOff(ids: ["milk", "bananas"])
+        #expect(log.offers.isEmpty, "the assistant and the shortcuts report their own result")
+    }
+
     @Test func checkOff_reminderOutsideShoppingList_throwsNotFound() async {
         await model.reload()
         await #expect(throws: TaskWriteError.notFound) { try await model.checkOff(id: "essay") }
