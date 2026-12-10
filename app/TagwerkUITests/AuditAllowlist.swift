@@ -250,11 +250,16 @@ enum AuditAllowlist {
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
             "Aufgaben, die nicht in Tagwerk bearbeitet wurden, haben keine Zeit\\.",
+            "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit .+\\. GitHub und Erinnerungen speichern keinen Verlauf\\.",
         ], screens: ["Projektseite", "Projektseite Zeit", "Projektseite Änderungen"], reason:
             "The three explanation lines under the time section (stage 2, `.footnote` in a section of their own like the footer of the page). "
             + "The first line was reported \"may be clipped at larger Dynamic Type sizes\" in one full run under load (2026-11-26, frame 370 x 64 pt "
             + "for three lines) and not in four single runs of the audit class; the page is a list that grows with the text size, and the "
-            + "large text run (AX5) checks the clipping and reports nothing for these lines. Stays on the device test list (large text)."),
+            + "large text run (AX5) checks the clipping and reports nothing for these lines. The note under the status history "
+            + "(`projectProgress.statusNote`, the same `.footnote` style, three lines, frame 370 x 82 pt in the middle of the screen, part "
+            + "\"Projektseite Änderungen\") was reported the same way in the first attempt of UI shard 3 of run 48415217080 (load above 130) and "
+            + "passed in its retry and in the shards of the runs before and after it; it already stands in the Dynamic Type entry above. "
+            + "Stays on the device test list (large text)."),
         Entry(auditType: .contrast, labels: [
             "Mit ChatGPT besprechen", "Britisches Englisch", "Markennamen lassen",
             "Senden gibt die Namen deiner offenen Artikel, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT\\. Mengen gehen nicht mit\\.",
