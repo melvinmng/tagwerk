@@ -268,6 +268,62 @@ struct NoteMarkdownViewTests {
         #expect(fractions == [0.9])
     }
 
+    @Test func coordinator_tapOnALink_isCarriedOutOnceWhenTheNavigationIsLate() async {
+        // A loaded device: the navigation of the table link comes after the delay. The tap opens the table, does not start
+        // writing, and the late navigation does not open the table a second time.
+        let coordinator = makeCoordinator()
+        var fractions: [Double] = []
+        var tables: [Int] = []
+        var probed: [CGPoint] = []
+        coordinator.onUnansweredTap = { fractions.append($0) }
+        coordinator.onEditTable = { tables.append($0) }
+        coordinator.linkProbe = { point in
+            probed.append(point)
+            return URL(string: "tagwerk-table:1")
+        }
+        coordinator.registerTap(fraction: 0.4, at: CGPoint(x: 30, y: 60))
+        await coordinator.pendingTap?.value
+        #expect(probed == [CGPoint(x: 30, y: 60)])
+        #expect(tables == [1] && fractions.isEmpty)
+        #expect(coordinator.isLateNavigation(to: URL(string: "tagwerk-table:1")!))
+        // Recognised once: a later tap on the same link is carried out again.
+        #expect(coordinator.isLateNavigation(to: URL(string: "tagwerk-table:1")!) == false)
+    }
+
+    @Test func coordinator_lateMarker_isOnlyForTheSameLink() async {
+        let coordinator = makeCoordinator()
+        coordinator.onEdit = { _ in }
+        coordinator.linkProbe = { _ in URL(string: "tagwerk-edit:3") }
+        coordinator.registerTap(fraction: 0.4, at: CGPoint(x: 30, y: 60))
+        await coordinator.pendingTap?.value
+        #expect(coordinator.isLateNavigation(to: URL(string: "tagwerk-edit:4")!) == false)
+        // A new tap ends the wait for the navigation of the previous one.
+        coordinator.registerTap(fraction: 0.5)
+        #expect(coordinator.isLateNavigation(to: URL(string: "tagwerk-edit:3")!) == false)
+    }
+
+    @Test func coordinator_tapOnAGap_withAProbe_stillStartsWriting() async {
+        let coordinator = makeCoordinator()
+        var fractions: [Double] = []
+        coordinator.onUnansweredTap = { fractions.append($0) }
+        coordinator.linkProbe = { _ in nil }
+        coordinator.registerTap(fraction: 0.7, at: CGPoint(x: 30, y: 300))
+        await coordinator.pendingTap?.value
+        #expect(fractions == [0.7])
+    }
+
+    @Test func pageLink_answersForALinkAndForAGap() async {
+        // The probe runs in the app's content world: it must work with the JavaScript of the page turned off.
+        let body = #"<a href="tagwerk-table:0" style="display:block;height:120px">Tabelle</a><div style="height:400px"></div>"#
+        let webView = await load(NoteHTMLRenderer.page(body: body), configuration: NoteMarkdownView.makeConfiguration(attachments: nil),
+                                 readyScript: "document.querySelector('a') !== null && document.body.scrollHeight > 400")
+        // The web view lays the page out on its own schedule after the load (in run 48492133009, at a load above 350, the first
+        // probe after the load found no element yet), so the link is asked for until it answers; the gap is asked after that.
+        let link = try? await poll({ await NoteMarkdownView.Coordinator.pageLink(at: CGPoint(x: 40, y: 60), in: webView) }, until: { _ in true })
+        #expect(link == URL(string: "tagwerk-table:0"))
+        #expect(await NoteMarkdownView.Coordinator.pageLink(at: CGPoint(x: 40, y: 360), in: webView) == nil)
+    }
+
     @Test func configuration_stillDisablesJavaScript() {
         let configuration = NoteMarkdownView.makeConfiguration(attachments: nil)
         #expect(configuration.defaultWebpagePreferences.allowsContentJavaScript == false)

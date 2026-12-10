@@ -52,7 +52,12 @@ final class PlanUITests: UITestCase {
         let today = dayTitle(startingWith: "Heute")
         XCTAssertTrue(today.waitForExistence(timeout: Self.timeout))
         let todayTitle = today.label
-        onScreen(label: "Nächster Tag").tap()
+        // The arrows exist once (the neighbouring pages have no control row), so no on-screen check is needed. Such a check
+        // asks whether the arrow is hittable, and the control row is no bar in the accessibility tree: the content that the
+        // day scrolls under it wins the hit test there (run 48448329695: the button "Auswählen" of the list header lay
+        // exactly under "Nächster Tag", both checks of the arrow failed while it was on screen). A tap is a real touch and
+        // reaches the row above the content.
+        tapButton("Nächster Tag")
         // The neighbouring days stay in the tree as page previews: only a title that is on screen counts.
         let tomorrow = dayTitle(startingWith: "Morgen")
         eventually("The title did not change to tomorrow") { tomorrow.exists && tomorrow.isHittable }
