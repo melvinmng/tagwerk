@@ -18,6 +18,24 @@ enum ReconnectPolicy {
     }
 }
 
+/// When a source is read again as the app returns to the foreground.
+enum ForegroundRefreshPolicy {
+    /// A source that is neither offline nor failing is read again when its last live answer is older than this.
+    static let defaultMaxAge: TimeInterval = 5 * 60
+
+    /// True when the source is registered, no load of it is running (a second one would only replace the first), and it either needs a
+    /// retry or answered live more than `maxAge` ago. A source that never loaded is left to the first load; signed-out and denied
+    /// sources need the user, not a reload.
+    static func shouldReload(isRegistered: Bool, state: SourceState?, lastLoad: Date?, isLoading: Bool,
+                             now: Date, maxAge: TimeInterval = defaultMaxAge) -> Bool {
+        guard isRegistered, !isLoading else { return false }
+        if ReconnectPolicy.needsRetry(state) { return true }
+        guard case .loaded? = state else { return false }
+        guard let lastLoad else { return true }
+        return now.timeIntervalSince(lastLoad) > maxAge
+    }
+}
+
 /// Retries one source with growing pauses until it answers again, so the app never stays stuck offline.
 @MainActor
 final class Reconnector {

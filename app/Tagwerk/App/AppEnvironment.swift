@@ -1178,11 +1178,20 @@ final class AppEnvironment {
         eventAlarmDefaults.requestRun()
     }
 
-    /// Immediate retry, e.g. when the network returns or the app comes to the foreground.
+    /// Immediate retry, e.g. when the network returns.
     func retryGitHubIfNeeded() async {
         guard ReconnectPolicy.needsRetry(taskList.sourceStates[.github]) else { return }
         await taskList.reload(only: [.github])
     }
+
+    /// The app returns to the foreground: GitHub is read again when it is offline or failing, or when its last live load is older
+    /// than `gitHubForegroundMaxAge`. Reminders and local tasks are not touched; a running GitHub load is not doubled.
+    func refreshGitHubOnForeground() async {
+        await taskList.reloadOnForeground(.github, maxAge: Self.gitHubForegroundMaxAge)
+    }
+
+    /// How old the last live GitHub load may be before coming back to the foreground reloads it.
+    static let gitHubForegroundMaxAge: TimeInterval = ForegroundRefreshPolicy.defaultMaxAge
 
     /// Reloads the list whenever Reminders or Calendar report a change.
     func startObservingChanges() {

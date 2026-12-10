@@ -98,7 +98,15 @@ final class TaskFlowUITests: UITestCase {
         let due = app.switches["Fällig"].firstMatch
         XCTAssertTrue(due.waitForExistence(timeout: Self.timeout), "The due switch is missing")
         // The switch sits at the right end of its row; a tap in the middle of the row does not reach it.
-        due.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // A tap that arrives while the sheet is still settling can be lost on a loaded runner (CI run 48571956977: the switch stayed off);
+        // a tap that changed nothing is made once more, as a user would, and the log says so.
+        for attempt in 1...3 {
+            due.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            let deadline = Date().addingTimeInterval(attempt == 3 ? Self.timeout : 3)
+            while Date() < deadline, (due.value as? String) != "1" { RunLoop.current.run(until: Date().addingTimeInterval(0.25)) }
+            if (due.value as? String) == "1" { break }
+            print("The tap on the switch Fällig changed nothing (attempt \(attempt) of 3)")
+        }
         XCTAssertEqual(due.value as? String, "1", "The due switch did not turn on")
         // The row says "Standard" while the default applies.
         let reminders = onScreen(.any, label: "Erinnerungen.*Standard.*", matching: true)
