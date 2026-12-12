@@ -13,6 +13,13 @@ enum BackupCoverage {
         "PendingHealthDeletion": "Open deletions in Health; tied to this device's Health store.",
         "ChatThreadRecord": "The chat history with the assistant; not part of the backup by design (open question in the plan).",
         "FriendSuggestionDismissal": "Calendar suggestions the user declined; keyed by calendar event identifiers of this device, so they mean nothing on another one.",
+        // Temporary: the six finance models get their backup types with the commit that adds the finance backup.
+        "FinanceAccountRecord": "Not yet part of the backup (added with the finance backup commit).",
+        "FinanceBalanceRecord": "Not yet part of the backup (added with the finance backup commit).",
+        "FinanceRecurringRecord": "Not yet part of the backup (added with the finance backup commit).",
+        "FinancePlannedItemRecord": "Not yet part of the backup (added with the finance backup commit).",
+        "FinanceGoalRecord": "Not yet part of the backup (added with the finance backup commit).",
+        "FinanceCalculationRecord": "Not yet part of the backup (added with the finance backup commit).",
         "CalendarAlarmRecord": "Which calendar events got the default alarms and what they carried before; keyed by calendar identifiers of this device, so it means nothing on another one.",
     ]
 }
