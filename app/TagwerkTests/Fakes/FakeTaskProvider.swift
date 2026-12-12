@@ -94,6 +94,11 @@ final class FakeTaskProvider: TaskProvider {
     }
 
     private(set) var deleted: [(TaskID, String?)] = []
+    private(set) var comments: [(body: String, id: TaskID)] = []
+
+    func addComment(_ body: String, to id: TaskID) async throws {
+        comments.append((body, id))
+    }
 
     func delete(_ id: TaskID, expectedVersion: String?) async throws {
         deleted.append((id, expectedVersion))
