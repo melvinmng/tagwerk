@@ -19,6 +19,11 @@ struct FriendsSettingsView: View {
         }
     }
 
+    /// "Enge Freunde (3)": the circle and how many people are in it, on one line so the picker value next to it keeps its room.
+    static func circleTitle(_ circle: FriendCircle, count: Int) -> String {
+        "\(FriendText.circleName(circle)) (\(count))"
+    }
+
     /// The days to offer for a circle: the weeks above, plus the stored value when it is none of them (a restored file may hold one).
     static func choices(including current: Int) -> [Int] {
         var days = weekChoices.map { $0 * 7 }
@@ -81,10 +86,7 @@ struct FriendsSettingsView: View {
                 Text(FriendText.intervalText(days: value)).tag(value)
             }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(FriendText.circleName(circle))
-                Text(Self.summary(count: count)).font(.subheadline).foregroundStyle(.secondaryText)
-            }
+            Text(Self.circleTitle(circle, count: count))
         }
         .accessibilityIdentifier(AccessibilityID.Friends.settingsCircle(circle.rawValue))
     }

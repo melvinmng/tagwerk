@@ -15,10 +15,13 @@ struct FriendAvatar: View {
             } else {
                 ZStack {
                     Color(.secondarySystemFill)
+                    // A text style, so the letters follow the text size; the circle keeps its size and the letters shrink to fit.
                     Text(FriendText.initials(of: name))
-                        .font(.system(size: size * 0.4, weight: .semibold, design: .rounded))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.4)
+                        .padding(2)
                 }
             }
         }

@@ -11,6 +11,11 @@ struct FriendsSettingsTests {
         #expect(FriendsSettingsView.summary(count: 10) == "10 Personen")
     }
 
+    @Test func circleTitle_putsTheCountInBrackets() {
+        #expect(FriendsSettingsView.circleTitle(.close, count: 3) == "Enge Freunde (3)")
+        #expect(FriendsSettingsView.circleTitle(.acquaintances, count: 0) == "Bekannte (0)")
+    }
+
     @Test func choices_offerTheWeeksAndKeepAStoredValue() {
         #expect(FriendsSettingsView.choices(including: 14) == [7, 14, 21, 28, 42, 56, 84, 182])
         // A value from a restored file that is none of the weeks stays selectable, in order.
