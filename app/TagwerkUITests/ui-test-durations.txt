@@ -59,6 +59,7 @@ SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
 ShoppingUITests 210
 TaskFlowUITests 345
+TaskLoadUITests 240
 UndoCapsuleUITests 330
 VoiceChoiceUITests 35
 EventReminderMarkUITests 330

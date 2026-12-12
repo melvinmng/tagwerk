@@ -19,6 +19,8 @@ struct TaskEditorView: View {
     let planning: PlanningModel?
     let onShowDay: ((PlanDay) -> Void)?
     @State private var plannedEdit: PlannedEdit?
+    /// A rating of the cognitive load chosen in the row "Anspruch"; written with "Sichern" and dropped with "Abbrechen".
+    @State private var pendingLoad: PendingTaskLoad?
     @State private var planningApplied = false
     @State private var cachedSuggestedMinutes: Int
     @State private var isRecurringItem: Bool
@@ -126,6 +128,14 @@ struct TaskEditorView: View {
                     }
                 }
 
+                // The rating is kept on this device for every source, so it is offered also while the source is read-only.
+                Section {
+                    TaskLoadRow(rated: ratedLoad, listName: model.draft.container.name) { pendingLoad = PendingTaskLoad(choice: $0) }
+                } footer: {
+                    Text(TaskLoadText.footer(for: ratedLoad))
+                        .foregroundStyle(.secondaryText)
+                }
+
                 statusSection
 
                 if model.isVisible(.notes) {
@@ -181,6 +191,7 @@ struct TaskEditorView: View {
                 // The task was written although its reminders were not: the list must know the new version.
                 if model.reminderFailureAfterSave, let saved = model.saved {
                     onSaved(saved, model.requestedAssignees)
+                    applyPendingLoad()
                     applyPendingPlanning()
                 }
             }
@@ -360,8 +371,22 @@ struct TaskEditorView: View {
             environment.taskList.refreshReminderMarks()
         }
         if let saved = model.saved { onSaved(saved, model.requestedAssignees) }
+        applyPendingLoad()
         applyPendingPlanning()
         dismiss()
+    }
+
+    /// The rating that counts for the task now, with the change that waits for "Sichern".
+    private var ratedLoad: RatedLoad? {
+        environment.settings.dayPlannerSettings.rating(
+            inContainer: model.draft.container.id,
+            stored: environment.taskLoads.stored(for: model.original.id, applying: pendingLoad))
+    }
+
+    private func applyPendingLoad() {
+        guard let pendingLoad else { return }
+        environment.taskLoads.apply(pendingLoad, to: model.original.id)
+        self.pendingLoad = nil
     }
 
     private func applyPendingPlanning() {
