@@ -754,4 +754,44 @@ struct AIPlanningTests {
         let result = validate(dayOutput([block("a", "09:00")]), input: input(days: [planDay(tomorrow)], tasks: [task("a")]))
         #expect(acceptedBlocks(result.accepted) == ["local:a"])
     }
+
+    // MARK: Late rule with plain values
+
+    private let monday = PlanDay(year: 2026, month: 12, day: 14)
+    private let friday = PlanDay(year: 2026, month: 12, day: 18)
+    private let saturday = PlanDay(year: 2026, month: 12, day: 19)
+
+    @Test func isLate_dayAfterTheLimit() {
+        let limit = DueDate(year: 2026, month: 12, day: 18)
+        #expect(isLate(day: saturday, endMinutes: nil, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_sameDay_endAfterTheTime() {
+        let limit = DueDate(year: 2026, month: 12, day: 18, hour: 12, minute: 0)
+        #expect(isLate(day: friday, endMinutes: 735, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+        #expect(!isLate(day: friday, endMinutes: 720, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_limitWithoutTime_includesItsDay() {
+        let limit = DueDate(year: 2026, month: 12, day: 18)
+        #expect(!isLate(day: friday, endMinutes: 1020, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_limitAlreadyPassed_isNotEnforced() {
+        let yesterday = DueDate(year: 2026, month: 12, day: 13)
+        #expect(!isLate(day: monday, endMinutes: 600, limit: yesterday, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+        let todayNine = DueDate(year: 2026, month: 12, day: 14, hour: 9, minute: 0)
+        #expect(!isLate(day: monday, endMinutes: 700, limit: todayNine, today: monday, earliestWorkDay: monday, nowMinutes: 600))
+    }
+
+    @Test func isLate_limitBeforeTheEarliestWorkDay() {
+        // Today is Friday, the work day is over, so planning starts on Monday; a limit on Saturday cannot be met any more.
+        let limit = DueDate(year: 2026, month: 12, day: 19)
+        let nextMonday = PlanDay(year: 2026, month: 12, day: 21)
+        #expect(!isLate(day: nextMonday, endMinutes: 600, limit: limit, today: friday, earliestWorkDay: nextMonday, nowMinutes: 1100))
+    }
+
+    @Test func isLate_noLimit() {
+        #expect(!isLate(day: saturday, endMinutes: 600, limit: nil, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
 }

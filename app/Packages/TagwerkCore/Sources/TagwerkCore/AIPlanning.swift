@@ -907,11 +907,19 @@ private func validateAssignments(_ assignments: [PlanAssignment], input: PlanInp
 /// A limit that already lies before now, or before the earliest work day (today after work end), cannot be met
 /// any more and is not enforced: such work may still be planned at the earliest possible time.
 private func isLate(day: PlanDay, endMinutes: Int?, limit: DueDate?, input: PlanInput) -> Bool {
+    isLate(day: day, endMinutes: endMinutes, limit: limit, today: input.today, earliestWorkDay: input.earliestWorkDay,
+           nowMinutes: input.nowMinutes)
+}
+
+/// The rule behind `isLate(day:endMinutes:limit:input:)` with the three values it reads from the plan input, so that callers
+/// without a `PlanInput` (the event probe) use the same rule. `endMinutes` and the time of `limit` are wall-clock minutes.
+func isLate(day: PlanDay, endMinutes: Int?, limit: DueDate?, today: PlanDay, earliestWorkDay: PlanDay,
+            nowMinutes: Int) -> Bool {
     guard let limit else { return false }
     let limitDay = PlanDay(limit)
     let limitMinutes = limit.hour.map { $0 * 60 + (limit.minute ?? 0) }
-    if limitDay < max(input.today, input.earliestWorkDay) { return false }
-    if limitDay == input.today, let limitMinutes, limitMinutes <= input.nowMinutes { return false }
+    if limitDay < max(today, earliestWorkDay) { return false }
+    if limitDay == today, let limitMinutes, limitMinutes <= nowMinutes { return false }
     if day > limitDay { return true }
     if day == limitDay, let limitMinutes, let endMinutes { return endMinutes > limitMinutes }
     return false
