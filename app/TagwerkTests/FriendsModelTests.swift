@@ -195,7 +195,10 @@ struct FriendsModelTests {
         let jonas = try add("Jonas", metDaysAgo: 21)
         store.logContact(friendID: jonas.id, day: ago(5), kind: .wrote, note: "Umzug")
         let rows = model.history(of: jonas.id)
-        #expect(rows.map(\.kind) == [.wrote, .met] && rows.first?.note == "Umzug" && rows.first?.dayText == "Fr., 13. Nov.")
+        #expect(rows.map(\.kind) == [.wrote, .met] && rows.first?.note == "Umzug")
+        // The separators of the date style belong to the system; the parts are what matters.
+        let dayText = try #require(rows.first?.dayText)
+        #expect(dayText.hasPrefix("Fr") && dayText.contains("13") && dayText.contains("Nov"), "\(dayText)")
         store.deleteContact(try #require(rows.first).id)
         #expect(model.history(of: jonas.id).count == 1)
     }
