@@ -58,6 +58,7 @@ struct TasksEntrySection: View {
         Section {
             shoppingRow
             notesRow
+            friendsRow
             bibleStudyRow
             projectProgressRow
         }
@@ -117,6 +118,19 @@ struct TasksEntrySection: View {
                        subtitle: NotesListView.entrySubtitle(latest: notes.latest, now: .now, calendar: environment.planning.calendar),
                        trailing: notes.count > 0 ? "\(notes.count)" : nil)
         }
+    }
+
+    /// "Freunde" (#427): the people to get in touch with, by the urgency of their lamp.
+    private var friendsRow: some View {
+        Button {
+            environment.tasksPath.append(.friends)
+        } label: {
+            let friends = environment.friends
+            entryLabel(symbol: "person.2", title: "Freunde", subtitle: friends.entrySubtitle, trailing: friends.entryCount)
+        }
+        .accessibilityLabel("Freunde")
+        .accessibilityValue(environment.friends.entryValue)
+        .accessibilityIdentifier(AccessibilityID.Friends.entryRow)
     }
 
     /// "Bible Study" (#306, decision 1B): a plain row like the other two, no highlight; it is only part of the evening routine. With

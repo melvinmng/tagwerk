@@ -10,6 +10,8 @@ struct UndoCapsuleContent: View {
     var actionTitle: LocalizedStringResource = "Rückgängig"
     var actionSymbol = "arrow.uturn.backward"
     var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
+    /// `false` hides the button: a plain confirmation that cannot be undone.
+    var showsAction = true
     /// Total time of the countdown in seconds.
     let duration: TimeInterval
     /// When the countdown ends; `nil` while no countdown runs (screen reader, UI test mode): the ring stays full.
@@ -23,9 +25,16 @@ struct UndoCapsuleContent: View {
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 10) { label; actionButton }
+                VStack(alignment: .leading, spacing: 10) {
+                    label
+                    if showsAction { actionButton }
+                }
             } else {
-                HStack(spacing: 12) { label; Spacer(minLength: 8); actionButton }
+                HStack(spacing: 12) {
+                    label
+                    Spacer(minLength: 8)
+                    if showsAction { actionButton }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,6 +168,7 @@ private struct UndoCapsuleHost: ViewModifier {
             if let notice = visibleNotice {
                 UndoCapsuleContent(title: notice.title, caption: notice.caption, symbol: notice.symbol,
                                    actionTitle: notice.actionTitle, actionSymbol: notice.actionSymbol, actionHint: notice.actionHint,
+                                   showsAction: notice.showsAction,
                                    duration: notice.duration, expiresAt: notice.expiresAt,
                                    onAction: {
                                        if let link = notice.link { openURL(link) }

@@ -332,6 +332,7 @@ struct RootView: View {
             presentRoutine(afterSheetClosed: hadOpenSheet) { environment.routines.openWeek() }
         case .notesDictate: environment.openDictatedNote()
         case .bibleStudyStart: environment.openBibleStudyStart()
+        case .friends: environment.openFriends()
         case .routineNow: break  // resolved to the start or the wrap-up by `AppRouter.takeRequest`
         }
     }
