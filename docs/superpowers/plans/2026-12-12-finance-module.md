@@ -817,7 +817,11 @@ Am iPhone, jeweils nach der Installation des genannten Strangs. Vor der ersten I
 | O5 | Verhalten des Schlüssels einer wiederholten lokalen Aufgabe nach dem Abhaken. | In Task 5.2 nachlesen. |
 | O6 | Tracking. | Vorschlag unten; noch nicht angelegt. |
 
-## Vorschlag für GitHub-Issues (nicht angelegt)
+## GitHub-Issues
+
+Angelegt am 12.12.2026: Epic #436, S1 #437, S2a #438, S2b #439, S3 #440, S4 #441, S5 #442.
+
+### Ursprünglicher Vorschlag
 
 Zum Anlegen nach Bestätigung durch den Besitzer (`t3gh todo-import --plan FILE --apply`). Aufwand in Stunden und Termine sind Schätzungen; die Termine setzen voraus, dass die Freunde-Runde (#427) bis 19.12.2026 läuft und zwei Agenten zur Verfügung stehen.
 
