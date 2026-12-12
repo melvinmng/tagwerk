@@ -236,8 +236,21 @@ public func planDay(_ request: DayPlanRequest, exhaustiveLimit: Int = DayPlanner
         leftOver.append(DayLeftOver(taskKey: candidate.key, minutes: candidate.minutes, reason: reason))
     }
 
+    let cause: StrainCause
+    if solver.candidates.count > exhaustiveLimit {
+        cause = .notExhaustive
+    } else if let smallest = found.smallestExcessWithSameOverflow, smallest < plan.excessQuarterHours {
+        cause = .rankKept
+    } else {
+        cause = .noAlternative
+    }
+    let warnings = DayPlanAssessment.warnings(
+        newBlocks: placements.map { AssessedBlock(taskKey: $0.taskKey, range: $0.start..<$0.end, load: $0.load) },
+        fixedBlocks: solver.fixedSlots.map(\.block), breakers: solver.breakerRanges, rules: request.rules,
+        unrated: solver.candidates.filter { $0.load == nil }.count, total: solver.candidates.count, cause: cause)
+
     return DayPlanProposal(
-        placements: placements, leftOver: leftOver, warnings: [],
+        placements: placements, leftOver: leftOver, warnings: warnings,
         cost: PlanCost(excessQuarterHours: plan.excessQuarterHours, inversions: plan.inversions, variety: request.rules.variety),
         searchedEveryOrder: solver.candidates.count <= exhaustiveLimit)
 }

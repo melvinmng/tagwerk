@@ -51,6 +51,7 @@ struct DayPlanSolver: Sendable {
     let fixedSlots: [StrainSlot]
     /// Events and the lunch break.
     let breakers: StrainBreakers
+    let breakerRanges: [Range<Int>]
     let separation: Int
     let focusMinutes: Int
     let recoveryMinutes: Int
@@ -74,10 +75,13 @@ struct DayPlanSolver: Sendable {
                 let load = request.loads.fixedBlocks.first { $0.range == range }?.load
                 return StrainSlot(start: range.lowerBound, end: range.upperBound, weight: StrainSlot.weight(of: load))
             }.sorted(by: StrainSlot.isBefore)
-            breakers = StrainBreakers(day.eventBusy + (day.elapsedLunch.map { [$0] } ?? []))
+            let ranges = day.eventBusy + (day.elapsedLunch.map { [$0] } ?? [])
+            breakerRanges = ranges
+            breakers = StrainBreakers(ranges)
         } else {
             initialGaps = []
             fixedSlots = []
+            breakerRanges = []
             breakers = StrainBreakers([])
         }
     }
