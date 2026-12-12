@@ -14219,6 +14219,16 @@
         }
       }
     },
+    "Freunde mit Verlauf und Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends with history and notes"
+          }
+        }
+      }
+    },
     "Freundlicher": {
       "localizations": {
         "en": {

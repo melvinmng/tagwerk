@@ -905,6 +905,92 @@ struct BibleReadingPlanBackup: BackupEntity {
     }
 }
 
+struct FriendBackup: BackupEntity {
+    static let modelName = "FriendRecord"
+    var id: UUID
+    var givenName: String
+    var familyName: String
+    var contactIdentifier: String?
+    /// The scaled picture as the bytes the app stored (JSON writes them as Base64).
+    var thumbnail: Data?
+    var birthdayMonth: Int?
+    var birthdayDay: Int?
+    var circleRaw: String
+    var customIntervalDays: Int?
+    var snoozedUntilKey: String?
+    var isPaused: Bool
+    var note: String
+    var taskKey: String?
+    var createdAt: Date
+
+    init(_ record: FriendRecord) {
+        id = record.id
+        givenName = record.givenName
+        familyName = record.familyName
+        contactIdentifier = record.contactIdentifier
+        thumbnail = record.thumbnail
+        birthdayMonth = record.birthdayMonth
+        birthdayDay = record.birthdayDay
+        circleRaw = record.circleRaw
+        customIntervalDays = record.customIntervalDays
+        snoozedUntilKey = record.snoozedUntilKey
+        isPaused = record.isPaused
+        note = record.note
+        taskKey = record.taskKey
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FriendRecord {
+        let record = FriendRecord(givenName: givenName, familyName: familyName, circle: FriendCircle(rawValue: circleRaw) ?? .friends,
+                                  createdAt: createdAt)
+        record.id = id
+        record.circleRaw = circleRaw
+        record.contactIdentifier = contactIdentifier
+        record.thumbnail = thumbnail
+        record.birthdayMonth = birthdayMonth
+        record.birthdayDay = birthdayDay
+        record.customIntervalDays = customIntervalDays
+        record.snoozedUntilKey = snoozedUntilKey
+        record.isPaused = isPaused
+        record.note = note
+        record.taskKey = taskKey
+        return record
+    }
+}
+
+struct FriendContactBackup: BackupEntity {
+    static let modelName = "FriendContactRecord"
+    var id: UUID
+    var friendID: UUID
+    var dayKey: String
+    var kindRaw: String
+    var note: String
+    var sourceRaw: String
+    var eventKey: String?
+    var createdAt: Date
+
+    init(_ record: FriendContactRecord) {
+        id = record.id
+        friendID = record.friendID
+        dayKey = record.dayKey
+        kindRaw = record.kindRaw
+        note = record.note
+        sourceRaw = record.sourceRaw
+        eventKey = record.eventKey
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FriendContactRecord {
+        let record = FriendContactRecord(friendID: friendID, dayKey: dayKey, kind: FriendContactKind(rawValue: kindRaw) ?? .met, note: note,
+                                         source: FriendContactSource(rawValue: sourceRaw) ?? .manual, eventKey: eventKey,
+                                         createdAt: createdAt)
+        record.id = id
+        record.kindRaw = kindRaw
+        record.sourceRaw = sourceRaw
+        return record
+    }
+}
+
 struct HabitBackup: BackupEntity {
     static let modelName = "HabitRecord"
     var id: UUID
@@ -1517,6 +1603,14 @@ struct AppSettingsBackup: Codable, Equatable {
     var adviceEnabled: Bool?
     var adviceShowsInMorning: Bool?
     var adviceShowsInPlan: Bool?
+    /// Optional, so a file written before the friends still opens; a missing value keeps the device's value. The day of the
+    /// morning suggestion is not part of the backup (like `adviceSeenDayKey`).
+    var friendCloseDays: Int?
+    var friendFriendsDays: Int?
+    var friendAcquaintancesDays: Int?
+    var friendMorningSuggestionEnabled: Bool?
+    var friendEveningQuestionEnabled: Bool?
+    var friendCalendarSuggestionsEnabled: Bool?
     var mealEstimationConsent: Bool
     var shoppingListID: String?
     var shoppingSuggestionDismissed: Bool
@@ -1658,6 +1752,12 @@ struct AppSettingsBackup: Codable, Equatable {
         adviceEnabled = record.adviceEnabled
         adviceShowsInMorning = record.adviceShowsInMorning
         adviceShowsInPlan = record.adviceShowsInPlan
+        friendCloseDays = record.friendCloseDays
+        friendFriendsDays = record.friendFriendsDays
+        friendAcquaintancesDays = record.friendAcquaintancesDays
+        friendMorningSuggestionEnabled = record.friendMorningSuggestionEnabled
+        friendEveningQuestionEnabled = record.friendEveningQuestionEnabled
+        friendCalendarSuggestionsEnabled = record.friendCalendarSuggestionsEnabled
         mealEstimationConsent = record.mealEstimationConsent
         shoppingListID = record.shoppingListID
         shoppingSuggestionDismissed = record.shoppingSuggestionDismissed
@@ -1777,6 +1877,12 @@ struct AppSettingsBackup: Codable, Equatable {
         if let adviceEnabled { record.adviceEnabled = adviceEnabled }
         if let adviceShowsInMorning { record.adviceShowsInMorning = adviceShowsInMorning }
         if let adviceShowsInPlan { record.adviceShowsInPlan = adviceShowsInPlan }
+        if let friendCloseDays { record.friendCloseDays = FriendRhythm.clamped(friendCloseDays) }
+        if let friendFriendsDays { record.friendFriendsDays = FriendRhythm.clamped(friendFriendsDays) }
+        if let friendAcquaintancesDays { record.friendAcquaintancesDays = FriendRhythm.clamped(friendAcquaintancesDays) }
+        if let friendMorningSuggestionEnabled { record.friendMorningSuggestionEnabled = friendMorningSuggestionEnabled }
+        if let friendEveningQuestionEnabled { record.friendEveningQuestionEnabled = friendEveningQuestionEnabled }
+        if let friendCalendarSuggestionsEnabled { record.friendCalendarSuggestionsEnabled = friendCalendarSuggestionsEnabled }
         record.mealEstimationConsent = mealEstimationConsent
         record.shoppingListID = shoppingListID
         record.shoppingSuggestionDismissed = shoppingSuggestionDismissed
@@ -1892,6 +1998,10 @@ struct BackupEntities: Codable, Equatable {
     var bibleStudySessions: [BibleStudySessionBackup] = []
     /// Reading plans (#239) are private like the sessions: with the switch off they are neither written nor replaced.
     var bibleReadingPlans: [BibleReadingPlanBackup] = []
+    /// Friends and their contact history. Not private content in the sense of the switch: they are always written and always
+    /// replaced, like the habits. A file written before the friends has no such lists and reads as "no friends".
+    var friends: [FriendBackup] = []
+    var friendContacts: [FriendContactBackup] = []
     var habits: [HabitBackup] = []
     var habitChecks: [HabitCheckBackup] = []
     var routineDays: [RoutineDayBackup] = []
@@ -1947,6 +2057,8 @@ struct BackupEntities: Codable, Equatable {
         noteAttachments = try container.decodeIfPresent([NoteAttachmentBackup].self, forKey: .noteAttachments) ?? []
         bibleStudySessions = try container.decodeIfPresent([BibleStudySessionBackup].self, forKey: .bibleStudySessions) ?? []
         bibleReadingPlans = try container.decodeIfPresent([BibleReadingPlanBackup].self, forKey: .bibleReadingPlans) ?? []
+        friends = try container.decodeIfPresent([FriendBackup].self, forKey: .friends) ?? []
+        friendContacts = try container.decodeIfPresent([FriendContactBackup].self, forKey: .friendContacts) ?? []
         habits = try container.decodeIfPresent([HabitBackup].self, forKey: .habits) ?? []
         habitChecks = try container.decodeIfPresent([HabitCheckBackup].self, forKey: .habitChecks) ?? []
         routineDays = try container.decodeIfPresent([RoutineDayBackup].self, forKey: .routineDays) ?? []
@@ -1962,7 +2074,7 @@ struct BackupEntities: Codable, Equatable {
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
-    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName]
+    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName]
 }
 
 extension BackupEntities {
@@ -2011,6 +2123,8 @@ extension BackupEntities {
         } ?? []
         bibleStudySessions = includePrivate ? Self.fetch(BibleStudySessionRecord.self, in: context).map(BibleStudySessionBackup.init) : []
         bibleReadingPlans = includePrivate ? Self.fetch(BibleReadingPlanRecord.self, in: context).map(BibleReadingPlanBackup.init) : []
+        friends = Self.fetch(FriendRecord.self, in: context).map(FriendBackup.init)
+        friendContacts = Self.fetch(FriendContactRecord.self, in: context).map(FriendContactBackup.init)
         habits = Self.fetch(HabitRecord.self, in: context).map(HabitBackup.init)
         habitChecks = Self.fetch(HabitCheckRecord.self, in: context).map(HabitCheckBackup.init)
         routineDays = Self.fetch(RoutineDayRecord.self, in: context).map(RoutineDayBackup.init)
@@ -2115,6 +2229,8 @@ extension BackupEntities {
         Self.delete(NoteFolderRecord.self, in: context) { replacePrivate || !existingPrivateFolders.contains($0.id) }
         if replacePrivate { Self.delete(BibleStudySessionRecord.self, in: context) { _ in true } }
         if replacePrivate { Self.delete(BibleReadingPlanRecord.self, in: context) { _ in true } }
+        Self.delete(FriendRecord.self, in: context) { _ in true }
+        Self.delete(FriendContactRecord.self, in: context) { _ in true }
         Self.delete(HabitRecord.self, in: context) { _ in true }
         Self.delete(HabitCheckRecord.self, in: context) { _ in true }
         Self.delete(RoutineDayRecord.self, in: context) { _ in true }
@@ -2177,6 +2293,8 @@ extension BackupEntities {
         }
         if replacePrivate { for item in bibleStudySessions { context.insert(item.makeRecord()) } }
         if replacePrivate { for item in bibleReadingPlans { context.insert(item.makeRecord()) } }
+        for item in friends { context.insert(item.makeRecord()) }
+        for item in friendContacts { context.insert(item.makeRecord()) }
         for item in habits { context.insert(item.makeRecord()) }
         for item in habitChecks { context.insert(item.makeRecord()) }
         for item in routineDays { context.insert(item.makeRecord()) }
