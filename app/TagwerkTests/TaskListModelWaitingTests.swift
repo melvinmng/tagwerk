@@ -304,7 +304,9 @@ struct TaskListModelWaitingTests {
 
         // create: an issue for somebody else in no project.
         do {
-            let (model, _) = makeGitHubModel()
+            let (model, github) = makeGitHubModel()
+            // Like GitHub: an issue that sits in no project is not listed.
+            github.requiresPlacementToBeListed = true
             await model.reload()
             var calls: [UnlistedReason] = []
             model.onUnlisted = { _, reason in calls.append(reason) }

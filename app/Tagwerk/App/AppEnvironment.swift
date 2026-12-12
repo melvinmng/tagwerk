@@ -424,7 +424,8 @@ final class AppEnvironment {
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
         self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
-        self.waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.waitingStore = waitingStore
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
         let routineDays = self.routineStore
         let noteDays = self.notes
@@ -578,7 +579,7 @@ final class AppEnvironment {
         }
         // The waiting marks follow the task list (completing, deleting, handing over, complete loads). After the hooks above, so the
         // mark of a reopened task is back before the plan reads again.
-        WaitingWiring.connect(store: self.waitingStore, taskList: taskList)
+        WaitingWiring.connect(store: waitingStore, taskList: taskList)
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {
