@@ -13,13 +13,21 @@ enum BackupCoverage {
         "PendingHealthDeletion": "Open deletions in Health; tied to this device's Health store.",
         "ChatThreadRecord": "The chat history with the assistant; not part of the backup by design (open question in the plan).",
         "FriendSuggestionDismissal": "Calendar suggestions the user declined; keyed by calendar event identifiers of this device, so they mean nothing on another one.",
-        // Temporary: the six finance models get their backup types with the commit that adds the finance backup.
-        "FinanceAccountRecord": "Not yet part of the backup (added with the finance backup commit).",
-        "FinanceBalanceRecord": "Not yet part of the backup (added with the finance backup commit).",
-        "FinanceRecurringRecord": "Not yet part of the backup (added with the finance backup commit).",
-        "FinancePlannedItemRecord": "Not yet part of the backup (added with the finance backup commit).",
-        "FinanceGoalRecord": "Not yet part of the backup (added with the finance backup commit).",
-        "FinanceCalculationRecord": "Not yet part of the backup (added with the finance backup commit).",
         "CalendarAlarmRecord": "Which calendar events got the default alarms and what they carried before; keyed by calendar identifiers of this device, so it means nothing on another one.",
     ]
+
+    /// Where the finance data stand in the list "Was wird gesichert?". Shown only while the area is on or holds data, so a user who
+    /// never switched it on sees nothing new.
+    enum FinanceState: Equatable {
+        case hidden
+        /// In an encrypted backup.
+        case backedUp
+        /// Not in any file written now: the backup is not encrypted or the finance switch for it is off.
+        case notBackedUp
+    }
+
+    static func financeState(moduleEnabled: Bool, hasData: Bool, encryptionEnabled: Bool, inBackup: Bool) -> FinanceState {
+        guard moduleEnabled || hasData else { return .hidden }
+        return encryptionEnabled && inBackup ? .backedUp : .notBackedUp
+    }
 }

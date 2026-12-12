@@ -10766,6 +10766,16 @@
         }
       }
     },
+    "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off."
+          }
+        }
+      }
+    },
     "Die Fotos sind zu viele oder zu groß. Nimm höchstens %lld Fotos.": {
       "localizations": {
         "en": {
@@ -14115,6 +14125,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filter"
+          }
+        }
+      }
+    },
+    "Finanzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance"
+          }
+        }
+      }
+    },
+    "Finanzen (verschlüsselt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance (encrypted)"
+          }
+        }
+      }
+    },
+    "Finanzen: nur in einer verschlüsselten Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance: only in an encrypted backup"
           }
         }
       }

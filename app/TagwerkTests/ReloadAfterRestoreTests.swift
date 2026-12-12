@@ -69,6 +69,23 @@ struct ReloadAfterRestoreTests {
         #expect(environment.friendsStore.contacts(of: friend.id).count == 1)
     }
 
+    @Test func restore_reloadsFinance() async throws {
+        let (environment, context) = try makeEnvironment()
+        let revision = environment.financeStore.revision
+        #expect(environment.financeStore.accounts().isEmpty)
+        // The restore inserts the finance records of the file straight into the context, behind the store.
+        let account = FinanceAccountRecord(name: "Girokonto", kind: .checking, createdAt: now)
+        context.insert(account)
+        context.insert(FinanceBalanceRecord(accountID: account.id, dayKey: "2026-11-19", amountCents: 123_456, createdAt: now))
+        try context.save()
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.financeStore.revision > revision)
+        #expect(environment.financeStore.accounts().map(\.id) == [account.id])
+        #expect(environment.financeStore.latestBalance(of: account.id)?.amountCents == 123_456)
+    }
+
     @Test func reloadAfterRestore_tellsRoutineAndReminderObserversToReadAgain() async throws {
         let (environment, _) = try makeEnvironment()
         let routineRevision = environment.routineStore.revision

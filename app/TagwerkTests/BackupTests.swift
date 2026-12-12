@@ -449,7 +449,10 @@ struct BackupTests {
         for child in Mirror(reflecting: entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles)).children {
             if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
         }
-        let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"])
+        // The finance models only appear in an encrypted file; `FinanceBackupTests.theTestData_holdsARecordOfEveryFinanceModel` covers them.
+        let financeModels: Set<String> = ["FinanceAccountRecord", "FinanceBalanceRecord", "FinanceRecurringRecord", "FinancePlannedItemRecord",
+                                          "FinanceGoalRecord", "FinanceCalculationRecord"]
+        let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"]).subtracting(financeModels)
         #expect(missing.isEmpty, "no test record for: \(missing.sorted())")
     }
 

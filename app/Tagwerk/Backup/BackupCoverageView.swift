@@ -2,10 +2,13 @@ import SwiftUI
 
 /// Settings → Datensicherung → "Was wird gesichert?": three lists instead of long footers on the backup page.
 struct BackupCoverageView: View {
+    /// Where the finance data stand; `.hidden` adds no line.
+    var finance: BackupCoverage.FinanceState = .hidden
+
     var body: some View {
         List {
             Section {
-                ForEach(Self.backedUp, id: \.self) { Text($0) }
+                ForEach(backedUp, id: \.self) { Text($0) }
             } header: {
                 Text("Gesichert")
                     .foregroundStyle(.secondaryText)
@@ -15,7 +18,7 @@ struct BackupCoverageView: View {
             }
 
             Section {
-                ForEach(Self.notBackedUp, id: \.self) { Text($0) }
+                ForEach(notBackedUp, id: \.self) { Text($0) }
             } header: {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)
@@ -38,7 +41,15 @@ struct BackupCoverageView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private static var backedUp: [String] {
+    private var backedUp: [String] {
+        Self.backedUpBase + (finance == .backedUp ? [String(localized: "Finanzen (verschlüsselt)")] : [])
+    }
+
+    private var notBackedUp: [String] {
+        Self.notBackedUpBase + (finance == .notBackedUp ? [String(localized: "Finanzen: nur in einer verschlüsselten Sicherung")] : [])
+    }
+
+    private static var backedUpBase: [String] {
         [String(localized: "Aufgaben, Zuordnungen zu Tagen und Wiederholungen"),
          String(localized: "Notizen mit ihren Bildern und Dateien"),
          String(localized: "Tagebuch und Bible Study (wenn der Schalter an ist)"),
@@ -48,7 +59,7 @@ struct BackupCoverageView: View {
          String(localized: "Fokus-Sitzungen und Einstellungen")]
     }
 
-    private static var notBackedUp: [String] {
+    private static var notBackedUpBase: [String] {
         [String(localized: "Chatverlauf mit dem Assistenten"),
          String(localized: "Zwischenspeicher (GitHub, Vorschläge der Planung)")]
     }

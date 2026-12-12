@@ -1158,6 +1158,7 @@ final class AppEnvironment {
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
         friendsStore.noteExternalChange()
+        financeStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.
         notifications.scheduleSoon()
