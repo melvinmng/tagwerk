@@ -68,7 +68,12 @@ struct FriendEveningSection: View {
     // MARK: Chips
 
     private func chipButton(_ chip: FriendEveningChip) -> some View {
-        Button { model.toggle(chip.id, on: day) } label: {
+        // A `Menu` with a primary action: a tap marks the chip, a long press opens the menu of this chip. A `contextMenu` on a button
+        // inside one row of a form belongs to the whole row (run 49000004102: the menu of the first chip opened for another chip).
+        Menu {
+            Button("Telefoniert", systemImage: "phone") { model.log(.called, for: chip.id, on: day) }
+            Button("Geschrieben", systemImage: "message") { model.log(.wrote, for: chip.id, on: day) }
+        } label: {
             HStack(spacing: 6) {
                 if chip.isMarked { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
                 Text(verbatim: chip.title).fontWeight(chip.isMarked ? .semibold : .regular)
@@ -79,13 +84,11 @@ struct FriendEveningSection: View {
             .frame(minHeight: 44)
             .background(chipBackground(isMarked: chip.isMarked))
             .contentShape(Capsule())
+        } primaryAction: {
+            model.toggle(chip.id, on: day)
         }
-        // Several buttons in one row of a form: each one takes its own tap.
-        .buttonStyle(.borderless)
-        .contextMenu {
-            Button("Telefoniert", systemImage: "phone") { model.log(.called, for: chip.id, on: day) }
-            Button("Geschrieben", systemImage: "message") { model.log(.wrote, for: chip.id, on: day) }
-        }
+        // Several controls in one row of a form: each one takes its own tap.
+        .menuStyle(.borderlessButton)
         .accessibilityLabel(chip.title)
         .accessibilityValue(chip.isMarked ? String(localized: "eingetragen") : String(localized: "nicht eingetragen"))
         .accessibilityHint(chip.isMarked ? String(localized: "Entfernt den Eintrag") : String(localized: "Trägt ein Treffen ein"))

@@ -83,8 +83,9 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         closeEvening()
 
         openFriends()
-        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout), "Jonas is missing in the list")
-        scrollTo(row("Jonas"))
+        // Jonas is green now and stands in "Alles gut" below the fold, where the list has not built the row yet.
+        scrollTo(row("Jonas"), maxSwipes: 16)
+        XCTAssertTrue(row("Jonas").exists, "Jonas is missing in the list")
         XCTAssertTrue(row("Jonas").label.contains("Alles gut"), "The meeting of the evening did not turn Jonas green: \(row("Jonas").label)")
 
         // The wrap-up shows the entry again as a marked chip; a second tap takes it away.
@@ -96,7 +97,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         closeEvening()
 
         openFriends()
-        scrollTo(row("Jonas"))
+        scrollTo(row("Jonas"), maxSwipes: 16)
         XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas did not come back to red: \(row("Jonas").label)")
     }
 
@@ -125,7 +126,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
 
         // A call counts in full (the same weight as a meeting), so David leaves "Jetzt melden".
         openFriends()
-        scrollTo(row("David"))
+        scrollTo(row("David"), maxSwipes: 16)
         XCTAssertTrue(row("David").label.contains("Alles gut"), "The call did not turn David green: \(row("David").label)")
     }
 
@@ -142,7 +143,8 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         let toggle = app.switches[AccessibilityID.Friends.settingsEvening].firstMatch
         scrollTo(toggle)
         XCTAssertEqual(toggle.value as? String, "1", "The switch \"In der Abendroutine fragen\" starts off")
-        toggle.tap()
+        // The element spans the row; only the switch at its trailing edge toggles.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         eventually("The switch stays on") { (toggle.value as? String) == "0" }
         openEvening()
         XCTAssertTrue(app.staticTexts["Zeit mit Gott"].waitForExistence(timeout: Self.timeout), "The wrap-up did not load")

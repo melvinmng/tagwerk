@@ -343,9 +343,12 @@ enum AuditAllowlist {
         Entry(auditType: .dynamicType, labels: [
             "Punkte in den Einstellungen anlegen", "(Morgen|[A-Z][a-z]\\.) planen", "Abschließen", "Brain Dump", "Leitfragen einfügen", "\\d+\\.\\d+\\.", "Wochenplanung starten",
             "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Leseplan: .*", "Unerledigtes verschieben · .*",
+            "Andere …",
         ], screens: ["Tagesabschluss", "Tagesabschluss (Abend)"], reason: "Texts of the evening sheet (hint line, buttons, date of the next planning day, the rows of "
             + "\"Zeit mit Gott\", the leftover row with `.subheadline` that wraps) report a partial lack of Dynamic Type support; no fixed frame, line limit or fixed font in the code, 15 view "
-            + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size)."),
+            + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size). The chip \"Andere …\" of the question \"Wen hast du heute gesehen?\" "
+            + "(`FriendEveningSection`: one `.subheadline` text, no fixed frame width, line limit or fixed font) was reported in run 49000004102 (CI, default size, "
+            + "frame 93 x 44 pt); the same view grows in the AX5 run (`FriendsEveningLargeTextUITests`), which checks the clipping and the contrast."),
         Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Leseplan: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
             "Title and second line of the row \"Bible Study\" in \"Aufgaben\" (where the last session ended): `.subheadline` in the same entry label as the "
             + "row of the notes, so it grows with the text size and is not clipped in the large text run; the audit reports a partial lack of "
