@@ -608,12 +608,17 @@ enum AuditAllowlist {
         // MARK: Data backup pages (DS1, DS3, DS4)
         Entry(auditType: .contrast, labels: [
             "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT und GitHub", "Zugriff auf Kalender, Erinnerungen und Health",
+            "Zwischenspeicher \\(GitHub, Vorschläge der Planung\\)",
         ], screens: backupScreens, reason:
             "What is left of the backup pages after decision D1 (2026-11-25): the section headers and footers are in `secondaryText` now (they were "
             + "in the system grey, which the user had accepted; strand K had already darkened the same grey everywhere else). Measured with "
             + "`--collect-all` on `BackupUITests`, two runs each: 30 findings in 15 patterns on the code before the change, 8 findings in the 4 "
             + "patterns listed here after it. They are rows and the last footer at the lower edge of the pages, which lie under the Liquid Glass of the "
-            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above)."),
+            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above). "
+            + "Added on 2026-12-12: the new line \"Warte-Vermerke mit Person und Notiz\" in \"Gesichert\" lengthens the page by one row, so the row "
+            + "\"Zwischenspeicher …\" of \"Nicht gesichert\" moved from above the tab bar onto its edge (frame y 751 to 823 pt on a 874 pt screen, "
+            + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
+            + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
         Entry(auditType: .dynamicType, labels: [
             "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*", "Noch keine Sicherheitskopien\\.", "(?s)Kein Sicherungsordner gewählt\\. .*",
         ], screens: backupScreens, reason:
