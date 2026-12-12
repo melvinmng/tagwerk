@@ -472,10 +472,16 @@ enum AuditAllowlist {
             "The footer of the circle picker of \"Neue Person\": a plain `Text` in a `Section` footer without a line limit, in a form that grows with the "
             + "text size; \"may be clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098), the same finding as for the footers of "
             + "the backup and reminder pages above. The AX5 run of the sheet checks that it wraps completely."),
-        Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: ["Einstellungen › Freunde"], reason:
+        Entry(auditType: .dynamicType, labels: ["Freunde", "Freunde hinzufügen"], screens: ["Aufgaben"], reason:
+            "The title and the subtitle of the row \"Freunde\" at the head of \"Aufgaben\" (without friends: \"Freunde hinzufügen\"): \"partially "
+            + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48949330838 of 2026-12-12), for no other entry row. The row is "
+            + "built like its neighbours (`entryLabel`, text styles `.body` and `.subheadline`); it carries its own accessibility label and value "
+            + "(the spoken count \"4 Personen warten\"), which is the one difference, and the audit reports its inner texts as separate nodes. "
+            + "The texts grow in the AX5 run of \"Aufgaben\"."),
+        Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: withLargeText(["Einstellungen › Freunde"]), reason:
             "The value of the three circle pickers (the selected period, a `UILabel` the system draws for the menu style of `Picker`): \"may be "
-            + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098). The value is one short line next to the label of the "
-            + "row; the AX5 run of the page checks the clipping at the largest size."),
+            + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098) and at AX5/dark (collect run 48949330838), also with "
+            + "the label of the row on one line. The value is a single line the system lays out next to the label."),
         // MARK: Recipe screens and settings (G1, G2)
         Entry(auditType: .contrast, labels: [
             "Das Rezept wird als Notiz im Ordner „Rezepte“ gespeichert\\. .*",

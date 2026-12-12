@@ -72,7 +72,9 @@ final class FriendsManageUITests: FriendsUITestCase {
         lea.tap()
         let toggle = app.switches[AccessibilityID.Friends.detailCustomToggle]
         scrollTo(toggle)
-        toggle.tap()
+        // The element spans the row; only the switch at its trailing edge toggles.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1", "The switch \"Eigener Rhythmus\" did not turn on")
         let stepper = app.steppers.firstMatch
         scrollTo(stepper)
         // The own rhythm starts at the 28 days of the circle; 14 steps down make it two weeks.
