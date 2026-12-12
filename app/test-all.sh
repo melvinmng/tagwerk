@@ -122,6 +122,7 @@ PACKAGE_TEST_PLATFORM=(
   GitHubKit macos
   RemindersKit macos
   HealthBridge macos
+  TagwerkFinance macos
   AIKit app-scheme
 )
 MACOS_DESTINATION="platform=macOS"
