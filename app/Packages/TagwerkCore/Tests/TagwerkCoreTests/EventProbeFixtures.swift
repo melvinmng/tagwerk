@@ -188,6 +188,38 @@ struct ProbeFixture {
     }
 }
 
+// MARK: - Parity with the block validator
+
+extension ProbeFixture {
+    /// Whether the probe calls the block `from..<to` (wall-clock minutes) on the day `offset` days after today displaced by the
+    /// draft, and whether `validate` rejects a block at the same times with `.overlapsEvent`. The validator sees the day without
+    /// the block itself: it would otherwise collide with its own copy.
+    func displacedAndRejected(from: Int, to: Int, travel: Int, onDay offset: Int = 2,
+                              draftFrom: (Int, Int) = (13, 30), draftTo: (Int, Int) = (14, 30),
+                              base: DaySpec? = nil) -> (displaced: Bool, rejectedAsOverlap: Bool) {
+        let day = self.day(offset)
+        let draft = self.draft(on: day, from: draftFrom, to: draftTo, travel: travel)
+        let block = Block(id: "b", taskKey: "local:b", title: "Block", from: from, to: to)
+        let daySpec = base ?? spec(offset)
+        var withBlock = daySpec
+        withBlock.blocks = [block]
+        let impact = self.impact([withBlock], draft: draft)
+        let displaced = impact.days.first?.displacedBlocks.contains { $0.block.id == "b" } ?? false
+
+        let planInput = probeDay(daySpec, draft: draft).planInput
+        let task = PlanInputTask(id: "local:b", source: .local, title: "Block", due: nil, priority: nil, minutes: to - from,
+                                 important: false, plannedDay: nil, anchor: nil)
+        let input = PlanInput(scope: .day, days: [planInput], tasks: [task], today: today, nowMinutes: nowMinutes,
+                              timeZoneID: calendar.timeZone.identifier, defaultTaskMinutes: 30)
+        func text(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+        let output = PlanOutput.day(DayPlanOutput(
+            blocks: [PlanBlock(taskId: "local:b", start: text(from), minutes: to - from, reason: "r")],
+            unscheduled: [], risks: [], estimates: []))
+        let reasons = validate(output, input: input).violations.map(\.reason)
+        return (displaced, reasons.contains(PlanViolation.Reason.overlapsEvent))
+    }
+}
+
 // MARK: - Fixture tp1
 
 /// The example of mockup TP1: today is Saturday 12 December 2026, 9:00; the draft "Zahnarzt" takes Thursday 13:30–14:30

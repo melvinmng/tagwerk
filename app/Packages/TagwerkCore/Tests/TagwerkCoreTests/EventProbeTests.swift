@@ -85,28 +85,6 @@ struct EventProbeTests {
         #expect(!thursday.displacedBlocks.contains { $0.block.id == "block-mail" })
     }
 
-    /// A block of 60 minutes at the given wall-clock minutes on a Monday with the draft 13:30–14:30 (and 20 minutes of travel).
-    private func displacedAndRejected(from: Int, to: Int, travel: Int) -> (displaced: Bool, rejectedAsOverlap: Bool) {
-        let day = f.day(2)
-        let draft = f.draft(on: day, from: (13, 30), to: (14, 30), travel: travel)
-        let block = ProbeFixture.Block(id: "b", taskKey: "local:b", title: "Block", from: from, to: to)
-        let impact = f.impact([f.spec(2, blocks: [block])], draft: draft)
-        let displaced = impact.days.first?.displacedBlocks.contains { $0.block.id == "b" } ?? false
-
-        // The validator sees the same day without the block itself (it would otherwise collide with its own copy).
-        let planInput = f.probeDay(f.spec(2), draft: draft).planInput
-        let task = PlanInputTask(id: "local:b", source: .local, title: "Block", due: nil, priority: nil, minutes: 60,
-                                 important: false, plannedDay: nil, anchor: nil)
-        let input = PlanInput(scope: .day, days: [planInput], tasks: [task], today: f.today, nowMinutes: f.nowMinutes,
-                              timeZoneID: "Europe/Berlin", defaultTaskMinutes: 30)
-        func text(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
-        let output = PlanOutput.day(DayPlanOutput(
-            blocks: [PlanBlock(taskId: "local:b", start: text(from), minutes: to - from, reason: "r")],
-            unscheduled: [], risks: [], estimates: []))
-        let reasons = validate(output, input: input).violations.map(\.reason)
-        return (displaced, reasons.contains(PlanViolation.Reason.overlapsEvent))
-    }
-
     @Test func displaced_matchesTheValidatorRule() {
         // With 20 minutes of travel the collision area is 13:10 to 14:50.
         let withTravel: [(String, Int, Int)] = [
@@ -115,11 +93,11 @@ struct EventProbeTests {
             ("adjacent after", 890, 930), ("well after", 900, 960)
         ]
         for (name, from, to) in withTravel {
-            let result = displacedAndRejected(from: from, to: to, travel: 20)
+            let result = f.displacedAndRejected(from: from, to: to, travel: 20)
             #expect(result.displaced == result.rejectedAsOverlap, "with travel: \(name)")
         }
-        #expect(displacedAndRejected(from: 820, to: 840, travel: 20).displaced)
-        #expect(!displacedAndRejected(from: 890, to: 930, travel: 20).displaced)
+        #expect(f.displacedAndRejected(from: 820, to: 840, travel: 20).displaced)
+        #expect(!f.displacedAndRejected(from: 890, to: 930, travel: 20).displaced)
 
         // Without travel only the buffer of 10 minutes widens the draft: 13:20 to 14:40.
         let bufferOnly: [(String, Int, Int, Bool)] = [
@@ -127,7 +105,7 @@ struct EventProbeTests {
             ("inside the buffer before", 780, 805, true), ("adjacent to the buffer before", 780, 800, false)
         ]
         for (name, from, to, expected) in bufferOnly {
-            let result = displacedAndRejected(from: from, to: to, travel: 0)
+            let result = f.displacedAndRejected(from: from, to: to, travel: 0)
             #expect(result.displaced == result.rejectedAsOverlap, "buffer only: \(name)")
             #expect(result.displaced == expected, "buffer only: \(name)")
         }
@@ -366,5 +344,123 @@ struct EventProbeTests {
         let impact = f.impact([f.spec(2, hours: .some(nil), untimed: [task("a", 600)])],
                               draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
         #expect(impact.days[0].newlyUnfitting.isEmpty)
+    }
+
+    // MARK: Score
+
+    @Test func score_isLexicographic() {
+        #expect(ProbeScore(newDeadlineRisks: 0, displacedBlockMinutes: 500, overlappedEvents: 9, addedOverflowMinutes: 500,
+                           lostFreeMinutes: 500) < ProbeScore(newDeadlineRisks: 1))
+        #expect(ProbeScore(displacedBlockMinutes: 49, overlappedEvents: 3) < ProbeScore(displacedBlockMinutes: 50))
+        #expect(ProbeScore(overlappedEvents: 1) < ProbeScore(overlappedEvents: 2))
+        #expect(ProbeScore(addedOverflowMinutes: 10, lostFreeMinutes: 500) < ProbeScore(addedOverflowMinutes: 15))
+        #expect(ProbeScore(lostFreeMinutes: 20) < ProbeScore(lostFreeMinutes: 30))
+        #expect(!(ProbeScore(lostFreeMinutes: 30) < ProbeScore(lostFreeMinutes: 30)))
+    }
+
+    @Test func tp1_score() {
+        let impact = Tp1().impact()
+        #expect(impact.score == ProbeScore(newDeadlineRisks: 1, displacedBlockMinutes: 50, overlappedEvents: 0,
+                                           addedOverflowMinutes: 15, lostFreeMinutes: 50))
+        #expect(impact.hasConsequences)
+    }
+
+    @Test func noConsequences_whenOnlyFreeTimeIsLost() {
+        var specs = [f.spec(2)]
+        specs[0].buffer = 0
+        let impact = f.impact(specs, draft: f.draft(on: f.day(2), from: (10, 0), to: (10, 30)))
+        #expect(impact.score == ProbeScore(lostFreeMinutes: 30))
+        #expect(!impact.hasConsequences)
+        // With the buffer of 10 minutes on both sides the same draft costs 50 minutes of free time.
+        let buffered = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (10, 0), to: (10, 30)))
+        #expect(buffered.score == ProbeScore(lostFreeMinutes: 50))
+        #expect(!buffered.hasConsequences)
+    }
+
+    @Test func hasConsequences_countsEachKindExceptLostFreeTime() {
+        let overlapped = f.impact([f.spec(2, events: [.init(id: "e", from: 600, to: 660)])],
+                                  draft: f.draft(on: f.day(2), from: (10, 30), to: (11, 30)))
+        #expect(overlapped.score.overlappedEvents == 1)
+        #expect(overlapped.hasConsequences)
+    }
+
+    // MARK: Daylight-saving changes (AK24)
+
+    @Test func dst_springForward() throws {
+        // 28 March 2027: 2:00 to 3:00 does not exist, so 10:00 is the 540th minute of the day.
+        var fixture = f
+        fixture.today = PlanDay(year: 2027, month: 3, day: 20)
+        let offset = 8
+        let day = fixture.day(offset)
+        #expect(day == PlanDay(year: 2027, month: 3, day: 28))
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 600, to: 660)
+        let draft = fixture.draft(on: day, from: (10, 0), to: (11, 0))
+        let days = fixture.pair([fixture.spec(offset, blocks: [block])], draft: draft)
+        let impact = probeImpact(before: days.before, after: days.after, context: fixture.context(firstDay: day, lastDay: day))
+        let displaced = try #require(impact.days.first?.displacedBlocks.first)
+        #expect(displaced.block.range == 540..<600)
+        #expect(displaced.overlapMinutes == 60)
+        #expect(impact.days[0].before == capacity(days.before[0].capacityInput))
+        #expect(impact.days[0].after == capacity(days.after[0].capacityInput))
+        let result = fixture.displacedAndRejected(from: 600, to: 660, travel: 0, onDay: offset, draftFrom: (10, 0), draftTo: (11, 0))
+        #expect(result.displaced && result.rejectedAsOverlap)
+        for (from, to) in [(540, 590), (665, 700), (600, 660), (630, 700)] {
+            let other = fixture.displacedAndRejected(from: from, to: to, travel: 0, onDay: offset, draftFrom: (10, 0), draftTo: (11, 0))
+            #expect(other.displaced == other.rejectedAsOverlap, "\(from)..<\(to)")
+        }
+    }
+
+    @Test func dst_fallBack() throws {
+        // 31 October 2027: the hour from 2:00 to 3:00 happens twice, so a draft from 1:30 to 3:30 lasts 180 minutes.
+        var fixture = f
+        fixture.today = PlanDay(year: 2027, month: 10, day: 23)
+        let offset = 8
+        let day = fixture.day(offset)
+        #expect(day == PlanDay(year: 2027, month: 10, day: 31))
+        var night = fixture.spec(offset, hours: .some(WorkHours(startMinutes: 60, endMinutes: 540)))
+        night.lunch = nil
+        let draft = fixture.draft(on: day, from: (1, 30), to: (3, 30))
+        let days = fixture.pair([night], draft: draft)
+        #expect(days.after[0].draft?.range == 90..<270)
+        #expect(days.after[0].draft?.range?.count == 180)
+        let impact = probeImpact(before: days.before, after: days.after, context: fixture.context(firstDay: day, lastDay: day))
+        #expect(impact.days[0].before == capacity(days.before[0].capacityInput))
+        #expect(impact.days[0].after == capacity(days.after[0].capacityInput))
+        // The draft with 10 minutes of buffer on each side takes 200 elapsed minutes of the working time.
+        #expect(impact.days[0].after.breakdown.eventMinutes == 200)
+        #expect(impact.days[0].before.freeMinutes - impact.days[0].after.freeMinutes == 200)
+        // Blocks after the repeated hour (wall-clock 3:15 is the 255th minute): the same rule as the validator applies.
+        for (from, to, expected) in [(195, 240, true), (210, 240, true), (240, 285, false), (300, 345, false)] {
+            let result = fixture.displacedAndRejected(from: from, to: to, travel: 0, onDay: offset, draftFrom: (1, 30), draftTo: (3, 30),
+                                                      base: night)
+            #expect(result.displaced == result.rejectedAsOverlap, "\(from)..<\(to)")
+            #expect(result.displaced == expected, "\(from)..<\(to)")
+        }
+    }
+
+    // MARK: Determinism
+
+    @Test func impact_isDeterministic() {
+        let tp1 = Tp1()
+        let days = tp1.fixture.pair(tp1.specs, draft: tp1.draft)
+        let context = tp1.fixture.context(firstDay: tp1.thursday, lastDay: tp1.thursday, deadlines: [tp1.deadline],
+                                          demands: tp1.demands)
+        let first = probeImpact(before: days.before, after: days.after, context: context)
+        let second = probeImpact(before: days.before, after: days.after, context: context)
+        let shuffled = probeImpact(before: days.before.reversed(), after: days.after.reversed(), context: context)
+        #expect(first == second)
+        #expect(first == shuffled)
+        #expect(!first.days.isEmpty)
+    }
+
+    @Test func deadlineBeforeToday_isNotChecked() {
+        let yesterday = ImportantDeadline(id: "old", title: "old", day: f.day(-1), time: nil, kind: .priorityOne, taskID: nil,
+                                          eventID: nil)
+        let impact = f.impact([f.spec(0, now: 540), f.spec(1)], draft: f.draft(on: f.day(1), from: (10, 0), to: (11, 0)),
+                              deadlines: [yesterday],
+                              demands: [ProbeDemand(taskKey: "task:a", title: "a", minutes: 600,
+                                                    limit: DueDate(year: 2026, month: 12, day: 11), deadlineID: "old")])
+        #expect(impact.deadlineRisks.isEmpty)
+        #expect(impact.alreadyAtRisk.isEmpty)
     }
 }

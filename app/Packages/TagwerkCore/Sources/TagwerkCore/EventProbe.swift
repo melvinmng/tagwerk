@@ -368,8 +368,17 @@ public func probeImpact(before: [ProbeDay], after: [ProbeDay], context: ProbeCon
         dayImpact(before: before[index], index: index, afterDays: after, context: context, placed: &placed)
     }
     let deadlines = assessDeadlines(before: before, after: after, days: days, context: context)
+    let score = ProbeScore(
+        newDeadlineRisks: deadlines.risks.count,
+        displacedBlockMinutes: days.flatMap(\.displacedBlocks).reduce(0) { $0 + $1.overlapMinutes },
+        overlappedEvents: days.reduce(0) { $0 + $1.overlappedEvents.count },
+        addedOverflowMinutes: days.reduce(0) { $0 + max(0, $1.after.untimedOverflowMinutes - $1.before.untimedOverflowMinutes) },
+        lostFreeMinutes: days.reduce(0) { $0 + max(0, $1.before.freeMinutes - $1.after.freeMinutes) })
+    // Lost free time alone is no consequence: a draft in a free stretch "fits without consequences".
+    let hasConsequences = score.newDeadlineRisks + score.displacedBlockMinutes + score.overlappedEvents
+        + score.addedOverflowMinutes > 0
     return ProbeImpact(days: days, deadlineRisks: deadlines.risks, alreadyAtRisk: deadlines.alreadyAtRisk,
-                       coverage: context.coverage, score: ProbeScore(), hasConsequences: false)
+                       coverage: context.coverage, score: score, hasConsequences: hasConsequences)
 }
 
 private func dayImpact(before: ProbeDay, index: Int, afterDays: [ProbeDay], context: ProbeContext,
