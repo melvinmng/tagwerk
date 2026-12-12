@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Modul Finanzen · Mockups FM</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 38px 0 4px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,.3); }
+  h3.q { font-size: 15px; margin: 30px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: var(--foreground, CanvasText); border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .code.r { background: #30d158; color: #000; }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 16px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul, .box ol { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.neutral { border-color: rgba(128,128,128,.4); background: rgba(128,128,128,.07); }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+  a { color: inherit; }
+  .tablewrap { overflow-x: auto; }
+  table.sum { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.sum td, table.sum th { padding: 5px 14px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128,128,128,.22); }
+  table.sum th { font-size: 12px; color: var(--muted-foreground, #777); }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --sheet: #111113; --row: #2c2c2e; --segon: #636366; --frame: #2a2a2c;
+    /* Status colours follow the app's text colours (TextGreen, TextOrange, TextRed in app/Design/Colors.xcassets). */
+    --tg: #30d158; --to: #ff9f0a; --tr: #ff6961; --tob: rgba(255,159,10,.16); --band: rgba(10,132,255,.22);
+    background: var(--bg); color: var(--text); border-radius: 28px; padding: 14px 12px;
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif; border: 6px solid var(--frame);
+    width: 390px; max-width: 100%; box-sizing: border-box; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #34c759; --sheet: #f2f2f7; --row: #fff; --segon: #fff; --frame: #c7c7cc;
+    --tg: #1f7a35; --to: #a84400; --tr: #b91c1c; --tob: rgba(168,68,0,.12); --band: rgba(0,122,255,.16);
+  }
+  .phone.sheetbg { background: var(--sheet); }
+  .new { box-shadow: inset 3px 0 0 #ffd60a; }
+
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; }
+  .nav span { color: var(--blue); font-size: 15px; }
+  .big { font: 800 28px system-ui; padding: 2px 4px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .big span { font: 400 22px system-ui; color: var(--blue); }
+  .seg { display: flex; background: var(--card2); border-radius: 99px; padding: 2px; margin-bottom: 10px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 2px; font-size: 13px; border-radius: 99px; color: var(--dim); }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; }
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 15px system-ui; padding: 2px 6px 10px; }
+  .nb span { color: var(--blue); font-weight: 400; min-width: 76px; }
+  .nb span:last-child { text-align: right; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 12px 4px; display: flex; justify-content: space-between; }
+  .fh i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--blue); font-weight: 400; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 3px 12px 8px; }
+  .fs { background: var(--row); border-radius: 14px; margin-bottom: 4px; overflow: hidden; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .v { color: var(--sub); text-align: right; font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .fr .v.s { color: var(--text); font-weight: 600; }
+  .fr.col { display: block; }
+  .fr small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+  .fr.a { color: var(--blue); }
+  .fr .ic { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-size: 15px; background: var(--card2); flex-shrink: 0; }
+  .fr .t { flex: 1; min-width: 0; }
+  .tog { width: 46px; height: 28px; border-radius: 99px; background: rgba(120,120,128,.36); position: relative; flex-shrink: 0; }
+  .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .tog.on { background: var(--green); }
+  .tog.on::after { left: 20px; }
+  .pb { background: var(--blue); color: #fff; text-align: center; font: 600 15px system-ui; border-radius: 14px; padding: 11px; margin-top: 12px; }
+  .lnk { color: var(--blue); font-size: 13.5px; text-align: center; padding: 8px 0 2px; }
+  .tabs { display: flex; background: var(--card); border-radius: 99px; margin-top: 12px; padding: 6px 4px; }
+  .tabs span { flex: 1; text-align: center; font-size: 10px; color: var(--sub); line-height: 1.25; }
+  .tabs span b { display: block; font-size: 17px; font-weight: 400; }
+  .tabs span.on { color: var(--blue); font-weight: 600; }
+  .dim { opacity: .45; }
+  .bar { height: 6px; border-radius: 99px; background: var(--card2); overflow: hidden; margin-top: 5px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+
+  /* Finance specific */
+  .head { background: var(--card); border-radius: 16px; padding: 12px 14px; margin-bottom: 6px; }
+  .head .k { font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); }
+  .head .n { font: 800 30px/1.15 system-ui; font-variant-numeric: tabular-nums; }
+  .head .s { font-size: 12px; color: var(--sub); margin-top: 2px; line-height: 1.35; }
+  .head .two { display: flex; gap: 14px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sep); }
+  .head .two > div { flex: 1; min-width: 0; }
+  .head .two b { display: block; font: 700 16px system-ui; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font: 600 11.5px system-ui; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+  .tag.est { color: var(--to); background: var(--tob); }
+  .tag.calc { color: var(--sub); border: 1px solid var(--sep); }
+  .tag.ok { color: var(--tg); border: 1px solid var(--tg); }
+  .tag.bad { color: var(--tr); border: 1px solid var(--tr); }
+  .chart { background: var(--card); border-radius: 16px; padding: 10px 8px 6px; margin-bottom: 6px; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .chart .ax { fill: var(--sub); font: 9.5px system-ui; }
+  .chart .gl { stroke: var(--sep); stroke-width: 1; }
+  .chart .ln { fill: none; stroke: var(--blue); stroke-width: 2.2; stroke-linejoin: round; }
+  .chart .bd { fill: var(--band); }
+  .chart .mk { fill: var(--card); stroke: var(--to); stroke-width: 2; }
+  .chart .l2 { fill: none; stroke: var(--to); stroke-width: 2; stroke-dasharray: 5 3; }
+  .chart .l3 { fill: none; stroke: var(--sub); stroke-width: 2; stroke-dasharray: 2 3; }
+  .chart .buf { stroke: var(--tr); stroke-width: 1; stroke-dasharray: 3 3; }
+  .lg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11.5px; color: var(--sub); padding: 4px 6px 2px; }
+  .lg i { display: inline-block; width: 16px; height: 0; border-top: 2.2px solid var(--blue); vertical-align: middle; margin-right: 4px; }
+  .lg i.b { border: 0; height: 9px; background: var(--band); }
+  .lg i.m { width: 7px; height: 7px; border: 2px solid var(--to); border-radius: 50%; }
+  .lg i.d { border-top: 2px dashed var(--to); }
+  .lg i.e { border-top: 2px dotted var(--sub); }
+  .res { background: var(--card); border-radius: 16px; padding: 12px 14px; margin: 8px 0 4px; }
+  .res .k { font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); }
+  .res .n { font: 800 26px/1.2 system-ui; font-variant-numeric: tabular-nums; }
+  .res .ln2 { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-top: 1px solid var(--sep); margin-top: 4px; }
+  .res .ln2 span:last-child { font-variant-numeric: tabular-nums; }
+  .res .ln2 + .ln2 { margin-top: 0; }
+  .dis { color: var(--sub); font-size: 11px; line-height: 1.4; margin: 6px 12px 0; }
+  .lock { text-align: center; padding: 46px 20px 40px; }
+  .lock .i { font-size: 40px; }
+  .lock b { display: block; font: 700 18px system-ui; margin: 8px 0 4px; }
+  .lock small { color: var(--sub); font-size: 13px; line-height: 1.4; display: block; }
+  .arch { display: flex; flex-direction: column; gap: 6px; max-width: 390px; }
+  .arch div { border: 1.5px solid rgba(128,128,128,.5); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.4; }
+  .arch div b { display: block; font-size: 13px; }
+  .arch div.n { border-color: #ffd60a; background: rgba(255,214,10,.08); }
+  .arch .ar { border: 0; padding: 0; text-align: center; color: var(--muted-foreground, #777); font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Tagwerk · Modul „Finanzen“ · Ideen, Entscheidungen und Mockups (FM)</h1>
+<div class="box" id="entschieden"><h3>Entschieden am 12.12.2026</h3>
+<p style="margin:0 0 6px">Der Besitzer hat alle Empfehlungen übernommen („Alle Empfehlungen übernehmen, aber Vermögen meint Finanzübersicht.“). Dieser Kasten gilt vor allen Sätzen weiter unten, die noch „nichts ist entschieden“ sagen; die Varianten bleiben zum Nachlesen stehen.</p>
+<ul>
+<li><b>Es gelten:</b> FM1b, FM2a, FM3c, FM4a, FM5b, FM6b, FM7b, FM8b (Standard aus), FM9b, FM10b, FM11b, FM12b.</li>
+<li><b>„Finanzübersicht“</b> heißt: wo das Geld liegt (Vermögen, Konten), nicht Ausgaben nach Kategorien. Kein Haushaltsbuch (FM1b).</li>
+<li><b>Kopf von „Aufgaben“:</b> Seite „Module“ oder einklappbarer Kopf (FM2b) nicht in dieser Runde, als spätere eigene Runde vermerkt.</li>
+<li><b>Rechner:</b> genau die fünf aus FM7b; kein Entnahmeplan, kein Leasing gegen Kauf.</li>
+<li><b>Puffer:</b> ja, als feste Größe. <b>Depot:</b> nur von Hand, keine Fortschreibung in der Prognose.</li>
+<li><b>Steuer:</b> Startwerte für Einzelveranlagung (1.000 €), ohne Kirchensteuer, alles änderbar, Standard aus. Sätze, Pauschbetrag und Teilfreistellung werden vor der Umsetzung am Gesetzeswortlaut geprüft.</li>
+<li><b>Haushalt:</b> nur eine Person. <b>Name:</b> „Finanzen“. <b>Reihenfolge:</b> Rechenkern zuerst. <b>Banken und Exportformate:</b> entfällt, Stufe 2 ist nicht Teil dieser Runde.</li>
+<li><b>Zusatz Sicherung:</b> Weil die Verschlüsselung der Sicherung standardmäßig aus ist, fragt die App beim ersten Einschalten des Moduls einmal, ob sie eingeschaltet werden soll (ablehnbar). Die Abdeckungsansicht nennt den Zustand weiterhin.</li>
+<li><b>Zusatz Schätzband:</b> Die Spanne von ±15 % ist eine Setzung und wird in der App als Schätzung beschriftet.</li>
+</ul>
+<p style="margin:6px 0 0">Entwurf: <code>docs/superpowers/specs/2026-12-12-finance-module-design.md</code> · Umsetzungsplan: <code>docs/superpowers/plans/2026-12-12-finance-module.md</code></p></div>
+<p class="lead">Anlass: Tagwerk soll als abschaltbares Modul eine Finanzübersicht, Planung, Prognose und Investitionsrechnung bekommen, ohne die Hauptoberfläche zu überladen. Jede offene Frage hat ein Kürzel, drei Varianten und eine markierte Empfehlung. Gelb markiert ist, was neu ist. Die Bilder zeigen nur den betroffenen Ausschnitt, hell und dunkel im Wechsel. Stichtag ist Samstag, 12. Dezember 2026; alle Namen und Beträge sind erfunden. Die Bilder sind statisches HTML und nicht maßstabsgetreu. <b>Nichts davon ist gebaut.</b> Der Entwurf mit Datenmodell, Formeln und Referenzwerten steht in <code>docs/superpowers/specs/2026-12-12-finance-module-design.md</code>.</p>
+
+<div class="box"><h3>Ideen-Überblick: Was das Modul in der empfohlenen Form kann</h3><ul>
+<li><b>Ausgeschaltet unsichtbar:</b> Ein Schalter in den Einstellungen. Ist er aus, gibt es keine Zeile, keinen Suchtreffer und keinen Abschnitt in den Routinen (FM2).</li>
+<li><b>Planung statt Haushaltsbuch:</b> Konten mit von Hand gepflegten Ständen, wiederkehrende Posten und geplante Einmalposten. Keine Einzelbuchungen im ersten Ausbau (FM1).</li>
+<li><b>Prognose über 12 Monate:</b> Eine Linie für das, was aus den Posten gerechnet ist, und ein Band für das, was geschätzt ist. Ein Warnmonat, wenn der Puffer unterschritten würde (FM6).</li>
+<li><b>Fünf Rechner mit offenen Formeln:</b> Sparplan, Sparziel, Darlehen mit Tilgungsplan, Investition (Kapitalwert, interner Zinsfuß, Amortisation), Kaufkraft. Jede Rechnung nennt ihre Annahmen und Grenzen (FM7).</li>
+<li><b>Keine Bankanbindung:</b> Geprüft und verworfen; Gründe und Quellen im Abschnitt „Bankanbindung“ unten (FM4).</li>
+<li><b>Bleibt auf dem iPhone:</b> Mit Face ID geschützt, für die KI unsichtbar, kein Widget, in der Sicherung nur verschlüsselt (FM9, FM10).</li>
+<li><b>Getrennt gebaut:</b> Die Rechenlogik liegt in einem eigenen Package und wird ohne Oberfläche getestet (FM12).</li>
+</ul></div>
+
+<div class="box warn"><h3>Ehrliche Einschätzung: Lohnt sich das?</h3><ul>
+<li><b>Rechner: ja.</b> Geringer Bauaufwand, kein Pflegeaufwand, keine gespeicherten Daten. Nutzen bei jeder Einzelentscheidung.</li>
+<li><b>Wiederkehrende Posten und Prognose: ja.</b> Mittlerer Bauaufwand; die Daten ändern sich wenige Male im Jahr, Kontostände einmal im Monat.</li>
+<li><b>Haushaltsbuch mit Einzelbuchungen: vorerst nein.</b> Ohne Bankanbindung heißt das tägliches Eintippen oder monatlicher Dateiimport mit Nacharbeit. Spezialisierte Apps mit Bankzugang können das besser. Erst bauen, wenn nach einigen Wochen mit Stufe 1 etwas fehlt.</li>
+<li><b>Bankanbindung: nein.</b> Für eine privat installierte App derzeit nicht mit vertretbarem Aufwand zu haben.</li>
+<li><b>Gegenrechnung:</b> Die App hat rund 500 Quelldateien und über 50 Datenmodelle. Jeder Bereich verlängert Builds und UI-Tests. Das Modul lohnt sich nur in der schlanken, getrennten Form.</li>
+</ul></div>
+
+<h2>Kernansichten nach den Empfehlungen</h2>
+<p class="lead">So sähe das Modul aus, wenn alle Empfehlungen gelten. Die Varianten zu jeder Frage folgen darunter.</p>
+<div class="grid">
+
+<div><p class="label"><b>Übersicht</b></p><div class="phone"><div class="nav"><span>‹ Aufgaben</span><span>🔒 ＋</span></div><div class="big">Finanzen</div>
+<div class="head new"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div><div class="s">nach fälligen Posten (340,89 €) und Puffer (8.500 €) · Stände vom 10. Dez.<br>Noch erwartet: Gehalt 2.450,00 € am 30. Dez.</div><div class="two"><div><span class="k">Vermögen</span><b>21.850 €</b></div><div><span class="k">In 12 Monaten</span><b>etwa 14.000 €</b><span class="tag est">≈ geschätzt</span></div></div></div>
+<div class="fh">Konten <i>Stände eintragen</i></div><div class="fs"><div class="fr"><span class="t">Girokonto</span><span class="v s">2.340,18 €</span></div><div class="fr"><span class="t">Tagesgeld</span><span class="v s">8.500,00 €</span></div><div class="fr"><span class="t">Depot<small>nicht liquide · Stand vom 1. Dez.</small></span><span class="v s">14.210,00 €</span></div><div class="fr"><span class="t">Studienkredit</span><span class="v s">−3.200,00 €</span></div></div>
+<div class="fs" style="margin-top:8px"><div class="fr"><span class="ic">↻</span><span class="t">Wiederkehrend<small>10 Posten · 1.024 € Fixkosten je Monat</small></span><span class="v">›</span></div><div class="fr"><span class="ic">📈</span><span class="t">Prognose<small>Puffer hält in allen 12 Monaten</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🎯</span><span class="t">Sparziele<small>Urlaub: 171,43 € je Monat nötig</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🧮</span><span class="t">Rechner<small>5 Rechner · 2 gespeicherte Rechnungen</small></span><span class="v">›</span></div></div></div><p class="pc">Eine Seite im Navigationsstapel von „Aufgaben“. Das Schloss sperrt sofort. Geschätzte Werte tragen immer die Marke „≈ geschätzt“, nie nur eine andere Farbe.</p></div>
+
+<div><p class="label"><b>Stände eintragen (Blatt)</b></p><div class="phone light sheetbg"><div class="nb"><span>Abbrechen</span>Stände eintragen<span>Sichern</span></div><div class="fh">Stand am</div><div class="fs"><div class="fr"><span class="t">Datum</span><span class="v">Heute, 12. Dez. 2026</span></div></div><div class="fh">Konten</div><div class="fs new"><div class="fr"><span class="t">Girokonto<small>zuletzt 2.340,18 € am 10. Dez.</small></span><span class="v s">2.198,40 €</span></div><div class="fr"><span class="t">Tagesgeld<small>zuletzt 8.500,00 € am 10. Dez.</small></span><span class="v">unverändert</span></div><div class="fr"><span class="t">Depot<small>zuletzt 14.210,00 € am 1. Dez.</small></span><span class="v s">14.455,00 €</span></div><div class="fr"><span class="t">Studienkredit<small>zuletzt −3.200,00 € am 10. Dez.</small></span><span class="v">unverändert</span></div></div><div class="ff">Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.</div></div><p class="pc">Der monatliche Handgriff: alle Konten in einem Blatt, etwa eine Minute. Keine IBAN, keine Bankdaten.</p></div>
+
+<div><p class="label"><b>Wiederkehrende Posten</b></p><div class="phone"><div class="nav"><span>‹ Finanzen</span><span>＋</span></div><div class="big">Wiederkehrend</div>
+<div class="fh">Einnahmen <i>2.450,00 € je Monat</i></div><div class="fs"><div class="fr"><span class="t">Gehalt<small>monatlich am 30.</small></span><span class="v s">2.450,00 €</span></div></div>
+<div class="fh">Fixkosten <i>1.024,23 € je Monat</i></div><div class="fs"><div class="fr"><span class="t">Miete<small>monatlich am 1. · +2 % je Jahr</small></span><span class="v s">780,00 €</span></div><div class="fr"><span class="t">Strom<small>monatlich am 5.</small></span><span class="v s">62,00 €</span></div><div class="fr"><span class="t">Deutschlandticket<small>monatlich am 1.</small></span><span class="v s">63,00 €</span></div><div class="fr"><span class="t">Fitnessstudio<small>monatlich am 20. · kündbar bis 31. Jan.</small></span><span class="v s">29,90 €</span></div><div class="fr"><span class="t">Rundfunkbeitrag<small>alle 3 Monate · nächste: 15. Feb.</small></span><span class="v s">55,08 €</span></div><div class="fr dim"><span class="t">3 weitere</span><span class="v">›</span></div></div>
+<div class="fh">Sparen <i>300,00 € je Monat</i></div><div class="fs"><div class="fr"><span class="t">ETF-Sparplan<small>monatlich am 15. · ins Depot</small></span><span class="v s">300,00 €</span></div></div>
+<div class="ff">Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.</div></div><p class="pc">Drei Gruppen: Einnahmen, Fixkosten, Sparen. Sparraten verlassen das liquide Geld, sind aber kein Verbrauch.</p></div>
+
+<div><p class="label"><b>Prognose</b></p><div class="phone light"><div class="nav"><span>‹ Finanzen</span><span>Annahmen</span></div><div class="big">Prognose</div>
+<div class="chart new"><svg viewBox="0 0 346 164" role="img" aria-label="Liquides Geld in den nächsten zwölf Monaten: von etwa 11.000 Euro auf etwa 14.000 Euro, Band am Ende zwischen 12.700 und 15.100 Euro">
+<line class="gl" x1="14" y1="140" x2="332" y2="140"/><line class="gl" x1="14" y1="92" x2="332" y2="92"/><line class="gl" x1="14" y1="44" x2="332" y2="44"/>
+<text class="ax" x="334" y="143" text-anchor="end">10 Tsd.</text><text class="ax" x="334" y="89" text-anchor="end">12 Tsd.</text><text class="ax" x="334" y="41" text-anchor="end">14 Tsd.</text>
+<polygon class="bd" points="14,119.8 40.5,107.2 67,94.3 93.5,113.7 120,99.5 146.5,86.6 173,72.5 199.5,87 226,74.2 252.5,59.9 279,45.8 305.5,32.9 332,18.7 332,74.9 305.5,84.3 279,92.6 252.5,102.1 226,111.6 199.5,119.8 173,100.5 146.5,110 120,118.3 93.5,127.7 67,103.7 40.5,111.8"/>
+<polyline class="ln" points="14,119.8 40.5,109.5 67,99 93.5,120.7 120,108.9 146.5,98.3 173,86.5 199.5,103.4 226,92.9 252.5,81 279,69.2 305.5,58.6 332,46.8"/>
+<circle class="mk" cx="93.5" cy="120.7" r="4"/><circle class="mk" cx="199.5" cy="103.4" r="4"/>
+<text class="ax" x="14" y="158">Dez</text><text class="ax" x="93.5" y="158" text-anchor="middle">März</text><text class="ax" x="173" y="158" text-anchor="middle">Juni</text><text class="ax" x="252.5" y="158" text-anchor="middle">Sep</text><text class="ax" x="332" y="158" text-anchor="end">Dez</text>
+</svg><div class="lg"><span><i></i>gerechnet aus Posten</span><span><i class="b"></i>Spanne der Schätzung (±15 %)</span><span><i class="m"></i>Einmalposten</span></div></div>
+<div class="fh">Geplante Einmalposten</div><div class="fs"><div class="fr"><span class="t">Laptop<small>März 2027</small></span><span class="v s">−1.400,00 €</span><span class="tog on"></span></div><div class="fr"><span class="t">Urlaub<small>Juli 2027</small></span><span class="v s">−1.200,00 €</span><span class="tog on"></span></div></div>
+<div class="fh">Annahmen</div><div class="fs"><div class="fr"><span class="t">Variable Ausgaben je Monat</span><span class="v">650 € <span class="tag est">≈</span></span></div><div class="fr"><span class="t">Puffer</span><span class="v">8.500 €</span></div></div>
+<div class="lnk">Als Tabelle zeigen</div></div><p class="pc">Die Linie folgt aus den Posten. Das Band wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert. Es ist kein statistisches Vertrauensintervall. Der Schalter an einem Einmalposten ist das einfache Was-wäre-wenn.</p></div>
+
+<div><p class="label"><b>Rechner „Sparplan“</b></p><div class="phone"><div class="nav"><span>‹ Rechner</span><span>Sichern</span></div><div class="big">Sparplan</div>
+<div class="fs"><div class="fr"><span class="t">Startkapital</span><span class="v s">0,00 €</span></div><div class="fr"><span class="t">Monatsrate</span><span class="v s">200,00 €</span></div><div class="fr"><span class="t">Laufzeit</span><span class="v s">20 Jahre</span></div><div class="fr"><span class="t">Rendite im Jahr<small>deine Annahme</small></span><span class="v s">6,0 %</span></div><div class="fr"><span class="t">Erhöhung der Rate je Jahr</span><span class="v">0 %</span></div><div class="fr"><span class="t">Inflation im Jahr</span><span class="v s">2,0 %</span></div></div>
+<div class="res new"><div class="k">Endwert nach 20 Jahren</div><div class="n">90.687,73 €</div><div class="ln2"><span>Einzahlungen</span><span>48.000,00 €</span></div><div class="ln2"><span>Ertrag</span><span>42.687,73 €</span></div><div class="ln2"><span>Kaufkraft von heute</span><span>61.030,24 €</span></div></div>
+<div class="lnk">So wird gerechnet</div>
+<div class="dis">Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung. Eine gleichbleibende Rendite gibt es am Kapitalmarkt nicht; Schwankungen und Steuern sind nicht berücksichtigt.</div></div><p class="pc">Das Ergebnis rechnet bei jeder Eingabe neu. „So wird gerechnet“ zeigt die Formel mit den eingesetzten Werten. Die Zahlen sind die Referenzwerte der Spezifikation.</p></div>
+
+<div><p class="label"><b>Rechner „Darlehen“ mit Tilgungsplan</b></p><div class="phone light"><div class="nav"><span>‹ Rechner</span><span>Sichern</span></div><div class="big">Darlehen</div>
+<div class="fs"><div class="fr"><span class="t">Darlehensbetrag</span><span class="v s">300.000,00 €</span></div><div class="fr"><span class="t">Sollzins im Jahr</span><span class="v s">3,60 %</span></div><div class="fr"><span class="t">Anfängliche Tilgung</span><span class="v s">2,00 %</span></div><div class="fr"><span class="t">Zinsbindung</span><span class="v s">10 Jahre</span></div></div>
+<div class="res new"><div class="k">Monatsrate</div><div class="n">1.400,00 €</div><div class="ln2"><span>Restschuld nach 10 Jahren</span><span>227.907,12 €</span></div><div class="ln2"><span>Zinsen in 10 Jahren</span><span>95.907,12 €</span></div><div class="ln2"><span>Getilgt in 10 Jahren</span><span>72.092,88 €</span></div><div class="ln2"><span>Schuldenfrei bei gleichem Zins</span><span>nach 28 J. 8 Mon.</span></div></div>
+<div class="fh">Tilgungsplan <i>alle Monate</i></div><div class="fs"><div class="fr"><span class="t">Monat 1<small>Zins 900,00 € · Tilgung 500,00 €</small></span><span class="v">299.500,00 €</span></div><div class="fr"><span class="t">Monat 2<small>Zins 898,50 € · Tilgung 501,50 €</small></span><span class="v">298.998,50 €</span></div></div>
+<div class="dis">Mit Sollzins und ganzen Monaten gerechnet. Der Plan deiner Bank kann um einige Euro abweichen. Keine Beratung.</div></div><p class="pc">Zinsen werden je Monat auf Cent gerundet, die letzte Rate gleicht aus. Sondertilgungen lassen sich je Jahr eintragen.</p></div>
+
+</div>
+
+<h2>Entscheidungen</h2>
+
+<h3 class="q"><span class="code">FM1</span>Umfang: Was gehört in den ersten Ausbau?</h3><p class="lead">Die wichtigste Frage, weil sie Aufwand und Pflege bestimmt. „Finanzübersicht“ kann zweierlei heißen: wo das Geld liegt (Vermögen) oder wohin es fließt (Ausgaben nach Kategorien). Nur das Zweite braucht Einzelbuchungen.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM1a</span><b>Nur die Rechner</b></p><div class="phone"><div class="nav"><span>‹ Aufgaben</span><span></span></div><div class="big">Finanzen</div><div class="fs new"><div class="fr"><span class="ic">📈</span><span class="t">Sparplan<small>Endwert, Dynamik, Kaufkraft</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🎯</span><span class="t">Sparziel<small>nötige Rate oder Dauer</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🏠</span><span class="t">Darlehen<small>Rate, Tilgungsplan, Restschuld</small></span><span class="v">›</span></div><div class="fr"><span class="ic">⚖️</span><span class="t">Investition<small>Kapitalwert, Zinsfuß, Amortisation</small></span><span class="v">›</span></div><div class="fr"><span class="ic">💶</span><span class="t">Kaufkraft<small>Wirkung der Inflation</small></span><span class="v">›</span></div></div><div class="fh">Gespeichert</div><div class="fs"><div class="fr"><span class="t">Wohnung Variante A<small>Darlehen · 300.000 €</small></span><span class="v">›</span></div></div></div><p class="pc">Zwei Stränge, keine gespeicherten Finanzdaten außer Rechnungen, kaum Datenschutzfragen. Erfüllt aber nur „Investitionsrechnung“; Übersicht, Planung und Prognose fehlen.</p></div>
+<div><p class="label"><span class="code r">FM1b</span><b>Planung, Prognose und Rechner</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="nav"><span>‹ Aufgaben</span><span>🔒 ＋</span></div><div class="big">Finanzen</div><div class="head"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div></div><div class="fs new"><div class="fr"><span class="ic">🏦</span><span class="t">Konten<small>4 Konten · Stände von Hand</small></span><span class="v">›</span></div><div class="fr"><span class="ic">↻</span><span class="t">Wiederkehrend<small>Einnahmen, Fixkosten, Sparen</small></span><span class="v">›</span></div><div class="fr"><span class="ic">📈</span><span class="t">Prognose<small>12 Monate</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🎯</span><span class="t">Sparziele</span><span class="v">›</span></div><div class="fr"><span class="ic">🧮</span><span class="t">Rechner</span><span class="v">›</span></div></div></div><p class="pc">Deckt alle vier Wünsche ab, ohne Einzelbuchungen. Pflege: Posten bei Änderung, Stände einmal im Monat. Schwäche: Die variablen Ausgaben sind eine Schätzung; wohin das Geld im Einzelnen fließt, sieht man nicht.</p></div>
+<div><p class="label"><span class="code">FM1c</span><b>Dazu ein Haushaltsbuch</b></p><div class="phone"><div class="nav"><span>‹ Finanzen</span><span>＋</span></div><div class="big">Dezember</div><div class="fh">Budgets</div><div class="fs new"><div class="fr col">Lebensmittel <span style="float:right;color:var(--sub)">212 von 320 €</span><div class="bar"><i style="width:66%"></i></div></div><div class="fr col">Freizeit <span style="float:right;color:var(--sub)">95 von 120 €</span><div class="bar"><i style="width:79%"></i></div></div></div><div class="fh">Buchungen</div><div class="fs new"><div class="fr"><span class="t">Supermarkt<small>11. Dez. · Lebensmittel</small></span><span class="v s">−43,17 €</span></div><div class="fr"><span class="t">Bäckerei<small>11. Dez. · Lebensmittel</small></span><span class="v s">−4,60 €</span></div><div class="fr"><span class="t">Kino<small>9. Dez. · Freizeit</small></span><span class="v s">−12,00 €</span></div></div></div><p class="pc">Zusätzlich Einzelbuchungen, Kategorien, Budgets, Auswertung nach Monaten. Etwa doppelter Bauaufwand und täglicher Pflegeaufwand ohne Bankanbindung. Lücken in der Erfassung machen die Auswertung falsch, nicht nur unvollständig. Als Stufe 2 möglich, wenn Stufe 1 nicht reicht.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM2</span>Einstieg und Aktivierung: Wie kommt man hinein, und wie bleibt es unsichtbar?</h3><p class="lead">Die App hat heute keinen allgemeinen Mechanismus für Module. Einzelne Bereiche hängen an einzelnen Schaltern (Bible Study, Rat des Tages). Am Kopf von „Aufgaben“ stehen bald fünf Einstiege; „Finanzen“ wäre der sechste.</p>
+<div class="grid">
+<div><p class="label"><span class="code r">FM2a</span><b>Schalter in den Einstellungen, dann Zeile in „Aufgaben“</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="big">Aufgaben<span>＋</span></div><div class="fs"><div class="fr"><span class="ic">🛒</span><span class="t">Einkaufsliste<small>Hafermilch, Bananen</small></span><span class="v">2 offen</span></div><div class="fr"><span class="ic">📝</span><span class="t">Notizen</span><span class="v">48</span></div><div class="fr"><span class="ic">👋</span><span class="t">Freunde<small>David, Jonas</small></span><span class="v">2</span></div><div class="fr"><span class="ic">📖</span><span class="t">Bible Study</span><span class="v">›</span></div><div class="fr"><span class="ic">📊</span><span class="t">Projektfortschritt</span><span class="v">›</span></div><div class="fr new"><span class="ic">💶</span><span class="t">Finanzen<small>Gesperrt · Stände vom 10. Dez.</small></span><span class="v">›</span></div></div><div class="fh">Heute</div><div class="fs"><div class="fr">○ Steuerunterlagen sortieren</div></div></div><p class="pc">Standard: aus. Eingeschaltet wird unter Einstellungen › Finanzen. Folgt dem Muster von Bible Study; kein Umbau an der Tab-Leiste. Der Untertitel zeigt bei aktiver Sperre keine Beträge. Schwäche: Mit sechs Zeilen rutscht die Aufgabenliste weit nach unten; das Modul verschärft ein Problem, das schon besteht.</p></div>
+<div><p class="label"><span class="code">FM2b</span><b>Neue Seite „Module“ für alle Zusatzbereiche</b></p><div class="phone light"><div class="nav"><span>‹ Einstellungen</span><span></span></div><div class="big">Module</div><div class="fs new"><div class="fr"><span class="t">Einkaufsliste</span><span class="tog on"></span></div><div class="fr"><span class="t">Freunde</span><span class="tog on"></span></div><div class="fr"><span class="t">Bible Study</span><span class="tog on"></span></div><div class="fr"><span class="t">Projektfortschritt</span><span class="tog"></span></div><div class="fr"><span class="t">Ernährung und Training</span><span class="tog on"></span></div><div class="fr"><span class="t">Finanzen</span><span class="tog on"></span></div></div><div class="ff">Ausgeschaltete Module verschwinden aus „Aufgaben“, aus der Suche und aus den Routinen. Ihre Daten bleiben erhalten.</div></div><p class="pc">Die gründliche Antwort auf „nicht überladen“: ein Ort, an dem jeder Zusatzbereich ein- und ausgeschaltet wird. Kosten: Umbau an vier fertigen Bereichen samt ihrer Tests, und „Freunde“ wird gerade von einem anderen Strang gebaut. Sinnvoll als eigene Runde nach diesem Modul; FM2a ist so gebaut, dass der Schalter später dorthin umziehen kann.</p></div>
+<div><p class="label"><span class="code">FM2c</span><b>Fünfter Tab „Finanzen“</b></p><div class="phone"><div class="big">Finanzen</div><div class="head"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div></div><div class="fs"><div class="fr"><span class="t">Konten</span><span class="v">›</span></div><div class="fr"><span class="t">Prognose</span><span class="v">›</span></div></div><div class="tabs new"><span><b>▦</b>Planen</span><span><b>☑</b>Aufgaben</span><span class="on"><b>€</b>Finanzen</span><span><b>⊕</b>Erfassen</span><span><b>⚙</b>Einstell.</span></div></div><p class="pc">Immer einen Tipp entfernt. Widerspricht aber dem Wunsch („gehört nicht zur Hauptfunktionalität“) und kostet Umbau an Tab-Leiste, Fokus-Leiste, Rückgängig-Kapsel und vielen UI-Tests. In der Freunde-Runde aus denselben Gründen verworfen.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM3</span>Übersicht: Welche Zahl steht oben?</h3><p class="lead">Die Hauptzahl bestimmt, wofür man das Modul öffnet. Vermögen ändert sich langsam; „frei“ ändert sich täglich, hängt aber an aktuellen Ständen.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM3a</span><b>Vermögen</b></p><div class="phone light"><div class="head new"><div class="k">Vermögen</div><div class="n">21.850,18 €</div><div class="s">Guthaben 25.050,18 € · Schulden 3.200,00 €<br>+1.240 € seit dem 1. Nov.</div></div><div class="fh">Konten</div><div class="fs"><div class="fr"><span class="t">Girokonto</span><span class="v s">2.340,18 €</span></div><div class="fr"><span class="t">Tagesgeld</span><span class="v s">8.500,00 €</span></div></div></div><p class="pc">Die klassische Vermögensübersicht. Stimmt immer, soweit die Stände stimmen. Hilft aber bei keiner Entscheidung im Alltag, und Schwankungen des Depots überlagern alles andere.</p></div>
+<div><p class="label"><span class="code">FM3b</span><b>Frei bis Monatsende</b></p><div class="phone"><div class="head new"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div><div class="s">Liquide 10.840,18 € − fällige Posten 340,89 € − Puffer 8.500,00 €<br>Noch erwartet: Gehalt am 30. Dez.</div></div><div class="fh">Fällig bis 31. Dez.</div><div class="fs"><div class="fr"><span class="t">ETF-Sparplan<small>15. Dez.</small></span><span class="v s">300,00 €</span></div><div class="fr"><span class="t">Fitnessstudio<small>20. Dez.</small></span><span class="v s">29,90 €</span></div><div class="fr"><span class="t">Streamingdienst<small>15. Dez.</small></span><span class="v s">10,99 €</span></div></div></div><p class="pc">Beantwortet „Was kann ich noch ausgeben?“. Erwartete Einnahmen zählen nicht mit, weil sie noch nicht da sind. Schwäche: nur so gut wie der letzte Stand des Girokontos; nach drei Wochen ohne Eintrag ist die Zahl wertlos.</p></div>
+<div><p class="label"><span class="code r">FM3c</span><b>Frei oben, Vermögen und Ausblick darunter</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="head new"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div><div class="s">Stände vom 10. Dez.</div><div class="two"><div><span class="k">Vermögen</span><b>21.850 €</b></div><div><span class="k">In 12 Monaten</span><b>etwa 14.000 €</b><span class="tag est">≈ geschätzt</span></div></div></div><div class="fs"><div class="fr" style="background:var(--tob)"><span class="t">Stände sind 36 Tage alt<small>Die Zahl oben kann abweichen.</small></span><span class="v" style="color:var(--blue)">Eintragen</span></div></div></div><p class="pc">Drei Zahlen für drei Fragen: heute, Bestand, Ausblick. Das Alter der Stände steht an der Zahl; ab 35 Tagen erscheint der Hinweis (im Bild ein späterer Zustand). Sind die Stände älter als 60 Tage, zeigt der Kopf nur noch das Vermögen mit Datum.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM4</span>Erfassung: Woher kommen die Zahlen?</h3><p class="lead">Bankanbindung wurde geprüft; die Fakten mit Quellen stehen im Kasten unter den Entscheidungen. Kurz: Apples FinanceKit gibt es nur in den USA und im Vereinigten Königreich, der kostenlose Aggregator nimmt keine neuen Nutzer auf, die übrigen verlangen Vertrag, Server und laufende Kosten.</p>
+<div class="grid">
+<div><p class="label"><span class="code r">FM4a</span><b>Von Hand</b><span class="rec">Empfehlung</span></p><div class="phone sheetbg"><div class="nb"><span>Abbrechen</span>Stände eintragen<span>Sichern</span></div><div class="fs new"><div class="fr"><span class="t">Girokonto<small>zuletzt 2.340,18 €</small></span><span class="v s">2.198,40 €</span></div><div class="fr"><span class="t">Tagesgeld</span><span class="v">unverändert</span></div><div class="fr"><span class="t">Depot<small>zuletzt 14.210,00 €</small></span><span class="v s">14.455,00 €</span></div></div><div class="ff">Einmal im Monat. Auf Wunsch erinnert eine Aufgabe daran (FM11).</div></div><p class="pc">Passt zu FM1b: Es gibt nur Stände und Posten, keine Buchungen. Kein fremder Dienst, keine Zugangsdaten, kein Server. Schwäche: Wer es vergisst, hat eine veraltete Übersicht.</p></div>
+<div><p class="label"><span class="code">FM4b</span><b>Dazu Dateiimport aus dem Online-Banking</b></p><div class="phone light"><div class="nav"><span>‹ Import</span><span>Weiter</span></div><div class="big">Spalten zuordnen</div><div class="ff">umsaetze_2026-12.csv · 87 Zeilen · Semikolon · Windows-1252</div><div class="fs new"><div class="fr"><span class="t">Buchungstag<small>„Buchungstag“ · 11.12.2026</small></span><span class="v">Datum ✓</span></div><div class="fr"><span class="t">Betrag<small>„Betrag (EUR)“ · −43,17</small></span><span class="v">Betrag ✓</span></div><div class="fr"><span class="t">Text<small>„Verwendungszweck“</small></span><span class="v">Text ✓</span></div><div class="fr"><span class="t">Gegenseite<small>„Beguenstigter/Zahlungspflichtiger“</small></span><span class="v">Name ✓</span></div></div><div class="ff">Die Zuordnung wird je Bank gemerkt. 3 Zeilen sind schon vorhanden und werden übersprungen.</div></div><p class="pc">Der einzige realistische Weg zu Einzelbuchungen. Jede Bank exportiert anders (Trennzeichen, Zeichensatz, Kopfzeilen); nötig sind Spaltenzuordnung, Dublettenerkennung und eine Vorschau. Nur sinnvoll zusammen mit FM1c, also Stufe 2.</p></div>
+<div><p class="label"><span class="code">FM4c</span><b>Bankanbindung über einen Dienst</b></p><div class="phone"><div class="nav"><span>‹ Konten</span><span></span></div><div class="big">Bank verbinden</div><div class="fs new"><div class="fr col"><b>Deine Bank</b><small>Anmeldung im Fenster des Dienstes, Freigabe mit TAN, alle 180 Tage erneut.</small></div><div class="fr a">Mit Bank anmelden …</div></div><div class="ff">Kontodaten laufen über den Server eines Drittanbieters und über einen eigenen Server von Tagwerk.</div></div><p class="pc"><b>Nicht empfohlen.</b> Braucht einen Vertrag mit einem lizenzierten Dienst, einen eigenen Server für das Geheimnis des Zugangs und laufende Kosten (ein Anbieter nennt 60 € im Monat Grundpreis plus 49 € für das Anmeldefenster). Widerspricht „bleibt auf dem iPhone“. Die Angabe „180 Tage“ ist nicht nachgeschlagen.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM5</span>Wiederkehrende Posten: Wie genau wird ein Posten beschrieben?</h3><p class="lead">Je mehr Felder, desto genauer die Prognose und desto mühsamer das Anlegen. In allen Varianten: Titel, Betrag, Art (Einnahme, Fixkosten, Sparen), Rhythmus in Monaten und eine bekannte Fälligkeit.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM5a</span><b>Betrag und Rhythmus</b></p><div class="phone light sheetbg"><div class="nb"><span>Abbrechen</span>Neuer Posten<span>Sichern</span></div><div class="seg"><span>Einnahme</span><span class="on">Fixkosten</span><span>Sparen</span></div><div class="fs"><div class="fr"><span class="t">Titel</span><span class="v s">Miete</span></div><div class="fr"><span class="t">Betrag</span><span class="v s">780,00 €</span></div><div class="fr"><span class="t">Rhythmus</span><span class="v">monatlich</span></div><div class="fr"><span class="t">Nächste Fälligkeit</span><span class="v">1. Jan. 2027</span></div></div></div><p class="pc">Vier Felder, in zehn Sekunden angelegt. Schwäche: Ein Vertrag, der im Juni endet, läuft in der Prognose weiter, und die Miete steigt nie.</p></div>
+<div><p class="label"><span class="code r">FM5b</span><b>Dazu Ende, „kündbar bis“ und jährliche Anpassung</b><span class="rec">Empfehlung</span></p><div class="phone sheetbg"><div class="nb"><span>Abbrechen</span>Neuer Posten<span>Sichern</span></div><div class="fs"><div class="fr"><span class="t">Titel</span><span class="v s">Fitnessstudio</span></div><div class="fr"><span class="t">Betrag</span><span class="v s">29,90 €</span></div><div class="fr"><span class="t">Rhythmus</span><span class="v">monatlich</span></div><div class="fr"><span class="t">Nächste Fälligkeit</span><span class="v">20. Dez. 2026</span></div></div><div class="fh">Mehr</div><div class="fs new"><div class="fr"><span class="t">Endet am</span><span class="v">30. Apr. 2027</span></div><div class="fr"><span class="t">Kündbar bis</span><span class="v">31. Jan. 2027</span></div><div class="fr"><span class="t">Anpassung je Jahr</span><span class="v">keine</span></div><div class="fr"><span class="t">Kategorie</span><span class="v">Abo</span></div></div></div><p class="pc">Die Zusatzfelder liegen unter „Mehr“ und sind alle freiwillig. Das Ende macht die Prognose richtig, „kündbar bis“ speist die Aufgabe aus FM11, die Anpassung bildet Mieterhöhung oder Gehaltssteigerung ab (eine Annahme, als solche beschriftet).</p></div>
+<div><p class="label"><span class="code">FM5c</span><b>Dazu Erkennung aus importierten Buchungen</b></p><div class="phone light"><div class="fh">Vorschläge aus dem Import</div><div class="fs new"><div class="fr col"><b>Streamingdienst, 10,99 € monatlich?</b><small>In 6 von 6 Monaten am 14. oder 15. abgebucht.</small><div style="display:flex;gap:8px;margin-top:8px"><span class="tag ok">Als Posten anlegen</span><span class="tag calc">Nein</span></div></div><div class="fr col"><b>Versicherung, 64,80 € jährlich?</b><small>Zuletzt am 4. Jan. 2026.</small></div></div></div><p class="pc">Findet Abos, die man vergessen hat. Setzt Einzelbuchungen voraus (FM1c und FM4b) und eine Erkennung, die Fehltreffer liefert. Stufe 2.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM6</span>Prognose: Wie wird Unsicherheit gezeigt?</h3><p class="lead">Gerechnet wird: Startwert (liquide Konten) plus Einnahmen minus Fixkosten, Sparraten und Einmalposten im Monat ihrer Fälligkeit. Geschätzt wird: die variablen Ausgaben je Monat. In allen Varianten lässt sich jeder Einmalposten ein- und ausschalten, und die Werte stehen auch als Tabelle bereit.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM6a</span><b>Eine Linie</b></p><div class="phone"><div class="chart"><svg viewBox="0 0 346 164" role="img" aria-label="Eine Linie von etwa 11.000 auf etwa 14.000 Euro">
+<line class="gl" x1="14" y1="140" x2="332" y2="140"/><line class="gl" x1="14" y1="92" x2="332" y2="92"/><line class="gl" x1="14" y1="44" x2="332" y2="44"/>
+<text class="ax" x="334" y="143" text-anchor="end">10 Tsd.</text><text class="ax" x="334" y="89" text-anchor="end">12 Tsd.</text><text class="ax" x="334" y="41" text-anchor="end">14 Tsd.</text>
+<polyline class="ln" points="14,119.8 40.5,109.5 67,99 93.5,120.7 120,108.9 146.5,98.3 173,86.5 199.5,103.4 226,92.9 252.5,81 279,69.2 305.5,58.6 332,46.8"/>
+<text class="ax" x="14" y="158">Dez</text><text class="ax" x="173" y="158" text-anchor="middle">Juni</text><text class="ax" x="332" y="158" text-anchor="end">Dez</text>
+</svg></div><div class="fs"><div class="fr"><span class="t">Dezember 2027</span><span class="v s">13.884 €</span></div></div></div><p class="pc">Leicht zu lesen. Täuscht aber Genauigkeit vor: Eine um 100 € zu niedrige Schätzung der variablen Ausgaben ergibt nach zwölf Monaten 1.200 € Abweichung, und das Bild zeigt davon nichts.</p></div>
+<div><p class="label"><span class="code r">FM6b</span><b>Linie mit Schätzband</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="chart new"><svg viewBox="0 0 346 164" role="img" aria-label="Linie mit Band, am Ende zwischen 12.700 und 15.100 Euro">
+<line class="gl" x1="14" y1="140" x2="332" y2="140"/><line class="gl" x1="14" y1="92" x2="332" y2="92"/><line class="gl" x1="14" y1="44" x2="332" y2="44"/>
+<text class="ax" x="334" y="143" text-anchor="end">10 Tsd.</text><text class="ax" x="334" y="89" text-anchor="end">12 Tsd.</text><text class="ax" x="334" y="41" text-anchor="end">14 Tsd.</text>
+<polygon class="bd" points="14,119.8 40.5,107.2 67,94.3 93.5,113.7 120,99.5 146.5,86.6 173,72.5 199.5,87 226,74.2 252.5,59.9 279,45.8 305.5,32.9 332,18.7 332,74.9 305.5,84.3 279,92.6 252.5,102.1 226,111.6 199.5,119.8 173,100.5 146.5,110 120,118.3 93.5,127.7 67,103.7 40.5,111.8"/>
+<polyline class="ln" points="14,119.8 40.5,109.5 67,99 93.5,120.7 120,108.9 146.5,98.3 173,86.5 199.5,103.4 226,92.9 252.5,81 279,69.2 305.5,58.6 332,46.8"/>
+<text class="ax" x="14" y="158">Dez</text><text class="ax" x="173" y="158" text-anchor="middle">Juni</text><text class="ax" x="332" y="158" text-anchor="end">Dez</text>
+</svg><div class="lg"><span><i></i>gerechnet</span><span><i class="b"></i>Spanne ±15 % der variablen Ausgaben</span></div></div><div class="fs"><div class="fr"><span class="t">Dezember 2027</span><span class="v s">12.700 € bis 15.100 €</span></div></div></div><p class="pc">Das Band zeigt, wie weit die Linie abweicht, wenn die variablen Ausgaben 15 % höher oder niedriger ausfallen; es wächst mit jedem Monat. Die 15 % sind eine Setzung, einstellbar, und kein statistisches Maß. Unterschreitet der untere Rand den Puffer, nennt die Seite den ersten solchen Monat.</p></div>
+<div><p class="label"><span class="code">FM6c</span><b>Benannte Szenarien</b></p><div class="phone"><div class="seg"><span class="on">Basis</span><span>Umzug</span><span>Teilzeit</span></div><div class="chart new"><svg viewBox="0 0 346 164" role="img" aria-label="Drei Linien für drei Szenarien">
+<line class="gl" x1="14" y1="140" x2="332" y2="140"/><line class="gl" x1="14" y1="92" x2="332" y2="92"/><line class="gl" x1="14" y1="44" x2="332" y2="44"/>
+<text class="ax" x="334" y="143" text-anchor="end">10 Tsd.</text><text class="ax" x="334" y="89" text-anchor="end">12 Tsd.</text><text class="ax" x="334" y="41" text-anchor="end">14 Tsd.</text>
+<polyline class="ln" points="14,119.8 40.5,109.5 67,99 93.5,120.7 120,108.9 146.5,98.3 173,86.5 199.5,103.4 226,92.9 252.5,81 279,69.2 305.5,58.6 332,46.8"/>
+<polyline class="l2" points="14,119.8 40.5,109.5 67,99 93.5,120.7 120,132 146.5,128 173,123 199.5,136 226,131 252.5,126 279,121 305.5,116 332,111"/>
+<polyline class="l3" points="14,119.8 40.5,112 67,105 93.5,130 120,124 146.5,119 173,114 199.5,134 226,129 252.5,124 279,119 305.5,114 332,109"/>
+<text class="ax" x="14" y="158">Dez</text><text class="ax" x="173" y="158" text-anchor="middle">Juni</text><text class="ax" x="332" y="158" text-anchor="end">Dez</text>
+</svg><div class="lg"><span><i></i>Basis</span><span><i class="d"></i>Umzug</span><span><i class="e"></i>Teilzeit</span></div></div></div><p class="pc">Jedes Szenario ist ein eigener Satz von Posten und Annahmen, bis zu drei im Vergleich. Mächtig für große Entscheidungen. Kosten: Posten brauchen eine Zuordnung zu Szenarien, jede Liste einen Umschalter, und drei Linien ohne Band verbergen die Unsicherheit wieder. Später möglich; der Schalter am Einmalposten deckt den häufigsten Fall ab.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM7</span>Rechner: Welche Verfahren?</h3><p class="lead">Jeder Rechner hat dokumentierte Formeln, feste Rundungsregeln (Geldbeträge als Dezimalzahlen, kaufmännisch auf Cent), Grenzen der Eingabe und den Hinweis „keine Beratung“. Formeln und Referenzwerte stehen in der Spezifikation, Abschnitt 8.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM7a</span><b>Drei Rechner</b></p><div class="phone light"><div class="big">Rechner</div><div class="fs"><div class="fr"><span class="ic">📈</span><span class="t">Sparplan<small>Was wird aus 200 € im Monat?</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🎯</span><span class="t">Sparziel<small>Wie viel muss ich zurücklegen?</small></span><span class="v">›</span></div><div class="fr"><span class="ic">🏠</span><span class="t">Darlehen<small>Rate, Tilgungsplan, Restschuld</small></span><span class="v">›</span></div></div></div><p class="pc">Die drei häufigsten Fragen von Privatpersonen. Es fehlt genau das, was der Wunsch „Investitionsrechnung“ im engeren Sinn meint: die Bewertung einer Anschaffung.</p></div>
+<div><p class="label"><span class="code r">FM7b</span><b>Fünf Rechner</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="nav"><span>‹ Rechner</span><span>Sichern</span></div><div class="big">Investition</div><div class="fs"><div class="fr"><span class="t">Anschaffung</span><span class="v s">10.000,00 €</span></div><div class="fr"><span class="t">Überschuss je Jahr</span><span class="v s">3.000,00 €</span></div><div class="fr"><span class="t">Dauer</span><span class="v s">4 Jahre</span></div><div class="fr"><span class="t">Vergleichszins<small>Rendite der Alternative</small></span><span class="v s">4,0 %</span></div></div><div class="res new"><div class="k">Kapitalwert</div><div class="n">+889,69 €</div><div class="ln2"><span>Interner Zinsfuß</span><span>7,71 %</span></div><div class="ln2"><span>Amortisation</span><span>nach 3,3 Jahren</span></div><div class="ln2"><span>mit Zinsen gerechnet</span><span>nach 3,7 Jahren</span></div></div><div class="dis">Positiv heißt: besser als die Alternative mit 4 %. Alle Zahlungen sind deine Annahmen. Keine Beratung.</div></div><p class="pc">Dazu „Investition“ (Kapitalwert, interner Zinsfuß, statische und dynamische Amortisation; die Zahlungen lassen sich je Jahr überschreiben) und „Kaufkraft“. Der interne Zinsfuß wird nur gezeigt, wenn er eindeutig ist. Aufwand je Rechner gering, weil alles in einem Strang ohne Oberfläche getestet wird.</p></div>
+<div><p class="label"><span class="code">FM7c</span><b>Dazu Vergleich und „Mieten oder kaufen“</b></p><div class="phone light"><div class="big">Vergleich</div><div class="fs new"><div class="fr"><span class="t"></span><span class="v s">Variante A</span><span class="v s">Variante B</span></div><div class="fr"><span class="t">Sollzins</span><span class="v">3,60 %</span><span class="v">3,35 %</span></div><div class="fr"><span class="t">Zinsbindung</span><span class="v">10 Jahre</span><span class="v">15 Jahre</span></div><div class="fr"><span class="t">Rate</span><span class="v">1.400,00 €</span><span class="v">1.337,50 €</span></div></div></div><p class="pc">Zwei gespeicherte Rechnungen nebeneinander und ein zusammengesetzter Rechner „Mieten oder kaufen“. Letzterer hängt an vielen Annahmen (Wertsteigerung, Instandhaltung, Mietentwicklung, Nebenkosten), die das Ergebnis beliebig drehen; ohne sorgfältige Darstellung erzeugt er Scheinsicherheit. Erst bauen, wenn der Bedarf konkret ist.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM8</span>Steuer: Soll der Sparplan-Rechner Steuern abziehen?</h3><p class="lead">Rechtsstand 2026: Abgeltungsteuer 25 % mit Solidaritätszuschlag (zusammen 26,375 %), Sparer-Pauschbetrag 1.000 € (2.000 € bei Zusammenveranlagung), Teilfreistellung 30 % bei Aktienfonds. Steuerrecht ändert sich; alles Feste im Code veraltet.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM8a</span><b>Keine Steuer</b></p><div class="phone"><div class="res"><div class="k">Endwert nach 20 Jahren</div><div class="n">90.687,73 €</div><div class="ln2"><span>Ertrag</span><span>42.687,73 €</span></div></div><div class="dis">Vor Steuern. Auf Kapitalerträge fällt in Deutschland in der Regel Abgeltungsteuer an.</div></div><p class="pc">Nichts kann veralten, nichts ist falsch. Das Ergebnis ist aber um bis zu ein Viertel des Ertrags zu hoch, und der Besitzer muss selbst rechnen.</p></div>
+<div><p class="label"><span class="code r">FM8b</span><b>Vereinfachter Abzug am Ende, abschaltbar</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="fs new"><div class="fr"><span class="t">Steuer beim Verkauf abziehen</span><span class="tog on"></span></div><div class="fr"><span class="t">Teilfreistellung</span><span class="v">30 % (Aktienfonds)</span></div><div class="fr"><span class="t">Freier Pauschbetrag</span><span class="v">1.000,00 €</span></div><div class="fr"><span class="t">Steuersatz<small>Stand 2026 · änderbar</small></span><span class="v">26,375 %</span></div></div><div class="res"><div class="k">Endwert nach Steuer</div><div class="n">83.070,26 € <span class="tag est">≈ Näherung</span></div><div class="ln2"><span>Steuer</span><span>7.617,47 €</span></div></div><div class="dis">Näherung: ein Abzug am Ende. Ohne Vorabpauschale, Kirchensteuer und Günstigerprüfung. Keine Steuerberatung.</div></div><p class="pc">Eine Formel: (Ertrag × 70 % − Pauschbetrag) × Satz. Standard: aus. Alle drei Werte sind Eingaben mit Datum, nichts ist fest verdrahtet. Die Abgrenzung steht am Ergebnis.</p></div>
+<div><p class="label"><span class="code">FM8c</span><b>Mit Vorabpauschale je Jahr</b></p><div class="phone"><div class="fh">Steuer je Jahr</div><div class="fs new"><div class="fr"><span class="t">2027<small>Basiszins 3,20 % (für 2026 festgesetzt)</small></span><span class="v">0,00 €</span></div><div class="fr"><span class="t">2028<small>Basiszins unbekannt, Annahme 3,20 %</small></span><span class="v"><span class="tag est">≈</span> 4,12 €</span></div><div class="fr dim"><span class="t">18 weitere Jahre</span><span class="v">›</span></div></div></div><p class="pc"><b>Nicht empfohlen.</b> Der Basiszins wird jedes Jahr neu festgesetzt; für die Zukunft wäre er geraten. Der Pauschbetrag gilt je Jahr für alle Kapitalerträge zusammen, die der Rechner nicht kennt. Viel Rechenwerk für ein Ergebnis, das genauer aussieht, als es ist. Beträge im Bild sind nur Platzhalter.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM9</span>Sperre: Wie wird das Modul vor fremden Blicken geschützt?</h3><p class="lead">Fest in allen Varianten: Die KI-Funktionen sehen keine Finanzdaten (kein Schalter), es gibt kein Widget, keine Mitteilung und nichts auf der Apple Watch. Die Sperre verbirgt Inhalte in der App wie bei gesperrten Notizen; sie verschlüsselt die Datenbank nicht zusätzlich.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM9a</span><b>Keine eigene Sperre</b></p><div class="phone light"><div class="big">Finanzen</div><div class="head"><div class="k">Frei bis Monatsende</div><div class="n">1.999 €</div></div><div class="ff">Sichtbar für jeden, der das entsperrte iPhone in der Hand hat.</div></div><p class="pc">Das iPhone ist ohnehin gesperrt. Wer das entsperrte Gerät kurz weitergibt (Foto zeigen, Navigation im Auto), gibt aber auch Kontostände frei, und der App-Umschalter zeigt die letzte Seite.</p></div>
+<div><p class="label"><span class="code r">FM9b</span><b>Eigener Schalter, beim Einschalten an</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="nav"><span>‹ Aufgaben</span><span></span></div><div class="lock new"><div class="i">🔒</div><b>Finanzen sind gesperrt</b><small>Entsperre mit Face ID oder dem Gerätecode.</small><div class="pb" style="margin:18px 30px 0">Entsperren</div></div><div class="ff" style="text-align:center">Bleibt offen, bis du Tagwerk verlässt.</div></div><p class="pc">Schalter „Finanzen mit Face ID schützen“ in den Einstellungen des Moduls. Nutzt die vorhandene Besitzerprüfung der Notizen, mit eigener Sitzung: Notizen zu entsperren öffnet die Finanzen nicht. Gesperrt zeigen Zeile, Suche und App-Umschalter keine Beträge. Abschaltbar, wer es nicht braucht.</p></div>
+<div><p class="label"><span class="code">FM9c</span><b>Immer gesperrt, dazu „Beträge verbergen“</b></p><div class="phone light"><div class="nav"><span>‹ Aufgaben</span><span>👁</span></div><div class="big">Finanzen</div><div class="head new"><div class="k">Frei bis Monatsende</div><div class="n">•••• €</div></div><div class="fs"><div class="fr"><span class="t">Girokonto</span><span class="v s">•••• €</span></div><div class="fr"><span class="t">Tagesgeld</span><span class="v s">•••• €</span></div></div></div><p class="pc">Die Sperre lässt sich nicht abschalten, und ein Auge-Schalter verbirgt Beträge auch im entsperrten Zustand (für die Bahn). Mehr Schutz, aber Bevormundung auf dem eigenen Gerät und ein weiterer Zustand, den jede Seite und jeder UI-Test kennen muss. Der Auge-Schalter ließe sich später zu FM9b ergänzen.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM10</span>Sicherung: Gehören Finanzdaten in die Sicherungsdatei?</h3><p class="lead">Die Sicherung ist eine Datei in einem Ordner nach Wahl, oft in iCloud Drive. Ihre Verschlüsselung ist wählbar und standardmäßig aus. Eine iCloud-Synchronisation hat die App nicht.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM10a</span><b>Immer</b></p><div class="phone"><div class="fh">Inhalt der Sicherung</div><div class="fs"><div class="fr"><span class="t">Aufgaben, Notizen, Routinen …</span><span class="v">✓</span></div><div class="fr new"><span class="t">Finanzen</span><span class="v">✓</span></div></div><div class="ff">Verschlüsselung: aus</div></div><p class="pc">Nichts geht verloren. Ohne Verschlüsselung lägen aber Kontostände und Verträge als lesbare Datei im gewählten Ordner, etwa in iCloud Drive.</p></div>
+<div><p class="label"><span class="code r">FM10b</span><b>Nur in der verschlüsselten Sicherung</b><span class="rec">Empfehlung</span></p><div class="phone light"><div class="fh">Inhalt der Sicherung</div><div class="fs"><div class="fr"><span class="t">Aufgaben, Notizen, Routinen …</span><span class="v">✓</span></div><div class="fr new col">Finanzen <span style="float:right;color:var(--to);font-weight:600">nicht enthalten</span><small>Finanzdaten werden nur verschlüsselt gesichert.</small></div><div class="fr a">Verschlüsselung einschalten …</div></div></div><p class="pc">Ist die Verschlüsselung an, sind Finanzdaten dabei; ist sie aus, bleiben sie draußen, und die Abdeckungsansicht sagt es. Ein Vorbild gibt es schon: der Schalter für private Notizen in der Sicherung. Schwäche: Wer nie verschlüsselt, hat keine Sicherung seiner Finanzdaten; der Hinweis erscheint deshalb schon beim Einschalten des Moduls.</p></div>
+<div><p class="label"><span class="code">FM10c</span><b>Nie</b></p><div class="phone"><div class="fh">Inhalt der Sicherung</div><div class="fs"><div class="fr"><span class="t">Aufgaben, Notizen, Routinen …</span><span class="v">✓</span></div><div class="fr new col">Finanzen <span style="float:right;color:var(--sub)">ausgenommen</span><small>Eigener Export als Datei unter Finanzen › Daten.</small></div></div></div><p class="pc">Am strengsten. Ein neues iPhone oder eine Neuinstallation heißt dann: alles neu eintippen oder einen eigenen Export pflegen, den man vergisst.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM11</span>Berührungspunkte: Wo zeigt sich das Modul im Rest der App?</h3><p class="lead">Je weniger, desto klarer bleibt die Grenze und desto weniger Finanzdaten liegen außerhalb der Sperre. Tagesstart, Abendroutine, Kalender, Widget, Siri und Assistent sind in der Empfehlung nicht berührt.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM11a</span><b>Keine</b></p><div class="phone light"><div class="big">Aufgaben<span>＋</span></div><div class="fs"><div class="fr"><span class="ic">💶</span><span class="t">Finanzen</span><span class="v">›</span></div></div><div class="fh">Heute</div><div class="fs"><div class="fr">○ Steuerunterlagen sortieren</div></div></div><p class="pc">Das Modul ist eine Insel hinter einer Zeile. Am saubersten. Aber das Modul kann an nichts erinnern: Die Kündigungsfrist verstreicht, die Stände veralten.</p></div>
+<div><p class="label"><span class="code r">FM11b</span><b>Zwei Arten von Aufgaben, auf Wunsch</b><span class="rec">Empfehlung</span></p><div class="phone"><div class="big">Aufgaben<span>＋</span></div><div class="fh">Diese Woche</div><div class="fs"><div class="fr new"><span class="t">○ Fitnessstudio kündigen<small>fällig 31. Jan. · aus Finanzen</small></span></div><div class="fr new"><span class="t">○ Kontostände eintragen<small>fällig 1. Jan. · monatlich · aus Finanzen</small></span></div><div class="fr">○ Steuerunterlagen sortieren</div></div><div class="ff">Abhaken von „Kontostände eintragen“ öffnet das Blatt.</div></div><p class="pc">Tagwerk ist eine Aufgaben-App; Erinnern läuft über Aufgaben, nicht über eine neue Mitteilung. Beide Arten sind einzeln abschaltbar und entstehen nur auf Tipp („Als Aufgabe anlegen“). Offen benannt: Der Titel trägt den Namen des Postens, nie einen Betrag, und geht wie jede Aufgabe an die KI-Planung, wenn diese an ist.</p></div>
+<div><p class="label"><span class="code">FM11c</span><b>Dazu Tagesstart und Mitteilung</b></p><div class="phone light sheetbg"><div class="nb"><span></span>Tagesstart<span>Fertig</span></div><div class="fh">Heute</div><div class="fs"><div class="fr">3 Termine · 5 Aufgaben</div></div><div class="fh">Finanzen</div><div class="fs new"><div class="fr col"><b>Heute fällig: Miete</b><small>Frei bis Monatsende: 1.339 €</small></div></div></div><p class="pc">Beträge erschienen dann im Tagesstart, also außerhalb der Sperre, und eine Mitteilung nähme einen der zwei freien Plätze. Der Tagesstart ist schon dicht belegt (Rat des Tages, Freunde). Nicht empfohlen.</p></div>
+</div>
+
+<h3 class="q"><span class="code">FM12</span>Modulgrenze: Wie getrennt wird gebaut?</h3><p class="lead">Technische Frage ohne sichtbare Wirkung. Sie bestimmt, wie leicht sich das Modul testen, verändern und notfalls wieder entfernen lässt. Gelb umrandet ist, was neu wäre.</p>
+<div class="grid">
+<div><p class="label"><span class="code">FM12a</span><b>Wie bisher: Logik in TagwerkCore</b></p><div class="arch"><div><b>App „Tagwerk“</b>Ordner <code>Finance/</code> mit Seiten und Modellen</div><div class="ar">▼ bindet</div><div><b>TagwerkCore</b>rund 150 Dateien, dazu <span style="background:rgba(255,214,10,.25)">8 Finanzdateien</span>; auch von Widget, Share-Erweiterung und Watch gebunden</div></div><p class="pc">Kein neuer Baustein, null Einrichtung. Die Finanzlogik landet aber in einem Paket, das drei andere Ziele mitbinden, und nichts hindert anderen Code daran, sie zu benutzen. Die Trennung wäre nur eine Verabredung.</p></div>
+<div><p class="label"><span class="code r">FM12b</span><b>Eigenes Package für die Rechenlogik</b><span class="rec">Empfehlung</span></p><div class="arch"><div><b>App „Tagwerk“</b>Ordner <code>Finance/</code> mit Seiten und Modellen im vorhandenen Datenspeicher</div><div class="ar">▼ bindet (nur die App)</div><div class="n"><b>TagwerkFinance</b>reine Rechenlogik, nur Foundation, keine Abhängigkeit; Tests auf macOS ohne Simulator</div><div class="ar">daneben, unberührt</div><div><b>TagwerkCore</b>keine Finanzdatei</div></div><p class="pc">Die Grenze setzt der Compiler durch. Die Formeln lassen sich in Sekunden testen, ohne die App zu bauen, und der erste Strang kommt ganz ohne Oberfläche aus. Kosten: ein Eintrag in <code>project.yml</code>, eine Zeile in der Testtabelle von <code>test-all.sh</code>.</p></div>
+<div><p class="label"><span class="code">FM12c</span><b>Dazu ein eigener Datenspeicher</b></p><div class="arch"><div><b>App „Tagwerk“</b>Ordner <code>Finance/</code></div><div class="ar">▼</div><div class="n"><b>TagwerkFinance</b>Rechenlogik</div><div class="n"><b>Zweite Datenbankdatei</b>nur Finanzmodelle; erst geöffnet, wenn das Modul an ist; strengerer Dateischutz möglich</div></div><p class="pc">Löschen des Moduls wäre das Löschen einer Datei, und die Datei könnte bei gesperrtem Gerät unlesbar sein. Kosten: Sicherung, Wiederherstellung und der Abdeckungstest müssen zwei Quellen kennen; mehr Raum für Fehler an der empfindlichsten Stelle. Der Schutz vor fremden Blicken entsteht in allen Varianten durch FM9.</p></div>
+</div>
+
+<h2>Bankanbindung: geprüfte Fakten</h2>
+<div class="box neutral"><h3>Stand 12. Dezember 2026</h3><div class="tablewrap"><table class="sum">
+<tr><th>Weg</th><th>Befund</th><th>Quelle</th></tr>
+<tr><td><b>FinanceKit (Apple)</b></td><td>USA ab iOS 17.4 (Apple Card, Apple Cash, Savings), Vereinigtes Königreich ab iOS 18.4 (Open Banking). Deutschland und die EU sind nicht genannt. Die App muss in der Kategorie „Finanzen“ über den App Store in den USA oder im Vereinigten Königreich vertrieben werden; nötig ist eine verwaltete Berechtigung auf Antrag. Tagwerk wird mit dem kostenlosen Personal Team installiert. <b>Ausgeschlossen.</b></td><td><a href="https://developer.apple.com/financekit">developer.apple.com/financekit</a><br><a href="https://developer.apple.com/documentation/financekit">Dokumentation des Frameworks</a></td></tr>
+<tr><td><b>GoCardless Bank Account Data</b> (früher Nordigen)</td><td>„New signups for Bank Account Data are currently disabled.“ Der bisher übliche kostenlose Weg steht neuen Nutzern nicht offen.</td><td><a href="https://bankaccountdata.gocardless.com/new-signups-disabled">bankaccountdata.gocardless.com</a></td></tr>
+<tr><td><b>finAPI</b></td><td>Basislizenz bis 200 Nutzer 60 € im Monat (nur Privatkonten), Anmeldefenster 49 € im Monat, netto. Ob ein Vertrag mit einer Privatperson möglich ist: ungeprüft.</td><td><a href="https://www.finapi.io/en/prices/">finapi.io/en/prices</a></td></tr>
+<tr><td><b>Enable Banking</b></td><td>Preis nach Volumen auf Anfrage; Produktivzugang nur mit Vertrag und Unternehmensprüfung.</td><td><a href="https://enablebanking.com/docs/faq">enablebanking.com/docs/faq</a></td></tr>
+<tr><td><b>FinTS/HBCI direkt</b></td><td>Seit 1. August 2019 nur für registrierte Produkte; Registrierung per Formular, Nummer nach 10–15 Werktagen. Eigenes Protokoll mit TAN-Verfahren und Unterschieden je Bank; Bankzugangsdaten lägen in der App. Kosten der Registrierung: nicht gesichert.</td><td><a href="https://www.fints.org/de/hersteller/produktregistrierung">fints.org</a></td></tr>
+<tr><td><b>Dateiimport</b></td><td>Exporte aus dem Online-Banking, je Bank verschieden. Der einzige realistische Weg zu Einzelbuchungen; Stufe 2 (FM4b).</td><td>nicht nachgeschlagen</td></tr>
+</table></div><p style="margin:8px 0 0">Jeder Aggregator braucht außerdem ein Geheimnis, das nicht in einer App liegen darf, also einen eigenen Server. Tagwerk hat keinen.</p></div>
+
+<div class="box neutral"><h3>Empfehlungen im Überblick</h3><div class="tablewrap"><table class="sum">
+<tr><th>Kürzel</th><th>Frage</th><th>Empfehlung</th></tr>
+<tr><td>FM1b</td><td>Umfang</td><td>Planung, Prognose und Rechner; kein Haushaltsbuch</td></tr>
+<tr><td>FM2a</td><td>Einstieg</td><td>Schalter in den Einstellungen, Zeile in „Aufgaben“</td></tr>
+<tr><td>FM3c</td><td>Übersicht</td><td>„Frei bis Monatsende“ oben, Vermögen und Ausblick darunter</td></tr>
+<tr><td>FM4a</td><td>Erfassung</td><td>von Hand; keine Bankanbindung</td></tr>
+<tr><td>FM5b</td><td>Posten</td><td>mit Ende, „kündbar bis“ und jährlicher Anpassung</td></tr>
+<tr><td>FM6b</td><td>Prognose</td><td>Linie mit Schätzband</td></tr>
+<tr><td>FM7b</td><td>Rechner</td><td>fünf Rechner</td></tr>
+<tr><td>FM8b</td><td>Steuer</td><td>vereinfachter Abzug, abschaltbar, Standard aus</td></tr>
+<tr><td>FM9b</td><td>Sperre</td><td>eigener Schalter mit Face ID, beim Einschalten an</td></tr>
+<tr><td>FM10b</td><td>Sicherung</td><td>nur verschlüsselt</td></tr>
+<tr><td>FM11b</td><td>Berührungspunkte</td><td>zwei Arten von Aufgaben auf Wunsch</td></tr>
+<tr><td>FM12b</td><td>Modulgrenze</td><td>eigenes Package für die Rechenlogik</td></tr>
+</table></div></div>
+
+<div class="box neutral" style="margin-top:34px"><h3>Offene Fragen an den Besitzer</h3><ol>
+<li><b>Was heißt „Finanzübersicht“ für dich?</b> Wo das Geld liegt (Vermögen, Konten) oder wohin es fließt (Ausgaben nach Kategorien)? Nur das Zweite braucht Einzelbuchungen und entscheidet FM1.</li>
+<li><b>Kopf von „Aufgaben“:</b> Mit „Finanzen“ stünden dort sechs Einstiege. Soll eine eigene Runde die Seite „Module“ (FM2b) oder einen einklappbaren Kopf bringen?</li>
+<li><b>Welche Rechenfälle stehen an?</b> Immobilie, ETF-Sparplan, Anschaffung wie ein Balkonkraftwerk, Auto? Fehlt ein Rechner, etwa Entnahmeplan (Rente aus Vermögen) oder Leasing gegen Kauf?</li>
+<li><b>Sicherung:</b> Ist die Verschlüsselung der Sicherung bei dir eingeschaltet? Wenn nicht, heißt FM10b: keine Finanzdaten in der Sicherung, bis du sie einschaltest.</li>
+<li><b>Puffer:</b> Soll es den Mindestpuffer (Notgroschen) als feste Größe geben, die „frei“ verringert und den Warnmonat bestimmt? Der Entwurf nimmt es an.</li>
+<li><b>Depot:</b> Reicht ein von Hand eingetragener Wert, oder soll die Prognose das Depot mit einer angenommenen Rendite fortschreiben? Der Entwurf lässt es weg, weil es Schätzung auf Schätzung wäre.</li>
+<li><b>Steuer (FM8):</b> Einzeln oder zusammen veranlagt, mit oder ohne Kirchensteuer? Reicht der vereinfachte Abzug, oder lieber gar keine Steuer im Rechner?</li>
+<li><b>Haushalt:</b> Nur deine eigenen Finanzen oder gemeinsam mit einer zweiten Person? Der Entwurf kennt nur eine Person.</li>
+<li><b>Banken (nur für Stufe 2):</b> Bei welchen Banken hast du Konten, und welche Exportformate bieten sie an?</li>
+<li><b>Name:</b> „Finanzen“, „Geld“ oder „Haushalt“?</li>
+<li><b>Reihenfolge:</b> Zuerst die Rechner (schnell fertig, sofort nützlich) oder zuerst Konten und Prognose?</li>
+</ol></div>
+
+</body>
+</html>
