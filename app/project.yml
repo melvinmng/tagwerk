@@ -29,6 +29,8 @@ packages:
     path: Packages/AIKit
   HealthBridge:
     path: Packages/HealthBridge
+  TagwerkFinance:
+    path: Packages/TagwerkFinance
 targets:
   Tagwerk:
     type: application
@@ -43,6 +45,7 @@ targets:
       - package: GitHubKit
       - package: AIKit
       - package: HealthBridge
+      - package: TagwerkFinance
       - target: TagwerkWidget
       - target: TagwerkShare
     entitlements:
