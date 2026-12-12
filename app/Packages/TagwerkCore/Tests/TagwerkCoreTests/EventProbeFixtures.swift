@@ -65,6 +65,20 @@ struct ProbeFixture {
 
     func day(_ offset: Int) -> PlanDay { today.adding(days: offset, calendar: calendar) }
 
+    /// A day `offset` days after today with the default working hours; the arguments override single parts.
+    func spec(_ offset: Int, hours: WorkHours?? = nil, events: [Event] = [], blocks: [Block] = [], travel: [Range<Int>] = [],
+              untimed: [ProbeUntimedTask] = [], lunch: Range<Int>?? = nil, now: Int? = nil) -> DaySpec {
+        var result = DaySpec(day: day(offset))
+        if let hours { result.hours = hours }
+        if let lunch { result.lunch = lunch }
+        result.events = events
+        result.blocks = blocks
+        result.travel = travel
+        result.untimed = untimed
+        result.now = now
+        return result
+    }
+
     // MARK: Days
 
     private func dayLength(_ day: PlanDay) -> Int { day.dayLengthMinutes(in: calendar) }
@@ -155,21 +169,22 @@ struct ProbeFixture {
     // MARK: Context and impact
 
     func context(coverage: ProbeCoverage? = nil, firstDay: PlanDay? = nil, lastDay: PlanDay? = nil,
-                 deadlines: [ImportantDeadline] = [], demands: [ProbeDemand] = []) -> ProbeContext {
+                 deadlines: [ImportantDeadline] = [], demands: [ProbeDemand] = [],
+                 earliestWorkDay: PlanDay? = nil) -> ProbeContext {
         let resolved = coverage ?? probeCoverage(today: today, firstDay: firstDay ?? today, lastDay: lastDay ?? firstDay ?? today,
                                                  calendar: calendar)
-        return ProbeContext(today: today, nowMinutes: nowMinutes, earliestWorkDay: today, deadlines: deadlines,
+        return ProbeContext(today: today, nowMinutes: nowMinutes, earliestWorkDay: earliestWorkDay ?? today, deadlines: deadlines,
                             demands: demands, coverage: resolved, calendar: calendar)
     }
 
     func impact(_ specs: [DaySpec], draft: Draft?, deadlines: [ImportantDeadline] = [],
-                demands: [ProbeDemand] = [], coverage: ProbeCoverage? = nil) -> ProbeImpact {
+                demands: [ProbeDemand] = [], coverage: ProbeCoverage? = nil, earliestWorkDay: PlanDay? = nil) -> ProbeImpact {
         let days = pair(specs, draft: draft)
         let first = draft.map { PlanDay(date: $0.start, calendar: calendar) }
         let last = draft.map { PlanDay(date: $0.end.addingTimeInterval(-1), calendar: calendar) }
         return probeImpact(before: days.before, after: days.after,
                            context: context(coverage: coverage, firstDay: first, lastDay: last, deadlines: deadlines,
-                                            demands: demands))
+                                            demands: demands, earliestWorkDay: earliestWorkDay))
     }
 }
 

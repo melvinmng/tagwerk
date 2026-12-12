@@ -6,20 +6,6 @@ import Testing
 struct EventProbeTests {
     let f = ProbeFixture()
 
-    private func spec(_ offset: Int, hours: WorkHours?? = nil, events: [ProbeFixture.Event] = [],
-                      blocks: [ProbeFixture.Block] = [], travel: [Range<Int>] = [], untimed: [ProbeUntimedTask] = [],
-                      lunch: Range<Int>?? = nil, now: Int? = nil) -> ProbeFixture.DaySpec {
-        var result = ProbeFixture.DaySpec(day: f.day(offset))
-        if let hours { result.hours = hours }
-        if let lunch { result.lunch = lunch }
-        result.events = events
-        result.blocks = blocks
-        result.travel = travel
-        result.untimed = untimed
-        result.now = now
-        return result
-    }
-
     private func onlyDay(_ impact: ProbeImpact, _ offset: Int) -> ProbeImpact.Day? {
         impact.days.first { $0.day == f.day(offset) }
     }
@@ -38,22 +24,22 @@ struct EventProbeTests {
         let block = ProbeFixture.Block(id: "block", taskKey: "task:x", title: "Schreiben", from: 840, to: 900)
         let event = ProbeFixture.Event(id: "meeting", title: "Meeting", from: 600, to: 660)
         return [
-            Case(name: "day off", specs: [spec(2, hours: .some(nil))], draft: f.draft(on: monday, from: (10, 0), to: (11, 0))),
-            Case(name: "outside the working hours", specs: [spec(2)], draft: f.draft(on: monday, from: (19, 0), to: (20, 0))),
-            Case(name: "partly outside", specs: [spec(2)], draft: f.draft(on: monday, from: (17, 30), to: (18, 30))),
-            Case(name: "inside the lunch break", specs: [spec(2)], draft: f.draft(on: monday, from: (12, 15), to: (12, 45))),
-            Case(name: "on a block", specs: [spec(2, blocks: [block])], draft: f.draft(on: monday, from: (14, 30), to: (15, 30))),
-            Case(name: "on an event", specs: [spec(2, events: [event])], draft: f.draft(on: monday, from: (10, 30), to: (11, 30))),
-            Case(name: "over midnight", specs: [spec(2), spec(3)],
+            Case(name: "day off", specs: [f.spec(2, hours: .some(nil))], draft: f.draft(on: monday, from: (10, 0), to: (11, 0))),
+            Case(name: "outside the working hours", specs: [f.spec(2)], draft: f.draft(on: monday, from: (19, 0), to: (20, 0))),
+            Case(name: "partly outside", specs: [f.spec(2)], draft: f.draft(on: monday, from: (17, 30), to: (18, 30))),
+            Case(name: "inside the lunch break", specs: [f.spec(2)], draft: f.draft(on: monday, from: (12, 15), to: (12, 45))),
+            Case(name: "on a block", specs: [f.spec(2, blocks: [block])], draft: f.draft(on: monday, from: (14, 30), to: (15, 30))),
+            Case(name: "on an event", specs: [f.spec(2, events: [event])], draft: f.draft(on: monday, from: (10, 30), to: (11, 30))),
+            Case(name: "over midnight", specs: [f.spec(2), f.spec(3)],
                  draft: f.draft(on: monday, from: (23, 0), to: (1, 0), endDay: tuesday)),
-            Case(name: "with travel", specs: [spec(2)], draft: f.draft(on: monday, from: (13, 30), to: (14, 30), travel: 20)),
-            Case(name: "today with the current time", specs: [spec(0, hours: .some(hours), now: 600)],
+            Case(name: "with travel", specs: [f.spec(2)], draft: f.draft(on: monday, from: (13, 30), to: (14, 30), travel: 20)),
+            Case(name: "today with the current time", specs: [f.spec(0, hours: .some(hours), now: 600)],
                  draft: f.draft(on: f.day(0), from: (13, 0), to: (14, 0))),
-            Case(name: "all day", specs: [spec(2)], draft: { var draft = f.draft(on: monday, from: (0, 0), to: (0, 0), endDay: tuesday)
+            Case(name: "all day", specs: [f.spec(2)], draft: { var draft = f.draft(on: monday, from: (0, 0), to: (0, 0), endDay: tuesday)
                 draft.allDay = true; return draft }()),
-            Case(name: "recognised as a time block", specs: [spec(2)], draft: { var draft = f.draft(on: monday, from: (10, 0), to: (11, 0))
+            Case(name: "recognised as a time block", specs: [f.spec(2)], draft: { var draft = f.draft(on: monday, from: (10, 0), to: (11, 0))
                 draft.linkedTaskKey = "task:y"; return draft }()),
-            Case(name: "empty day", specs: [spec(2)], draft: f.draft(on: monday, from: (10, 0), to: (11, 0)))
+            Case(name: "empty day", specs: [f.spec(2)], draft: f.draft(on: monday, from: (10, 0), to: (11, 0)))
         ]
     }
 
@@ -104,11 +90,11 @@ struct EventProbeTests {
         let day = f.day(2)
         let draft = f.draft(on: day, from: (13, 30), to: (14, 30), travel: travel)
         let block = ProbeFixture.Block(id: "b", taskKey: "local:b", title: "Block", from: from, to: to)
-        let impact = f.impact([spec(2, blocks: [block])], draft: draft)
+        let impact = f.impact([f.spec(2, blocks: [block])], draft: draft)
         let displaced = impact.days.first?.displacedBlocks.contains { $0.block.id == "b" } ?? false
 
         // The validator sees the same day without the block itself (it would otherwise collide with its own copy).
-        let planInput = f.probeDay(spec(2), draft: draft).planInput
+        let planInput = f.probeDay(f.spec(2), draft: draft).planInput
         let task = PlanInputTask(id: "local:b", source: .local, title: "Block", due: nil, priority: nil, minutes: 60,
                                  important: false, plannedDay: nil, anchor: nil)
         let input = PlanInput(scope: .day, days: [planInput], tasks: [task], today: f.today, nowMinutes: f.nowMinutes,
@@ -152,7 +138,7 @@ struct EventProbeTests {
         let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 640, to: 700)
         let events = [ProbeFixture.Event(id: "early", from: 540, to: 615), ProbeFixture.Event(id: "late", from: 705, to: 1080)]
         let draft = f.draft(on: f.day(2), from: (10, 30), to: (11, 30))
-        let impact = f.impact([spec(2, events: events, blocks: [block]), spec(3)], draft: draft)
+        let impact = f.impact([f.spec(2, events: events, blocks: [block]), f.spec(3)], draft: draft)
         let displaced = try #require(onlyDay(impact, 2)?.displacedBlocks.first)
         #expect(displaced.overlapMinutes == 60)
         #expect(displaced.replacement == ProbeSlot(day: f.day(3), range: 540..<600))
@@ -165,7 +151,7 @@ struct EventProbeTests {
         let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 600, to: 660, limit: limit)
         let events = [ProbeFixture.Event(id: "long", from: 540, to: 980)]
         let draft = f.draft(on: today, from: (10, 30), to: (11, 30))
-        let impact = f.impact([spec(0, events: events, blocks: [block], now: 540), spec(1), spec(2)], draft: draft)
+        let impact = f.impact([f.spec(0, events: events, blocks: [block], now: 540), f.spec(1), f.spec(2)], draft: draft)
         let displaced = try #require(onlyDay(impact, 0)?.displacedBlocks.first)
         #expect(displaced.replacement == nil)
     }
@@ -177,7 +163,7 @@ struct EventProbeTests {
         let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 1020, to: 1065)
         let events = [ProbeFixture.Event(id: "long", from: 670, to: 890)]
         let draft = fixture.draft(on: fixture.today, from: (17, 40), to: (18, 40))
-        let impact = fixture.impact([spec(0, events: events, blocks: [block], now: 840)], draft: draft)
+        let impact = fixture.impact([f.spec(0, events: events, blocks: [block], now: 840)], draft: draft)
         let displaced = try #require(impact.days.first?.displacedBlocks.first)
         #expect(displaced.replacement == ProbeSlot(day: fixture.today, range: 900..<945))
     }
@@ -188,7 +174,7 @@ struct EventProbeTests {
             ProbeFixture.Block(id: "b2", taskKey: "task:2", title: "Zwei", from: 840, to: 870)
         ]
         let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
-        let impact = f.impact([spec(2, blocks: blocks)], draft: draft)
+        let impact = f.impact([f.spec(2, blocks: blocks)], draft: draft)
         let displaced = try #require(onlyDay(impact, 2)?.displacedBlocks)
         #expect(displaced.count == 2)
         let slots = displaced.compactMap(\.replacement)
@@ -198,15 +184,15 @@ struct EventProbeTests {
 
     @Test func overlappedEvents_ignoreTheBuffer() throws {
         let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
-        let touching = f.impact([spec(2, events: [.init(id: "e", title: "Kurz", from: 780, to: 805)])], draft: draft)
+        let touching = f.impact([f.spec(2, events: [.init(id: "e", title: "Kurz", from: 780, to: 805)])], draft: draft)
         #expect(touching.days[0].overlappedEvents.isEmpty)
-        let overlapping = f.impact([spec(2, events: [.init(id: "e", title: "Lang", from: 780, to: 815)])], draft: draft)
+        let overlapping = f.impact([f.spec(2, events: [.init(id: "e", title: "Lang", from: 780, to: 815)])], draft: draft)
         #expect(overlapping.days[0].overlappedEvents.map(\.id) == ["e"])
     }
 
     @Test func overlappedEvents_ignoreEventsThatAreNotBusy() throws {
         let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
-        let impact = f.impact([spec(2, events: [.init(id: "e", title: "Frei", from: 800, to: 860, busy: false)])], draft: draft)
+        let impact = f.impact([f.spec(2, events: [.init(id: "e", title: "Frei", from: 800, to: 860, busy: false)])], draft: draft)
         #expect(impact.days[0].overlappedEvents.isEmpty)
     }
 
@@ -216,7 +202,7 @@ struct EventProbeTests {
         var draft = f.draft(on: f.day(2), from: (0, 0), to: (0, 0), endDay: f.day(3))
         draft.allDay = true
         let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 600, to: 660)
-        let impact = f.impact([spec(2, events: [.init(id: "e", from: 600, to: 660)], blocks: [block],
+        let impact = f.impact([f.spec(2, events: [.init(id: "e", from: 600, to: 660)], blocks: [block],
                                     untimed: [ProbeUntimedTask(taskKey: "task:u", title: "Aufgabe", minutes: 60)])], draft: draft)
         for day in impact.days {
             #expect(day.before == day.after)
@@ -230,7 +216,7 @@ struct EventProbeTests {
 
     @Test func overMidnight_twoDays() throws {
         let draft = f.draft(on: f.day(2), from: (23, 0), to: (1, 0), endDay: f.day(3))
-        let days = f.pair([spec(2), spec(3)], draft: draft)
+        let days = f.pair([f.spec(2), f.spec(3)], draft: draft)
         let minutes = days.after.compactMap { $0.draft?.range?.count }.reduce(0, +)
         #expect(minutes == 120)
         let impact = probeImpact(before: days.before, after: days.after, context: f.context(firstDay: f.day(2), lastDay: f.day(3)))
@@ -242,7 +228,7 @@ struct EventProbeTests {
         let draft = f.draft(on: f.day(2), from: (23, 0), to: (1, 0), endDay: f.day(3))
         let late = ProbeFixture.Event(id: "late", from: 1380, to: 1430)
         let early = ProbeFixture.Event(id: "early", from: 0, to: 30)
-        let impact = f.impact([spec(2, events: [late]), spec(3, events: [early])], draft: draft)
+        let impact = f.impact([f.spec(2, events: [late]), f.spec(3, events: [early])], draft: draft)
         #expect(impact.days[0].overlappedEvents.map(\.id) == ["late"])
         #expect(impact.days[1].overlappedEvents.map(\.id) == ["early"])
     }
@@ -250,26 +236,26 @@ struct EventProbeTests {
     @Test func notes_dayOff() throws {
         let draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
         let events = [ProbeFixture.Event(id: "e", from: 630, to: 690)]
-        let impact = f.impact([spec(2, hours: .some(nil), events: events)], draft: draft)
+        let impact = f.impact([f.spec(2, hours: .some(nil), events: events)], draft: draft)
         #expect(impact.days[0].notes.contains(.dayOff))
         // Overlaps are shown on a day off as well.
         #expect(impact.days[0].overlappedEvents.map(\.id) == ["e"])
     }
 
     @Test func notes_outsideWorkHours() {
-        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (19, 0), to: (20, 0)))
+        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (19, 0), to: (20, 0)))
         #expect(impact.days[0].notes == [.outsideWorkHours])
         #expect(impact.days[0].before == impact.days[0].after)
     }
 
     @Test func notes_partlyOutsideIsNotAnOutsideNote() {
-        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (17, 30), to: (18, 30)))
+        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (17, 30), to: (18, 30)))
         #expect(!impact.days[0].notes.contains(.outsideWorkHours))
         #expect(impact.days[0].after.freeMinutes < impact.days[0].before.freeMinutes)
     }
 
     @Test func notes_insideLunch() {
-        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (12, 15), to: (12, 45)))
+        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (12, 15), to: (12, 45)))
         #expect(impact.days[0].notes == [.insideLunch])
         #expect(impact.days[0].before == impact.days[0].after)
     }
@@ -277,16 +263,16 @@ struct EventProbeTests {
     @Test func notes_inThePast() {
         var fixture = f
         fixture.nowMinutes = 840
-        let impact = fixture.impact([spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (10, 0), to: (11, 0)))
+        let impact = fixture.impact([f.spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (10, 0), to: (11, 0)))
         #expect(impact.days[0].notes.contains(.inThePast))
-        let later = fixture.impact([spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (15, 0), to: (16, 0)))
+        let later = fixture.impact([f.spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (15, 0), to: (16, 0)))
         #expect(!later.days[0].notes.contains(.inThePast))
     }
 
     @Test func notes_isDeadline() {
         var draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
         draft.isDeadline = true
-        #expect(f.impact([spec(2)], draft: draft).days[0].notes == [.isDeadline])
+        #expect(f.impact([f.spec(2)], draft: draft).days[0].notes == [.isDeadline])
     }
 
     @Test func becameBlock_countsAsLoad() throws {
@@ -294,7 +280,7 @@ struct EventProbeTests {
         draft.linkedTaskKey = "task:y"
         // A block of the day that lies under the draft is not displaced by it: the draft is a block itself.
         let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 630, to: 690)
-        let impact = f.impact([spec(2, blocks: [block])], draft: draft)
+        let impact = f.impact([f.spec(2, blocks: [block])], draft: draft)
         let day = impact.days[0]
         #expect(day.notes == [.becameBlock])
         #expect(day.displacedBlocks.isEmpty)
@@ -303,14 +289,82 @@ struct EventProbeTests {
     }
 
     @Test func mismatchedDayLists_giveAnEmptyImpact() {
-        let days = f.pair([spec(2), spec(3)], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
+        let days = f.pair([f.spec(2), f.spec(3)], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
         let impact = probeImpact(before: days.before, after: [days.after[0]], context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
         #expect(impact.days.isEmpty)
         #expect(impact.deadlineRisks.isEmpty)
         #expect(impact.alreadyAtRisk.isEmpty)
         #expect(!impact.hasConsequences)
-        let other = probeImpact(before: days.before, after: [days.after[0], f.probeDay(spec(4))],
+        let other = probeImpact(before: days.before, after: [days.after[0], f.probeDay(f.spec(4))],
                                 context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
         #expect(other.days.isEmpty)
+    }
+
+    // MARK: Tasks without a block
+
+    private func task(_ key: String, _ minutes: Int) -> ProbeUntimedTask {
+        ProbeUntimedTask(taskKey: key, title: key, minutes: minutes)
+    }
+
+    @Test func tp1_unfittingTask() throws {
+        let thursday = try #require(onlyDay(Tp1().impact(), 5))
+        #expect(thursday.after.untimedOverflowMinutes == 15)
+        #expect(thursday.before.untimedOverflowMinutes == 0)
+        #expect(thursday.newlyUnfitting.map(\.title) == ["Bewerbungsfoto aussuchen"])
+        #expect(thursday.newlyUnfitting.map(\.minutes) == [45])
+    }
+
+    @Test func unfitting_sumCoversTheOverflow() {
+        // Ten lists of tasks that fit into an empty Monday (480 minutes free); the draft grows from 30 to 300 minutes.
+        for seed in 1...10 {
+            let count = 3 + seed % 5
+            let tasks = (0..<count).map { task("task:\(seed)-\($0)", 15 * ((seed * 7 + $0 * 5) % 4 + 1)) }
+            #expect(tasks.reduce(0) { $0 + $1.minutes } <= 480)
+            for length in stride(from: 30, through: 300, by: 90) {
+                var draft = f.draft(on: f.day(2), from: (9, 0), to: (9, 0))
+                draft.end = draft.start.addingTimeInterval(TimeInterval(length * 60))
+                let impact = f.impact([f.spec(2, untimed: tasks)], draft: draft)
+                let day = impact.days[0]
+                let growth = day.after.untimedOverflowMinutes - day.before.untimedOverflowMinutes
+                #expect(day.newlyUnfitting.reduce(0) { $0 + $1.minutes } >= growth, "seed \(seed), \(length) min")
+                if day.after.untimedOverflowMinutes == 0 { #expect(day.newlyUnfitting.isEmpty, "seed \(seed), \(length) min") }
+            }
+        }
+    }
+
+    @Test func unfitting_onlyTasksThatFitBefore() {
+        // 600 minutes of tasks on 480 free: the last one did not fit before either.
+        let before = f.impact([f.spec(2, untimed: [task("a", 200), task("b", 200), task("c", 200)])],
+                              draft: f.draft(on: f.day(2), from: (15, 0), to: (15, 30)))
+        #expect(before.days[0].before.untimedOverflowMinutes > 0)
+        #expect(!before.days[0].newlyUnfitting.map(\.taskKey).contains("c"))
+
+        // A draft that takes 150 minutes: now "b" does not fit any more, and only it is new.
+        var draft = f.draft(on: f.day(2), from: (9, 0), to: (9, 0))
+        draft.end = draft.start.addingTimeInterval(TimeInterval(120 * 60))
+        let grown = f.impact([f.spec(2, untimed: [task("a", 200), task("b", 200), task("c", 200)])], draft: draft)
+        #expect(grown.days[0].newlyUnfitting.map(\.taskKey) == ["b"])
+    }
+
+    @Test func unfitting_nothingWhenTheTasksStillFit() {
+        let impact = f.impact([f.spec(2, untimed: [task("a", 60)])], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
+        #expect(impact.days[0].newlyUnfitting.isEmpty)
+    }
+
+    @Test func unfitting_today_usesTheRemainingTime() {
+        // 14:00: 240 minutes of the working day remain. The draft keeps 80 of them: two tasks of 120 do not both fit any more.
+        var fixture = f
+        fixture.nowMinutes = 840
+        let tasks = [task("a", 120), task("b", 120)]
+        let impact = fixture.impact([f.spec(0, untimed: tasks, now: 840)],
+                                    draft: fixture.draft(on: fixture.today, from: (15, 0), to: (16, 0)))
+        #expect(impact.days[0].before.untimedOverflowMinutes == 0)
+        #expect(impact.days[0].newlyUnfitting.map(\.taskKey) == ["b"])
+    }
+
+    @Test func unfitting_dayOff_hasNone() {
+        let impact = f.impact([f.spec(2, hours: .some(nil), untimed: [task("a", 600)])],
+                              draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
+        #expect(impact.days[0].newlyUnfitting.isEmpty)
     }
 }

@@ -367,8 +367,9 @@ public func probeImpact(before: [ProbeDay], after: [ProbeDay], context: ProbeCon
     let days = after.indices.map { index in
         dayImpact(before: before[index], index: index, afterDays: after, context: context, placed: &placed)
     }
-    return ProbeImpact(days: days, deadlineRisks: [], alreadyAtRisk: [], coverage: context.coverage, score: ProbeScore(),
-                       hasConsequences: false)
+    let deadlines = assessDeadlines(before: before, after: after, days: days, context: context)
+    return ProbeImpact(days: days, deadlineRisks: deadlines.risks, alreadyAtRisk: deadlines.alreadyAtRisk,
+                       coverage: context.coverage, score: ProbeScore(), hasConsequences: false)
 }
 
 private func dayImpact(before: ProbeDay, index: Int, afterDays: [ProbeDay], context: ProbeContext,
@@ -376,6 +377,7 @@ private func dayImpact(before: ProbeDay, index: Int, afterDays: [ProbeDay], cont
     let after = afterDays[index]
     let afterCapacity = capacity(after.capacityInput)
     var result = ProbeImpact.Day(day: after.day, before: capacity(before.capacityInput), after: afterCapacity)
+    result.newlyUnfitting = newlyUnfitting(before: before, after: after, beforeCapacity: result.before, afterCapacity: afterCapacity)
     guard let draft = after.draft else { return result }
     result.notes = notes(of: draft, on: after, capacity: afterCapacity, context: context)
     if let range = draft.range {
@@ -472,4 +474,132 @@ private func replacementSlot(for block: ProbeBlock, onDayAt index: Int, in days:
         return ProbeSlot(day: day.day, range: range)
     }
     return nil
+}
+
+
+// MARK: - Tasks without a time block
+
+/// The tasks of the day list that no longer fit into the free time: walking the list in its order, the first task with which
+/// the sum exceeds the free time and every task after it. The free time is the one `untimedOverflowMinutes` compares with.
+private func unfittingTasks(of day: ProbeDay, capacity: DayCapacity) -> [ProbeUntimedTask] {
+    guard !capacity.isDayOff else { return [] }
+    let free = max(0, capacity.remainingMinutes ?? capacity.freeMinutes)
+    var sum = 0
+    var overflowing = false
+    return day.untimed.filter { task in
+        sum += task.minutes
+        if sum > free { overflowing = true }
+        return overflowing
+    }
+}
+
+/// The tasks that fitted before the draft and do not fit now.
+private func newlyUnfitting(before: ProbeDay, after: ProbeDay, beforeCapacity: DayCapacity,
+                            afterCapacity: DayCapacity) -> [ProbeUntimedTask] {
+    let unfittingBefore = Set(unfittingTasks(of: before, capacity: beforeCapacity).map(\.taskKey))
+    return unfittingTasks(of: after, capacity: afterCapacity).filter { !unfittingBefore.contains($0.taskKey) }
+}
+
+// MARK: - Deadlines
+
+/// The limit a deadline stands for: its time when it has one, otherwise its whole day.
+private func limit(of deadline: ImportantDeadline, calendar: Calendar) -> DueDate {
+    if let time = deadline.time { return DueDate(date: time, includeTime: true, calendar: calendar) }
+    return DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
+}
+
+/// Orders limits by time; a limit without a time lies at the end of its day (`isLate` includes the whole day).
+private func isNotAfter(_ lhs: DueDate, _ rhs: DueDate) -> Bool {
+    func key(_ due: DueDate) -> [Int] {
+        [due.year, due.month, due.day, due.hour.map { $0 * 60 + (due.minute ?? 0) } ?? Int.max]
+    }
+    return key(lhs).lexicographicallyPrecedes(key(rhs)) || key(lhs) == key(rhs)
+}
+
+/// Free time from now until `limit`: the free stretches of every day up to it, on its day only the part before its time.
+private func freeMinutes(until limit: DueDate, in days: [ProbeDay], context: ProbeContext) -> Int {
+    let limitDay = PlanDay(limit)
+    return days.reduce(0) { total, day in
+        guard day.day >= context.today, day.day <= limitDay else { return total }
+        let gaps = freeGaps(day.planInput, fromMinutes: day.day == context.today ? context.nowMinutes : nil)
+        guard day.day == limitDay, let hour = limit.hour else { return total + gaps.reduce(0) { $0 + $1.count } }
+        let cutoff = day.planInput.elapsedMinutes(forWall: hour * 60 + (limit.minute ?? 0))
+        return total + gaps.reduce(0) { $0 + max(0, min($1.upperBound, cutoff) - $1.lowerBound) }
+    }
+}
+
+/// Elapsed minute of `time` on `day`.
+private func elapsedMinute(of time: Date, on day: PlanDay, calendar: Calendar) -> Int {
+    Int(time.timeIntervalSince(day.startDate(in: calendar)) / 60)
+}
+
+/// The deadlines the draft puts at risk (design section 6). A deadline counts as endangered by the draft when it has a reason
+/// that did not exist before: a collision (G1), a displaced block without a place (G2) or, when the time until the deadline
+/// is known, effort that does not fit into the free time any more (G3). A deadline that already lacked time before the draft
+/// and gets no new reason is listed as "already at risk"; it is not a consequence of the draft.
+private func assessDeadlines(before: [ProbeDay], after: [ProbeDay], days: [ProbeImpact.Day],
+                             context: ProbeContext) -> (risks: [ProbeImpact.DeadlineRisk], alreadyAtRisk: [ImportantDeadline]) {
+    let calendar = context.calendar
+    let coverage = context.coverage
+    let checked = context.deadlines.filter { deadline in
+        guard coverage.range.contains(deadline.day) else { return false }
+        if let last = coverage.deadlinesUncheckedAfter, deadline.day > last { return false }
+        if let first = coverage.deadlinesUncheckedBefore, deadline.day < first { return false }
+        // A limit that cannot be met any more is not enforced, as `isLate` does: any later day is late exactly when it is.
+        let due = limit(of: deadline, calendar: calendar)
+        return isLate(day: deadline.day.adding(days: 1, calendar: calendar), endMinutes: nil, limit: due, today: context.today,
+                      earliestWorkDay: context.earliestWorkDay, nowMinutes: context.nowMinutes)
+    }.sorted { lhs, rhs in
+        (lhs.day, lhs.time ?? .distantFuture, lhs.id) < (rhs.day, rhs.time ?? .distantFuture, rhs.id)
+    }
+    let displaced = days.flatMap(\.displacedBlocks)
+    let areas = Dictionary(after.map { ($0.day, collisionArea(of: $0)) }, uniquingKeysWith: { first, _ in first })
+
+    var risks: [ProbeImpact.DeadlineRisk] = []
+    var alreadyAtRisk: [ImportantDeadline] = []
+    for deadline in checked {
+        let due = limit(of: deadline, calendar: calendar)
+        var reasons: [ProbeImpact.DeadlineRisk.Reason] = []
+
+        // G1: the draft with buffer and trips covers the time of the deadline or cuts into the deadline event.
+        if let time = deadline.time {
+            let minute = elapsedMinute(of: time, on: deadline.day, calendar: calendar)
+            let covered = (areas[deadline.day] ?? []).contains { $0.contains(minute) }
+            let cut = deadline.eventID.map { eventID in
+                after.contains { day in
+                    let area = areas[day.day] ?? []
+                    return day.events.contains { event in event.id == eventID && area.contains { $0.overlaps(event.range) } }
+                }
+            } ?? false
+            if covered || cut { reasons.append(.collides) }
+        }
+
+        // G2: a displaced block of this deadline has no place before its limit.
+        for item in displaced where item.replacement == nil && item.block.deadlineID == deadline.id {
+            reasons.append(.blockWithoutSlot(taskKey: item.block.taskKey))
+        }
+
+        // G3: open effort until the deadline against free time until then. A necessary condition only.
+        var needed = 0, freeBefore = 0, freeAfter = 0
+        var wasShort = false
+        if coverage.checksRemainingTime {
+            let counted = context.demands.filter { isNotAfter($0.limit, due) }
+            let countedKeys = Set(counted.map(\.taskKey))
+            let effort = counted.reduce(0) { $0 + $1.minutes }
+            let displacedMinutes = displaced.filter { countedKeys.contains($0.block.taskKey) }.reduce(0) { $0 + $1.overlapMinutes }
+            needed = effort + displacedMinutes
+            freeBefore = freeMinutes(until: due, in: before, context: context)
+            freeAfter = freeMinutes(until: due, in: after, context: context)
+            wasShort = effort > freeBefore
+            if needed > freeAfter && !wasShort { reasons.append(.notEnoughTime(missingMinutes: needed - freeAfter)) }
+        }
+
+        if !reasons.isEmpty {
+            risks.append(.init(deadline: deadline, reasons: reasons, neededMinutes: needed, freeMinutesBefore: freeBefore,
+                               freeMinutesAfter: freeAfter))
+        } else if wasShort {
+            alreadyAtRisk.append(deadline)
+        }
+    }
+    return (risks, alreadyAtRisk)
 }
