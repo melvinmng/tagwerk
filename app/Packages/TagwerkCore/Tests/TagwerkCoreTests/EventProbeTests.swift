@@ -1,0 +1,316 @@
+import Foundation
+import Testing
+@testable import TagwerkCore
+
+/// What a draft event costs: capacity, overlaps, displaced blocks, tasks without a block (design sections 6 and 7).
+struct EventProbeTests {
+    let f = ProbeFixture()
+
+    private func spec(_ offset: Int, hours: WorkHours?? = nil, events: [ProbeFixture.Event] = [],
+                      blocks: [ProbeFixture.Block] = [], travel: [Range<Int>] = [], untimed: [ProbeUntimedTask] = [],
+                      lunch: Range<Int>?? = nil, now: Int? = nil) -> ProbeFixture.DaySpec {
+        var result = ProbeFixture.DaySpec(day: f.day(offset))
+        if let hours { result.hours = hours }
+        if let lunch { result.lunch = lunch }
+        result.events = events
+        result.blocks = blocks
+        result.travel = travel
+        result.untimed = untimed
+        result.now = now
+        return result
+    }
+
+    private func onlyDay(_ impact: ProbeImpact, _ offset: Int) -> ProbeImpact.Day? {
+        impact.days.first { $0.day == f.day(offset) }
+    }
+
+    // MARK: Capacity comes from `capacity(_:)` (AK5)
+
+    private struct Case {
+        var name: String
+        var specs: [ProbeFixture.DaySpec]
+        var draft: ProbeFixture.Draft
+    }
+
+    private func capacityCases() -> [Case] {
+        let monday = f.day(2), tuesday = f.day(3)
+        let hours = WorkHours(startMinutes: 540, endMinutes: 1080)
+        let block = ProbeFixture.Block(id: "block", taskKey: "task:x", title: "Schreiben", from: 840, to: 900)
+        let event = ProbeFixture.Event(id: "meeting", title: "Meeting", from: 600, to: 660)
+        return [
+            Case(name: "day off", specs: [spec(2, hours: .some(nil))], draft: f.draft(on: monday, from: (10, 0), to: (11, 0))),
+            Case(name: "outside the working hours", specs: [spec(2)], draft: f.draft(on: monday, from: (19, 0), to: (20, 0))),
+            Case(name: "partly outside", specs: [spec(2)], draft: f.draft(on: monday, from: (17, 30), to: (18, 30))),
+            Case(name: "inside the lunch break", specs: [spec(2)], draft: f.draft(on: monday, from: (12, 15), to: (12, 45))),
+            Case(name: "on a block", specs: [spec(2, blocks: [block])], draft: f.draft(on: monday, from: (14, 30), to: (15, 30))),
+            Case(name: "on an event", specs: [spec(2, events: [event])], draft: f.draft(on: monday, from: (10, 30), to: (11, 30))),
+            Case(name: "over midnight", specs: [spec(2), spec(3)],
+                 draft: f.draft(on: monday, from: (23, 0), to: (1, 0), endDay: tuesday)),
+            Case(name: "with travel", specs: [spec(2)], draft: f.draft(on: monday, from: (13, 30), to: (14, 30), travel: 20)),
+            Case(name: "today with the current time", specs: [spec(0, hours: .some(hours), now: 600)],
+                 draft: f.draft(on: f.day(0), from: (13, 0), to: (14, 0))),
+            Case(name: "all day", specs: [spec(2)], draft: { var draft = f.draft(on: monday, from: (0, 0), to: (0, 0), endDay: tuesday)
+                draft.allDay = true; return draft }()),
+            Case(name: "recognised as a time block", specs: [spec(2)], draft: { var draft = f.draft(on: monday, from: (10, 0), to: (11, 0))
+                draft.linkedTaskKey = "task:y"; return draft }()),
+            Case(name: "empty day", specs: [spec(2)], draft: f.draft(on: monday, from: (10, 0), to: (11, 0)))
+        ]
+    }
+
+    @Test func capacity_isTheResultOfCapacity() {
+        let cases = capacityCases()
+        #expect(cases.count >= 12)
+        for item in cases {
+            let days = f.pair(item.specs, draft: item.draft)
+            let impact = probeImpact(before: days.before, after: days.after,
+                                     context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
+            #expect(impact.days.count == item.specs.count, "\(item.name)")
+            for (index, day) in impact.days.enumerated() {
+                #expect(day.before == capacity(days.before[index].capacityInput), "\(item.name): before")
+                #expect(day.after == capacity(days.after[index].capacityInput), "\(item.name): after")
+            }
+        }
+    }
+
+    @Test func tp1_freeTimeBeforeAndAfter() throws {
+        let impact = Tp1().impact()
+        let thursday = try #require(onlyDay(impact, 5))
+        #expect(thursday.before.freeMinutes == 275)
+        #expect(thursday.before.availableMinutes == 425)
+        #expect(thursday.after.freeMinutes == 225)
+        #expect(thursday.after.availableMinutes == 325)
+        #expect(thursday.after.breakdown.travelMinutes == 40)
+        #expect(thursday.after.breakdown.eventMinutes == 115)
+        #expect(thursday.after.plannedMinutes == 100)
+    }
+
+    // MARK: Overlapped events and displaced blocks
+
+    @Test func tp1_displacedBlock() throws {
+        let tp1 = Tp1()
+        let thursday = try #require(onlyDay(tp1.impact(), 5))
+        #expect(thursday.overlappedEvents.isEmpty)
+        let displaced = try #require(thursday.displacedBlocks.first)
+        #expect(thursday.displacedBlocks.count == 1)
+        #expect(displaced.block.title == "Kapitel 3 überarbeiten")
+        #expect(displaced.overlapMinutes == 50)
+        // 9:55 to 11:55: the first stretch that holds the whole block, before the draft and the lunch break.
+        #expect(displaced.replacement == ProbeSlot(day: tp1.thursday, range: 595..<715))
+        #expect(!thursday.displacedBlocks.contains { $0.block.id == "block-mail" })
+    }
+
+    /// A block of 60 minutes at the given wall-clock minutes on a Monday with the draft 13:30–14:30 (and 20 minutes of travel).
+    private func displacedAndRejected(from: Int, to: Int, travel: Int) -> (displaced: Bool, rejectedAsOverlap: Bool) {
+        let day = f.day(2)
+        let draft = f.draft(on: day, from: (13, 30), to: (14, 30), travel: travel)
+        let block = ProbeFixture.Block(id: "b", taskKey: "local:b", title: "Block", from: from, to: to)
+        let impact = f.impact([spec(2, blocks: [block])], draft: draft)
+        let displaced = impact.days.first?.displacedBlocks.contains { $0.block.id == "b" } ?? false
+
+        // The validator sees the same day without the block itself (it would otherwise collide with its own copy).
+        let planInput = f.probeDay(spec(2), draft: draft).planInput
+        let task = PlanInputTask(id: "local:b", source: .local, title: "Block", due: nil, priority: nil, minutes: 60,
+                                 important: false, plannedDay: nil, anchor: nil)
+        let input = PlanInput(scope: .day, days: [planInput], tasks: [task], today: f.today, nowMinutes: f.nowMinutes,
+                              timeZoneID: "Europe/Berlin", defaultTaskMinutes: 30)
+        func text(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+        let output = PlanOutput.day(DayPlanOutput(
+            blocks: [PlanBlock(taskId: "local:b", start: text(from), minutes: to - from, reason: "r")],
+            unscheduled: [], risks: [], estimates: []))
+        let reasons = validate(output, input: input).violations.map(\.reason)
+        return (displaced, reasons.contains(PlanViolation.Reason.overlapsEvent))
+    }
+
+    @Test func displaced_matchesTheValidatorRule() {
+        // With 20 minutes of travel the collision area is 13:10 to 14:50.
+        let withTravel: [(String, Int, Int)] = [
+            ("well before", 660, 720), ("adjacent before", 780, 790), ("touches the trip", 780, 795),
+            ("inside the trip", 792, 805), ("inside the draft", 820, 840), ("touches the return trip", 885, 930),
+            ("adjacent after", 890, 930), ("well after", 900, 960)
+        ]
+        for (name, from, to) in withTravel {
+            let result = displacedAndRejected(from: from, to: to, travel: 20)
+            #expect(result.displaced == result.rejectedAsOverlap, "with travel: \(name)")
+        }
+        #expect(displacedAndRejected(from: 820, to: 840, travel: 20).displaced)
+        #expect(!displacedAndRejected(from: 890, to: 930, travel: 20).displaced)
+
+        // Without travel only the buffer of 10 minutes widens the draft: 13:20 to 14:40.
+        let bufferOnly: [(String, Int, Int, Bool)] = [
+            ("inside the buffer after", 875, 900, true), ("adjacent to the buffer after", 880, 900, false),
+            ("inside the buffer before", 780, 805, true), ("adjacent to the buffer before", 780, 800, false)
+        ]
+        for (name, from, to, expected) in bufferOnly {
+            let result = displacedAndRejected(from: from, to: to, travel: 0)
+            #expect(result.displaced == result.rejectedAsOverlap, "buffer only: \(name)")
+            #expect(result.displaced == expected, "buffer only: \(name)")
+        }
+    }
+
+    @Test func replacement_onALaterDay() throws {
+        // Monday has no stretch of 60 minutes left once the block gives way; Tuesday is free.
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 640, to: 700)
+        let events = [ProbeFixture.Event(id: "early", from: 540, to: 615), ProbeFixture.Event(id: "late", from: 705, to: 1080)]
+        let draft = f.draft(on: f.day(2), from: (10, 30), to: (11, 30))
+        let impact = f.impact([spec(2, events: events, blocks: [block]), spec(3)], draft: draft)
+        let displaced = try #require(onlyDay(impact, 2)?.displacedBlocks.first)
+        #expect(displaced.overlapMinutes == 60)
+        #expect(displaced.replacement == ProbeSlot(day: f.day(3), range: 540..<600))
+    }
+
+    @Test func replacement_missingBeforeTheLimit() throws {
+        // Today at 9:00: the block has to be done by 16:00 but the only stretch of 60 minutes starts at 16:30.
+        let today = f.today
+        let limit = DueDate(year: 2026, month: 12, day: 12, hour: 16, minute: 0)
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 600, to: 660, limit: limit)
+        let events = [ProbeFixture.Event(id: "long", from: 540, to: 980)]
+        let draft = f.draft(on: today, from: (10, 30), to: (11, 30))
+        let impact = f.impact([spec(0, events: events, blocks: [block], now: 540), spec(1), spec(2)], draft: draft)
+        let displaced = try #require(onlyDay(impact, 0)?.displacedBlocks.first)
+        #expect(displaced.replacement == nil)
+    }
+
+    @Test func replacement_notInThePast() throws {
+        // It is 14:00. The stretch 9:00 to 11:00 lies behind us; the block goes to 15:00.
+        var fixture = f
+        fixture.nowMinutes = 840
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 1020, to: 1065)
+        let events = [ProbeFixture.Event(id: "long", from: 670, to: 890)]
+        let draft = fixture.draft(on: fixture.today, from: (17, 40), to: (18, 40))
+        let impact = fixture.impact([spec(0, events: events, blocks: [block], now: 840)], draft: draft)
+        let displaced = try #require(impact.days.first?.displacedBlocks.first)
+        #expect(displaced.replacement == ProbeSlot(day: fixture.today, range: 900..<945))
+    }
+
+    @Test func replacement_doesNotUseTheSameStretchTwice() throws {
+        let blocks = [
+            ProbeFixture.Block(id: "b1", taskKey: "task:1", title: "Eins", from: 810, to: 840),
+            ProbeFixture.Block(id: "b2", taskKey: "task:2", title: "Zwei", from: 840, to: 870)
+        ]
+        let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
+        let impact = f.impact([spec(2, blocks: blocks)], draft: draft)
+        let displaced = try #require(onlyDay(impact, 2)?.displacedBlocks)
+        #expect(displaced.count == 2)
+        let slots = displaced.compactMap(\.replacement)
+        #expect(slots.count == 2)
+        #expect(!slots[0].range.overlaps(slots[1].range))
+    }
+
+    @Test func overlappedEvents_ignoreTheBuffer() throws {
+        let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
+        let touching = f.impact([spec(2, events: [.init(id: "e", title: "Kurz", from: 780, to: 805)])], draft: draft)
+        #expect(touching.days[0].overlappedEvents.isEmpty)
+        let overlapping = f.impact([spec(2, events: [.init(id: "e", title: "Lang", from: 780, to: 815)])], draft: draft)
+        #expect(overlapping.days[0].overlappedEvents.map(\.id) == ["e"])
+    }
+
+    @Test func overlappedEvents_ignoreEventsThatAreNotBusy() throws {
+        let draft = f.draft(on: f.day(2), from: (13, 30), to: (14, 30))
+        let impact = f.impact([spec(2, events: [.init(id: "e", title: "Frei", from: 800, to: 860, busy: false)])], draft: draft)
+        #expect(impact.days[0].overlappedEvents.isEmpty)
+    }
+
+    // MARK: Edge cases
+
+    @Test func allDayDraft_changesNothing() {
+        var draft = f.draft(on: f.day(2), from: (0, 0), to: (0, 0), endDay: f.day(3))
+        draft.allDay = true
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 600, to: 660)
+        let impact = f.impact([spec(2, events: [.init(id: "e", from: 600, to: 660)], blocks: [block],
+                                    untimed: [ProbeUntimedTask(taskKey: "task:u", title: "Aufgabe", minutes: 60)])], draft: draft)
+        for day in impact.days {
+            #expect(day.before == day.after)
+            #expect(day.overlappedEvents.isEmpty)
+            #expect(day.displacedBlocks.isEmpty)
+            #expect(day.newlyUnfitting.isEmpty)
+        }
+        #expect(impact.days[0].notes == [.allDay])
+        #expect(!impact.hasConsequences)
+    }
+
+    @Test func overMidnight_twoDays() throws {
+        let draft = f.draft(on: f.day(2), from: (23, 0), to: (1, 0), endDay: f.day(3))
+        let days = f.pair([spec(2), spec(3)], draft: draft)
+        let minutes = days.after.compactMap { $0.draft?.range?.count }.reduce(0, +)
+        #expect(minutes == 120)
+        let impact = probeImpact(before: days.before, after: days.after, context: f.context(firstDay: f.day(2), lastDay: f.day(3)))
+        #expect(impact.days.count == 2)
+        #expect(impact.days.allSatisfy { $0.notes.contains(.outsideWorkHours) })
+    }
+
+    @Test func overMidnight_overlapsEventsOfBothDays() throws {
+        let draft = f.draft(on: f.day(2), from: (23, 0), to: (1, 0), endDay: f.day(3))
+        let late = ProbeFixture.Event(id: "late", from: 1380, to: 1430)
+        let early = ProbeFixture.Event(id: "early", from: 0, to: 30)
+        let impact = f.impact([spec(2, events: [late]), spec(3, events: [early])], draft: draft)
+        #expect(impact.days[0].overlappedEvents.map(\.id) == ["late"])
+        #expect(impact.days[1].overlappedEvents.map(\.id) == ["early"])
+    }
+
+    @Test func notes_dayOff() throws {
+        let draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
+        let events = [ProbeFixture.Event(id: "e", from: 630, to: 690)]
+        let impact = f.impact([spec(2, hours: .some(nil), events: events)], draft: draft)
+        #expect(impact.days[0].notes.contains(.dayOff))
+        // Overlaps are shown on a day off as well.
+        #expect(impact.days[0].overlappedEvents.map(\.id) == ["e"])
+    }
+
+    @Test func notes_outsideWorkHours() {
+        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (19, 0), to: (20, 0)))
+        #expect(impact.days[0].notes == [.outsideWorkHours])
+        #expect(impact.days[0].before == impact.days[0].after)
+    }
+
+    @Test func notes_partlyOutsideIsNotAnOutsideNote() {
+        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (17, 30), to: (18, 30)))
+        #expect(!impact.days[0].notes.contains(.outsideWorkHours))
+        #expect(impact.days[0].after.freeMinutes < impact.days[0].before.freeMinutes)
+    }
+
+    @Test func notes_insideLunch() {
+        let impact = f.impact([spec(2)], draft: f.draft(on: f.day(2), from: (12, 15), to: (12, 45)))
+        #expect(impact.days[0].notes == [.insideLunch])
+        #expect(impact.days[0].before == impact.days[0].after)
+    }
+
+    @Test func notes_inThePast() {
+        var fixture = f
+        fixture.nowMinutes = 840
+        let impact = fixture.impact([spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (10, 0), to: (11, 0)))
+        #expect(impact.days[0].notes.contains(.inThePast))
+        let later = fixture.impact([spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (15, 0), to: (16, 0)))
+        #expect(!later.days[0].notes.contains(.inThePast))
+    }
+
+    @Test func notes_isDeadline() {
+        var draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
+        draft.isDeadline = true
+        #expect(f.impact([spec(2)], draft: draft).days[0].notes == [.isDeadline])
+    }
+
+    @Test func becameBlock_countsAsLoad() throws {
+        var draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
+        draft.linkedTaskKey = "task:y"
+        // A block of the day that lies under the draft is not displaced by it: the draft is a block itself.
+        let block = ProbeFixture.Block(id: "b", taskKey: "task:b", title: "Schreiben", from: 630, to: 690)
+        let impact = f.impact([spec(2, blocks: [block])], draft: draft)
+        let day = impact.days[0]
+        #expect(day.notes == [.becameBlock])
+        #expect(day.displacedBlocks.isEmpty)
+        #expect(day.after.plannedMinutes > day.before.plannedMinutes)
+        #expect(day.after.availableMinutes == day.before.availableMinutes)
+    }
+
+    @Test func mismatchedDayLists_giveAnEmptyImpact() {
+        let days = f.pair([spec(2), spec(3)], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
+        let impact = probeImpact(before: days.before, after: [days.after[0]], context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
+        #expect(impact.days.isEmpty)
+        #expect(impact.deadlineRisks.isEmpty)
+        #expect(impact.alreadyAtRisk.isEmpty)
+        #expect(!impact.hasConsequences)
+        let other = probeImpact(before: days.before, after: [days.after[0], f.probeDay(spec(4))],
+                                context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
+        #expect(other.days.isEmpty)
+    }
+}

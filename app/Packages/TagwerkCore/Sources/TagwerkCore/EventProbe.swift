@@ -350,3 +350,126 @@ public struct ProbeImpact: Sendable, Hashable {
         self.hasConsequences = hasConsequences
     }
 }
+
+// MARK: - Impact
+
+/// Compares the day plans without and with the draft. Pure; calls `capacity(_:)`, `freeGaps`, `nextFreeSlot` and `isLate`.
+///
+/// Both lists must describe the same days; otherwise the result is empty. The order of the lists does not matter.
+public func probeImpact(before: [ProbeDay], after: [ProbeDay], context: ProbeContext) -> ProbeImpact {
+    let before = before.sorted { $0.day < $1.day }
+    let after = after.sorted { $0.day < $1.day }
+    guard before.map(\.day) == after.map(\.day) else {
+        return ProbeImpact(days: [], deadlineRisks: [], alreadyAtRisk: [], coverage: context.coverage, score: ProbeScore(),
+                           hasConsequences: false)
+    }
+    var placed: [PlanDay: [Range<Int>]] = [:]
+    let days = after.indices.map { index in
+        dayImpact(before: before[index], index: index, afterDays: after, context: context, placed: &placed)
+    }
+    return ProbeImpact(days: days, deadlineRisks: [], alreadyAtRisk: [], coverage: context.coverage, score: ProbeScore(),
+                       hasConsequences: false)
+}
+
+private func dayImpact(before: ProbeDay, index: Int, afterDays: [ProbeDay], context: ProbeContext,
+                       placed: inout [PlanDay: [Range<Int>]]) -> ProbeImpact.Day {
+    let after = afterDays[index]
+    let afterCapacity = capacity(after.capacityInput)
+    var result = ProbeImpact.Day(day: after.day, before: capacity(before.capacityInput), after: afterCapacity)
+    guard let draft = after.draft else { return result }
+    result.notes = notes(of: draft, on: after, capacity: afterCapacity, context: context)
+    if let range = draft.range {
+        result.overlappedEvents = after.events.filter { $0.range.overlaps(range) }.sorted(by: ordered)
+    }
+    for block in after.blocks.sorted(by: ordered) {
+        let overlap = overlapMinutes(of: block.range, with: collisionArea(of: after))
+        guard overlap > 0 else { continue }
+        let replacement = replacementSlot(for: block, onDayAt: index, in: afterDays, context: context, placed: &placed)
+        result.displacedBlocks.append(.init(block: block, overlapMinutes: overlap, replacement: replacement))
+    }
+    return result
+}
+
+private func ordered(_ lhs: ProbeEvent, _ rhs: ProbeEvent) -> Bool {
+    (lhs.range.lowerBound, lhs.id) < (rhs.range.lowerBound, rhs.id)
+}
+
+private func ordered(_ lhs: ProbeBlock, _ rhs: ProbeBlock) -> Bool {
+    (lhs.range.lowerBound, lhs.id) < (rhs.range.lowerBound, rhs.id)
+}
+
+private func notes(of draft: ProbePlacement, on day: ProbeDay, capacity: DayCapacity,
+                   context: ProbeContext) -> Set<ProbeNote> {
+    var notes: Set<ProbeNote> = []
+    if draft.isAllDay { notes.insert(.allDay) }
+    if draft.linkedTaskKey != nil { notes.insert(.becameBlock) }
+    if draft.isDeadline { notes.insert(.isDeadline) }
+    guard let range = draft.range else { return notes }
+    if capacity.isDayOff {
+        notes.insert(.dayOff)
+    } else {
+        if let hours = day.planInput.elapsedHours, !range.overlaps(hours.startMinutes..<hours.endMinutes) {
+            notes.insert(.outsideWorkHours)
+        }
+        if let lunch = day.planInput.elapsedLunch, lunch.lowerBound <= range.lowerBound, range.upperBound <= lunch.upperBound {
+            notes.insert(.insideLunch)
+        }
+    }
+    if day.day < context.today || (day.day == context.today && range.lowerBound < context.nowMinutes) {
+        notes.insert(.inThePast)
+    }
+    return notes
+}
+
+/// The time the draft keeps from blocks: its interval with buffer (none inside the lunch break or a trip) joined with its
+/// own trips. The rule `validateBlocks` uses to reject a block with `.overlapsEvent`. A draft that became a time block
+/// takes no time and has no collision area. Elapsed minutes.
+private func collisionArea(of day: ProbeDay) -> [Range<Int>] {
+    guard let draft = day.draft, draft.linkedTaskKey == nil, let range = draft.range else { return [] }
+    let input = day.capacityInput
+    let buffered = bufferedEventIntervals([range], lunch: input.lunch, travel: input.travelIntervals, buffer: input.bufferMinutes)
+    return buffered + draft.travel
+}
+
+/// How many minutes of `range` lie inside `area`; overlapping parts of the area count once.
+private func overlapMinutes(of range: Range<Int>, with area: [Range<Int>]) -> Int {
+    var union: [Range<Int>] = []
+    for interval in area.filter({ !$0.isEmpty }).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+        if let last = union.last, interval.lowerBound <= last.upperBound {
+            union[union.count - 1] = last.lowerBound..<max(last.upperBound, interval.upperBound)
+        } else {
+            union.append(interval)
+        }
+    }
+    return union.reduce(0) { total, interval in
+        let lower = max(range.lowerBound, interval.lowerBound), upper = min(range.upperBound, interval.upperBound)
+        return total + max(0, upper - lower)
+    }
+}
+
+/// The first stretch from now on that holds the whole block and ends before the limit of its task: on its own day without
+/// the block, then on the following days. Places given to earlier blocks count as taken. `nil` when there is none.
+private func replacementSlot(for block: ProbeBlock, onDayAt index: Int, in days: [ProbeDay], context: ProbeContext,
+                             placed: inout [PlanDay: [Range<Int>]]) -> ProbeSlot? {
+    let minutes = block.range.count
+    for position in index..<days.count {
+        let day = days[position]
+        if day.day < context.today { continue }
+        var planInput = day.planInput
+        if position == index, let own = planInput.blocks.firstIndex(of: block.range) { planInput.blocks.remove(at: own) }
+        planInput.blocks += placed[day.day] ?? []
+        let from = day.day == context.today ? context.nowMinutes : nil
+        // `nextFreeSlot` falls back to a shortened stretch; a block has to fit as a whole.
+        guard let found = nextFreeSlot(planInput, after: 0, minutes: minutes, fromMinutes: from), found.count >= minutes else {
+            continue
+        }
+        let range = found.lowerBound..<(found.lowerBound + minutes)
+        let late = isLate(day: day.day, endMinutes: planInput.wallMinutes(forElapsed: range.upperBound), limit: block.limit,
+                          today: context.today, earliestWorkDay: context.earliestWorkDay, nowMinutes: context.nowMinutes)
+        // Later stretches and later days are later still.
+        if late { return nil }
+        placed[day.day, default: []].append(range)
+        return ProbeSlot(day: day.day, range: range)
+    }
+    return nil
+}
