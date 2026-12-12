@@ -3670,5 +3670,12 @@
   "Freunde, Melden, Morgen": "Friends, Get in touch, Morning",
   "Wen hast du gesehen, Abend": "Who did you see, Evening",
   "Termine, Treffen, Freunde": "Events, Meetings, Friends",
-  "Entfernen, Zurücksetzen": "Remove, Reset"
+  "Entfernen, Zurücksetzen": "Remove, Reset",
+  "Wen hast du heute gesehen?": "Who did you see today?",
+  "Wen hast du am %@ gesehen?": "Who did you see on %@?",
+  "Tippen trägt ein Treffen von heute ein. Lange drücken: telefoniert oder geschrieben.": "Tap to log a meeting today. Press and hold: called or wrote.",
+  "Tippen trägt ein Treffen für diesen Tag ein. Lange drücken: telefoniert oder geschrieben.": "Tap to log a meeting for this day. Press and hold: called or wrote.",
+  "nicht eingetragen": "not logged",
+  "Entfernt den Eintrag": "Removes the entry",
+  "Trägt ein Treffen ein": "Logs a meeting"
 }

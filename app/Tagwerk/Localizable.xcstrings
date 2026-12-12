@@ -13123,6 +13123,16 @@
         }
       }
     },
+    "Entfernt den Eintrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the entry"
+          }
+        }
+      }
+    },
     "Entfernt den Eintrag wieder": {
       "localizations": {
         "en": {
@@ -28722,6 +28732,26 @@
         }
       }
     },
+    "Tippen trägt ein Treffen für diesen Tag ein. Lange drücken: telefoniert oder geschrieben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to log a meeting for this day. Press and hold: called or wrote."
+          }
+        }
+      }
+    },
+    "Tippen trägt ein Treffen von heute ein. Lange drücken: telefoniert oder geschrieben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to log a meeting today. Press and hold: called or wrote."
+          }
+        }
+      }
+    },
     "Titel": {
       "localizations": {
         "en": {
@@ -29005,6 +29035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logs water in Tagwerk without opening the app."
+          }
+        }
+      }
+    },
+    "Trägt ein Treffen ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs a meeting"
           }
         }
       }
@@ -30821,12 +30861,32 @@
         }
       }
     },
+    "Wen hast du am %@ gesehen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see on %@?"
+          }
+        }
+      }
+    },
     "Wen hast du gesehen, Abend": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Who did you see, Evening"
+          }
+        }
+      }
+    },
+    "Wen hast du heute gesehen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see today?"
           }
         }
       }
@@ -34499,6 +34559,16 @@
     },
     "nicht ausgewählt": {
       "shouldTranslate": false
+    },
+    "nicht eingetragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not logged"
+          }
+        }
+      }
     },
     "nicht erlaubt": {
       "localizations": {

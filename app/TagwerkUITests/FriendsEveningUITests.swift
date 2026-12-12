@@ -1,0 +1,183 @@
+import XCTest
+
+/// Shared steps of the tests of the question "Wen hast du heute gesehen?" in the evening wrap-up (#431). The clock is pinned to the
+/// evening (19:30) for every test, so the routine day is the same day at every hour of a run, also shortly after midnight; the demo
+/// data holds the ten invented friends of `FriendsUITestCase` (with the standard circles Jonas, David, Ben and Nina are red, Opa Karl
+/// and Lea yellow, Paul and Tim green, Sophie open and Mara paused). The tests check identifiers and the beginning of texts, never a
+/// date.
+@MainActor
+class FriendsEveningUITestCase: FriendsUITestCase {
+    override var extraLaunchArguments: [String] { friendsArguments + UITestCase.eveningClockArguments }
+
+    /// A chip of the question, named by the given name.
+    func chip(_ name: String) -> XCUIElement { app.buttons[AccessibilityID.FriendsEvening.chip(name)].firstMatch }
+
+    /// The chip "Andere …".
+    var otherChip: XCUIElement { app.buttons[AccessibilityID.FriendsEvening.other].firstMatch }
+
+    /// Erfassen › Tagesabschluss. The entry lies below the fold of the list at the largest text size, so the list is scrolled until a
+    /// match can be tapped.
+    func openEvening(file: StaticString = #filePath, line: UInt = #line) {
+        tab("Erfassen", file: file, line: line)
+        let entries = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Tagesabschluss.*"))
+        var opened = false
+        for _ in 0..<12 where !opened {
+            if let entry = entries.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                entry.tap()
+                opened = true
+            } else {
+                dragPage(towardsTop: false)
+            }
+        }
+        XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open",
+                      file: file, line: line)
+    }
+
+    /// Scrolls the sheet until the chip can be tapped. The question lies below the checklist, so at the largest text size it takes
+    /// several drags.
+    func scrollToChip(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        scrollTo(chip(name), maxSwipes: 20, file: file, line: line)
+    }
+
+    /// The value of a chip: "eingetragen" or "nicht eingetragen".
+    func chipValue(_ name: String) -> String { chip(name).value as? String ?? "" }
+
+    /// Closes the wrap-up with "Abschließen".
+    func closeEvening(file: StaticString = #filePath, line: UInt = #line) {
+        let finish = app.buttons["Abschließen"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: Self.timeout), "The button \"Abschließen\" is missing", file: file, line: line)
+        finish.tap()
+        waitUntilGone(app.navigationBars["Tagesabschluss"])
+    }
+}
+
+final class FriendsEveningUITests: FriendsEveningUITestCase {
+    private func audit(_ screen: String) throws {
+        try AuditAllowlist.audit(app, screen: screen, for: .all)
+    }
+
+    func testEveningAsksWhoYouSaw() {
+        openEvening()
+        scrollToChip("Jonas")
+        XCTAssertTrue(app.staticTexts["Wen hast du heute gesehen?"].exists, "The heading of the question is missing")
+        XCTAssertEqual(chipValue("Jonas"), "nicht eingetragen", "Jonas starts marked")
+        let chips = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", AccessibilityID.FriendsEvening.chipPrefix))
+        XCTAssertEqual(chips.element(boundBy: 0).identifier, AccessibilityID.FriendsEvening.chip("Jonas"),
+                       "The most urgent person is not the first chip")
+        // Eight chips in the order of urgency: the four red, the two yellow, the two green. Sophie (open) is the ninth, Mara is paused.
+        XCTAssertEqual(chips.count, 8, "The question does not show eight chips")
+        for name in ["David", "Ben", "Nina", "Opa Karl", "Lea", "Paul", "Tim"] {
+            XCTAssertTrue(chip(name).exists, "The chip of \(name) is missing")
+        }
+        XCTAssertFalse(chip("Sophie").exists, "A ninth chip shows")
+        XCTAssertFalse(chip("Mara").exists, "A paused person has a chip")
+        XCTAssertTrue(otherChip.exists, "The chip \"Andere …\" is missing")
+    }
+
+    func testTapLogsMeetingAndSecondTapRemovesIt() {
+        openEvening()
+        scrollToChip("Jonas")
+        chip("Jonas").tap()
+        eventually("The chip of Jonas is not marked after the tap") { self.chipValue("Jonas") == "eingetragen" }
+        closeEvening()
+
+        openFriends()
+        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout), "Jonas is missing in the list")
+        scrollTo(row("Jonas"))
+        XCTAssertTrue(row("Jonas").label.contains("Alles gut"), "The meeting of the evening did not turn Jonas green: \(row("Jonas").label)")
+
+        // The wrap-up shows the entry again as a marked chip; a second tap takes it away.
+        openEvening()
+        scrollToChip("Jonas")
+        XCTAssertEqual(chipValue("Jonas"), "eingetragen", "The entry of the evening is not shown as a marked chip")
+        chip("Jonas").tap()
+        eventually("The chip of Jonas is still marked after the second tap") { self.chipValue("Jonas") == "nicht eingetragen" }
+        closeEvening()
+
+        openFriends()
+        scrollTo(row("Jonas"))
+        XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas did not come back to red: \(row("Jonas").label)")
+    }
+
+    func testChipStaysInPlaceWhileItIsTapped() {
+        openEvening()
+        scrollToChip("Jonas")
+        let before = chip("Jonas").frame
+        chip("Jonas").tap()
+        eventually("The chip of Jonas is not marked after the tap") { self.chipValue("Jonas") == "eingetragen" }
+        let chips = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", AccessibilityID.FriendsEvening.chipPrefix))
+        XCTAssertEqual(chips.element(boundBy: 0).identifier, AccessibilityID.FriendsEvening.chip("Jonas"),
+                       "The tapped chip moved away from the first place")
+        XCTAssertEqual(chip("Jonas").frame.minY, before.minY, accuracy: 2, "The tapped chip moved to another line")
+    }
+
+    func testLongPressOffersCallAndMessage() {
+        openEvening()
+        scrollToChip("David")
+        chip("David").press(forDuration: 1.2)
+        let call = app.buttons["Telefoniert"].firstMatch
+        XCTAssertTrue(call.waitForExistence(timeout: Self.timeout), "The context menu has no \"Telefoniert\"")
+        XCTAssertTrue(app.buttons["Geschrieben"].firstMatch.exists, "The context menu has no \"Geschrieben\"")
+        call.tap()
+        eventually("The chip of David is not marked after \"Telefoniert\"") { self.chipValue("David") == "eingetragen" }
+        closeEvening()
+
+        // A call counts in full (the same weight as a meeting), so David leaves "Jetzt melden".
+        openFriends()
+        scrollTo(row("David"))
+        XCTAssertTrue(row("David").label.contains("Alles gut"), "The call did not turn David green: \(row("David").label)")
+    }
+
+    func testOtherOpensFriendsPage() {
+        openEvening()
+        scrollTo(otherChip, maxSwipes: 20)
+        otherChip.tap()
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The page \"Freunde\" did not open")
+        XCTAssertFalse(app.navigationBars["Tagesabschluss"].exists, "The wrap-up stays open behind the page")
+    }
+
+    func testNoQuestionWithTheSwitchOff() {
+        openFriendsSettings()
+        let toggle = app.switches[AccessibilityID.Friends.settingsEvening].firstMatch
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "1", "The switch \"In der Abendroutine fragen\" starts off")
+        toggle.tap()
+        eventually("The switch stays on") { (toggle.value as? String) == "0" }
+        openEvening()
+        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].waitForExistence(timeout: Self.timeout), "The wrap-up did not load")
+        XCTAssertFalse(app.staticTexts["Wen hast du heute gesehen?"].exists, "The question shows with the switch off")
+        XCTAssertFalse(chip("Jonas").exists, "A chip shows with the switch off")
+    }
+
+    func testEmptyEveningHasNoQuestion() {
+        openEvening()
+        XCTAssertTrue(app.staticTexts["Zeit mit Gott"].waitForExistence(timeout: Self.timeout), "The wrap-up did not load")
+        XCTAssertFalse(app.staticTexts["Wen hast du heute gesehen?"].exists, "The question shows without friends")
+    }
+
+    func testEveningSectionAudit() throws {
+        openEvening()
+        scrollToChip("Jonas")
+        try audit("Tagesabschluss (Abend)")
+    }
+}
+
+/// The question in the largest text size (AX5) and dark mode: clipped text and contrast. Nightly only (`nightly-only.txt`).
+final class FriendsEveningLargeTextUITests: FriendsEveningUITestCase {
+    override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] }
+
+    func testAuditEveningSectionLargestTextAndDark() throws {
+        openEvening()
+        scrollToChip("Jonas")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Tagesabschluss (Abend)", for: [.textClipped, .contrast])
+    }
+
+    func testChipsAreReachableAtTheLargestTextSize() {
+        openEvening()
+        scrollToChip("Jonas")
+        XCTAssertGreaterThanOrEqual(chip("Jonas").frame.height, 44, "The chip is smaller than 44 pt")
+        chip("Jonas").tap()
+        eventually("The chip of Jonas is not marked after the tap") { self.chipValue("Jonas") == "eingetragen" }
+    }
+}

@@ -74,3 +74,5 @@ DayGridDragUITests 120
 FriendsUITests 475
 FriendsManageUITests 645
 FriendsLargeTextUITests 400
+FriendsEveningUITests 330
+FriendsEveningLargeTextUITests 200

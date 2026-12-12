@@ -97,6 +97,10 @@ final class AppEnvironment {
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
+    /// The question "Wen hast du heute gesehen?" of the evening wrap-up. Created at first use.
+    @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
+        store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
+        isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.

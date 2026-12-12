@@ -1,0 +1,129 @@
+import SwiftUI
+import TagwerkCore
+
+extension AccessibilityID {
+    /// The question "Wen hast du heute gesehen?" in the evening wrap-up.
+    enum FriendsEvening {
+        /// A chip, named by the given name (the whole name while two people share the given name).
+        static func chip(_ name: String) -> String { "friendsEvening.chip.\(name)" }
+        static let chipPrefix = "friendsEvening.chip."
+        /// "Andere …": the page "Freunde".
+        static let other = "friendsEvening.other"
+    }
+}
+
+/// The order of the chips, read once when the wrap-up opens. A tap moves the person to another level of the lamp, which must not move
+/// the chip under the finger. A class that is not observed: filling it while the view is built changes no view.
+@MainActor
+private final class FriendEveningOrder {
+    var ids: [UUID]?
+}
+
+/// "Wen hast du heute gesehen?" (design §7.5, KA8b): up to eight chips in the order of urgency. A tap writes a meeting for the day of the
+/// wrap-up and marks the chip, a second tap takes the entry away. A long press offers "Telefoniert" and "Geschrieben" (also as
+/// actions for VoiceOver). "Andere …" opens the page "Freunde" once the sheet is closed. Shown only with people and with the switch
+/// on, and never for a day that lies ahead.
+struct FriendEveningSection: View {
+    let model: FriendEveningModel
+    let day: PlanDay
+    /// Whether the sheet is the wrap-up of the routine day ("heute"); an earlier day names its date instead.
+    let isRoutineDay: Bool
+    let calendar: Calendar
+    let onOther: () -> Void
+
+    @State private var order = FriendEveningOrder()
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if model.isVisible(for: day) {
+            let ids = resolvedOrder()
+            let chips = model.chips(order: ids, day: day)
+            Section {
+                layout {
+                    ForEach(chips) { chip in chipButton(chip) }
+                    otherButton
+                }
+            } header: {
+                Text(header).foregroundStyle(.secondaryText)
+            } footer: {
+                Text(footer).foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
+    private func resolvedOrder() -> [UUID] {
+        if let ids = order.ids { return ids }
+        let ids = model.chipOrder()
+        order.ids = ids
+        return ids
+    }
+
+    /// The chips wrap onto several lines; at accessibility text sizes they stand one below the other.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                            : AnyLayout(ProjectBoardFlowLayout(spacing: 8))
+    }
+
+    private var header: String {
+        if isRoutineDay { return String(localized: "Wen hast du heute gesehen?") }
+        let dayText = FriendText.entryDayText(day, today: day, calendar: calendar, locale: .current)
+        return String(localized: "Wen hast du am \(dayText) gesehen?")
+    }
+
+    private var footer: String {
+        isRoutineDay
+            ? String(localized: "Tippen trägt ein Treffen von heute ein. Lange drücken: telefoniert oder geschrieben.")
+            : String(localized: "Tippen trägt ein Treffen für diesen Tag ein. Lange drücken: telefoniert oder geschrieben.")
+    }
+
+    // MARK: Chips
+
+    private func chipButton(_ chip: FriendEveningChip) -> some View {
+        Button { model.toggle(chip.id, on: day) } label: {
+            HStack(spacing: 6) {
+                if chip.isMarked { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
+                Text(verbatim: chip.title).fontWeight(chip.isMarked ? .semibold : .regular)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(chipBackground(isMarked: chip.isMarked))
+            .contentShape(Capsule())
+        }
+        // Several buttons in one row of a form: each one takes its own tap.
+        .buttonStyle(.borderless)
+        .contextMenu {
+            Button("Telefoniert", systemImage: "phone") { model.log(.called, for: chip.id, on: day) }
+            Button("Geschrieben", systemImage: "message") { model.log(.wrote, for: chip.id, on: day) }
+        }
+        .accessibilityLabel(chip.title)
+        .accessibilityValue(chip.isMarked ? String(localized: "eingetragen") : String(localized: "nicht eingetragen"))
+        .accessibilityHint(chip.isMarked ? String(localized: "Entfernt den Eintrag") : String(localized: "Trägt ein Treffen ein"))
+        .accessibilityAddTraits(chip.isMarked ? .isSelected : [])
+        .accessibilityAction(named: Text("Telefoniert")) { model.log(.called, for: chip.id, on: day) }
+        .accessibilityAction(named: Text("Geschrieben")) { model.log(.wrote, for: chip.id, on: day) }
+        .accessibilityIdentifier(AccessibilityID.FriendsEvening.chip(chip.title))
+    }
+
+    /// The marked chip has a fill, a frame and a tick, so the state is not only a colour.
+    private func chipBackground(isMarked: Bool) -> some View {
+        Capsule()
+            .fill(isMarked ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill))
+            .overlay { if isMarked { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) } }
+    }
+
+    private var otherButton: some View {
+        Button(action: onOther) {
+            Text("Andere …")
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Capsule().strokeBorder(Color.secondaryText, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier(AccessibilityID.FriendsEvening.other)
+    }
+}
