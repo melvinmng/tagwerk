@@ -1726,6 +1726,9 @@ struct AppSettingsBackup: Codable, Equatable {
     var homeLongitude: Double?
     var travelTransportRaw: String?
     var travelShowsReturn: Bool?
+    /// Optional, so a file written before the day planner still opens; a missing value keeps the settings of the device. A file
+    /// written now always carries the field, with the standard settings written out, so a restore puts the defaults back.
+    var dayPlannerSettingsData: Data?
 
     init(_ record: AppSettings) {
         reminderDefaultsData = record.reminderDefaultsData
@@ -1849,6 +1852,7 @@ struct AppSettingsBackup: Codable, Equatable {
         homeLongitude = record.homeLongitude
         travelTransportRaw = record.travelTransportRaw
         travelShowsReturn = record.travelShowsReturn
+        dayPlannerSettingsData = record.dayPlannerSettingsData ?? DayPlannerSettings.standardData
     }
 
     /// Writes the values into the one settings record the app already holds; it is never replaced.
@@ -1982,6 +1986,7 @@ struct AppSettingsBackup: Codable, Equatable {
         }
         if let travelTransportRaw { record.travelTransportRaw = travelTransportRaw }
         if let travelShowsReturn { record.travelShowsReturn = travelShowsReturn }
+        if let dayPlannerSettingsData { record.dayPlannerSettingsData = dayPlannerSettingsData }
     }
 }
 
