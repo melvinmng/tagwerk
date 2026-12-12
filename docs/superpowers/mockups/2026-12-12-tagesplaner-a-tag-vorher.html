@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Tagesplaner · (a) Planen › Tag, bevor geplant wird</title>
+<style>
+  /* Mockup frame uses the host theme (with fallbacks); phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 38px 0 4px; padding-top: 16px; border-top: 1px solid rgba(128,128,128,.3); }
+  h3.q { font-size: 15px; margin: 30px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .lead { color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.5; max-width: 980px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(392px, 1fr)); gap: 22px; align-items: start; }
+  .label { font: 600 13px var(--font-sans, system-ui); color: var(--muted-foreground, #777); margin: 0 0 8px 4px; }
+  .label b { color: var(--foreground, CanvasText); }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: var(--foreground, CanvasText); border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .code.r { background: #30d158; color: #000; }
+  .rec { background: #30d158; color: #000; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; margin-left: 4px; }
+  .pc { font-size: 12.5px; color: var(--muted-foreground, #777); line-height: 1.5; margin: 8px 4px 0; max-width: 390px; }
+  .pc b { color: var(--foreground, CanvasText); }
+  .box { border: 1px solid rgba(48,209,88,.5); background: rgba(48,209,88,.07); border-radius: 12px; padding: 12px 16px; margin-top: 16px; line-height: 1.55; font-size: 13px; max-width: 1100px; }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul, .box ol { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  .box.neutral { border-color: rgba(128,128,128,.4); background: rgba(128,128,128,.07); }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+  a { color: inherit; }
+  .navline { font-size: 13px; color: var(--muted-foreground, #777); margin: 0 0 14px; line-height: 1.7; }
+  .tablewrap { overflow-x: auto; }
+  table.sum { border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+  table.sum td, table.sum th { padding: 5px 14px 5px 0; vertical-align: top; text-align: left; border-bottom: 1px solid rgba(128,128,128,.22); }
+  table.sum th { font-size: 12px; color: var(--muted-foreground, #777); }
+
+  .phone {
+    --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a; --text: #fff; --sub: #8e8e93; --dim: #c7c7cc;
+    --blue: #0a84ff; --green: #30d158; --sheet: #111113; --row: #2c2c2e; --segon: #636366; --frame: #2a2a2c;
+    --tg: #30d158; --to: #ff9f0a; --tr: #ff6961; --tob: rgba(255,159,10,.16); --band: rgba(10,132,255,.22);
+    --purple: #bf5af2; --pt: #e9cdfb; --pb: rgba(191,90,242,.16); --gb: rgba(48,209,88,.22); --hatch: #232326;
+    background: var(--bg); color: var(--text); border-radius: 28px; padding: 14px 12px;
+    font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif; border: 6px solid var(--frame);
+    width: 390px; max-width: 100%; box-sizing: border-box; position: relative; overflow: hidden;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --card: #fff; --card2: #e3e3e8; --sep: #d1d1d6; --text: #000; --sub: #6c6c70; --dim: #3c3c43;
+    --blue: #007aff; --green: #34c759; --sheet: #f2f2f7; --row: #fff; --segon: #fff; --frame: #c7c7cc;
+    --tg: #1f7a35; --to: #a84400; --tr: #b91c1c; --tob: rgba(168,68,0,.12); --band: rgba(0,122,255,.16);
+    --purple: #af52de; --pt: #5b1a8c; --pb: rgba(175,82,222,.12); --gb: rgba(52,199,89,.2); --hatch: #ececf0;
+  }
+  .phone.sheetbg { background: var(--sheet); }
+  .phone.snip { border-radius: 20px; }
+  .new { box-shadow: inset 3px 0 0 #ffd60a; }
+
+  .status { display: flex; justify-content: space-between; font: 600 13px system-ui; padding: 0 12px 10px; }
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px; font: 600 15px system-ui; }
+  .nav span { color: var(--blue); font-size: 15px; font-weight: 400; min-width: 76px; }
+  .nav span:last-child { text-align: right; }
+  .nav span.s { font-weight: 600; }
+  .big { font: 800 28px system-ui; padding: 2px 4px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .big span { font: 400 22px system-ui; color: var(--blue); }
+  .seg { display: flex; background: var(--card2); border-radius: 99px; padding: 2px; margin-bottom: 10px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 2px; font-size: 13px; border-radius: 99px; color: var(--dim); }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .seg.in { margin: 6px 0 2px; }
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 15px system-ui; padding: 2px 6px 10px; }
+  .nb span { color: var(--blue); font-weight: 400; min-width: 40px; }
+  .nb span:last-child { text-align: right; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 12px 12px 4px; display: flex; justify-content: space-between; }
+  .fh i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--blue); font-weight: 400; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 3px 12px 8px; }
+  .fs { background: var(--row); border-radius: 14px; margin-bottom: 4px; overflow: hidden; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--sep); font-size: 14px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .v { color: var(--sub); text-align: right; font-size: 13.5px; white-space: nowrap; }
+  .fr.col { display: block; }
+  .fr small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; line-height: 1.35; }
+  .fr.a { color: var(--blue); }
+  .fr.d { color: var(--tr); }
+  .fr .t { flex: 1; min-width: 0; }
+  .tog { width: 46px; height: 28px; border-radius: 99px; background: rgba(120,120,128,.36); position: relative; flex-shrink: 0; }
+  .tog::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .tog.on { background: var(--green); }
+  .tog.on::after { left: 20px; }
+  .tabs { display: flex; background: var(--card); border-radius: 99px; margin-top: 12px; padding: 6px 4px; }
+  .tabs span { flex: 1; text-align: center; font-size: 10px; color: var(--sub); line-height: 1.25; }
+  .tabs span b { display: block; font-size: 17px; font-weight: 400; }
+  .tabs span.on { color: var(--blue); font-weight: 600; }
+  .dim { opacity: .45; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; font: 600 11px system-ui; border-radius: 99px; padding: 2px 8px; white-space: nowrap; }
+  .tag.rule { color: var(--pt); background: var(--pb); }
+  .tag.calc { color: var(--sub); border: 1px solid var(--sep); }
+  .tag.ai { color: var(--pt); border: 1px dashed var(--purple); }
+  .tag.me { color: var(--tg); border: 1px solid var(--tg); }
+
+  /* Day planner specific */
+  .cap { background: var(--card); border-radius: 18px; padding: 10px 12px; margin-bottom: 8px; }
+  .cap .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .cap .top b { font-size: 17px; }
+  .cap .top span { color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .cap .bar { height: 6px; border-radius: 99px; background: var(--card2); overflow: hidden; margin-top: 6px; }
+  .cap .bar i { display: block; height: 100%; border-radius: 99px; background: var(--blue); }
+  .cap .bar i.o { background: var(--to); }
+  .cap .sub2 { color: var(--sub); font-size: 11.5px; margin-top: 5px; line-height: 1.4; }
+  .cap .sub2.w { color: var(--to); }
+  .cap hr { border: 0; border-top: 1px solid var(--sep); margin: 9px 0; }
+  .zone { margin: 0 -12px; padding: 0 12px; }
+  .act { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn { border-radius: 99px; padding: 7px 13px; font: 600 13.5px system-ui; display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+  .btn.b { background: var(--band); color: var(--blue); }
+  .btn.p { background: var(--pb); color: var(--pt); }
+  .btn.pp { background: var(--purple); color: #fff; }
+  .btn.g { background: var(--card2); color: var(--dim); }
+  .btn.bb { background: var(--blue); color: #fff; }
+  .pvh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .pvh b { font-size: 15px; }
+  .wr { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; color: var(--to); background: var(--tob); border-radius: 10px; padding: 6px 9px; margin: 7px 0 0; }
+  .wr.o { color: var(--dim); background: var(--card2); }
+  .wr i { font-style: normal; margin-left: auto; color: var(--sub); }
+  .un { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .un b { font-size: 14px; color: var(--tg); }
+  .un span.t { color: var(--sub); font-size: 12px; display: block; margin-top: 1px; }
+  .hg { position: relative; background: var(--card); border-radius: 16px; margin-bottom: 8px; overflow: hidden; }
+  .hg .h { position: absolute; left: 0; right: 0; border-top: 1px solid var(--sep); }
+  .hg .h span { position: absolute; left: 6px; top: 2px; font-size: 10px; color: var(--sub); }
+  .hg .ev { position: absolute; left: 44px; right: 6px; border-radius: 8px; padding: 3px 8px; font-size: 12.5px; line-height: 1.25; box-sizing: border-box; overflow: hidden; }
+  .hg .ev small { display: block; font-size: 10.5px; color: var(--sub); margin-top: 1px; }
+  .hg .ev.x { background: repeating-linear-gradient(135deg, var(--card2) 0 6px, var(--hatch) 6px 12px); border-left: 4px solid var(--sub); color: var(--dim); }
+  .hg .ev.e { background: var(--band); border-left: 4px solid var(--blue); }
+  .hg .ev.l { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--hatch) 6px 12px); color: var(--sub); }
+  .hg .ev.p { background: var(--gb); border-left: 4px solid var(--green); }
+  .hg .ev.s { background: var(--pb); border: 1.5px dashed var(--purple); color: var(--pt); padding-right: 62px; }
+  .hg .ev.s small { color: var(--pt); opacity: .85; }
+  .hg .ev.s.w { border-color: var(--to); }
+  .hg .ev.s.w small { color: var(--to); opacity: 1; }
+  .hg .ev.m { background: var(--gb); border-left: 4px solid var(--green); box-shadow: inset 0 0 0 1.5px #ffd60a; }
+  .hg .ev.o { border: 1.5px dashed var(--sep); color: var(--sub); background: none; }
+  .hg .ev.r { background: var(--band); border: 1.5px dashed var(--blue); color: var(--text); padding-right: 62px; }
+  .hg .ev.q { border: 0; color: var(--sub); font-size: 10.5px; padding: 0 8px; text-align: center; background: none; }
+  .yn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: flex; gap: 5px; }
+  .yn b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px system-ui; background: var(--purple); color: #fff; }
+  .yn b + b { background: var(--card2); color: var(--dim); }
+  .lv { display: inline-flex; gap: 1.5px; align-items: flex-end; margin-right: 4px; vertical-align: baseline; }
+  .lv i { width: 3px; border-radius: 1px; background: currentColor; opacity: .28; }
+  .lv i:nth-child(1) { height: 5px; } .lv i:nth-child(2) { height: 8px; } .lv i:nth-child(3) { height: 11px; }
+  .lv.l1 i:nth-child(1), .lv.l2 i:nth-child(-n+2), .lv.l3 i { opacity: 1; }
+  .chip { display: inline-flex; align-items: baseline; font: 600 10.5px system-ui; border-radius: 99px; padding: 1px 7px; border: 1px solid var(--sep); color: var(--dim); white-space: nowrap; }
+  .chip.u { border-style: dashed; color: var(--sub); }
+  .ev .chip { border-color: currentColor; color: inherit; opacity: .9; margin-left: 4px; }
+  .tk { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-bottom: 1px solid var(--sep); font-size: 13.5px; }
+  .tk:last-child { border-bottom: 0; }
+  .tk .c { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--sub); flex-shrink: 0; }
+  .tk .t { flex: 1; min-width: 0; }
+  .tk .t small { display: block; color: var(--sub); font-size: 11.5px; }
+  .tk .t small.d { color: var(--to); }
+  .tk .r { text-align: right; color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .tk .r .chip { margin-top: 3px; }
+  .cps { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); background: var(--card2); border-radius: 99px; padding: 9px 14px; font-size: 13px; display: flex; gap: 12px; white-space: nowrap; box-shadow: 0 8px 24px rgba(0,0,0,.45); z-index: 5; }
+  .cps b { color: var(--blue); font-weight: 600; }
+  .menu { background: var(--card2); border-radius: 12px; margin: 6px 0 0; overflow: hidden; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+  .menu div { padding: 9px 12px; font-size: 13.5px; border-bottom: 1px solid var(--sep); }
+  .menu div:last-child { border-bottom: 0; }
+  .why { padding-left: 18px; margin: 4px 0; font-size: 13.5px; line-height: 1.45; }
+  .why li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<h1>Tagwerk · Tagesplaner ohne KI · Mockups DT · (a) Planen › Tag, bevor geplant wird</h1><p class="lead">Der Knopf „Tag planen“ sitzt in der Kapazitätskarte, neben dem KI-Knopf. Solange niemand tippt, zeigt der Tag nur, was der Nutzer selbst eingetragen hat. Der gelbe Rand markiert in allen Bildern das Neue. Entwurf: <code>docs/superpowers/specs/2026-12-12-deterministischer-tagesplaner-design.md</code>. Vorschlag, nichts davon ist umgesetzt.</p><p class="navline"><b>(a) Planen › Tag, bevor geplant wird</b> · <a href="2026-12-12-tagesplaner-b-vorschau.html">(b) Vorschau des Vorschlags</a> · <a href="2026-12-12-tagesplaner-c-angewendet.html">(c) Nach dem Anwenden</a> · <a href="2026-12-12-tagesplaner-d-anspruch-editor.html">(d) Anspruch im Aufgaben-Editor</a> · <a href="2026-12-12-tagesplaner-e-einstellungen.html">(e) Einstellungen des Planers</a> · <a href="2026-12-12-tagesplaner-f-varianten.html">(f) Varianten zu offenen Entscheidungen</a></p><div class="grid"><div><p class="label"><b>Tag vorher</b> · dunkel</p><div class="phone"><div class="status"><span>08:31</span><span>5G ▮▮▮</span></div><div class="big">Planen<span>＋</span></div><div class="seg"><span class="on">Tag</span><span>Woche</span><span>Monat</span></div><div class="nb"><span>‹</span>Heute · Mi., 18. Nov.<span>›</span></div><div class="cap"><div class="top"><b>5 h 50 min frei</b><span>6 h 30 min offen</span></div><div class="bar"><i class="o" style="width:100%"></i></div><div class="sub2 w">40 min mehr Aufgaben als freie Zeit</div><hr><div class="zone new"><div class="act"><span class="btn b">▦ Tag planen</span><span class="btn p">✦ Mit KI planen</span></div><div class="sub2">Geplant wird nur, wenn du tippst. Ohne Knopf bleibt alles so, wie du es einträgst.</div></div></div><div class="hg" style="height:504px"><div class="h" style="top:0px"><span>09:00</span></div><div class="h" style="top:56px"><span>10:00</span></div><div class="h" style="top:112px"><span>11:00</span></div><div class="h" style="top:168px"><span>12:00</span></div><div class="h" style="top:224px"><span>13:00</span></div><div class="h" style="top:280px"><span>14:00</span></div><div class="h" style="top:336px"><span>15:00</span></div><div class="h" style="top:392px"><span>16:00</span></div><div class="h" style="top:448px"><span>17:00</span></div><div class="ev x" style="top:57px;height:26px">🔒 Team-Jour-fixe · gesperrt</div><div class="ev l" style="top:169px;height:54px">Mittagspause</div><div class="ev e" style="top:393px;height:54px">Zahnarzt <small>eigener Termin</small></div></div><div class="fh">Noch einzuplanen · 6<i>Sortieren</i></div><div class="fs"><div class="tk"><span class="c"></span><span class="t">Angebot Müller prüfen<small class="d">P1 · fällig heute 12:00</small></span><span class="r">60 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Konzept Onboarding schreiben<small>P2</small></span><span class="r">90 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Code-Review PR 412<small>P2</small></span><span class="r">60 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">E-Mails beantworten<small>P3</small></span><span class="r">30 min<br><span class="chip"><span class="lv l1"><i></i><i></i><i></i></span>niedrig</span></span></div><div class="tk"><span class="c"></span><span class="t">Quartalsbericht lesen<small>P3</small></span><span class="r">2 h<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Reisekosten einreichen<small>P3</small></span><span class="r">30 min<br><span class="chip u"><span class="lv l0"><i></i><i></i><i></i></span>keine Angabe</span></span></div></div><div class="tabs"><span class="on"><b>▦</b>Planen</span><span><b>☑</b>Aufgaben</span><span><b>＋</b>Erfassen</span><span><b>⚙</b>Einstellungen</span></div></div><p class="pc"><b>Zwei Knöpfe, zwei Wege:</b> „Tag planen“ rechnet nach Regeln, ohne KI und ohne Netz, und ist auch ohne KI-Anmeldung da. Der bisherige KI-Knopf hieß ebenfalls „Tag planen“ und heißt hier „Mit KI planen“ (Entscheidung DT4). <b>Anspruch</b> steht als Wort an jeder Aufgabe; die Balken sind Zusatz. „Reisekosten“ hat keine Angabe.</p></div><div><p class="label"><b>Tag vorher</b> · hell</p><div class="phone light"><div class="status"><span>08:31</span><span>5G ▮▮▮</span></div><div class="big">Planen<span>＋</span></div><div class="seg"><span class="on">Tag</span><span>Woche</span><span>Monat</span></div><div class="nb"><span>‹</span>Heute · Mi., 18. Nov.<span>›</span></div><div class="cap"><div class="top"><b>5 h 50 min frei</b><span>6 h 30 min offen</span></div><div class="bar"><i class="o" style="width:100%"></i></div><div class="sub2 w">40 min mehr Aufgaben als freie Zeit</div><hr><div class="zone new"><div class="act"><span class="btn b">▦ Tag planen</span><span class="btn p">✦ Mit KI planen</span></div><div class="sub2">Geplant wird nur, wenn du tippst. Ohne Knopf bleibt alles so, wie du es einträgst.</div></div></div><div class="hg" style="height:504px"><div class="h" style="top:0px"><span>09:00</span></div><div class="h" style="top:56px"><span>10:00</span></div><div class="h" style="top:112px"><span>11:00</span></div><div class="h" style="top:168px"><span>12:00</span></div><div class="h" style="top:224px"><span>13:00</span></div><div class="h" style="top:280px"><span>14:00</span></div><div class="h" style="top:336px"><span>15:00</span></div><div class="h" style="top:392px"><span>16:00</span></div><div class="h" style="top:448px"><span>17:00</span></div><div class="ev x" style="top:57px;height:26px">🔒 Team-Jour-fixe · gesperrt</div><div class="ev l" style="top:169px;height:54px">Mittagspause</div><div class="ev e" style="top:393px;height:54px">Zahnarzt <small>eigener Termin</small></div></div><div class="fh">Noch einzuplanen · 6<i>Sortieren</i></div><div class="fs"><div class="tk"><span class="c"></span><span class="t">Angebot Müller prüfen<small class="d">P1 · fällig heute 12:00</small></span><span class="r">60 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Konzept Onboarding schreiben<small>P2</small></span><span class="r">90 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Code-Review PR 412<small>P2</small></span><span class="r">60 min<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">E-Mails beantworten<small>P3</small></span><span class="r">30 min<br><span class="chip"><span class="lv l1"><i></i><i></i><i></i></span>niedrig</span></span></div><div class="tk"><span class="c"></span><span class="t">Quartalsbericht lesen<small>P3</small></span><span class="r">2 h<br><span class="chip"><span class="lv l3"><i></i><i></i><i></i></span>hoch</span></span></div><div class="tk"><span class="c"></span><span class="t">Reisekosten einreichen<small>P3</small></span><span class="r">30 min<br><span class="chip u"><span class="lv l0"><i></i><i></i><i></i></span>keine Angabe</span></span></div></div><div class="tabs"><span class="on"><b>▦</b>Planen</span><span><b>☑</b>Aufgaben</span><span><b>＋</b>Erfassen</span><span><b>⚙</b>Einstellungen</span></div></div></div></div><div class="box neutral"><h3>Was hier nicht passiert</h3><ul><li>Kein Vorschlag beim Öffnen, beim Zurückkehren in die App, nach einer neuen Aufgabe oder einem neuen Termin.</li><li>Kein Hinweis „Du solltest planen“. Wer den Knopf nie tippt, plant weiter von Hand.</li><li>An vergangenen und freien Tagen gibt es den Knopf nicht.</li></ul></div>
+</body>
+</html>
