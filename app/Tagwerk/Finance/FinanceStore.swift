@@ -1,0 +1,442 @@
+import Foundation
+import Observation
+import SwiftData
+import TagwerkCore
+
+/// The values of a recurring item as a view edits them. The store applies the rules (positive amount, interval 1...24).
+struct FinanceRecurringDraft: Equatable {
+    var title = ""
+    var direction: FinanceItemDirection = .expense
+    var amountCents = 0
+    var intervalMonths = 1
+    var anchorDayKey = ""
+    var endDayKey: String?
+    var adjustBasisPointsPerYear: Int?
+    var category: FinanceCategory = .other
+    var cancelByDayKey: String?
+    var goalID: UUID?
+    var note = ""
+}
+
+/// The values of a one-off planned item as a view edits them.
+struct FinancePlannedItemDraft: Equatable {
+    var title = ""
+    var direction: FinanceItemDirection = .expense
+    var amountCents = 0
+    var dayKey = ""
+    var isIncluded = true
+    var note = ""
+}
+
+/// The values of a savings goal as a view edits them.
+struct FinanceGoalDraft: Equatable {
+    var title = ""
+    var targetCents = 0
+    var targetDayKey = ""
+    var savedCents = 0
+    var accountID: UUID?
+}
+
+/// The finance data on this device: accounts, balances, recurring and planned items, goals and stored calculations. The only place
+/// that writes the six finance models (`FinanceRecords.swift`); views and models read through it and never change a record
+/// themselves. Nothing here leaves the device except in an encrypted backup.
+@MainActor
+@Observable
+final class FinanceStore {
+    @ObservationIgnored let context: ModelContext
+    @ObservationIgnored let now: () -> Date
+    @ObservationIgnored let calendar: Calendar
+    /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
+    private(set) var revision = 0
+
+    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
+        self.context = context
+        self.now = now
+        self.calendar = calendar
+    }
+
+    /// The calendar day of the store's clock.
+    var today: PlanDay { PlanDay(date: now(), calendar: calendar) }
+
+    // MARK: Accounts
+
+    /// By `sortIndex`, then by the time they were created.
+    func accounts(includingArchived: Bool = false) -> [FinanceAccountRecord] {
+        _ = revision
+        let all = (try? context.fetch(FetchDescriptor<FinanceAccountRecord>())) ?? []
+        return all.filter { includingArchived || !$0.isArchived }.sorted {
+            ($0.sortIndex, $0.createdAt, $0.id.uuidString) < ($1.sortIndex, $1.createdAt, $1.id.uuidString)
+        }
+    }
+
+    func account(_ id: UUID) -> FinanceAccountRecord? {
+        _ = revision
+        return accountRecord(id)
+    }
+
+    /// `nil` when the name is empty after trimming. The new account goes to the end of the list.
+    @discardableResult
+    func addAccount(name: String, kind: FinanceAccountKind) -> FinanceAccountRecord? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let all = (try? context.fetch(FetchDescriptor<FinanceAccountRecord>())) ?? []
+        let record = FinanceAccountRecord(name: trimmed, kind: kind, createdAt: now())
+        record.sortIndex = (all.map(\.sortIndex).max() ?? -1) + 1
+        context.insert(record)
+        save()
+        return record
+    }
+
+    /// `false` when the account does not exist or the name is empty after trimming.
+    @discardableResult
+    func updateAccount(_ id: UUID, name: String, kind: FinanceAccountKind, countsAsLiquid: Bool, note: String) -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let record = accountRecord(id), !trimmed.isEmpty else { return false }
+        record.name = trimmed
+        record.kind = kind
+        record.countsAsLiquid = countsAsLiquid
+        record.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        save()
+        return true
+    }
+
+    /// An archived account leaves the lists and the sums; its history stays.
+    func archive(_ id: UUID, _ archived: Bool = true) {
+        guard let record = accountRecord(id) else { return }
+        record.isArchived = archived
+        save()
+    }
+
+    /// Removes the account and its balances; a goal that read the account keeps its typed amount.
+    func deleteAccount(_ id: UUID) {
+        guard let record = accountRecord(id) else { return }
+        balanceRecords(of: id).forEach { context.delete($0) }
+        for goal in goalRecords() where goal.accountID == id { goal.accountID = nil }
+        context.delete(record)
+        save()
+    }
+
+    // MARK: Balances
+
+    /// Newest day first.
+    func balances(of accountID: UUID) -> [FinanceBalanceRecord] {
+        _ = revision
+        return balanceRecords(of: accountID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
+    }
+
+    func latestBalance(of accountID: UUID) -> FinanceBalanceRecord? {
+        balances(of: accountID).first
+    }
+
+    /// Writes the balance of an account on a day; an existing balance of that day is replaced. `nil` when the account does not
+    /// exist or the day lies after today.
+    @discardableResult
+    func setBalance(accountID: UUID, day: PlanDay, cents: Int) -> FinanceBalanceRecord? {
+        guard accountRecord(accountID) != nil, day <= today else { return nil }
+        let record = writeBalance(accountID: accountID, dayKey: NoteDayKey.string(day), cents: cents)
+        save()
+        return record
+    }
+
+    func deleteBalance(_ id: UUID) {
+        guard let record = try? context.fetch(FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.id == id })).first else { return }
+        context.delete(record)
+        save()
+    }
+
+    /// Writes one balance for every account that is not archived (the sheet "Stände eintragen"). An empty value takes over the
+    /// newest balance up to that day; an account that has none yet gets no balance. Nothing is written when the day lies after
+    /// today.
+    @discardableResult
+    func recordBalances(day: PlanDay, values: [UUID: Int?]) -> [FinanceBalanceRecord] {
+        guard day <= today else { return [] }
+        let dayKey = NoteDayKey.string(day)
+        var written: [FinanceBalanceRecord] = []
+        for account in accounts() {
+            let typed = values[account.id] ?? nil
+            let cents = typed ?? balanceRecords(of: account.id).filter { $0.dayKey <= dayKey }
+                .max { ($0.dayKey, $0.createdAt) < ($1.dayKey, $1.createdAt) }?.amountCents
+            guard let cents else { continue }
+            written.append(writeBalance(accountID: account.id, dayKey: dayKey, cents: cents))
+        }
+        if !written.isEmpty { save() }
+        return written
+    }
+
+    // MARK: Recurring items
+
+    /// Oldest first.
+    func recurring() -> [FinanceRecurringRecord] {
+        _ = revision
+        return recurringRecords().sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+    }
+
+    @discardableResult
+    func addRecurring(_ draft: FinanceRecurringDraft) -> FinanceRecurringRecord {
+        let record = FinanceRecurringRecord(title: "", direction: draft.direction, amountCents: 0, createdAt: now())
+        apply(draft, to: record)
+        context.insert(record)
+        save()
+        return record
+    }
+
+    @discardableResult
+    func update(recurring id: UUID, _ draft: FinanceRecurringDraft) -> Bool {
+        guard let record = recurringRecord(id) else { return false }
+        apply(draft, to: record)
+        save()
+        return true
+    }
+
+    func deleteRecurring(_ id: UUID) {
+        guard let record = recurringRecord(id) else { return }
+        context.delete(record)
+        save()
+    }
+
+    func setPaused(_ id: UUID, _ paused: Bool) {
+        guard let record = recurringRecord(id) else { return }
+        record.isPaused = paused
+        save()
+    }
+
+    // MARK: Planned items
+
+    /// By day, then oldest first.
+    func plannedItems() -> [FinancePlannedItemRecord] {
+        _ = revision
+        return plannedRecords().sorted { ($0.dayKey, $0.createdAt, $0.id.uuidString) < ($1.dayKey, $1.createdAt, $1.id.uuidString) }
+    }
+
+    @discardableResult
+    func addPlannedItem(_ draft: FinancePlannedItemDraft) -> FinancePlannedItemRecord {
+        let record = FinancePlannedItemRecord(title: "", direction: .expense, amountCents: 0, dayKey: "", createdAt: now())
+        apply(draft, to: record)
+        context.insert(record)
+        save()
+        return record
+    }
+
+    @discardableResult
+    func update(plannedItem id: UUID, _ draft: FinancePlannedItemDraft) -> Bool {
+        guard let record = plannedRecord(id) else { return false }
+        apply(draft, to: record)
+        save()
+        return true
+    }
+
+    func deletePlannedItem(_ id: UUID) {
+        guard let record = plannedRecord(id) else { return }
+        context.delete(record)
+        save()
+    }
+
+    func setIncluded(_ id: UUID, _ included: Bool) {
+        guard let record = plannedRecord(id) else { return }
+        record.isIncluded = included
+        save()
+    }
+
+    // MARK: Goals
+
+    /// By target day, then oldest first.
+    func goals() -> [FinanceGoalRecord] {
+        _ = revision
+        return goalRecords().sorted { ($0.targetDayKey, $0.createdAt, $0.id.uuidString) < ($1.targetDayKey, $1.createdAt, $1.id.uuidString) }
+    }
+
+    @discardableResult
+    func addGoal(_ draft: FinanceGoalDraft) -> FinanceGoalRecord {
+        let record = FinanceGoalRecord(title: "", targetCents: 0, targetDayKey: "", createdAt: now())
+        apply(draft, to: record)
+        context.insert(record)
+        save()
+        return record
+    }
+
+    @discardableResult
+    func update(goal id: UUID, _ draft: FinanceGoalDraft) -> Bool {
+        guard let record = goalRecords().first(where: { $0.id == id }) else { return false }
+        apply(draft, to: record)
+        save()
+        return true
+    }
+
+    /// Removes the goal; a recurring item that pointed at it stays and loses the link.
+    func deleteGoal(_ id: UUID) {
+        guard let record = goalRecords().first(where: { $0.id == id }) else { return }
+        for item in recurringRecords() where item.goalID == id { item.goalID = nil }
+        context.delete(record)
+        save()
+    }
+
+    // MARK: Calculations
+
+    /// Newest first.
+    func calculations() -> [FinanceCalculationRecord] {
+        _ = revision
+        return calculationRecords().sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+    }
+
+    /// Stores the inputs of a calculation (JSON of the `Codable` input) with the version of their format.
+    @discardableResult
+    func saveCalculation(kind: FinanceCalculationKind, title: String, parameters: Data, version: Int = 1) -> FinanceCalculationRecord {
+        let record = FinanceCalculationRecord(kind: kind, title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                                              parameters: parameters, createdAt: now())
+        record.parametersVersion = version
+        context.insert(record)
+        save()
+        return record
+    }
+
+    func renameCalculation(_ id: UUID, title: String) {
+        guard let record = calculationRecords().first(where: { $0.id == id }) else { return }
+        record.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        save()
+    }
+
+    func deleteCalculation(_ id: UUID) {
+        guard let record = calculationRecords().first(where: { $0.id == id }) else { return }
+        context.delete(record)
+        save()
+    }
+
+    // MARK: Task references
+
+    /// Remembers the task created for the cancellation of a recurring item (`nil` forgets it).
+    func setCancelTaskKey(_ key: String?, for id: UUID) {
+        guard let record = recurringRecord(id) else { return }
+        record.cancelTaskKey = key
+        save()
+    }
+
+    func recurring(forCancelTaskKey key: String) -> FinanceRecurringRecord? {
+        _ = revision
+        return recurringRecords().first { $0.cancelTaskKey == key }
+    }
+
+    // MARK: Everything
+
+    /// Any record of the six models exists.
+    var hasData: Bool {
+        _ = revision
+        return !((try? context.fetch(FetchDescriptor<FinanceAccountRecord>())) ?? []).isEmpty
+            || !((try? context.fetch(FetchDescriptor<FinanceBalanceRecord>())) ?? []).isEmpty
+            || !recurringRecords().isEmpty || !plannedRecords().isEmpty || !goalRecords().isEmpty || !calculationRecords().isEmpty
+    }
+
+    /// Removes all six models and sets the estimates, the buffer, the tax values and the reference to the balance task back
+    /// to their start values. The switches of the area stay as they are.
+    func deleteAll() {
+        for record in (try? context.fetch(FetchDescriptor<FinanceAccountRecord>())) ?? [] { context.delete(record) }
+        for record in (try? context.fetch(FetchDescriptor<FinanceBalanceRecord>())) ?? [] { context.delete(record) }
+        recurringRecords().forEach { context.delete($0) }
+        plannedRecords().forEach { context.delete($0) }
+        goalRecords().forEach { context.delete($0) }
+        calculationRecords().forEach { context.delete($0) }
+        if let settings = try? context.fetch(FetchDescriptor<AppSettings>()).first {
+            let start = AppSettings()
+            settings.financeVariableSpendingCents = start.financeVariableSpendingCents
+            settings.financeVariableMarginPercent = start.financeVariableMarginPercent
+            settings.financeBufferCents = start.financeBufferCents
+            settings.financeTaxRateMilliPercent = start.financeTaxRateMilliPercent
+            settings.financeTaxAllowanceCents = start.financeTaxAllowanceCents
+            settings.financeTaxPartialExemptionPercent = start.financeTaxPartialExemptionPercent
+            settings.financeTaxValuesDayKey = start.financeTaxValuesDayKey
+            settings.financeBalanceTaskKey = start.financeBalanceTaskKey
+        }
+        save()
+    }
+
+    /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.
+    func noteExternalChange() {
+        revision += 1
+    }
+
+    // MARK: Private
+
+    /// Writes or replaces the balance of one account and day; the caller saves.
+    private func writeBalance(accountID: UUID, dayKey: String, cents: Int) -> FinanceBalanceRecord {
+        let existing = balanceRecords(of: accountID).filter { $0.dayKey == dayKey }
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+        if let keep = existing.first {
+            // Self-heal a restored duplicate: one balance per account and day.
+            existing.dropFirst().forEach { context.delete($0) }
+            keep.amountCents = cents
+            return keep
+        }
+        let record = FinanceBalanceRecord(accountID: accountID, dayKey: dayKey, amountCents: cents, createdAt: now())
+        context.insert(record)
+        return record
+    }
+
+    private func apply(_ draft: FinanceRecurringDraft, to record: FinanceRecurringRecord) {
+        record.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        record.direction = draft.direction
+        record.amountCents = abs(draft.amountCents)
+        record.intervalMonths = min(max(draft.intervalMonths, 1), 24)
+        record.anchorDayKey = draft.anchorDayKey
+        record.endDayKey = draft.endDayKey
+        record.adjustBasisPointsPerYear = draft.adjustBasisPointsPerYear
+        record.category = draft.category
+        record.cancelByDayKey = draft.cancelByDayKey
+        // A savings goal belongs to a savings rate only.
+        record.goalID = draft.direction == .saving ? draft.goalID : nil
+        record.note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func apply(_ draft: FinancePlannedItemDraft, to record: FinancePlannedItemRecord) {
+        record.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A one-off item is income or expense; a savings direction is read as an expense.
+        record.direction = draft.direction == .income ? .income : .expense
+        record.amountCents = abs(draft.amountCents)
+        record.dayKey = draft.dayKey
+        record.isIncluded = draft.isIncluded
+        record.note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func apply(_ draft: FinanceGoalDraft, to record: FinanceGoalRecord) {
+        record.title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        record.targetCents = max(draft.targetCents, 0)
+        record.targetDayKey = draft.targetDayKey
+        record.savedCents = max(draft.savedCents, 0)
+        record.accountID = draft.accountID
+    }
+
+    private func accountRecord(_ id: UUID) -> FinanceAccountRecord? {
+        try? context.fetch(FetchDescriptor<FinanceAccountRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func balanceRecords(of accountID: UUID) -> [FinanceBalanceRecord] {
+        (try? context.fetch(FetchDescriptor<FinanceBalanceRecord>(predicate: #Predicate { $0.accountID == accountID }))) ?? []
+    }
+
+    private func recurringRecords() -> [FinanceRecurringRecord] {
+        (try? context.fetch(FetchDescriptor<FinanceRecurringRecord>())) ?? []
+    }
+
+    private func recurringRecord(_ id: UUID) -> FinanceRecurringRecord? {
+        try? context.fetch(FetchDescriptor<FinanceRecurringRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func plannedRecords() -> [FinancePlannedItemRecord] {
+        (try? context.fetch(FetchDescriptor<FinancePlannedItemRecord>())) ?? []
+    }
+
+    private func plannedRecord(_ id: UUID) -> FinancePlannedItemRecord? {
+        try? context.fetch(FetchDescriptor<FinancePlannedItemRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func goalRecords() -> [FinanceGoalRecord] {
+        (try? context.fetch(FetchDescriptor<FinanceGoalRecord>())) ?? []
+    }
+
+    private func calculationRecords() -> [FinanceCalculationRecord] {
+        (try? context.fetch(FetchDescriptor<FinanceCalculationRecord>())) ?? []
+    }
+
+    private func save() {
+        try? context.save()
+        revision += 1
+    }
+}

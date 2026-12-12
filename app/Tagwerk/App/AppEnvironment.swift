@@ -94,6 +94,8 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
     let friendsStore: FriendsStore
+    /// The finance data (accounts, balances, items, goals, calculations). Nothing of it goes to the AI, the widget or the assistant's tools.
+    let financeStore: FinanceStore
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
@@ -421,6 +423,7 @@ final class AppEnvironment {
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
         self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
         let routineDays = self.routineStore
         let noteDays = self.notes

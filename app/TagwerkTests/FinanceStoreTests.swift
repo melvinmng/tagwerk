@@ -7,10 +7,25 @@ import TagwerkCore
 /// The finance records, the schema and the settings of the finance area. All names and amounts are invented.
 @MainActor
 struct FinanceStoreTests {
+    final class Clock { var now = testNow() }
     let container: ModelContainer
+    let clock = Clock()
+    let store: FinanceStore
+    let calendar = testCalendar()
+    /// Wednesday, 18 November 2026.
+    let today = PlanDay(year: 2026, month: 11, day: 18)
 
     init() throws {
         container = try ModelContainerFactory.make(inMemory: true)
+        let clock = self.clock
+        store = FinanceStore(context: container.mainContext, now: { clock.now }, calendar: testCalendar())
+    }
+
+    private func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: calendar) }
+
+    @discardableResult
+    private func addAccount(_ name: String = "Girokonto", kind: FinanceAccountKind = .checking) throws -> FinanceAccountRecord {
+        try #require(store.addAccount(name: name, kind: kind))
     }
 
     // MARK: Schema
@@ -170,5 +185,298 @@ struct FinanceStoreTests {
         #expect(try context.fetch(FetchDescriptor<FinancePlannedItemRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<FinanceGoalRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<FinanceCalculationRecord>()).isEmpty)
+    }
+
+    // MARK: Accounts
+
+    @Test func addAccount_trimsAndRejectsEmptyNames() throws {
+        let account = try #require(store.addAccount(name: "  Girokonto \n", kind: .checking))
+        #expect(account.name == "Girokonto" && account.createdAt == clock.now)
+        #expect(store.addAccount(name: "   ", kind: .savings) == nil)
+        #expect(store.addAccount(name: "", kind: .cash) == nil)
+        #expect(store.accounts().count == 1)
+    }
+
+    @Test func addAccount_setsLiquidByKind() throws {
+        let expected: [FinanceAccountKind: Bool] = [.checking: true, .savings: true, .cash: true,
+                                                    .securities: false, .liability: false, .other: false]
+        for kind in FinanceAccountKind.allCases {
+            let account = try addAccount(kind.rawValue, kind: kind)
+            #expect(account.countsAsLiquid == expected[kind], "\(kind)")
+        }
+        #expect(store.accounts().map(\.kind) == FinanceAccountKind.allCases)
+    }
+
+    @Test func accounts_areSortedBySortIndexThenCreation() throws {
+        let first = try addAccount("A")
+        clock.now = clock.now.addingTimeInterval(60)
+        let second = try addAccount("B")
+        clock.now = clock.now.addingTimeInterval(60)
+        let third = try addAccount("C")
+        // Equal sort indexes fall back to the creation time.
+        second.sortIndex = 0
+        third.sortIndex = 0
+        first.sortIndex = 0
+        #expect(store.accounts().map(\.name) == ["A", "B", "C"])
+        first.sortIndex = 5
+        store.noteExternalChange()
+        #expect(store.accounts().map(\.name) == ["B", "C", "A"])
+        #expect(store.account(second.id)?.name == "B")
+    }
+
+    @Test func updateAccount_changesFieldsAndKeepsTheNameNonEmpty() throws {
+        let account = try addAccount()
+        #expect(store.updateAccount(account.id, name: " Gehalt ", kind: .savings, countsAsLiquid: false, note: " n "))
+        #expect(account.name == "Gehalt" && account.kind == .savings && !account.countsAsLiquid && account.note == "n")
+        #expect(!store.updateAccount(account.id, name: "  ", kind: .cash, countsAsLiquid: true, note: ""))
+        #expect(account.name == "Gehalt" && account.kind == .savings)
+        #expect(!store.updateAccount(UUID(), name: "X", kind: .cash, countsAsLiquid: true, note: ""))
+    }
+
+    // MARK: Balances
+
+    @Test func setBalance_replacesTheSameDay() throws {
+        let account = try addAccount()
+        let first = try #require(store.setBalance(accountID: account.id, day: ago(1), cents: 100_000))
+        let second = try #require(store.setBalance(accountID: account.id, day: ago(1), cents: -5_050))
+        #expect(first.id == second.id)
+        #expect(store.balances(of: account.id).count == 1)
+        #expect(store.balances(of: account.id).first?.amountCents == -5_050)
+        #expect(store.balances(of: account.id).first?.dayKey == "2026-11-17")
+        // Another day adds a balance.
+        store.setBalance(accountID: account.id, day: today, cents: 7)
+        #expect(store.balances(of: account.id).map(\.dayKey) == ["2026-11-18", "2026-11-17"])
+    }
+
+    @Test func setBalance_inTheFuture_isRefused() throws {
+        let account = try addAccount()
+        let tomorrow = today.adding(days: 1, calendar: calendar)
+        #expect(store.setBalance(accountID: account.id, day: tomorrow, cents: 1) == nil)
+        #expect(store.balances(of: account.id).isEmpty)
+        // Today itself and an unknown account.
+        #expect(store.setBalance(accountID: account.id, day: today, cents: 1) != nil)
+        #expect(store.setBalance(accountID: UUID(), day: today, cents: 1) == nil)
+    }
+
+    @Test func recordBalances_writesEveryActiveAccount_emptyKeepsTheLastValue() throws {
+        let checking = try addAccount("Giro")
+        let savings = try addAccount("Spar", kind: .savings)
+        let fresh = try addAccount("Neu")
+        let archived = try addAccount("Alt")
+        store.archive(archived.id)
+        store.setBalance(accountID: checking.id, day: ago(30), cents: 50_000)
+        store.setBalance(accountID: savings.id, day: ago(30), cents: 1_000_000)
+
+        let written = store.recordBalances(day: today, values: [checking.id: 123_456, savings.id: nil, archived.id: 9])
+        // The empty field takes over the last balance, the account without any balance gets none, the archived one is skipped.
+        #expect(Set(written.map(\.accountID)) == [checking.id, savings.id])
+        #expect(store.latestBalance(of: checking.id)?.amountCents == 123_456)
+        #expect(store.latestBalance(of: savings.id)?.amountCents == 1_000_000)
+        #expect(store.latestBalance(of: savings.id)?.dayKey == "2026-11-18")
+        #expect(store.balances(of: fresh.id).isEmpty && store.balances(of: archived.id).isEmpty)
+
+        // A second sheet for the same day replaces instead of duplicating.
+        store.recordBalances(day: today, values: [checking.id: 1])
+        #expect(store.balances(of: checking.id).count == 2 && store.latestBalance(of: checking.id)?.amountCents == 1)
+        // The future is refused as a whole.
+        #expect(store.recordBalances(day: today.adding(days: 1, calendar: calendar), values: [checking.id: 5]).isEmpty)
+    }
+
+    @Test func latestBalance_isTheNewestDay() throws {
+        let account = try addAccount()
+        store.setBalance(accountID: account.id, day: ago(5), cents: 1)
+        store.setBalance(accountID: account.id, day: ago(1), cents: 3)
+        store.setBalance(accountID: account.id, day: ago(10), cents: 2)
+        #expect(store.latestBalance(of: account.id)?.amountCents == 3)
+        let newest = try #require(store.latestBalance(of: account.id))
+        store.deleteBalance(newest.id)
+        #expect(store.latestBalance(of: account.id)?.amountCents == 1)
+        #expect(store.latestBalance(of: UUID()) == nil)
+    }
+
+    @Test func deleteAccount_removesBalances_andDetachesGoals() throws {
+        let account = try addAccount()
+        let other = try addAccount("Andere")
+        store.setBalance(accountID: account.id, day: today, cents: 100)
+        store.setBalance(accountID: other.id, day: today, cents: 200)
+        let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 1_000, targetDayKey: "2027-01-01", savedCents: 5,
+                                                  accountID: account.id))
+        store.deleteAccount(account.id)
+        #expect(store.account(account.id) == nil)
+        #expect(store.balances(of: account.id).isEmpty)
+        #expect(store.balances(of: other.id).count == 1)
+        #expect(goal.accountID == nil && goal.savedCents == 5)
+    }
+
+    @Test func archive_keepsHistory_andLeavesTheLists() throws {
+        let account = try addAccount()
+        store.setBalance(accountID: account.id, day: today, cents: 100)
+        store.archive(account.id)
+        #expect(store.accounts().isEmpty)
+        #expect(store.accounts(includingArchived: true).map(\.id) == [account.id])
+        #expect(store.balances(of: account.id).count == 1)
+        store.archive(account.id, false)
+        #expect(store.accounts().count == 1)
+    }
+
+    // MARK: Recurring items
+
+    @Test func recurring_amountIsPositive_intervalIsClamped() throws {
+        let item = store.addRecurring(FinanceRecurringDraft(title: " Miete ", direction: .expense, amountCents: -95_000, intervalMonths: 0,
+                                                            anchorDayKey: "2026-01-01"))
+        #expect(item.title == "Miete" && item.amountCents == 95_000 && item.intervalMonths == 1 && item.createdAt == clock.now)
+        var draft = FinanceRecurringDraft(title: "Jahr", direction: .expense, amountCents: 1, intervalMonths: 99)
+        #expect(store.addRecurring(draft).intervalMonths == 24)
+        draft.intervalMonths = -3
+        #expect(store.addRecurring(draft).intervalMonths == 1)
+        #expect(store.update(recurring: item.id, FinanceRecurringDraft(title: "Miete neu", direction: .income, amountCents: -1,
+                                                                       intervalMonths: 12)))
+        #expect(item.title == "Miete neu" && item.direction == .income && item.amountCents == 1 && item.intervalMonths == 12)
+        #expect(!store.update(recurring: UUID(), draft))
+        store.setPaused(item.id, true)
+        #expect(item.isPaused)
+        store.deleteRecurring(item.id)
+        #expect(store.recurring().count == 2)
+    }
+
+    @Test func recurring_goalLinkOnlyForSavings() {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Ziel", targetCents: 100, targetDayKey: "2027-01-01"))
+        let saving = store.addRecurring(FinanceRecurringDraft(title: "Rate", direction: .saving, amountCents: 10, goalID: goal.id))
+        let expense = store.addRecurring(FinanceRecurringDraft(title: "Miete", direction: .expense, amountCents: 10, goalID: goal.id))
+        #expect(saving.goalID == goal.id && expense.goalID == nil)
+    }
+
+    @Test func plannedItems_areSortedByDay_andSavingReadsAsExpense() {
+        let late = store.addPlannedItem(FinancePlannedItemDraft(title: "Spät", direction: .saving, amountCents: -500, dayKey: "2027-03-01"))
+        let early = store.addPlannedItem(FinancePlannedItemDraft(title: "Früh", direction: .income, amountCents: 700, dayKey: "2026-12-01"))
+        #expect(store.plannedItems().map(\.title) == ["Früh", "Spät"])
+        #expect(late.direction == .expense && late.amountCents == 500 && early.direction == .income)
+        store.setIncluded(early.id, false)
+        #expect(!early.isIncluded)
+        #expect(store.update(plannedItem: late.id, FinancePlannedItemDraft(title: "Neu", direction: .expense, amountCents: 1,
+                                                                           dayKey: "2026-11-30", isIncluded: false)))
+        #expect(store.plannedItems().map(\.title) == ["Neu", "Früh"])
+        store.deletePlannedItem(early.id)
+        #expect(store.plannedItems().map(\.title) == ["Neu"])
+    }
+
+    // MARK: Goals
+
+    @Test func deleteGoal_detachesItems() {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Auto", targetCents: 500_000, targetDayKey: "2028-01-01", savedCents: -3))
+        #expect(goal.savedCents == 0)
+        let rate = store.addRecurring(FinanceRecurringDraft(title: "Rate", direction: .saving, amountCents: 20_000, goalID: goal.id))
+        store.deleteGoal(goal.id)
+        #expect(store.goals().isEmpty)
+        #expect(rate.goalID == nil && rate.amountCents == 20_000 && store.recurring().count == 1)
+    }
+
+    @Test func goals_areSortedByTargetDay() {
+        store.addGoal(FinanceGoalDraft(title: "Später", targetCents: 1, targetDayKey: "2029-01-01"))
+        let sooner = store.addGoal(FinanceGoalDraft(title: "Früher", targetCents: 1, targetDayKey: "2027-01-01"))
+        #expect(store.goals().map(\.title) == ["Früher", "Später"])
+        #expect(store.update(goal: sooner.id, FinanceGoalDraft(title: " Neu ", targetCents: 9, targetDayKey: "2030-01-01", savedCents: 4)))
+        #expect(sooner.title == "Neu" && sooner.targetCents == 9 && sooner.savedCents == 4)
+        #expect(store.goals().map(\.title) == ["Später", "Neu"])
+    }
+
+    // MARK: Calculations
+
+    @Test func calculation_storesParametersAndVersion() throws {
+        let payload = Data("{\"principal\":1000}".utf8)
+        let record = store.saveCalculation(kind: .loan, title: " Auto ", parameters: payload)
+        #expect(record.kind == .loan && record.title == "Auto" && record.parameters == payload && record.parametersVersion == 1)
+        let versioned = store.saveCalculation(kind: .investment, title: "Depot", parameters: payload, version: 3)
+        #expect(versioned.parametersVersion == 3)
+        store.renameCalculation(record.id, title: " Neu ")
+        #expect(record.title == "Neu")
+        #expect(store.calculations().count == 2)
+        store.deleteCalculation(record.id)
+        #expect(store.calculations().map(\.id) == [versioned.id])
+    }
+
+    // MARK: Task references
+
+    @Test func cancelTaskKey_roundTripsAndFindsTheItem() {
+        let item = store.addRecurring(FinanceRecurringDraft(title: "Abo", direction: .expense, amountCents: 999))
+        #expect(store.recurring(forCancelTaskKey: "local:1") == nil)
+        store.setCancelTaskKey("local:1", for: item.id)
+        #expect(item.cancelTaskKey == "local:1")
+        #expect(store.recurring(forCancelTaskKey: "local:1")?.id == item.id)
+        store.setCancelTaskKey(nil, for: item.id)
+        #expect(store.recurring(forCancelTaskKey: "local:1") == nil)
+    }
+
+    // MARK: Everything
+
+    @Test func deleteAll_leavesNothing_andResetsAmounts_butKeepsSwitches() throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let account = try addAccount()
+        store.setBalance(accountID: account.id, day: today, cents: 100)
+        let goal = store.addGoal(FinanceGoalDraft(title: "Z", targetCents: 1, targetDayKey: "2027-01-01"))
+        store.addRecurring(FinanceRecurringDraft(title: "R", direction: .income, amountCents: 1, goalID: goal.id))
+        store.addPlannedItem(FinancePlannedItemDraft(title: "P", dayKey: "2027-01-01"))
+        store.saveCalculation(kind: .savingsPlan, title: "S", parameters: Data())
+        settings.financeEnabled = true
+        settings.financeIntroShown = true
+        settings.financeEncryptionPromptShown = true
+        settings.financeLockEnabled = false
+        settings.financeInBackup = false
+        settings.financeCancelTaskOffered = false
+        settings.financeBalanceTaskOffered = false
+        settings.financeVariableSpendingCents = 40_000
+        settings.financeVariableMarginPercent = 25
+        settings.financeBufferCents = 50_000
+        settings.financeTaxRateMilliPercent = 1
+        settings.financeTaxAllowanceCents = 2
+        settings.financeTaxPartialExemptionPercent = 0
+        settings.financeTaxValuesDayKey = "2026-11-01"
+        settings.financeBalanceTaskKey = "local:9"
+
+        store.deleteAll()
+
+        #expect(!store.hasData)
+        #expect(store.accounts(includingArchived: true).isEmpty && store.recurring().isEmpty && store.plannedItems().isEmpty)
+        #expect(store.goals().isEmpty && store.calculations().isEmpty && store.balances(of: account.id).isEmpty)
+        #expect(settings.financeVariableSpendingCents == 0 && settings.financeVariableMarginPercent == 15 && settings.financeBufferCents == 0)
+        #expect(settings.financeTaxRateMilliPercent == 26_375 && settings.financeTaxAllowanceCents == 100_000)
+        #expect(settings.financeTaxPartialExemptionPercent == 30 && settings.financeTaxValuesDayKey == "" && settings.financeBalanceTaskKey == "")
+        // The switches stay.
+        #expect(settings.financeEnabled && settings.financeIntroShown && settings.financeEncryptionPromptShown)
+        #expect(!settings.financeLockEnabled && !settings.financeInBackup)
+        #expect(!settings.financeCancelTaskOffered && !settings.financeBalanceTaskOffered)
+    }
+
+    @Test func hasData() throws {
+        #expect(!store.hasData)
+        let account = try addAccount()
+        #expect(store.hasData)
+        store.deleteAccount(account.id)
+        #expect(!store.hasData)
+        store.saveCalculation(kind: .loan, title: "", parameters: Data())
+        #expect(store.hasData)
+    }
+
+    @Test func revision_increasesOnEveryChange() throws {
+        var last = store.revision
+        func expectBump(_ label: String) {
+            #expect(store.revision > last, "\(label)")
+            last = store.revision
+        }
+        let account = try addAccount(); expectBump("addAccount")
+        store.updateAccount(account.id, name: "X", kind: .cash, countsAsLiquid: true, note: ""); expectBump("updateAccount")
+        let balance = try #require(store.setBalance(accountID: account.id, day: today, cents: 1)); expectBump("setBalance")
+        store.recordBalances(day: today, values: [account.id: 2]); expectBump("recordBalances")
+        store.deleteBalance(balance.id); expectBump("deleteBalance")
+        let item = store.addRecurring(FinanceRecurringDraft(title: "R")); expectBump("addRecurring")
+        store.setPaused(item.id, true); expectBump("setPaused")
+        let planned = store.addPlannedItem(FinancePlannedItemDraft(title: "P")); expectBump("addPlannedItem")
+        store.setIncluded(planned.id, false); expectBump("setIncluded")
+        let goal = store.addGoal(FinanceGoalDraft(title: "G")); expectBump("addGoal")
+        store.deleteGoal(goal.id); expectBump("deleteGoal")
+        store.setCancelTaskKey("k", for: item.id); expectBump("setCancelTaskKey")
+        store.noteExternalChange(); expectBump("noteExternalChange")
+        store.archive(account.id); expectBump("archive")
+        store.deleteAll(); expectBump("deleteAll")
     }
 }
