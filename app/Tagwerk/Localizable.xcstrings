@@ -6873,6 +6873,16 @@
         }
       }
     },
+    "Art des Kontakts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind of contact"
+          }
+        }
+      }
+    },
     "Artikel": {
       "localizations": {
         "en": {
@@ -8016,6 +8026,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reason: %@"
+          }
+        }
+      }
+    },
+    "Bei %@ steht heute schon ein solcher Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ already has an entry like this today."
           }
         }
       }
@@ -11592,6 +11612,16 @@
         }
       }
     },
+    "Diese Person gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person no longer exists."
+          }
+        }
+      }
+    },
     "Diese Person war nicht dabei": {
       "localizations": {
         "en": {
@@ -14629,6 +14659,16 @@
         }
       }
     },
+    "Freund gesehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saw a friend"
+          }
+        }
+      }
+    },
     "Freunde": {
       "localizations": {
         "en": {
@@ -17321,6 +17361,16 @@
         }
       }
     },
+    "Hält ein Treffen, ein Telefonat oder eine Nachricht mit einem Freund für heute fest, ohne Tagwerk zu öffnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs a meeting, a call or a message with a friend for today without opening Tagwerk."
+          }
+        }
+      }
+    },
     "Häufigkeit": {
       "localizations": {
         "en": {
@@ -17979,6 +18029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ask in the evening routine"
+          }
+        }
+      }
+    },
+    "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Shortcuts app also has the action “Saw a friend”."
           }
         }
       }
@@ -21879,6 +21939,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last name (optional)"
+          }
+        }
+      }
+    },
+    "Nachricht an %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message to %@ logged for today."
           }
         }
       }
@@ -28387,6 +28457,16 @@
         }
       }
     },
+    "Telefonat mit %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call with %@ logged for today."
+          }
+        }
+      }
+    },
     "Telefoniert": {
       "localizations": {
         "en": {
@@ -28955,6 +29035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Workout type"
+          }
+        }
+      }
+    },
+    "Treffen mit %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting with %@ logged for today."
           }
         }
       }
@@ -30999,6 +31089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who is assigned after the change. Only people who can be assigned in this repository can be chosen."
+          }
+        }
+      }
+    },
+    "Wer?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who?"
           }
         }
       }

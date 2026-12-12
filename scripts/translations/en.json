@@ -3680,5 +3680,15 @@
   "Trägt ein Treffen ein": "Logs a meeting",
   "Freunde · %lld": "Friends · %lld",
   "Freunde, %lld": "Friends, %lld",
-  "Freund": "Friend"
+  "Freund": "Friend",
+  "Freund gesehen": "Saw a friend",
+  "Hält ein Treffen, ein Telefonat oder eine Nachricht mit einem Freund für heute fest, ohne Tagwerk zu öffnen.": "Logs a meeting, a call or a message with a friend for today without opening Tagwerk.",
+  "Wer?": "Who?",
+  "Art des Kontakts": "Kind of contact",
+  "Diese Person gibt es nicht mehr.": "This person no longer exists.",
+  "Bei %@ steht heute schon ein solcher Eintrag.": "%@ already has an entry like this today.",
+  "Treffen mit %@ für heute festgehalten.": "Meeting with %@ logged for today.",
+  "Telefonat mit %@ für heute festgehalten.": "Call with %@ logged for today.",
+  "Nachricht an %@ für heute festgehalten.": "Message to %@ logged for today.",
+  "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": "The Shortcuts app also has the action “Saw a friend”."
 }

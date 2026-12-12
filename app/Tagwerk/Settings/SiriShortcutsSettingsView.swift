@@ -24,7 +24,12 @@ struct SiriShortcutsSettingsView: View {
                         .foregroundStyle(.secondaryText)
                 } footer: {
                     if group.id == SiriPhraseCatalog.groups.last?.id {
-                        Text("Erkennt Siri einen Satz nicht, prüfe in der App „Kurzbefehle“, ob dort die Tagwerk-Kurzbefehle stehen, und probiere den Satz als Text über „Tippen für Siri“.").foregroundStyle(.secondaryText)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Erkennt Siri einen Satz nicht, prüfe in der App „Kurzbefehle“, ob dort die Tagwerk-Kurzbefehle stehen, und probiere den Satz als Text über „Tippen für Siri“.")
+                            // The action has no spoken phrase of its own: all ten App Shortcuts are used.
+                            Text("In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.")
+                        }
+                        .foregroundStyle(.secondaryText)
                     }
                 }
             }
