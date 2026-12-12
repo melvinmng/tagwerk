@@ -24,6 +24,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @Environment(\.dayPageExtras) private var pageExtras
     @Environment(\.isPagePreview) private var isPreview
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppEnvironment.self) private var environment
     @State private var isDragging = false
     @State private var canvasFrame: CGRect = .zero
     /// The task dragged from the panel. A gesture state: the system resets it when the drag ends or is cancelled (for
@@ -294,6 +295,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         model.showsOverdue(on: plan.day) ? model.overdue.filter { !toScheduleIDs.contains($0.id) } : []
     }
     private var openToday: [TaskItem] { plan.openToday.filter { !toScheduleIDs.contains($0.id) } }
+    /// Due follow-ups of waiting tasks and the hint for the resting ones: today's page only (the rule always reads today).
+    private var followUps: [TaskItem] { plan.day == model.today ? model.followUps.filter { !toScheduleIDs.contains($0.id) } : [] }
+    private var showsDormantHint: Bool { plan.day == model.today && model.dormantCount > 0 }
     /// "Von heute übrig" on the next planning day once today is over (MP2).
     private var leftovers: [TaskItem] { model.leftovers(on: plan.day).filter { !toScheduleIDs.contains($0.id) } }
     private var commitTitle: String { DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar) }
@@ -303,7 +307,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @ViewBuilder
     private var dayPanel: some View {
         let planned = model.timelessTasks(for: plan).filter { !toScheduleIDs.contains($0.id) }
-        if !(planned.isEmpty && openToday.isEmpty && overdueToday.isEmpty && toSchedule.isEmpty && leftovers.isEmpty) {
+        if !(planned.isEmpty && openToday.isEmpty && overdueToday.isEmpty && toSchedule.isEmpty && leftovers.isEmpty
+               && followUps.isEmpty && !showsDormantHint) {
             let dragging = taskDrag != nil
             VStack(spacing: 0) {
                 panelHeader(planned)
@@ -313,9 +318,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             panelSection(String(localized: "Noch einzuplanen"), toSchedule, commit: nil)
                             panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
+                            panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
+                                         identifier: AccessibilityID.PlanWaiting.followUp)
                             panelSection(DayPanelText.dueSectionTitle(day: plan.day, today: model.today, calendar: model.calendar),
                                          openToday, commit: .assign)
                             panelSection(String(localized: "Überfällig"), overdueToday, commit: .assign, isOverdue: true)
+                            if showsDormantHint {
+                                DormantHintRow(count: model.dormantCount, nextFollowUp: model.nextFollowUpDay, calendar: model.calendar) {
+                                    environment.showWaiting()
+                                }
+                                .padding(.top, 8)
+                            }
                         }
                         .padding(.horizontal, 10)
                         .padding(.bottom, 8)
@@ -361,6 +374,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 if !openToday.isEmpty {
                     Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
                 }
+                if !followUps.isEmpty {
+                    Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+                }
                 if !leftovers.isEmpty {
                     Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
                 }
@@ -382,10 +398,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private enum Commit { case assign, move }
 
     @ViewBuilder
-    private func panelSection(_ title: String, _ tasks: [TaskItem], commit: Commit?, isOverdue: Bool = false) -> some View {
+    private func panelSection(_ title: String, _ tasks: [TaskItem], commit: Commit?, isOverdue: Bool = false,
+                              identifier: String? = nil) -> some View {
         if !tasks.isEmpty {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(isOverdue ? Color.orangeText : Color.secondaryText)
+            let header = Text(title).font(.caption.weight(.semibold)).foregroundStyle(isOverdue ? Color.orangeText : Color.secondaryText)
                 .padding(.top, 8).padding(.bottom, 2)
+            if let identifier { header.accessibilityIdentifier(identifier) } else { header }
             ForEach(tasks) { task in panelRow(task, commit: commit, isOverdue: isOverdue) }
         }
     }
@@ -480,6 +498,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             parts.append(String(localized: "geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))"))
         }
         parts.append(task.container.name)
+        // A waiting task that stays on the page carries its badge; a due follow-up leads with its line.
+        if let note = DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingMarks[task.id.key],
+                                              today: model.today, calendar: model.calendar) {
+            parts.insert(note, at: 0)
+        }
         return parts.joined(separator: " · ")
     }
 

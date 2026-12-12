@@ -411,6 +411,7 @@ struct TaskSections: View {
     let onEditRecurring: (RecurringItem, PlanDay) -> Void
     let menuActions: (TaskItem) -> TaskMenuActions
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         let today = model.today
@@ -442,6 +443,10 @@ struct TaskSections: View {
                 }
             }
         }
+        // Today only: the rule for resting and due waiting tasks always reads today (A1).
+        if plan.day == today {
+            FollowUpSection(model: model, onOpenTask: onOpenTask, menuActions: menuActions)
+        }
         if !plan.openToday.isEmpty {
             Section {
                 ForEach(plan.openToday) { task in commitRow(task) }
@@ -458,6 +463,13 @@ struct TaskSections: View {
                 Text("Überfällig").foregroundStyle(.secondaryText)
             }
         }
+        if plan.day == today, model.dormantCount > 0 {
+            Section {
+                DormantHintRow(count: model.dormantCount, nextFollowUp: model.nextFollowUpDay, calendar: model.calendar) {
+                    environment.showWaiting()
+                }
+            }
+        }
     }
 
     private func taskRow(_ task: TaskItem, isPastDue: Bool) -> some View {
@@ -465,6 +477,12 @@ struct TaskSections: View {
             .contentShape(Rectangle())
             .onTapGesture { onOpenTask(task.id) }
             .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
+    }
+
+    /// The waiting badge of a task that stays on the page although it waits: "wartet auf …", or the follow-up line when that is due.
+    private func waitingNote(for task: TaskItem) -> String? {
+        DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingMarks[task.id.key],
+                               today: model.today, calendar: model.calendar)
     }
 
     /// The star of a focus task; only in the plan of today.
@@ -494,6 +512,7 @@ struct TaskSections: View {
                         Text("geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))")
                             .foregroundStyle(.orangeText)
                     }
+                    if let note = waitingNote(for: task) { Label(note, systemImage: "hourglass") }
                 }
                 .font(.caption).foregroundStyle(.secondaryText)
             }

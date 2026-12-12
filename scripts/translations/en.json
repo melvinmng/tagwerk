@@ -3671,5 +3671,16 @@
   "Wen hast du gesehen, Abend": "Who did you see, Evening",
   "Termine, Treffen, Freunde": "Events, Meetings, Friends",
   "Entfernen, Zurücksetzen": "Remove, Reset",
-  "Warte-Vermerke mit Person und Notiz": "Waiting marks with person and note"
+  "Warte-Vermerke mit Person und Notiz": "Waiting marks with person and note",
+  "Nachfassen": "Follow up",
+  "Zählt erst zur Auslastung, wenn du es einplanst.": "Counts towards your load only once you plan it.",
+  "Nachfassen heute": "Follow up today",
+  "Nachfassen seit %@": "Follow up since %@",
+  "wartet": "waiting",
+  "wartet auf %@": "waiting for %@",
+  "1 wartende Aufgabe ruht": "1 waiting task is resting",
+  "%lld wartende Aufgaben ruhen": "%lld waiting tasks are resting",
+  "nächste Wiedervorlage %@": "next follow-up %@",
+  "%lld nachfassen": "%lld to follow up",
+  "Anzeigen": "Show"
 }

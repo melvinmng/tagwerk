@@ -1,0 +1,205 @@
+import XCTest
+
+/// Shared steps of the UI tests for the places of "Heute" that leave out resting waiting tasks and show due follow-ups (#454): the day
+/// page ("Planen") as a list and as a grid with its panel, the drawer "Ungeplant" and the settings of the notifications. The demo data
+/// holds six local tasks with a waiting mark (`-TagwerkUITestWaiting`): "Angebot Druckerei prüfen" and "Rückruf Steuerberater" are due
+/// for a follow-up, "Vertrag zurückschicken" waits but is due today, and "Logo-Varianten", "Kaution zurück?" and "Folien einsammeln"
+/// rest. The tests check identifiers and the beginning of texts, never a date. Every audit is one test with a fresh start and the
+/// fixed clock.
+@MainActor
+class WaitingTodayUITestCase: WaitingUITestCase {
+    /// The route `plan/unplanned` (widget "Ungeplant") opens the drawer at launch.
+    override var extraLaunchArguments: [String] {
+        waitingArguments + AuditAllowlist.fixedClockArguments
+            + (name.contains("UnplannedDrawer") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
+    }
+
+    /// The header of the section "Nachfassen" on the day page (list or grid).
+    var followUpHeader: XCUIElement { app.staticTexts["plan.followUp"].firstMatch }
+
+    /// The first line of the row "n wartende Aufgaben ruhen".
+    var hintLine: XCUIElement { app.staticTexts["plan.waitingHint"].firstMatch }
+
+    /// A text of the screen that begins with `prefix`.
+    func text(beginningWith prefix: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    /// Plan › today as a list: aligns the grid to the clock, switches the page to the list and waits until it stands still.
+    func showDayList(file: StaticString = #filePath, line: UInt = #line) {
+        waitFor("Sprechstunde", file: file, line: line)
+        alignDayGridToNow(file: file, line: line)
+        let button = app.buttons["Als Liste zeigen"].firstMatch
+        eventually("The button \"Als Liste zeigen\" of the shown day is not on screen", file: file, line: line) { button.exists && button.isHittable }
+        button.tap()
+        eventually("The day did not switch to the list", file: file, line: line) { self.app.buttons["Als Stundenraster zeigen"].firstMatch.exists }
+        waitFor("Ablauf", file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+    }
+
+    /// Drags the list up until `target` can be hit; `inspect` runs after every step, for checks over the whole list. At most 25 steps.
+    func scrollThroughList(to target: XCUIElement, inspect: () -> Void = {}, file: StaticString = #filePath, line: UInt = #line) {
+        var steps = 0
+        inspect()
+        while !(target.exists && target.isHittable), steps < 25 {
+            dragPage(towardsTop: false)
+            inspect()
+            steps += 1
+        }
+        XCTAssertTrue(target.exists && target.isHittable, "\(target) is not reachable by scrolling", file: file, line: line)
+    }
+
+    /// Drags the list to its end (a drag no longer moves the last header "Überfällig"), checking after every step.
+    func scrollToEndOfList(inspect: () -> Void = {}) {
+        let header = app.staticTexts.matching(NSPredicate(format: "label == %@", "Überfällig"))
+        func headerTop() -> CGFloat? {
+            header.allElementsBoundByIndex.lazy.map(\.frame).first { $0.minX >= 0 && $0.minX < 100 }?.minY
+        }
+        var previousTop: CGFloat?
+        inspect()
+        for _ in 0..<25 {
+            dragPage(towardsTop: false)
+            inspect()
+            let top = headerTop()
+            if let top, let previousTop, abs(top - previousTop) < 1 { break }
+            previousTop = top
+        }
+        waitUntilScreenIsStable()
+    }
+
+    /// Opens the panel "Ohne Uhrzeit" of the grid.
+    func openPanel(file: StaticString = #filePath, line: UInt = #line) {
+        let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Ohne Uhrzeit")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "The panel \"Ohne Uhrzeit\" is missing", file: file, line: line)
+        header.tap()
+        eventually("The panel did not open", file: file, line: line) { self.followUpHeader.exists }
+    }
+}
+
+final class WaitingTodayUITests: WaitingTodayUITestCase {
+    func testDayPageShowsFollowUpSection() {
+        showDayList()
+        scrollThroughList(to: followUpHeader)
+        XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists, "\"Angebot Druckerei prüfen\" is not in \"Nachfassen\"")
+        XCTAssertTrue(text(beginningWith: "Anna Weber · Nachfassen").exists, "The follow-up line of the first row is missing")
+        XCTAssertTrue(text(beginningWith: "Hr. Brandt · Nachfassen seit").exists, "The follow-up line of the overdue row is missing")
+    }
+
+    func testDormantTasksAreMissingOnTheDayPage() {
+        showDayList()
+        var sawBadge = false
+        let resting = ["Logo-Varianten", "Kaution zurück?", "Folien einsammeln"]
+        scrollToEndOfList {
+            for title in resting {
+                XCTAssertFalse(self.app.staticTexts[title].firstMatch.exists, "\(title) rests and must not be on the day page")
+            }
+            if self.app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch.exists { sawBadge = true }
+        }
+        XCTAssertTrue(sawBadge, "\"Vertrag zurückschicken\" is due today and keeps its row with the waiting badge")
+        XCTAssertTrue(app.staticTexts["Vertrag zurückschicken"].firstMatch.exists)
+    }
+
+    func testDormantHintCountsAndOpensTasks() {
+        showDayList()
+        scrollThroughList(to: hintLine)
+        XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
+        XCTAssertTrue(text(beginningWith: "nächste Wiedervorlage").exists, "The second line of the hint is missing")
+        let show = app.buttons["plan.waitingHint.show"].firstMatch
+        XCTAssertTrue(show.isHittable, "The button \"Anzeigen\" is not on screen")
+        show.tap()
+        XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
+    }
+
+    func testEmptyDayPageHasNoFollowUpSectionOrHint() {
+        showDayList()
+        scrollToEndOfList {
+            XCTAssertFalse(self.followUpHeader.exists, "No marks, so no section \"Nachfassen\"")
+            XCTAssertFalse(self.hintLine.exists, "No marks, so no hint line")
+        }
+        XCTAssertFalse(followUpHeader.exists || hintLine.exists)
+    }
+
+    func testFollowUpTodayButtonPlansTheTask() {
+        showDayList()
+        let title = app.staticTexts["Rückruf Steuerberater"].firstMatch
+        scrollThroughList(to: title)
+        let line = text(beginningWith: "Hr. Brandt · Nachfassen")
+        XCTAssertTrue(line.exists, "The task does not stand under \"Nachfassen\"")
+        // The button \"Heute\" stands in the row of the title.
+        let buttons = app.buttons.matching(NSPredicate(format: "label == %@", "Heute")).allElementsBoundByIndex
+            .filter { $0.isHittable && abs($0.frame.midY - title.frame.midY) < 40 }
+        guard let button = buttons.first else { return XCTFail("The button \"Heute\" of the row is not on screen") }
+        button.tap()
+        eventually("The task still stands under \"Nachfassen\"") { !self.text(beginningWith: "Hr. Brandt · Nachfassen").exists }
+        XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.exists, "The planned task is gone from the page")
+    }
+
+    func testDayGridPanelNamesTheFollowUps() {
+        waitFor("Sprechstunde")
+        alignDayGridToNow()
+        let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 nachfassen")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: Self.timeout), "The closed panel does not name the follow-ups")
+        openPanel()
+        XCTAssertTrue(followUpHeader.exists)
+        XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
+        XCTAssertTrue(hintLine.exists, "The hint line is not in the panel")
+        XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
+    }
+
+    func testDormantTasksAreMissingInTheUnplannedDrawer() {
+        let search = app.textFields["Ungeplante suchen"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The drawer \"Ungeplant\" did not appear")
+        eventually("The drawer stayed collapsed") { search.isHittable }
+        search.tap()
+        search.typeText("Literatur")
+        XCTAssertTrue(app.staticTexts["Literatur sichten"].firstMatch.waitForExistence(timeout: Self.timeout), "A task without a mark is missing")
+        for title in ["Logo", "Kaution", "Folien"] {
+            replaceText(of: search, with: title)
+            // The drawer answers within a moment; a resting task never turns up.
+            RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.exists,
+                           "A resting task is in the drawer \"Ungeplant\" (search \(title))")
+        }
+    }
+
+    func testDayPageFollowUpAudit() throws {
+        showDayList()
+        scrollThroughList(to: followUpHeader)
+        scrollPageClearOfBarEdges()
+        try AuditAllowlist.audit(app, screen: "Planen (Liste, Nachfassen)", for: .all)
+    }
+
+    func testDayGridPanelAudit() throws {
+        waitFor("Sprechstunde")
+        alignDayGridToNow()
+        openPanel()
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Planen (Raster, Nachfassen)", for: .all)
+    }
+}
+
+/// AX5 and dark mode of the day page with follow-ups: clipped text and contrast (the Dynamic Type check belongs to the default-size run).
+final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
+    override var extraLaunchArguments: [String] {
+        ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + super.extraLaunchArguments
+    }
+
+    func testAuditDayListFollowUpLargestTextAndDark() throws {
+        showDayList()
+        scrollThroughList(to: followUpHeader)
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Nachfassen)", for: [.textClipped, .contrast])
+        scrollToEndOfList()
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Hinweis)", for: [.textClipped, .contrast])
+    }
+
+    func testAuditDayGridPanelFollowUpLargestTextAndDark() throws {
+        waitFor("Sprechstunde")
+        alignDayGridToNow()
+        openPanel()
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Raster, Nachfassen)", for: [.textClipped, .contrast])
+    }
+}

@@ -3256,6 +3256,16 @@
         }
       }
     },
+    "%lld nachfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld to follow up"
+          }
+        }
+      }
+    },
     "%lld neu": {
       "localizations": {
         "en": {
@@ -3612,6 +3622,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld ended early"
+          }
+        }
+      }
+    },
+    "%lld wartende Aufgaben ruhen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting tasks are resting"
           }
         }
       }
@@ -4610,6 +4630,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 wartende Aufgabe ruht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 waiting task is resting"
           }
         }
       }
@@ -6719,6 +6749,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Display"
+          }
+        }
+      }
+    },
+    "Anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
           }
         }
       }
@@ -21823,6 +21863,36 @@
         }
       }
     },
+    "Nachfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up"
+          }
+        }
+      }
+    },
+    "Nachfassen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up today"
+          }
+        }
+      }
+    },
+    "Nachfassen seit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up since %@"
+          }
+        }
+      }
+    },
     "Nachher": {
       "localizations": {
         "en": {
@@ -33054,6 +33124,16 @@
         }
       }
     },
+    "Zählt erst zur Auslastung, wenn du es einplanst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts towards your load only once you plan it."
+          }
+        }
+      }
+    },
     "ab %@ bis %@ · ganzer Tag %@": {
       "localizations": {
         "de": {
@@ -34640,6 +34720,16 @@
         }
       }
     },
+    "nächste Wiedervorlage %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next follow-up %@"
+          }
+        }
+      }
+    },
     "offen": {
       "localizations": {
         "en": {
@@ -35126,6 +35216,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld days ago"
+          }
+        }
+      }
+    },
+    "wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting"
+          }
+        }
+      }
+    },
+    "wartet auf %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for %@"
           }
         }
       }
