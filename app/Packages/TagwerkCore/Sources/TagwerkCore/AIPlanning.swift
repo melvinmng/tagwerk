@@ -401,7 +401,10 @@ public func makePlanInput(scope: PlanScope, days: [PlanInputDay], tasks: [TaskIt
             if lhsDue != rhsDue { return lhsDue < rhsDue }
             let lhsSource = sourceOrder[lhs.id.source] ?? 9, rhsSource = sourceOrder[rhs.id.source] ?? 9
             if lhsSource != rhsSource { return lhsSource < rhsSource }
-            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            let titleOrder = lhs.title.localizedStandardCompare(rhs.title)
+            if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+            // Last resort: the key makes the order independent of the input order (byte comparison, no collation).
+            return lhs.id.key.utf8.lexicographicallyPrecedes(rhs.id.key.utf8)
         }
     }
 
