@@ -4,6 +4,11 @@ import XCTest
 /// search. The people in the demo data (`-TagwerkUITestWaiting`) are invented. The tests check identifiers and the beginning of
 /// texts, never a date. Every audit is one test with a fresh start and the fixed clock.
 final class WaitingManageUITests: WaitingUITestCase {
+    /// The hint row of a handed-over issue only shows while the in-memory GitHub source is registered.
+    override var waitingArguments: [String] {
+        super.waitingArguments + (name.contains("HandedOver") ? ["-TagwerkUITestGitHubTasks"] : [])
+    }
+
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
     }
@@ -103,5 +108,43 @@ final class WaitingManageUITests: WaitingUITestCase {
         revealWaitingToggle()
         waitingToggle.tap()
         try audit("Aufgabe bearbeiten (Warte auf)")
+    }
+
+    // MARK: - Hint rows of vanished tasks
+
+    private func detached(_ title: String) -> XCUIElement {
+        app.descendants(matching: .any)[AccessibilityID.Waiting.detached(title)].firstMatch
+    }
+
+    func testDetachedReminderRowOffersRemove() {
+        openTasks()
+        expandWaiting()
+        // The hint row stands in the section "Nachfassen" or "Warte auf"; here the follow-up lies ahead, so it is the second.
+        scrollTo(detached("Steuerbescheid abwarten"), maxSwipes: 12)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Nicht mehr in Erinnerungen")).firstMatch.exists,
+                      "The row does not say that the reminder is gone")
+        let remove = app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch
+        _ = scrollClearOfTabBar(remove)
+        remove.tap()
+        waitUntilGone(detached("Steuerbescheid abwarten"))
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after removing the mark")
+        undoButtons.firstMatch.tap()
+        eventually("The hint row did not come back") { self.detached("Steuerbescheid abwarten").exists }
+    }
+
+    func testHandedOverRowOffersGitHubLink() {
+        openTasks()
+        expandWaiting()
+        scrollTo(detached("Logo abstimmen"), maxSwipes: 12)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Vergeben an @mira")).firstMatch.exists,
+                      "The row does not name who got the issue")
+        XCTAssertTrue(app.buttons["Auf GitHub öffnen"].firstMatch.exists, "The row has no link to GitHub")
+    }
+
+    func testDetachedRowsAudit() throws {
+        openTasks()
+        expandWaiting()
+        scrollTo(detached("Steuerbescheid abwarten"), maxSwipes: 12)
+        try audit("Aufgaben (Hinweiszeilen)")
     }
 }

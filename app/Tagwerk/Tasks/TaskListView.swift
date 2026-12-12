@@ -281,7 +281,8 @@ struct TaskListView: View {
 
     /// The hint row of a mark whose task is gone.
     private func detachedRow(_ mark: WaitingMarkValue) -> some View {
-        DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar, onRemove: {})
+        DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
+                           onRemove: { environment.waiting.removeDetached(mark) })
     }
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
@@ -524,6 +525,8 @@ struct TaskListView: View {
                         Text(reason).font(.subheadline)
                     }
                     Text("GitHub-Aufgaben sind nur lesbar, bis GitHub wieder antwortet.")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    Text("Warte-Vermerke lassen sich weiter ändern.")
                         .font(.subheadline).foregroundStyle(.secondaryText)
                     Button("Erneut versuchen") {
                         showsOfflineInfo = false

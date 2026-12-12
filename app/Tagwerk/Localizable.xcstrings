@@ -30971,6 +30971,16 @@
         }
       }
     },
+    "Warte-Vermerke lassen sich weiter ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting marks can still be changed."
+          }
+        }
+      }
+    },
     "Warte-Vermerke mit Person und Notiz": {
       "localizations": {
         "en": {
