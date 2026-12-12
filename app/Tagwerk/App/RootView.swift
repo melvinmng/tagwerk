@@ -214,11 +214,7 @@ struct RootView: View {
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
                     .modifier(UITestAppearance())
                     .undoCapsuleHost(.sheet)
-            case .start(let day):
-                // Like the wrap-up, a sheet is a hierarchy of its own: the text size of the UI tests has to reach it.
-                MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
-                             isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
-                    .modifier(UITestAppearance())
+            case .start(let day): morningSheet(day)
             case .leftover:
                 LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
                     .undoCapsuleHost(.sheet)
@@ -228,16 +224,7 @@ struct RootView: View {
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
             }
         }
-        // The question after the task of a friend was ticked off. It waits until no other sheet is open, and it hosts the capsule, so
-        // "Rückgängig" of the tick stays within reach while the question is open.
-        .sheet(item: $promptTarget, onDismiss: { environment.friends.dismissContactPrompt() }) { prompt in
-            FriendContactSheet(friendID: prompt.friendID, today: environment.friends.today, prompt: prompt)
-                .modifier(UITestAppearance())
-                .undoCapsuleHost(.sheet)
-        }
-        .onChange(of: environment.friends.contactPrompt) { _, prompt in
-            if prompt == nil { promptTarget = nil } else { offerContactPrompt() }
-        }
+        .modifier(FriendContactPromptSheet(target: $promptTarget, offer: offerContactPrompt))
         .sheet(item: $recurringEdit) { edit in
             RecurringEffortSheet(item: edit.item, day: edit.day, model: environment.planning)
         }
@@ -374,6 +361,13 @@ struct RootView: View {
                 delay = 1500
             }
         }
+    }
+
+    /// The morning start. Like the wrap-up, a sheet is a hierarchy of its own: the text size of the UI tests has to reach it.
+    private func morningSheet(_ day: PlanDay) -> some View {
+        MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
+                     isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
+            .modifier(UITestAppearance())
     }
 
     /// Shows the question after the task of a friend was ticked off once no other sheet is open. Sheets owned by a tab close without
