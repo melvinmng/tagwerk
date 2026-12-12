@@ -40,12 +40,12 @@ final class UndoCapsuleUITests: UITestCase {
     /// The plan of tomorrow as a list (the grid hides tasks without a time). The toggle is waited for, because it is not hittable while
     /// the page is still moving to the next day.
     ///
-    /// A tap on the toggle is checked, because it can go without effect: in CI runs 48941402178 and 48949330838 the tap was made about 3 s
-    /// after the step to the next day under a host load of 10 to 17, the page stayed a grid (the tree of the failure still has "Als Liste
-    /// zeigen"), and the test then dragged the grid eight times looking for a row that only the list shows ("The planned task is not
-    /// on tomorrow's page"). Probably the tap met the preview of the arriving page, which has the same button but is not interactive.
-    /// The screen is awaited before each tap (a wait for a condition that never fails by itself), and the tap is repeated until the
-    /// button has turned into "Als Stundenraster zeigen".
+    /// The toggle is tapped only once its whole frame lies between the bars: `isHittable` is already true when a sliver of the button
+    /// shows, and the tap then goes to its middle, which the navigation bar covers (see `isClearOfBars`). In CI runs 48941402178,
+    /// 48949330838 and 48970944589 (2 of 8) the tap had no effect, the page stayed a grid ("Als Liste zeigen" in the tree of the failure),
+    /// and the test dragged the grid eight times for a row that only the list shows ("The planned task is not on tomorrow's page");
+    /// in run 48977341999 four taps in a row on the same spot did nothing, with no drag in between. The tap is repeated until the button
+    /// has turned into "Als Stundenraster zeigen".
     private func showTomorrowInThePlan() {
         tab("Planen")
         if !app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] 'Morgen'")).allElementsBoundByIndex.contains(where: \.isHittable) {
@@ -59,11 +59,11 @@ final class UndoCapsuleUITests: UITestCase {
         for attempt in 1...4 {
             _ = try? Self.unstableElements(of: app, timeout: 4)
             var drags = 0
-            while !(toggle.exists && toggle.isHittable), !listShown.exists, drags < 6 {
-                dragPage(towardsTop: true)
+            while !isClearOfBars(toggle), !listShown.exists, drags < 8 {
+                dragPage(towardsTop: toggle.exists ? toggle.frame.midY < app.frame.midY : true, inUpperHalf: true)
                 drags += 1
             }
-            if toggle.exists, toggle.isHittable { toggle.tap() }
+            if isClearOfBars(toggle) { toggle.tap() }
             // The list counts once it has stayed: the page must not fall back to the grid when it has finished arriving.
             if listShown.waitForExistence(timeout: 3) {
                 _ = try? Self.unstableElements(of: app, timeout: 4)
