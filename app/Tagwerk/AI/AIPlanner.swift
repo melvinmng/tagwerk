@@ -727,7 +727,8 @@ final class AIPlanner {
         let dayStart = today.startDate(in: planning.calendar)
         // Repeating tasks take part with their effort of the planned day (their time is reserved for them).
         let effortDay = scope == .day ? max(today, planning.anchor) : today
-        let tasks = planning.taskList.items.map { task -> TaskItem in
+        // Resting waiting tasks are not planned (WA10a); their person and note are not part of any TaskItem sent here.
+        let tasks = planning.taskList.activeItems.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
             var copy = task
             copy.estimateMinutes = recurring.minutes

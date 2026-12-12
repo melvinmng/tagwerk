@@ -68,6 +68,60 @@ struct AIPlannerTests {
         #"{"taskId":"\#(key)","start":"\#(start)","minutes":\#(minutes),"reason":"passt"}"#
     }
 
+    // MARK: Waiting marks (resting tasks are not planned; person and note never go to ChatGPT)
+
+    private func addTask(_ title: String) -> TaskItem {
+        let task = makeTask(title, source: .local)
+        local.tasks.append(task)
+        return task
+    }
+
+    private func wireWaiting() -> WaitingStore {
+        let store = WaitingStore(context: container.mainContext, now: testNow, calendar: calendar)
+        WaitingWiring.connect(store: store, taskList: taskList)
+        return store
+    }
+
+    @Test func planInput_hasNoDormantTask() async {
+        let task = addTask("Rückruf Steuerberater")
+        let (planner, _) = await make()
+        let control = planner.makeInput(scope: .day, only: nil)
+        #expect(control.tasks.contains { $0.id == task.id.key })
+
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Hr. Brandt", followUp: today.adding(days: 3, calendar: calendar)), for: task)
+        let (resting, _) = await make()
+        let input = resting.makeInput(scope: .day, only: nil)
+        #expect(!input.tasks.contains { $0.id == task.id.key })
+        #expect(!input.days.contains { $0.countedTaskMinutes[task.id.key] != nil })
+        // The other tasks stay.
+        #expect(input.tasks.contains { $0.id == "local:Fahrrad" })
+    }
+
+    @Test func planInput_keepsFollowUpDueTask() async {
+        let task = addTask("Rückruf Steuerberater")
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Hr. Brandt", followUp: today), for: task)
+        let (planner, _) = await make()
+        #expect(planner.makeInput(scope: .day, only: nil).tasks.contains { $0.id == task.id.key })
+    }
+
+    @Test func planInput_neverContainsPersonOrNote() async throws {
+        let waiting = addTask("Rückruf Steuerberater")
+        let due = addTask("Angebot Druckerei prüfen")
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Anna Weber", note: "Korrigiertes Angebot mit Staffelpreisen",
+                               followUp: today.adding(days: 3, calendar: calendar)), for: waiting)
+        store.set(WaitingDraft(personName: "Hr. Brandt", note: "Geheime Warte-Notiz", followUp: today), for: due)
+        let (planner, _) = await make(scope: .week)
+        for scope in [PlanScope.day, .week] {
+            let json = String(decoding: try planner.makeInput(scope: scope, only: nil).modelJSON(), as: UTF8.self)
+            for secret in ["Anna Weber", "Hr. Brandt", "Staffelpreisen", "Geheime Warte-Notiz"] {
+                #expect(!json.contains(secret), "\(secret) is in the request of the \(scope) plan")
+            }
+        }
+    }
+
     // MARK: Marked deadlines (plan deadline-marking, Task 9)
 
     @Test func taskLinkedToMarkedDeadlineGetsAnchor() async throws {

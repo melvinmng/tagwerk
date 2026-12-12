@@ -63,9 +63,9 @@ extension AppTools {
 
     static var allDefinitions: [ToolDefinition] {
         [
-            tool("list_tasks", "Lists open tasks with id, title, source, due, priority, effort and planned day.",
+            tool("list_tasks", "Lists open tasks with id, title, source, due, priority, effort and planned day. A task that waits on someone has waiting: true and, with a follow-up day, followUp. The filters today, overdue and unplanned leave out waiting tasks that rest until their follow-up day; all and upcoming list them.",
                  ["filter": enumeration(["all", "today", "overdue", "upcoming", "unplanned"])]),
-            tool("get_task", "Returns one task with notes, labels, container and link.", ["id": taskID]),
+            tool("get_task", "Returns one task with notes, labels, container and link, and waiting: true with followUp for a task that waits on someone.", ["id": taskID]),
             tool("list_events", "Lists calendar events between two days (inclusive) with id, calendar, whether it is editable and recurring, and whether it is a deadline.",
                  ["from": day, "to": day]),
             tool("search", "Searches calendar events, tasks, notes and shopping items by text (title, notes, location, list or repository, labels, issue number). Events are searched in the calendars selected in the settings, by default from 6 months back to 12 months ahead; pass from/to for another period of at most 4 years. Use it instead of guessing periods with list_events. Notes come with a title and a short excerpt. Read the whole note with read_note only when the excerpt is not enough. Private notes (journal, Bible Study, dream log) are never included. Notes and shopping items are searched only with kind all.", [
