@@ -518,6 +518,14 @@ private func limit(of deadline: ImportantDeadline, calendar: Calendar) -> DueDat
     return DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
 }
 
+/// The earlier of two limits; `nil` is no limit. A limit without a time lies at the end of its day, like in `isLate`, so a
+/// time on the same day is earlier. The app uses it for the limit of a task (earlier of due date and anchor).
+public func earlierLimit(_ lhs: DueDate?, _ rhs: DueDate?) -> DueDate? {
+    guard let lhs else { return rhs }
+    guard let rhs else { return lhs }
+    return isNotAfter(lhs, rhs) ? lhs : rhs
+}
+
 /// Orders limits by time; a limit without a time lies at the end of its day (`isLate` includes the whole day).
 private func isNotAfter(_ lhs: DueDate, _ rhs: DueDate) -> Bool {
     func key(_ due: DueDate) -> [Int] {
