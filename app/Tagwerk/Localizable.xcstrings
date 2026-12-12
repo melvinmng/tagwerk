@@ -27979,6 +27979,16 @@
         }
       }
     },
+    "Tagwerk entsperrt damit den Bereich Finanzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk uses this to unlock the Finance area."
+          }
+        }
+      }
+    },
     "Tagwerk entsperrt damit gesperrte Notizen und private Ordner.": {
       "localizations": {
         "en": {

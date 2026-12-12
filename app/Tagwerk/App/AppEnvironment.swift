@@ -36,6 +36,8 @@ final class AppEnvironment {
     let backup: BackupService
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
+    /// The lock session of the finance area; separate from the one of the notes.
+    let financeLock: FinanceLock
     let taskList: TaskListModel
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
@@ -247,6 +249,7 @@ final class AppEnvironment {
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        self.financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
