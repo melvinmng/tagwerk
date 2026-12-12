@@ -267,14 +267,6 @@ struct SearchFriendRow: View {
     }
 }
 
-extension AccessibilityID {
-    /// The search for friends.
-    enum FriendsSearch {
-        /// A hit among the friends; the whole name makes it unique.
-        static func hit(_ name: String) -> String { "search.friend.\(name)" }
-    }
-}
-
 /// A shopping item hit: the circle checks it off, the row opens the list; "Einkauf" marks the source.
 struct SearchShoppingRow: View {
     let item: ShoppingSearchItem

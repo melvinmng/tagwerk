@@ -1,17 +1,6 @@
 import SwiftUI
 import TagwerkCore
 
-extension AccessibilityID {
-    /// The question "Wen hast du heute gesehen?" in the evening wrap-up.
-    enum FriendsEvening {
-        /// A chip, named by the given name (the whole name while two people share the given name).
-        static func chip(_ name: String) -> String { "friendsEvening.chip.\(name)" }
-        static let chipPrefix = "friendsEvening.chip."
-        /// "Andere …": the page "Freunde".
-        static let other = "friendsEvening.other"
-    }
-}
-
 /// The order of the chips, read once when the wrap-up opens. A tap moves the person to another level of the lamp, which must not move
 /// the chip under the finger. A class that is not observed: filling it while the view is built changes no view.
 @MainActor
