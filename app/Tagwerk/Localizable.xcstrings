@@ -561,6 +561,16 @@
         }
       }
     },
+    "%@ löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@?"
+          }
+        }
+      }
+    },
     "%@ melden": {
       "localizations": {
         "en": {
@@ -5236,6 +5246,16 @@
         }
       }
     },
+    "Aktualisiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated"
+          }
+        }
+      }
+    },
     "Aktuelle Phase zeigen": {
       "localizations": {
         "en": {
@@ -5252,6 +5272,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All"
+          }
+        }
+      }
+    },
+    "Alle %lld Einträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld entries"
           }
         }
       }
@@ -7427,6 +7457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "From Health · other apps"
+          }
+        }
+      }
+    },
+    "Aus Kontakten aktualisieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update from contacts"
           }
         }
       }
@@ -9947,6 +9987,26 @@
         }
       }
     },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn später ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle decides how often Tagwerk reminds you to get in touch. You can change it later."
+          }
+        }
+      }
+    },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Ein eigener Rhythmus gilt nur für diese Person.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle decides how often Tagwerk reminds you to get in touch. An own rhythm applies to this person only."
+          }
+        }
+      }
+    },
     "Der Name darf höchstens %lld Zeichen haben.": {
       "localizations": {
         "en": {
@@ -10165,6 +10225,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio is converted to text on your iPhone. Tagwerk only carries out changes once you confirm them."
+          }
+        }
+      }
+    },
+    "Der Verlauf und die Notiz dieser Person werden ebenfalls gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history and the note of this person are deleted as well."
           }
         }
       }
@@ -11492,6 +11562,16 @@
         }
       }
     },
+    "Diese Person war nicht dabei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person was not among them"
+          }
+        }
+      }
+    },
     "Diese Quelle ist nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -12197,6 +12277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Custom …"
+          }
+        }
+      }
+    },
+    "Eigener Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own rhythm"
           }
         }
       }
@@ -19456,6 +19546,16 @@
         }
       }
     },
+    "Kreis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle"
+          }
+        }
+      }
+    },
     "Kreis für alle": {
       "localizations": {
         "en": {
@@ -21623,6 +21723,16 @@
         }
       }
     },
+    "Nachname (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last name (optional)"
+          }
+        }
+      }
+    },
     "Nachricht …": {
       "localizations": {
         "en": {
@@ -21869,6 +21979,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New note “%@”"
+          }
+        }
+      }
+    },
+    "Neue Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person"
           }
         }
       }
@@ -22447,6 +22567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None yet"
+          }
+        }
+      }
+    },
+    "Noch keine Einträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries yet"
           }
         }
       }
@@ -24057,6 +24187,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change pace"
+          }
+        }
+      }
+    },
+    "Person löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete person"
+          }
+        }
+      }
+    },
+    "Person ohne Kontakt anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a person without a contact"
           }
         }
       }
@@ -29811,6 +29961,16 @@
         }
       }
     },
+    "Vorname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First name"
+          }
+        }
+      }
+    },
     "Vorschau": {
       "localizations": {
         "en": {
@@ -31186,6 +31346,16 @@
         }
       }
     },
+    "Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the person in the list: name, picture and birthday are read again. History and circle stay."
+          }
+        }
+      }
+    },
     "Wähle eine Erinnerungsliste als Einkaufsliste.": {
       "localizations": {
         "en": {
@@ -32204,6 +32374,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For example the pages of a cookbook or several screenshots: up to %lld photos, read together as one recipe. The photos are scaled down and not saved."
+          }
+        }
+      }
+    },
+    "Zum Beispiel: Fragt nach dem Umzug": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example: Asks about the move"
           }
         }
       }

@@ -22,6 +22,39 @@ struct FriendRowData: Identifiable, Equatable {
     var detailLine: String { ([history] + [rest].compactMap { $0 }).joined(separator: " · ") }
 }
 
+/// What the page of one person shows, as plain values.
+struct FriendDetailData: Equatable {
+    var id: UUID
+    var name: String
+    var thumbnail: Data?
+    var circle: FriendCircle
+    /// "Enge Freunde · alle 2 Wochen".
+    var circleLine: String
+    var level: FriendLampLevel
+    /// "Zuletzt gesehen vor 3 Wochen · seit 7 Tagen dran".
+    var statusLine: String
+    /// "Jonas Weber, Melde dich, seit 7 Tagen dran".
+    var accessibilityLabel: String
+    /// The rhythm that counts, in days.
+    var rhythmDays: Int
+    /// The own rhythm in days, `nil` when the person follows the circle.
+    var customDays: Int?
+    var note: String
+    /// "Geburtstag 4. März".
+    var birthdayLine: String?
+    /// Whether the person came from the contact picker (and can be updated from it).
+    var isFromContacts: Bool
+}
+
+/// One entry of the history of a person.
+struct FriendHistoryRow: Identifiable, Equatable {
+    let id: UUID
+    var kind: FriendContactKind
+    /// "Mo., 14. Dez.".
+    var dayText: String
+    var note: String
+}
+
 /// What "Heute gesehen" did.
 enum SeenTodayResult: Equatable {
     case logged
@@ -98,6 +131,60 @@ final class FriendsModel {
 
     private func names(of entries: [FriendLampEntry]) -> [String] {
         entries.compactMap { store.friend($0.id).map(Self.firstName(of:)) }
+    }
+
+    // MARK: Page of a person
+
+    func detail(for id: UUID) -> FriendDetailData? {
+        guard let friend = store.friend(id), let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
+        let calendar = store.calendar
+        let status = FriendLamp.status(input, today: store.today, calendar: calendar)
+        return FriendDetailData(
+            id: id, name: friend.displayName, thumbnail: friend.thumbnail, circle: friend.circle,
+            circleLine: FriendText.circleLine(friend.circle, rhythmDays: input.rhythmDays), level: status.level,
+            statusLine: FriendText.detailLine(status, today: store.today, calendar: calendar, locale: locale),
+            accessibilityLabel: FriendText.rowLabel(name: friend.displayName, status: status), rhythmDays: input.rhythmDays,
+            customDays: friend.customIntervalDays, note: friend.note,
+            birthdayLine: friend.birthday.map { FriendText.birthdayLine($0, locale: locale) },
+            isFromContacts: friend.contactIdentifier != nil)
+    }
+
+    /// The entries of the history, newest first.
+    func history(of id: UUID) -> [FriendHistoryRow] {
+        store.contacts(of: id).compactMap { record in
+            guard let day = NoteDayKey.day(record.dayKey) else { return nil }
+            return FriendHistoryRow(id: record.id, kind: record.kind,
+                                    dayText: FriendText.entryDayText(day, today: store.today, calendar: store.calendar, locale: locale),
+                                    note: record.note)
+        }
+    }
+
+    /// Takes a person over without the contacts: a name and a circle. `false` when the name is empty.
+    @discardableResult
+    func addPerson(givenName: String, familyName: String, circle: FriendCircle) -> Bool {
+        store.addFriend(givenName: givenName, familyName: familyName, circle: circle) != nil
+    }
+
+    /// Reads name, picture and birthday of the person again from what was chosen in the picker; only the contact the person came
+    /// from counts. Shows what happened.
+    @discardableResult
+    func refreshFromContacts(_ id: UUID, picked: [PickedContact]) -> Bool {
+        guard let friend = store.friend(id), let identifier = friend.contactIdentifier,
+              picked.contains(where: { $0.identifier == identifier }) else {
+            var notice = UndoCenter.Notice(title: String(localized: "Diese Person war nicht dabei"), action: {})
+            notice.caption = "Freunde"
+            notice.symbol = "person.2.fill"
+            notice.showsAction = false
+            showNotice(notice)
+            return false
+        }
+        store.importContacts(picked.filter { $0.identifier == identifier }, circle: friend.circle)
+        var notice = UndoCenter.Notice(title: store.friend(id)?.displayName ?? "", action: {})
+        notice.caption = "Aktualisiert"
+        notice.symbol = "person.2.fill"
+        notice.showsAction = false
+        showNotice(notice)
+        return true
     }
 
     // MARK: Contact sheet

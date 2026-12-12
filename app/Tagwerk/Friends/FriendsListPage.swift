@@ -12,6 +12,7 @@ struct FriendsListPage: View {
     @State private var choiceAfterPicker: PickedContacts?
     @State private var importDraft: FriendImportDraft?
     @State private var contactTarget: FriendContactTarget?
+    @State private var showsAddSheet = false
 
     var body: some View {
         let model = environment.friends
@@ -28,6 +29,8 @@ struct FriendsListPage: View {
                 Menu {
                     Button("Aus Kontakten auswählen …", systemImage: "person.crop.circle.badge.plus", action: chooseFromContacts)
                         .accessibilityIdentifier(AccessibilityID.Friends.addFromContacts)
+                    Button("Person ohne Kontakt anlegen", systemImage: "person.badge.plus") { showsAddSheet = true }
+                        .accessibilityIdentifier(AccessibilityID.Friends.addWithoutContact)
                 } label: {
                     Label("Hinzufügen", systemImage: "plus")
                 }
@@ -40,6 +43,12 @@ struct FriendsListPage: View {
                 showsPicker = false
             }
             .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showsAddSheet) {
+            FriendAddSheet(onSave: { given, family, circle in
+                environment.friends.addPerson(givenName: given, familyName: family, circle: circle)
+                showsAddSheet = false
+            }, onCancel: { showsAddSheet = false })
         }
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
@@ -139,6 +148,8 @@ struct FriendsListPage: View {
                 Button("Aus Kontakten auswählen …", systemImage: "person.crop.circle.badge.plus", action: chooseFromContacts)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier(AccessibilityID.Friends.emptyAddFromContacts)
+                Button("Person ohne Kontakt anlegen", systemImage: "person.badge.plus") { showsAddSheet = true }
+                    .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity)
             .padding(24)

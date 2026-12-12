@@ -151,6 +151,18 @@ enum FriendText {
         }
     }
 
+    /// "Mo., 14. Dez.", with the year for a day of another year: the day of an entry of the history.
+    static func entryDayText(_ day: PlanDay, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+        if day.year != today.year { style = style.year() }
+        return formatted(day, style: style, calendar: calendar, locale: locale)
+    }
+
+    /// "Alle 7 Einträge": opens the whole history.
+    static func showAllEntries(count: Int) -> String { String(localized: "Alle \(count) Einträge") }
+
+    static func deleteTitle(name: String) -> String { String(localized: "\(name) löschen?") }
+
     // MARK: Person
 
     /// "alle 2 Wochen", "jede Woche", "alle 10 Tage", "jeden Tag": the rhythm of a person in words.

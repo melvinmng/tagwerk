@@ -73,6 +73,22 @@ enum AccessibilityID {
         /// The buttons of the page of a person.
         static let detailSeenToday = "friendDetail.seenToday"
         static let detailLogContact = "friendDetail.logContact"
+        static let detailStatus = "friendDetail.status"
+        static let historyRow = "friendDetail.historyRow"
+        static let detailShowAll = "friendDetail.showAll"
+        static let detailNote = "friendDetail.note"
+        static let detailCircle = "friendDetail.circle"
+        static let detailCustomToggle = "friendDetail.customToggle"
+        static let detailCustomStepper = "friendDetail.customStepper"
+        static let detailRefresh = "friendDetail.refresh"
+        static let detailDelete = "friendDetail.delete"
+        static let detailDeleteConfirm = "friendDetail.deleteConfirm"
+        /// The sheet "Person ohne Kontakt anlegen".
+        static let addGivenName = "friendAdd.givenName"
+        static let addFamilyName = "friendAdd.familyName"
+        static let addCircle = "friendAdd.circle"
+        static let addSave = "friendAdd.save"
+        static let addCancel = "friendAdd.cancel"
     }
 
     enum EventReminders {

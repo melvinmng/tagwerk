@@ -1,16 +1,51 @@
 import SwiftUI
+import TagwerkCore
 
-/// The page of one friend. Task 2.4 fills it (history, note, circle, rhythm, birthday); for now it names the person and offers the two
-/// ways to write an entry.
+/// The page of one friend: who they are and where the lamp stands, the two ways to write an entry, the history, the note, the circle
+/// and rhythm, and the ways to update or delete the person.
 struct FriendDetailPage: View {
     let friendID: UUID
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
     @State private var contactTarget: FriendContactTarget?
+    @State private var showsAllEntries = false
+    @State private var note = ""
+    @State private var loadedNote = false
+    @FocusState private var noteIsFocused: Bool
+    @State private var asksToDelete = false
+    @State private var isDeleting = false
+    @State private var showsPicker = false
+    @State private var choiceAfterPicker: PickedContacts?
+
+    /// The history shows this many entries before "Alle n Einträge".
+    private static let shortHistoryCount = 3
 
     var body: some View {
-        let friend = environment.friendsStore.friend(friendID)
+        Group {
+            if let data = environment.friends.detail(for: friendID) {
+                page(data)
+            } else {
+                // The person was deleted behind this page (a restore): leave it.
+                Color.clear.onAppear { if !isDeleting { dismiss() } }
+            }
+        }
+        .navigationTitle(environment.friends.name(of: friendID))
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $contactTarget) { target in
+            FriendContactSheet(friendID: target.id, today: environment.friends.today)
+        }
+        .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
+            ContactPickerView { picked in
+                choiceAfterPicker = picked
+                showsPicker = false
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func page(_ data: FriendDetailData) -> some View {
         List {
-            Text(friend?.displayName ?? "")
+            header(data)
             Section {
                 Button { environment.friends.markSeenToday(friendID) } label: {
                     Label("Heute gesehen", systemImage: "checkmark.circle")
@@ -21,11 +56,155 @@ struct FriendDetailPage: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailLogContact)
             }
+            historySection
+            Section("Notiz") {
+                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
+                    .lineLimit(1...6)
+                    .focused($noteIsFocused)
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+            }
+            rhythmSection(data)
+            if let birthday = data.birthdayLine {
+                Section { Label(birthday, systemImage: "gift") }
+            }
+            Section {
+                if data.isFromContacts {
+                    Button { showsPicker = true } label: {
+                        Label("Aus Kontakten aktualisieren", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailRefresh)
+                }
+                Button(role: .destructive) { asksToDelete = true } label: {
+                    Label("Person löschen", systemImage: "trash")
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailDelete)
+            } footer: {
+                if data.isFromContacts {
+                    Text("Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
         }
-        .navigationTitle(friend?.displayName ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $contactTarget) { target in
-            FriendContactSheet(friendID: target.id, today: environment.friends.today)
+        .onAppear {
+            guard !loadedNote else { return }
+            note = data.note
+            loadedNote = true
         }
+        .onChange(of: noteIsFocused) { if !noteIsFocused { saveNote() } }
+        .onDisappear(perform: saveNote)
+        .confirmationDialog(FriendText.deleteTitle(name: data.name), isPresented: $asksToDelete, titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) { deletePerson() }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailDeleteConfirm)
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            Text("Der Verlauf und die Notiz dieser Person werden ebenfalls gelöscht.")
+        }
+    }
+
+    // MARK: Header
+
+    private func header(_ data: FriendDetailData) -> some View {
+        Section {
+            HStack(spacing: 16) {
+                FriendAvatar(thumbnail: data.thumbnail, name: data.name, size: 64)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(data.name).font(.title3.weight(.semibold))
+                    Text(data.circleLine).font(.subheadline).foregroundStyle(.secondaryText)
+                    FriendLampBadge(level: data.level)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Text(data.statusLine)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier(AccessibilityID.Friends.detailStatus)
+        }
+    }
+
+    // MARK: History
+
+    @ViewBuilder private var historySection: some View {
+        let rows = environment.friends.history(of: friendID)
+        Section {
+            if rows.isEmpty {
+                Text("Noch keine Einträge").foregroundStyle(.secondaryText)
+            }
+            ForEach(showsAllEntries ? rows : Array(rows.prefix(Self.shortHistoryCount))) { row in
+                HStack(spacing: 12) {
+                    Image(systemName: Self.symbol(of: row.kind)).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "\(FriendText.kindName(row.kind)) · \(row.dayText)")
+                        if !row.note.isEmpty { Text(row.note).font(.subheadline).foregroundStyle(.secondaryText) }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) { environment.friendsStore.deleteContact(row.id) } label: {
+                        Label("Löschen", systemImage: "trash")
+                    }
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.historyRow)
+            }
+            if !showsAllEntries, rows.count > Self.shortHistoryCount {
+                Button(FriendText.showAllEntries(count: rows.count)) { withAnimation { showsAllEntries = true } }
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailShowAll)
+            }
+        } header: {
+            Text("Verlauf")
+        }
+    }
+
+    private static func symbol(of kind: FriendContactKind) -> String {
+        switch kind {
+        case .met: "person.2"
+        case .called: "phone"
+        case .wrote: "message"
+        }
+    }
+
+    // MARK: Circle and rhythm
+
+    @ViewBuilder private func rhythmSection(_ data: FriendDetailData) -> some View {
+        let store = environment.friendsStore
+        Section {
+            Picker("Kreis", selection: Binding(get: { data.circle }, set: { store.setCircle(friendID, $0) })) {
+                ForEach(FriendCircle.allCases, id: \.self) { Text(FriendText.circleName($0)).tag($0) }
+            }
+            .accessibilityIdentifier(AccessibilityID.Friends.detailCircle)
+            Toggle("Eigener Rhythmus", isOn: Binding(
+                get: { data.customDays != nil },
+                set: { store.setCustomInterval(friendID, days: $0 ? data.rhythmDays : nil) }))
+                .accessibilityIdentifier(AccessibilityID.Friends.detailCustomToggle)
+            if let custom = data.customDays {
+                Stepper(value: Binding(get: { custom }, set: { store.setCustomInterval(friendID, days: $0) }),
+                        in: FriendRhythm.allowedDays) {
+                    Text(FriendText.intervalText(days: custom))
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailCustomStepper)
+            }
+        } footer: {
+            Text("Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Ein eigener Rhythmus gilt nur für diese Person.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    // MARK: Actions
+
+    private func saveNote() {
+        guard loadedNote, environment.friendsStore.friend(friendID)?.note != note else { return }
+        environment.friendsStore.setNote(friendID, note)
+    }
+
+    private func deletePerson() {
+        loadedNote = false
+        isDeleting = true
+        environment.friendsStore.deleteFriend(friendID)
+        if case .friend(friendID)? = environment.tasksPath.last { environment.tasksPath.removeLast() }
+    }
+
+    private func refreshAfterPicker() {
+        guard let choice = choiceAfterPicker else { return }
+        choiceAfterPicker = nil
+        environment.friends.refreshFromContacts(friendID, picked: choice.contacts)
     }
 }

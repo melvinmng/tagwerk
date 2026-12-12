@@ -176,4 +176,49 @@ struct FriendsModelTests {
         #expect(due == today.adding(days: 7, calendar: calendar))
         #expect(model.name(of: david.id) == "David" && model.name(of: UUID()) == "")
     }
+
+    // MARK: Page of a person
+
+    @Test func detail_namesCircleRhythmAndLamp() throws {
+        let jonas = try add("Jonas", "Weber", metDaysAgo: 21)
+        var data = try #require(model.detail(for: jonas.id))
+        #expect(data.name == "Jonas Weber" && data.circleLine == "Enge Freunde · alle 2 Wochen" && data.level == .red)
+        #expect(data.statusLine == "Zuletzt gesehen vor 3 Wochen · seit 7 Tagen dran" && data.customDays == nil && data.rhythmDays == 14)
+        #expect(!data.isFromContacts && data.birthdayLine == nil)
+        store.setCustomInterval(jonas.id, days: 25)
+        data = try #require(model.detail(for: jonas.id))
+        #expect(data.customDays == 25 && data.rhythmDays == 25 && data.level == .yellow && data.circleLine == "Enge Freunde · alle 25 Tage")
+        #expect(model.detail(for: UUID()) == nil)
+    }
+
+    @Test func history_listsNewestFirstWithKindAndNote() throws {
+        let jonas = try add("Jonas", metDaysAgo: 21)
+        store.logContact(friendID: jonas.id, day: ago(5), kind: .wrote, note: "Umzug")
+        let rows = model.history(of: jonas.id)
+        #expect(rows.map(\.kind) == [.wrote, .met] && rows.first?.note == "Umzug" && rows.first?.dayText == "Fr., 13. Nov.")
+        store.deleteContact(try #require(rows.first).id)
+        #expect(model.history(of: jonas.id).count == 1)
+    }
+
+    @Test func addPerson_needsAName_andLandsInNoEntryYet() throws {
+        #expect(!model.addPerson(givenName: "  ", familyName: "", circle: .friends))
+        #expect(model.addPerson(givenName: "Sophie", familyName: "Brandt", circle: .acquaintances))
+        let entry = try #require(model.sections.open.first)
+        #expect(model.rowData(for: entry)?.name == "Sophie Brandt")
+    }
+
+    @Test func refreshFromContacts_updatesOnlyThePersonItCameFrom() throws {
+        let report = store.importContacts([PickedContact(identifier: "lea", givenName: "Lea", familyName: "Hoffmann", thumbnail: nil, birthday: nil)],
+                                          circle: .friends)
+        #expect(report.added == 1)
+        let lea = try #require(store.friends().first)
+        store.logContact(friendID: lea.id, day: ago(3), kind: .met)
+        let renamed = PickedContact(identifier: "lea", givenName: "Lea", familyName: "Hoffmann-Berg", thumbnail: nil, birthday: nil)
+        let other = PickedContact(identifier: "other", givenName: "Fremd", familyName: "Person", thumbnail: nil, birthday: nil)
+        #expect(model.refreshFromContacts(lea.id, picked: [other, renamed]))
+        #expect(store.friends().count == 1 && store.friend(lea.id)?.displayName == "Lea Hoffmann-Berg" && store.contacts(of: lea.id).count == 1)
+        #expect(!model.refreshFromContacts(lea.id, picked: [other]))
+        #expect(store.friends().count == 1)
+        #expect(box.notices.count == 2 && box.notices.allSatisfy { !$0.showsAction })
+    }
 }
