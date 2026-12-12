@@ -30401,6 +30401,16 @@
         }
       }
     },
+    "Warte-Vermerke mit Person und Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting marks with person and note"
+          }
+        }
+      }
+    },
     "Warum es wirkt": {
       "localizations": {
         "en": {
