@@ -3744,5 +3744,7 @@
   "Stellt den vorherigen Vermerk wieder her": "Restores the previous mark",
   "Stellt den Vermerk wieder her": "Restores the mark",
   "Stellt das alte Datum wieder her": "Restores the old date",
-  "Ohne Nachfassdatum": "No follow-up date"
+  "Ohne Nachfassdatum": "No follow-up date",
+  "Zurück": "Back",
+  "Vermerk bearbeiten": "Edit mark"
 }

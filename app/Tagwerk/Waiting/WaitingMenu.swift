@@ -15,6 +15,46 @@ enum WaitingMenu {
     }
 }
 
+/// The named accessibility actions of a task row (VoiceOver rotor, Voice Control): the same entries as the menu.
+struct WaitingRowActions {
+    let entries: [WaitingMenu.Entry]
+    let run: (WaitingMenu.Entry) -> Void
+}
+
+extension WaitingMenu.Entry {
+    /// The spoken name of the action.
+    var actionName: LocalizedStringKey {
+        switch self {
+        case .waitFor: "Warte auf"
+        case .answered: "Antwort erhalten"
+        case .moveFollowUp: "Nachfassen verschieben"
+        case .backToFlow: "Zurück in den Ablauf"
+        case .edit: "Vermerk bearbeiten"
+        }
+    }
+}
+
+private struct WaitingRowActionsModifier: ViewModifier {
+    let actions: WaitingRowActions?
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            if let actions {
+                ForEach(actions.entries, id: \.self) { entry in
+                    Button(entry.actionName) { actions.run(entry) }
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    /// Adds the named actions of "Warte auf" to a row's accessibility element; nothing without actions.
+    func waitingRowActions(_ actions: WaitingRowActions?) -> some View {
+        modifier(WaitingRowActionsModifier(actions: actions))
+    }
+}
+
 /// The section "Warte auf · nur in Tagwerk" of the long-press menu. It reads the environment itself, so every menu of the app (list,
 /// day page, week, search) has it without new parameters.
 struct WaitingMenuSection: View {

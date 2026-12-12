@@ -138,4 +138,93 @@ final class WaitingListUITests: WaitingUITestCase {
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
         try audit("Warte auf … (Sheet)")
     }
+
+    // MARK: - Ending, moving and answering
+
+    /// The dialog "Antwort erhalten" hangs on a row; its buttons share labels with the row's own ("Erledigt"), so the one on top counts.
+    private func dialogButton(_ label: String) -> XCUIElement {
+        let query = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        eventually("The dialog button \(label) is not on screen") { query.allElementsBoundByIndex.contains { $0.isHittable } }
+        return query.allElementsBoundByIndex.last { $0.isHittable } ?? query.firstMatch
+    }
+
+    private func askAnswer(for title: String) {
+        openMenu(of: title)
+        onScreen(label: "Antwort erhalten").tap()
+    }
+
+    func testBackToFlowReturnsTaskAndUndoRestoresMark() {
+        openTasks()
+        expandWaiting()
+        scrollTo(row("Logo-Varianten"), maxSwipes: 8)
+        XCTAssertTrue(label(of: "Logo-Varianten").contains("wartet auf Mira"), "Unexpected start: \(label(of: "Logo-Varianten"))")
+        scrollClearOfTabBar(row("Logo-Varianten")).press(forDuration: 1.0)
+        onScreen(label: "Zurück in den Ablauf").tap()
+        eventually("The badge stayed on the task: \(label(of: "Logo-Varianten"))") { !self.label(of: "Logo-Varianten").contains("wartet") }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the task went back")
+        undoButtons.firstMatch.tap()
+        eventually("Undo did not restore the mark: \(label(of: "Logo-Varianten"))") {
+            self.label(of: "Logo-Varianten").contains("wartet auf Mira")
+        }
+    }
+
+    func testAnswerReceivedAsksNextStepAndPlansToday() {
+        openTasks()
+        askAnswer(for: "Angebot Druckerei prüfen")
+        _ = dialogButton("Morgen einplanen")
+        _ = dialogButton("Ohne Einplanung")
+        dialogButton("Heute einplanen").tap()
+        eventually("The badge stayed on the task: \(label(of: "Angebot Druckerei prüfen"))") {
+            !self.label(of: "Angebot Druckerei prüfen").contains("wartet")
+        }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the answer")
+        undoButtons.firstMatch.tap()
+        eventually("Undo did not bring the task back to \"Nachfassen\": \(label(of: "Angebot Druckerei prüfen"))") {
+            self.label(of: "Angebot Druckerei prüfen").contains("wartet auf Anna Weber")
+        }
+    }
+
+    func testAnswerReceivedDoneCompletesAndUndoRestoresTaskAndMark() {
+        openTasks()
+        askAnswer(for: "Rückruf Steuerberater")
+        dialogButton("Erledigt").tap()
+        waitUntilGone(row("Rückruf Steuerberater"))
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after completing")
+        undoButtons.firstMatch.tap()
+        XCTAssertTrue(row("Rückruf Steuerberater").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
+        eventually("Undo did not restore the mark: \(label(of: "Rückruf Steuerberater"))") {
+            self.label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt")
+        }
+    }
+
+    func testMoveFollowUpMovesTaskFromFollowUpToWaiting() {
+        openTasks()
+        openMenu(of: "Rückruf Steuerberater")
+        onScreen(label: "Nachfassen verschieben").tap()
+        onScreen(label: "In 1 Woche").tap()
+        // The follow-up is a week away now, so the task rests in the closed section.
+        eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }
+        expandWaiting()
+        scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
+        XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),
+                      "Unexpected badge: \(label(of: "Rückruf Steuerberater"))")
+    }
+
+    func testSwipeBackAndSwipeFollowUp() {
+        openTasks()
+        scrollClearOfTabBar(row("Angebot Druckerei prüfen")).swipeRight()
+        XCTAssertTrue(app.buttons["Zurück"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Zurück\"")
+        XCTAssertFalse(app.buttons["Heute"].firstMatch.exists, "A waiting row still offers \"Heute\"")
+        // Swiping another row closes the first one.
+        scrollClearOfTabBar(row("Rückruf Steuerberater")).swipeLeft()
+        XCTAssertTrue(app.buttons["Nachfassen"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Nachfassen\"")
+        XCTAssertFalse(app.buttons["Verschieben"].firstMatch.exists, "A waiting row still offers \"Verschieben\"")
+    }
+
+    func testAnswerDialogAudit() throws {
+        openTasks()
+        askAnswer(for: "Angebot Druckerei prüfen")
+        _ = dialogButton("Heute einplanen")
+        try audit("Antwort erhalten (Dialog)")
+    }
 }

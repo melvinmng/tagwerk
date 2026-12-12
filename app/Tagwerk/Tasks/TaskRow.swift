@@ -17,6 +17,8 @@ struct TaskRow: View {
     var waiting: WaitingBadge?
     /// The badge stands in place of the due date (the sections "Nachfassen" and "Warte auf"); otherwise it follows the details.
     var waitingLeads = false
+    /// The named accessibility actions of "Warte auf" (entries of the menu); `nil` offers none.
+    var waitingActions: WaitingRowActions?
     /// Title with highlighted passages (search); replaces the plain title, the issue number stays in front.
     var titleText: AttributedString?
     let onComplete: () -> Void
@@ -97,6 +99,7 @@ struct TaskRow: View {
                                                            reminderMark: reminderMark, waiting: waiting?.spoken))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
+        .waitingRowActions(waitingActions)
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
     }
 

@@ -29921,6 +29921,16 @@
         }
       }
     },
+    "Vermerk bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit mark"
+          }
+        }
+      }
+    },
     "Vermerk bearbeiten …": {
       "localizations": {
         "en": {
