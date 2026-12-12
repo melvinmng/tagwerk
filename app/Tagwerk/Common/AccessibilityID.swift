@@ -55,6 +55,9 @@ enum AccessibilityID {
         /// The "+" menu of the page and its two entries.
         static let addMenu = "friends.add"
         static let addFromContacts = "friends.addFromContacts"
+        static let emptyAddFromContacts = "friends.empty.addFromContacts"
+        /// The button "Heute gesehen" of a row that has no date yet, named by the first name.
+        static func seenToday(_ name: String) -> String { "friends.seenToday.\(name)" }
         static let addWithoutContact = "friends.addWithoutContact"
         /// The sheet that takes people over from the contact picker.
         static let importCircle = "friendImport.circle"

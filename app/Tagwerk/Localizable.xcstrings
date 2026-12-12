@@ -561,6 +561,16 @@
         }
       }
     },
+    "%@ melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@"
+          }
+        }
+      }
+    },
     "%@ ml Wasser erfasst": {
       "localizations": {
         "en": {
@@ -812,6 +822,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ is already on the list"
+          }
+        }
+      }
+    },
+    "%@ und %@ melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@ and %@"
           }
         }
       }
@@ -1287,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "%@, %@ und %lld weitere melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@, %@ and %lld more"
           }
         }
       }
@@ -2311,6 +2341,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Personen warten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people are waiting"
           }
         }
       }
@@ -3632,6 +3672,16 @@
         }
       }
     },
+    "%lld weitere zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %lld more"
+          }
+        }
+      }
+    },
     "%lld weiteren Personen": {
       "localizations": {
         "de": {
@@ -4444,6 +4494,16 @@
         }
       }
     },
+    "1 Person wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person is waiting"
+          }
+        }
+      }
+    },
     "1 Person übernehmen": {
       "localizations": {
         "en": {
@@ -4530,6 +4590,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 weitere zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show 1 more"
           }
         }
       }
@@ -5665,6 +5735,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Everything earlier in the day"
+          }
+        }
+      }
+    },
+    "Alles gut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All good"
           }
         }
       }
@@ -7639,6 +7719,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Backup, password, encrypt, restore, export"
+          }
+        }
+      }
+    },
+    "Bald": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon"
+          }
+        }
+      }
+    },
+    "Bald melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch soon"
+          }
+        }
+      }
+    },
+    "Bald: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon: %@"
+          }
+        }
+      }
+    },
+    "Bald: %@ und %lld weitere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon: %@ and %lld more"
           }
         }
       }
@@ -15373,6 +15493,16 @@
         }
       }
     },
+    "Geschrieben am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote on %@"
+          }
+        }
+      }
+    },
     "Geschrieben · %@": {
       "localizations": {
         "en": {
@@ -15536,6 +15666,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yesterday"
+          }
+        }
+      }
+    },
+    "Gestern geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote yesterday"
+          }
+        }
+      }
+    },
+    "Gestern telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called yesterday"
           }
         }
       }
@@ -16624,12 +16774,42 @@
         }
       }
     },
+    "Heute geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote today"
+          }
+        }
+      }
+    },
     "Heute geschrieben · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Written today · %@"
+          }
+        }
+      }
+    },
+    "Heute gesehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seen today"
+          }
+        }
+      }
+    },
+    "Heute gesehen: %@. Rückgängig verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seen today: %@. Undo available."
           }
         }
       }
@@ -16680,6 +16860,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write today"
+          }
+        }
+      }
+    },
+    "Heute telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called today"
           }
         }
       }
@@ -17766,6 +17956,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Each chapter is split into equal parts; a section never runs past the end of a chapter."
+          }
+        }
+      }
+    },
+    "Jetzt melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch now"
           }
         }
       }
@@ -20322,6 +20522,16 @@
         }
       }
     },
+    "Melde dich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch"
+          }
+        }
+      }
+    },
     "Melde dich in Einstellungen › KI mit ChatGPT an, um den Assistenten zu nutzen.": {
       "localizations": {
         "en": {
@@ -22171,12 +22381,32 @@
         }
       }
     },
+    "Noch kein Datum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date yet"
+          }
+        }
+      }
+    },
     "Noch keine": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "None yet"
+          }
+        }
+      }
+    },
+    "Noch keine Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No friends yet"
           }
         }
       }
@@ -22300,6 +22530,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing collected yet"
+          }
+        }
+      }
+    },
+    "Noch offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entry yet"
           }
         }
       }
@@ -25145,6 +25385,26 @@
         }
       }
     },
+    "Schon eingetragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged"
+          }
+        }
+      }
+    },
+    "Schon eingetragen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged: %@"
+          }
+        }
+      }
+    },
     "Schon importiert": {
       "localizations": {
         "en": {
@@ -27743,6 +28003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share"
+          }
+        }
+      }
+    },
+    "Telefoniert am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called on %@"
           }
         }
       }
@@ -30796,6 +31066,16 @@
         }
       }
     },
+    "Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose people from your contacts and note when you last saw them. A lamp shows you whom it would be time to get in touch with."
+          }
+        }
+      }
+    },
     "Wähle bei einer Karte „Verschieben nach“, um sie hierher zu legen.": {
       "localizations": {
         "en": {
@@ -31703,6 +31983,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recently deleted"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen gestern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen yesterday"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen today"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Jahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld years ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld months ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld days ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld weeks ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor 1 Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen 1 year ago"
           }
         }
       }
@@ -33057,6 +33407,16 @@
         }
       }
     },
+    "heute dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due today"
+          }
+        }
+      }
+    },
     "heute noch %@ frei": {
       "localizations": {
         "en": {
@@ -33988,6 +34348,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "seit %lld Tagen dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due for %lld days"
+          }
+        }
+      }
+    },
+    "seit 1 Tag dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due for 1 day"
           }
         }
       }

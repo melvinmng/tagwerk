@@ -1,0 +1,147 @@
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// The friends model: the sections of the lamp, the counts and texts of the row in "Aufgaben", and "Heute gesehen". All names are invented.
+@MainActor
+struct FriendsModelTests {
+    final class Box {
+        var now = testNow()
+        var rhythm = FriendRhythm()
+        var notices: [UndoCenter.Notice] = []
+    }
+
+    let container: ModelContainer
+    let box = Box()
+    let store: FriendsStore
+    let model: FriendsModel
+    let calendar = testCalendar()
+    /// Wednesday, 18 November 2026.
+    let today = PlanDay(year: 2026, month: 11, day: 18)
+
+    init() throws {
+        container = try ModelContainerFactory.make(inMemory: true)
+        let box = self.box
+        store = FriendsStore(context: container.mainContext, now: { box.now }, calendar: testCalendar())
+        model = FriendsModel(store: store, rhythm: { box.rhythm }, showNotice: { box.notices.append($0) },
+                             locale: Locale(identifier: "de_DE"))
+    }
+
+    private func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: calendar) }
+
+    /// A person with one meeting `days` days ago.
+    @discardableResult
+    private func add(_ given: String, _ family: String = "", circle: FriendCircle = .close, metDaysAgo days: Int? = nil) throws -> FriendRecord {
+        let friend = try #require(store.addFriend(givenName: given, familyName: family, circle: circle))
+        if let days { store.logContact(friendID: friend.id, day: ago(days), kind: .met) }
+        return friend
+    }
+
+    // MARK: Sections and counts
+
+    @Test func redCount_countsEveryRedPerson_whileTheListShowsThree() throws {
+        // Close circle: 14 days. All four are overdue.
+        for (name, days) in [("Jonas", 21), ("David", 20), ("Ben", 19), ("Nina", 16)] { try add(name, metDaysAgo: days) }
+        try add("Tim", metDaysAgo: 2)
+        #expect(model.redCount == 4)
+        #expect(model.visibleNow.count == FriendLamp.visibleNowLimit)
+        #expect(model.hiddenNowCount == 1)
+        #expect(model.visibleNow.map(\.id) == model.sections.now.prefix(3).map(\.id))
+    }
+
+    @Test func hiddenNowCount_isZeroWithThreeOrFewer() throws {
+        try add("Jonas", metDaysAgo: 21)
+        try add("David", metDaysAgo: 20)
+        #expect(model.redCount == 2 && model.hiddenNowCount == 0 && model.visibleNow.count == 2)
+    }
+
+    @Test func sections_followTheCirclesOfTheSettings() throws {
+        let david = try add("David", circle: .friends, metDaysAgo: 41)
+        #expect(model.sections.now.map(\.id) == [david.id])
+        box.rhythm = FriendRhythm(closeDays: 14, friendsDays: 42, acquaintancesDays: 84)
+        #expect(model.sections.now.isEmpty && model.sections.soon.map(\.id) == [david.id])
+    }
+
+    @Test func rowData_namesPersonLevelAndTexts() throws {
+        let jonas = try add("Jonas", "Weber", metDaysAgo: 21)
+        let entry = try #require(model.sections.now.first)
+        let data = try #require(model.rowData(for: entry))
+        #expect(data.id == jonas.id && data.name == "Jonas Weber" && data.firstName == "Jonas")
+        #expect(data.level == .red && data.rest == "seit 7 Tagen dran" && data.history == "Zuletzt gesehen vor 3 Wochen")
+        #expect(data.accessibilityLabel == "Jonas Weber, Melde dich, seit 7 Tagen dran")
+        #expect(data.detailLine == "Zuletzt gesehen vor 3 Wochen · seit 7 Tagen dran")
+    }
+
+    @Test func firstName_fallsBackToTheFamilyName() throws {
+        let company = try #require(store.addFriend(givenName: "", familyName: "Roth", circle: .friends))
+        #expect(FriendsModel.firstName(of: company) == "Roth")
+    }
+
+    // MARK: Row in "Aufgaben"
+
+    @Test func entry_withoutFriends_invitesToAddSome() {
+        #expect(!model.hasFriends)
+        #expect(model.entrySubtitle == "Freunde hinzufügen" && model.entryCount == nil)
+        #expect(model.entryValue == "Freunde hinzufügen")
+    }
+
+    @Test func entry_namesTheMostUrgentAndCountsAllRedPeople() throws {
+        // Overdue shares of the rhythm: Jonas 7/14, David 6/14, Ben 5/14, Nina 2/14.
+        for (name, days) in [("Nina", 16), ("Ben", 19), ("David", 20), ("Jonas", 21)] { try add(name, metDaysAgo: days) }
+        #expect(model.entrySubtitle == "Jonas, David und 2 weitere melden")
+        #expect(model.entryCount == "4")
+        #expect(model.entryValue == "Jonas, David und 2 weitere melden, 4 Personen warten")
+    }
+
+    @Test func entry_withOnlyYellow_namesTheFirstOfThem() throws {
+        try add("Lea", circle: .friends, metDaysAgo: 24)
+        try add("Tim", circle: .friends, metDaysAgo: 2)
+        #expect(model.entrySubtitle == "Bald: Lea" && model.entryCount == nil)
+    }
+
+    @Test func entry_withOnlyGreenOrOpenPeople_saysAllGood() throws {
+        try add("Tim", circle: .friends, metDaysAgo: 2)
+        try add("Sophie")
+        #expect(model.entrySubtitle == "Alles gut" && model.entryCount == nil)
+    }
+
+    // MARK: Heute gesehen
+
+    @Test func markSeenToday_writesAMeetingAndOffersUndo() throws {
+        let jonas = try add("Jonas", "Weber", metDaysAgo: 21)
+        #expect(model.markSeenToday(jonas.id) == .logged)
+        let entries = store.contacts(of: jonas.id)
+        #expect(entries.count == 2 && entries.first?.dayKey == "2026-11-18" && entries.first?.kind == .met && entries.first?.source == .manual)
+        #expect(model.sections.fine.map(\.id) == [jonas.id])
+        let notice = try #require(box.notices.last)
+        #expect(notice.title == "Jonas Weber" && notice.showsAction)
+        notice.action()
+        #expect(store.contacts(of: jonas.id).count == 1)
+        #expect(model.sections.now.map(\.id) == [jonas.id])
+    }
+
+    @Test func markSeenToday_twice_saysAlreadyLoggedAndWritesNothing() throws {
+        let jonas = try add("Jonas")
+        #expect(model.markSeenToday(jonas.id) == .logged)
+        #expect(model.markSeenToday(jonas.id) == .alreadyLogged)
+        #expect(store.contacts(of: jonas.id).count == 1)
+        let notice = try #require(box.notices.last)
+        #expect(notice.title == "Jonas" && !notice.showsAction)
+    }
+
+    @Test func markSeenToday_forAnUnknownPerson_doesNothing() {
+        #expect(model.markSeenToday(UUID()) == .unknownFriend)
+        #expect(box.notices.isEmpty)
+    }
+
+    @Test func undo_removesOnlyTheEntryItWrote() throws {
+        let jonas = try add("Jonas", metDaysAgo: 3)
+        store.logContact(friendID: jonas.id, day: today, kind: .called)
+        model.markSeenToday(jonas.id)
+        try #require(box.notices.last).action()
+        let kinds = store.contacts(of: jonas.id).map(\.kind)
+        #expect(kinds.count == 2 && kinds.contains(.called) && kinds.contains(.met))
+    }
+}

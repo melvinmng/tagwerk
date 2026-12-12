@@ -1,10 +1,11 @@
 import SwiftUI
 import TagwerkCore
 
-/// "Freunde". Task 2.2 turns this into the list with the lamp; for now it shows the people that were taken over and the way to
-/// take more over from the contact picker.
+/// "Freunde": everybody who was taken over, in the sections of the lamp ("Jetzt melden" with at most three people, "Bald", "Alles
+/// gut", "Noch offen", "Pausiert"). A swipe or the button "Heute gesehen" writes a meeting for today and offers "Rückgängig".
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var showsAllNow = false
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
     /// one is dropped by SwiftUI.
@@ -12,11 +13,12 @@ struct FriendsListPage: View {
     @State private var importDraft: FriendImportDraft?
 
     var body: some View {
-        let store = environment.friendsStore
-        List {
-            ForEach(store.friends(), id: \.id) { friend in
-                Text(friend.displayName)
-                    .accessibilityIdentifier(AccessibilityID.Friends.row(friend.givenName))
+        let model = environment.friends
+        Group {
+            if model.hasFriends {
+                list(model)
+            } else {
+                emptyState
             }
         }
         .navigationTitle("Freunde")
@@ -43,6 +45,95 @@ struct FriendsListPage: View {
                               onCancel: { importDraft = nil })
         }
     }
+
+    // MARK: List
+
+    private func list(_ model: FriendsModel) -> some View {
+        let sections = model.sections
+        return List {
+            if !sections.now.isEmpty {
+                Section {
+                    ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
+                    if !showsAllNow, model.hiddenNowCount > 0 {
+                        Button { withAnimation { showsAllNow = true } } label: {
+                            Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
+                                 : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Friends.showMore)
+                    }
+                } header: {
+                    Text("Jetzt melden").foregroundStyle(.secondaryText)
+                }
+            }
+            section("Bald", sections.soon, model: model)
+            section("Alles gut", sections.fine, model: model)
+            section("Noch offen", sections.open, model: model)
+            section("Pausiert", sections.paused, model: model)
+        }
+    }
+
+    @ViewBuilder private func section(_ title: LocalizedStringKey, _ entries: [FriendLampEntry], model: FriendsModel) -> some View {
+        if !entries.isEmpty {
+            Section {
+                ForEach(entries) { row($0, model: model) }
+            } header: {
+                Text(title).foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
+    @ViewBuilder private func row(_ entry: FriendLampEntry, model: FriendsModel) -> some View {
+        if let data = model.rowData(for: entry) {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    environment.tasksPath.append(.friend(data.id))
+                } label: {
+                    FriendRow(data: data)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(data.accessibilityLabel)
+                .accessibilityValue(data.history)
+                .accessibilityIdentifier(AccessibilityID.Friends.row(data.firstName))
+                if data.level == .open {
+                    // Nothing is dated yet: the button says what to do, next to the swipe.
+                    Button { model.markSeenToday(data.id) } label: {
+                        Label("Heute gesehen", systemImage: "checkmark.circle")
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier(AccessibilityID.Friends.seenToday(data.firstName))
+                }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button { model.markSeenToday(data.id) } label: {
+                    Label("Heute gesehen", systemImage: "checkmark.circle")
+                }
+                .tint(.accentColor)
+            }
+        }
+    }
+
+    // MARK: Empty state
+
+    private var emptyState: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "person.2").font(.largeTitle).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                Text("Noch keine Freunde").font(.title3.weight(.semibold))
+                Text("Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+                Button("Aus Kontakten auswählen …", systemImage: "person.crop.circle.badge.plus", action: chooseFromContacts)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(AccessibilityID.Friends.emptyAddFromContacts)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(24)
+        }
+    }
+
+    // MARK: Taking people over
 
     private func chooseFromContacts() {
         #if DEBUG && targetEnvironment(simulator)

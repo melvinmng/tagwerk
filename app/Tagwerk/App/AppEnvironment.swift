@@ -94,6 +94,9 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
     let friendsStore: FriendsStore
+    /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
+    @ObservationIgnored private(set) lazy var friends = FriendsModel(
+        store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.

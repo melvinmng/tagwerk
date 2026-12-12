@@ -68,6 +68,7 @@ enum DemoData {
             await environment.capture.reload()
             seedCompletedTasks(environment)
             seedNotes(environment)
+            if UITestMode.isFriendsRequested { seedFriends(environment) }
             // Phase 4: the widget reads the demo plan right away.
             environment.writeSnapshot()
             // The seeding wrote through its own store; the gateway's store reports that later and the app reloads.
@@ -181,6 +182,38 @@ enum DemoData {
                               ingredients: ["250 g rote Linsen", "1 Zwiebel", "2 Karotten", "1 l Gemüsebrühe", "Salz"],
                               steps: ["Zwiebel und Karotten würfeln und andünsten.", "Linsen und Brühe zugeben und 20 Minuten köcheln."])
         RecipeNoteWriter.save(soup, language: .german, store: notes)
+    }
+
+    /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.
+    /// With the standard circles (14, 28 and 84 days) four of them are red (Jonas, David, Ben and Nina, in that order), two yellow
+    /// (Opa Karl: a call counts in full; Lea), two green (Paul has a birthday in three days), one has no entry yet and one is paused.
+    private static func seedFriends(_ environment: AppEnvironment) {
+        let store = environment.friendsStore
+        let calendar = store.calendar
+        let today = store.today
+        func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: calendar) }
+        func add(_ given: String, _ family: String, _ circle: FriendCircle, _ contacts: [(days: Int, kind: FriendContactKind)] = []) -> FriendRecord? {
+            guard let friend = store.addFriend(givenName: given, familyName: family, circle: circle) else { return nil }
+            for contact in contacts { store.logContact(friendID: friend.id, day: ago(contact.days), kind: contact.kind) }
+            return friend
+        }
+        _ = add("Jonas", "Weber", .close, [(21, .met), (33, .wrote), (42, .met)])
+        _ = add("David", "Aksoy", .friends, [(41, .met)])
+        _ = add("Ben", "Schulte", .acquaintances, [(100, .met)])
+        _ = add("Nina", "Roth", .close, [(16, .met)])
+        if let karl = add("Opa Karl", "", .close, [(5, .called)]) { store.setCustomInterval(karl.id, days: 7) }
+        // Taken over from the contacts, so that the fixed choice of the picker finds her and replaces her name.
+        store.importContacts([PickedContact(identifier: "demo-lea", givenName: "Lea", familyName: "Hoffmann")], circle: .friends)
+        if let lea = store.friends().first(where: { $0.contactIdentifier == "demo-lea" }) {
+            store.logContact(friendID: lea.id, day: ago(24), kind: .met)
+        }
+        if let paul = add("Paul", "Lehmann", .friends, [(2, .met)]) {
+            let birthday = today.adding(days: 3, calendar: calendar)
+            store.setBirthday(paul.id, FriendBirthday(month: birthday.month, day: birthday.day))
+        }
+        _ = add("Tim", "Krüger", .friends, [(10, .met)])
+        _ = add("Sophie", "Brandt", .acquaintances)
+        if let mara = add("Mara", "Vogel", .friends, [(60, .met)]) { store.setPaused(mara.id, true) }
     }
 
     /// The three people that "Aus Kontakten auswählen …" hands over in the UI tests (`-TagwerkUITestFriends`; the picker of the system

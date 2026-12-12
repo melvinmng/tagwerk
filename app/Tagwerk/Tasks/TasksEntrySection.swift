@@ -125,11 +125,11 @@ struct TasksEntrySection: View {
         Button {
             environment.tasksPath.append(.friends)
         } label: {
-            let count = environment.friendsStore.friends().count
-            entryLabel(symbol: "person.2", title: "Freunde",
-                       subtitle: count == 0 ? String(localized: "Freunde hinzufügen") : nil,
-                       trailing: count > 0 ? "\(count)" : nil)
+            let friends = environment.friends
+            entryLabel(symbol: "person.2", title: "Freunde", subtitle: friends.entrySubtitle, trailing: friends.entryCount)
         }
+        .accessibilityLabel("Freunde")
+        .accessibilityValue(environment.friends.entryValue)
         .accessibilityIdentifier(AccessibilityID.Friends.entryRow)
     }
 
