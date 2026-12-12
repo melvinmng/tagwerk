@@ -182,4 +182,160 @@ struct FriendLampTests {
         #expect(result.dueDay == day(2027, 4, 17))
         #expect(result.daysLeft == 21)
     }
+
+    // MARK: Sections, order, suggestion
+
+    private let today = PlanDay(year: 2026, month: 12, day: 12)
+
+    private func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: calendar) }
+
+    private func sections(_ inputs: [FriendLampInput]) -> FriendLampSections {
+        FriendLamp.sections(inputs, today: today, calendar: calendar)
+    }
+
+    private func names(_ entries: [FriendLampEntry]) -> [String] { entries.map(\.input.sortName) }
+
+    @Test func sections_splitByLevel() {
+        let red = input(rhythm: 14, [met(ago(21))], name: "Rot")
+        let yellow = input(rhythm: 28, [met(ago(24))], name: "Gelb")
+        let green = input(rhythm: 28, [met(ago(2))], name: "Gruen")
+        let open = input(name: "Offen")
+        let paused = input([met(ago(60))], paused: true, name: "Pause")
+        let result = sections([paused, open, green, yellow, red])
+        #expect(names(result.now) == ["Rot"])
+        #expect(names(result.soon) == ["Gelb"])
+        #expect(names(result.fine) == ["Gruen"])
+        #expect(names(result.open) == ["Offen"])
+        #expect(names(result.paused) == ["Pause"])
+    }
+
+    @Test func now_ordersByOverdueShareOfRhythm() {
+        // T = -7 at R = 14 (one half), T = -13 at R = 28 (0.46), T = -16 at R = 84 (0.19).
+        let close = input(rhythm: 14, [met(ago(21))], name: "A close")
+        let friends = input(rhythm: 28, [met(ago(41))], name: "B friends")
+        let acquaintance = input(rhythm: 84, [met(ago(100))], name: "C acquaintance")
+        let result = sections([acquaintance, friends, close])
+        #expect(names(result.now) == ["A close", "B friends", "C acquaintance"])
+        #expect(result.now.map(\.status.daysLeft) == [-7, -13, -16])
+    }
+
+    @Test func now_holdsEverybodyRed_theCapIsForTheDisplay() {
+        let people = (0..<5).map { input(rhythm: 14, [met(ago(30 + $0))], name: "P\($0)") }
+        #expect(sections(people).now.count == 5)
+        #expect(FriendLamp.visibleNowLimit == 3)
+    }
+
+    @Test func soon_ordersBySmallestRest() {
+        let later = input(rhythm: 28, [met(ago(24))], name: "Aksoy David")   // T = 4
+        let sooner = input(rhythm: 28, [met(ago(26))], name: "Weber Jonas")  // T = 2
+        #expect(names(sections([later, sooner]).soon) == ["Weber Jonas", "Aksoy David"])
+    }
+
+    @Test func fine_ordersByEarliestDueDay() {
+        let late = input(rhythm: 28, [met(ago(1))], name: "Aksoy David")
+        let early = input(rhythm: 28, [met(ago(10))], name: "Weber Jonas")
+        #expect(names(sections([late, early]).fine) == ["Weber Jonas", "Aksoy David"])
+    }
+
+    @Test func ties_fallBackToSortName() {
+        let weber = input(rhythm: 14, [met(ago(21))], name: "Weber Jonas")
+        let aksoy = input(rhythm: 14, [met(ago(21))], name: "Aksoy David")
+        #expect(names(sections([weber, aksoy]).now) == ["Aksoy David", "Weber Jonas"])
+        let openWeber = input(name: "Weber Jonas"), openAksoy = input(name: "Aksoy David")
+        #expect(names(sections([openWeber, openAksoy]).open) == ["Aksoy David", "Weber Jonas"])
+        let pausedWeber = input(paused: true, name: "Weber Jonas"), pausedAksoy = input(paused: true, name: "Aksoy David")
+        #expect(names(sections([pausedWeber, pausedAksoy]).paused) == ["Aksoy David", "Weber Jonas"])
+    }
+
+    @Test func ties_ofEqualNamesAreStable() {
+        let first = input(rhythm: 14, [met(ago(21))], name: "Same")
+        let second = input(rhythm: 14, [met(ago(21))], name: "Same")
+        #expect(sections([first, second]).now.map(\.id) == sections([second, first]).now.map(\.id))
+    }
+
+    @Test func birthdayWithinSevenDays_leadsItsSection() {
+        let earlier = input(rhythm: 28, [met(ago(10))], name: "Early")   // due first
+        let birthday = input(rhythm: 28, [met(ago(2))], name: "Birthday", birthday: FriendBirthday(month: 12, day: 15))
+        #expect(names(sections([earlier, birthday]).fine) == ["Birthday", "Early"])
+    }
+
+    @Test func birthdays_nearerOneFirst_andNotInPausedSection() {
+        let far = input(rhythm: 28, [met(ago(2))], name: "A far", birthday: FriendBirthday(month: 12, day: 18))
+        let near = input(rhythm: 28, [met(ago(2))], name: "B near", birthday: FriendBirthday(month: 12, day: 13))
+        #expect(names(sections([far, near]).fine) == ["B near", "A far"])
+        let pausedBirthday = input(paused: true, name: "Z", birthday: FriendBirthday(month: 12, day: 13))
+        let pausedPlain = input(paused: true, name: "A")
+        #expect(names(sections([pausedBirthday, pausedPlain]).paused) == ["A", "Z"])
+    }
+
+    // MARK: Birthday
+
+    private func birthdayDays(_ month: Int, _ dayOfMonth: Int, today: PlanDay) -> Int? {
+        let person = input(rhythm: 28, [met(today)], birthday: FriendBirthday(month: month, day: dayOfMonth))
+        return FriendLamp.status(person, today: today, calendar: calendar).birthdayInDays
+    }
+
+    @Test func birthday_todayAndInSevenDaysCount_eightDoesNot() {
+        #expect(birthdayDays(12, 12, today: today) == 0)
+        #expect(birthdayDays(12, 19, today: today) == 7)
+        #expect(birthdayDays(12, 20, today: today) == nil)
+        #expect(birthdayDays(12, 11, today: today) == nil)
+    }
+
+    @Test func birthday_acrossNewYear() {
+        #expect(birthdayDays(1, 2, today: day(2026, 12, 29)) == 4)
+    }
+
+    @Test func birthday_leapDay_inCommonYear_isFebruary28() {
+        #expect(birthdayDays(2, 29, today: day(2027, 2, 25)) == 3)
+        #expect(birthdayDays(2, 29, today: day(2027, 2, 28)) == 0)
+        #expect(birthdayDays(2, 29, today: day(2027, 3, 1)) == nil)
+    }
+
+    @Test func birthday_leapDay_inLeapYear_isFebruary29() {
+        #expect(birthdayDays(2, 29, today: day(2028, 2, 25)) == 4)
+        #expect(birthdayDays(2, 29, today: day(2028, 2, 28)) == 1)
+    }
+
+    @Test func birthday_impossibleDate_isIgnored() {
+        #expect(birthdayDays(4, 31, today: day(2026, 4, 28)) == nil)
+        #expect(birthdayDays(13, 1, today: day(2026, 12, 28)) == nil)
+        #expect(birthdayDays(0, 1, today: day(2026, 12, 28)) == nil)
+    }
+
+    // MARK: Suggestion
+
+    @Test func suggestion_isFirstRed() {
+        let first = input(rhythm: 14, [met(ago(21))], name: "Weber Jonas")
+        let second = input(rhythm: 28, [met(ago(41))], name: "Aksoy David")
+        let entry = FriendLamp.suggestion([second, first], today: today, calendar: calendar, excluding: [])
+        #expect(entry?.id == first.id)
+    }
+
+    @Test func suggestion_skipsExcluded() {
+        let first = input(rhythm: 14, [met(ago(21))], name: "Weber Jonas")
+        let second = input(rhythm: 28, [met(ago(41))], name: "Aksoy David")
+        #expect(FriendLamp.suggestion([first, second], today: today, calendar: calendar, excluding: [first.id])?.id == second.id)
+        #expect(FriendLamp.suggestion([first, second], today: today, calendar: calendar, excluding: [first.id, second.id]) == nil)
+    }
+
+    @Test func suggestion_noneWithoutRed() {
+        let yellow = input(rhythm: 28, [met(ago(24))], name: "Gelb")
+        let green = input(rhythm: 28, [met(ago(2))], name: "Gruen")
+        #expect(FriendLamp.suggestion([yellow, green], today: today, calendar: calendar, excluding: []) == nil)
+        #expect(FriendLamp.suggestion([], today: today, calendar: calendar, excluding: []) == nil)
+    }
+
+    @Test func suggestion_afterSnooze_nextMovesUp() {
+        let snoozeDay = today.adding(days: FriendLamp.snoozeDays, calendar: calendar)
+        let first = input(rhythm: 14, [met(ago(21))], snoozedUntil: snoozeDay, name: "Weber Jonas")
+        let second = input(rhythm: 28, [met(ago(41))], name: "Aksoy David")
+        #expect(FriendLamp.suggestion([first, second], today: today, calendar: calendar, excluding: [])?.id == second.id)
+    }
+
+    @Test func suggestion_ignoresPausedAndOpenPeople() {
+        let paused = input(rhythm: 14, [met(ago(60))], paused: true, name: "Pause")
+        let open = input(name: "Offen")
+        #expect(FriendLamp.suggestion([paused, open], today: today, calendar: calendar, excluding: []) == nil)
+    }
 }
