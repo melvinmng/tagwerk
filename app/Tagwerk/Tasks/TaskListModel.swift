@@ -78,6 +78,13 @@ final class TaskListModel {
     private(set) var reminderMarks: [String: ReminderMark] = [:]
     /// The stored reminder lists and the defaults the marks are computed from; set by the app environment.
     @ObservationIgnored var reminderMarkInputs: (() -> (overrides: [String: [ReminderOverride]], defaults: ReminderDefaults))?
+    /// The waiting marks of the listed tasks, by task key. Rebuilt after a reload, after a write and when the store changes
+    /// (`refreshWaitingMarks`). A mark never changes `items`; the derived views `activeItems` and `dormantItems` read it.
+    private(set) var waitingMarks: [String: WaitingInfo] = [:]
+    /// Marks whose task is not listed (gone from its source or handed over), of the sources that are shown (loaded or offline).
+    private(set) var detachedWaitingMarks: [WaitingMarkValue] = []
+    /// The stored marks the derived values are computed from; set by the app environment. Without it nothing waits.
+    @ObservationIgnored var waitingInputs: (() -> [WaitingMarkValue])?
     private(set) var sourceStates: [TaskSource: SourceState] = [:]
     private(set) var lastCompleted: TaskItem?
     /// Identifies the offer of "Rückgängig" that `lastCompleted` belongs to. A new completion gets a new token even when it completes
@@ -144,6 +151,13 @@ final class TaskListModel {
     @ObservationIgnored var onHandedOverNotice: ((HandedOverNotice) -> Void)?
     /// Called after a written task left the user's lists (handed over to others), so planning can clean up.
     @ObservationIgnored var onHandedOver: ((TaskID) async -> Void)?
+    /// Called with the complete, live list of a source when its load finished (state `.loaded`; never for an offline cache, a failure,
+    /// a missing access or a stale load). The waiting marks of tasks missing from it are detached.
+    @ObservationIgnored var onSourceLoadedLive: ((TaskSource, [TaskItem]) -> Void)?
+    /// Called after a task was deleted through Tagwerk (GitHub: closed as not planned).
+    @ObservationIgnored var onDeleted: ((TaskID) -> Void)?
+    /// Called whenever a written task leaves the user's lists (handed over, in no project, done in the selection), on every path.
+    @ObservationIgnored var onUnlisted: ((TaskItem, UnlistedReason) -> Void)?
     let now: () -> Date
     let calendar: Calendar
 
@@ -162,6 +176,31 @@ final class TaskListModel {
     var sections: [(TaskSection, [TaskItem])] {
         let visible = items.filter { filter.sources.contains($0.id.source) }
         return groupedSections(visible, now: now(), calendar: calendar)
+    }
+
+    /// Open tasks without the resting ones: what every "today" place reads. Without waiting marks this is `items`.
+    var activeItems: [TaskItem] {
+        guard !waitingMarks.isEmpty else { return items }
+        let today = waitingToday
+        return items.filter { waitingState(of: $0, today: today) != .dormant }
+    }
+
+    /// The resting tasks (a mark whose follow-up day and own due day lie ahead), in the order of `items`.
+    var dormantItems: [TaskItem] {
+        guard !waitingMarks.isEmpty else { return [] }
+        let today = waitingToday
+        return items.filter { waitingState(of: $0, today: today) == .dormant }
+    }
+
+    /// State of a task with respect to its mark. Reads the clock on every call, so a day change needs no reload.
+    func waitingState(of item: TaskItem) -> WaitingState {
+        waitingState(of: item, today: waitingToday)
+    }
+
+    private var waitingToday: PlanDay { PlanDay(date: now(), calendar: calendar) }
+
+    private func waitingState(of item: TaskItem, today: PlanDay) -> WaitingState {
+        WaitingRule.state(of: waitingMarks[item.id.key], due: item.due, today: today)
     }
 
     /// Every registered source finished loading with its data (live or cached); the widget plan may be rewritten.
@@ -196,6 +235,7 @@ final class TaskListModel {
             sourceStates[source] = nil
         }
         refreshReminderMarks()
+        refreshWaitingMarks()
     }
 
     /// Recomputes `reminderMarks` for the open tasks.
@@ -209,6 +249,37 @@ final class TaskListModel {
             if let mark = ReminderMark.of(task: item, overrides: inputs.overrides, defaults: inputs.defaults) { marks[item.id.key] = mark }
         }
         if marks != reminderMarks { reminderMarks = marks }
+    }
+
+    /// Recomputes `waitingMarks` and `detachedWaitingMarks` from the stored marks. Marks of a source that is failed, without access,
+    /// signed out or not registered stay hidden (and stored) until the source is shown again.
+    func refreshWaitingMarks() {
+        guard let stored = waitingInputs?() else {
+            if !waitingMarks.isEmpty { waitingMarks = [:] }
+            if !detachedWaitingMarks.isEmpty { detachedWaitingMarks = [] }
+            return
+        }
+        let listed = Set(items.map(\.id.key))
+        var infos: [String: WaitingInfo] = [:]
+        var detached: [WaitingMarkValue] = []
+        for mark in stored {
+            if listed.contains(mark.taskKey) {
+                infos[mark.taskKey] = mark.info
+            } else if mark.isDetached, let source = mark.taskID?.source, isShown(source) {
+                detached.append(mark)
+            }
+        }
+        if infos != waitingMarks { waitingMarks = infos }
+        if detached != detachedWaitingMarks { detachedWaitingMarks = detached }
+    }
+
+    /// Whether the tasks of the source are on screen: registered, and answered live or from the offline cache.
+    private func isShown(_ source: TaskSource) -> Bool {
+        guard provider(for: source) != nil else { return false }
+        switch sourceStates[source] {
+        case .loaded?, .offline?: return true
+        default: return false
+        }
     }
 
     private func load(_ provider: any TaskProvider, generation: Int) async {
@@ -244,6 +315,7 @@ final class TaskListModel {
             } else {
                 sourceStates[source] = .loaded
                 lastLoaded[source] = now()
+                onSourceLoadedLive?(source, loaded)
             }
         case .failure(TaskWriteError.signedOut):
             signOut(source)
@@ -308,6 +380,7 @@ final class TaskListModel {
         signedOutSources.insert(source)
         sourceStates[source] = .signedOut
         lastLoaded[source] = nil
+        refreshWaitingMarks()
         onSignedOut?(source)
     }
 
@@ -339,6 +412,7 @@ final class TaskListModel {
             if !conflicted, provider(for: id.source) != nil, !items.contains(where: { $0.id == id }) {
                 items.append(before)
                 refreshReminderMarks()
+                refreshWaitingMarks()
             }
             if expiredWhileWriting == token { expiredWhileWriting = nil }
             onUndoWithdrawn?(token)
@@ -506,6 +580,7 @@ final class TaskListModel {
             try await provider.delete(id, expectedVersion: expected)
             nextGeneration(for: id.source)
             items.removeAll { $0.id == id }
+            onDeleted?(id)
         } catch TaskWriteError.conflict {
             lastError = String(localized: "Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.")
             await reload(only: [id.source])
@@ -747,6 +822,7 @@ final class TaskListModel {
     /// Takes the item out of the list. The planned day and future time blocks go with it (`onHandedOver`).
     private func handOver(_ item: TaskItem, reason: UnlistedReason, announce: Bool) {
         items.removeAll { $0.id == item.id }
+        onUnlisted?(item, reason)
         if announce {
             let notice = HandedOverNotice(item: item, reason: reason)
             lastHandedOver = notice
@@ -770,6 +846,7 @@ final class TaskListModel {
             items.append(item)
         }
         refreshReminderMarks()
+        refreshWaitingMarks()
     }
 
     static func message(for error: Error) -> String {

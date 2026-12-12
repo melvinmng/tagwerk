@@ -13,6 +13,8 @@ final class WaitingStore {
     @ObservationIgnored let calendar: Calendar
     /// Bumped by every write (and by `noteExternalChange()`); views and the task list read it to follow changes.
     private(set) var revision = 0
+    /// Called after every change, so the task list can rebuild what it derives from the marks.
+    @ObservationIgnored var onChange: (() -> Void)?
 
     /// Marks removed together with a completed task, oldest first. Kept in memory only, for "Rückgängig" of the completion
     /// (same procedure and limits as `PlanningModel.droppedAssignments`).
@@ -131,13 +133,18 @@ final class WaitingStore {
     /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.
     func noteExternalChange() {
         revision += 1
+        onChange?()
     }
 
     // MARK: Life cycle
 
     /// The task was completed in Tagwerk: the mark goes with it and is kept in memory for the reopening.
     func taskCompleted(_ id: TaskID) {
-        guard let removed = remove(id) else { return }
+        guard var removed = remove(id) else { return }
+        // A load between the write and this call may have detached the mark; a task that comes back is listed again.
+        removed.detachedSince = nil
+        removed.detachedReason = nil
+        removed.detachedDetail = ""
         droppedMarks.append((removed, now()))
         if droppedMarks.count > Self.droppedMarkLimit { droppedMarks.removeFirst(droppedMarks.count - Self.droppedMarkLimit) }
     }
@@ -241,5 +248,6 @@ final class WaitingStore {
     private func save() {
         try? context.save()
         revision += 1
+        onChange?()
     }
 }
