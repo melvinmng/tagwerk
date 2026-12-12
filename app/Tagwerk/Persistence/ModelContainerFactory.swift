@@ -17,7 +17,8 @@ enum ModelContainerFactory {
                                      WeekReflectionRecord.self,
                                      FocusSessionRecord.self, EffortSampleRecord.self, NoteAttachmentRecord.self,
                                      EventTravelOverride.self, GoalPlanRecord.self, DayHealthRecord.self, FoodRecord.self,
-                                     TaskActivityRecord.self, CalendarAlarmRecord.self])
+                                     TaskActivityRecord.self, CalendarAlarmRecord.self,
+                                     TaskLoadRecord.self])
 
     static func make(inMemory: Bool) throws -> ModelContainer {
         try ModelContainer(for: schema, configurations: inMemory ? ModelConfiguration(isStoredInMemoryOnly: true)
