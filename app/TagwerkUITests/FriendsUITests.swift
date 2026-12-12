@@ -30,9 +30,8 @@ class FriendsUITestCase: UITestCase {
     /// Aufgaben › Freunde.
     func openFriends(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
-        XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing", file: file, line: line)
-        // In the largest text size the head of the list pushes the row below the fold.
-        scrollTo(entryRow, file: file, line: line)
+        // In the largest text size the head of the list pushes the row below the fold, where the list has not built it yet.
+        scrollTo(entryRow, maxSwipes: 16, file: file, line: line)
         entryRow.tap()
         XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The page \"Freunde\" did not open",
                       file: file, line: line)

@@ -459,6 +459,11 @@ enum AuditAllowlist {
             + "names of the people, the footer): the audit reports \"partially unsupported\" for one or two of them per run, in 1 to 2 of 4 "
             + "repetitions each (collect run 48947105098), never the same one in every repetition; the same generic finding as for the other "
             + "footers and picker rows above. All texts use text styles (`.body`, `.subheadline`, footers in the system style) and grow in the AX5 run."),
+        Entry(auditType: .dynamicType, labels: ["(Getroffen|Telefoniert|Geschrieben) · .*"], screens: ["Person"], reason:
+            "The entries of the history on the page of a person (a `Text` in a stack with the text style `.body`, combined to one element per "
+            + "entry): \"partially unsupported\" for one entry in 1 of 4 repetitions (\"Geschrieben · Mo. 9. Nov.\", collect run 48954033793 of "
+            + "2026-12-12), never in the others and never the same entry twice; the generic one-per-run finding of the rows and footers above. "
+            + "The text grows in the AX5 run of the page."),
         Entry(auditType: .dynamicType, labels: ["\\d+ weitere zeigen", "1 weitere zeigen"], screens: ["Freunde"], reason:
             "The button \"1 weitere zeigen\" under \"Jetzt melden\" (plain `Text` in a `Button` in a list row, text style `.body`): \"partially "
             + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48947105098); the same finding as for the button rows and "
