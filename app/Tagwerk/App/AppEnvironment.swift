@@ -924,7 +924,6 @@ final class AppEnvironment {
         Dictionary(notes.folders().map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
     /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
     /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
     static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
@@ -935,6 +934,7 @@ final class AppEnvironment {
         }
     }
 
+    /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
     static func searchShoppingSource(shopping: ShoppingModel) -> @MainActor () -> [ShoppingSearchItem] {
         {
             guard shopping.state == .ready else { return [] }
