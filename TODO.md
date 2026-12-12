@@ -188,8 +188,8 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 11h}
 - [x] [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 21h}
 - [ ] [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel {status: In progress; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-12; aufwand: 36h}
-- [ ] [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung {status: In progress; prio: P3 (Medium); fällig: 2026-12-14; start: 2026-12-12; aufwand: 6h; epic: #427}
-- [ ] [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ {status: Ready; prio: P3 (Medium); fällig: 2026-12-16; start: 2026-12-14; aufwand: 12h; epic: #427}
+- [x] [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung {status: Done; prio: P3 (Medium); fällig: 2026-12-14; start: 2026-12-12; aufwand: 6h; epic: #427}
+- [ ] [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ {status: In review; prio: P3 (Medium); fällig: 2026-12-16; start: 2026-12-14; aufwand: 12h; epic: #427}
 - [ ] [#430](https://github.com/melvinmng/tagwerk/issues/430) Freunde S3: Vorschlag im Tagesstart und Aufgabe „Bei … melden“ {status: Ready; prio: P3 (Medium); fällig: 2026-12-18; start: 2026-12-16; aufwand: 6h; epic: #427}
 - [ ] [#431](https://github.com/melvinmng/tagwerk/issues/431) Freunde S4: Abendroutine, Suche und Kurzbefehle-Aktion {status: Ready; prio: P3 (Medium); fällig: 2026-12-18; start: 2026-12-16; aufwand: 6h; epic: #427}
 - [ ] [#432](https://github.com/melvinmng/tagwerk/issues/432) Freunde S5: Vorschläge aus vergangenen Kalenderterminen {status: Ready; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-18; aufwand: 6h; epic: #427}
@@ -205,22 +205,24 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
 
-### Bereit (4)
-- [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ · @melvinmng · Prio P3 (Medium) · fällig 2026-12-16 · 12h
+### Bereit (3)
 - [#430](https://github.com/melvinmng/tagwerk/issues/430) Freunde S3: Vorschlag im Tagesstart und Aufgabe „Bei … melden“ · @melvinmng · Prio P3 (Medium) · fällig 2026-12-18 · 6h
 - [#431](https://github.com/melvinmng/tagwerk/issues/431) Freunde S4: Abendroutine, Suche und Kurzbefehle-Aktion · @melvinmng · Prio P3 (Medium) · fällig 2026-12-18 · 6h
 - [#432](https://github.com/melvinmng/tagwerk/issues/432) Freunde S5: Vorschläge aus vergangenen Kalenderterminen · @melvinmng · Prio P3 (Medium) · fällig 2026-12-19 · 6h
 
-### In Arbeit (2)
+### In Arbeit (1)
 - [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel · @melvinmng · Prio P3 (Medium) · fällig 2026-12-19 · 36h
-- [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung · @melvinmng · Prio P3 (Medium) · fällig 2026-12-14 · 6h
+
+### In Prüfung (1)
+- [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ · @melvinmng · Prio P3 (Medium) · fällig 2026-12-16 · 12h
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
 
 ### Nicht zugeordnet (0)
 
-### Zuletzt erledigt (9)
+### Zuletzt erledigt (10)
+- [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung · @melvinmng
 - [#239](https://github.com/melvinmng/tagwerk/issues/239) Bible Study: Leseplan · @melvinmng
 - [#347](https://github.com/melvinmng/tagwerk/issues/347) Nächtlicher UI-Testlauf auf main ist täglich rot (wechselnde Flakes) · @melvinmng
 - [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten · @melvinmng
