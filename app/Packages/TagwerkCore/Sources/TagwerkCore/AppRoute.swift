@@ -28,6 +28,9 @@ public enum AppRoute: String, Sendable, Hashable, CaseIterable {
     /// The advice card of the day (widget "Rat des Tages", #364); with the advice switched off the settings page.
     case adviceToday = "advice/today"
 
+    /// The page "Freunde" in the tab "Aufgaben" (the UI tests open it with `-TagwerkUITestRoute friends`).
+    case friends = "friends"
+
     public static let scheme = "tagwerk"
 
     /// Parses `tagwerk://<host>/<path>`; query parameters are ignored on purpose.

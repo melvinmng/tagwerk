@@ -54,7 +54,7 @@ final class AppRouter {
         case .captureWorkout: .workout(activity: nil, minutes: nil)
         case .review: .review
         case .capture: .today
-        case .planToday, .planUnplanned, .adviceToday, .shopping, .routineStart, .routineEvening, .routineWeek, .routineNow, .notesDictate, .bibleStudyStart: nil
+        case .planToday, .planUnplanned, .adviceToday, .shopping, .routineStart, .routineEvening, .routineWeek, .routineNow, .notesDictate, .bibleStudyStart, .friends: nil
         }
         pending = Request(route: route, prefill: prefill ?? defaultPrefill)
         receivedCount += 1

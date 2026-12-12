@@ -49,6 +49,11 @@ enum UITestMode {
     /// `-TagwerkUITestReadingPlan`: the demo data holds a running Bible reading plan (Romans, 3 of 16 sections read, one reading day
     /// behind). Without it there is no plan, so the start sheet and the rows of the other Bible Study tests stay as they are.
     static let readingPlanArgument = "-TagwerkUITestReadingPlan"
+    /// `-TagwerkUITestFriends`: the demo data holds ten invented friends with their contact history, and "Aus Kontakten auswählen …"
+    /// hands over three fixed people instead of opening the picker of the system (which runs outside of the app and cannot be driven).
+    /// Without it there are no friends, so the rows of "Aufgaben" keep their places for the other tests (the row "Freunde" itself is
+    /// always there).
+    static let friendsArgument = "-TagwerkUITestFriends"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
@@ -58,6 +63,9 @@ enum UITestMode {
 
     /// Whether the demo data holds a reading plan (`-TagwerkUITestReadingPlan`).
     static var isReadingPlanRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(readingPlanArgument) }
+
+    /// Whether the demo data holds friends and the contact picker is replaced (`-TagwerkUITestFriends`).
+    static var isFriendsRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(friendsArgument) }
 
     /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
     static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }
@@ -155,6 +163,7 @@ enum UITestMode {
     static var isActive: Bool { false }
     static var isAdviceRequested: Bool { false }
     static var isReadingPlanRequested: Bool { false }
+    static var isFriendsRequested: Bool { false }
     static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }
