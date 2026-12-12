@@ -32,6 +32,12 @@ public struct PlanDay: Sendable, Hashable, Codable, Comparable {
         return PlanDay(date: moved, calendar: calendar)
     }
 
+    /// Calendar days from this day to `other`; negative when `other` lies earlier. Counted by calendar, so a daylight-saving
+    /// change inside the span does not shift the result.
+    public func days(to other: PlanDay, calendar: Calendar) -> Int {
+        calendar.dateComponents([.day], from: startDate(in: calendar), to: other.startDate(in: calendar)).day ?? 0
+    }
+
     /// 1 = Sunday … 7 = Saturday.
     public func weekday(in calendar: Calendar) -> Int {
         calendar.component(.weekday, from: startDate(in: calendar))

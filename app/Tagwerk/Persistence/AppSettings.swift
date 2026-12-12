@@ -289,6 +289,28 @@ final class AppSettings {
     /// The day on which the answer side of the day's card was shown ("angesehen"). Not part of the backup.
     var adviceSeenDayKey: String? = nil
 
+    /// "Freunde": the three circles in days (an own value per person overrides them), the three switches for where the app
+    /// suggests contacts, and the day on which the suggestion of the day was dealt with. The values and switches are part of the
+    /// backup; the day is not (it belongs to the day it was written on).
+    var friendCloseDays: Int = 14
+    var friendFriendsDays: Int = 28
+    var friendAcquaintancesDays: Int = 84
+    var friendMorningSuggestionEnabled: Bool = true
+    var friendEveningQuestionEnabled: Bool = true
+    var friendCalendarSuggestionsEnabled: Bool = true
+    /// "YYYY-MM-DD": the day on which the suggestion in the morning start was taken over as a task.
+    var friendSuggestionDoneDayKey: String? = nil
+
+    /// The three circles as the rules of the friend lamp want them (each value inside 1...365).
+    var friendRhythm: FriendRhythm {
+        get { FriendRhythm(closeDays: friendCloseDays, friendsDays: friendFriendsDays, acquaintancesDays: friendAcquaintancesDays) }
+        set {
+            friendCloseDays = FriendRhythm.clamped(newValue.closeDays)
+            friendFriendsDays = FriendRhythm.clamped(newValue.friendsDays)
+            friendAcquaintancesDays = FriendRhythm.clamped(newValue.acquaintancesDays)
+        }
+    }
+
     /// The focus timer durations as the rules want them (clamped).
     var focusTimerSettings: FocusTimerSettings {
         get {

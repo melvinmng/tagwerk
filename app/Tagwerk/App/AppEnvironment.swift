@@ -92,6 +92,8 @@ final class AppEnvironment {
     let habits: HabitsModel
     /// Day entries and the evening checklist of the routines (phase 7).
     let routineStore: RoutineStore
+    /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
+    let friendsStore: FriendsStore
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
@@ -415,6 +417,7 @@ final class AppEnvironment {
                                        bodyProfile: bodyProfile, goals: goals, calendar: .tagwerk, now: Date.init)
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
+        self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
         let routineDays = self.routineStore
         let noteDays = self.notes
@@ -1139,6 +1142,7 @@ final class AppEnvironment {
         // The restore wrote routine days, the evening checklist, focus marks and reminder lists straight into the store.
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
+        friendsStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.
         notifications.scheduleSoon()

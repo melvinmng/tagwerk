@@ -3565,5 +3565,6 @@
   "Wiederhergestellt: %lld": "Restored: %lld",
   "Von dir geändert, unverändert: %lld": "Changed by you, left as is: %lld",
   "Nicht mehr im Kalender: %lld": "No longer in the calendar: %lld",
-  "Nicht geschrieben, später noch einmal versuchen: %lld": "Not written, will try again later: %lld"
+  "Nicht geschrieben, später noch einmal versuchen: %lld": "Not written, will try again later: %lld",
+  "Freunde mit Verlauf und Notizen": "Friends with history and notes"
 }

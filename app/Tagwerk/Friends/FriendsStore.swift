@@ -1,0 +1,299 @@
+import Foundation
+import Observation
+import SwiftData
+import TagwerkCore
+
+/// What a contact import did.
+struct FriendImportReport: Equatable {
+    var added = 0
+    var updated = 0
+    var skipped = 0
+}
+
+/// A declined calendar suggestion: one event for one friend.
+struct FriendDismissalKey: Hashable {
+    var eventKey: String
+    var friendID: UUID
+}
+
+/// The friends on this device and their contact history. The only place that writes `FriendRecord`, `FriendContactRecord` and
+/// `FriendSuggestionDismissal`; views and models read through it. Nothing here leaves the device.
+@MainActor
+@Observable
+final class FriendsStore {
+    @ObservationIgnored let context: ModelContext
+    @ObservationIgnored let now: () -> Date
+    @ObservationIgnored let calendar: Calendar
+    /// Bumped by every write (and by `noteExternalChange()`); views read it to follow changes.
+    private(set) var revision = 0
+
+    init(context: ModelContext, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk) {
+        self.context = context
+        self.now = now
+        self.calendar = calendar
+    }
+
+    /// The calendar day of the store's clock.
+    var today: PlanDay { PlanDay(date: now(), calendar: calendar) }
+
+    // MARK: Reading
+
+    /// All people, oldest first.
+    func friends() -> [FriendRecord] {
+        _ = revision
+        return ((try? context.fetch(FetchDescriptor<FriendRecord>())) ?? []).sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+    }
+
+    func friend(_ id: UUID) -> FriendRecord? {
+        _ = revision
+        return friendRecord(id)
+    }
+
+    /// The history of a person, newest first (by day, then by the time it was written).
+    func contacts(of friendID: UUID) -> [FriendContactRecord] {
+        _ = revision
+        return contactRecords(of: friendID).sorted { ($0.dayKey, $0.createdAt) > ($1.dayKey, $1.createdAt) }
+    }
+
+    /// People and entries as the rules of the lamp read them. Entries with an unreadable day or kind are left out.
+    func lampInputs(rhythm: FriendRhythm) -> [FriendLampInput] {
+        _ = revision
+        let allContacts = Dictionary(grouping: (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [], by: \.friendID)
+        return friends().map { friend in
+            let contacts = (allContacts[friend.id] ?? []).compactMap { record -> FriendContact? in
+                guard let day = NoteDayKey.day(record.dayKey), let kind = FriendContactKind(rawValue: record.kindRaw) else { return nil }
+                return FriendContact(day: day, kind: kind)
+            }
+            return FriendLampInput(id: friend.id, sortName: friend.sortName,
+                                   rhythmDays: rhythm.days(circle: friend.circle, custom: friend.customIntervalDays),
+                                   contacts: contacts, snoozedUntil: friend.snoozedUntilKey.flatMap(NoteDayKey.day),
+                                   isPaused: friend.isPaused, birthday: friend.birthday)
+        }
+    }
+
+    // MARK: Adding
+
+    /// `nil` when both names are empty after trimming.
+    @discardableResult
+    func addFriend(givenName: String, familyName: String = "", circle: FriendCircle) -> FriendRecord? {
+        let given = givenName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let family = familyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !given.isEmpty || !family.isEmpty else { return nil }
+        let record = FriendRecord(givenName: given, familyName: family, circle: circle, createdAt: now())
+        context.insert(record)
+        save()
+        return record
+    }
+
+    /// Takes the people the picker returned. A person whose `contactIdentifier` is known gets the new name; the picture and the
+    /// birthday are replaced when the picker delivered one (a missing field never wipes what the person kept, for instance a
+    /// birthday entered by hand), the circle and the history stay. A person without any name is skipped.
+    @discardableResult
+    func importContacts(_ picked: [PickedContact], circle: FriendCircle) -> FriendImportReport {
+        var report = FriendImportReport()
+        var known: [String: FriendRecord] = [:]
+        for friend in (try? context.fetch(FetchDescriptor<FriendRecord>())) ?? [] {
+            if let identifier = friend.contactIdentifier { known[identifier] = friend }
+        }
+        for contact in picked {
+            let given = contact.givenName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let family = contact.familyName.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !given.isEmpty || !family.isEmpty else {
+                report.skipped += 1
+                continue
+            }
+            if let existing = known[contact.identifier] {
+                existing.givenName = given
+                existing.familyName = family
+                if let thumbnail = contact.thumbnail { existing.thumbnail = thumbnail }
+                if let birthday = contact.birthday {
+                    existing.birthdayMonth = birthday.month
+                    existing.birthdayDay = birthday.day
+                }
+                report.updated += 1
+            } else {
+                let record = FriendRecord(givenName: given, familyName: family, circle: circle, createdAt: now())
+                record.contactIdentifier = contact.identifier
+                record.thumbnail = contact.thumbnail
+                record.birthdayMonth = contact.birthday?.month
+                record.birthdayDay = contact.birthday?.day
+                context.insert(record)
+                known[contact.identifier] = record
+                report.added += 1
+            }
+        }
+        if report.added + report.updated > 0 { save() }
+        return report
+    }
+
+    // MARK: Contact history
+
+    /// Writes one entry. `nil` when the person does not exist, the day lies after today, or the person already has an entry of
+    /// this kind on this day. A new entry ends a "Später".
+    @discardableResult
+    func logContact(friendID: UUID, day: PlanDay, kind: FriendContactKind, note: String = "", source: FriendContactSource = .manual,
+                    eventKey: String? = nil) -> FriendContactRecord? {
+        guard let friend = friendRecord(friendID), day <= today else { return nil }
+        let dayKey = NoteDayKey.string(day)
+        guard !contactRecords(of: friendID).contains(where: { $0.dayKey == dayKey && $0.kindRaw == kind.rawValue }) else { return nil }
+        let record = FriendContactRecord(friendID: friendID, dayKey: dayKey, kind: kind,
+                                         note: note.trimmingCharacters(in: .whitespacesAndNewlines), source: source,
+                                         eventKey: eventKey, createdAt: now())
+        context.insert(record)
+        friend.snoozedUntilKey = nil
+        save()
+        return record
+    }
+
+    func deleteContact(_ id: UUID) {
+        guard let record = contactRecord(id) else { return }
+        context.delete(record)
+        save()
+    }
+
+    /// Changes day, kind and note of an entry. `false` when the entry does not exist, the day lies after today, or the change would
+    /// duplicate another entry (same person, day and kind).
+    @discardableResult
+    func updateContact(_ id: UUID, day: PlanDay, kind: FriendContactKind, note: String) -> Bool {
+        guard let record = contactRecord(id), day <= today else { return false }
+        let dayKey = NoteDayKey.string(day)
+        let isDuplicate = contactRecords(of: record.friendID).contains { $0.id != id && $0.dayKey == dayKey && $0.kindRaw == kind.rawValue }
+        guard !isDuplicate else { return false }
+        record.dayKey = dayKey
+        record.kindRaw = kind.rawValue
+        record.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        save()
+        return true
+    }
+
+    // MARK: Changing a person
+
+    /// `false` when both names are empty after trimming.
+    @discardableResult
+    func rename(_ id: UUID, givenName: String, familyName: String) -> Bool {
+        let given = givenName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let family = familyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let friend = friendRecord(id), !given.isEmpty || !family.isEmpty else { return false }
+        friend.givenName = given
+        friend.familyName = family
+        save()
+        return true
+    }
+
+    func setCircle(_ id: UUID, _ circle: FriendCircle) {
+        change(id) { $0.circleRaw = circle.rawValue }
+    }
+
+    /// An own rhythm in days (kept between 1 and 365), or `nil` to follow the circle again.
+    func setCustomInterval(_ id: UUID, days: Int?) {
+        change(id) { $0.customIntervalDays = days.map(FriendRhythm.clamped) }
+    }
+
+    func setNote(_ id: UUID, _ note: String) {
+        change(id) { $0.note = note }
+    }
+
+    /// Month and day without a year; `nil` removes it. An impossible month or day is refused (`false`).
+    @discardableResult
+    func setBirthday(_ id: UUID, _ birthday: FriendBirthday?) -> Bool {
+        if let birthday, !(1...12).contains(birthday.month) || !(1...31).contains(birthday.day) { return false }
+        guard friendRecord(id) != nil else { return false }
+        change(id) {
+            $0.birthdayMonth = birthday?.month
+            $0.birthdayDay = birthday?.day
+        }
+        return true
+    }
+
+    /// "Später": the person stays out of the red until `day`.
+    func snooze(_ id: UUID, until day: PlanDay) {
+        change(id) { $0.snoozedUntilKey = NoteDayKey.string(day) }
+    }
+
+    func setPaused(_ id: UUID, _ paused: Bool) {
+        change(id) { $0.isPaused = paused }
+    }
+
+    /// Remembers (or forgets, with `nil`) the task that "Als Aufgabe übernehmen" created for the person.
+    func setTaskKey(_ key: String?, for id: UUID) {
+        change(id) { $0.taskKey = key }
+    }
+
+    func friend(forTaskKey key: String) -> FriendRecord? {
+        _ = revision
+        return (try? context.fetch(FetchDescriptor<FriendRecord>()))?.first { $0.taskKey == key }
+    }
+
+    // MARK: Declined calendar suggestions
+
+    func dismissSuggestion(eventKey: String, friendID: UUID, start: Date) {
+        guard !dismissals().contains(where: { $0.eventKey == eventKey && $0.friendID == friendID }) else { return }
+        context.insert(FriendSuggestionDismissal(eventKey: eventKey, friendID: friendID, start: start))
+        save()
+    }
+
+    func dismissedPairs() -> Set<FriendDismissalKey> {
+        _ = revision
+        return Set(dismissals().map { FriendDismissalKey(eventKey: $0.eventKey, friendID: $0.friendID) })
+    }
+
+    /// Forgets the declines of events that started before `date`.
+    func pruneDismissals(before date: Date) {
+        let old = dismissals().filter { $0.start < date }
+        guard !old.isEmpty else { return }
+        old.forEach { context.delete($0) }
+        save()
+    }
+
+    // MARK: Deleting
+
+    /// Removes the person with their history and their declined suggestions.
+    func deleteFriend(_ id: UUID) {
+        guard let friend = friendRecord(id) else { return }
+        contactRecords(of: id).forEach { context.delete($0) }
+        dismissals().filter { $0.friendID == id }.forEach { context.delete($0) }
+        context.delete(friend)
+        save()
+    }
+
+    func deleteAll() {
+        for friend in (try? context.fetch(FetchDescriptor<FriendRecord>())) ?? [] { context.delete(friend) }
+        for record in (try? context.fetch(FetchDescriptor<FriendContactRecord>())) ?? [] { context.delete(record) }
+        for dismissal in dismissals() { context.delete(dismissal) }
+        save()
+    }
+
+    /// The records were replaced behind the store (a restore): everything that follows `revision` reads them again.
+    func noteExternalChange() {
+        revision += 1
+    }
+
+    // MARK: Private
+
+    private func change(_ id: UUID, _ mutation: (FriendRecord) -> Void) {
+        guard let friend = friendRecord(id) else { return }
+        mutation(friend)
+        save()
+    }
+
+    private func friendRecord(_ id: UUID) -> FriendRecord? {
+        try? context.fetch(FetchDescriptor<FriendRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func contactRecord(_ id: UUID) -> FriendContactRecord? {
+        try? context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    private func contactRecords(of friendID: UUID) -> [FriendContactRecord] {
+        (try? context.fetch(FetchDescriptor<FriendContactRecord>(predicate: #Predicate { $0.friendID == friendID }))) ?? []
+    }
+
+    private func dismissals() -> [FriendSuggestionDismissal] {
+        (try? context.fetch(FetchDescriptor<FriendSuggestionDismissal>())) ?? []
+    }
+
+    private func save() {
+        try? context.save()
+        revision += 1
+    }
+}

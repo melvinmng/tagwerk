@@ -163,6 +163,28 @@ struct BackupTests {
         readingPlan.closedAt = now
         context.insert(readingPlan)
 
+        settings.friendCloseDays = 10
+        settings.friendFriendsDays = 30
+        settings.friendAcquaintancesDays = 90
+        settings.friendMorningSuggestionEnabled = false
+        settings.friendEveningQuestionEnabled = false
+        settings.friendCalendarSuggestionsEnabled = false
+        settings.friendSuggestionDoneDayKey = "2026-11-18"
+        let friend = FriendRecord(givenName: "Jonas", familyName: "Weber", circle: .close, createdAt: now)
+        friend.contactIdentifier = "contact-jonas"
+        friend.thumbnail = Data([0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9])
+        friend.birthdayMonth = 3
+        friend.birthdayDay = 4
+        friend.customIntervalDays = 10
+        friend.snoozedUntilKey = "2026-11-25"
+        friend.isPaused = true
+        friend.note = "Mag Bouldern"
+        friend.taskKey = "local:5F3A"
+        context.insert(friend)
+        context.insert(FriendContactRecord(friendID: friend.id, dayKey: "2026-11-10", kind: .called, note: "Geburtstag", source: .evening,
+                                           eventKey: "evt-9", createdAt: now))
+        context.insert(FriendSuggestionDismissal(eventKey: "evt-9", friendID: friend.id, start: now))
+
         let habit = Habit(name: "Lesen", symbol: "book", order: 1, source: .journal, daysPerWeek: 5, daylightMinutes: 30, start: day,
                           pausedSince: nil, pauses: [HabitPause(from: day, to: day.adding(days: 2, calendar: testCalendar()))])
         context.insert(HabitRecord(habit, createdAt: now))
@@ -944,6 +966,109 @@ struct BackupTests {
         try target.service.restore(inspection)
         #expect(try target.container.mainContext.fetchCount(FetchDescriptor<BibleReadingPlanRecord>()) == 0)
         #expect(try target.container.mainContext.fetchCount(FetchDescriptor<BibleStudySessionRecord>()) == 1)
+    }
+
+    // MARK: Friends
+
+    @Test func friends_roundTrip() throws {
+        let original = try #require(try source.mainContext.fetch(FetchDescriptor<FriendRecord>()).first)
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let restored = try #require(try target.container.mainContext.fetch(FetchDescriptor<FriendRecord>()).first)
+        #expect(restored.id == original.id && restored.givenName == "Jonas" && restored.familyName == "Weber")
+        #expect(restored.contactIdentifier == "contact-jonas" && restored.thumbnail == Data([0xFF, 0xD8, 0x01, 0x02, 0xFF, 0xD9]))
+        #expect(restored.birthdayMonth == 3 && restored.birthdayDay == 4 && restored.circleRaw == "close" && restored.customIntervalDays == 10)
+        #expect(restored.snoozedUntilKey == "2026-11-25" && restored.isPaused && restored.note == "Mag Bouldern")
+        #expect(restored.taskKey == "local:5F3A" && restored.createdAt == original.createdAt)
+    }
+
+    @Test func friendContacts_roundTrip() throws {
+        let original = try #require(try source.mainContext.fetch(FetchDescriptor<FriendContactRecord>()).first)
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let restored = try #require(try target.container.mainContext.fetch(FetchDescriptor<FriendContactRecord>()).first)
+        #expect(restored.id == original.id && restored.friendID == original.friendID && restored.dayKey == "2026-11-10")
+        #expect(restored.kindRaw == "called" && restored.note == "Geburtstag" && restored.sourceRaw == "evening")
+        #expect(restored.eventKey == "evt-9" && restored.createdAt == original.createdAt)
+    }
+
+    @Test func friends_areInTheDefaultBackup() throws {
+        // The switch for journal and Bible Study does not touch the friends.
+        let inspection = try makeTarget().service.inspect(try backup.makeBackupData(includePrivate: false))
+        #expect(inspection.entities.friends.count == 1 && inspection.entities.friendContacts.count == 1)
+    }
+
+    @Test func declinedFriendSuggestions_areNotInTheBackup() throws {
+        let data = try backup.makeBackupData()
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let entities = try #require(object["entities"] as? [String: Any])
+        #expect(entities["friendSuggestionDismissals"] == nil)
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(data))
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<FriendSuggestionDismissal>()) == 0)
+    }
+
+    @Test func friendSettings_roundTrip() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let target = try makeTarget()
+        #expect(target.settings.friendRhythm == FriendRhythm() && target.settings.friendMorningSuggestionEnabled)
+        try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
+        #expect(target.settings.friendCloseDays == 10 && target.settings.friendFriendsDays == 30 && target.settings.friendAcquaintancesDays == 90)
+        #expect(!target.settings.friendMorningSuggestionEnabled && !target.settings.friendEveningQuestionEnabled
+                && !target.settings.friendCalendarSuggestionsEnabled)
+    }
+
+    @Test func friendSettings_withoutTheFields_keepTheDeviceValues() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for key in ["friendCloseDays", "friendFriendsDays", "friendAcquaintancesDays", "friendMorningSuggestionEnabled",
+                    "friendEveningQuestionEnabled", "friendCalendarSuggestionsEnabled"] { object[key] = nil }
+        let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
+        let target = try makeTarget()
+        target.settings.friendCloseDays = 21
+        older.apply(to: target.settings)
+        #expect(target.settings.friendCloseDays == 21 && target.settings.friendMorningSuggestionEnabled)
+    }
+
+    @Test func friendSettings_leaveTheSuggestionDayOnTheDevice() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(object["friendSuggestionDoneDayKey"] == nil)
+        #expect(sourceSettings.friendSuggestionDoneDayKey == "2026-11-18")
+    }
+
+    @Test func restore_replacesTheFriendsOfThisDevice() throws {
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        let local = FriendRecord(givenName: "Lokal", familyName: "", circle: .friends, createdAt: clock.now)
+        context.insert(local)
+        context.insert(FriendContactRecord(friendID: local.id, dayKey: "2026-11-01", kind: .met, note: "", source: .manual, eventKey: nil,
+                                           createdAt: clock.now))
+        try context.save()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let friends = try context.fetch(FetchDescriptor<FriendRecord>())
+        #expect(friends.map(\.givenName) == ["Jonas"])
+        #expect(try context.fetch(FetchDescriptor<FriendContactRecord>()).map(\.friendID) == friends.map(\.id))
+    }
+
+    @Test func restore_fileFromBeforeFriends_readsAndClearsFriends() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        #expect(entities["friends"] != nil && entities["friendContacts"] != nil)
+        entities["friends"] = nil
+        entities["friendContacts"] = nil
+        object["entities"] = entities
+        let target = try makeTarget()
+        let context = target.container.mainContext
+        context.insert(FriendRecord(givenName: "Lokal", familyName: "", circle: .friends, createdAt: clock.now))
+        try context.save()
+        let inspection = try target.service.inspect(try JSONSerialization.data(withJSONObject: object))
+        #expect(inspection.entities.friends.isEmpty && inspection.entities.friendContacts.isEmpty)
+        try target.service.restore(inspection)
+        // Like every other part of the file, the friends of the device are replaced: by nothing.
+        #expect(try context.fetchCount(FetchDescriptor<FriendRecord>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<FriendContactRecord>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<BibleReadingPlanRecord>()) == 1)
     }
 
     @Test func session_fromAnOlderBackup_restoresWithUnknownReference() throws {

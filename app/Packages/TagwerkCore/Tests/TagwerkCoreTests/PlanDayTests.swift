@@ -24,6 +24,18 @@ struct PlanDayTests {
         #expect(PlanDay(DueDate(year: 2026, month: 11, day: 20, hour: 9, minute: 0)) == PlanDay(year: 2026, month: 11, day: 20))
     }
 
+    @Test func planDay_daysTo_countsCalendarDaysAcrossDST() {
+        let berlin = makeCalendar("Europe/Berlin")
+        let before = PlanDay(year: 2026, month: 3, day: 27)
+        let after = PlanDay(year: 2026, month: 3, day: 30)
+        #expect(before.days(to: after, calendar: berlin) == 3)
+        #expect(after.days(to: before, calendar: berlin) == -3)
+        #expect(before.days(to: before, calendar: berlin) == 0)
+        let fallBefore = PlanDay(year: 2026, month: 10, day: 24)
+        #expect(fallBefore.days(to: PlanDay(year: 2026, month: 10, day: 26), calendar: berlin) == 2)
+        #expect(PlanDay(year: 2026, month: 12, day: 25).days(to: PlanDay(year: 2027, month: 1, day: 5), calendar: berlin) == 11)
+    }
+
     @Test func planDay_dstDayLengthAndWallMinutes() {
         let berlin = makeCalendar("Europe/Berlin")
         let spring = PlanDay(year: 2026, month: 3, day: 29)

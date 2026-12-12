@@ -51,6 +51,24 @@ struct ReloadAfterRestoreTests {
         #expect(environment.notes.activeReadingPlan?.id == plan.id)
     }
 
+    @Test func restore_reloadsFriends() async throws {
+        let (environment, context) = try makeEnvironment()
+        let revision = environment.friendsStore.revision
+        #expect(environment.friendsStore.friends().isEmpty)
+        // The restore inserts the friends of the file straight into the context, behind the store.
+        let friend = FriendRecord(givenName: "Jonas", familyName: "Weber", circle: .close, createdAt: now)
+        context.insert(friend)
+        context.insert(FriendContactRecord(friendID: friend.id, dayKey: "2026-11-10", kind: .met, note: "", source: .manual, eventKey: nil,
+                                           createdAt: now))
+        try context.save()
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.friendsStore.revision > revision)
+        #expect(environment.friendsStore.friends().map(\.id) == [friend.id])
+        #expect(environment.friendsStore.contacts(of: friend.id).count == 1)
+    }
+
     @Test func reloadAfterRestore_tellsRoutineAndReminderObserversToReadAgain() async throws {
         let (environment, _) = try makeEnvironment()
         let routineRevision = environment.routineStore.revision
