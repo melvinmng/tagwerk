@@ -207,6 +207,17 @@ enum AuditAllowlist {
             + "\"eingeplant\" of the time chart (the same Swift Charts legend as above; \"investiert\" is the second entry of it). The title "
             + "\"Änderungen in Tagwerk\" of the status history (stage 3, audit part \"Projektseite Änderungen\") is the same header and was "
             + "reported \"nearly passed\" in the first run with that part."),
+        Entry(auditType: .contrast, labels: [
+            "Der offene Bestand ist aus den Anlage- und Schlussdaten zurückgerechnet\\.",
+        ], screens: ["AX5/dark Projektseite Zeit", "AX5/dark Projektseite Änderungen"], reason:
+            "The note under the weekly chart of the project page (`.footnote`, `secondaryText` on the grouped background). In the largest "
+            + "text size it is 290 pt high (frame 16, -31, 370 x 291 pt in run 48941402178, AX5/dark, part \"Projektseite Zeit\"), so the "
+            + "scroll to a clear position cannot keep it out of the bar: 116 of its 260 visible points (45 %) lay behind the navigation bar, "
+            + "just below the half that `SystemBarOverlap` ignores, and the audit measured the text against the glass of the bar and reported "
+            + "\"Contrast failed\". The next run on the same code was green, and the same text with its whole frame on the grouped background "
+            + "passed in the other runs (none of the four repetitions of collect run 48971411294 reported it). Raising the limit of the scroll helper for tall texts "
+            + "(`scrollPageClearOfBarEdges`) to 480 pt did not converge in two of four repetitions of run 48978524052, the status history was "
+            + "then out of reach. The entry covers this one text only; the colour is the one of the other notes of the page."),
         Entry(auditType: .dynamicType, labels: [
             "erledigt", "neu", "offen am Ende der Woche", "Der offene Bestand ist aus den Anlage- und Schlussdaten zurückgerechnet\\.",
             "eingeplant", "investiert", "Änderungen in Tagwerk", "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
