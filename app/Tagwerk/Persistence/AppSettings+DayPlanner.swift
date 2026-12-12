@@ -28,15 +28,22 @@ struct DayPlannerSettings: Codable, Equatable {
         aiRatingEnabled = try container.decodeIfPresent(Bool.self, forKey: .aiRatingEnabled) ?? false
     }
 
+    /// Encodes with sorted keys, so equal settings always give equal bytes (a backup of unchanged settings stays identical).
+    var encoded: Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return try? encoder.encode(self)
+    }
+
     /// The JSON of the standard settings, for a backup that should restore the defaults.
-    static var standardData: Data? { try? JSONEncoder().encode(DayPlannerSettings()) }
+    static var standardData: Data? { DayPlannerSettings().encoded }
 }
 
 extension AppSettings {
     /// All planner settings. Damaged or missing data reads as the standard settings.
     var dayPlannerSettings: DayPlannerSettings {
         get { dayPlannerSettingsData.flatMap { try? JSONDecoder().decode(DayPlannerSettings.self, from: $0) } ?? DayPlannerSettings() }
-        set { dayPlannerSettingsData = try? JSONEncoder().encode(newValue) }
+        set { dayPlannerSettingsData = newValue.encoded }
     }
 
     var dayPlannerRules: DayPlannerRules {
