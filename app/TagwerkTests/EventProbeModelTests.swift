@@ -439,4 +439,63 @@ struct EventProbeModelTests {
         #expect(await model.confirmAccept() == nil)
         #expect(harness.calendarStore.writes.isEmpty)
     }
+
+    // MARK: Runtime (AK30)
+
+    /// The longest period: 21 days with 8 events and 2 time blocks a day, 60 open tasks and 5 deadlines. The bound of 1 s is
+    /// the one for the CI machine; AK30 asks for 300 ms on a device, so the measured value goes to the report.
+    @Test func probe_over21Days_staysInsideTheBudget() async throws {
+        let calendar = testCalendar()
+        let tasks: [TaskItem] = (0..<60).map { index in
+            let due = index % 2 == 0 ? ProbeHarnessDates.due(daysFromToday: 2 + index % 18, calendar: calendar) : nil
+            return ProbeHarness.task("Aufgabe \(index)", due: due, priority: .p1, estimate: 30 + (index % 4) * 30)
+        }
+        let harness = try ProbeHarness(tasks: tasks)
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        let eventStarts = [(9, 0), (9, 45), (10, 30), (11, 15), (13, 0), (13, 45), (14, 30), (15, 15)]
+        for offset in 0..<21 {
+            let day = harness.today.adding(days: offset, calendar: calendar)
+            let midnight = day.startDate(in: calendar)
+            for (index, time) in eventStarts.enumerated() {
+                let start = calendar.date(byAdding: .minute, value: time.0 * 60 + time.1, to: midnight)!
+                harness.store("event-\(offset)-\(index)", from: start, minutes: 30)
+            }
+            // The clock stands at 10:00 today; blocks start on the next day.
+            guard offset > 0 else { continue }
+            for (index, start) in [(16, 0), (16, 45)].enumerated() {
+                let begin = calendar.date(byAdding: .minute, value: start.0 * 60 + start.1, to: midnight)!
+                _ = try harness.blocks.createBlock(for: tasks[offset * 2 % 60 + index], start: begin, minutes: 30)
+            }
+        }
+        for offset in [3, 6, 9, 12, 15] {
+            let day = harness.today.adding(days: offset, calendar: calendar)
+            let start = calendar.date(byAdding: .hour, value: 17, to: day.startDate(in: calendar))!
+            harness.store("frist-\(offset)", from: start, minutes: 60, calendarID: "deadlines")
+        }
+        let planning = await harness.makeModel()
+        // A draft 10 days out: the period is capped at 21 days, the longest case.
+        let start = calendar.date(byAdding: .hour, value: 11, to: harness.today.adding(days: 10, calendar: calendar).startDate(in: calendar))!
+        let model = make(planning, harness.draft("Zahnarzt", from: start))
+        let clock = ContinuousClock()
+        let writesBefore = harness.calendarStore.writes
+        let first = await clock.measure { await model.recompute() }
+        let result = try #require(preview(model))
+        #expect(result.impact.coverage.range.lowerBound == harness.today)
+        #expect(harness.today.days(to: result.impact.coverage.range.upperBound, calendar: calendar) + 1 == 21)
+        // The second run reuses the plans without the draft (A11).
+        model.draft.title = "Zahnarzt Kontrolle"
+        let second = await clock.measure { await model.recompute() }
+        print("probe over 21 days: first run \(first), run with reused plans \(second)")
+        #expect(first < .milliseconds(1000))
+        #expect(second < .milliseconds(1000))
+        #expect(harness.calendarStore.writes == writesBefore)
+    }
+}
+
+/// The due date of a task `daysFromToday` after the fixed clock of the tests.
+private enum ProbeHarnessDates {
+    static func due(daysFromToday days: Int, calendar: Calendar) -> DueDate {
+        let day = PlanDay(date: testNow(), calendar: calendar).adding(days: days, calendar: calendar)
+        return DueDate(year: day.year, month: day.month, day: day.day)
+    }
 }

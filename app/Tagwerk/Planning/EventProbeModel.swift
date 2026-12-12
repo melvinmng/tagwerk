@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import RemindersKit
 import TagwerkCore
 
@@ -77,6 +78,7 @@ final class EventProbeModel {
     private(set) var computationCount = 0
 
     /// The ID of the event in memory; created once per sheet.
+    @ObservationIgnored private let logger = Logger(subsystem: "local.tagwerk", category: "probe")
     @ObservationIgnored let probeID: String
     @ObservationIgnored let planning: PlanningModel
     @ObservationIgnored private let calendarAccess: @MainActor () -> AccessState
@@ -198,6 +200,7 @@ final class EventProbeModel {
     /// Runs the pipeline for the draft as it is now. With `fresh` the plans without the draft are computed again.
     func compute(fresh: Bool = false) async -> ProbeResult {
         computationCount += 1
+        let started = ContinuousClock.now
         let coverage = planning.probeCoverage(for: draft)
         let event = planning.probeEvent(for: draft, id: probeID)
         let seen = planning.days
@@ -206,6 +209,10 @@ final class EventProbeModel {
         cache = (seen, days.beforePlans)
         let impact = probeImpact(before: days.before, after: days.after, context: days.context)
         let touched = draftDays
+        // Duration and number of days only: no title, place or time of the draft or of the calendar.
+        let elapsed = started.duration(to: .now)
+        let milliseconds = Int(elapsed.components.seconds) * 1000 + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+        logger.info("probe computed in \(milliseconds, privacy: .public) ms over \(days.afterPlans.count, privacy: .public) days")
         return ProbeResult(impact: impact, draftDays: days.afterPlans.filter { touched.contains($0.day) }, travel: days.travel,
                            alternatives: .notSearched, computedAt: planning.now())
     }
