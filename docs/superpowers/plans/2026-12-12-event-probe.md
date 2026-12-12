@@ -746,11 +746,11 @@ Am iPhone, jeweils nach der Installation des genannten Strangs. Schema und Siche
 | O3 | Geltungsbereich von `blockedMinutesByTask`. | In Task 2.2 nachlesen; notfalls aus `beforePlans` zählen. |
 | O4 | AK30 auf dem Gerät lässt sich nicht automatisch prüfen. | CI-Schranke 1.000 ms, Messwert im Pull Request, G12 nach Gefühl. Ein Messwert am Gerät bräuchte eine Debug-Anzeige; nicht vorgesehen. |
 | O5 | Häufigkeit der Hinweise aus Fall B und C im Gebrauch (R2). | Beobachten; eine größere Obergrenze wäre eine neue Entscheidung. |
-| O6 | Tracking. | Vorschlag unten; noch nicht angelegt. |
+| O6 | Tracking. | Erledigt: Epic #458, Stränge #459–#462. |
 
 ## GitHub-Issues
 
-Vorschlag zum Anlegen nach Bestätigung durch den Besitzer (`t3gh todo-import --plan FILE --apply`); nichts davon ist angelegt. Aufwand in Stunden und Termine sind Schätzungen; die Termine setzen voraus, dass ein Umsetzungsagent frei ist, sobald der Vorgänger gemergt ist.
+Angelegt am 12.12.2026: Epic #458, S1 #459, S2 #460, S3 #461, S4 #462. Aufwand in Stunden und Termine sind Schätzungen; die Termine setzen voraus, dass ein Umsetzungsagent frei ist, sobald der Vorgänger gemergt ist.
 
 | Art | Titel | Kurzbeschreibung | Aufwand (geschätzt) | Priorität | Start / fällig (geschätzt) |
 |---|---|---|---|---|---|
