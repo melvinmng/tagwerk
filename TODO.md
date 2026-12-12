@@ -206,10 +206,10 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [ ] [#447](https://github.com/melvinmng/tagwerk/issues/447) Tagesplaner S3: Planer, Vorschau, Anwenden und Rückgängig {status: Ready; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 14h; epic: #444}
 - [ ] [#448](https://github.com/melvinmng/tagwerk/issues/448) Tagesplaner S4: KI-Planer nach denselben Regeln {status: Ready; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 8h; epic: #444}
 - [ ] [#449](https://github.com/melvinmng/tagwerk/issues/449) Tagesplaner S5: Bewegungsblock {status: Ready; prio: P4 (Low); fällig: 2026-12-28; start: 2026-12-23; aufwand: 5h; epic: #444}
-- [ ] [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten {status: In progress; prio: P3 (Medium); aufwand: 28h}
-- [ ] [#452](https://github.com/melvinmng/tagwerk/issues/452) Warte auf S1: Vermerk, Regel und Sicherung {status: In progress; prio: P3 (Medium); aufwand: 6h; epic: #451}
-- [ ] [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen {status: Ready; prio: P3 (Medium); aufwand: 12h; epic: #451}
-- [ ] [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung {status: Ready; prio: P3 (Medium); aufwand: 10h; epic: #451}
+- [ ] [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten {status: In progress; prio: P3 (Medium); aufwand: 53h}
+- [ ] [#452](https://github.com/melvinmng/tagwerk/issues/452) Warte auf S1: Vermerk, Regel und Sicherung {status: In progress; prio: P3 (Medium); aufwand: 12h; epic: #451}
+- [ ] [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen {status: Ready; prio: P3 (Medium); aufwand: 24h; epic: #451}
+- [ ] [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung {status: Ready; prio: P3 (Medium); aufwand: 17h; epic: #451}
 - [ ] [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) {status: In progress; prio: P3 (Medium); fällig: 2027-01-08; start: 2026-12-14; aufwand: 44h}
 - [ ] [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern {status: In progress; prio: P3 (Medium); fällig: 2026-12-17; start: 2026-12-14; aufwand: 9h; epic: #458}
 - [ ] [#460](https://github.com/melvinmng/tagwerk/issues/460) Terminprobe S2: Modell {status: Ready; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 11h; epic: #458}
@@ -239,8 +239,8 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#447](https://github.com/melvinmng/tagwerk/issues/447) Tagesplaner S3: Planer, Vorschau, Anwenden und Rückgängig · @melvinmng · Prio P3 (Medium) · fällig 2026-12-23 · 14h
 - [#448](https://github.com/melvinmng/tagwerk/issues/448) Tagesplaner S4: KI-Planer nach denselben Regeln · @melvinmng · Prio P3 (Medium) · fällig 2026-12-23 · 8h
 - [#449](https://github.com/melvinmng/tagwerk/issues/449) Tagesplaner S5: Bewegungsblock · @melvinmng · Prio P4 (Low) · fällig 2026-12-28 · 5h
-- [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen · @melvinmng · Prio P3 (Medium) · 12h
-- [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung · @melvinmng · Prio P3 (Medium) · 10h
+- [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen · @melvinmng · Prio P3 (Medium) · 24h
+- [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung · @melvinmng · Prio P3 (Medium) · 17h
 - [#460](https://github.com/melvinmng/tagwerk/issues/460) Terminprobe S2: Modell · @melvinmng · Prio P3 (Medium) · fällig 2026-12-23 · 11h
 - [#461](https://github.com/melvinmng/tagwerk/issues/461) Terminprobe S3: Oberfläche · @melvinmng · Prio P3 (Medium) · fällig 2027-01-05 · 14h
 - [#462](https://github.com/melvinmng/tagwerk/issues/462) Terminprobe S4: Alternativen · @melvinmng · Prio P3 (Medium) · fällig 2027-01-08 · 10h
@@ -251,8 +251,8 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ · @melvinmng · Prio P3 (Medium) · fällig 2027-01-09 · 59h
 - [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI · @melvinmng · Prio P3 (Medium) · fällig 2026-12-28 · 45h
 - [#445](https://github.com/melvinmng/tagwerk/issues/445) Tagesplaner S1: Regeln und Prüfung · @melvinmng · Prio P3 (Medium) · fällig 2026-12-15 · 10h
-- [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng · Prio P3 (Medium) · 28h
-- [#452](https://github.com/melvinmng/tagwerk/issues/452) Warte auf S1: Vermerk, Regel und Sicherung · @melvinmng · Prio P3 (Medium) · 6h
+- [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng · Prio P3 (Medium) · 53h
+- [#452](https://github.com/melvinmng/tagwerk/issues/452) Warte auf S1: Vermerk, Regel und Sicherung · @melvinmng · Prio P3 (Medium) · 12h
 - [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng · Prio P3 (Medium) · fällig 2027-01-08 · 44h
 - [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern · @melvinmng · Prio P3 (Medium) · fällig 2026-12-17 · 9h
 
