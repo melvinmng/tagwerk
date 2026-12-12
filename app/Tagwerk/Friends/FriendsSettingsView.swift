@@ -54,7 +54,7 @@ struct FriendsSettingsView: View {
             }
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
-                    Label("Alle Freunde löschen", systemImage: "trash")
+                    Label("Alle Freunde löschen", systemImage: "trash").foregroundStyle(.redText)
                 }
                 .disabled(friends.isEmpty)
                 .accessibilityIdentifier(AccessibilityID.Friends.settingsDeleteAll)

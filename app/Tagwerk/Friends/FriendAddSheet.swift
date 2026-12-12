@@ -51,6 +51,5 @@ struct FriendAddSheet: View {
             }
             .onAppear { givenNameIsFocused = true }
         }
-        .presentationDetents([.medium])
     }
 }

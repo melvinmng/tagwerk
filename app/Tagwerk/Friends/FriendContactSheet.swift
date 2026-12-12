@@ -75,7 +75,6 @@ struct FriendContactSheet: View {
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
-        .presentationDetents([.medium, .large])
     }
 
     @ViewBuilder private func footer(model: FriendsModel, calendar: Calendar, today: PlanDay) -> some View {

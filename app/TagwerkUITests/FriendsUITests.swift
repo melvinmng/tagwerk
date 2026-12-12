@@ -109,7 +109,7 @@ final class FriendsUITests: FriendsUITestCase {
         XCTAssertTrue(row("Nina").waitForExistence(timeout: Self.timeout), "Nina did not show after \"weitere zeigen\"")
         XCTAssertFalse(more.exists, "\"weitere zeigen\" stays after it was used")
         for header in ["Bald", "Alles gut", "Noch offen", "Pausiert"] {
-            scrollTo(app.staticTexts[header])
+            scrollTo(app.staticTexts.matching(NSPredicate(format: "label == %@", header)).firstMatch, maxSwipes: 16)
         }
     }
 

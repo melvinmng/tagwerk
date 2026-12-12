@@ -57,11 +57,13 @@ struct FriendDetailPage: View {
                 .accessibilityIdentifier(AccessibilityID.Friends.detailLogContact)
             }
             historySection
-            Section("Notiz") {
+            Section {
                 TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
                     .lineLimit(1...6)
                     .focused($noteIsFocused)
                     .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+            } header: {
+                Text("Notiz").foregroundStyle(.secondaryText)
             }
             rhythmSection(data)
             if let birthday = data.birthdayLine {
@@ -75,7 +77,7 @@ struct FriendDetailPage: View {
                     .accessibilityIdentifier(AccessibilityID.Friends.detailRefresh)
                 }
                 Button(role: .destructive) { asksToDelete = true } label: {
-                    Label("Person löschen", systemImage: "trash")
+                    Label("Person löschen", systemImage: "trash").foregroundStyle(.redText)
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailDelete)
             } footer: {
@@ -150,7 +152,7 @@ struct FriendDetailPage: View {
                     .accessibilityIdentifier(AccessibilityID.Friends.detailShowAll)
             }
         } header: {
-            Text("Verlauf")
+            Text("Verlauf").foregroundStyle(.secondaryText)
         }
     }
 

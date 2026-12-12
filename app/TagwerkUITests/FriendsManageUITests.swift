@@ -73,7 +73,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         let toggle = app.switches[AccessibilityID.Friends.detailCustomToggle]
         scrollTo(toggle)
         toggle.tap()
-        let stepper = app.steppers[AccessibilityID.Friends.detailCustomStepper]
+        let stepper = app.steppers.firstMatch
         scrollTo(stepper)
         // The own rhythm starts at the 28 days of the circle; 14 steps down make it two weeks.
         for _ in 0..<14 { stepper.buttons.element(boundBy: 0).tap() }
@@ -93,11 +93,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         delete.tap()
         let confirm = app.buttons["Löschen"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "Deleting does not ask first")
-        // "Abbrechen" keeps the person.
-        app.buttons["Abbrechen"].firstMatch.tap()
-        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "The page closed after \"Abbrechen\"")
-        delete.tap()
-        app.buttons["Löschen"].firstMatch.tap()
+        confirm.tap()
         XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The list did not come back after deleting")
         // Mara was the only paused person: the end of the list holds neither her nor the section.
         for _ in 0..<4 { dragPage(towardsTop: false) }

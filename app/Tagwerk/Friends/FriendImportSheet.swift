@@ -62,7 +62,6 @@ struct FriendImportSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
     }
 }
 
