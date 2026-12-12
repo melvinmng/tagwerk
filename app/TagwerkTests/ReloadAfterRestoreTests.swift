@@ -69,6 +69,27 @@ struct ReloadAfterRestoreTests {
         #expect(environment.friendsStore.contacts(of: friend.id).count == 1)
     }
 
+    @Test func restore_reloadsWaitingMarks() async throws {
+        let (environment, context) = try makeEnvironment()
+        let revision = environment.waitingStore.revision
+        #expect(environment.waitingStore.marks().isEmpty && environment.taskList.waitingMarks.isEmpty)
+        // The restore inserts the marks of the file straight into the context, behind the store. The task is listed, so the task
+        // list shows the mark of the restored file.
+        let task = LocalTask(title: "Angebot prüfen", createdAt: now)
+        context.insert(task)
+        let mark = WaitingMark(taskKey: TaskID(source: .local, rawValue: task.id.uuidString).key, createdAt: now)
+        mark.personName = "Anna Weber"
+        mark.followUp = PlanDay(year: 2026, month: 12, day: 30)
+        context.insert(mark)
+        try context.save()
+
+        await environment.reloadAfterRestore()
+
+        #expect(environment.waitingStore.revision > revision)
+        #expect(environment.waitingStore.marks().map(\.personName) == ["Anna Weber"])
+        #expect(environment.taskList.waitingMarks[mark.taskKey]?.personName == "Anna Weber")
+    }
+
     @Test func reloadAfterRestore_tellsRoutineAndReminderObserversToReadAgain() async throws {
         let (environment, _) = try makeEnvironment()
         let routineRevision = environment.routineStore.revision
