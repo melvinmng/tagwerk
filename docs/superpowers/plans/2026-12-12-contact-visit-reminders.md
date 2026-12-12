@@ -666,5 +666,5 @@ Am iPhone, jeweils nach der Installation des genannten Strangs. Vor der ersten I
 | O1 | Fertiger Siri-Satz für „Freund gesehen“: nur möglich, wenn einer der zehn vorhandenen App-Kurzbefehle weicht (A11). | Kein Satz; Aktion in der Kurzbefehle-App. Entscheidung des Besitzers, falls er einen Satz will. |
 | O2 | Titel der übernommenen Aufgabe „… anrufen“ oder neutraler „Bei … melden“. | „… anrufen“ wie im Mockup (A7). |
 | O3 | Form der Rückfrage nach dem Abhaken (Blatt oder Karte), falls R2 eintritt. | Blatt. |
-| O4 | Die Bildunterschrift im Mockup zu KA3c nennt für das Telefonat noch die Hälfte. | Mockup bleibt unverändert; es gilt die Entscheidung (Kopfzeile des Mockups, Entwurf). |
+| O4 | ~~Bildunterschrift im Mockup zu KA3c nannte für das Telefonat die Hälfte.~~ | Erledigt: Mockup an die Entscheidung (Gewicht 1) angepasst. |
 | O5 | Issue-Nummern für die fünf Stränge fehlen; `TODO.md` hat noch keine Zeilen dafür. | Vor dem ersten Pull Request über den bestätigten Importweg anlegen (`t3gh sync` meldet neue Zeilen als `pending`). |
