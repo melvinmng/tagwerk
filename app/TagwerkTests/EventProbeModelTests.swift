@@ -274,4 +274,169 @@ struct EventProbeModelTests {
         chosen.alarms = []
         #expect(make(planning, chosen).draft.alarms == [])
     }
+
+    // MARK: Accepting (AK2, AK18-AK21)
+
+    /// A model in the preview of a draft on today at 14:00.
+    private func previewed(_ harness: ProbeHarness, _ planning: PlanningModel, location: String? = nil) async throws
+        -> EventProbeModel {
+        var draft = harness.draft("Zahnarzt", from: harness.at(18, 14), location: location)
+        draft.notes = "Kontrolle"
+        let model = make(planning, draft)
+        await model.recompute()
+        _ = try #require(preview(model))
+        return model
+    }
+
+    @Test func confirm_writesExactlyOnce() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning, location: "Praxis, Berlin")
+        model.requestAccept()
+        let event = try #require(await model.confirmAccept())
+        #expect(harness.calendarStore.writes == [.createEvent])
+        let stored = try #require(harness.calendarStore.storedEvents.first)
+        #expect(harness.calendarStore.storedEvents.count == 1)
+        #expect(stored.title == "Zahnarzt")
+        #expect(stored.start == harness.at(18, 14))
+        #expect(stored.end == harness.at(18, 15))
+        #expect(stored.isAllDay == false)
+        #expect(stored.calendarID == "plan")
+        #expect(stored.location == "Praxis, Berlin")
+        #expect(model.phase == .accepted(event))
+        #expect(event.id == stored.id)
+        // The probe event never reaches the calendar under its own ID.
+        #expect(!stored.id.hasPrefix(PlanningModel.probeEventIDPrefix))
+    }
+
+    @Test func confirm_afterACalendarChange_doesNotWrite() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning)
+        let shown = try #require(preview(model))
+        model.requestAccept()
+        // An event that arrives after the preview and overlaps the draft; the planner has not seen it yet.
+        harness.store("Teamtreffen", from: harness.at(18, 14))
+        let result = await model.confirmAccept()
+        #expect(result == nil)
+        #expect(harness.calendarStore.writes.isEmpty)
+        #expect(model.calendarChangedNotice)
+        let fresh = try #require(preview(model))
+        #expect(fresh.impact != shown.impact)
+        #expect(fresh.impact.days.first { $0.day == harness.today }?.overlappedEvents.count == 1)
+        // The person confirms the new result.
+        model.requestAccept()
+        _ = try #require(await model.confirmAccept())
+        #expect(harness.calendarStore.writes == [.createEvent])
+    }
+
+    @Test func confirm_afterAnIrrelevantChange_writes() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning)
+        model.requestAccept()
+        harness.store("Urlaub", from: harness.date(12, 28, 10))
+        _ = try #require(await model.confirmAccept())
+        #expect(harness.calendarStore.writes == [.createEvent])
+        #expect(!model.calendarChangedNotice)
+    }
+
+    @Test func writeFailure_keepsTheInput() async throws {
+        let harness = try ProbeHarness(travel: true)
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning, location: "Praxis, Berlin")
+        model.travel = .manual(minutes: 20)
+        model.inputChanged()
+        await model.settle()
+        let shown = try #require(preview(model))
+        let draft = model.draft
+        harness.calendarStore.createEventError = TaskWriteError.failed("This calendar cannot be changed.")
+        model.requestAccept()
+        let result = await model.confirmAccept()
+        #expect(result == nil)
+        guard case .failed(let message, let kept) = model.phase else {
+            Issue.record("expected a failure, got \(model.phase)")
+            return
+        }
+        #expect(message == "This calendar cannot be changed.")
+        #expect(kept == shown)
+        #expect(model.draft == draft)
+        #expect(model.travel == .manual(minutes: 20))
+        #expect(harness.calendarStore.storedEvents.isEmpty)
+        model.cancelAccept()
+        #expect(preview(model) == shown)
+        // The retry works once the store accepts the event.
+        harness.calendarStore.createEventError = nil
+        model.requestAccept()
+        _ = try #require(await model.confirmAccept())
+        #expect(harness.calendarStore.storedEvents.count == 1)
+    }
+
+    @Test func doubleConfirm_writesOnce() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning)
+        model.requestAccept()
+        async let first = model.confirmAccept()
+        async let second = model.confirmAccept()
+        let results = await [first, second]
+        #expect(results.compactMap { $0 }.count == 1)
+        #expect(harness.calendarStore.writes == [.createEvent])
+        #expect(harness.calendarStore.storedEvents.count == 1)
+    }
+
+    @Test func undo_removesExactlyTheCreatedEvent() async throws {
+        let harness = try ProbeHarness()
+        let other = harness.store("Teamtreffen", from: harness.at(18, 16))
+        let planning = await harness.makeModel()
+        let daysBefore = planning.days
+        let model = try await previewed(harness, planning)
+        model.requestAccept()
+        let event = try #require(await model.confirmAccept())
+        #expect(planning.days != daysBefore)
+        await model.undoAccept(event)
+        #expect(harness.calendarStore.writes == [.createEvent, .deleteEvent])
+        #expect(harness.calendarStore.storedEvents.map(\.id) == [other.id])
+        #expect(planning.days == daysBefore)
+    }
+
+    @Test func noWritableCalendar_blocksTheConfirmation() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning)
+        #expect(model.canWrite)
+        harness.calendarStore.calendars = []
+        #expect(!model.canWrite)
+        model.requestAccept()
+        let result = await model.confirmAccept()
+        #expect(result == nil)
+        #expect(harness.calendarStore.writes.isEmpty)
+        guard case .confirming = model.phase else {
+            Issue.record("expected the confirmation step to stay open, got \(model.phase)")
+            return
+        }
+    }
+
+    @Test func manualTravel_isNotStoredOnAccept() async throws {
+        let harness = try ProbeHarness(travel: true)
+        let planning = await harness.makeModel()
+        let model = try await previewed(harness, planning, location: "Praxis, Berlin")
+        model.travel = .manual(minutes: 20)
+        model.inputChanged()
+        await model.settle()
+        model.requestAccept()
+        _ = try #require(await model.confirmAccept())
+        #expect(TravelOverrideStore(context: harness.container.mainContext).all().isEmpty)
+        #expect(harness.container.mainContext.hasChanges == false)
+    }
+
+    @Test func confirm_outsideThePreview_doesNothing() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("", from: harness.at(18, 14)))
+        await model.recompute()
+        #expect(model.phase == .editing)
+        #expect(await model.confirmAccept() == nil)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
 }
