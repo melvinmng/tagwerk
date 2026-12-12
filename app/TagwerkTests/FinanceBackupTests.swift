@@ -17,6 +17,7 @@ struct FinanceBackupTests {
     static let secretWords = ["Zebrabank", "Mietzahlung", "Rücklage", "Wasserschaden", "Rechnung Dach"]
     static let secretNumbers = ["7654321", "1234567", "998877", "445566", "-3210987"]
 
+    @MainActor
     struct Side {
         let container: ModelContainer
         let settings: AppSettings
