@@ -1,48 +1,65 @@
 import XCTest
 
-/// The rating "Anspruch" of a task and the page Einstellungen › Tagesplaner (day planner S2). The UI test mode keeps its data in
-/// memory, so these tests show that a value reaches the store and comes back within one launch; that it survives a restart is covered
-/// by the unit tests of the store and the settings (`TaskLoadStoreTests`, `DayPlannerSettingsTests`).
-final class TaskLoadUITests: UITestCase {
+/// Shared steps of the UI tests of the rating "Anspruch" and of the page Einstellungen › Tagesplaner (day planner S2). The tests are
+/// split over classes (`TaskLoadUITests`: behaviour; `AccessibilityAuditTaskLoadUITests`: the audits) so the shards can balance them.
+class TaskLoadUITestCase: UITestCase {
     override var extraLaunchArguments: [String] { Self.morningClockArguments }
 
-    private let taskTitle = "UI-Test Anspruch"
+    let taskTitle = "UI-Test Anspruch"
 
     // MARK: Elements
 
-    private func option(_ name: String) -> XCUIElement { app.buttons[AccessibilityID.TaskLoad.option(name)].firstMatch }
-    private var caption: XCUIElement { app.staticTexts[AccessibilityID.TaskLoad.caption].firstMatch }
+    func option(_ name: String) -> XCUIElement { app.buttons[AccessibilityID.TaskLoad.option(name)].firstMatch }
+    var caption: XCUIElement { app.staticTexts[AccessibilityID.TaskLoad.caption].firstMatch }
 
-    /// Aufgaben › a new local task › its editor.
-    private func openEditorOfNewLocalTask() {
+    /// Aufgaben › a new local task, left in the list.
+    func createLocalTask() {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
         typeIn("Titel", text: taskTitle)
         tapButton("Hinzufügen")
+    }
+
+    /// Aufgaben › a new local task › its editor.
+    func openEditorOfNewLocalTask() {
+        createLocalTask()
         openEditor()
     }
 
-    /// The editor of the task that `openEditorOfNewLocalTask` created, from the list.
-    private func openEditor() {
+    /// The editor of the task that `createLocalTask` created, from the list.
+    func openEditor() {
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(taskTitle)]
         scrollClearOfTabBar(row).tap()
         waitForEditorRow()
     }
 
-    private func waitForEditorRow() {
+    /// With the accessibility text sizes the choices are a menu, so the row is found by its identifier, not by a choice.
+    func waitForEditorRow() {
         // The row lies below the fields of the task; the form builds it only when it scrolls in.
-        let row = option("high")
+        let row = app.descendants(matching: .any)[AccessibilityID.TaskLoad.row].firstMatch
         if !row.waitForExistence(timeout: Self.timeout) { scrollTo(row) }
         XCTAssertTrue(row.exists, "The row \"Anspruch\" is not in the editor")
     }
 
-    private func assertCaption(_ text: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
+    func assertCaption(_ text: String, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
         eventually("\(message): the caption is \"\(caption.label)\", not \"\(text)\"", file: file, line: line) { self.caption.label == text }
     }
 
-    private func save() { tapButton("Sichern") }
+    func save() { tapButton("Sichern") }
 
+    /// Einstellungen › Planen › Tagesplaner.
+    func openDayPlannerSettings() {
+        tab("Einstellungen")
+        openSettingsRow("Tagesplaner", fromTop: false)
+        XCTAssertTrue(app.navigationBars["Tagesplaner"].waitForExistence(timeout: Self.timeout), "The page \"Tagesplaner\" did not open")
+    }
+}
+
+/// The rating "Anspruch" of a task and the page Einstellungen › Tagesplaner. The UI test mode keeps its data in memory, so these tests
+/// show that a value reaches the store and comes back within one launch; that it survives a restart is covered by the unit tests of the
+/// store and the settings (`TaskLoadStoreTests`, `DayPlannerSettingsTests`).
+final class TaskLoadUITests: TaskLoadUITestCase {
     // MARK: Editor
 
     func testEditorOffersFourChoicesAndNamesTheSource() {
@@ -100,14 +117,11 @@ final class TaskLoadUITests: UITestCase {
     // MARK: Context menu
 
     func testContextMenuSetsTheRating() {
-        tab("Aufgaben")
-        tapButton("Neue Aufgabe")
-        onScreen(label: "Lokal").tap()
-        typeIn("Titel", text: taskTitle)
-        tapButton("Hinzufügen")
+        createLocalTask()
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(taskTitle)]
         scrollClearOfTabBar(row).press(forDuration: 1.0)
-        let menu = app.buttons[AccessibilityID.TaskLoad.contextMenu].firstMatch
+        // Entries of a context menu carry no identifier; the submenu is found by its label ("Anspruch, <value>").
+        let menu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Anspruch")).firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The context menu has no \"Anspruch\"")
         menu.tap()
         onScreen(label: "Mittel").tap()
@@ -117,13 +131,6 @@ final class TaskLoadUITests: UITestCase {
     }
 
     // MARK: Settings
-
-    /// Einstellungen › Planen › Tagesplaner.
-    private func openDayPlannerSettings() {
-        tab("Einstellungen")
-        openSettingsRow("Tagesplaner", fromTop: false)
-        XCTAssertTrue(app.navigationBars["Tagesplaner"].waitForExistence(timeout: Self.timeout), "The page \"Tagesplaner\" did not open")
-    }
 
     func testSettingsPageChangesVarietyAndFocusLength() {
         openDayPlannerSettings()

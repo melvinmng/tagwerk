@@ -19,6 +19,8 @@ AccessibilityAuditDayListUITests 190
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
 AccessibilityAuditRecipesUITests 725
+AccessibilityAuditTaskLoadLargeTextUITests 200
+AccessibilityAuditTaskLoadUITests 200
 AccessibilityAuditUITests 765
 AdviceUITests 280
 AssistantCardFollowUpUITests 65
