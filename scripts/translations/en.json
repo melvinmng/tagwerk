@@ -3566,5 +3566,21 @@
   "Von dir geändert, unverändert: %lld": "Changed by you, left as is: %lld",
   "Nicht mehr im Kalender: %lld": "No longer in the calendar: %lld",
   "Nicht geschrieben, später noch einmal versuchen: %lld": "Not written, will try again later: %lld",
-  "Freunde mit Verlauf und Notizen": "Friends with history and notes"
+  "Freunde mit Verlauf und Notizen": "Friends with history and notes",
+  "Enge Freunde": "Close friends",
+  "Freunde": "Friends",
+  "Bekannte": "Acquaintances",
+  "Geburtstag %@": "Birthday %@",
+  "%lld übernommen": "%lld added",
+  "%lld aktualisiert": "%lld updated",
+  "%lld ohne Namen übersprungen": "%lld skipped without a name",
+  "Nichts übernommen": "Nothing added",
+  "1 Kontakt ohne Namen wird übersprungen.": "1 contact without a name is skipped.",
+  "%lld Kontakte ohne Namen werden übersprungen.": "%lld contacts without a name are skipped.",
+  "1 Person übernehmen": "Add 1 person",
+  "%lld Personen übernehmen": "Add %lld people",
+  "Kreis für alle": "Circle for everyone",
+  "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": "The circle sets how often Tagwerk reminds you to get in touch. You can change it for each person later.",
+  "Freunde hinzufügen": "Add friends",
+  "Aus Kontakten auswählen …": "Choose from Contacts …"
 }

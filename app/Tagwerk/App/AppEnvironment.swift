@@ -786,6 +786,12 @@ final class AppEnvironment {
         requestedTab = 1
     }
 
+    /// Shows the page "Freunde" in the tab "Aufgaben". Replaces whatever was pushed there.
+    func openFriends() {
+        tasksPath = [.friends]
+        requestedTab = 1
+    }
+
     /// "Heute nicht" on the Bible Study reminder: the calendar day is remembered and the reminder of today goes at once. The
     /// planner leaves the day out from now on, so the next run does not bring it back.
     func skipBibleStudyToday() async {

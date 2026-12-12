@@ -45,6 +45,23 @@ enum AccessibilityID {
         static let showsInPlan = "advice.showsInPlan"
     }
 
+    enum Friends {
+        /// The row "Freunde" at the head of "Aufgaben".
+        static let entryRow = "tasks.friends"
+        /// "n weitere zeigen" under "Jetzt melden".
+        static let showMore = "friends.showMore"
+        /// The row of a person on the page "Freunde", named by the first name.
+        static func row(_ name: String) -> String { "friends.row.\(name)" }
+        /// The "+" menu of the page and its two entries.
+        static let addMenu = "friends.add"
+        static let addFromContacts = "friends.addFromContacts"
+        static let addWithoutContact = "friends.addWithoutContact"
+        /// The sheet that takes people over from the contact picker.
+        static let importCircle = "friendImport.circle"
+        static let importConfirm = "friendImport.confirm"
+        static let importCancel = "friendImport.cancel"
+    }
+
     enum EventReminders {
         /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
         static let row = "eventReminders.row"

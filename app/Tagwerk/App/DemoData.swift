@@ -3,6 +3,7 @@ import EventKit
 import Foundation
 import SwiftData
 import TagwerkCore
+import UIKit
 
 /// Simulator-only sample data for manual checks, enabled with the launch argument `-TagwerkDemoData`.
 /// It wipes and recreates dedicated calendars and a reminder list (all prefixed "Demo"), so it never
@@ -180,6 +181,25 @@ enum DemoData {
                               ingredients: ["250 g rote Linsen", "1 Zwiebel", "2 Karotten", "1 l Gemüsebrühe", "Salz"],
                               steps: ["Zwiebel und Karotten würfeln und andünsten.", "Linsen und Brühe zugeben und 20 Minuten köcheln."])
         RecipeNoteWriter.save(soup, language: .german, store: notes)
+    }
+
+    /// The three people that "Aus Kontakten auswählen …" hands over in the UI tests (`-TagwerkUITestFriends`; the picker of the system
+    /// runs outside of the app and cannot be driven): one with a photo and a birthday, one with neither, and one that is a friend
+    /// already ("demo-lea", with a new family name: the take-over replaces instead of duplicating).
+    static func fixedPickedContacts() -> PickedContacts {
+        let size = CGSize(width: 60, height: 60)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        return PickedContacts(contacts: [
+            PickedContact(identifier: "demo-mia", givenName: "Mia", familyName: "Sommer", thumbnail: photo,
+                          birthday: FriendBirthday(month: 3, day: 4)),
+            PickedContact(identifier: "demo-noah", givenName: "Noah", familyName: "Berg"),
+            PickedContact(identifier: "demo-lea", givenName: "Lea", familyName: "Hoffmann-Berg"),
+        ])
     }
 
     /// A local task repeating every three days from today, to try ticking off and "Rückgängig" (plan 2026-11-18,

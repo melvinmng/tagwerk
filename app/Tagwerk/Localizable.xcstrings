@@ -2129,6 +2129,16 @@
         }
       }
     },
+    "%lld Kontakte ohne Namen werden übersprungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld contacts without a name are skipped."
+          }
+        }
+      }
+    },
     "%lld Kurzbefehle": {
       "localizations": {
         "en": {
@@ -2301,6 +2311,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Personen übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %lld people"
           }
         }
       }
@@ -2781,6 +2801,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld aktualisiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld updated"
           }
         }
       }
@@ -3318,6 +3348,16 @@
         }
       }
     },
+    "%lld ohne Namen übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld skipped without a name"
+          }
+        }
+      }
+    },
     "%lld ohne freien Platz": {
       "localizations": {
         "en": {
@@ -3710,6 +3750,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld overdue"
+          }
+        }
+      }
+    },
+    "%lld übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld added"
           }
         }
       }
@@ -4364,6 +4414,16 @@
         }
       }
     },
+    "1 Kontakt ohne Namen wird übersprungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 contact without a name is skipped."
+          }
+        }
+      }
+    },
     "1 Lesetag im Rückstand": {
       "localizations": {
         "en": {
@@ -4380,6 +4440,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 reading day behind · expected to end %@"
+          }
+        }
+      }
+    },
+    "1 Person übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add 1 person"
           }
         }
       }
@@ -7271,6 +7341,16 @@
         }
       }
     },
+    "Aus Kontakten auswählen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Contacts …"
+          }
+        }
+      }
+    },
     "Aus Notion importieren": {
       "localizations": {
         "en": {
@@ -7846,6 +7926,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "While you type the address, your input goes to Apple Maps."
+          }
+        }
+      }
+    },
+    "Bekannte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acquaintances"
           }
         }
       }
@@ -9713,6 +9803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Focus is already running."
+          }
+        }
+      }
+    },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle sets how often Tagwerk reminds you to get in touch. You can change it for each person later."
           }
         }
       }
@@ -12693,6 +12793,16 @@
         }
       }
     },
+    "Enge Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends"
+          }
+        }
+      }
+    },
     "Englisch": {
       "localizations": {
         "en": {
@@ -14219,6 +14329,26 @@
         }
       }
     },
+    "Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends"
+          }
+        }
+      }
+    },
+    "Freunde hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add friends"
+          }
+        }
+      }
+    },
     "Freunde mit Verlauf und Notizen": {
       "localizations": {
         "en": {
@@ -14835,6 +14965,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Year of birth"
+          }
+        }
+      }
+    },
+    "Geburtstag %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday %@"
           }
         }
       }
@@ -19066,6 +19206,16 @@
         }
       }
     },
+    "Kreis für alle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle for everyone"
+          }
+        }
+      }
+    },
     "Kursiv": {
       "localizations": {
         "en": {
@@ -21870,6 +22020,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Didn’t catch anything. No text came through. Speak closer to your iPhone or type."
+          }
+        }
+      }
+    },
+    "Nichts übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing added"
           }
         }
       }
