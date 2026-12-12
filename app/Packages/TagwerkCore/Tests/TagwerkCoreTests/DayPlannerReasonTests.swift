@@ -102,8 +102,9 @@ struct DayPlannerReasonTests {
 
     @Test func at09_light_keepsTheRankOrder_andSaysWhy() {
         let proposal = plan(AcceptanceScenarios.at09(variety: .light))
-        #expect(proposal.warnings == [.strainStretch(taskKeys: ["local:a", "local:b"], startMinute: 540, endMinute: 645,
-                                                     loadMinutes: 105, focusMinutes: 90, cause: .rankKept)])
+        // The unrated tasks C and D neither end the stretch nor add load: it runs from A to D and carries 105 minutes.
+        #expect(proposal.warnings == [.strainStretch(taskKeys: ["local:a", "local:b", "local:c", "local:d"], startMinute: 540,
+                                                     endMinute: 705, loadMinutes: 105, focusMinutes: 90, cause: .rankKept)])
     }
 
     @Test func at09_strong_hasNoWarning() {

@@ -51,7 +51,8 @@ struct DayPlanSolverTests {
     }
 
     @Test func taskLongerThanEveryGap_isNotShortened() {
-        let scenario = DayScenario(tasks: [ScenarioTask("local:a", 240)])
+        // The longest gap of the day is the afternoon, 13:00-18:00 (300 minutes).
+        let scenario = DayScenario(tasks: [ScenarioTask("local:a", 360)])
         #expect(starts(scenario)["local:a"] == .some(nil))
     }
 
