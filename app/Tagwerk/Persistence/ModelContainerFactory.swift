@@ -11,6 +11,7 @@ enum ModelContainerFactory {
                                      EventDeadlineMark.self, DeadlineEventLink.self, DeadlineSuggestionDismissal.self,
                                      MealRecord.self, DrinkRecord.self, WorkoutRecord.self, WeightRecord.self, PendingHealthDeletion.self,
                                      ShoppingCategory.self, ShoppingAssignment.self, NoteRecord.self, NoteFolderRecord.self, BibleStudySessionRecord.self, BibleReadingPlanRecord.self,
+                                     FriendRecord.self, FriendContactRecord.self, FriendSuggestionDismissal.self,
                                      HabitRecord.self, HabitCheckRecord.self,
                                      RoutineDayRecord.self, EveningChecklistItemRecord.self, FocusMarkRecord.self,
                                      WeekReflectionRecord.self,
