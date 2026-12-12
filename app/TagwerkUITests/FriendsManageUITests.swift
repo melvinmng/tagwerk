@@ -12,15 +12,6 @@ final class FriendsManageUITests: FriendsUITestCase {
 
     private var statusText: XCUIElement { app.staticTexts[AccessibilityID.Friends.detailStatus] }
 
-    private func openAddMenu(_ entry: String, file: StaticString = #filePath, line: UInt = #line) {
-        let menu = app.buttons[AccessibilityID.Friends.addMenu]
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The \"+\" menu is missing", file: file, line: line)
-        menu.tap()
-        let item = app.buttons[entry]
-        XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(entry)", file: file, line: line)
-        item.tap()
-    }
-
     func testAddPersonWithoutContact() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
@@ -135,13 +126,6 @@ final class FriendsManageUITests: FriendsUITestCase {
     }
 
     // MARK: Settings
-
-    private func openFriendsSettings(file: StaticString = #filePath, line: UInt = #line) {
-        tab("Einstellungen")
-        openSettingsRow("Freunde", fromTop: false, file: file, line: line)
-        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The settings page \"Freunde\" did not open",
-                      file: file, line: line)
-    }
 
     func testCircleRhythmChangesTheLamp() {
         openFriends()

@@ -57,6 +57,24 @@ class FriendsUITestCase: UITestCase {
                       "The page of \(name) did not open", file: file, line: line)
     }
 
+    /// The "+" menu of the list › one of its entries.
+    func openAddMenu(_ entry: String, file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.buttons[AccessibilityID.Friends.addMenu]
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The \"+\" menu is missing", file: file, line: line)
+        menu.tap()
+        let item = app.buttons[entry]
+        XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(entry)", file: file, line: line)
+        item.tap()
+    }
+
+    /// Einstellungen › Freunde.
+    func openFriendsSettings(file: StaticString = #filePath, line: UInt = #line) {
+        tab("Einstellungen")
+        openSettingsRow("Freunde", fromTop: false, file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The settings page \"Freunde\" did not open",
+                      file: file, line: line)
+    }
+
     /// The page of a person › the sheet "Kontakt festhalten".
     func openContactSheet(file: StaticString = #filePath, line: UInt = #line) {
         app.buttons[AccessibilityID.Friends.detailLogContact].tap()
