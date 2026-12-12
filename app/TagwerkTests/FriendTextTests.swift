@@ -159,5 +159,56 @@ struct FriendTextTests {
         #expect(FriendText.entryCountSpoken(redCount: 1) == "1 Person wartet")
         #expect(FriendText.entryCountSpoken(redCount: 4) == "4 Personen warten")
     }
-}
+    // MARK: Later, birthday, task
 
+    private func snoozedStatus(until days: Int) -> FriendLampStatus {
+        FriendLamp.status(FriendLampInput(sortName: "Weber Jonas", rhythmDays: 14, contacts: [FriendContact(day: ago(21), kind: .met)],
+                                          snoozedUntil: today.adding(days: days, calendar: calendar)),
+                          today: today, calendar: calendar)
+    }
+
+    @Test func snoozed_saysUntilWhen() {
+        // Met 21 days ago and sent away for a week: still due, but not before the snooze day (a Saturday, the 19th).
+        let status = snoozedStatus(until: 7)
+        #expect(status.isSnoozed)
+        let text = FriendText.historyText(status, today: today, calendar: calendar, locale: german)
+        #expect(text == "Zuletzt gesehen vor 3 Wochen · Später bis Sa., 19. Dez.")
+        // The count down to the snooze day would say it twice.
+        #expect(FriendText.restText(status) == nil)
+        #expect(FriendText.detailLine(status, today: today, calendar: calendar, locale: german) == text)
+    }
+
+    @Test func snoozed_afterTheSnoozeDay_saysNothingAboutIt() {
+        let text = FriendText.historyText(status([(21, .met)]), today: today, calendar: calendar, locale: german)
+        #expect(!text.contains("Später"))
+    }
+
+    @Test func birthdayLine_namesTheDay() {
+        func text(_ days: Int) -> String {
+            FriendText.upcomingBirthdayText(daysAway: days, today: today, calendar: calendar, locale: german)
+        }
+        #expect(text(0) == "Geburtstag heute")
+        #expect(text(1) == "Geburtstag morgen")
+        // Three days after the Saturday, the 12th, is a Tuesday.
+        #expect(text(3) == "Geburtstag am Di., 15. Dez.")
+    }
+
+    @Test func monthName_isTheStandaloneNameInTheLanguageOfTheLocale() {
+        #expect(FriendText.monthName(3, locale: german) == "März")
+        #expect(FriendText.monthName(3, locale: Locale(identifier: "en_US")) == "March")
+        #expect(FriendText.monthName(13, locale: german).isEmpty)
+    }
+
+    @Test func taskTitle_isTheFirstNameOnly() {
+        #expect(FriendText.taskTitle(firstName: "David") == "Bei David melden")
+    }
+
+    @Test func morningTexts_nameTheTaskAndTheOthersWaiting() {
+        #expect(FriendText.morningFootnote(taskTitle: "Bei David melden").hasPrefix("Legt „Bei David melden“ für heute in deine Aufgaben."))
+        #expect(FriendText.othersWaitingText(count: 0) == nil)
+        #expect(FriendText.othersWaitingText(count: 1) == "1 weitere Person wartet in „Freunde“.")
+        #expect(FriendText.othersWaitingText(count: 3) == "3 weitere warten in „Freunde“.")
+        #expect(FriendText.adoptedText(taskTitle: "Bei David melden") == "Aufgabe „Bei David melden“ angelegt.")
+        #expect(FriendText.promptTitle(firstName: "David") == "Kontakt mit David festhalten?")
+    }
+}
