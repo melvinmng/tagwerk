@@ -3,6 +3,7 @@ import Testing
 @testable import Tagwerk
 
 /// The small rules of the page Einstellungen › Freunde.
+@MainActor
 struct FriendsSettingsTests {
     @Test func summary_countsThePeople() {
         #expect(FriendsSettingsView.summary(count: 0) == "Keine")
