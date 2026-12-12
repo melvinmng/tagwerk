@@ -132,6 +132,32 @@ struct NoteSuggestionModelTests {
         }, planCalendarID: "plan", now: clock.now)
     }
 
+    /// A waiting store wired to the task list, as the app does.
+    private func wireWaiting() -> WaitingStore {
+        let clock = self.clock
+        let store = WaitingStore(context: container.mainContext, now: { clock.now }, calendar: calendar)
+        WaitingWiring.connect(store: store, taskList: taskList)
+        return store
+    }
+
+    @Test func context_skipsDormantTasks() {
+        let store = wireWaiting()
+        let week = local.tasks[0]
+        store.set(WaitingDraft(personName: "Anna Weber", note: "Geheime Warte-Notiz", followUp: PlanDay(year: 2026, month: 11, day: 21)), for: week)
+        let context = makeContext()
+        #expect(!context.taskIDs.contains(week.id.key))
+        #expect(context.taskIDs.contains(local.tasks[3].id.key))
+        // The person and the note of a mark never go to ChatGPT.
+        #expect(!context.json.contains("Anna Weber") && !context.json.contains("Geheime Warte-Notiz"))
+    }
+
+    @Test func context_keepsFollowUpDue() {
+        let store = wireWaiting()
+        let week = local.tasks[0]
+        store.set(WaitingDraft(personName: "Anna Weber", followUp: PlanDay(year: 2026, month: 11, day: 18)), for: week)
+        #expect(makeContext().taskIDs.contains(week.id.key))
+    }
+
     private func makeModel(events: [CalendarEvent] = [], consent: Bool? = nil,
                            directory: FakeGitHubDirectory? = nil) -> NoteSuggestionModel {
         let counter = self.counter, clock = self.clock

@@ -9,6 +9,11 @@ enum WatchSnapshotBuilder {
     /// The phone then sends nothing, and the watch keeps showing its last snapshot.
     static func make(environment: AppEnvironment, appliedActionIDs: [UUID], now: Date = .now) -> WatchSnapshot? {
         guard environment.settings.setupCompleted, environment.taskList.allSourcesSettled else { return nil }
+        return build(environment: environment, appliedActionIDs: appliedActionIDs, now: now)
+    }
+
+    /// The snapshot of the data the phone has now, without the check that every source has answered (the tests build it directly).
+    static func build(environment: AppEnvironment, appliedActionIDs: [UUID], now: Date = .now) -> WatchSnapshot {
         let calendar = environment.planning.calendar
         let widget = environment.makeSnapshot(now: now)
         let habits = environment.habits
@@ -18,7 +23,7 @@ enum WatchSnapshotBuilder {
         }
         let today = PlanDay(date: now, calendar: calendar)
         let deadlineKeys = Set(environment.planning.days.filter { $0.day == today }.flatMap(\.deadlines).compactMap { $0.taskID?.key })
-        return WatchSnapshot.make(widget: widget, tasks: environment.taskList.items, habits: habitRows,
+        return WatchSnapshot.make(widget: widget, tasks: environment.taskList.activeItems, habits: habitRows,
                                   water: water(environment: environment, on: today),
                                   deadlineTaskKeys: deadlineKeys, appliedActionIDs: appliedActionIDs, now: now, calendar: calendar)
     }

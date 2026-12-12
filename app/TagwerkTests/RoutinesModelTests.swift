@@ -268,6 +268,38 @@ struct RoutinesModelTests {
         #expect(Set(model.tasks(of: today).map(\.title)) == ["Heute fällig", "Geplant"])
     }
 
+    /// The waiting store wired to the task list, as the app does; the clock is the one of the tests.
+    private func wireWaiting() -> WaitingStore {
+        let clock = self.clock
+        let store = WaitingStore(context: container.mainContext, now: { clock.now }, calendar: calendar)
+        WaitingWiring.connect(store: store, taskList: taskList)
+        return store
+    }
+
+    @Test func tasksOfDay_skipDormant_evenWithABlockToday() throws {
+        let store = wireWaiting()
+        let planned = task("Geplant")
+        let later = task("Später")
+        planStore.assign(planned.id, to: today)
+        let blocks = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: container.mainContext),
+                                  settings: settings, calendar: calendar)
+        _ = try blocks.createBlock(for: later, start: at(18, 14), minutes: 60)
+        // "Heute fällig" is due today, so it stays; "Geplant" and "Später" rest for a later follow-up day.
+        store.set(WaitingDraft(personName: "Anna Weber", followUp: today.adding(days: 3, calendar: calendar)), for: planned)
+        store.set(WaitingDraft(personName: "Hr. Brandt", followUp: today.adding(days: 8, calendar: calendar)), for: later)
+        let model = makeModel()
+        #expect(model.tasks(of: today).map(\.title) == ["Heute fällig"])
+    }
+
+    @Test func tasksOfDay_keepFollowUpDue() {
+        let store = wireWaiting()
+        let planned = task("Geplant")
+        planStore.assign(planned.id, to: today)
+        store.set(WaitingDraft(personName: "Anna Weber", followUp: today), for: planned)
+        let model = makeModel()
+        #expect(Set(model.tasks(of: today).map(\.title)) == ["Heute fällig", "Geplant"])
+    }
+
     @Test func captureEveningDetail_openAndDone() {
         addChecklist()
         let model = makeModel()
