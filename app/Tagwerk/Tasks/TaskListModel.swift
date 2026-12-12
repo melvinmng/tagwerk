@@ -173,8 +173,16 @@ final class TaskListModel {
         return TaskFilter.allCases.filter { $0 == .all || !$0.sources.isDisjoint(with: registered) }
     }
 
+    /// The date sections. Resting tasks and due follow-ups are not in them; they stand in "Warte auf" and "Nachfassen"
+    /// (`waitingItems`, `followUpItems`), so every task shows up once.
     var sections: [(TaskSection, [TaskItem])] {
-        let visible = items.filter { filter.sources.contains($0.id.source) }
+        let today = waitingToday
+        let visible = items.filter { item in
+            guard filter.sources.contains(item.id.source) else { return false }
+            guard !waitingMarks.isEmpty else { return true }
+            let state = waitingState(of: item, today: today)
+            return state != .dormant && state != .followUpDue
+        }
         return groupedSections(visible, now: now(), calendar: calendar)
     }
 
@@ -197,9 +205,9 @@ final class TaskListModel {
         waitingState(of: item, today: waitingToday)
     }
 
-    private var waitingToday: PlanDay { PlanDay(date: now(), calendar: calendar) }
+    var waitingToday: PlanDay { PlanDay(date: now(), calendar: calendar) }
 
-    private func waitingState(of item: TaskItem, today: PlanDay) -> WaitingState {
+    func waitingState(of item: TaskItem, today: PlanDay) -> WaitingState {
         WaitingRule.state(of: waitingMarks[item.id.key], due: item.due, today: today)
     }
 

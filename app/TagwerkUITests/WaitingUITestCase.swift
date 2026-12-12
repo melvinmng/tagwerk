@@ -17,7 +17,7 @@ class WaitingUITestCase: UITestCase {
     override var extraLaunchArguments: [String] { waitingArguments + auditLaunchArguments }
 
     /// The head of the section "Warte auf" at the end of the task list: a button whose value is "eingeklappt" or "aufgeklappt".
-    var waitingHeader: XCUIElement { app.buttons["tasks.waiting.header"].firstMatch }
+    var waitingHeader: XCUIElement { app.buttons[AccessibilityID.Waiting.header].firstMatch }
 
     /// A task row of the list, by title.
     func row(_ title: String) -> XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].firstMatch }

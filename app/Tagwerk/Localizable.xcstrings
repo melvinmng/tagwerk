@@ -17943,6 +17943,16 @@
         }
       }
     },
+    "In der Auswahl erledigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done in the selection."
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
@@ -17999,6 +18009,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "During this time, Tagwerk holds notifications back. They arrive at %@, nothing is dropped."
+          }
+        }
+      }
+    },
+    "In keinem Projekt mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In no project any more."
           }
         }
       }
@@ -21823,6 +21843,56 @@
         }
       }
     },
+    "Nachfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up"
+          }
+        }
+      }
+    },
+    "Nachfassen %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up %@"
+          }
+        }
+      }
+    },
+    "Nachfassen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up today"
+          }
+        }
+      }
+    },
+    "Nachfassen seit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up since %@"
+          }
+        }
+      }
+    },
+    "Nachfassen war %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-up was %@"
+          }
+        }
+      }
+    },
     "Nachher": {
       "localizations": {
         "en": {
@@ -22400,6 +22470,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "No longer in the calendar: %lld"
+          }
+        }
+      }
+    },
+    "Nicht mehr in Erinnerungen: dort erledigt oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in Reminders: completed or deleted there."
+          }
+        }
+      }
+    },
+    "Nicht mehr in deinen GitHub-Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in your GitHub lists."
+          }
+        }
+      }
+    },
+    "Nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in your lists."
           }
         }
       }
@@ -27063,6 +27163,16 @@
         }
       }
     },
+    "Stand beim Vergeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of the hand-over"
+          }
+        }
+      }
+    },
     "Stand von %@ geladen": {
       "localizations": {
         "en": {
@@ -29311,6 +29421,26 @@
         }
       }
     },
+    "Vergeben an %@ · nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handed over to %@ · no longer in your lists."
+          }
+        }
+      }
+    },
+    "Vergeben · nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handed over · no longer in your lists."
+          }
+        }
+      }
+    },
     "Vergeben: %@. Auf GitHub öffnen verfügbar.": {
       "localizations": {
         "en": {
@@ -29437,6 +29567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open trends and goals"
+          }
+        }
+      }
+    },
+    "Vermerk entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove mark"
           }
         }
       }
@@ -30391,12 +30531,42 @@
         }
       }
     },
+    "Warte auf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for"
+          }
+        }
+      }
+    },
     "Warte auf Bestätigung …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Waiting for confirmation …"
+          }
+        }
+      }
+    },
+    "Warte auf, %lld Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for, %lld tasks"
+          }
+        }
+      }
+    },
+    "Warte auf, 1 Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for, 1 task"
           }
         }
       }
@@ -33302,6 +33472,16 @@
         }
       }
     },
+    "aufgeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expanded"
+          }
+        }
+      }
+    },
     "aus": {
       "localizations": {
         "en": {
@@ -33485,6 +33665,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "you"
+          }
+        }
+      }
+    },
+    "eingeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "collapsed"
           }
         }
       }
@@ -34467,6 +34657,36 @@
         }
       }
     },
+    "nachfassen %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up %@"
+          }
+        }
+      }
+    },
+    "nachfassen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up today"
+          }
+        }
+      }
+    },
+    "nachfassen seit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up since %@"
+          }
+        }
+      }
+    },
     "nein": {
       "localizations": {
         "en": {
@@ -34691,6 +34911,26 @@
         }
       }
     },
+    "ohne Nachfassdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no follow-up date"
+          }
+        }
+      }
+    },
+    "ohne Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nobody named"
+          }
+        }
+      }
+    },
     "ohne Project": {
       "extractionState": "stale",
       "localizations": {
@@ -34872,6 +35112,16 @@
         }
       }
     },
+    "seit %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %lld weeks"
+          }
+        }
+      }
+    },
     "seit 1 Tag dran": {
       "localizations": {
         "en": {
@@ -34888,6 +35138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "since yesterday"
+          }
+        }
+      }
+    },
+    "seit heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "since today"
           }
         }
       }
@@ -35126,6 +35386,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld days ago"
+          }
+        }
+      }
+    },
+    "wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting"
+          }
+        }
+      }
+    },
+    "wartet auf %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for %@"
           }
         }
       }

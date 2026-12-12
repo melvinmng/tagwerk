@@ -13,9 +13,14 @@ struct TaskRow: View {
     var isRecurring = false
     /// Own reminders, only while they differ from the default (plan g1, ER4b).
     var reminderMark: ReminderMark?
+    /// The waiting mark of the task ("Warte auf"); `nil` without one.
+    var waiting: WaitingBadge?
+    /// The badge stands in place of the due date (the sections "Nachfassen" and "Warte auf"); otherwise it follows the details.
+    var waitingLeads = false
     /// Title with highlighted passages (search); replaces the plain title, the issue number stays in front.
     var titleText: AttributedString?
     let onComplete: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -30,11 +35,19 @@ struct TaskRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 titleLine
+                // Large type: the badge gets its own line without a limit, so nothing is cut off.
+                if let waiting, typeSize.isAccessibilitySize {
+                    WaitingBadgeLabel(badge: waiting).font(.caption)
+                }
                 HStack(spacing: 6) {
+                    if let waiting, waitingLeads, !typeSize.isAccessibilitySize {
+                        WaitingBadgeLabel(badge: waiting)
+                        Text("·")
+                    }
                     if isRecurring {
                         Image(systemName: "arrow.trianglehead.2.clockwise").accessibilityLabel("wiederkehrend")
                     }
-                    if let due = item.due {
+                    if let due = item.due, !(waiting != nil && waitingLeads) {
                         Text(DueText.text(due, now: now, calendar: calendar))
                             .foregroundStyle(dueColor)
                         Text("·")
@@ -57,6 +70,10 @@ struct TaskRow: View {
                             Image(systemName: "bell.slash").imageScale(.small)
                         }
                     }
+                    if let waiting, !waitingLeads, !typeSize.isAccessibilitySize {
+                        Text("·")
+                        WaitingBadgeLabel(badge: waiting)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
@@ -77,7 +94,7 @@ struct TaskRow: View {
         // separate elements. The circle stays a button for touch; "Erledigt" is an action of the row.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
-                                                           reminderMark: reminderMark))
+                                                           reminderMark: reminderMark, waiting: waiting?.spoken))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
@@ -117,7 +134,7 @@ struct TaskRow: View {
 /// The spoken text of a task row: title, due date, repeat, priority, list, project status and own reminders, in this order.
 enum TaskRowText {
     static func accessibilityLabel(item: TaskItem, isRecurring: Bool, now: Date, calendar: Calendar,
-                                   reminderMark: ReminderMark? = nil, locale: Locale = .current) -> String {
+                                   reminderMark: ReminderMark? = nil, waiting: String? = nil, locale: Locale = .current) -> String {
         var parts = [item.title]
         if let due = item.due {
             let dueText = DueText.text(due, now: now, calendar: calendar, locale: locale)
@@ -133,6 +150,7 @@ enum TaskRowText {
             }
         }
         if let reminderMark { parts.append(reminderText(reminderMark)) }
+        if let waiting { parts.append(waiting) }
         return parts.joined(separator: ", ")
     }
 

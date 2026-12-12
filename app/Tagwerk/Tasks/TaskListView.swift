@@ -31,6 +31,12 @@ struct TaskListView: View {
 
     var body: some View {
         let sections = model.sections
+        let followUps = model.followUpItems
+        let followUpHints = model.followUpDetached
+        let waitingTasks = model.waitingItems
+        let waitingHints = model.waitingDetached
+        let waitingCount = waitingTasks.count + waitingHints.count
+        let waitingExpanded = environment.settings.waitingSectionExpanded
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
@@ -73,7 +79,7 @@ struct TaskListView: View {
                 if !isSelecting { TasksEntrySection() }
 
                 // A row instead of an overlay: the entry section above always has rows the overlay would cover.
-                if sections.isEmpty && problemSources.isEmpty {
+                if sections.isEmpty && followUps.isEmpty && followUpHints.isEmpty && waitingCount == 0 && problemSources.isEmpty {
                     Group {
                         if !model.loadingSources.isDisjoint(with: model.filter.sources) {
                             ProgressView("Aufgaben werden geladen …")
@@ -88,11 +94,40 @@ struct TaskListView: View {
                     .listRowSeparator(.hidden)
                 }
 
+                // Due follow-ups: the section at the top (WA2a). Only when something is due.
+                if !followUps.isEmpty || !followUpHints.isEmpty {
+                    Section {
+                        ForEach(followUps) { item in
+                            row(item, section: dateSection(of: item), waitingLeads: true)
+                        }
+                        ForEach(followUpHints, id: \.taskKey) { mark in detachedRow(mark) }
+                    } header: {
+                        FollowUpSectionHeader(count: followUps.count + followUpHints.count)
+                    }
+                }
+
                 ForEach(sections, id: \.0) { section, items in
                     Section(section.title) {
                         ForEach(items) { item in
                             row(item, section: section)
                         }
+                    }
+                }
+
+                // Resting tasks: one folding section at the end of the list. Its state is a setting, so it survives a restart.
+                if waitingCount > 0 {
+                    Section {
+                        if waitingExpanded {
+                            ForEach(waitingTasks) { item in
+                                row(item, section: dateSection(of: item), waitingLeads: true)
+                            }
+                            ForEach(waitingHints, id: \.taskKey) { mark in detachedRow(mark) }
+                        }
+                    } header: {
+                        WaitingSectionHeader(count: waitingCount, isExpanded: waitingExpanded) {
+                            withAnimation { environment.settings.waitingSectionExpanded.toggle() }
+                        }
+                        .id(Self.waitingAnchor)
                     }
                 }
             }
@@ -101,10 +136,23 @@ struct TaskListView: View {
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
                 model.filter = .all
-                withAnimation { proxy.scrollTo(id, anchor: .center) }
+                // A resting task sits in the closed section: open it first, so the row exists when the list scrolls to it.
+                let opensWaiting = !environment.settings.waitingSectionExpanded && model.dormantItems.contains { $0.id == id }
+                if opensWaiting { environment.settings.waitingSectionExpanded = true }
+                Task { @MainActor in
+                    if opensWaiting { await Task.yield() }
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                }
                 Task {
                     try? await Task.sleep(for: .seconds(3))
                     withAnimation { model.clearHighlight() }
+                }
+            }
+            // "n wartende Aufgaben ruhen" on the day page opens the section and shows its head.
+            .onChange(of: environment.waitingRevealRequests) { _, _ in
+                Task { @MainActor in
+                    await Task.yield()
+                    withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
                 }
             }
             }
@@ -141,7 +189,8 @@ struct TaskListView: View {
                 }
                 if isSelecting {
                     ToolbarItem(placement: .topBarLeading) {
-                        let all = Set(sections.flatMap { $0.1 }.map(\.id))
+                        // Rows of the closed section are not on screen, so "Alle" leaves them out.
+                        let all = model.visibleTaskIDs(waitingExpanded: waitingExpanded)
                         Button(selection == all ? "Keine" : "Alle") { selection = selection == all ? [] : all }
                     }
                 }
@@ -221,10 +270,23 @@ struct TaskListView: View {
         }
     }
 
-    private func row(_ item: TaskItem, section: TaskSection) -> some View {
+    private static let waitingAnchor = "tasks.waiting.section"
+
+    /// The date section a task would be in without its mark; it only colours the due date of the row.
+    private func dateSection(of item: TaskItem) -> TaskSection {
+        TagwerkCore.section(for: item, now: model.now(), calendar: model.calendar)
+    }
+
+    /// The hint row of a mark whose task is gone.
+    private func detachedRow(_ mark: WaitingMarkValue) -> some View {
+        DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar, onRemove: {})
+    }
+
+    private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
-                reminderMark: model.reminderMarks[item.id.key]) {
+                reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
+                waitingLeads: waitingLeads) {
             if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
         }
         .tag(item.id)
