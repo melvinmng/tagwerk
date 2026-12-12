@@ -3682,5 +3682,14 @@
   "%lld wartende Aufgaben ruhen": "%lld waiting tasks are resting",
   "nächste Wiedervorlage %@": "next follow-up %@",
   "%lld nachfassen": "%lld to follow up",
-  "Anzeigen": "Show"
+  "Anzeigen": "Show",
+  "Nachfassen: %@": "Follow up: %@",
+  "Wartet seit heute.": "Waiting since today.",
+  "Wartet seit gestern.": "Waiting since yesterday.",
+  "Wartet seit %lld Tagen.": "Waiting for %lld days.",
+  "Wartet seit %lld Wochen.": "Waiting for %lld weeks.",
+  "Wartet seit heute auf %@.": "Waiting for %@ since today.",
+  "Wartet seit gestern auf %@.": "Waiting for %@ since yesterday.",
+  "Wartet seit %lld Tagen auf %@.": "Waiting for %2$@ for %1$lld days.",
+  "Wartet seit %lld Wochen auf %@.": "Waiting for %2$@ for %1$lld weeks."
 }

@@ -23,6 +23,9 @@ public struct PlannedNotification: Sendable, Hashable, Identifiable {
 
     public static func identifier(for task: TaskID, index: Int = 0) -> String { "\(taskIdentifierPrefix)\(task.key)#\(index)" }
     public static func identifier(forEvent id: String, index: Int = 0) -> String { "\(eventIdentifierPrefix)\(id)#\(index)" }
+    /// Identifier of the follow-up reminder of a waiting task. It lives in the task key space, so the budget and the
+    /// source prefix cover it, and its suffix never collides with the numbered due reminders.
+    public static func identifier(forFollowUpOf task: TaskID) -> String { "\(taskIdentifierPrefix)\(task.key)#wait" }
 
     /// Identifier prefix of all task notifications of one source.
     public static func identifierPrefix(for source: TaskSource) -> String { "\(identifierPrefix)task.\(source.rawValue):" }
@@ -120,10 +123,11 @@ public struct NotificationPlanResult: Sendable, Hashable {
 /// on purpose: the Reminders app only alerts at the due moment, if at all. The result holds the earliest
 /// `rules.limit` notifications that fire at least `rules.minimumDelay` after `now`, ordered by fire date. Texts and formats follow `locale`.
 public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
+                             followUps: [FollowUpReminder] = [],
                              rules: NotificationRules, now: Date, calendar: Calendar,
                              locale: Locale = .current) -> [PlannedNotification] {
-    notificationPlanResult(tasks: tasks, deadlineEvents: deadlineEvents, eventReminders: eventReminders, rules: rules, now: now,
-                           calendar: calendar, locale: locale).notifications
+    notificationPlanResult(tasks: tasks, deadlineEvents: deadlineEvents, eventReminders: eventReminders, followUps: followUps,
+                           rules: rules, now: now, calendar: calendar, locale: locale).notifications
 }
 
 /// Like `notificationPlan`, and also reports how many wanted notifications were left out by the limit.
@@ -132,7 +136,13 @@ public func notificationPlan(tasks: [TaskItem], deadlineEvents: [CalendarEvent],
 /// can change plans nothing without such a list; an event it cannot change (read-only calendar, invitation) follows the
 /// default list for calendar events (`EventReminderPolicy`). The deadline defaults never apply to either. An event that is
 /// planned as a deadline in the same run is skipped here, so no identifier is planned twice.
+///
+/// `followUps` are the follow-up days of waiting marks. Each plans one notification on its day, at the time of the first
+/// "at the day itself" entry of the default list for all-day tasks of its source (nine o'clock without one), moved out of
+/// quiet hours and Focus like every other reminder. They do not depend on `rules.taskSources`: the mark belongs to Tagwerk,
+/// so the caller decides which follow-ups to pass. They share the limit with all other notifications.
 public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarEvent], eventReminders: [CalendarEvent] = [],
+                                   followUps: [FollowUpReminder] = [],
                                    rules: NotificationRules, now: Date, calendar: Calendar,
                                    locale: Locale = .current) -> NotificationPlanResult {
     let earliest = now.addingTimeInterval(rules.minimumDelay)
@@ -212,6 +222,25 @@ public func notificationPlanResult(tasks: [TaskItem], deadlineEvents: [CalendarE
         }
     }
 
+    var plannedFollowUps = Set<String>()
+    for followUp in followUps where plannedFollowUps.insert(followUp.taskID.key).inserted {
+        let clock = defaults.offsets(for: .forTask(source: followUp.taskID.source), isAllDay: true).lazy
+            .compactMap { offset -> (hour: Int, minute: Int)? in
+                if case .at(0, let hour, let minute) = offset { return (hour, minute) }
+                return nil
+            }.first ?? (hour: 9, minute: 0)
+        let original = ReminderOffset.at(daysBefore: 0, hour: clock.hour, minute: clock.minute)
+            .fireDate(anchor: followUp.day.startDate(in: calendar), isAllDay: true, calendar: calendar)
+        guard let original else { continue }
+        // Quiet hours and Focus move it like any reminder; one that was due before `earliest` is not worth sending.
+        let fire = rules.deliveryDate(for: original, calendar: calendar)
+        guard fire >= earliest else { continue }
+        result.append(PlannedNotification(
+            id: PlannedNotification.identifier(forFollowUpOf: followUp.taskID), fireDate: fire,
+            title: texts.followUpTitle(followUp.title), body: texts.followUpBody(since: followUp.since, person: followUp.personName, fire: fire),
+            target: .task(followUp.taskID), source: followUp.taskID.source))
+    }
+
     let sorted = result.sorted { ($0.fireDate, $0.id) < ($1.fireDate, $1.id) }
     return NotificationPlanResult(notifications: Array(sorted.prefix(rules.limit)), omittedCount: max(0, sorted.count - rules.limit))
 }
@@ -228,6 +257,31 @@ private struct NotificationTexts {
     func title(_ raw: String) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? text("Ohne Titel") : trimmed
+    }
+
+    /// "Nachfassen: Angebot prüfen".
+    func followUpTitle(_ raw: String) -> String { text("Nachfassen: \(title(raw))") }
+
+    /// "Wartet seit 5 Tagen auf Anna Weber."; without a person "Wartet seit 5 Tagen.". The duration is "seit heute",
+    /// "seit gestern", "seit n Tagen" (up to 13 days) or "seit n Wochen" (from 14 days, rounded down). Every combination
+    /// is a whole sentence, so a translation can order the words freely.
+    func followUpBody(since: PlanDay, person: String, fire: Date) -> String {
+        let days = max(0, since.days(to: PlanDay(date: fire, calendar: calendar), calendar: calendar))
+        let name = person.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty {
+            switch days {
+            case 0: return text("Wartet seit heute.")
+            case 1: return text("Wartet seit gestern.")
+            case 2..<14: return text("Wartet seit \(days) Tagen.")
+            default: return text("Wartet seit \(days / 7) Wochen.")
+            }
+        }
+        switch days {
+        case 0: return text("Wartet seit heute auf \(name).")
+        case 1: return text("Wartet seit gestern auf \(name).")
+        case 2..<14: return text("Wartet seit \(days) Tagen auf \(name).")
+        default: return text("Wartet seit \(days / 7) Wochen auf \(name).")
+        }
     }
 
     /// A notification moved past its due moment (quiet hours, Focus): a timed one after the time, one for a whole day

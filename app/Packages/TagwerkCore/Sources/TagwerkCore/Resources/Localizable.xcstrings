@@ -2476,6 +2476,16 @@
         }
       }
     },
+    "Nachfassen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up: %@"
+          }
+        }
+      }
+    },
     "Nichts mehr heute": {
       "localizations": {
         "en": {
@@ -2896,6 +2906,98 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hiking"
+          }
+        }
+      }
+    },
+    "Wartet seit %lld Tagen auf %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Wartet seit %1$lld Tagen auf %2$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %2$@ for %1$lld days."
+          }
+        }
+      }
+    },
+    "Wartet seit %lld Tagen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %lld days."
+          }
+        }
+      }
+    },
+    "Wartet seit %lld Wochen auf %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Wartet seit %1$lld Wochen auf %2$@."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %2$@ for %1$lld weeks."
+          }
+        }
+      }
+    },
+    "Wartet seit %lld Wochen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %lld weeks."
+          }
+        }
+      }
+    },
+    "Wartet seit gestern auf %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %@ since yesterday."
+          }
+        }
+      }
+    },
+    "Wartet seit gestern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting since yesterday."
+          }
+        }
+      }
+    },
+    "Wartet seit heute auf %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for %@ since today."
+          }
+        }
+      }
+    },
+    "Wartet seit heute.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting since today."
           }
         }
       }
