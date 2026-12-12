@@ -172,11 +172,12 @@ enum AuditAllowlist {
             + " Patterns that no finding matched in either measurement stay: the evening runs of the measurement are incomplete (one of three failed "
             + "each time) and earlier runs reported them; only patterns that were reported in every repetition before and in none after were struck."),
 
-        Entry(auditType: .contrast, labels: ["Abschließen"], screens: ["Tagesabschluss", "Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)"], reason:
+        Entry(auditType: .contrast, labels: ["Abschließen"], screens: ["Tagesabschluss", "Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)", "Tagesstart (Freunde)"], reason:
             "Confirmation button of the wrap-up sheet in the navigation bar: the text sits on the Liquid Glass of the bar, whose background "
             + "lets the list scroll behind it. \"Fertig\" was narrower and passed; the longer \"Abschließen\" (#188 TA3) reaches over more of the "
             + "list and is reported (morning and evening run at the default size, and the AX5 run of the evening sheet in dark mode). The system draws the background; same group as \"Verwerfen\" and \"Auswählen\" above (#188, "
-            + "\"Schrift auf Liquid Glass\")."),
+            + "\"Schrift auf Liquid Glass\"). The same button reports \"Contrast failed\" on the start sheet with the suggestion of the friends "
+            + "(\"Tagesstart (Freunde)\"): 4 of 4 repetitions at the default size (collect run 49006208740 of 2026-12-12)."),
         Entry(auditType: .contrast, labels: [
             "Morgen planen", "30 min zu viel", "Arbeitszeit vorbei · .*", "[A-Z][a-z]\\. \\d+\\. [A-Za-zä]+\\. · .* frei · \\d+ von heute übrig",
             "Unerledigtes verschieben · \\d+ Aufgaben?",
@@ -484,6 +485,22 @@ enum AuditAllowlist {
             + "built like its neighbours (`entryLabel`, text styles `.body` and `.subheadline`); it carries its own accessibility label and value "
             + "(the spoken count \"4 Personen warten\"), which is the one difference, and the audit reports its inner texts as separate nodes. "
             + "The texts grow in the AX5 run of \"Aufgaben\"."),
+        Entry(auditType: .dynamicType, labels: ["Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart\\.", ""],
+              screens: ["Person"], reason:
+            "The footer of the reminder section (task, \"Später\", pause) on the page of a person (a plain `Text` in a `Section` footer in the system style) and one "
+            + "element without a label and without a frame: \"partially unsupported\" / \"unsupported\" in 4 of 4 repetitions at the default size "
+            + "(collect run 49006208740 of 2026-12-12). The same generic finding as for the footers of the sheets above and the unnamed "
+            + "element of \"Neue Person\"; the AX5 run of the page checks that the footer wraps."),
+        Entry(auditType: .dynamicType, labels: [
+            "Abschließen", "Legt „Bei .* melden“ für heute in deine Aufgaben\\. .*", "\\d+ weitere warten in „Freunde“\\.", "1 weitere wartet in „Freunde“\\.",
+            "Als Aufgabe übernehmen", "Später", "JW", "Jonas Weber", "Zuletzt gesehen vor .*", "1", "",
+        ], screens: ["Tagesstart (Freunde)"], reason:
+            "The start sheet with the suggestion \"Heute melden bei\": the audit reports \"partially unsupported\" for the confirmation button "
+            + "of the bar and the footer of the section in 4 of 4 repetitions, and for the row (initials, name, history line), the two buttons, the "
+            + "second footer line and the number of the gratitude list in 3 of 4 repetitions each (collect run 49006208740 of 2026-12-12); one "
+            + "unnamed element in 1 of 4. All texts use text styles (`.body`, `.subheadline`, `.footnote`; the buttons are bordered `Button`s "
+            + "with a `Text` label), and the row is the one of the list \"Freunde\", which passes there. The same generic finding as for the "
+            + "other rows, buttons and footers above; the AX5 run of the sheet (`FriendsMorningLargeTextUITests`) checks that the texts grow."),
         Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: withLargeText(["Einstellungen › Freunde"]), reason:
             "The value of the three circle pickers (the selected period, a `UILabel` the system draws for the menu style of `Picker`): \"may be "
             + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098) and at AX5/dark (collect run 48949330838), also with "
