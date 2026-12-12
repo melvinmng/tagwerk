@@ -21,8 +21,10 @@ struct InvestmentAppraisalTests {
         for flows in cases {
             let result = try InvestmentAppraisal.result(InvestmentInput(cashFlows: flows, discountRate: d("0.03")))
             let rate = try #require(result.internalRate)
-            let value = InvestmentAppraisal.netPresentValue(flows, rate: rate)
-            #expect(isClose(value, 0, tolerance: "0.01"))
+            // The rate is rounded to six fraction digits, so the net present value changes sign within one unit of the last digit.
+            let step = d("0.000001")
+            #expect(InvestmentAppraisal.netPresentValue(flows, rate: rate - step) > 0)
+            #expect(InvestmentAppraisal.netPresentValue(flows, rate: rate + step) < 0)
         }
     }
 
