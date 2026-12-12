@@ -317,6 +317,10 @@ struct TaskListView: View {
             Button("Nächste Woche (Mo)") { Task { await model.reschedule(item.id, option: .nextMonday) } }
             Button("Datum wählen …") { pickingDateFor = item }
         }
+        .confirmationDialog(WaitingModel.answerQuestion(for: item), isPresented: answerBinding(for: item),
+                            titleVisibility: .visible) {
+            WaitingAnswerButtons(task: item)
+        }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {
             Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
@@ -503,7 +507,8 @@ struct TaskListView: View {
             },
             isWritable: isWritable(item),
             plannedText: environment.planning.plannedText(for: item.id),
-            setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } }
+            setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } },
+            waitingAnswer: { environment.waiting.askAnswer(item, surface: .taskList) }
         )
     }
 
@@ -545,6 +550,12 @@ struct TaskListView: View {
     private func dialogBinding(_ selection: Binding<TaskItem?>, for item: TaskItem) -> Binding<Bool> {
         Binding(get: { selection.wrappedValue?.id == item.id },
                 set: { if !$0, selection.wrappedValue?.id == item.id { selection.wrappedValue = nil } })
+    }
+
+    /// True while the question after "Antwort erhalten" hangs on this row.
+    private func answerBinding(for item: TaskItem) -> Binding<Bool> {
+        Binding(get: { environment.waiting.answerPrompt.map { $0.task.id == item.id && $0.surface == .taskList } ?? false },
+                set: { if !$0, environment.waiting.answerPrompt?.task.id == item.id { environment.waiting.answerPrompt = nil } })
     }
 
     private var isSigningIn: Binding<Bool> {

@@ -72,4 +72,70 @@ final class WaitingListUITests: WaitingUITestCase {
         XCTAssertTrue(row("Angebot Druckerei prüfen").waitForExistence(timeout: Self.timeout))
         try audit("Aufgaben (Nachfassen)")
     }
+
+    // MARK: - Setting a mark from the menu
+
+    private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
+
+    /// Opens the long-press menu of a row that lies clear of the tab bar.
+    private func openMenu(of title: String) {
+        scrollClearOfTabBar(row(title)).press(forDuration: 1.0)
+    }
+
+    func testContextMenuSetsMarkWithDefaults() {
+        openTasks()
+        openMenu(of: "Literatur sichten")
+        onScreen(label: "Warte auf …").tap()
+        tapButton(AccessibilityID.Waiting.sheetSave)
+        eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
+        // The task is due today, so it stays in the list for today and carries the badge.
+        XCTAssertTrue(row("Literatur sichten").waitForExistence(timeout: Self.timeout), "The task left the list")
+        eventually("The row has no badge: \(label(of: "Literatur sichten"))") { self.label(of: "Literatur sichten").contains("wartet") }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after setting the mark")
+    }
+
+    func testSheetWithPersonAndWeekMovesTaskToWaiting() {
+        openTasks()
+        openMenu(of: "Einkaufen")
+        onScreen(label: "Warte auf …").tap()
+        tapButton(AccessibilityID.Waiting.suggestion("Lea"))
+        tapButton(AccessibilityID.Waiting.followUpChoice("7"))
+        tapButton(AccessibilityID.Waiting.sheetSave)
+        eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
+        // Without a due date the task rests until the follow-up day, so it moves into the closed section.
+        eventually("The task still stands in the open list") { !self.row("Einkaufen").exists }
+        expandWaiting()
+        scrollTo(row("Einkaufen"), maxSwipes: 8)
+        XCTAssertTrue(label(of: "Einkaufen").contains("wartet auf Lea, nachfassen"), "Unexpected badge: \(label(of: "Einkaufen"))")
+    }
+
+    func testSheetNamesPlannedDayAndUndoRestoresIt() {
+        openTasks()
+        openMenu(of: "Einkaufen")
+        onScreen(label: "Warte auf …").tap()
+        tapButton(AccessibilityID.Waiting.followUpChoice("7"))
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The sheet does not name the planned day")
+        tapButton(AccessibilityID.Waiting.sheetSave)
+        eventually("The task did not move to the closed section") { !self.row("Einkaufen").exists }
+        undoButtons.firstMatch.tap()
+        XCTAssertTrue(row("Einkaufen").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
+        XCTAssertFalse(label(of: "Einkaufen").contains("wartet"), "The mark stayed: \(label(of: "Einkaufen"))")
+    }
+
+    func testRecurringTaskHasNoWaitEntry() {
+        openTasks()
+        openMenu(of: "Pflanzen gießen")
+        // The menu itself is open (it still offers the planning), but not the entry for a mark.
+        _ = onScreen(label: "Morgen")
+        XCTAssertFalse(app.buttons["Warte auf …"].exists, "A repeating task offers \"Warte auf …\"")
+    }
+
+    func testWaitingSheetAudit() throws {
+        openTasks()
+        openMenu(of: "Einkaufen")
+        onScreen(label: "Warte auf …").tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
+        try audit("Warte auf … (Sheet)")
+    }
 }

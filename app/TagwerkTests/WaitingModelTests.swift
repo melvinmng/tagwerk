@@ -1,0 +1,361 @@
+import Foundation
+import RemindersKit
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// The actions on waiting marks: set, move, end and answer, each with its capsule and its "Rückgängig". The wiring of the store to
+/// the task list is the one the app uses; the plan is the real `PlanningModel` on in-memory stores.
+@MainActor
+struct WaitingModelTests {
+    let container: ModelContainer
+    let settings: AppSettings
+    let calendarStore = FakeCalendarStore()
+    let accessStore = FakeAccessStore()
+    let local: FakeTaskProvider
+    let github: FakeTaskProvider
+    let taskList: TaskListModel
+    let planStore: PlanStore
+    let blocks: BlockPlanner
+    let store: WaitingStore
+    let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+    let calendar = testCalendar()
+    /// Wednesday, 18 November 2026.
+    let today = PlanDay(year: 2026, month: 11, day: 18)
+
+    init() throws {
+        container = try ModelContainerFactory.make(inMemory: true)
+        settings = try AppSettings.current(in: container.mainContext)
+        settings.planCalendarID = "plan"
+        settings.bufferMinutes = 0
+        local = FakeTaskProvider(source: .local, tasks: [
+            makeTask("Fahrrad", source: .local),
+            makeTask("Bericht", source: .local),
+            makeTask("Abgabe", source: .local, due: DueDate(year: 2026, month: 11, day: 19)),
+            makeTask("Heute fällig", source: .local, due: DueDate(year: 2026, month: 11, day: 18)),
+        ])
+        var issue = makeTask("Export", source: .github)
+        issue.assignees = ["octo"]
+        github = FakeTaskProvider(source: .github, tasks: [issue])
+        github.viewerLogin = "octo"
+        taskList = TaskListModel(providers: [local, github], now: testNow, calendar: calendar)
+        planStore = PlanStore(context: container.mainContext)
+        blocks = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: container.mainContext),
+                              settings: settings, calendar: calendar)
+        store = WaitingStore(context: container.mainContext, now: testNow, calendar: calendar)
+    }
+
+    private func system() async -> (waiting: WaitingModel, planning: PlanningModel) {
+        WaitingWiring.connect(store: store, taskList: taskList)
+        await taskList.reload()
+        let planning = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: accessStore, planStore: planStore,
+                                     efforts: RecurringEffortStore(context: container.mainContext), blocks: blocks, settings: settings,
+                                     marks: EventMarkStore(context: container.mainContext), now: testNow, calendar: calendar)
+        await planning.reload()
+        let waiting = WaitingModel(store: store, taskList: taskList, planning: planning, undo: undo, defaultDays: { 3 })
+        return (waiting, planning)
+    }
+
+    private func id(_ title: String, _ source: TaskSource = .local) -> TaskID { TaskID(source: source, rawValue: title) }
+
+    private func task(_ title: String, _ source: TaskSource = .local) throws -> TaskItem {
+        try #require(taskList.items.first { $0.id == id(title, source) })
+    }
+
+    private func day(_ offset: Int) -> PlanDay { today.adding(days: offset, calendar: calendar) }
+
+    private func at(_ day: Int, _ hour: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour))!
+    }
+
+    private var caption: String { undo.notice.map { String(localized: $0.caption) } ?? "" }
+
+    /// Runs the button of the capsule and waits for the undo to finish.
+    private func performUndo(until condition: () -> Bool) async {
+        undo.perform()
+        await waitUntil(condition)
+    }
+
+    // MARK: Setting a mark
+
+    @Test func set_dormant_removesPlannedDayFromToday() async throws {
+        let (waiting, _) = await system()
+        planStore.assign(id("Fahrrad"), to: today)
+        planStore.assign(id("Bericht"), to: day(1))
+        planStore.assign(id("Abgabe"), to: day(-1))
+        let items = [try task("Fahrrad"), try task("Bericht"), try task("Abgabe")]
+        await waiting.save(WaitingDraft(personName: "Anna", followUp: day(7)), for: items, deleteFutureBlocks: false)
+        // Today and tomorrow go; the day in the past is history and stays.
+        #expect(planStore.assignment(for: id("Fahrrad")) == nil)
+        #expect(planStore.assignment(for: id("Bericht")) == nil)
+        #expect(planStore.assignment(for: id("Abgabe")) == day(-1))
+        #expect(store.mark(for: id("Fahrrad"))?.personName == "Anna")
+    }
+
+    @Test func set_withSwitchOff_keepsFutureBlocks() async throws {
+        let (waiting, planning) = await system()
+        let keep = try task("Fahrrad")
+        let drop = try task("Bericht")
+        _ = try blocks.createBlock(for: keep, start: at(19, 9), minutes: 60)
+        _ = try blocks.createBlock(for: drop, start: at(19, 11), minutes: 60)
+        await waiting.save(WaitingDraft(followUp: day(7)), for: [keep], deleteFutureBlocks: false)
+        await waiting.save(WaitingDraft(followUp: day(7)), for: [drop], deleteFutureBlocks: true)
+        #expect(planning.futureBlockCount(for: keep.id) == 1)
+        #expect(planning.futureBlockCount(for: drop.id) == 0)
+    }
+
+    @Test func set_followUpToday_keepsPlanning() async throws {
+        let (waiting, planning) = await system()
+        planStore.assign(id("Fahrrad"), to: day(1))
+        let item = try task("Fahrrad")
+        _ = try blocks.createBlock(for: item, start: at(19, 9), minutes: 60)
+        // A follow-up that is due at once does not rest: nothing is taken off the plan.
+        await waiting.save(WaitingDraft(followUp: today), for: [item], deleteFutureBlocks: true)
+        #expect(planStore.assignment(for: item.id) == day(1))
+        #expect(planning.futureBlockCount(for: item.id) == 1)
+        #expect(store.mark(for: item.id) != nil)
+    }
+
+    @Test func set_ownDueTodayDoesNotRest_keepsPlanning() async throws {
+        let (waiting, _) = await system()
+        planStore.assign(id("Heute fällig"), to: today)
+        await waiting.save(WaitingDraft(personName: "Anna", followUp: day(5)), for: [try task("Heute fällig")], deleteFutureBlocks: true)
+        #expect(planStore.assignment(for: id("Heute fällig")) == today)
+    }
+
+    @Test func set_undo_restoresPreviousMarkAndDay() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        planStore.assign(item.id, to: day(1))
+        let first = store.set(WaitingDraft(personName: "Lea", note: "alt", followUp: day(2)), for: item)
+        await waiting.save(WaitingDraft(personName: "Anna", note: "neu", followUp: day(9)), for: [item], deleteFutureBlocks: false)
+        #expect(planStore.assignment(for: item.id) == nil)
+        await performUndo { store.mark(for: item.id)?.personName == "Lea" && planStore.assignment(for: item.id) == day(1) }
+        #expect(store.mark(for: item.id) == first)
+        #expect(planStore.assignment(for: item.id) == day(1))
+    }
+
+    @Test func set_undo_ofANewMark_removesIt() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        await waiting.save(WaitingDraft(personName: "Anna", followUp: day(4)), for: [item], deleteFutureBlocks: false)
+        #expect(store.mark(for: item.id) != nil)
+        await performUndo { store.mark(for: item.id) == nil }
+        #expect(store.mark(for: item.id) == nil)
+    }
+
+    @Test func set_showsCapsuleWartet() async throws {
+        let (waiting, _) = await system()
+        await waiting.save(WaitingDraft(followUp: day(3)), for: [try task("Fahrrad")], deleteFutureBlocks: false)
+        #expect(caption == "Wartet")
+        #expect(undo.notice?.title == "Fahrrad")
+        #expect(waiting.sheet == nil)
+    }
+
+    @Test func set_recurringTaskIsSkipped() async throws {
+        let (waiting, _) = await system()
+        var series = try task("Bericht")
+        series.recurrence = Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil)
+        #expect(!waiting.canWait(series))
+        await waiting.save(WaitingDraft(followUp: day(3)), for: [series], deleteFutureBlocks: false)
+        #expect(store.mark(for: series.id) == nil)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func set_neverTouchesTheProvider() async throws {
+        let (waiting, _) = await system()
+        await waiting.save(WaitingDraft(personName: "Anna", followUp: day(3)), for: [try task("Fahrrad"), try task("Export", .github)],
+                           deleteFutureBlocks: false)
+        await waiting.moveFollowUp(try task("Export", .github), to: day(9))
+        await waiting.backToFlow(try task("Fahrrad"))
+        #expect(local.appliedEdits.isEmpty && local.createdDrafts.isEmpty && local.deleted.isEmpty)
+        #expect(github.appliedEdits.isEmpty && github.createdDrafts.isEmpty && github.deleted.isEmpty)
+    }
+
+    // MARK: Ending a mark
+
+    @Test func backToFlow_removesMark_undoRestoresPersonDateNote() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        let original = store.set(WaitingDraft(personName: "Hr. Brandt", note: "Rückruf", followUp: day(5)), for: item)
+        await waiting.backToFlow(item)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(caption == "Zurück im Ablauf")
+        await performUndo { store.mark(for: item.id) != nil }
+        let restored = try #require(store.mark(for: item.id))
+        #expect(restored.personName == "Hr. Brandt" && restored.note == "Rückruf" && restored.followUp == day(5))
+        #expect(restored == original)
+    }
+
+    @Test func backToFlow_taskIsUnplannedAgain() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(5)), for: item)
+        #expect(!taskList.activeItems.contains { $0.id == item.id })
+        await waiting.backToFlow(item)
+        #expect(taskList.activeItems.contains { $0.id == item.id })
+        #expect(taskList.waitingState(of: item) == .none)
+    }
+
+    // MARK: Answer received
+
+    @Test func answered_planToday_removesMarkAndPlans_undoRestoresMarkAndPreviousDay() async throws {
+        let (waiting, _) = await system()
+        // Not planned before: planned for today, and unplanned again after "Rückgängig".
+        let unplanned = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: today), for: unplanned)
+        await waiting.answered(unplanned, next: .planToday)
+        #expect(store.mark(for: unplanned.id) == nil)
+        #expect(planStore.assignment(for: unplanned.id) == today)
+        #expect(caption == "Zurück im Ablauf")
+        await performUndo { store.mark(for: unplanned.id) != nil && planStore.assignment(for: unplanned.id) == nil }
+        #expect(store.mark(for: unplanned.id)?.personName == "Anna")
+        #expect(planStore.assignment(for: unplanned.id) == nil)
+
+        // Planned for the day after tomorrow before: back there after "Rückgängig".
+        let planned = try task("Bericht")
+        planStore.assign(planned.id, to: day(2))
+        store.set(WaitingDraft(personName: "Lea", followUp: today), for: planned)
+        await waiting.answered(planned, next: .planToday)
+        #expect(planStore.assignment(for: planned.id) == today)
+        await performUndo { store.mark(for: planned.id) != nil && planStore.assignment(for: planned.id) == day(2) }
+        #expect(planStore.assignment(for: planned.id) == day(2))
+        #expect(store.mark(for: planned.id)?.personName == "Lea")
+    }
+
+    @Test func answered_planTomorrow() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(followUp: today), for: item)
+        await waiting.answered(item, next: .planTomorrow)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(planStore.assignment(for: item.id) == day(1))
+    }
+
+    @Test func answered_unplanned_isBackToFlow() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(followUp: today), for: item)
+        await waiting.answered(item, next: .unplanned)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(planStore.assignment(for: item.id) == nil)
+        #expect(caption == "Zurück im Ablauf")
+    }
+
+    @Test func answered_complete_usesTaskListComplete_andUndoRestoresMark() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", note: "Angebot", followUp: day(0)), for: item)
+        await waiting.answered(item, next: .complete)
+        #expect(!taskList.items.contains { $0.id == item.id })
+        #expect(store.mark(for: item.id) == nil)
+        // The capsule is the one of the completion, and its "Rückgängig" brings task and mark back.
+        await taskList.undoComplete()
+        #expect(taskList.items.contains { $0.id == item.id })
+        #expect(store.mark(for: item.id)?.personName == "Anna")
+    }
+
+    @Test func answered_complete_isNotOfferedOffline() async throws {
+        let (waiting, _) = await system()
+        let issue = try task("Export", .github)
+        store.set(WaitingDraft(personName: "Mira", followUp: today), for: issue)
+        github.offlineSince = testNow()
+        await taskList.reload(only: [.github])
+        #expect(!waiting.canComplete(issue))
+        await waiting.answered(issue, next: .complete)
+        #expect(taskList.items.contains { $0.id == issue.id })
+        #expect(github.appliedEdits.isEmpty)
+        // The marks stay editable offline.
+        await waiting.moveFollowUp(issue, to: day(6))
+        #expect(store.mark(for: issue.id)?.followUp == day(6))
+    }
+
+    // MARK: Moving the follow-up
+
+    @Test func moveFollowUp_toLaterDay_makesDormant_andRemovesTodaysPlan() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(-1)), for: item)
+        planStore.assign(item.id, to: today)
+        #expect(taskList.waitingState(of: item) == .followUpDue)
+        await waiting.moveFollowUp(item, to: day(7))
+        #expect(taskList.waitingState(of: item) == .dormant)
+        #expect(planStore.assignment(for: item.id) == nil)
+        #expect(store.mark(for: item.id)?.followUp == day(7))
+        #expect(caption.hasPrefix("Nachfassen "))
+    }
+
+    @Test func moveFollowUp_undoRestoresDateAndPlan() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(-1)), for: item)
+        planStore.assign(item.id, to: today)
+        await waiting.moveFollowUp(item, inDays: 7)
+        #expect(store.mark(for: item.id)?.followUp == day(7))
+        await performUndo { store.mark(for: item.id)?.followUp == day(-1) && planStore.assignment(for: item.id) == today }
+        #expect(store.mark(for: item.id)?.followUp == day(-1))
+        #expect(planStore.assignment(for: item.id) == today)
+    }
+
+    @Test func moveFollowUp_toNone_isAllowed() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(3)), for: item)
+        await waiting.moveFollowUp(item, to: nil)
+        #expect(store.mark(for: item.id)?.followUp == nil)
+        #expect(caption == "Ohne Nachfassdatum")
+        // Without a follow-up day the task still rests until its own due day.
+        #expect(taskList.waitingState(of: item) == .dormant)
+    }
+
+    @Test func moveFollowUp_withoutAMark_doesNothing() async throws {
+        let (waiting, _) = await system()
+        await waiting.moveFollowUp(try task("Fahrrad"), to: day(3))
+        #expect(store.marks().isEmpty)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func newNotice_replacesTheOlderOne() async throws {
+        let (waiting, _) = await system()
+        let first = try task("Fahrrad"), second = try task("Bericht")
+        await waiting.save(WaitingDraft(followUp: day(3)), for: [first], deleteFutureBlocks: false)
+        #expect(undo.notice?.title == "Fahrrad")
+        await waiting.save(WaitingDraft(followUp: day(3)), for: [second], deleteFutureBlocks: false)
+        // One capsule at a time: the newer one replaced the older one.
+        #expect(undo.notice?.title == "Bericht")
+    }
+
+    // MARK: Marks of vanished tasks
+
+    @Test func removeDetached_undoRestores() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Export", .github)
+        store.set(WaitingDraft(personName: "Mira", followUp: day(3)), for: item)
+        var saved = item
+        saved.assignees = ["mira"]
+        taskList.didSave(saved)
+        let mark = try #require(taskList.detachedWaitingMarks.first)
+        waiting.removeDetached(mark)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(caption == "Vermerk entfernt")
+        await performUndo { store.mark(for: item.id) != nil }
+        #expect(store.mark(for: item.id)?.personName == "Mira")
+        #expect(store.mark(for: item.id)?.detachedReason == .handedOver)
+    }
+
+    @Test func handOverNotice_andDetachedRow_coexist() async throws {
+        let (_, _) = await system()
+        var notices: [HandedOverNotice] = []
+        taskList.onHandedOverNotice = { notices.append($0) }
+        let item = try task("Export", .github)
+        store.set(WaitingDraft(personName: "Mira", followUp: day(3)), for: item)
+        var saved = item
+        saved.assignees = ["mira"]
+        taskList.didSave(saved)
+        // The capsule "Vergeben" appears as before, and the mark stays as a hint row.
+        #expect(notices.count == 1)
+        #expect(taskList.detachedWaitingMarks.map(\.taskKey) == [item.id.key])
+        #expect(store.mark(for: item.id)?.detachedReason == .handedOver)
+    }
+}

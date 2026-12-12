@@ -46,6 +46,7 @@ struct RootView: View {
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
             || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
+            || environment.waiting.sheet != nil || environment.waiting.moveDateRequest != nil
     }
 
     struct RecurringEdit: Identifiable {
@@ -118,6 +119,25 @@ struct RootView: View {
         }
         .sheet(isPresented: focusPresented) {
             FocusTimerView()
+        }
+        // "Warte auf": the sheet and the questions of the actions hang here, so every place of the app can bring them up (day page,
+        // search, editor). The task list shows the question after "Antwort erhalten" on its own row.
+        .sheet(item: Bindable(environment.waiting).sheet) { request in
+            WaitingSheet(model: environment.waiting.makeSheetModel(for: request))
+        }
+        .sheet(item: Bindable(environment.waiting).moveDateRequest) { task in
+            BulkDateSheet(title: "Nachfassen am", calendar: environment.planning.calendar) { date in
+                let day = PlanDay(date: date, calendar: environment.planning.calendar)
+                Task { await environment.waiting.moveFollowUp(task, to: day) }
+            }
+        }
+        .confirmationDialog(
+            environment.waiting.answerPrompt.map { WaitingModel.answerQuestion(for: $0.task) } ?? "",
+            isPresented: Binding(
+                get: { environment.waiting.answerPrompt?.surface == .other },
+                set: { if !$0, environment.waiting.answerPrompt?.surface == .other { environment.waiting.answerPrompt = nil } }),
+            titleVisibility: .visible) {
+            if let task = environment.waiting.answerPrompt?.task { WaitingAnswerButtons(task: task) }
         }
         // The consent and the data sheet of the goal planning hang here, never on a row; the next step waits until a sheet has left.
         .sheet(item: Binding(get: { environment.goalPlanning.stage }, set: { if $0 == nil { environment.goalPlanning.dismissed() } }),
