@@ -38,6 +38,31 @@ class FriendsUITestCase: UITestCase {
 
     /// The value of the entry row: the subtitle and, for VoiceOver, how many people are waiting.
     var entryValue: String { entryRow.value as? String ?? "" }
+
+    /// A text of the screen that begins with `prefix` (a footer or a capsule line has no identifier of its own).
+    func text(beginningWith prefix: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+    }
+
+    /// The button "Rückgängig" of the capsule.
+    var undoButton: XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch }
+
+    /// Opens the page of a person from the list "Freunde".
+    func openFriend(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = row(name)
+        scrollTo(element)
+        XCTAssertTrue(element.waitForExistence(timeout: Self.timeout), "The row of \(name) is missing", file: file, line: line)
+        element.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].waitForExistence(timeout: Self.timeout),
+                      "The page of \(name) did not open", file: file, line: line)
+    }
+
+    /// The page of a person › the sheet "Kontakt festhalten".
+    func openContactSheet(file: StaticString = #filePath, line: UInt = #line) {
+        app.buttons[AccessibilityID.Friends.detailLogContact].tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.contactSave].waitForExistence(timeout: Self.timeout),
+                      "The sheet \"Kontakt festhalten\" did not open", file: file, line: line)
+    }
 }
 
 final class FriendsUITests: FriendsUITestCase {
@@ -98,6 +123,61 @@ final class FriendsUITests: FriendsUITestCase {
         entryRow.tap()
         XCTAssertTrue(app.staticTexts["Noch keine Freunde"].waitForExistence(timeout: Self.timeout), "The empty state is missing")
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.emptyAddFromContacts].exists, "The empty state has no way to add people")
+    }
+
+    func testSeenTodayMovesFriendToFineAndUndoBringsItBack() {
+        openFriends()
+        let jonas = row("Jonas")
+        XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        XCTAssertTrue(jonas.label.contains("Melde dich"), "Jonas does not start red: \(jonas.label)")
+        jonas.swipeRight()
+        let seenToday = app.buttons["Heute gesehen"].firstMatch
+        XCTAssertTrue(seenToday.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Heute gesehen\"")
+        seenToday.tap()
+        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout), "The capsule with \"Rückgängig\" is missing")
+        // The row leaves the top of the list; its new place is further down.
+        eventually("Jonas stays in \"Jetzt melden\"") { !self.row("Jonas").exists || !self.row("Jonas").label.contains("Melde dich") }
+        scrollTo(row("Jonas"))
+        XCTAssertTrue(row("Jonas").label.contains("Alles gut"), "Jonas did not move to \"Alles gut\": \(row("Jonas").label)")
+        undoButton.tap()
+        for _ in 0..<8 where !(row("Jonas").exists && row("Jonas").isHittable && row("Jonas").label.contains("Melde dich")) {
+            dragPage(towardsTop: true)
+        }
+        XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas did not come back to \"Jetzt melden\": \(row("Jonas").label)")
+    }
+
+    func testSeenTodayTwiceSaysAlreadyLogged() {
+        openFriends()
+        openFriend("Jonas")
+        let seenToday = app.buttons[AccessibilityID.Friends.detailSeenToday]
+        seenToday.tap()
+        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout), "The first tap shows no capsule with \"Rückgängig\"")
+        seenToday.tap()
+        XCTAssertTrue(text(beginningWith: "Schon eingetragen").waitForExistence(timeout: Self.timeout),
+                      "The second tap does not say that the meeting is logged already")
+        XCTAssertFalse(undoButton.exists, "The capsule of the second tap offers \"Rückgängig\" for an entry it did not write")
+    }
+
+    func testContactSheetMessageTurnsRedIntoSoon() {
+        openFriends()
+        XCTAssertTrue(row("David").label.contains("Melde dich"), "David does not start red: \(row("David").label)")
+        openFriend("David")
+        openContactSheet()
+        app.segmentedControls[AccessibilityID.Friends.contactKind].buttons["Geschrieben"].tap()
+        XCTAssertTrue(text(beginningWith: "Wieder dran ab").waitForExistence(timeout: Self.timeout), "The footer names no due day")
+        XCTAssertTrue(text(beginningWith: "Eine Nachricht hält ein Viertel").exists, "The footer does not explain what a message is worth")
+        app.buttons[AccessibilityID.Friends.contactSave].tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].waitForExistence(timeout: Self.timeout),
+                      "The sheet did not close after \"Sichern\"")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        eventually("David did not move to \"Bald\"") { self.row("David").label.contains("Bald melden") }
+    }
+
+    func testContactSheetAudit() throws {
+        openFriends()
+        openFriend("Jonas")
+        openContactSheet()
+        try audit("Kontakt festhalten")
     }
 
     func testFriendsListAudit() throws {

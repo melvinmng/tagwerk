@@ -100,6 +100,47 @@ final class FriendsModel {
         entries.compactMap { store.friend($0.id).map(Self.firstName(of:)) }
     }
 
+    // MARK: Contact sheet
+
+    /// The person's name; empty when the person is gone.
+    func name(of id: UUID) -> String { store.friend(id)?.displayName ?? "" }
+
+    /// The rhythm of one person in days, from the circle or the own interval.
+    func rhythmDays(of id: UUID) -> Int? {
+        store.lampInputs(rhythm: rhythm()).first { $0.id == id }?.rhythmDays
+    }
+
+    /// The day the person is due again when `draft` is saved; `nil` when the person is gone.
+    func dueDay(of draft: FriendContactDraft, for id: UUID) -> PlanDay? {
+        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return nil }
+        return draft.dueDay(existing: input, today: store.today, calendar: store.calendar)
+    }
+
+    /// Whether the person has an entry of the draft's kind on the draft's day already.
+    func isDuplicate(_ draft: FriendContactDraft, for id: UUID) -> Bool {
+        guard let input = store.lampInputs(rhythm: rhythm()).first(where: { $0.id == id }) else { return false }
+        return draft.duplicates(in: input.contacts)
+    }
+
+    /// Writes the entry of the sheet and shows the capsule that takes it back. `false` when nothing was written.
+    @discardableResult
+    func save(_ draft: FriendContactDraft, for id: UUID) -> Bool {
+        guard let friend = store.friend(id),
+              let entry = store.logContact(friendID: id, day: draft.day, kind: draft.kind, note: draft.note, source: .manual) else { return false }
+        let name = friend.displayName
+        let entryID = entry.id
+        let store = self.store
+        var notice = UndoCenter.Notice(title: name, action: { store.deleteContact(entryID) })
+        switch draft.kind {
+        case .met: notice.caption = "Getroffen"
+        case .called: notice.caption = "Telefoniert"
+        case .wrote: notice.caption = "Geschrieben"
+        }
+        notice.actionHint = "Entfernt den Eintrag wieder"
+        showNotice(notice)
+        return true
+    }
+
     // MARK: Heute gesehen
 
     /// Writes a meeting for today and shows the capsule that takes it back. When a meeting of today exists, the capsule only says so.

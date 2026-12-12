@@ -3620,5 +3620,19 @@
   "Jetzt melden": "Get in touch now",
   "Bald": "Soon",
   "Noch keine Freunde": "No friends yet",
-  "Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.": "Choose people from your contacts and note when you last saw them. A lamp shows you whom it would be time to get in touch with."
+  "Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.": "Choose people from your contacts and note when you last saw them. A lamp shows you whom it would be time to get in touch with.",
+  "Getroffen": "Met",
+  "Telefoniert": "Called",
+  "Geschrieben": "Wrote",
+  "Vorgestern": "Day before yesterday",
+  "Wann": "When",
+  "Notiz (optional)": "Note (optional)",
+  "Kontakt festhalten …": "Log a contact …",
+  "An diesem Tag gibt es schon einen solchen Eintrag.": "There is already an entry like this for that day.",
+  "jeden Tag": "every day",
+  "jede Woche": "every week",
+  "alle %lld Wochen": "every %lld weeks",
+  "alle %lld Tage": "every %lld days",
+  "Wieder dran ab %@": "Due again from %@",
+  "Eine Nachricht hält ein Viertel des Rhythmus (%lld von %lld Tagen).": "A message holds a quarter of the rhythm (%lld of %lld days)."
 }

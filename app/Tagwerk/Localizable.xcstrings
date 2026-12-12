@@ -5991,6 +5991,16 @@
         }
       }
     },
+    "An diesem Tag gibt es schon einen solchen Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is already an entry like this for that day."
+          }
+        }
+      }
+    },
     "An diesem Tag ist keine Gewohnheit aktiv.": {
       "localizations": {
         "en": {
@@ -12281,6 +12291,16 @@
         }
       }
     },
+    "Eine Nachricht hält ein Viertel des Rhythmus (%lld von %lld Tagen).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message holds a quarter of the rhythm (%lld of %lld days)."
+          }
+        }
+      }
+    },
     "Eine Notiz mit den Abschnitten „Zutaten“ und „Zubereitung“ liest Tagwerk auf dem iPhone. Jede andere Notiz liest ChatGPT, nachdem du „Zutaten holen“ getippt hast.": {
       "localizations": {
         "en": {
@@ -15493,6 +15513,16 @@
         }
       }
     },
+    "Geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote"
+          }
+        }
+      }
+    },
     "Geschrieben am %@": {
       "localizations": {
         "en": {
@@ -15746,6 +15776,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep separate"
+          }
+        }
+      }
+    },
+    "Getroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met"
           }
         }
       }
@@ -19197,6 +19237,16 @@
         }
       }
     },
+    "Kontakt festhalten …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log a contact …"
+          }
+        }
+      }
+    },
     "Kontaktadresse": {
       "localizations": {
         "en": {
@@ -22560,6 +22610,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notes"
+          }
+        }
+      }
+    },
+    "Notiz (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note (optional)"
           }
         }
       }
@@ -28007,6 +28067,16 @@
         }
       }
     },
+    "Telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called"
+          }
+        }
+      }
+    },
     "Telefoniert am %@": {
       "localizations": {
         "en": {
@@ -29630,6 +29700,16 @@
         }
       }
     },
+    "Vorgestern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day before yesterday"
+          }
+        }
+      }
+    },
     "Vorher": {
       "localizations": {
         "en": {
@@ -29967,6 +30047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hiking"
+          }
+        }
+      }
+    },
+    "Wann": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When"
           }
         }
       }
@@ -30610,6 +30700,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wieder dran ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due again from %@"
           }
         }
       }
@@ -32656,6 +32756,26 @@
         }
       }
     },
+    "alle %lld Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld days"
+          }
+        }
+      }
+    },
+    "alle %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld weeks"
+          }
+        }
+      }
+    },
     "alle 2 Wochen": {
       "localizations": {
         "en": {
@@ -33603,6 +33723,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "per piece"
+          }
+        }
+      }
+    },
+    "jede Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every week"
+          }
+        }
+      }
+    },
+    "jeden Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every day"
           }
         }
       }

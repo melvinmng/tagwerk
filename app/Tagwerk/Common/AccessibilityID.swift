@@ -63,6 +63,16 @@ enum AccessibilityID {
         static let importCircle = "friendImport.circle"
         static let importConfirm = "friendImport.confirm"
         static let importCancel = "friendImport.cancel"
+        /// The sheet "Kontakt festhalten".
+        static let contactKind = "friendContact.kind"
+        static let contactWhen = "friendContact.when"
+        static let contactDate = "friendContact.date"
+        static let contactNote = "friendContact.note"
+        static let contactCancel = "friendContact.cancel"
+        static let contactSave = "friendContact.save"
+        /// The buttons of the page of a person.
+        static let detailSeenToday = "friendDetail.seenToday"
+        static let detailLogContact = "friendDetail.logContact"
     }
 
     enum EventReminders {

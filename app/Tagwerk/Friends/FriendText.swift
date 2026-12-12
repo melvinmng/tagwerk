@@ -132,6 +132,50 @@ enum FriendText {
         ([name, levelName(status.level)] + [restText(status)].compactMap { $0 }).joined(separator: ", ")
     }
 
+    // MARK: Entries
+
+    static func kindName(_ kind: FriendContactKind) -> String {
+        switch kind {
+        case .met: String(localized: "Getroffen")
+        case .called: String(localized: "Telefoniert")
+        case .wrote: String(localized: "Geschrieben")
+        }
+    }
+
+    /// The choices of "Wann" that name the day: today, yesterday, the day before yesterday.
+    static func dayChoiceName(daysAgo: Int) -> String {
+        switch daysAgo {
+        case 0: String(localized: "Heute")
+        case 1: String(localized: "Gestern")
+        default: String(localized: "Vorgestern")
+        }
+    }
+
+    // MARK: Person
+
+    /// "alle 2 Wochen", "jede Woche", "alle 10 Tage", "jeden Tag": the rhythm of a person in words.
+    static func intervalText(days: Int) -> String {
+        let days = FriendRhythm.clamped(days)
+        if days == 1 { return String(localized: "jeden Tag") }
+        if days % 7 == 0 {
+            let weeks = days / 7
+            return weeks == 1 ? String(localized: "jede Woche") : String(localized: "alle \(weeks) Wochen")
+        }
+        return String(localized: "alle \(days) Tage")
+    }
+
+    /// "Enge Freunde · alle 2 Wochen".
+    static func circleLine(_ circle: FriendCircle, rhythmDays: Int) -> String {
+        "\(circleName(circle)) · \(intervalText(days: rhythmDays))"
+    }
+
+    /// "Wieder dran ab Mi., 16. Dez.": the footer of the sheet that writes an entry.
+    static func dueAgainText(_ day: PlanDay, calendar: Calendar, locale: Locale) -> String {
+        let text = formatted(day, style: Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated), calendar: calendar,
+                             locale: locale)
+        return String(localized: "Wieder dran ab \(text)")
+    }
+
     // MARK: Entry row of "Aufgaben"
 
     /// The subtitle of the row "Freunde": who to get in touch with, who is next, or that all is well.

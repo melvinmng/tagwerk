@@ -11,6 +11,7 @@ struct FriendsListPage: View {
     /// one is dropped by SwiftUI.
     @State private var choiceAfterPicker: PickedContacts?
     @State private var importDraft: FriendImportDraft?
+    @State private var contactTarget: FriendContactTarget?
 
     var body: some View {
         let model = environment.friends
@@ -39,6 +40,9 @@ struct FriendsListPage: View {
                 showsPicker = false
             }
             .ignoresSafeArea()
+        }
+        .sheet(item: $contactTarget) { target in
+            FriendContactSheet(friendID: target.id, today: environment.friends.today)
         }
         .sheet(item: $importDraft) { draft in
             FriendImportSheet(picked: draft.picked, onConfirm: { circle in confirmImport(draft, circle: circle) },
@@ -109,6 +113,14 @@ struct FriendsListPage: View {
                     Label("Heute gesehen", systemImage: "checkmark.circle")
                 }
                 .tint(.accentColor)
+                Button { contactTarget = FriendContactTarget(id: data.id) } label: {
+                    Label("Kontakt festhalten …", systemImage: "square.and.pencil")
+                }
+                .tint(.indigo)
+            }
+            .contextMenu {
+                Button("Heute gesehen", systemImage: "checkmark.circle") { model.markSeenToday(data.id) }
+                Button("Kontakt festhalten …", systemImage: "square.and.pencil") { contactTarget = FriendContactTarget(id: data.id) }
             }
         }
     }

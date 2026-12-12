@@ -144,4 +144,36 @@ struct FriendsModelTests {
         let kinds = store.contacts(of: jonas.id).map(\.kind)
         #expect(kinds.count == 2 && kinds.contains(.called) && kinds.contains(.met))
     }
+
+    // MARK: Contact sheet
+
+    @Test func save_writesTheEntryAndOffersUndo() throws {
+        let david = try add("David", circle: .friends, metDaysAgo: 41)
+        let draft = FriendContactDraft(kind: .wrote, day: today, note: " Zum Geburtstag gratuliert ")
+        #expect(model.save(draft, for: david.id))
+        let newest = try #require(store.contacts(of: david.id).first)
+        #expect(newest.kind == .wrote && newest.note == "Zum Geburtstag gratuliert" && newest.source == .manual)
+        // A message holds a quarter of 28 days (7): David leaves "Jetzt melden" and is due again in a week.
+        #expect(model.sections.soon.map(\.id) == [david.id])
+        let notice = try #require(box.notices.last)
+        #expect(notice.title == "David" && notice.showsAction)
+        notice.action()
+        #expect(store.contacts(of: david.id).count == 1 && model.sections.now.map(\.id) == [david.id])
+    }
+
+    @Test func save_refusesADuplicateAndAFutureDay() throws {
+        let david = try add("David", metDaysAgo: 3)
+        #expect(!model.save(FriendContactDraft(kind: .met, day: ago(3)), for: david.id))
+        #expect(!model.save(FriendContactDraft(kind: .met, day: today.adding(days: 1, calendar: calendar)), for: david.id))
+        #expect(box.notices.isEmpty && store.contacts(of: david.id).count == 1)
+        #expect(model.isDuplicate(FriendContactDraft(kind: .met, day: ago(3)), for: david.id))
+    }
+
+    @Test func dueDay_andRhythm_followTheCircleAndTheDraft() throws {
+        let david = try add("David", circle: .friends, metDaysAgo: 41)
+        #expect(model.rhythmDays(of: david.id) == 28)
+        let due = model.dueDay(of: FriendContactDraft(kind: .wrote, day: today), for: david.id)
+        #expect(due == today.adding(days: 7, calendar: calendar))
+        #expect(model.name(of: david.id) == "David" && model.name(of: UUID()) == "")
+    }
 }
