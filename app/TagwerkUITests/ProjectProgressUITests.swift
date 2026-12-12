@@ -153,7 +153,13 @@ extension UITestCase {
     /// at AX5 passes half the screen height, as its rows reach about 400 pt there ("Literatur sichten": 125 pt, run 48381120357). The project
     /// page keeps 120 pt: with half the screen its large rows at AX5 counted as well, and in both attempts of UI shard 2 of run 48524299425
     /// the status history could no longer be reached by scrolling afterwards.
-    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120) {
+    ///
+    /// `tallestText` raises the limit for texts alone (cells keep `tallestElement`): the footnotes of the project page grow with the text
+    /// size and reach 290 pt at AX5, so a line like "Der offene Bestand ist aus den Anlage- und Schlussdaten zurückgerechnet." was skipped at
+    /// the limit of 120 pt although it stood 45 % behind the navigation bar (frame y -31 pt, run 48941402178, AX5/dark "Projektseite
+    /// Zeit": contrast failed, the next run was green). A text of that height is not a large row, so the
+    /// reach problem of the rows (see above) does not apply.
+    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120, tallestText: CGFloat? = nil) {
         let screen = app.windows.firstMatch.frame
         let navigationBar = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: app.navigationBars.firstMatch.frame.maxY)
         let tabBar = app.tabBars.firstMatch.frame
@@ -161,7 +167,8 @@ extension UITestCase {
         var previous: CGRect?
         for _ in 0..<16 {
             guard let snapshot = try? app.snapshot(),
-                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen, tallestElement: tallestElement)
+                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen, tallestElement: tallestElement,
+                                                        tallestText: tallestText ?? tallestElement)
             else { return }
             // The same element at the same place after a step: the list did not follow, so it stands at its end.
             if let previous, abs(previous.minY - covered.minY) < 1, abs(previous.height - covered.height) < 1 { towardsEnd.toggle() }
@@ -174,15 +181,17 @@ extension UITestCase {
     }
 
     /// The frame of the first text or row that a bar covers by more than nothing and less than half; `nil` when there is none.
-    private static func partlyCoveredFrame(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect, tallestElement: CGFloat) -> CGRect? {
+    private static func partlyCoveredFrame(in snapshot: XCUIElementSnapshot, bars: [CGRect], screen: CGRect, tallestElement: CGFloat,
+                                           tallestText: CGFloat) -> CGRect? {
         for child in snapshot.children {
             let frame = child.frame
-            if frame.width > 0, frame.height > 0, frame.height < tallestElement, [.staticText, .cell].contains(child.elementType),
+            let limit = child.elementType == .staticText ? max(tallestElement, tallestText) : tallestElement
+            if frame.width > 0, frame.height > 0, frame.height < limit, [.staticText, .cell].contains(child.elementType),
                bars.contains(where: {
                    let share = SystemBarOverlap.coveredShare(of: frame, by: $0, within: screen)
                    return share > 0 && share < SystemBarOverlap.minimumCoveredShare
                }) { return frame }
-            if let frame = partlyCoveredFrame(in: child, bars: bars, screen: screen, tallestElement: tallestElement) { return frame }
+            if let frame = partlyCoveredFrame(in: child, bars: bars, screen: screen, tallestElement: tallestElement, tallestText: tallestText) { return frame }
         }
         return nil
     }
@@ -239,13 +248,13 @@ extension UITestCase {
         // The time section lies below the chart: scroll to it and audit that part of the page as well.
         let planned = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeRow("planned")].firstMatch
         dragUntilExistsAndHittable(planned, what: "The time section of the project page")
-        scrollPageClearOfBarEdges()
+        scrollPageClearOfBarEdges(tallestText: 480)
         waitUntilScreenIsStable()
         try audit("Projektseite Zeit")
         // The status history follows the time section: the third part of the page the audits cover.
         let changes = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.statusRow("changes")].firstMatch
         dragUntilExistsAndHittable(changes, what: "The status history of the project page")
-        scrollPageClearOfBarEdges()
+        scrollPageClearOfBarEdges(tallestText: 480)
         waitUntilScreenIsStable()
         try audit("Projektseite Änderungen")
         // The board of the project: the row "Board" lies at the head of the page, the chosen column "Erledigt" shows the cards with a check mark.
