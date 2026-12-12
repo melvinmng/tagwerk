@@ -71,6 +71,8 @@ final class EventProbeModel {
     /// "Der Kalender hat sich geändert. Die Probe wurde neu gerechnet." Set when a recomputation after a calendar change
     /// found another result; cleared by the next input.
     private(set) var calendarChangedNotice = false
+    /// The reason "Rückgängig" failed, if it did.
+    private(set) var undoFailure: String?
     /// How often the pipeline ran, for the tests.
     private(set) var computationCount = 0
 
@@ -282,6 +284,67 @@ final class EventProbeModel {
         switch phase {
         case .confirming(let result), .failed(_, let result): phase = .preview(result)
         default: break
+        }
+    }
+
+    /// `false` when no calendar accepts events: the confirmation step then shows a sentence instead of the button.
+    var canWrite: Bool { !planning.writableCalendars.isEmpty }
+
+    /// The only place that writes. Loads the calendar again and computes again; when the result differs from the one
+    /// shown, nothing is written and the new result is shown with the notice (design 9.2, like `AIPlanner.accept`).
+    /// A second call while one runs does nothing. Returns the event that was created.
+    func confirmAccept() async -> CalendarEvent? {
+        guard !isAccepting, canWrite else { return nil }
+        let shown: ProbeResult
+        switch phase {
+        case .preview(let result), .confirming(let result), .failed(_, let result): shown = result
+        default: return nil
+        }
+        isAccepting = true
+        defer { isAccepting = false }
+        generation += 1
+        let current = generation
+        pending?.cancel()
+        pending = nil
+        phase = .writing
+        await planning.reload()
+        // Our own reload is no change by someone else.
+        lastSeenDays = planning.days
+        let fresh: ProbeResult
+        switch early() {
+        case .editing?:
+            phase = .editing
+            return nil
+        case .unavailable(let reason)?:
+            phase = .unavailable(reason)
+            return nil
+        // A draft that lies in the past may be entered (a late entry); there is nothing to compute for it.
+        case .result(let result)?: fresh = result
+        case nil: fresh = await compute(fresh: true)
+        }
+        guard current == generation else { return nil }
+        guard fresh.impact == shown.impact else {
+            calendarChangedNotice = true
+            phase = .preview(fresh)
+            return nil
+        }
+        do {
+            let created = try await write(draft)
+            lastSeenDays = planning.days
+            phase = .accepted(created)
+            return created
+        } catch {
+            phase = .failed(message: TaskListModel.message(for: error), fresh)
+            return nil
+        }
+    }
+
+    /// "Rückgängig" of the capsule: deletes exactly the event that was created.
+    func undoAccept(_ event: CalendarEvent) async {
+        do {
+            try await planning.deleteEventReportingErrors(event, span: .thisEvent)
+        } catch {
+            undoFailure = TaskListModel.message(for: error)
         }
     }
 }
