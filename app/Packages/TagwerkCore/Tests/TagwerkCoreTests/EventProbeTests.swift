@@ -317,6 +317,19 @@ struct EventProbeTests {
         #expect(grown.days[0].newlyUnfitting.map(\.taskKey) == ["b"])
     }
 
+    @Test func unfitting_overflowGrowsWithoutNewTask_whenTheDayOverflowedBefore() {
+        // 600 minutes of tasks on 480 free: "c" did not fit before. A 50-minute draft (with buffer) lets the overflow grow,
+        // but "a" and "b" still fit, so no task is newly unfitting; only the total from `capacity` shows the growth (AK8).
+        let tasks = [task("a", 200), task("b", 200), task("c", 200)]
+        let impact = f.impact([f.spec(2, untimed: tasks)], draft: f.draft(on: f.day(2), from: (9, 0), to: (9, 30)))
+        let day = impact.days[0]
+        #expect(day.before.untimedOverflowMinutes > 0)
+        #expect(day.after.untimedOverflowMinutes > day.before.untimedOverflowMinutes)
+        #expect(day.newlyUnfitting.isEmpty)
+        #expect(impact.score.addedOverflowMinutes == day.after.untimedOverflowMinutes - day.before.untimedOverflowMinutes)
+        #expect(impact.hasConsequences)
+    }
+
     @Test func unfitting_nothingWhenTheTasksStillFit() {
         let impact = f.impact([f.spec(2, untimed: [task("a", 60)])], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
         #expect(impact.days[0].newlyUnfitting.isEmpty)
