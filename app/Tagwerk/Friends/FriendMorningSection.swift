@@ -25,7 +25,7 @@ struct FriendMorningSection: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.morningAdopted)
             } header: {
-                Text("Heute melden bei")
+                Text("Heute melden bei").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -41,12 +41,13 @@ struct FriendMorningSection: View {
                 .accessibilityIdentifier(AccessibilityID.Friends.morningRow)
             buttons(for: row.id, model: model)
         } header: {
-            Text("Heute melden bei")
+            Text("Heute melden bei").foregroundStyle(.secondaryText)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(FriendText.morningFootnote(taskTitle: suggestion.taskTitle))
                 if let others = FriendText.othersWaitingText(count: suggestion.othersWaiting) { Text(others) }
             }
+            .foregroundStyle(.secondaryText)
         }
     }
 

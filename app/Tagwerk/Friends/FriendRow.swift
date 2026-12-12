@@ -2,7 +2,7 @@ import SwiftUI
 import TagwerkCore
 
 /// One person in the list: picture or initials, name, the second line and the mark of the lamp. At the accessibility text sizes the
-/// mark moves under the name and the second line may take as many lines as it needs.
+/// mark moves under the name. The second line takes as many lines as it needs, so a long history is never cut off next to the mark.
 struct FriendRow: View {
     let data: FriendRowData
     /// The chevron says that the row opens a page; the suggestion in the morning start is no link.
@@ -21,7 +21,7 @@ struct FriendRow: View {
                     Text(data.detailLine)
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
             }
