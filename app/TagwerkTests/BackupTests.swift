@@ -1952,11 +1952,24 @@ struct BackupTests {
         let device = backup.currentCounts()
         let without = try backup.inspect(try backup.makeBackupData(includePrivate: false))
         let rows = RestoreComparison.rows(device: device, inspection: without)
-        #expect(rows.map(\.title) == ["Aufgaben", "Notizen", "Gewohnheiten", "Mahlzeiten", "Tagebuch, Bible Study"])
+        #expect(rows.map(\.title) == ["Aufgaben", "Notizen", "Gewohnheiten", "Mahlzeiten", "Freunde", "Tagebuch, Bible Study"])
         #expect(rows.last?.device == device.privateNotes && rows.last?.file == nil)
         #expect(rows.dropLast().allSatisfy { $0.file != nil })
         let with = try backup.inspect(try backup.makeBackupData(includePrivate: true))
         #expect(RestoreComparison.rows(device: device, inspection: with).last?.file == with.counts.privateNotes)
+    }
+
+    @Test func comparison_namesThePeopleOnBothSides() throws {
+        let device = backup.currentCounts()
+        let inspection = try backup.inspect(try backup.makeBackupData(includePrivate: false))
+        let friends = try #require(RestoreComparison.rows(device: device, inspection: inspection).first { $0.title == "Freunde" })
+        #expect(device.friends == 1 && friends.device == 1 && friends.file == 1)
+        // A file written before the friends holds none: the restore replaces them, so the row says 0 and not "bleibt erhalten".
+        var oldFile = inspection
+        oldFile.entities.friends = []
+        oldFile.entities.friendContacts = []
+        let oldRow = try #require(RestoreComparison.rows(device: device, inspection: oldFile).first { $0.title == "Freunde" })
+        #expect(oldRow.device == 1 && oldRow.file == 0)
     }
 
     // MARK: Encryption

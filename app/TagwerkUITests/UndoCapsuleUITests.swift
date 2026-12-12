@@ -117,7 +117,9 @@ final class UndoCapsuleUITests: UITestCase {
     func testUndoOfARepeatingReminderRestoresItsDueDate_andOneCapsuleServesAllTabs() {
         tab("Aufgaben")
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
-        scrollTo(row)
+        // The row can sit behind the floating tab bar after a fresh launch (the entry rows above it take the space): a swipe there
+        // would hit the bar. Scroll it clear of the bar first.
+        _ = scrollClearOfTabBar(row)
         XCTAssertTrue(row.label.contains("fällig heute"), "The reminder is not due today: \(row.label)")
 
         row.swipeRight()

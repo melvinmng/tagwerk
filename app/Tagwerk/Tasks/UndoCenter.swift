@@ -20,6 +20,8 @@ final class UndoCenter {
         var actionTitle: LocalizedStringResource = "Rückgängig"
         var actionSymbol = "arrow.uturn.backward"
         var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
+        /// `false` shows a plain confirmation without the button (the action never runs).
+        var showsAction = true
         /// Spoken once when the notice is shown; `nil` keeps "<caption>: <title>. Rückgängig verfügbar."
         var announcement: String?
         /// Opened by the host when the button is tapped, before `action` runs (a link, e.g. "Auf GitHub öffnen").

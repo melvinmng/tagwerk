@@ -17,6 +17,7 @@ enum RestoreComparison {
             Row(title: String(localized: "Notizen"), device: device.notes, file: file.notes),
             Row(title: String(localized: "Gewohnheiten"), device: device.habits, file: file.habits),
             Row(title: String(localized: "Mahlzeiten"), device: device.meals, file: file.meals),
+            Row(title: String(localized: "Freunde"), device: device.friends, file: file.friends),
             Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
                 file: inspection.header.includesPrivateNotes ? file.privateNotes : nil),
         ]

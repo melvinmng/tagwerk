@@ -561,6 +561,26 @@
         }
       }
     },
+    "%@ löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@?"
+          }
+        }
+      }
+    },
+    "%@ melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@"
+          }
+        }
+      }
+    },
     "%@ ml Wasser erfasst": {
       "localizations": {
         "en": {
@@ -812,6 +832,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ is already on the list"
+          }
+        }
+      }
+    },
+    "%@ und %@ melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@ and %@"
           }
         }
       }
@@ -1287,6 +1317,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@ to %3$@"
+          }
+        }
+      }
+    },
+    "%@, %@ und %lld weitere melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@, %@ and %lld more"
           }
         }
       }
@@ -2129,6 +2169,16 @@
         }
       }
     },
+    "%lld Kontakte ohne Namen werden übersprungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld contacts without a name are skipped."
+          }
+        }
+      }
+    },
     "%lld Kurzbefehle": {
       "localizations": {
         "en": {
@@ -2301,6 +2351,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Personen warten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people are waiting"
+          }
+        }
+      }
+    },
+    "%lld Personen übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %lld people"
           }
         }
       }
@@ -2781,6 +2851,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld aktualisiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld updated"
           }
         }
       }
@@ -3318,6 +3398,16 @@
         }
       }
     },
+    "%lld ohne Namen übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld skipped without a name"
+          }
+        }
+      }
+    },
     "%lld ohne freien Platz": {
       "localizations": {
         "en": {
@@ -3592,6 +3682,16 @@
         }
       }
     },
+    "%lld weitere zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %lld more"
+          }
+        }
+      }
+    },
     "%lld weiteren Personen": {
       "localizations": {
         "de": {
@@ -3710,6 +3810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld overdue"
+          }
+        }
+      }
+    },
+    "%lld übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld added"
           }
         }
       }
@@ -4364,6 +4474,16 @@
         }
       }
     },
+    "1 Kontakt ohne Namen wird übersprungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 contact without a name is skipped."
+          }
+        }
+      }
+    },
     "1 Lesetag im Rückstand": {
       "localizations": {
         "en": {
@@ -4380,6 +4500,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 reading day behind · expected to end %@"
+          }
+        }
+      }
+    },
+    "1 Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person"
+          }
+        }
+      }
+    },
+    "1 Person wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person is waiting"
+          }
+        }
+      }
+    },
+    "1 Person übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add 1 person"
           }
         }
       }
@@ -4460,6 +4610,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 weitere zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show 1 more"
           }
         }
       }
@@ -5096,6 +5256,16 @@
         }
       }
     },
+    "Aktualisiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated"
+          }
+        }
+      }
+    },
     "Aktuelle Phase zeigen": {
       "localizations": {
         "en": {
@@ -5112,6 +5282,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All"
+          }
+        }
+      }
+    },
+    "Alle %lld Einträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %lld entries"
           }
         }
       }
@@ -5333,6 +5513,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "All fields are optional. The reflection stays on this iPhone only."
+          }
+        }
+      }
+    },
+    "Alle Freunde löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all friends"
+          }
+        }
+      }
+    },
+    "Alle Freunde löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all friends?"
           }
         }
       }
@@ -5599,6 +5799,16 @@
         }
       }
     },
+    "Alles gut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All good"
+          }
+        }
+      }
+    },
     "Alles in einer einzelnen Datei. Beim Wiederherstellen werden die gesicherten Daten ersetzt.": {
       "localizations": {
         "en": {
@@ -5837,6 +6047,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due this day, not assigned"
+          }
+        }
+      }
+    },
+    "An diesem Tag gibt es schon einen solchen Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is already an entry like this for that day."
           }
         }
       }
@@ -7271,6 +7491,26 @@
         }
       }
     },
+    "Aus Kontakten aktualisieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update from contacts"
+          }
+        }
+      }
+    },
+    "Aus Kontakten auswählen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose from Contacts …"
+          }
+        }
+      }
+    },
     "Aus Notion importieren": {
       "localizations": {
         "en": {
@@ -7563,6 +7803,46 @@
         }
       }
     },
+    "Bald": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon"
+          }
+        }
+      }
+    },
+    "Bald melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch soon"
+          }
+        }
+      }
+    },
+    "Bald: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon: %@"
+          }
+        }
+      }
+    },
+    "Bald: %@ und %lld weitere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon: %@ and %lld more"
+          }
+        }
+      }
+    },
     "Ballaststoff-Ziel": {
       "localizations": {
         "en": {
@@ -7846,6 +8126,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "While you type the address, your input goes to Apple Maps."
+          }
+        }
+      }
+    },
+    "Bekannte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acquaintances"
           }
         }
       }
@@ -9717,6 +10007,36 @@
         }
       }
     },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle sets how often Tagwerk reminds you to get in touch. You can change it for each person later."
+          }
+        }
+      }
+    },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn später ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle decides how often Tagwerk reminds you to get in touch. You can change it later."
+          }
+        }
+      }
+    },
+    "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Ein eigener Rhythmus gilt nur für diese Person.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The circle decides how often Tagwerk reminds you to get in touch. An own rhythm applies to this person only."
+          }
+        }
+      }
+    },
     "Der Name darf höchstens %lld Zeichen haben.": {
       "localizations": {
         "en": {
@@ -9935,6 +10255,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio is converted to text on your iPhone. Tagwerk only carries out changes once you confirm them."
+          }
+        }
+      }
+    },
+    "Der Verlauf und die Notiz dieser Person werden ebenfalls gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history and the note of this person are deleted as well."
           }
         }
       }
@@ -11262,6 +11592,16 @@
         }
       }
     },
+    "Diese Person war nicht dabei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person was not among them"
+          }
+        }
+      }
+    },
     "Diese Quelle ist nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -11971,6 +12311,16 @@
         }
       }
     },
+    "Eigener Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own rhythm"
+          }
+        }
+      }
+    },
     "Ein": {
       "localizations": {
         "en": {
@@ -12057,6 +12407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A new password only applies to new backups. Older files keep the password they were written with."
+          }
+        }
+      }
+    },
+    "Eine Nachricht hält ein Viertel des Rhythmus (%lld von %lld Tagen).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A message holds a quarter of the rhythm (%lld of %lld days)."
           }
         }
       }
@@ -12693,6 +13053,26 @@
         }
       }
     },
+    "Enge Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends"
+          }
+        }
+      }
+    },
+    "Enge Freunde, Bekannte, Wochen, Ampel, Melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends, Acquaintances, Weeks, Lamp, Get in touch"
+          }
+        }
+      }
+    },
     "Englisch": {
       "localizations": {
         "en": {
@@ -12719,6 +13099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Entfernen, Zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove, Reset"
           }
         }
       }
@@ -14219,12 +14609,62 @@
         }
       }
     },
+    "Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends"
+          }
+        }
+      }
+    },
+    "Freunde hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add friends"
+          }
+        }
+      }
+    },
+    "Freunde in der Abendroutine fragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask about friends in the evening routine"
+          }
+        }
+      }
+    },
     "Freunde mit Verlauf und Notizen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Friends with history and notes"
+          }
+        }
+      }
+    },
+    "Freunde, Melden, Morgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, Get in touch, Morning"
+          }
+        }
+      }
+    },
+    "Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, history and notes stay on this iPhone and in your backup. The AI features do not see them."
           }
         }
       }
@@ -14839,6 +15279,16 @@
         }
       }
     },
+    "Geburtstag %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday %@"
+          }
+        }
+      }
+    },
     "Gedanken": {
       "extractionState": "stale",
       "localizations": {
@@ -15233,6 +15683,26 @@
         }
       }
     },
+    "Geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote"
+          }
+        }
+      }
+    },
+    "Geschrieben am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote on %@"
+          }
+        }
+      }
+    },
     "Geschrieben · %@": {
       "localizations": {
         "en": {
@@ -15400,6 +15870,26 @@
         }
       }
     },
+    "Gestern geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote yesterday"
+          }
+        }
+      }
+    },
+    "Gestern telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called yesterday"
+          }
+        }
+      }
+    },
     "Gesucht wird nur, wenn du auf „Suchen“ tippst.": {
       "localizations": {
         "en": {
@@ -15456,6 +15946,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keep separate"
+          }
+        }
+      }
+    },
+    "Getroffen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met"
           }
         }
       }
@@ -16484,12 +16984,42 @@
         }
       }
     },
+    "Heute geschrieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wrote today"
+          }
+        }
+      }
+    },
     "Heute geschrieben · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Written today · %@"
+          }
+        }
+      }
+    },
+    "Heute gesehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seen today"
+          }
+        }
+      }
+    },
+    "Heute gesehen: %@. Rückgängig verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seen today: %@. Undo available."
           }
         }
       }
@@ -16540,6 +17070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write today"
+          }
+        }
+      }
+    },
+    "Heute telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called today"
           }
         }
       }
@@ -17393,6 +17933,16 @@
         }
       }
     },
+    "In der Abendroutine fragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask in the evening routine"
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
@@ -17626,6 +18176,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Each chapter is split into equal parts; a section never runs past the end of a chapter."
+          }
+        }
+      }
+    },
+    "Jetzt melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch now"
           }
         }
       }
@@ -18857,6 +19417,16 @@
         }
       }
     },
+    "Kontakt festhalten …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log a contact …"
+          }
+        }
+      }
+    },
     "Kontaktadresse": {
       "localizations": {
         "en": {
@@ -18884,6 +19454,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contact address for Open Food Facts (optional)"
+          }
+        }
+      }
+    },
+    "Kontakte, Melden, Ampel, Rhythmus, Kreise, Besuch, Treffen, Telefonat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts, Get in touch, Lamp, Rhythm, Circles, Visit, Meeting, Call"
           }
         }
       }
@@ -19062,6 +19642,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Strength training"
+          }
+        }
+      }
+    },
+    "Kreis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle"
+          }
+        }
+      }
+    },
+    "Kreis für alle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circle for everyone"
+          }
+        }
+      }
+    },
+    "Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circles"
           }
         }
       }
@@ -20172,6 +20782,16 @@
         }
       }
     },
+    "Melde dich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch"
+          }
+        }
+      }
+    },
     "Melde dich in Einstellungen › KI mit ChatGPT an, um den Assistenten zu nutzen.": {
       "localizations": {
         "en": {
@@ -21213,6 +21833,16 @@
         }
       }
     },
+    "Nachname (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last name (optional)"
+          }
+        }
+      }
+    },
     "Nachricht …": {
       "localizations": {
         "en": {
@@ -21459,6 +22089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New note “%@”"
+          }
+        }
+      }
+    },
+    "Neue Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New person"
           }
         }
       }
@@ -21874,6 +22514,16 @@
         }
       }
     },
+    "Nichts übernommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing added"
+          }
+        }
+      }
+    },
     "Nie": {
       "localizations": {
         "en": {
@@ -22011,12 +22661,42 @@
         }
       }
     },
+    "Noch kein Datum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No date yet"
+          }
+        }
+      }
+    },
     "Noch keine": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "None yet"
+          }
+        }
+      }
+    },
+    "Noch keine Einträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entries yet"
+          }
+        }
+      }
+    },
+    "Noch keine Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No friends yet"
           }
         }
       }
@@ -22144,6 +22824,16 @@
         }
       }
     },
+    "Noch offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No entry yet"
+          }
+        }
+      }
+    },
     "Noch zu wenige Messungen.": {
       "localizations": {
         "en": {
@@ -22160,6 +22850,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Notes"
+          }
+        }
+      }
+    },
+    "Notiz (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note (optional)"
           }
         }
       }
@@ -23601,6 +24301,26 @@
         }
       }
     },
+    "Person löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete person"
+          }
+        }
+      }
+    },
+    "Person ohne Kontakt anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a person without a contact"
+          }
+        }
+      }
+    },
     "Personen konnten nicht geladen werden": {
       "localizations": {
         "en": {
@@ -24620,6 +25340,16 @@
         }
       }
     },
+    "Rhythmus der Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhythm of the circles"
+          }
+        }
+      }
+    },
     "Richte zuerst einen Code für dein iPhone ein.": {
       "localizations": {
         "en": {
@@ -24981,6 +25711,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Already on the list · %lld"
+          }
+        }
+      }
+    },
+    "Schon eingetragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged"
+          }
+        }
+      }
+    },
+    "Schon eingetragen: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already logged: %@"
           }
         }
       }
@@ -25847,6 +26597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start session · %@"
+          }
+        }
+      }
+    },
+    "So lange hält ein Treffen oder Telefonat die Person ruhig. Eine Nachricht hält ein Viertel davon. Für einzelne Personen lässt sich ein eigener Rhythmus einstellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is how long a meeting or a call keeps the person quiet. A message holds a quarter of it. You can set an own rhythm for single people."
           }
         }
       }
@@ -27587,6 +28347,26 @@
         }
       }
     },
+    "Telefoniert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called"
+          }
+        }
+      }
+    },
+    "Telefoniert am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Called on %@"
+          }
+        }
+      }
+    },
     "Tempo": {
       "localizations": {
         "en": {
@@ -27818,6 +28598,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Events, blocks, deadlines; unlocked only"
+          }
+        }
+      }
+    },
+    "Termine, Treffen, Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, Meetings, Friends"
           }
         }
       }
@@ -28621,6 +29411,16 @@
         }
       }
     },
+    "Verlauf und Notizen aller Personen werden gelöscht. Die Kontakte auf deinem iPhone bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history and notes of all people are deleted. The contacts on your iPhone stay unchanged."
+          }
+        }
+      }
+    },
     "Verlauf und Ziele": {
       "localizations": {
         "en": {
@@ -29200,6 +30000,16 @@
         }
       }
     },
+    "Vorgestern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day before yesterday"
+          }
+        }
+      }
+    },
     "Vorher": {
       "localizations": {
         "en": {
@@ -29301,6 +30111,16 @@
         }
       }
     },
+    "Vorname": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First name"
+          }
+        }
+      }
+    },
     "Vorschau": {
       "localizations": {
         "en": {
@@ -29363,6 +30183,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "AI proposal: %@"
+          }
+        }
+      }
+    },
+    "Vorschlag im Tagesstart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion in the morning start"
           }
         }
       }
@@ -29479,6 +30309,16 @@
         }
       }
     },
+    "Vorschläge aus dem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions from the calendar"
+          }
+        }
+      }
+    },
     "Vorschläge holen": {
       "localizations": {
         "en": {
@@ -29537,6 +30377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hiking"
+          }
+        }
+      }
+    },
+    "Wann": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When"
           }
         }
       }
@@ -29971,6 +30821,16 @@
         }
       }
     },
+    "Wen hast du gesehen, Abend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see, Evening"
+          }
+        }
+      }
+    },
     "Weniger": {
       "localizations": {
         "en": {
@@ -30180,6 +31040,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wieder dran ab %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due again from %@"
           }
         }
       }
@@ -30636,12 +31506,32 @@
         }
       }
     },
+    "Wähle Menschen aus deinen Kontakten aus und halte fest, wann du sie zuletzt gesehen hast. Eine Ampel zeigt dir, bei wem es Zeit wäre, dich zu melden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose people from your contacts and note when you last saw them. A lamp shows you whom it would be time to get in touch with."
+          }
+        }
+      }
+    },
     "Wähle bei einer Karte „Verschieben nach“, um sie hierher zu legen.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Choose “Move to” on a card to put it here."
+          }
+        }
+      }
+    },
+    "Wähle die Person in der Liste aus: Name, Bild und Geburtstag werden neu gelesen. Verlauf und Kreis bleiben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the person in the list: name, picture and birthday are read again. History and circle stay."
           }
         }
       }
@@ -31547,6 +32437,76 @@
         }
       }
     },
+    "Zuletzt gesehen gestern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen yesterday"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen today"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Jahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld years ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld months ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld days ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen %lld weeks ago"
+          }
+        }
+      }
+    },
+    "Zuletzt gesehen vor 1 Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last seen 1 year ago"
+          }
+        }
+      }
+    },
     "Zuletzt und häufig": {
       "localizations": {
         "en": {
@@ -31594,6 +32554,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For example the pages of a cookbook or several screenshots: up to %lld photos, read together as one recipe. The photos are scaled down and not saved."
+          }
+        }
+      }
+    },
+    "Zum Beispiel: Fragt nach dem Umzug": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For example: Asks about the move"
           }
         }
       }
@@ -32142,6 +33112,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "finished"
+          }
+        }
+      }
+    },
+    "alle %lld Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld days"
+          }
+        }
+      }
+    },
+    "alle %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld weeks"
           }
         }
       }
@@ -32897,6 +33887,16 @@
         }
       }
     },
+    "heute dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due today"
+          }
+        }
+      }
+    },
     "heute noch %@ frei": {
       "localizations": {
         "en": {
@@ -33083,6 +34083,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "per piece"
+          }
+        }
+      }
+    },
+    "jede Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every week"
+          }
+        }
+      }
+    },
+    "jeden Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every day"
           }
         }
       }
@@ -33828,6 +34848,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "seit %lld Tagen dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due for %lld days"
+          }
+        }
+      }
+    },
+    "seit 1 Tag dran": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "due for 1 day"
           }
         }
       }

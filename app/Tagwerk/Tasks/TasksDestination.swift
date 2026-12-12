@@ -19,4 +19,8 @@ enum TasksDestination: Hashable {
     case projectBoard(ProjectProgressReference)
     /// The overview of the Bible reading plan (#239), opened from the row "Leseplan" in the Bible Study folder.
     case readingPlan
+    /// The list of the friends with their lamp (#427), opened from the row "Freunde".
+    case friends
+    /// The page of one friend.
+    case friend(UUID)
 }

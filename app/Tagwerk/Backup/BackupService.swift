@@ -38,6 +38,7 @@ final class BackupService {
         var notes: Int { entities.notes.count }
         var habits: Int { entities.habits.count }
         var meals: Int { entities.meals.count }
+        var friends: Int { entities.friends.count }
         /// The numbers of the comparison sheet: notes of the daily routine apart from journal and Bible Study.
         var counts: Counts {
             let privateFolders = BackupEntities.privateBackupFolderIDs(in: entities.noteFolders.map(\.info))
@@ -45,7 +46,7 @@ final class BackupService {
                 !BackupEntities.isInDefaultBackup(noteKind: NoteKind(rawValue: $0.kindRaw) ?? .free, folderID: $0.folderID,
                                                   privateFolderIDs: privateFolders)
             }.count
-            return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, privateNotes: privateNotes)
+            return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes)
         }
     }
 
@@ -56,6 +57,8 @@ final class BackupService {
         var notes: Int
         var habits: Int
         var meals: Int
+        /// People of the friends list; the file always replaces them, a file written before the friends holds none.
+        var friends: Int
         var privateNotes: Int
     }
 
@@ -137,7 +140,8 @@ final class BackupService {
         }.count
         return Counts(tasks: (try? context.fetchCount(FetchDescriptor<LocalTask>())) ?? 0, notes: notes.count - privateNotes,
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
-                      meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0, privateNotes: privateNotes)
+                      meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
+                      friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes)
     }
 
     // MARK: Writing a backup

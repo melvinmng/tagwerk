@@ -125,6 +125,8 @@ struct TaskListView: View {
                 case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
                 case .projectBoard(let reference): ProjectBoardView(reference: reference)
                 case .readingPlan: BibleReadingPlanPage()
+                case .friends: FriendsListPage()
+                case .friend(let id): FriendDetailPage(friendID: id)
                 }
             }
             .toolbar {

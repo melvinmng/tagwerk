@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · „Warte auf“ · Mockups</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page-bg: #f5f5f7; --page-fg: #111111; --page-muted: #555555; --page-border: rgba(0,0,0,.14);
+    --bg: #f2f2f7; --card: #ffffff; --card2: #e5e5ea; --sep: #d1d1d6;
+    --text: #000000; --sub: rgba(60,60,67,.78); --dim: #3c3c43;
+    --accent: #005fcc; --green: #1f7a35; --green-fill: #34c759;
+    --orange: #a84400; --orange-soft: rgba(255,149,0,.16); --red: #b91c1c;
+    --wait: #4b49c8; --wait-soft: rgba(94,92,230,.14);
+    --frame: #c7c7cc; --segon: #ffffff; --badge-bg: rgba(0,95,204,.12);
+    --glass: rgba(255,255,255,.92); --glassline: rgba(0,0,0,.10);
+    --shadow: rgba(0,0,0,.22); --scrim: rgba(0,0,0,.32); --mark: #c2185b;
+    --knob: #ffffff; --event: rgba(0,95,204,.14); --block: rgba(52,199,89,.20);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page-bg: #0c0c0e; --page-fg: #f2f2f7; --page-muted: #a1a1aa; --page-border: rgba(255,255,255,.16);
+      --bg: #000000; --card: #1c1c1e; --card2: #2c2c2e; --sep: #38383a;
+      --text: #ffffff; --sub: rgba(235,235,245,.62); --dim: #c7c7cc;
+      --accent: #0a84ff; --green: #30d158; --green-fill: #30d158;
+      --orange: #ff9f0a; --orange-soft: rgba(255,159,10,.20); --red: #ff6961;
+      --wait: #a5a3ff; --wait-soft: rgba(94,92,230,.28);
+      --frame: #2c2c2e; --segon: #636366; --badge-bg: rgba(10,132,255,.22);
+      --glass: rgba(44,44,46,.94); --glassline: rgba(255,255,255,.16);
+      --shadow: rgba(0,0,0,.6); --scrim: rgba(0,0,0,.55); --mark: #ff6fa3;
+      --knob: #ffffff; --event: rgba(10,132,255,.24); --block: rgba(48,209,88,.24);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 20px; background: var(--page-bg); color: var(--page-fg); font: 14px/1.5 -apple-system, "SF Pro Text", system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.3px; }
+  h2 { font-size: 17px; margin: 34px 0 8px; padding-top: 14px; border-top: 1px solid var(--page-border); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .lead { color: var(--page-muted); max-width: 980px; margin: 0 0 12px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; color: var(--page-muted); font-size: 12.5px; margin: 0 0 6px; }
+  .legend .sw { display: inline-block; width: 26px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; outline: 1.5px dashed var(--mark); outline-offset: 1px; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 99px; font: 700 11.5px system-ui; background: var(--badge-bg); color: var(--accent); }
+  .tag.rec { background: var(--green-fill); color: #000000; }
+  .tag.alt { background: var(--card2); color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(393px, 1fr)); gap: 26px; align-items: start; }
+  .col-label { font: 600 13px system-ui; color: var(--page-muted); margin: 0 0 8px 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .col-label b { color: var(--page-fg); }
+  .note { font-size: 12.5px; color: var(--page-muted); margin: 8px 4px 0; max-width: 393px; }
+
+  .phone {
+    width: 393px; min-height: 852px; max-width: 100%;
+    background: var(--bg); color: var(--text);
+    border: 6px solid var(--frame); border-radius: 44px;
+    padding: 14px 14px 12px; display: flex; flex-direction: column;
+    position: relative; overflow: hidden;
+    font: 14.5px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  }
+  .phone.short { min-height: 640px; }
+  .status { display: flex; justify-content: space-between; font: 600 13px system-ui; padding: 2px 12px 8px; flex-shrink: 0; }
+  .nb { display: flex; justify-content: space-between; align-items: center; font: 600 16px system-ui; padding: 2px 4px 8px; flex-shrink: 0; }
+  .nb .act { color: var(--accent); font-weight: 400; font-size: 15px; min-width: 86px; }
+  .nb .act.r { text-align: right; }
+  .nb .act.b { font-weight: 600; }
+  .big-title { font: 800 28px system-ui; letter-spacing: -.4px; padding: 0 4px 6px; }
+  .scr { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
+  .card { background: var(--card); border-radius: 16px; overflow: hidden; flex-shrink: 0; }
+  .new { outline: 1.5px dashed var(--mark); outline-offset: 2px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; min-height: 44px; border-bottom: 1px solid var(--sep); }
+  .row:last-child { border-bottom: 0; }
+  .row .t { flex: 1; min-width: 0; }
+  .row .s { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; line-height: 1.4; }
+  .row .v { font-size: 13.5px; color: var(--sub); text-align: right; white-space: nowrap; }
+  .row .ic { width: 24px; text-align: center; font-size: 16px; flex-shrink: 0; }
+  .row .ch { color: var(--sub); font-size: 14px; }
+  .circ { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--sub); flex-shrink: 0; align-self: flex-start; margin-top: 1px; }
+  .circ.ro { border-style: dashed; opacity: .5; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: 1px; margin-right: 3px; }
+  .prio { font: 600 11px system-ui; padding: 2px 7px; border-radius: 99px; background: var(--card2); color: var(--dim); flex-shrink: 0; }
+  .w { color: var(--wait); font-weight: 600; white-space: nowrap; }
+  .fu { color: var(--orange); font-weight: 600; white-space: nowrap; }
+  .late { color: var(--red); font-weight: 600; white-space: nowrap; }
+  .sh { font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); margin: 4px 12px -4px; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .sh .cnt { font: 700 11px system-ui; padding: 1px 7px; border-radius: 99px; background: var(--wait-soft); color: var(--wait); letter-spacing: 0; }
+  .sh .cnt.due { background: var(--orange-soft); color: var(--orange); }
+  .sh .chev { margin-left: auto; font-size: 13px; color: var(--sub); }
+  .fold { background: var(--card); border-radius: 14px; padding: 11px 14px; margin: 2px 0 0; text-transform: none; letter-spacing: 0; font: 600 14.5px system-ui; color: var(--text); }
+  .ft { font-size: 11.5px; color: var(--sub); margin: -3px 12px 2px; line-height: 1.4; flex-shrink: 0; }
+  .seg { display: flex; background: var(--card2); border-radius: 10px; padding: 2px; flex-shrink: 0; }
+  .seg span { flex: 1; text-align: center; padding: 6px 3px; font-size: 13px; border-radius: 8px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg span.on { background: var(--segon); color: var(--text); font-weight: 600; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+  .chip { padding: 7px 12px; border-radius: 99px; font: 500 13px system-ui; background: var(--card2); color: var(--dim); white-space: nowrap; }
+  .chip.on { background: var(--badge-bg); color: var(--accent); font-weight: 600; }
+  .chip small { font-weight: 400; opacity: .8; }
+  .pill-btn { padding: 5px 11px; border-radius: 99px; font: 600 12px system-ui; background: var(--badge-bg); color: var(--accent); white-space: nowrap; flex-shrink: 0; }
+  .pill-btn.plain { background: var(--card2); color: var(--dim); }
+  .field { background: var(--card); border-radius: 12px; padding: 11px 14px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+  .field .ph { color: var(--sub); }
+  .tg { width: 46px; height: 28px; border-radius: 99px; background: var(--green-fill); position: relative; flex-shrink: 0; }
+  .tg::after { content: ""; position: absolute; right: 2px; top: 2px; width: 24px; height: 24px; border-radius: 50%; background: var(--knob); }
+  .tb { margin-top: auto; display: flex; border-radius: 99px; padding: 5px; font-size: 10px; color: var(--dim); text-align: center; background: var(--glass); border: 1px solid var(--glassline); flex-shrink: 0; }
+  .tb span { flex: 1; padding: 4px 0 3px; border-radius: 99px; }
+  .tb .on { color: var(--accent); background: rgba(128,128,128,.16); font-weight: 600; }
+  .ico { font-size: 16px; display: block; line-height: 18px; }
+  .dimmed { opacity: .32; }
+  .menu { width: 268px; background: var(--glass); border: 1px solid var(--glassline); border-radius: 14px; overflow: hidden; box-shadow: 0 12px 34px var(--shadow); flex-shrink: 0; }
+  .menu .mh { font: 600 11px system-ui; color: var(--sub); padding: 8px 14px 3px; }
+  .menu .mi { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--sep); font-size: 14.5px; }
+  .menu .mi small { display: block; font-size: 11.5px; color: var(--sub); }
+  .menu .mi.first { border-top: 0; }
+  .menu .mi.red { color: var(--red); }
+  .menu .mi.off { color: var(--sub); opacity: .6; }
+  .menu .gap { height: 7px; background: var(--card2); opacity: .7; }
+  .menu .cg { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--sep); }
+  .menu .cg span { text-align: center; padding: 8px 4px; font-size: 12px; border-right: 1px solid var(--sep); border-bottom: 1px solid var(--sep); }
+  .menu .cg span:nth-child(2n) { border-right: 0; }
+  .overlay { position: absolute; inset: 0; background: var(--scrim); display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 12px 18px; gap: 8px; }
+  .overlay.center { justify-content: center; align-items: center; }
+  .actions { background: var(--glass); border-radius: 14px; overflow: hidden; }
+  .actions .ah { font-size: 12.5px; color: var(--sub); text-align: center; padding: 11px 14px; line-height: 1.4; }
+  .actions .ai { text-align: center; padding: 14px; font-size: 17px; color: var(--accent); border-top: 1px solid var(--sep); }
+  .actions .ai.b { font-weight: 600; }
+  .alert { width: 272px; background: var(--glass); border-radius: 16px; overflow: hidden; text-align: center; box-shadow: 0 12px 34px var(--shadow); }
+  .alert .at { font: 600 16px system-ui; padding: 18px 16px 4px; }
+  .alert .am { font-size: 13px; padding: 0 16px 16px; line-height: 1.4; }
+  .alert .ab { border-top: 1px solid var(--sep); padding: 11px; font: 600 16px system-ui; color: var(--accent); }
+  .capsule { display: flex; align-items: center; gap: 10px; background: var(--glass); border: 1px solid var(--glassline); border-radius: 99px; padding: 8px 8px 8px 14px; box-shadow: 0 8px 24px var(--shadow); margin: auto 4px 8px; flex-shrink: 0; }
+  .capsule .ct { flex: 1; min-width: 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .capsule .ct small { display: block; font: 600 10.5px system-ui; color: var(--sub); text-transform: uppercase; letter-spacing: .3px; }
+  .capsule + .tb { margin-top: 0; }
+  .sheet-top { height: 46px; margin: -14px -14px 0; background: var(--scrim); flex-shrink: 0; }
+  .sheet { flex: 1; margin: -18px -14px -12px; padding: 12px 14px 14px; background: var(--bg); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; gap: 9px; }
+  .grab { width: 36px; height: 5px; border-radius: 99px; background: var(--sep); margin: 0 auto 2px; flex-shrink: 0; }
+  .capcard { background: var(--card); border-radius: 16px; padding: 12px 14px; flex-shrink: 0; }
+  .capcard .bar { height: 8px; border-radius: 99px; background: var(--card2); margin: 8px 0 6px; overflow: hidden; }
+  .capcard .bar i { display: block; height: 100%; width: 42%; background: var(--green-fill); }
+  .tl { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--sep); }
+  .tl:last-child { border-bottom: 0; }
+  .tl .tm { font: 600 12px system-ui; color: var(--sub); width: 78px; flex-shrink: 0; }
+  .tl .bx { flex: 1; border-radius: 9px; padding: 7px 10px; background: var(--event); font-size: 13.5px; }
+  .tl .bx.blk { background: var(--block); }
+  .hint { background: var(--orange-soft); color: var(--orange); border-radius: 14px; padding: 10px 14px; font-size: 13px; line-height: 1.4; flex-shrink: 0; }
+  .pop { background: var(--glass); border: 1px solid var(--glassline); border-radius: 14px; padding: 12px 14px; box-shadow: 0 12px 34px var(--shadow); font-size: 13px; line-height: 1.4; flex-shrink: 0; align-self: flex-end; width: 290px; }
+  .pop b { font-size: 15px; }
+  .ghost { border: 1.5px dashed var(--mark); border-radius: 14px; padding: 10px 14px; font-size: 12px; color: var(--mark); line-height: 1.4; flex-shrink: 0; }
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; gap: 8px; color: var(--sub); }
+  .empty b { color: var(--text); font-size: 17px; }
+  .empty .big { font-size: 44px; line-height: 1; }
+  .btnrow { display: flex; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<h1>„Warte auf“ · Mockups</h1>
+<p class="lead">Delegierte oder von einer Rückmeldung abhängige Aufgaben für lokale Aufgaben, Apple Erinnerungen und GitHub. Empfehlung: Tagwerk-eigener Warte-Vermerk (WA1a), sichtbar als zwei Abschnitte in der bestehenden Aufgabenliste (WA2a). Kein neuer Tab, keine Schreibzugriffe auf die Quellen, keine Nachrichten nach außen. Angenommenes Datum: Montag, 14. Dezember 2026. Kürzel wie in <code>plan.md</code>, Abschnitt 7.</p>
+<p class="legend"><span><span class="sw"></span>gestrichelter Rahmen: neuer Baustein (nur Mockup-Markierung)</span><span><span class="w">⏳ Name</span>: wartet auf</span><span><span class="fu">Nachfassen heute</span>: Wiedervorlage fällig</span><span><span class="tag rec">Empfehlung</span> <span class="tag alt">Alternative</span></span></p>
+
+<h2>1. Aufgabenliste · Integration ohne neuen Tab <span class="tag rec">WA2a · Empfehlung</span></h2>
+<div class="grid">
+
+  <div>
+    <p class="col-label"><b>1A · Aufgaben, Listenanfang</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span></span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="big-title">Aufgaben</div>
+      <div class="scr">
+        <div class="seg"><span class="on">Alle</span><span>Erinnerungen</span><span>GitHub</span><span>Lokal</span></div>
+        <div class="card dimmed">
+          <div class="row"><span class="ic">🛒</span><div class="t">Einkaufsliste · Notizen · Bible Study · …<span class="s">Einstiegszeilen wie heute (gekürzt)</span></div><span class="ch">›</span></div>
+        </div>
+
+        <div class="sh">Nachfassen <span class="cnt due">2</span></div>
+        <div class="card new">
+          <div class="row"><span class="circ"></span><div class="t">Angebot Druckerei prüfen<span class="s"><span class="w">⏳ Anna Weber</span> · <span class="fu">Nachfassen heute</span> · <span class="dot" style="background:#8e8e93"></span>Lokal</span></div></div>
+          <div class="row"><span class="circ"></span><div class="t">#412 Review Zahlungs-Export<span class="s"><span class="w">⏳ @jonas-k</span> · <span class="fu">Nachfassen seit Fr.</span> · <span class="dot" style="background:#005fcc"></span>melvinmng/tagwerk</span></div></div>
+        </div>
+
+        <div class="sh">Überfällig</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Stromzähler ablesen<span class="s"><span class="late">gestern</span> · <span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+        </div>
+
+        <div class="sh">Heute</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Präsentation gliedern<span class="s"><span class="fu" style="font-weight:400">heute</span> · <span class="dot" style="background:#8e8e93"></span>Lokal</span></div><span class="prio">P1</span></div>
+          <div class="row new"><span class="circ"></span><div class="t">Vertrag zurückschicken<span class="s"><span class="fu" style="font-weight:400">heute 17:00</span> · <span class="dot" style="background:#ff9500"></span>Privat · <span class="w">⏳ wartet auf Kanzlei Brandt</span></span></div></div>
+        </div>
+
+        <div class="sh">Morgen</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Geschenk für Papa<span class="s">morgen · <span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+        </div>
+
+        <div class="sh fold new">⏳ Warte auf <span class="cnt">4</span><span class="chev">›</span></div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">„Nachfassen“ erscheint nur, wenn eine Wiedervorlage fällig ist. „Vertrag zurückschicken“ wartet zwar, ist aber heute fällig und bleibt deshalb in „Heute“ (WA3a: eine Frist geht vor). „Warte auf“ steht eingeklappt am Listenende und merkt sich den Zustand; in echt liegt es hinter „Später“ und „Ohne Datum“.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>1B · Listenende, „Warte auf“ aufgeklappt</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh">Später</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Steuerunterlagen sortieren<span class="s">Mo., 28. Dez. · <span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+        </div>
+        <div class="sh">Ohne Datum</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Regal aufbauen<span class="s"><span class="dot" style="background:#8e8e93"></span>Lokal</span></div></div>
+        </div>
+
+        <div class="sh fold new">⏳ Warte auf <span class="cnt">4</span><span class="chev">⌄</span></div>
+        <div class="card new">
+          <div class="row"><span class="circ"></span><div class="t">Rückruf Steuerberater<span class="s"><span class="w">⏳ Hr. Brandt</span> · Nachfassen Mi., 16. Dez. · seit 5 Tagen<br><span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+          <div class="row"><span class="circ"></span><div class="t">#398 Logo-Varianten<span class="s"><span class="w">⏳ @mira</span> · Nachfassen Do., 17. Dez. · seit 2 Tagen<br><span class="dot" style="background:#005fcc"></span>melvinmng/tagwerk · In Review</span></div></div>
+          <div class="row"><span class="circ"></span><div class="t">Kaution zurück?<span class="s"><span class="w">⏳ ohne Person</span> · Nachfassen Mo., 21. Dez. · seit 3 Wochen<br><span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+          <div class="row"><span class="circ"></span><div class="t">Folien einsammeln<span class="s"><span class="w">⏳ Lea</span> · ohne Nachfassdatum · fällig Fr., 18. Dez.<br><span class="dot" style="background:#8e8e93"></span>Lokal</span></div></div>
+        </div>
+        <div class="ft">Sortiert nach Nachfassdatum, ohne Datum zuletzt. Der Quellenfilter gilt auch hier. Wischen nach rechts: „Erledigt“, „Zurück“. Wischen nach links: „Nachfassen“, „Löschen“.</div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Ruhende Aufgaben stehen nur hier, in keinem Datumsabschnitt. „Folien einsammeln“ hat kein Nachfassdatum; die Fälligkeit am Freitag holt sie zurück. „seit n Tagen“ zeigt, wie lange gewartet wird.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>1C · Einstieg über das Kontextmenü</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb dimmed"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="card dimmed">
+          <div class="row"><span class="circ"></span><div class="t">Präsentation gliedern<span class="s">heute · Lokal</span></div></div>
+        </div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Geschenk für Papa<span class="s">morgen · <span class="dot" style="background:#ff9500"></span>Privat</span></div></div>
+        </div>
+        <div class="menu">
+          <div class="mi first">Fokus starten<span>◎</span></div>
+          <div class="gap"></div>
+          <div class="mh">Einplanen · nur in Tagwerk</div>
+          <div class="cg"><span>☀︎ Heute</span><span>Morgen</span><span>Wochenende</span><span>Nächste Woche</span></div>
+          <div class="mi first">Anderer Tag …<span>📅</span></div>
+          <div class="gap"></div>
+          <div class="mh">Fälligkeit · ändert Erinnerung</div>
+          <div class="mi first"><span>Fälligkeit verschieben<small>jetzt morgen</small></span><span>›</span></div>
+          <div class="gap"></div>
+          <div class="new" style="outline-offset:-2px">
+            <div class="mh">Warte auf · nur in Tagwerk</div>
+            <div class="mi first">Warte auf …<span>⏳</span></div>
+          </div>
+          <div class="gap"></div>
+          <div class="mi first">Erledigt<span>✓</span></div>
+          <div class="mi red">Löschen<span>🗑</span></div>
+        </div>
+        <div class="card dimmed">
+          <div class="row"><span class="circ"></span><div class="t">Steuerunterlagen sortieren<span class="s">Mo., 28. Dez.</span></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Neuer Abschnitt im vorhandenen Menü (<code>TaskContextMenu</code>), gleiche Schreibweise wie „Einplanen · nur in Tagwerk“. Weitere Einstiege: Mehrfachauswahl, Editor-Abschnitt „Warte auf“, Suche. Für wiederkehrende Aufgaben fehlt der Eintrag (WA11a).</p>
+  </div>
+
+</div>
+
+<h2>2. Sheet „Warte auf …“ und Aktionen</h2>
+<div class="grid">
+
+  <div>
+    <p class="col-label"><b>2A · Vermerk setzen</b></p>
+    <div class="phone">
+      <div class="sheet-top"></div>
+      <div class="sheet new" style="outline-offset:-3px">
+        <div class="grab"></div>
+        <div class="nb"><span class="act">Abbrechen</span><span>Warte auf …</span><span class="act r b">Sichern</span></div>
+        <div class="card">
+          <div class="row"><div class="t">Angebot Druckerei prüfen<span class="s"><span class="dot" style="background:#8e8e93"></span>Lokal · fällig Fr., 18. Dez.</span></div></div>
+        </div>
+
+        <div class="sh">Zuständig (optional)</div>
+        <div class="field"><span>Anna Weber</span><span style="color:var(--sub)">⊗</span></div>
+        <div class="chips"><span class="chip on">Anna Weber</span><span class="chip">Jonas Klein</span><span class="chip">Lea</span><span class="chip">Hr. Brandt</span></div>
+        <div class="ft">Vorschläge: zuletzt verwendet und „Freunde“. Bei Issues zusätzlich die übrigen Zugewiesenen. Der Name bleibt in Tagwerk.</div>
+
+        <div class="sh">Nachfassen am</div>
+        <div class="chips">
+          <span class="chip">Morgen <small>· Di.</small></span>
+          <span class="chip on">In 3 Tagen <small>· Do.</small></span>
+          <span class="chip">In 1 Woche <small>· Mo.</small></span>
+          <span class="chip">In 2 Wochen</span>
+          <span class="chip">Datum …</span>
+          <span class="chip">Ohne</span>
+        </div>
+        <div class="ft">Do., 17. Dez. Bis dahin ruht die Aufgabe. Fällig ist sie am Fr., 18. Dez.; spätestens dann kommt sie zurück.</div>
+
+        <div class="sh">Worauf (optional)</div>
+        <div class="field"><span>Korrigiertes Angebot mit Staffelpreisen</span></div>
+
+        <div class="sh">Planung</div>
+        <div class="card">
+          <div class="row"><div class="t">Geplant für heute</div><span class="v">wird entfernt</span></div>
+          <div class="row"><div class="t">2 künftige Zeitblöcke löschen<span class="s">Mi. 10:00 und Do. 14:00</span></div><span class="tg"></span></div>
+        </div>
+        <div class="ft">Nur in Tagwerk. Es wird nichts gesendet. Erinnerungen und GitHub zeigen die Aufgabe unverändert.</div>
+      </div>
+    </div>
+    <p class="note">Alle Felder sind optional; „In 3 Tagen“ ist vorausgewählt (WA4a). Der Abschnitt „Planung“ erscheint nur, wenn es einen geplanten Tag oder künftige Zeitblöcke gibt (WA7a). „Sichern“ schreibt nur den Vermerk, daher gibt es hier keinen Versionskonflikt mit der Quelle.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>2B · Aktionen an einer wartenden Aufgabe</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb dimmed"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh dimmed">Nachfassen</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Angebot Druckerei prüfen<span class="s"><span class="w">⏳ Anna Weber</span> · <span class="fu">Nachfassen heute</span> · Lokal</span></div></div>
+        </div>
+        <div class="menu new">
+          <div class="mh">Warte auf · nur in Tagwerk</div>
+          <div class="mi first"><span>Anna Weber · seit 5 Tagen<small>Korrigiertes Angebot mit Staffelpreisen</small></span></div>
+          <div class="mi">Antwort erhalten<span>✓</span></div>
+          <div class="mi">Nachfassen verschieben<span>›</span></div>
+          <div class="mi">Zurück in den Ablauf<span>↩︎</span></div>
+          <div class="mi">Vermerk bearbeiten …<span>✎</span></div>
+          <div class="gap"></div>
+          <div class="mi first">Fokus starten<span>◎</span></div>
+          <div class="gap"></div>
+          <div class="mi first">Erledigt<span>✓</span></div>
+          <div class="mi red">Löschen<span>🗑</span></div>
+        </div>
+        <div class="menu new" style="align-self:flex-end;width:214px">
+          <div class="mh">Nachfassen verschieben</div>
+          <div class="mi first">Morgen<span style="color:var(--sub)">Di.</span></div>
+          <div class="mi">In 3 Tagen<span style="color:var(--sub)">Do.</span></div>
+          <div class="mi">In 1 Woche<span style="color:var(--sub)">Mo.</span></div>
+          <div class="mi">Datum wählen …<span>📅</span></div>
+        </div>
+        <div class="card dimmed">
+          <div class="row"><span class="circ"></span><div class="t">#412 Review Zahlungs-Export<span class="s">⏳ @jonas-k · Nachfassen seit Fr.</span></div></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Solange die Aufgabe ruht, fehlt „Einplanen“: geplant wird erst nach dem Zurückholen. Das Untermenü rechts unten öffnet sich aus „Nachfassen verschieben“. Dieselben vier Aktionen stehen im Editor-Abschnitt „Warte auf“ und als benannte Aktionen für VoiceOver bereit.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>2C · „Antwort erhalten“ fragt den nächsten Schritt</b> <span class="tag rec">WA5a</span></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh">Nachfassen <span class="cnt due">2</span></div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Angebot Druckerei prüfen<span class="s"><span class="w">⏳ Anna Weber</span> · <span class="fu">Nachfassen heute</span> · Lokal</span></div></div>
+          <div class="row"><span class="circ"></span><div class="t">#412 Review Zahlungs-Export<span class="s"><span class="w">⏳ @jonas-k</span> · <span class="fu">Nachfassen seit Fr.</span></span></div></div>
+        </div>
+        <div class="sh">Überfällig</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Stromzähler ablesen<span class="s"><span class="late">gestern</span> · Privat</span></div></div>
+        </div>
+      </div>
+      <div class="overlay">
+        <div class="actions new">
+          <div class="ah">Antwort zu „Angebot Druckerei prüfen“ erhalten.<br>Wie geht es weiter?</div>
+          <div class="ai b">Heute einplanen</div>
+          <div class="ai">Morgen einplanen</div>
+          <div class="ai">Erledigt</div>
+          <div class="ai">Ohne Einplanung</div>
+        </div>
+        <div class="actions"><div class="ai b" style="border-top:0">Abbrechen</div></div>
+      </div>
+    </div>
+    <p class="note">Der Dialog hängt wie „Verschieben“ an der Zeile. Jede Wahl beendet den Vermerk. „Erledigt“ ist der einzige Weg, der die Quelle schreibt, und läuft über den vorhandenen Abschluss samt Versionsprüfung. „Zurück in den Ablauf“ (2B) beendet ohne Rückfrage.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>2D · Bestätigung mit „Rückgängig“</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh">Nachfassen <span class="cnt due">1</span></div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">#412 Review Zahlungs-Export<span class="s"><span class="w">⏳ @jonas-k</span> · <span class="fu">Nachfassen seit Fr.</span></span></div></div>
+        </div>
+        <div class="sh">Überfällig</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Stromzähler ablesen<span class="s"><span class="late">gestern</span> · Privat</span></div></div>
+        </div>
+        <div class="sh">Diese Woche</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Angebot Druckerei prüfen<span class="s">Fr., 18. Dez. · <span class="dot" style="background:#8e8e93"></span>Lokal</span></div></div>
+        </div>
+        <div class="capsule new">
+          <span>↩︎</span>
+          <div class="ct"><small>Zurück im Ablauf</small>Angebot Druckerei prüfen</div>
+          <span class="pill-btn">Rückgängig</span>
+        </div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Nach „Zurück in den Ablauf“ steht die Aufgabe wieder in ihrem Datumsabschnitt. Die Kapsel ist die vorhandene (<code>UndoCenter</code>); „Rückgängig“ stellt Person, Datum und Notiz wieder her. Gleiche Kapsel nach dem Setzen („Wartet“) und nach dem Verschieben („Nachfassen Do., 17. Dez.“).</p>
+  </div>
+
+</div>
+
+<h2>3. Heute · Tagesseite in „Planen“</h2>
+<div class="grid">
+
+  <div>
+    <p class="col-label"><b>3A · Fällige Wiedervorlage und Hinweis auf ruhende Aufgaben</b></p>
+    <div class="phone">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">‹</span><span>Heute · Mo., 14. Dez.</span><span class="act r">›</span></div>
+      <div class="scr">
+        <div class="seg"><span class="on">Tag</span><span>Woche</span><span>Monat</span></div>
+        <div class="capcard">
+          <b>Noch 3 Std 20 Min frei</b>
+          <div class="bar"><i></i></div>
+          <span style="font-size:12px;color:var(--sub)">2 Std 10 Min geplant · 1 Termin · Wiedervorlagen zählen nicht mit</span>
+        </div>
+
+        <div class="sh">Ablauf</div>
+        <div class="card">
+          <div class="tl"><span class="tm">10:00–11:00</span><span class="bx">Jour fixe</span></div>
+          <div class="tl"><span class="tm">13:30–15:00</span><span class="bx blk">Präsentation gliedern</span></div>
+        </div>
+
+        <div class="sh">Nachfassen <span class="cnt due">2</span></div>
+        <div class="card new">
+          <div class="row"><div class="t">Angebot Druckerei prüfen<span class="s"><span class="w">⏳ Anna Weber</span> · <span class="fu">Nachfassen heute</span></span></div><span class="pill-btn">Heute</span><span class="ch">⋯</span></div>
+          <div class="row"><div class="t">#412 Review Zahlungs-Export<span class="s"><span class="w">⏳ @jonas-k</span> · <span class="fu">seit Fr.</span></span></div><span class="pill-btn">Heute</span><span class="ch">⋯</span></div>
+        </div>
+
+        <div class="sh">Heute offen, nicht zugeordnet</div>
+        <div class="card">
+          <div class="row"><div class="t">Vertrag zurückschicken<span class="s">heute 17:00 · <span class="w">⏳ wartet auf Kanzlei Brandt</span></span></div><span class="pill-btn">Heute</span></div>
+        </div>
+
+        <div class="sh">Überfällig</div>
+        <div class="card">
+          <div class="row"><div class="t">Stromzähler ablesen<span class="s"><span class="late">fällig gestern</span></span></div><span class="pill-btn">Heute</span></div>
+        </div>
+
+        <div class="card new">
+          <div class="row"><span class="ic" style="color:var(--wait)">⏳</span><div class="t">4 wartende Aufgaben ruhen<span class="s">nächste Wiedervorlage Mi., 16. Dez.</span></div><span class="v" style="color:var(--accent)">Anzeigen ›</span></div>
+        </div>
+        <div class="tb"><span class="on"><span class="ico">📅</span>Planen</span><span><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Neuer Abschnitt „Nachfassen“ in <code>TaskSections</code>, nur am heutigen Tag. „⋯“ öffnet die Aktionen aus 2B; „Heute“ plant das Nachfassen wie jede andere Zeile ein. Die vier ruhenden Aufgaben fehlen in „Heute offen“, „Überfällig“, der Schublade „Ungeplant“, dem Widget „Ungeplant“, der KI-Planung und den Fokus-Vorschlägen. „Anzeigen“ wechselt nach Aufgaben und klappt „Warte auf“ auf. Ohne ruhende Aufgaben fehlt die Zeile.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>3B · Mitteilung am Nachfasstag</b> <span class="tag rec">WA8a</span></p>
+    <div class="phone short">
+      <div class="status"><span>09:00</span><span>5G · 94 %</span></div>
+      <div class="scr">
+        <div class="empty" style="flex:0;padding:36px 0 18px"><b style="font-size:54px;font-weight:300">09:00</b>Montag, 14. Dezember</div>
+        <div class="card new" style="padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub)"><span>TAGWERK</span><span>jetzt</span></div>
+          <b>Nachfassen: Angebot Druckerei prüfen</b><br>
+          <span style="font-size:13.5px">Wartet seit 5 Tagen auf Anna Weber.</span>
+        </div>
+        <div class="ft">Eine Mitteilung je Vermerk, zur Stunde der Erinnerungen ohne Uhrzeit. Ruhezeiten und Fokus gelten. Sie teilt sich das Kontingent von 44 Aufgaben- und Deadline-Mitteilungen. Tippen öffnet die Aufgabe. Abschaltbar in den Einstellungen.</div>
+      </div>
+    </div>
+    <p class="note">Mitteilungen zur Fälligkeit bleiben unverändert, auch während die Aufgabe ruht. Alarme, die in der Erinnerungen-App liegen, kann Tagwerk nicht pausieren.</p>
+  </div>
+
+</div>
+
+<h2>4. Leer- und Fehlerzustände</h2>
+<div class="grid">
+
+  <div>
+    <p class="col-label"><b>4A · Keine wartenden Aufgaben</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="seg"><span class="on">Alle</span><span>Erinnerungen</span><span>GitHub</span><span>Lokal</span></div>
+        <div class="sh">Heute</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Präsentation gliedern<span class="s">heute · Lokal</span></div><span class="prio">P1</span></div>
+        </div>
+        <div class="sh">Ohne Datum</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Regal aufbauen<span class="s">Lokal</span></div></div>
+        </div>
+        <div class="ghost">Mockup-Hinweis: Hier stünde „Warte auf“. Ohne Vermerk gibt es weder „Nachfassen“ noch „Warte auf“ und keinen Platzhalter. Die Tagesseite zeigt keine Zeile „… ruhen“.</div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Die Liste sieht aus wie heute. Gleiches gilt, wenn der Quellenfilter keine wartende Aufgabe übrig lässt. Auffindbar bleibt die Funktion über Kontextmenü, Mehrfachauswahl und Editor.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>4B · GitHub offline</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>kein Netz</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r"><span style="color:var(--sub);font-size:12px">☁︎ offline</span> &nbsp;🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh">Nachfassen <span class="cnt due">1</span></div>
+        <div class="card">
+          <div class="row"><span class="circ ro"></span><div class="t">#412 Review Zahlungs-Export<span class="s"><span class="w">⏳ @jonas-k</span> · <span class="fu">Nachfassen seit Fr.</span> · melvinmng/tagwerk</span></div></div>
+        </div>
+        <div class="menu new">
+          <div class="mh">Warte auf · nur in Tagwerk</div>
+          <div class="mi first">Antwort erhalten<span>✓</span></div>
+          <div class="mi">Nachfassen verschieben<span>›</span></div>
+          <div class="mi">Zurück in den Ablauf<span>↩︎</span></div>
+          <div class="gap"></div>
+          <div class="mi first off"><span>Erledigt<small>GitHub offline · nur lesbar</small></span><span>✓</span></div>
+        </div>
+        <div class="pop">
+          <b>☁︎ GitHub offline</b><br>Stand 14. Dez., 08:12<br>
+          <span style="color:var(--sub)">GitHub-Aufgaben sind nur lesbar, bis GitHub wieder antwortet. Warte-Vermerke lassen sich weiter ändern.</span>
+        </div>
+      </div>
+    </div>
+    <p class="note">Der Vermerk liegt in Tagwerk, also funktionieren Setzen, Verschieben und Beenden auch im Offline-Cache. Gesperrt bleibt nur, was GitHub schreibt (gestrichelter Kreis, „Erledigt“ ausgegraut). Im Dialog „Antwort erhalten“ ist „Erledigt“ dann ebenfalls ausgegraut. Der letzte Satz im Hinweis ist neu.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>4C · Aufgabe verschwunden oder Issue vergeben</b> <span class="tag rec">WA9a</span></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh fold">⏳ Warte auf <span class="cnt">3</span><span class="chev">⌄</span></div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Kaution zurück?<span class="s"><span class="w">⏳ ohne Person</span> · Nachfassen Mo., 21. Dez.</span></div></div>
+          <div class="row new"><span class="ic" style="color:var(--orange)">⚠︎</span><div class="t">Rückruf Steuerberater<span class="s">Nicht mehr in Erinnerungen: dort erledigt oder gelöscht.<br><span class="w">⏳ Hr. Brandt</span> · Nachfassen war Mi., 16. Dez.</span><div class="btnrow"><span class="pill-btn plain">Vermerk entfernen</span></div></div></div>
+          <div class="row new"><span class="ic" style="color:var(--wait)">👤</span><div class="t">#398 Logo-Varianten<span class="s">Vergeben an @mira · nicht mehr in deinen Listen.<br><span class="w">⏳ @mira</span> · Nachfassen Do., 17. Dez. · Stand beim Vergeben</span><div class="btnrow"><span class="pill-btn">Auf GitHub öffnen</span><span class="pill-btn plain">Vermerk entfernen</span></div></div></div>
+        </div>
+        <div class="capsule">
+          <span>👤</span>
+          <div class="ct"><small>Vergeben</small>#398 an @mira</div>
+          <span class="pill-btn">Auf GitHub öffnen</span>
+        </div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Ein Vermerk geht nie still verloren: Fehlt die Aufgabe in einer vollständig geladenen Quelle, bleibt eine Hinweiszeile aus dem gespeicherten Titel. Die Kapsel „Vergeben“ ist die vorhandene; der Vermerk überlebt das Vergeben und meldet sich am Nachfasstag in „Nachfassen“. Der Zustand des vergebenen Issues wird im MVP nicht nachgeladen (Stufe 2). Offline, bei Ladefehlern oder ohne Zugriff wird nichts als verschwunden gewertet.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><b>4D · Schreibfehler der Quelle</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span>Aufgaben</span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="scr">
+        <div class="sh">Nachfassen <span class="cnt due">1</span></div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Rückruf Steuerberater<span class="s"><span class="w">⏳ Hr. Brandt</span> · <span class="fu">Nachfassen heute</span> · Privat</span></div></div>
+        </div>
+      </div>
+      <div class="overlay center">
+        <div class="alert">
+          <div class="at">Hinweis</div>
+          <div class="am">Die Aufgabe existiert nicht mehr.</div>
+          <div class="ab">OK</div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Fall: „Antwort erhalten“ → „Erledigt“, die Erinnerung wurde inzwischen auf dem Mac gelöscht. Es erscheint der vorhandene Hinweis; danach lädt die Liste neu und die Zeile wird zu 4C. Bei einer Änderung an anderer Stelle lautet der vorhandene Text „Die Aufgabe wurde inzwischen geändert. Die Liste ist jetzt aktuell.“ Der Vermerk selbst kann keinen Schreibfehler der Quelle auslösen.</p>
+  </div>
+
+</div>
+
+<h2>5. Alternativen zur Listenintegration, knapp skizziert</h2>
+<div class="grid">
+
+  <div>
+    <p class="col-label"><span class="tag alt">WA2b</span><b>Fünftes Filtersegment „Warte auf“</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span></span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="big-title">Aufgaben</div>
+      <div class="scr">
+        <div class="seg new"><span>Alle</span><span>Erinnerungen</span><span>GitHub</span><span>Lokal</span><span class="on">Warte auf</span></div>
+        <div class="empty">
+          <span class="big">⏳</span>
+          <b>Du wartest gerade auf nichts</b>
+          Halte eine Aufgabe gedrückt und wähle „Warte auf …“.
+        </div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Vorteil: eine echte eigene Ansicht mit klarem Leerzustand. Nachteile: Der Filter ist heute eine reine Quellenachse (<code>TaskFilter.sources</code>), „GitHub und wartend“ ginge nicht mehr; fünf Segmente sind bei 393 Punkten zu eng („Erinnerungen“ wird gekürzt); unter „Alle“ gäbe es keinen Hinweis auf wartende Aufgaben.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><span class="tag alt">WA2c</span><b>Kopfzeile mit eigener Seite</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Auswählen</span><span></span><span class="act r">🔍 &nbsp;＋</span></div>
+      <div class="big-title">Aufgaben</div>
+      <div class="scr">
+        <div class="seg"><span class="on">Alle</span><span>Erinnerungen</span><span>GitHub</span><span>Lokal</span></div>
+        <div class="card">
+          <div class="row"><span class="ic">🛒</span><div class="t">Einkaufsliste<span class="s">Hafermilch, Bananen und 3 weitere</span></div><span class="ch">›</span></div>
+          <div class="row"><span class="ic">📝</span><div class="t">Notizen</div><span class="ch">›</span></div>
+          <div class="row"><span class="ic">👥</span><div class="t">Freunde</div><span class="ch">›</span></div>
+          <div class="row"><span class="ic">📖</span><div class="t">Bible Study</div><span class="ch">›</span></div>
+          <div class="row"><span class="ic">📈</span><div class="t">Projektfortschritt</div><span class="ch">›</span></div>
+          <div class="row new"><span class="ic">⏳</span><div class="t">Warte auf<span class="s"><span class="fu">2 fällig</span> · 4 ruhen</span></div><span class="ch">›</span></div>
+        </div>
+        <div class="sh">Überfällig</div>
+        <div class="card">
+          <div class="row"><span class="circ"></span><div class="t">Stromzähler ablesen<span class="s"><span class="late">gestern</span> · Privat</span></div></div>
+        </div>
+        <div class="tb"><span><span class="ico">📅</span>Planen</span><span class="on"><span class="ico">☑︎</span>Aufgaben</span><span><span class="ico">⊕</span>Erfassen</span><span><span class="ico">⚙︎</span>Einstellungen</span></div>
+      </div>
+    </div>
+    <p class="note">Vorteil: gleiches Muster wie „Freunde“ und „Projektfortschritt“, Platz für Gruppierung nach Person. Nachteile: eine weitere Kopfzeile (nach „Freunde“ die sechste), die erste Aufgabe rutscht unter die Bildschirmmitte; fällige Wiedervorlagen stehen nicht mehr zwischen den Aufgaben, sondern einen Tipp entfernt.</p>
+  </div>
+
+  <div>
+    <p class="col-label"><span class="tag alt">WA1b</span><b>Quellennative Abbildung (nicht empfohlen)</b></p>
+    <div class="phone short">
+      <div class="status"><span>09:41</span><span>5G · 94 %</span></div>
+      <div class="nb"><span class="act">Abbrechen</span><span>Warte auf …</span><span class="act r b">Sichern</span></div>
+      <div class="scr">
+        <div class="sh">Was Tagwerk in der Quelle ändern würde</div>
+        <div class="card">
+          <div class="row"><span class="ic">☑︎</span><div class="t">Erinnerungen<span class="s">Verschieben in die Liste „Warte auf“, Fälligkeit wird zum Nachfassdatum, Marker in der Notiz</span></div></div>
+          <div class="row"><span class="ic">🐙</span><div class="t">GitHub<span class="s">Status „Blocked“ (falls das Projekt ihn hat) oder Label „waiting“; für das Team sichtbar</span></div></div>
+          <div class="row"><span class="ic">📱</span><div class="t">Lokal<span class="s">eigene Felder an der Aufgabe</span></div></div>
+        </div>
+        <div class="hint">Die echte Frist geht verloren, Person und Nachfassdatum haben kein Feld, offline ist nichts möglich, und ein vergebenes Issue ist danach gar nicht mehr in den Listen.</div>
+      </div>
+    </div>
+    <p class="note">Nur zur Einordnung. Als Stufe 2 bleibt der einzelne, ausdrücklich bestätigte Schritt „Status auf Blocked setzen“ möglich (WA12b).</p>
+  </div>
+
+</div>
+
+</body>
+</html>

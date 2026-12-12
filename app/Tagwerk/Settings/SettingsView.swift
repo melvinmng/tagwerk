@@ -88,6 +88,9 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsDestination.routines) {
                         LabeledContent("Routinen", value: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
                     }
+                    NavigationLink(value: SettingsDestination.friends) {
+                        LabeledContent("Freunde", value: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                    }
                     NavigationLink(value: SettingsDestination.notes) {
                         LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
                     }
@@ -229,6 +232,7 @@ struct SettingsView: View {
         case .focus: FocusSettingsView()
         case .reminderDefaults: ReminderDefaultsView()
         case .quietHours: QuietHoursSettingsView()
+        case .friends: FriendsSettingsView()
         }
     }
 

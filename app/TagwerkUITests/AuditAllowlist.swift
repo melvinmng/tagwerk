@@ -74,7 +74,7 @@ enum AuditAllowlist {
         "Einkaufsliste", "Einkaufsliste › Karte „übersetzen“", "Einkaufsliste › Übersetzung",
         "Suche", "Einstellungen › Suche", "Rezepte", "Strichcode (Nummer eingeben)", "Strichcode (nicht gefunden)",
         "Einkauf › Rezept hinzufügen", "Einkauf › Rezept hinzufügen (Notiz)",
-        "Rezept anlegen (Eingabe)", "Rezept anlegen (Bestätigung)",
+        "Rezept anlegen (Eingabe)", "Rezept anlegen (Bestätigung)", "Neue Person",
     ])
     /// The screens with bar buttons, filter marks and quick entry buttons on Liquid Glass (collect runs of 2026-11-25).
     private static let glassButtonScreens = withLargeText([
@@ -88,6 +88,9 @@ enum AuditAllowlist {
         // (CI runs 48360754711 and 48369002254).
         "Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)",
     ]) + gridScreens
+
+    /// The sheets of the friends (#427): "Kontakt festhalten", "Neue Person" and the sheet that takes people over, in the default size and in AX5/dark.
+    private static let friendSheetScreens = withLargeText(["Kontakt festhalten", "Neue Person", "Personen übernehmen"])
 
     /// The start sheet with the reading plan card and the setup sheet of a plan (#239), in the default size and in AX5/dark.
     private static let readingPlanSheetScreens = withLargeText(["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"])
@@ -435,6 +438,56 @@ enum AuditAllowlist {
             + "placeholder as clipped; the field itself is a single line with a fixed pill height. Only the screens that show such a field "
             + "(`textFieldScreens`) are covered, so a clipped field on any other screen stays visible. Layout for AX sizes: #188."),
 
+        // MARK: Friends (#427)
+        Entry(auditType: .contrast, labels: ["Abbrechen", "Sichern", "Anlegen", "Übernehmen"], screens: friendSheetScreens, reason:
+            "The buttons of the navigation bar of the three friends sheets (\"Abbrechen\" and \"Sichern\", \"Anlegen\" or \"Übernehmen\"): "
+            + "\"Contrast failed\" in 4 of 4 repetitions at the default size (collect run 48947105098 of 2026-12-12, the sheets at full height, "
+            + "so the glass is not the background of a half sheet). The same `Button` in a `ToolbarItem` as on the sheets of the reading plan and the "
+            + "picker sheets above (entry for the buttons on Liquid Glass): text the system draws on the glass of the bar, no colour of our own to "
+            + "change (#188, \"Schrift auf Liquid Glass\"). The sheets have no other finding of this type."),
+        Entry(auditType: .dynamicType, labels: ["Abbrechen", "Sichern", "Anlegen", "Übernehmen", ""], screens: friendSheetScreens, reason:
+            "The buttons of the navigation bar of the friends sheets and, in 2 of 4 repetitions, an element without a label on \"Neue Person\": "
+            + "\"partially unsupported\" at the default size in 4 of 4 repetitions for the buttons (collect run 48947105098). They are the "
+            + "same `Button(\"Abbrechen\")` in a `ToolbarItem(placement: .cancellationAction)` as on the other sheets (see the entries for the "
+            + "recipe screens and the picker sheets above); their text grows in the AX5 run. The unnamed element is reported in 2 of 4 repetitions and "
+            + "not in the others, the pattern of the generic one-per-run finding."),
+        Entry(auditType: .dynamicType, labels: [
+            "Freunde", "Kreis für alle", "Mia Sommer", "Noah Berg", "Lea Hoffmann-Berg", "Geburtstag .*",
+            "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert\\. Du kannst ihn (für jede Person )?später ändern\\.",
+        ], screens: ["Personen übernehmen", "Neue Person"], reason:
+            "The labelled rows and footers of the import sheet and of the sheet \"Neue Person\" (the circle picker with its value \"Freunde\", the "
+            + "names of the people, the footer): the audit reports \"partially unsupported\" for one or two of them per run, in 1 to 2 of 4 "
+            + "repetitions each (collect run 48947105098), never the same one in every repetition; the same generic finding as for the other "
+            + "footers and picker rows above. All texts use text styles (`.body`, `.subheadline`, footers in the system style) and grow in the AX5 run."),
+        Entry(auditType: .dynamicType, labels: ["(Getroffen|Telefoniert|Geschrieben) · .*"], screens: ["Person"], reason:
+            "The entries of the history on the page of a person (a `Text` in a stack with the text style `.body`, combined to one element per "
+            + "entry): \"partially unsupported\" for one entry in 1 of 4 repetitions (\"Geschrieben · Mo. 9. Nov.\", collect run 48954033793 of "
+            + "2026-12-12), never in the others and never the same entry twice; the generic one-per-run finding of the rows and footers above. "
+            + "The text grows in the AX5 run of the page."),
+        Entry(auditType: .dynamicType, labels: ["\\d+ weitere zeigen", "1 weitere zeigen"], screens: ["Freunde"], reason:
+            "The button \"1 weitere zeigen\" under \"Jetzt melden\" (plain `Text` in a `Button` in a list row, text style `.body`): \"partially "
+            + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48947105098); the same finding as for the button rows and "
+            + "section headers of the picker sheets above, and the AX5 run of the list checks that the text grows and wraps."),
+        Entry(auditType: .textClipped, labels: ["Jonas Weber", "Neue Person", "\\d+ Personen? übernehmen"], screens: friendSheetScreens, reason:
+            "The title of the navigation bar of the three sheets (a `UILabel` of the system): \"may be clipped\" in 4 of 4 repetitions at the "
+            + "default size (collect run 48947105098), the same finding as for the title of the start sheet of the reading plan above. The "
+            + "titles are short (\"Jonas Weber\", \"Neue Person\") and drawn by the system bar; no frame of the app cuts them off."),
+        Entry(auditType: .textClipped, labels: ["Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert\\. Du kannst ihn später ändern\\."],
+              screens: withLargeText(["Neue Person"]), reason:
+            "The footer of the circle picker of \"Neue Person\": a plain `Text` in a `Section` footer without a line limit, in a form that grows with the "
+            + "text size; \"may be clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098), the same finding as for the footers of "
+            + "the backup and reminder pages above. In the AX5 run the same finding appears in 4 of 4 repetitions (collect run 48958902951); the footer is a "
+            + "system footer that wraps and is not cut off by a frame of the app."),
+        Entry(auditType: .dynamicType, labels: ["Freunde", "Freunde hinzufügen"], screens: ["Aufgaben"], reason:
+            "The title and the subtitle of the row \"Freunde\" at the head of \"Aufgaben\" (without friends: \"Freunde hinzufügen\"): \"partially "
+            + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48949330838 of 2026-12-12), for no other entry row. The row is "
+            + "built like its neighbours (`entryLabel`, text styles `.body` and `.subheadline`); it carries its own accessibility label and value "
+            + "(the spoken count \"4 Personen warten\"), which is the one difference, and the audit reports its inner texts as separate nodes. "
+            + "The texts grow in the AX5 run of \"Aufgaben\"."),
+        Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: withLargeText(["Einstellungen › Freunde"]), reason:
+            "The value of the three circle pickers (the selected period, a `UILabel` the system draws for the menu style of `Picker`): \"may be "
+            + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098) and at AX5/dark (collect run 48949330838), also with "
+            + "the label of the row on one line. The value is a single line the system lays out next to the label."),
         // MARK: Recipe screens and settings (G1, G2)
         Entry(auditType: .contrast, labels: [
             "Das Rezept wird als Notiz im Ordner „Rezepte“ gespeichert\\. .*",
@@ -1057,6 +1110,10 @@ enum AuditAllowlist {
         // list and the AX5 run checks its clipping.
         return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)" || currentScreen == "Planen (Tag, Erinnerung)"
             || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
+            // "Freunde": one "may be clipped" without an element (no label, no identifier, frame 0×0) in 4 of 4 repetitions of the collect run
+            // 48947105098 (2026-12-12), at the default size; the list is a plain list of rows that grows with the text size, and the AX5 run
+            // checks its clipping. Stays on the device test list (large text).
+            || currentScreen == "Freunde"
             || (currentScreen == "Rezepte" && issue.detailedDescription.contains("UISearchBarTextField"))
     }
 

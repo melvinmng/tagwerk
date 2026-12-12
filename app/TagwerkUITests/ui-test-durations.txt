@@ -71,3 +71,6 @@ PlanOverlapUITests 50
 ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
 DayGridDragUITests 120
+FriendsUITests 475
+FriendsManageUITests 645
+FriendsLargeTextUITests 400

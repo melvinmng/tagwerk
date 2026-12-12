@@ -156,6 +156,7 @@ enum SettingsSearchIndex {
         .init(page: .focus, keywords: "Pomodoro, Pause, Runden, Konzentration, Timer, Sammlung"),
         .init(page: .reminderDefaults, keywords: "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine"),
         .init(page: .quietHours, keywords: "Nicht stören, Stille, Nacht, Fokus-Filter, Benachrichtigungen"),
+        .init(page: .friends, keywords: "Kontakte, Melden, Ampel, Rhythmus, Kreise, Besuch, Treffen, Telefonat"),
     ]
 
     // MARK: Single settings
@@ -216,6 +217,12 @@ enum SettingsSearchIndex {
         .init("focus.useExperience", "Erfahrungswerte in der Planung nutzen", on: .focus, keywords: "Planen, Dauer, Messung"),
         // Benachrichtigungen und Zugriff
         .init("quietHours.respectFocus", "Bei iOS-Fokus zurückhalten", on: .quietHours, keywords: "Nicht stören, Fokus-Filter"),
+        // Freunde
+        .init("friends.circles", "Rhythmus der Kreise", on: .friends, keywords: "Enge Freunde, Bekannte, Wochen, Ampel, Melden"),
+        .init("friends.morning", "Vorschlag im Tagesstart", on: .friends, keywords: "Freunde, Melden, Morgen"),
+        .init("friends.evening", "Freunde in der Abendroutine fragen", on: .friends, keywords: "Wen hast du gesehen, Abend"),
+        .init("friends.calendar", "Vorschläge aus dem Kalender", on: .friends, keywords: "Termine, Treffen, Freunde"),
+        .init("friends.deleteAll", "Alle Freunde löschen", on: .friends, keywords: "Entfernen, Zurücksetzen"),
         .init("notifications.github", "GitHub-Issues", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben, Fristen"),
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
