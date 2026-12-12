@@ -392,8 +392,9 @@ private func dayImpact(before: ProbeDay, index: Int, afterDays: [ProbeDay], cont
     if let range = draft.range {
         result.overlappedEvents = after.events.filter { $0.range.overlaps(range) }.sorted(by: ordered)
     }
+    let area = collisionArea(of: after)
     for block in after.blocks.sorted(by: ordered) {
-        let overlap = overlapMinutes(of: block.range, with: collisionArea(of: after))
+        let overlap = overlapMinutes(of: block.range, with: area)
         guard overlap > 0 else { continue }
         let replacement = replacementSlot(for: block, onDayAt: index, in: afterDays, context: context, placed: &placed)
         result.displacedBlocks.append(.init(block: block, overlapMinutes: overlap, replacement: replacement))

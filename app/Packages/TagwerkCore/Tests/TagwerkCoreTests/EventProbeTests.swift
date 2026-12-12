@@ -211,38 +211,31 @@ struct EventProbeTests {
         #expect(impact.days[1].overlappedEvents.map(\.id) == ["early"])
     }
 
-    @Test func notes_dayOff() throws {
-        let draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
+    @Test func notes_dayOff_outside_insideLunch_inThePast() throws {
+        // Day off: no capacity is lost, yet the overlap with an event is still shown.
         let events = [ProbeFixture.Event(id: "e", from: 630, to: 690)]
-        let impact = f.impact([f.spec(2, hours: .some(nil), events: events)], draft: draft)
-        #expect(impact.days[0].notes.contains(.dayOff))
-        // Overlaps are shown on a day off as well.
-        #expect(impact.days[0].overlappedEvents.map(\.id) == ["e"])
-    }
+        let dayOff = f.impact([f.spec(2, hours: .some(nil), events: events)], draft: f.draft(on: f.day(2), from: (10, 0), to: (11, 0)))
+        #expect(dayOff.days[0].notes.contains(.dayOff))
+        #expect(dayOff.days[0].overlappedEvents.map(\.id) == ["e"])
 
-    @Test func notes_outsideWorkHours() {
-        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (19, 0), to: (20, 0)))
-        #expect(impact.days[0].notes == [.outsideWorkHours])
-        #expect(impact.days[0].before == impact.days[0].after)
-    }
+        // Outside the working hours: nothing is lost; a draft that reaches into them is not "outside".
+        let outside = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (19, 0), to: (20, 0)))
+        #expect(outside.days[0].notes == [.outsideWorkHours])
+        #expect(outside.days[0].before == outside.days[0].after)
+        let partly = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (17, 30), to: (18, 30)))
+        #expect(!partly.days[0].notes.contains(.outsideWorkHours))
+        #expect(partly.days[0].after.freeMinutes < partly.days[0].before.freeMinutes)
 
-    @Test func notes_partlyOutsideIsNotAnOutsideNote() {
-        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (17, 30), to: (18, 30)))
-        #expect(!impact.days[0].notes.contains(.outsideWorkHours))
-        #expect(impact.days[0].after.freeMinutes < impact.days[0].before.freeMinutes)
-    }
+        // Inside the lunch break: no buffer, no cost.
+        let lunch = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (12, 15), to: (12, 45)))
+        #expect(lunch.days[0].notes == [.insideLunch])
+        #expect(lunch.days[0].before == lunch.days[0].after)
 
-    @Test func notes_insideLunch() {
-        let impact = f.impact([f.spec(2)], draft: f.draft(on: f.day(2), from: (12, 15), to: (12, 45)))
-        #expect(impact.days[0].notes == [.insideLunch])
-        #expect(impact.days[0].before == impact.days[0].after)
-    }
-
-    @Test func notes_inThePast() {
+        // In the past: the draft starts before the current time of today.
         var fixture = f
         fixture.nowMinutes = 840
-        let impact = fixture.impact([f.spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (10, 0), to: (11, 0)))
-        #expect(impact.days[0].notes.contains(.inThePast))
+        let past = fixture.impact([f.spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (10, 0), to: (11, 0)))
+        #expect(past.days[0].notes.contains(.inThePast))
         let later = fixture.impact([f.spec(0, now: 840)], draft: fixture.draft(on: fixture.today, from: (15, 0), to: (16, 0)))
         #expect(!later.days[0].notes.contains(.inThePast))
     }
