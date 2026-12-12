@@ -11,6 +11,9 @@ struct RootView: View {
     @State private var shareOffer: Task<Void, Never>?
     /// "Abschließen" of the session capsule asks "Bis wohin gelesen?" in a sheet.
     @State private var endingBibleSession: BibleSessionEndModel?
+    /// The question "Kontakt festhalten?" that is open as a sheet, and the wait for the moment it can open.
+    @State private var promptTarget: FriendContactPrompt?
+    @State private var promptOffer: Task<Void, Never>?
 
     /// K1 (the separate place of the tab bar) did not hold on iOS 27: the search tab sits inside the bar.
     /// The fallback K2 puts the button top right in every tab (`AssistantButton`).
@@ -40,8 +43,14 @@ struct RootView: View {
         Binding(get: { environment.shareInbox.current }, set: { if $0 == nil { environment.shareInbox.dismissCurrent() } })
     }
 
-    /// Any sheet over the tabs; shared items wait until none is open (no sheet over a sheet).
+    /// Any sheet over the tabs; shared items wait until none is open (no sheet over a sheet). The question after the task of a friend
+    /// was ticked off counts as long as it is waiting or open.
     private var hasOpenSheet: Bool {
+        hasOtherOpenSheet || promptTarget != nil || environment.friends.contactPrompt != nil
+    }
+
+    /// Any sheet over the tabs except the question after the task of a friend was ticked off, which waits for them.
+    private var hasOtherOpenSheet: Bool {
         editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
@@ -205,8 +214,11 @@ struct RootView: View {
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
                     .modifier(UITestAppearance())
                     .undoCapsuleHost(.sheet)
-            case .start(let day): MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
+            case .start(let day):
+                // Like the wrap-up, a sheet is a hierarchy of its own: the text size of the UI tests has to reach it.
+                MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
+                    .modifier(UITestAppearance())
             case .leftover:
                 LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
                     .undoCapsuleHost(.sheet)
@@ -215,6 +227,16 @@ struct RootView: View {
                 // A sheet is a hierarchy of its own, like the wrap-up: the text size of the UI tests has to reach it.
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
             }
+        }
+        // The question after the task of a friend was ticked off. It waits until no other sheet is open, and it hosts the capsule, so
+        // "Rückgängig" of the tick stays within reach while the question is open.
+        .sheet(item: $promptTarget, onDismiss: { environment.friends.dismissContactPrompt() }) { prompt in
+            FriendContactSheet(friendID: prompt.friendID, today: environment.friends.today, prompt: prompt)
+                .modifier(UITestAppearance())
+                .undoCapsuleHost(.sheet)
+        }
+        .onChange(of: environment.friends.contactPrompt) { _, prompt in
+            if prompt == nil { promptTarget = nil } else { offerContactPrompt() }
         }
         .sheet(item: $recurringEdit) { edit in
             RecurringEffortSheet(item: edit.item, day: edit.day, model: environment.planning)
@@ -291,11 +313,11 @@ struct RootView: View {
     /// Opens the target of a `tagwerk://` link or shortcut once setup is done; links only navigate.
     private func openRouterTarget() {
         guard let request = environment.router.takeRequest(setupCompleted: environment.settings.setupCompleted) else { return }
-        let hadOpenSheet = editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
-            || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
-            || environment.focus.pendingStart != nil || endingBibleSession != nil
-            || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
+        let hadOpenSheet = hasOpenSheet
         environment.shareInbox.dismissCurrent()
+        promptOffer?.cancel()
+        promptTarget = nil
+        environment.friends.dismissContactPrompt()
         editingTask = nil
         openEvent = nil
         recurringEdit = nil
@@ -350,6 +372,25 @@ struct RootView: View {
                 let isBlocked = environment.shareInbox.refresh(canPresent: !hasOpenSheet && !PresentedSheet.isShown)
                 if !isBlocked { return }
                 delay = 1500
+            }
+        }
+    }
+
+    /// Shows the question after the task of a friend was ticked off once no other sheet is open. Sheets owned by a tab close without
+    /// telling this view, so it looks again shortly (like `offerSharedItems`).
+    private func offerContactPrompt() {
+        promptOffer?.cancel()
+        promptOffer = Task { @MainActor in
+            var delay = 350
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(delay))
+                if Task.isCancelled { return }
+                guard let prompt = environment.friends.contactPrompt, promptTarget != prompt else { return }
+                if !hasOtherOpenSheet && !PresentedSheet.isShown {
+                    promptTarget = prompt
+                    return
+                }
+                delay = 1000
             }
         }
     }

@@ -21,6 +21,14 @@ enum FriendText {
         return date.formatted(Date.FormatStyle.dateTime.day().month(.wide).locale(locale))
     }
 
+    /// "März": the name of month 1...12 in the language of `locale`, standing alone (the picker of the birthday).
+    static func monthName(_ month: Int, locale: Locale) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        let names = calendar.standaloneMonthSymbols
+        return names.indices.contains(month - 1) ? names[month - 1] : ""
+    }
+
     /// "Geburtstag 4. März" for the sheet that takes people over.
     static func birthdayLine(_ birthday: FriendBirthday, locale: Locale) -> String {
         String(localized: "Geburtstag \(birthdayText(birthday, locale: locale))")
@@ -70,7 +78,8 @@ enum FriendText {
     /// What is left of the rest of a person who is yellow ("noch 4 Tage") or what is overdue of a red one ("seit 7 Tagen dran");
     /// `nil` for the other levels.
     static func restText(_ status: FriendLampStatus) -> String? {
-        guard let daysLeft = status.daysLeft else { return nil }
+        // A person who was sent away with "Später" shows the day instead ("Später bis …"); counting down to it would say it twice.
+        guard let daysLeft = status.daysLeft, !status.isSnoozed else { return nil }
         switch status.level {
         case .yellow:
             return daysLeft == 1 ? String(localized: "noch 1 Tag") : String(localized: "noch \(daysLeft) Tage")
@@ -118,7 +127,29 @@ enum FriendText {
             parts.append(contactText(deciding, today: today, calendar: calendar, locale: locale))
         }
         if let lastMet = status.lastMet { parts.append(lastSeenText(lastMet, today: today, calendar: calendar)) }
+        if status.isSnoozed, let until = status.dueDay { parts.append(snoozeText(until: until, calendar: calendar, locale: locale)) }
         return parts.isEmpty ? String(localized: "Noch kein Datum") : parts.joined(separator: " · ")
+    }
+
+    /// "Später bis Mi., 16. Dez.": the day a person who was sent away with "Später" is due again. The weekday alone would be
+    /// ambiguous, since the snooze lasts exactly one week.
+    static func snoozeText(until day: PlanDay, calendar: Calendar, locale: Locale) -> String {
+        let text = formatted(day, style: Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated), calendar: calendar,
+                             locale: locale)
+        return String(localized: "Später bis \(text)")
+    }
+
+    /// "Geburtstag heute", "Geburtstag morgen" or "Geburtstag am Di., 15. Dez.": the birthday that falls into the next days.
+    static func upcomingBirthdayText(daysAway: Int, today: PlanDay, calendar: Calendar, locale: Locale) -> String {
+        switch daysAway {
+        case ..<1: return String(localized: "Geburtstag heute")
+        case 1: return String(localized: "Geburtstag morgen")
+        default:
+            let day = formatted(today.adding(days: daysAway, calendar: calendar),
+                                style: Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.abbreviated), calendar: calendar,
+                                locale: locale)
+            return String(localized: "Geburtstag am \(day)")
+        }
     }
 
     /// The whole second line of a row: the history, then the rest ("Zuletzt gesehen vor 6 Wochen · seit 7 Tagen dran").
@@ -187,6 +218,31 @@ enum FriendText {
                              locale: locale)
         return String(localized: "Wieder dran ab \(text)")
     }
+
+    // MARK: Task and prompt (morning start)
+
+    /// "Bei David melden": the title of the task that "Als Aufgabe übernehmen" creates. Only the first name, so the title stays short.
+    static func taskTitle(firstName: String) -> String { String(localized: "Bei \(firstName) melden") }
+
+    /// The footer of the section in the morning start: what the button does, and for the case the AI planning is on.
+    static func morningFootnote(taskTitle: String) -> String {
+        String(localized: "Legt „\(taskTitle)“ für heute in deine Aufgaben. Ist die KI-Planung an, wird die Aufgabe wie jede andere mitgeplant.")
+    }
+
+    /// "3 weitere warten in „Freunde“.": the red people who are not the one suggested; `nil` when nobody else is waiting.
+    static func othersWaitingText(count: Int) -> String? {
+        switch count {
+        case ..<1: nil
+        case 1: String(localized: "1 weitere Person wartet in „Freunde“.")
+        default: String(localized: "\(count) weitere warten in „Freunde“.")
+        }
+    }
+
+    /// What the section says after the task was created.
+    static func adoptedText(taskTitle: String) -> String { String(localized: "Aufgabe „\(taskTitle)“ angelegt.") }
+
+    /// The question above the sheet that opens after the task of a friend was ticked off.
+    static func promptTitle(firstName: String) -> String { String(localized: "Kontakt mit \(firstName) festhalten?") }
 
     // MARK: Entry row of "Aufgaben"
 

@@ -3682,6 +3682,16 @@
         }
       }
     },
+    "%lld weitere warten in „Freunde“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more are waiting in “Friends”."
+          }
+        }
+      }
+    },
     "%lld weitere zeigen": {
       "localizations": {
         "en": {
@@ -4610,6 +4620,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 weitere Person wartet in „Freunde“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 more person is waiting in “Friends”."
           }
         }
       }
@@ -5859,6 +5879,16 @@
         }
       }
     },
+    "Als Aufgabe übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add as task"
+          }
+        }
+      }
+    },
     "Als Datei sichern": {
       "localizations": {
         "en": {
@@ -7103,6 +7133,16 @@
         }
       }
     },
+    "Aufgabe angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task created"
+          }
+        }
+      }
+    },
     "Aufgabe anlegen": {
       "localizations": {
         "en": {
@@ -7129,6 +7169,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schedule task here …"
+          }
+        }
+      }
+    },
+    "Aufgabe liegt in deiner Liste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task is in your list"
           }
         }
       }
@@ -7179,6 +7229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open task"
+          }
+        }
+      }
+    },
+    "Aufgabe „%@“ angelegt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task “%@” created."
           }
         }
       }
@@ -8016,6 +8076,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reason: %@"
+          }
+        }
+      }
+    },
+    "Bei %@ melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch with %@"
           }
         }
       }
@@ -12431,6 +12501,16 @@
         }
       }
     },
+    "Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A paused person does not appear in “Get in touch now” or in the morning start."
+          }
+        }
+      }
+    },
     "Eine Wiederholung braucht ein Fälligkeitsdatum.": {
       "localizations": {
         "en": {
@@ -15279,12 +15359,62 @@
         }
       }
     },
+    "Geburtstag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday"
+          }
+        }
+      }
+    },
     "Geburtstag %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Birthday %@"
+          }
+        }
+      }
+    },
+    "Geburtstag am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday on %@"
+          }
+        }
+      }
+    },
+    "Geburtstag eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add birthday"
+          }
+        }
+      }
+    },
+    "Geburtstag heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday today"
+          }
+        }
+      }
+    },
+    "Geburtstag morgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthday tomorrow"
           }
         }
       }
@@ -17044,6 +17174,16 @@
         }
       }
     },
+    "Heute melden bei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get in touch today with"
+          }
+        }
+      }
+    },
     "Heute nicht": {
       "localizations": {
         "en": {
@@ -17939,6 +18079,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ask in the evening routine"
+          }
+        }
+      }
+    },
+    "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the week before the birthday the person is at the top of their section. Only month and day are stored."
           }
         }
       }
@@ -19427,6 +19577,16 @@
         }
       }
     },
+    "Kontakt mit %@ festhalten?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log contact with %@?"
+          }
+        }
+      }
+    },
     "Kontaktadresse": {
       "localizations": {
         "en": {
@@ -19922,6 +20082,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Creates a note in the “Recipes” folder, with the ingredients in the amounts of the recipe."
+          }
+        }
+      }
+    },
+    "Legt „%@“ für heute in deine Aufgaben. Ist die KI-Planung an, wird die Aufgabe wie jede andere mitgeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds “%@” to your tasks for today. If AI planning is on, the task is planned like any other."
           }
         }
       }
@@ -27049,6 +27219,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Later"
+          }
+        }
+      }
+    },
+    "Später (1 Woche)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later (1 week)"
+          }
+        }
+      }
+    },
+    "Später bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later until %@"
           }
         }
       }

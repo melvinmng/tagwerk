@@ -94,9 +94,9 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
     let friendsStore: FriendsStore
-    /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
-    @ObservationIgnored private(set) lazy var friends = FriendsModel(
-        store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
+    /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen", the suggestion in the
+    /// morning start and the question after the task of a friend was ticked off.
+    let friends: FriendsModel
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
@@ -420,7 +420,12 @@ final class AppEnvironment {
                                        bodyProfile: bodyProfile, goals: goals, calendar: .tagwerk, now: Date.init)
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
-        self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.friendsStore = friendsStore
+        let friends = FriendsModel(store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
+                                   showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
+                                   tasks: .live(taskList: taskList))
+        self.friends = friends
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
         let routineDays = self.routineStore
         let noteDays = self.notes
@@ -529,10 +534,12 @@ final class AppEnvironment {
         // Only the expected minutes per task go to the planning, and only while the setting is on.
         planner.expectedMinutes = { effort.expectedMinutes(for: $0) }
         planning.trimmedBlockLookup = { effort.trimmedBlocks(among: $0) }
-        taskList.onCompletedItem = { item, date in
+        taskList.onCompletedItem = { [friends] item, date in
             // A timer running for the task ends first, so its focus time counts for this completion.
             await focus.didComplete(taskKey: item.id.key)
             if await effort.didComplete(item, at: date) { await planning.reload() }
+            // The task "Bei … melden" of a friend: the question "Kontakt festhalten?" follows.
+            await MainActor.run { friends.taskCompleted(item.id) }
         }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
         taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
@@ -567,7 +574,11 @@ final class AppEnvironment {
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
             if !isCompleted, await effort.didReopen(id) { await planning.reload() }
             await planning.didChangeCompletion(id, isCompleted: isCompleted)
-            await MainActor.run { routines.focusChanged(id, isCompleted: isCompleted) }
+            await MainActor.run {
+                routines.focusChanged(id, isCompleted: isCompleted)
+                // A question that is still open goes away; the task belongs to the person again.
+                if !isCompleted { friends.taskReopened(id) }
+            }
             // A project that is open (the board of GitHub, a list of Reminders) lists the task in its old state otherwise, up to five
             // minutes. The reading runs on its own: the hooks of the next completion and "Rückgängig" do not wait for the network.
             Task { @MainActor in await projectProgress.refreshLoaded(containingTask: id) }

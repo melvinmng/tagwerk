@@ -83,6 +83,21 @@ enum AccessibilityID {
         static let detailRefresh = "friendDetail.refresh"
         static let detailDelete = "friendDetail.delete"
         static let detailDeleteConfirm = "friendDetail.deleteConfirm"
+        /// Task, later, pause and the birthday by hand on the page of a person.
+        static let detailAdopt = "friendDetail.adopt"
+        static let detailTaskOpen = "friendDetail.taskOpen"
+        static let detailLater = "friendDetail.later"
+        static let detailPause = "friendDetail.pause"
+        static let detailBirthdayToggle = "friendDetail.birthdayToggle"
+        static let detailBirthdayMonth = "friendDetail.birthdayMonth"
+        static let detailBirthdayDay = "friendDetail.birthdayDay"
+        /// The section "Heute melden bei" of the morning start.
+        static let morningRow = "friendMorning.row"
+        static let morningAdopt = "friendMorning.adopt"
+        static let morningLater = "friendMorning.later"
+        static let morningAdopted = "friendMorning.adopted"
+        /// The question above the sheet that follows the ticking off of the task of a friend.
+        static let contactPromptTitle = "friendContact.promptTitle"
         /// The sheet "Person ohne Kontakt anlegen".
         static let addGivenName = "friendAdd.givenName"
         static let addFamilyName = "friendAdd.familyName"

@@ -58,6 +58,8 @@ struct MorningSheet: View {
                 } header: {
                     FolderSectionHeader(title: "Dankbar für", symbol: NotesFoldersView.symbol(for: .morningRoutine), role: .morningRoutine)
                 }
+                // One person to get in touch with, today only (the days before and after have no suggestion).
+                if day == model.today { FriendMorningSection() }
                 NoteField(model: note, session: noteSession)
                 if model.settings.bibleStudyOffer.isOffered(in: .routineStart) {
                     TimeWithGodSection(day: day, showsJournal: false, showsBibleStudy: true, onJournal: {}, onBibleStudy: { openBibleStudy() })
@@ -99,6 +101,8 @@ struct MorningSheet: View {
             .noteFieldSheets(model: note, session: noteSession)
             .noteFieldSheets(model: dream, session: dreamSession)
             .task { await loadWeight() }
+            // A link to a task that was deleted must not keep the person from being suggested.
+            .task { environment.friends.pruneStaleTaskKeys() }
         }
     }
 
