@@ -6,14 +6,20 @@ import TagwerkCore
 /// a hit is a way to reach a task, not a place to rework it (review focus 8).
 enum SearchTaskMenu {
     enum Entry: Hashable, CaseIterable {
-        case open, showInTasks, showInPlan, planToday, planTomorrow, planOnDate, startFocus, openOnGitHub, complete
+        case open, showInTasks, showInPlan, planToday, planTomorrow, planOnDate, waitFor, editWaiting, startFocus, openOnGitHub, complete
     }
 
     /// - Parameters:
     ///   - isPlanned: The task has a planned day; "Im Plan zeigen" replaces "In Aufgaben zeigen".
     ///   - isOffline: The source of the task is offline (read-only cache). Planning lives in Tagwerk and still works.
-    static func entries(for item: TaskItem, isPlanned: Bool, isOffline: Bool) -> [Entry] {
+    ///   - waitingState: The state of the waiting mark; `nil` leaves "Warte auf" out. Without a mark "Warte auf …" is offered, with
+    ///     one "Vermerk bearbeiten …"; repeating or completed tasks get neither. Like planning, it works offline.
+    static func entries(for item: TaskItem, isPlanned: Bool, isOffline: Bool, waitingState: WaitingState? = nil,
+                        isRecurring: Bool = false) -> [Entry] {
         var result: [Entry] = [.open, isPlanned ? .showInPlan : .showInTasks, .planToday, .planTomorrow, .planOnDate]
+        if let waitingState, WaitingRule.canWait(isCompleted: item.isCompleted, isRecurring: isRecurring) {
+            result.append(waitingState == .none ? .waitFor : .editWaiting)
+        }
         if TaskContextMenu.showsFocusStart(for: item) { result.append(.startFocus) }
         if item.id.source == .github, item.url != nil { result.append(.openOnGitHub) }
         if !isOffline { result.append(.complete) }
@@ -40,6 +46,7 @@ struct SearchTaskMenuActions {
     var show: () -> Void
     var plan: (RescheduleOption) -> Void
     var planOnDate: () -> Void
+    var waiting: () -> Void
     var startFocus: () -> Void
     var openOnGitHub: () -> Void
     var complete: () -> Void
@@ -65,6 +72,16 @@ struct SearchTaskMenuContent: View {
                 TaskPlanButton(option: .tomorrow) { actions.plan(.tomorrow) }
             }
             Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
+        }
+        if entries.contains(.waitFor) || entries.contains(.editWaiting) {
+            // The search sheet closes first, then the sheet "Warte auf …" follows (no sheet over a sheet).
+            Section("Warte auf · nur in Tagwerk") {
+                if entries.contains(.waitFor) {
+                    Button("Warte auf …", systemImage: "hourglass") { actions.waiting() }
+                } else {
+                    Button("Vermerk bearbeiten …", systemImage: "pencil") { actions.waiting() }
+                }
+            }
         }
         if entries.contains(.startFocus) {
             // The search sheet closes first, then the start sheet follows (no sheet over a sheet).
@@ -102,6 +119,8 @@ struct SearchTaskAccessibilityActions: ViewModifier {
         case .planToday: String(localized: "Für heute einplanen")
         case .planTomorrow: String(localized: "Für morgen einplanen")
         case .planOnDate: String(localized: "Anderen Tag einplanen")
+        case .waitFor: String(localized: "Warte auf")
+        case .editWaiting: String(localized: "Vermerk bearbeiten")
         case .startFocus: isFocusRunning ? String(localized: "Fokus öffnen") : String(localized: "Fokus starten")
         case .openOnGitHub: String(localized: "Auf GitHub öffnen")
         case .complete: String(localized: "Erledigt")
@@ -115,6 +134,7 @@ struct SearchTaskAccessibilityActions: ViewModifier {
         case .planToday: actions.plan(.today)
         case .planTomorrow: actions.plan(.tomorrow)
         case .planOnDate: actions.planOnDate()
+        case .waitFor, .editWaiting: actions.waiting()
         case .startFocus: actions.startFocus()
         case .openOnGitHub: actions.openOnGitHub()
         case .complete: actions.complete()

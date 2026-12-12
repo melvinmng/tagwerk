@@ -141,6 +141,20 @@ final class WaitingManageUITests: WaitingUITestCase {
         XCTAssertTrue(app.buttons["Auf GitHub öffnen"].firstMatch.exists, "The row has no link to GitHub")
     }
 
+    // MARK: - Search
+
+    func testSearchHitShowsBadgeAndOpensTheSheet() {
+        openTasks()
+        openSearch(typing: "Logo-Varianten")
+        let hit = row("Logo-Varianten")
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The resting task is not found")
+        XCTAssertTrue(hit.label.contains("wartet auf Mira"), "The hit has no badge: \(hit.label)")
+        hit.press(forDuration: 1.0)
+        onScreen(label: "Vermerk bearbeiten …").tap()
+        // The search closes first, then the sheet of the mark opens.
+        XCTAssertTrue(app.navigationBars["Warte auf …"].waitForExistence(timeout: Self.timeout + 5), "The sheet \"Warte auf …\" did not open")
+    }
+
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
