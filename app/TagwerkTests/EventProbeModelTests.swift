@@ -1,0 +1,277 @@
+import Foundation
+import RemindersKit
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// The model of the event probe sheet: input, computation and states (event probe, strand S2).
+@MainActor
+struct EventProbeModelTests {
+    /// A model whose debounce passes at once, so a test needs no clock.
+    private func make(_ planning: PlanningModel, _ draft: EventDraft, access: AccessState = .fullAccess,
+                      pause: @escaping @MainActor (Duration) async throws -> Void = { _ in }) -> EventProbeModel {
+        EventProbeModel(planning: planning, draft: draft, calendarAccess: { access }, pause: pause)
+    }
+
+    private func preview(_ model: EventProbeModel) -> ProbeResult? {
+        if case .preview(let result) = model.phase { return result }
+        return nil
+    }
+
+    // MARK: AK1, AK3
+
+    @Test func noWriteBeforeConfirmation() async throws {
+        let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht", estimate: 60)])
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        await model.recompute()
+        #expect(preview(model) != nil)
+        for hour in 9...13 {
+            model.draft.moveStart(to: harness.at(19, hour))
+            model.inputChanged()
+            await model.settle()
+        }
+        model.draft.title = "Zahnarzt Kontrolle"
+        model.inputChanged()
+        await model.settle()
+        model.requestAccept()
+        guard case .confirming = model.phase else {
+            Issue.record("expected the confirmation step, got \(model.phase)")
+            return
+        }
+        model.cancelAccept()
+        #expect(preview(model) != nil)
+        #expect(harness.calendarStore.writes.isEmpty)
+        #expect(harness.calendarStore.storedEvents.isEmpty)
+    }
+
+    @Test func discard_leavesNoTrace() async throws {
+        let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht", estimate: 90)], travel: true)
+        harness.store("Seminar", from: harness.at(18, 14))
+        let planning = await harness.makeModel()
+        let days = planning.days
+        let batches = planning.suggestionBatches.count
+        let overrides = TravelOverrideStore(context: harness.container.mainContext).all()
+        let trips = harness.estimator.tripCalls.count
+        let lookups = harness.estimator.geocodeCalls.count
+        let departures = harness.estimator.departureCalls.count
+        do {
+            let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14), location: "Praxis, Berlin"))
+            await model.recompute()
+            model.travel = .manual(minutes: 20)
+            model.inputChanged()
+            await model.settle()
+            model.travel = .none
+            model.inputChanged()
+            await model.settle()
+            #expect(preview(model) != nil)
+        }
+        #expect(planning.days == days)
+        #expect(planning.suggestionBatches.count == batches)
+        #expect(TravelOverrideStore(context: harness.container.mainContext).all() == overrides)
+        #expect(harness.container.mainContext.hasChanges == false)
+        #expect(harness.estimator.tripCalls.count == trips)
+        #expect(harness.estimator.geocodeCalls.count == lookups)
+        #expect(harness.estimator.departureCalls.count == departures)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    // MARK: AK25
+
+    @Test func unavailable_withoutFullAccess() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        for state in [AccessState.denied, .writeOnly, .notDetermined, .restricted] {
+            let reads = harness.calendarStore.readCount
+            let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)), access: state)
+            await model.recompute()
+            #expect(model.phase == .unavailable(.noCalendarAccess(state)))
+            #expect(harness.calendarStore.readCount == reads)
+            #expect(model.computationCount == 0)
+        }
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    // MARK: Input
+
+    @Test func incompleteInput_staysInEditing() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        var emptyTitle = harness.draft("", from: harness.at(19, 14))
+        emptyTitle.title = "  "
+        var endBeforeStart = harness.draft("Zahnarzt", from: harness.at(19, 14))
+        endBeforeStart.end = harness.at(19, 13)
+        let noLength = harness.draft("Zahnarzt", from: harness.at(19, 14), minutes: 0)
+        for draft in [emptyTitle, endBeforeStart, noLength] {
+            let model = make(planning, draft)
+            await model.recompute()
+            #expect(model.phase == .editing)
+            #expect(model.computationCount == 0)
+        }
+    }
+
+    @Test func completingTheInput_leavesEditing() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("", from: harness.at(19, 14)))
+        await model.recompute()
+        #expect(model.phase == .editing)
+        model.draft.title = "Zahnarzt"
+        model.inputChanged()
+        await model.settle()
+        #expect(preview(model) != nil)
+        model.draft.title = ""
+        model.inputChanged()
+        await model.settle()
+        #expect(model.phase == .editing)
+    }
+
+    @Test func draftEntirelyInThePast_computesNothing() async throws {
+        let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht", due: DueDate(year: 2026, month: 11, day: 20),
+                                                                  priority: .p1, estimate: 120)])
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(17, 14)))
+        await model.recompute()
+        let result = try #require(preview(model))
+        #expect(result.isEntirelyInThePast)
+        #expect(result.impact.days.isEmpty)
+        #expect(result.impact.deadlineRisks.isEmpty)
+        #expect(!result.impact.hasConsequences)
+        #expect(model.computationCount == 0)
+    }
+
+    @Test func newerInput_cancelsTheOlderComputation() async throws {
+        let harness = try ProbeHarness()
+        harness.store("Seminar", from: harness.at(20, 10))
+        let planning = await harness.makeModel()
+        let gate = Gate()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)), pause: { _ in await gate.wait() })
+        model.inputChanged()
+        model.draft.moveStart(to: harness.at(20, 10))
+        model.inputChanged()
+        // Both debounce tasks are parked; the first one is cancelled.
+        await gate.waitUntilEntered(2)
+        gate.open()
+        await model.settle()
+        #expect(model.computationCount == 1)
+        let result = try #require(preview(model))
+        // The result is the one of the second input: it overlaps the seminar on Friday.
+        #expect(result.impact.days.first { $0.day == harness.planDay(11, 20) }?.overlappedEvents.count == 1)
+    }
+
+    @Test func settle_withoutPendingWork_returns() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        await model.settle()
+        #expect(model.phase == .editing)
+    }
+
+    // MARK: Calendar changes (A9, A12)
+
+    @Test func calendarChange_recomputesAndSetsTheNotice() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        // The draft starts after the clock of the test (10:00) on the same day.
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(18, 14)))
+        await model.recompute()
+        let first = try #require(preview(model))
+        #expect(!first.impact.hasConsequences)
+        #expect(!model.calendarChangedNotice)
+
+        harness.store("Teamtreffen", from: harness.at(18, 14))
+        await planning.reload()
+        await waitUntil { model.calendarChangedNotice }
+        await model.settle()
+        #expect(model.calendarChangedNotice)
+        let second = try #require(preview(model))
+        #expect(second.impact != first.impact)
+        #expect(second.impact.days.first { $0.day == harness.today }?.overlappedEvents.count == 1)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
+    @Test func calendarChange_withTheSameResult_setsNoNotice() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(18, 14)))
+        await model.recompute()
+        let first = try #require(preview(model))
+        // An event on another day of the shown week that does not touch the draft or any deadline.
+        harness.store("Teamtreffen", from: harness.at(20, 9))
+        await planning.reload()
+        // The model looks at the change one turn later and computes again.
+        await waitUntil { model.computationCount >= 2 }
+        await model.settle()
+        #expect(model.computationCount == 2)
+        #expect(!model.calendarChangedNotice)
+        let second = try #require(preview(model))
+        #expect(second.impact.days.map(\.day) == first.impact.days.map(\.day))
+        #expect(second.impact.score == first.impact.score)
+    }
+
+    @Test func changingTheCalendarOfTheDraft_recomputes() async throws {
+        let harness = try ProbeHarness()
+        harness.settings.deadlineCalendarIDs = ["deadlines"]
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        await model.recompute()
+        let plain = try #require(preview(model))
+        #expect(!plain.impact.days.contains { $0.notes.contains(.isDeadline) })
+        model.draft.calendarID = "deadlines"
+        model.inputChanged()
+        await model.settle()
+        let deadline = try #require(preview(model))
+        #expect(deadline.impact.days.contains { $0.notes.contains(.isDeadline) })
+        #expect(model.computationCount == 2)
+    }
+
+    // MARK: Reminders (A5)
+
+    @Test func allDayToggle_usesTheAllDayReminders() async throws {
+        let harness = try ProbeHarness()
+        var defaults = harness.settings.reminderDefaults
+        defaults.set([.before(amount: 15, unit: .minutes)], for: .event, isAllDay: false)
+        defaults.set([.at(daysBefore: 1, hour: 18, minute: 0)], for: .event, isAllDay: true)
+        harness.settings.reminderDefaults = defaults
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        #expect(model.draft.alarms == [.before(amount: 15, unit: .minutes)])
+        model.draft.isAllDay = true
+        model.inputChanged()
+        await model.settle()
+        #expect(model.draft.alarms == [.at(daysBefore: 1, hour: 18, minute: 0)])
+        model.draft.isAllDay = false
+        model.inputChanged()
+        await model.settle()
+        #expect(model.draft.alarms == [.before(amount: 15, unit: .minutes)])
+    }
+
+    @Test func allDayToggle_keepsAListTheUserChanged() async throws {
+        let harness = try ProbeHarness()
+        var defaults = harness.settings.reminderDefaults
+        defaults.set([.before(amount: 15, unit: .minutes)], for: .event, isAllDay: false)
+        defaults.set([.at(daysBefore: 1, hour: 18, minute: 0)], for: .event, isAllDay: true)
+        harness.settings.reminderDefaults = defaults
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        model.draft.alarms = [.before(amount: 1, unit: .hours)]
+        model.draft.isAllDay = true
+        model.inputChanged()
+        await model.settle()
+        #expect(model.draft.alarms == [.before(amount: 1, unit: .hours)])
+    }
+
+    @Test func aNewDraftStartsWithTheDefaultReminders() async throws {
+        let harness = try ProbeHarness()
+        var defaults = harness.settings.reminderDefaults
+        defaults.set([.before(amount: 15, unit: .minutes)], for: .event, isAllDay: false)
+        harness.settings.reminderDefaults = defaults
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14)))
+        #expect(model.draft.alarms == [.before(amount: 15, unit: .minutes)])
+        var chosen = harness.draft("Zahnarzt", from: harness.at(19, 14))
+        chosen.alarms = []
+        #expect(make(planning, chosen).draft.alarms == [])
+    }
+}
