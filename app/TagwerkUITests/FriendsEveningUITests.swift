@@ -156,6 +156,23 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         XCTAssertFalse(app.staticTexts["Wen hast du heute gesehen?"].exists, "The question shows without friends")
     }
 
+    func testSearchFindsFriendAndOpensPage() {
+        openSearch(typing: "Jonas")
+        let hit = app.descendants(matching: .any)[AccessibilityID.FriendsSearch.hit("Jonas Weber")].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 20), "The friend is not among the hits")
+        XCTAssertTrue(app.staticTexts["Freunde, 1"].exists, "The section \"Freunde\" with its count is missing")
+        hit.tap()
+        // The page of the person opens in "Aufgaben", over the list "Freunde".
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].waitForExistence(timeout: Self.timeout), "The page of Jonas did not open")
+        XCTAssertFalse(app.textFields["Suchen"].exists, "The search sheet is still open")
+    }
+
+    func testSearchDoesNotFindFriendsByTheirCircle() {
+        openSearch(typing: "Enge Freunde")
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.FriendsSearch.hit("Jonas Weber")].firstMatch.waitForExistence(timeout: 3),
+                       "A friend is found by the name of the circle")
+    }
+
     func testEveningSectionAudit() throws {
         openEvening()
         scrollToChip("Jonas")

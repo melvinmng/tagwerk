@@ -799,6 +799,12 @@ final class AppEnvironment {
         requestedTab = 1
     }
 
+    /// Shows the page of one friend in the tab "Aufgaben", with the list "Freunde" below it. Replaces whatever was pushed there.
+    func openFriend(_ id: UUID) {
+        tasksPath = [.friends, .friend(id)]
+        requestedTab = 1
+    }
+
     /// "Heute nicht" on the Bible Study reminder: the calendar day is remembered and the reminder of today goes at once. The
     /// planner leaves the day out from now on, so the next run does not bring it back.
     func skipBibleStudyToday() async {
@@ -919,6 +925,16 @@ final class AppEnvironment {
     }
 
     /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
+    /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
+    /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
+    static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
+        {
+            store.friends()
+                .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+                .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+        }
+    }
+
     static func searchShoppingSource(shopping: ShoppingModel) -> @MainActor () -> [ShoppingSearchItem] {
         {
             guard shopping.state == .ready else { return [] }
@@ -1134,6 +1150,7 @@ final class AppEnvironment {
                 return items
             },
             shopping: Self.searchShoppingSource(shopping: shopping),
+            friends: Self.searchFriendsSource(store: friendsStore),
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
             searchOnline: searchOnline)

@@ -33,7 +33,8 @@ import Testing
             completed: [completed("Statistik Übung", on: instant(2026, 11, 12))],
             online: [online("I_1", "Statistik-Bug")],
             notes: [NoteSearchItem(id: UUID(), text: "Statistik Ideen", kindLabel: "Notiz", updatedAt: instant(2026, 11, 1))],
-            shopping: [ShoppingSearchItem(id: "s", name: "Statistik-Heft", quantity: nil)])
+            shopping: [ShoppingSearchItem(id: "s", name: "Statistik-Heft", quantity: nil)],
+            friends: [FriendSearchItem(id: UUID(), name: "Statistik Schmidt", detail: "Freunde")])
     }
 
     private func repository(_ owner: String, _ name: String) -> GitHubTargetSearchItem {
@@ -166,12 +167,71 @@ import Testing
         #expect(make(full(), filter: .tasks).sections.map(\.kind) == [.openTasks, .completedTasks, .online])
     }
 
-    @Test func notesAndShoppingOnlyUnderAll() {
-        #expect(make(full(), filter: .all).sections.map(\.kind).suffix(2) == [.notes, .shopping])
+    @Test func notesFriendsAndShoppingOnlyUnderAll() {
+        #expect(make(full(), filter: .all).sections.map(\.kind).suffix(3) == [.notes, .friends, .shopping])
         for filter in [SearchFilter.events, .tasks] {
             let kinds = make(full(), filter: filter).sections.map(\.kind)
-            #expect(!kinds.contains(.notes) && !kinds.contains(.shopping))
+            #expect(!kinds.contains(.notes) && !kinds.contains(.friends) && !kinds.contains(.shopping))
         }
+    }
+
+    // MARK: Friends (#431)
+
+    private func friendNames(_ results: SearchResults) -> [String] {
+        results.sections.first { $0.kind == .friends }?.rows.compactMap { row -> String? in
+            if case .friend(let item, _) = row { item.name } else { nil }
+        } ?? []
+    }
+
+    @Test func friends_matchByGivenAndFamilyName() {
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Jonas Weber"),
+                                          FriendSearchItem(id: UUID(), name: "Lea Hoffmann")])
+        #expect(friendNames(make(input, "jonas")) == ["Jonas Weber"])
+        #expect(friendNames(make(input, "hoffmann")) == ["Lea Hoffmann"])
+        #expect(friendNames(make(input, "jonas weber")) == ["Jonas Weber"])
+        #expect(friendNames(make(input, "xyz")).isEmpty)
+    }
+
+    @Test func friends_keepTheOrderOfTheSourceAndHighlightTheName() throws {
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Tim Krüger"), FriendSearchItem(id: UUID(), name: "Tina Roth")])
+        let results = make(input, "ti")
+        #expect(friendNames(results) == ["Tim Krüger", "Tina Roth"])
+        let row = try #require(results.sections.first?.rows.first)
+        guard case .friend(_, let match) = row else { Issue.record("not a friend row"); return }
+        #expect(!match.titleRanges.isEmpty, "the hit in the name is highlighted")
+    }
+
+    @Test func friends_ignoreCaseAndDiacritics() {
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Jürgen Müller")])
+        #expect(friendNames(make(input, "JURGEN")) == ["Jürgen Müller"])
+        #expect(friendNames(make(input, "muller")) == ["Jürgen Müller"])
+    }
+
+    @Test func friends_notMatchedByTheDetailLine() {
+        // The line under the name ("Enge Freunde") is shown, but never searched: a search for it finds nobody.
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Jonas Weber", detail: "Enge Freunde")])
+        #expect(friendNames(make(input, "enge")).isEmpty)
+        #expect(friendNames(make(input, "freunde")).isEmpty)
+    }
+
+    @Test func friends_notMatchedByANote() {
+        // The item has no field for a note or the history, so there is nothing a note could be found by.
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Jonas Weber")])
+        #expect(SearchDocument(friendName: "Jonas Weber").entries.map(\.field) == [.title])
+        #expect(friendNames(make(input, "bouldern")).isEmpty)
+    }
+
+    @Test func friends_onlyUnderAll_andFollowTheNotes() {
+        let input = SearchInput(friends: [FriendSearchItem(id: UUID(), name: "Jonas Weber")])
+        #expect(make(input, "jonas").sections.map(\.kind) == [.friends])
+        for filter in [SearchFilter.events, .tasks] { #expect(make(input, filter: filter, "jonas").isEmpty) }
+        #expect(SearchSectionKind.allCases.firstIndex(of: .friends) == SearchSectionKind.allCases.firstIndex(of: .notes)! + 1)
+    }
+
+    @Test func friendRowIDsAreStable() {
+        let id = UUID()
+        let row = make(SearchInput(friends: [FriendSearchItem(id: id, name: "Jonas Weber")]), "jonas").sections.first?.rows.first
+        #expect(row?.id == "friend-\(id.uuidString)")
     }
 
     private func settings(_ count: Int) -> [SettingsSearchItem] {

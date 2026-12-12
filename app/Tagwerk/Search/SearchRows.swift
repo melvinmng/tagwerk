@@ -245,6 +245,36 @@ struct SearchNoteRow: View {
     }
 }
 
+/// A friend hit: the name with the letters found, below it the circle. A tap opens the page of the person.
+struct SearchFriendRow: View {
+    let item: FriendSearchItem
+    let titleRanges: [Range<String.Index>]
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "person.2").font(.title3).foregroundStyle(.secondaryText).frame(width: 24).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SearchTexts.highlighted(item.name, ranges: titleRanges))
+                if !item.detail.isEmpty { Text(item.detail).font(.caption).foregroundStyle(.secondaryText) }
+            }
+            Spacer(minLength: 8)
+            Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.secondaryText).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([String(localized: "Freund"), item.name, item.detail].filter { !$0.isEmpty }.joined(separator: ", "))
+    }
+}
+
+extension AccessibilityID {
+    /// The search for friends.
+    enum FriendsSearch {
+        /// A hit among the friends; the whole name makes it unique.
+        static func hit(_ name: String) -> String { "search.friend.\(name)" }
+    }
+}
+
 /// A shopping item hit: the circle checks it off, the row opens the list; "Einkauf" marks the source.
 struct SearchShoppingRow: View {
     let item: ShoppingSearchItem

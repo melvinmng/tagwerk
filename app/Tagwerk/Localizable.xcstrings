@@ -14619,6 +14619,16 @@
         }
       }
     },
+    "Freund": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friend"
+          }
+        }
+      }
+    },
     "Freunde": {
       "localizations": {
         "en": {
@@ -14655,6 +14665,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Friends with history and notes"
+          }
+        }
+      }
+    },
+    "Freunde · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends · %lld"
+          }
+        }
+      }
+    },
+    "Freunde, %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, %lld"
           }
         }
       }

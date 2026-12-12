@@ -3677,5 +3677,8 @@
   "Tippen trägt ein Treffen für diesen Tag ein. Lange drücken: telefoniert oder geschrieben.": "Tap to log a meeting for this day. Press and hold: called or wrote.",
   "nicht eingetragen": "not logged",
   "Entfernt den Eintrag": "Removes the entry",
-  "Trägt ein Treffen ein": "Logs a meeting"
+  "Trägt ein Treffen ein": "Logs a meeting",
+  "Freunde · %lld": "Friends · %lld",
+  "Freunde, %lld": "Friends, %lld",
+  "Freund": "Friend"
 }

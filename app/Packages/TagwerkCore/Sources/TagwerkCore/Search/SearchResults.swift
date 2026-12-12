@@ -7,7 +7,7 @@ public enum SearchFilter: Sendable, CaseIterable {
 
 /// Sections of the result list. The declaration order is the display order.
 public enum SearchSectionKind: Sendable, Hashable, CaseIterable {
-    case upcomingEvents, openTasks, completedTasks, online, pastEvents, notes, shopping, githubTargets, settings
+    case upcomingEvents, openTasks, completedTasks, online, pastEvents, notes, friends, shopping, githubTargets, settings
 }
 
 /// State of a GitHub issue found online; the first applicable one is shown.
@@ -65,6 +65,21 @@ public struct NoteSearchItem: Sendable, Hashable, Identifiable {
         self.updatedAt = updatedAt
         self.dayKey = dayKey
         self.routineDay = routineDay
+    }
+}
+
+/// A friend as the search sees it: the name is the only text that is searched; `detail` is shown in the row and never searched
+/// (it must not tell more than the name does, see the design of the friends: no notes, no history in the search).
+public struct FriendSearchItem: Sendable, Hashable, Identifiable {
+    public let id: UUID
+    public let name: String
+    /// The line under the name in the row ("Enge Freunde"); empty for none.
+    public let detail: String
+
+    public init(id: UUID, name: String, detail: String = "") {
+        self.id = id
+        self.name = name
+        self.detail = detail
     }
 }
 
@@ -145,6 +160,8 @@ public struct SearchInput: Sendable {
     public var online: [OnlineIssue]?
     /// Any order; the results sort by `updatedAt`, newest first.
     public var notes: [NoteSearchItem]
+    /// Every friend, in the order the rows should show (the app search only; the assistant gets none, see `AppTools+Search`).
+    public var friends: [FriendSearchItem]
     /// Already in the order of the shopping page.
     public var shopping: [ShoppingSearchItem]
     /// Hits in the settings, best first; only the first `SearchResults.settingsLimit` are shown.
@@ -155,7 +172,7 @@ public struct SearchInput: Sendable {
     public init(events: [CalendarEvent]? = nil, calendarNames: [String: String] = [:], openTasks: [TaskItem] = [],
                 completed: [CompletedTask] = [], online: [OnlineIssue]? = nil, notes: [NoteSearchItem] = [],
                 shopping: [ShoppingSearchItem] = [], settings: [SettingsSearchItem] = [],
-                githubTargets: [GitHubTargetSearchItem] = []) {
+                githubTargets: [GitHubTargetSearchItem] = [], friends: [FriendSearchItem] = []) {
         self.events = events
         self.calendarNames = calendarNames
         self.openTasks = openTasks
@@ -163,6 +180,7 @@ public struct SearchInput: Sendable {
         self.online = online
         self.notes = notes
         self.shopping = shopping
+        self.friends = friends
         self.settings = settings
         self.githubTargets = githubTargets
     }
@@ -174,6 +192,7 @@ public enum SearchRow: Sendable, Identifiable {
     case completed(CompletedGroup, SearchMatch)
     case online(OnlineIssue)
     case note(NoteSearchItem, SearchMatch)
+    case friend(FriendSearchItem, SearchMatch)
     case shopping(ShoppingSearchItem, SearchMatch)
     case setting(SettingsSearchItem)
     case githubTarget(GitHubTargetSearchItem)
@@ -185,6 +204,7 @@ public enum SearchRow: Sendable, Identifiable {
         case .completed(let group, _): "completed-\(group.id.source.rawValue)-\(group.id.rawValue)"
         case .online(let issue): "online-\(issue.id)"
         case .note(let note, _): "note-\(note.id.uuidString)"
+        case .friend(let friend, _): "friend-\(friend.id.uuidString)"
         case .shopping(let item, _): "shopping-\(item.id)"
         case .setting(let item): "setting-\(item.id)"
         case .githubTarget(let item): item.id
@@ -274,6 +294,10 @@ public struct SearchResults: Sendable {
                 .compactMap { note in
                     query.match(SearchDocument(noteText: note.text, kindLabel: note.kindLabel, scanText: note.scanText)).map { .note(note, $0) }
                 }
+            // Only the name is searched, never a note or an entry of the history.
+            rowsByKind[.friends] = input.friends.compactMap { friend in
+                query.match(SearchDocument(friendName: friend.name)).map { .friend(friend, $0) }
+            }
             rowsByKind[.shopping] = input.shopping.compactMap { item in
                 query.match(SearchDocument(shoppingName: item.name, quantity: item.quantity)).map { .shopping(item, $0) }
             }

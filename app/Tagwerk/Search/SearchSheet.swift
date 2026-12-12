@@ -18,6 +18,8 @@ struct SearchSheet: View {
     let onShowSetting: (String) -> Void
     /// A hit among the repositories and projects of GitHub: closes the search and shows the progress of that repository or project.
     let onShowGitHubTarget: (GitHubTargetSearchItem) -> Void
+    /// A hit among the friends: closes the search and shows the page of the person.
+    let onShowFriend: (FriendSearchItem) -> Void
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -40,7 +42,8 @@ struct SearchSheet: View {
          onShowNoteFolder: @escaping (NotesScope) -> Void = { _ in },
          onShowMorningDay: @escaping (PlanDay) -> Void = { _ in },
          onShowSetting: @escaping (String) -> Void = { _ in },
-         onShowGitHubTarget: @escaping (GitHubTargetSearchItem) -> Void = { _ in }) {
+         onShowGitHubTarget: @escaping (GitHubTargetSearchItem) -> Void = { _ in },
+         onShowFriend: @escaping (FriendSearchItem) -> Void = { _ in }) {
         self.model = model
         self.onShowDay = onShowDay
         self.onShowTask = onShowTask
@@ -48,6 +51,7 @@ struct SearchSheet: View {
         self.onShowMorningDay = onShowMorningDay
         self.onShowSetting = onShowSetting
         self.onShowGitHubTarget = onShowGitHubTarget
+        self.onShowFriend = onShowFriend
     }
 
     private var calendar: Calendar { environment.planning.calendar }
@@ -524,6 +528,11 @@ struct SearchSheet: View {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: Text("Öffnen")) { open(note) }
                 .accessibilityAction(named: Text("Im Ordner zeigen")) { showNoteFolder(note) }
+        case .friend(let item, let match):
+            SearchFriendRow(item: item, titleRanges: match.titleRanges)
+                .onTapGesture { onShowFriend(item) }
+                .accessibilityIdentifier(AccessibilityID.FriendsSearch.hit(item.name))
+                .accessibilityAddTraits(.isButton)
         case .setting(let item):
             SearchSettingRow(item: item)
                 .onTapGesture { onShowSetting(item.id) }

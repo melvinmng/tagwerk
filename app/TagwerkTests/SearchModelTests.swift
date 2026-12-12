@@ -101,6 +101,7 @@ struct SearchModelTests {
             case .completed(let group, _): group.latest.item.title
             case .online(let issue): issue.title
             case .note(let note, _): note.text.split(separator: "\n").first.map(String.init) ?? note.text
+            case .friend(let item, _): item.name
             case .shopping(let item, _): item.name
             case .setting(let item): item.title
             case .githubTarget(let item): item.title
