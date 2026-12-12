@@ -54,8 +54,14 @@ class FriendsUITestCase: UITestCase {
         scrollTo(element)
         XCTAssertTrue(element.waitForExistence(timeout: Self.timeout), "The row of \(name) is missing", file: file, line: line)
         element.tap()
-        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailLogContact].waitForExistence(timeout: Self.timeout),
-                      "The page of \(name) did not open", file: file, line: line)
+        // At the largest text size the header fills the screen; the list builds the buttons below it only once they are scrolled to.
+        let logContact = app.buttons[AccessibilityID.Friends.detailLogContact]
+        var swipes = 0
+        while !logContact.waitForExistence(timeout: swipes == 0 ? Self.timeout : 1), swipes < 12 {
+            dragPage(towardsTop: false)
+            swipes += 1
+        }
+        XCTAssertTrue(logContact.exists, "The page of \(name) did not open", file: file, line: line)
     }
 
     /// The "+" menu of the list › one of its entries.
@@ -78,7 +84,9 @@ class FriendsUITestCase: UITestCase {
 
     /// The page of a person › the sheet "Kontakt festhalten".
     func openContactSheet(file: StaticString = #filePath, line: UInt = #line) {
-        app.buttons[AccessibilityID.Friends.detailLogContact].tap()
+        let logContact = app.buttons[AccessibilityID.Friends.detailLogContact]
+        scrollTo(logContact, maxSwipes: 12, file: file, line: line)
+        logContact.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.contactSave].waitForExistence(timeout: Self.timeout),
                       "The sheet \"Kontakt festhalten\" did not open", file: file, line: line)
     }

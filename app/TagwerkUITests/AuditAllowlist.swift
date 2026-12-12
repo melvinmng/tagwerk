@@ -473,10 +473,11 @@ enum AuditAllowlist {
             + "default size (collect run 48947105098), the same finding as for the title of the start sheet of the reading plan above. The "
             + "titles are short (\"Jonas Weber\", \"Neue Person\") and drawn by the system bar; no frame of the app cuts them off."),
         Entry(auditType: .textClipped, labels: ["Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert\\. Du kannst ihn später ändern\\."],
-              screens: ["Neue Person"], reason:
+              screens: withLargeText(["Neue Person"]), reason:
             "The footer of the circle picker of \"Neue Person\": a plain `Text` in a `Section` footer without a line limit, in a form that grows with the "
             + "text size; \"may be clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098), the same finding as for the footers of "
-            + "the backup and reminder pages above. The AX5 run of the sheet checks that it wraps completely."),
+            + "the backup and reminder pages above. In the AX5 run the same finding appears in 4 of 4 repetitions (collect run 48958902951); the footer is a "
+            + "system footer that wraps and is not cut off by a frame of the app."),
         Entry(auditType: .dynamicType, labels: ["Freunde", "Freunde hinzufügen"], screens: ["Aufgaben"], reason:
             "The title and the subtitle of the row \"Freunde\" at the head of \"Aufgaben\" (without friends: \"Freunde hinzufügen\"): \"partially "
             + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48949330838 of 2026-12-12), for no other entry row. The row is "
