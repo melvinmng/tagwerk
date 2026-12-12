@@ -69,6 +69,7 @@ enum DemoData {
             seedCompletedTasks(environment)
             seedNotes(environment)
             if UITestMode.isFriendsRequested { seedFriends(environment) }
+            if UITestMode.isWaitingRequested { await seedWaiting(environment) }
             // Phase 4: the widget reads the demo plan right away.
             environment.writeSnapshot()
             // The seeding wrote through its own store; the gateway's store reports that later and the app reloads.
@@ -214,6 +215,71 @@ enum DemoData {
         _ = add("Tim", "Krüger", .friends, [(10, .met)])
         _ = add("Sophie", "Brandt", .acquaintances)
         if let mara = add("Mara", "Vogel", .friends, [(60, .met)]) { store.setPaused(mara.id, true) }
+    }
+
+    /// Waiting marks for the UI tests (`-TagwerkUITestWaiting`): six local tasks with a mark and two marks whose task is gone. Every day
+    /// is counted from today (the clock of the store), so the sections are the same on every day of the run. With the standard rule the
+    /// list shows "Nachfassen" with two rows and "Warte auf" with three tasks and one hint line (four tasks with the GitHub source),
+    /// "Vertrag zurückschicken" stays in "Heute" with its badge, and the day page says that three waiting tasks rest.
+    private static func seedWaiting(_ environment: AppEnvironment) async {
+        let context = environment.modelContainer.mainContext
+        let store = environment.waitingStore
+        let calendar = store.calendar
+        let today = store.today
+        func day(_ offset: Int) -> PlanDay { today.adding(days: offset, calendar: calendar) }
+        func due(_ offset: Int?) -> DueDate? {
+            offset.map { let target = day($0); return DueDate(year: target.year, month: target.month, day: target.day) }
+        }
+        /// The mark was set `daysAgo` days ago at 09:00.
+        func created(_ daysAgo: Int) -> Date { day(-daysAgo).date(wallMinutes: 9 * 60, calendar: calendar) }
+
+        struct Row {
+            let title: String
+            let dueOffset: Int?
+            let person: String
+            let note: String
+            let followUpOffset: Int?
+            let waitedDays: Int
+        }
+        let rows = [
+            Row(title: "Angebot Druckerei prüfen", dueOffset: 4, person: "Anna Weber", note: "Korrigiertes Angebot mit Staffelpreisen",
+                followUpOffset: 0, waitedDays: 5),
+            Row(title: "Rückruf Steuerberater", dueOffset: nil, person: "Hr. Brandt", note: "", followUpOffset: -3, waitedDays: 8),
+            Row(title: "Vertrag zurückschicken", dueOffset: 0, person: "Kanzlei Brandt", note: "", followUpOffset: 2, waitedDays: 1),
+            Row(title: "Logo-Varianten", dueOffset: nil, person: "Mira", note: "", followUpOffset: 3, waitedDays: 2),
+            Row(title: "Kaution zurück?", dueOffset: nil, person: "", note: "", followUpOffset: 7, waitedDays: 21),
+            Row(title: "Folien einsammeln", dueOffset: 4, person: "Lea", note: "", followUpOffset: nil, waitedDays: 3),
+        ]
+        for row in rows {
+            let task = LocalTask(title: row.title)
+            task.due = due(row.dueOffset)
+            context.insert(task)
+        }
+        try? context.save()
+        await environment.taskList.reload()
+        for row in rows {
+            guard let item = environment.taskList.items.first(where: { $0.title == row.title && $0.id.source == .local }) else { continue }
+            let value = WaitingMarkValue(
+                taskKey: item.id.key, personName: row.person, friendID: nil, note: row.note, followUp: row.followUpOffset.map(day),
+                createdAt: created(row.waitedDays), updatedAt: created(row.waitedDays), title: item.title,
+                containerName: item.container.name, urlString: nil, detachedSince: nil, detachedReason: nil, detachedDetail: "",
+                since: day(-row.waitedDays))
+            store.restore(value)
+        }
+        let yesterday = today.adding(days: -1, calendar: calendar).date(wallMinutes: 9 * 60, calendar: calendar)
+        // Gone from Reminders (completed or deleted there): the hint line says so.
+        store.restore(WaitingMarkValue(
+            taskKey: "reminders:demo-missing", personName: "Hr. Brandt", friendID: nil, note: "", followUp: day(2),
+            createdAt: created(6), updatedAt: created(6), title: "Steuerbescheid abwarten", containerName: "Privat", urlString: nil,
+            detachedSince: yesterday, detachedReason: nil, detachedDetail: "", since: day(-6)))
+        // Handed over on GitHub; only shown while the in-memory GitHub source is registered (`-TagwerkUITestGitHubTasks`).
+        store.restore(WaitingMarkValue(
+            taskKey: "github:demo-handed-over", personName: "Mira", friendID: nil, note: "", followUp: day(3),
+            createdAt: created(4), updatedAt: created(4), title: "Logo abstimmen", containerName: "beispiel/demo",
+            urlString: "https://github.com/beispiel/demo/issues/99", detachedSince: yesterday, detachedReason: .handedOver,
+            detachedDetail: "@mira", since: day(-4)))
+        await environment.taskList.reload()
+        await environment.planning.reload()
     }
 
     /// The three people that "Aus Kontakten auswählen …" hands over in the UI tests (`-TagwerkUITestFriends`; the picker of the system

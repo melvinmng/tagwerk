@@ -802,6 +802,18 @@ final class AppEnvironment {
         requestedTab = 1
     }
 
+    /// Counts the requests to show the section "Warte auf" of the task list; the list scrolls to it when the number changes.
+    private(set) var waitingRevealRequests = 0
+
+    /// Shows the task list with the section "Warte auf" opened (the day page's line "n wartende Aufgaben ruhen"). Replaces whatever was
+    /// pushed on the tab "Aufgaben".
+    func showWaiting() {
+        settings.waitingSectionExpanded = true
+        tasksPath = []
+        requestedTab = 1
+        waitingRevealRequests += 1
+    }
+
     /// "Heute nicht" on the Bible Study reminder: the calendar day is remembered and the reminder of today goes at once. The
     /// planner leaves the day out from now on, so the next run does not bring it back.
     func skipBibleStudyToday() async {
