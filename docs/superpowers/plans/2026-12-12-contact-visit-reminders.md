@@ -257,7 +257,7 @@ Jede Änderung endet mit `save()` und erhöht `revision` (beobachtbar, wie `Note
 - `AppSettingsBackup`: die drei Zeiträume und drei Schalter als optionale Felder (Muster `adviceShowsInMorning`, `:1518, 1659, 1778`); `friendSuggestionDoneDayKey` wie `adviceSeenDayKey` behandeln (nachlesen, ob Tageszustände gesichert werden).
 - `BackupCoverage.excluded["FriendSuggestionDismissal"]`: „Calendar suggestions the user declined; keyed by calendar event identifiers of this device, so they mean nothing on another one.“
 - `BackupCoverageView.backedUp`: neue Zeile „Freunde mit Verlauf und Notizen“.
-- Hinweis für den Besitzer: Eine unverschlüsselte Sicherung enthält damit Namen, Geburtstage, Notizen und Vorschaubilder (Risiko R8).
+- Hinweis für den Besitzer: Eine unverschlüsselte Sicherung enthält damit Namen, Geburtstage, Notizen und Vorschaubilder (Risiko R8). Entschieden am 12.12.2026: Das bleibt so, auch unverschlüsselte Sicherungen enthalten die Freunde samt Bildern.
 
 ## Oberfläche
 
@@ -652,7 +652,7 @@ Am iPhone, jeweils nach der Installation des genannten Strangs. Vor der ersten I
 | R5 | Fehltreffer bei Kalendervorschlägen (häufige Vornamen, Serientermine). | wahrscheinlich | Ganzwort-Regel, eindeutiger Vorname, höchstens drei, „Nein“ wird gemerkt, Schalter; Tests in Task 5.1. |
 | R6 | Namen gelangen über den Aufgabentitel an die KI-Planung. | tritt ein, sobald „Als Aufgabe übernehmen“ genutzt wird und die KI-Planung an ist | Fußtext im Tagesstart; vom Besitzer so entschieden. |
 | R7 | Die Aktion „Freund gesehen“ macht Vornamen und Namen für die Kurzbefehle-App und Siri auf dem Gerät sichtbar (`FriendEntity`). | sicher, auf dem Gerät | Nur Name, keine Notiz, kein Verlauf; im Pull Request von S4 nennen. |
-| R8 | Eine unverschlüsselte Sicherung enthält Namen, Geburtstage, Notizen und Bilder. | sicher | Zeile in „Was wird gesichert?“; die Verschlüsselung der Sicherung ist vorhanden. |
+| R8 | Eine unverschlüsselte Sicherung enthält Namen, Geburtstage, Notizen und Bilder. | sicher | Zeile in „Was wird gesichert?“; die Verschlüsselung der Sicherung ist vorhanden. Besitzer am 12.12.2026: bewusst akzeptiert, Bilder bleiben auch in unverschlüsselten Sicherungen. |
 | R9 | Schema-Erweiterung um drei Modelle und sieben Einstellungsfelder. | gering (nur Neues mit Standardwerten) | Test mit Sicherung von vor S1; Sicherung vor der ersten Installation. |
 | R10 | Neues Feld `attendeeNames` verändert Vergleiche von `CalendarEvent`. | gering | Prüfung in Task 5.2, `S5-BESTAND`. |
 | R11 | Gewichte, Rhythmus und Vorwarnzeit sind ungeprüfte Setzungen. | sicher | Kreise einstellbar; nach einigen Wochen Nutzung prüfen. |
