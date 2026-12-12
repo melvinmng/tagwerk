@@ -455,23 +455,38 @@ final class PlanningModel {
 
     /// The plans of days outside (or inside) the shown range, computed like `reload()` without changing what is shown.
     /// Page previews ask for the deadlines too; the AI view does not need them.
-    func dayPlans(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true) async -> [DayPlan] {
-        await dayPlansAndState(in: range, withDeadlines: withDeadlines).plans
+    ///
+    /// `hypothetical` are events that exist in memory only (the event probe): they are added to the events read from the
+    /// calendar, in calendars that are read, and go through every rule a stored event goes through. `extraTravelOverrides`
+    /// are travel decisions that exist in memory only, added to the stored ones. Nothing is written; with the empty
+    /// defaults the result is the one of a plain call.
+    func dayPlans(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true, hypothetical: [CalendarEvent] = [],
+                  extraTravelOverrides: [TravelOverride] = []) async -> [DayPlan] {
+        await dayPlansAndState(in: range, withDeadlines: withDeadlines, hypothetical: hypothetical,
+                               extraTravelOverrides: extraTravelOverrides).plans
     }
 
     /// The plans of `range` with the derived state of its events that the pages show: merge suggestions, deadline
-    /// event IDs and preparation targets. Changes nothing that is shown.
-    private func dayPlansAndState(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true) async
+    /// event IDs and preparation targets. Changes nothing that is shown. `links` are the links of the events of the range
+    /// as they were resolved, including those of deadline events (a plan lists only the blocks of its day).
+    func dayPlansAndState(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true, hypothetical: [CalendarEvent] = [],
+                          extraTravelOverrides: [TravelOverride] = []) async
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
-            preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock]) {
+            preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
         let open = taskList.items.filter { !$0.isCompleted }
         let series = await recurringSeries(open: open)
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let raw = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        let readable = readableCalendarIDs()
+        var raw = calendarStore.events(in: interval, calendarIDs: readable)
+        // An event that does not exist yet is seen like one that does: in the range and in a calendar that is read.
+        raw += hypothetical.filter { event in
+            event.end > interval.start && event.start < interval.end && (readable?.contains(event.calendarID) ?? true)
+        }
         let marked = deadlineMarks.markedIDs(in: raw)
-        let (events, merges) = markedEvents(raw, keeping: marked)
+        // Events that exist in memory only must not leave their ID in the state of the shown merges.
+        let (events, merges) = markedEvents(raw, keeping: marked, recordsMerges: hypothetical.isEmpty)
         let deadlineIDs = deadlineIDs(in: events, marked: marked)
         let links = Dictionary(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map { ($0.eventID, $0.taskID) },
                                uniquingKeysWith: { first, _ in first })
@@ -485,7 +500,8 @@ final class PlanningModel {
         let overrides = planStore.overrides(in: range)
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
-        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let travelOverrides = settings.travelTimeEnabled
+            ? TravelOverrideStore(context: marks.modelContext).all() + extraTravelOverrides : []
         let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
@@ -500,7 +516,7 @@ final class PlanningModel {
                                   includeTravel: true))
             day = day.adding(days: 1, calendar: calendar)
         }
-        return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:])
+        return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:], links)
     }
 
     /// The state of the shown day page besides `days`.
@@ -1227,7 +1243,9 @@ final class PlanningModel {
 
     /// Applies Tagwerk's free marks and accepted merges; returns the undecided merge suggestions. Events in
     /// `keeping` (marked as deadlines) never take part in merging, so a deadline is never hidden.
-    private func markedEvents(_ raw: [CalendarEvent], keeping: Set<String> = []) -> ([CalendarEvent], [MergeSuggestion]) {
+    /// `recordsMerges: false` leaves the memory of the applied merges alone (events that exist in memory only).
+    private func markedEvents(_ raw: [CalendarEvent], keeping: Set<String> = [],
+                              recordsMerges: Bool = true) -> ([CalendarEvent], [MergeSuggestion]) {
         let freeMarks = marks.allMarks()
         var events = raw.map { event in
             var event = event
@@ -1235,7 +1253,10 @@ final class PlanningModel {
             return event
         }
         // Switching merging off ("Termine zusammenfassen") shows every event and asks nothing.
-        guard settings.mergeDuplicateEvents else { appliedMerges = [:]; return (events, []) }
+        guard settings.mergeDuplicateEvents else {
+            if recordsMerges { appliedMerges = [:] }
+            return (events, [])
+        }
         let decisions = marks.mergeDecisions()
         var hidden = [String: MergeSuggestion]()
         var open: [MergeSuggestion] = []
@@ -1250,7 +1271,7 @@ final class PlanningModel {
         // The kept event names the calendars of its hidden copies ("2 Kalender").
         var merges: [String: [MergeSuggestion]] = [:]
         for suggestion in hidden.values { merges[suggestion.keptID, default: []].append(suggestion) }
-        appliedMerges.merge(merges) { _, new in new }
+        if recordsMerges { appliedMerges.merge(merges) { _, new in new } }
         events = events.filter { hidden[$0.id] == nil }.map { event in
             var event = event
             event.mergedCalendarIDs = (merges[event.id] ?? []).map(\.placeholderCalendarID)
