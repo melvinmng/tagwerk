@@ -125,7 +125,7 @@ struct DayPlanSolverTests {
         // After the event only 09:00-09:50 and then 10:40-12:00 are free: a 60-minute block goes into the second gap.
         let scenario = DayScenario(events: [600..<630], tasks: [ScenarioTask("local:a", 60)])
         let solver = DayPlanSolver(request: scenario.request())
-        let plan = solver.decode(order: [0], variant: .direct)
+        let plan = solver.decode(order: [0], variant: .direct, recordSteps: true)
         #expect(plan.steps.count == 1)
         #expect(plan.steps[0].start == 10 * 60 + 40)
         #expect(plan.steps[0].gapStart == 10 * 60 + 40)

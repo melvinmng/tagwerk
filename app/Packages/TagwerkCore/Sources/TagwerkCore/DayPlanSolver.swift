@@ -108,8 +108,9 @@ struct DayPlanSolver: Sendable {
 
     func cost(_ plan: DecodedPlan) -> Int { varietyWeight * plan.excessQuarterHours + plan.inversions }
 
-    /// Places the candidates in the given order (rank indices). A candidate that fits nowhere stays unplaced.
-    func decode(order: [Int], variant: DecodeVariant) -> DecodedPlan {
+    /// Places the candidates in the given order (rank indices). A candidate that fits nowhere stays unplaced. The steps are
+    /// only recorded on request, because the search decodes tens of thousands of orders and needs the steps of one.
+    func decode(order: [Int], variant: DecodeVariant, recordSteps: Bool = false) -> DecodedPlan {
         var gaps = initialGaps
         var slots = fixedSlots
         var scratch: [StrainSlot] = []
@@ -168,9 +169,11 @@ struct DayPlanSolver: Sendable {
             guard chosenGap >= 0 else { continue }
 
             let gap = gaps[chosenGap]
-            let earlier = gaps[..<chosenGap].filter { $0.length >= minimum }
-            steps.append(DecodeStep(candidate: index, start: chosenStart, gapStart: gap.start,
-                                    earlierGapsAllShorter: !earlier.isEmpty && earlier.allSatisfy { $0.length < length }))
+            if recordSteps {
+                let earlier = gaps[..<chosenGap].filter { $0.length >= minimum }
+                steps.append(DecodeStep(candidate: index, start: chosenStart, gapStart: gap.start,
+                                        earlierGapsAllShorter: !earlier.isEmpty && earlier.allSatisfy { $0.length < length }))
+            }
             starts[index] = chosenStart
             let placed = StrainSlot(start: chosenStart, end: chosenStart + length, weight: weight)
             slots.insert(placed, at: DayPlanSolver.insertionIndex(of: placed, in: slots))
@@ -202,5 +205,111 @@ struct DayPlanSolver: Sendable {
             if StrainSlot.isBefore(slots[middle], slot) { low = middle + 1 } else { high = middle }
         }
         return low
+    }
+}
+
+// MARK: - Search
+
+/// What the search found.
+struct DaySearchResult: Sendable {
+    var plan: DecodedPlan
+    /// The order of the candidates (rank indices) that produced the plan.
+    var order: [Int]
+    var variant: DecodeVariant
+    /// The smallest overrun among all tried plans that leave the same candidates unplaced. `nil` when the search did not try
+    /// every order, or when the variety setting is off.
+    var smallestExcessWithSameOverflow: Int?
+}
+
+extension DayPlanSolver {
+    /// Up to `exhaustiveLimit` candidates every order is decoded in both variants (only the direct one when variety is off);
+    /// from one more on, an improvement search starts at the rank order (design §5.7). Both are deterministic: orders are
+    /// visited in lexicographic order of their rank indices, moves by position, and the comparison of plans is a total order.
+    func search(exhaustiveLimit: Int, maximumPasses: Int? = nil) -> DaySearchResult {
+        let variants: [DecodeVariant] = varietyWeight > 0 ? [.direct, .spread] : [.direct]
+        if candidates.count <= exhaustiveLimit { return exhaustiveSearch(variants: variants) }
+        return improvementSearch(variants: variants, maximumPasses: maximumPasses)
+    }
+
+    private static func overflowKey(_ plan: DecodedPlan) -> [UInt8] {
+        plan.starts.map { $0 < 0 ? UInt8(1) : UInt8(0) }
+    }
+
+    private func exhaustiveSearch(variants: [DecodeVariant]) -> DaySearchResult {
+        var order = Array(candidates.indices)
+        var best: DaySearchResult?
+        var smallest: [[UInt8]: Int] = [:]
+        repeat {
+            for variant in variants {
+                let plan = decode(order: order, variant: variant)
+                if varietyWeight > 0 {
+                    let key = DayPlanSolver.overflowKey(plan)
+                    smallest[key] = min(smallest[key] ?? .max, plan.excessQuarterHours)
+                }
+                if let current = best {
+                    if isBetter(plan, than: current.plan) {
+                        best = DaySearchResult(plan: plan, order: order, variant: variant, smallestExcessWithSameOverflow: nil)
+                    }
+                } else {
+                    best = DaySearchResult(plan: plan, order: order, variant: variant, smallestExcessWithSameOverflow: nil)
+                }
+            }
+        } while DayPlanSolver.advance(&order)
+        guard var result = best else {
+            return DaySearchResult(plan: decode(order: [], variant: .direct), order: [], variant: .direct,
+                                   smallestExcessWithSameOverflow: nil)
+        }
+        if varietyWeight > 0 { result.smallestExcessWithSameOverflow = smallest[DayPlanSolver.overflowKey(result.plan)] }
+        return result
+    }
+
+    private func improvementSearch(variants: [DecodeVariant], maximumPasses: Int?) -> DaySearchResult {
+        let count = candidates.count
+        let passes = min(count, maximumPasses ?? count)
+        var best: DaySearchResult?
+        for variant in variants {
+            var order = Array(candidates.indices)
+            var current = decode(order: order, variant: variant)
+            for _ in 0..<passes {
+                var improvedOrder: [Int]?
+                var improvedPlan: DecodedPlan?
+                for from in 0..<count {
+                    for to in 0..<count where from != to {
+                        var moved = order
+                        let element = moved.remove(at: from)
+                        moved.insert(element, at: to)
+                        let plan = decode(order: moved, variant: variant)
+                        guard isBetter(plan, than: current) else { continue }
+                        if let known = improvedPlan, !isBetter(plan, than: known) { continue }
+                        improvedOrder = moved
+                        improvedPlan = plan
+                    }
+                }
+                guard let nextOrder = improvedOrder, let nextPlan = improvedPlan else { break }
+                order = nextOrder
+                current = nextPlan
+            }
+            if let known = best {
+                if isBetter(current, than: known.plan) {
+                    best = DaySearchResult(plan: current, order: order, variant: variant, smallestExcessWithSameOverflow: nil)
+                }
+            } else {
+                best = DaySearchResult(plan: current, order: order, variant: variant, smallestExcessWithSameOverflow: nil)
+            }
+        }
+        return best ?? DaySearchResult(plan: decode(order: [], variant: .direct), order: [], variant: .direct,
+                                       smallestExcessWithSameOverflow: nil)
+    }
+
+    /// Moves `order` to the next permutation in lexicographic order; false after the last one.
+    static func advance(_ order: inout [Int]) -> Bool {
+        var pivot = order.count - 2
+        while pivot >= 0, order[pivot] >= order[pivot + 1] { pivot -= 1 }
+        guard pivot >= 0 else { return false }
+        var swap = order.count - 1
+        while order[swap] <= order[pivot] { swap -= 1 }
+        order.swapAt(pivot, swap)
+        order[(pivot + 1)...].reverse()
+        return true
     }
 }

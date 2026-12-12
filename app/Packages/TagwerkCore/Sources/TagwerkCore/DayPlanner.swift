@@ -43,3 +43,201 @@ public struct DayPlanRequest: Sendable, Hashable {
         self.rules = rules
     }
 }
+
+// MARK: - Proposal
+
+/// Why a block stands where it stands (design §5.9); the first applicable line.
+public enum PlacementReason: String, Sendable, Hashable, Codable {
+    /// The task has a deadline with a time; the block ends before it.
+    case deadline
+    /// The start follows the recovery rule: the pause after the block before is kept free.
+    case pauseBefore
+    /// The block moved away from the rank order so that demanding tasks do not follow each other.
+    case alternation
+    /// The block moved away from the rank order so that a task of higher rank still finds room.
+    case madeRoom
+    /// The next task by rank went into the first gap that fits.
+    case firstFit
+}
+
+/// One block of the proposal.
+public struct DayPlacement: Sendable, Hashable {
+    public var taskKey: String
+    /// Elapsed minutes since the start of the day.
+    public var start: Int
+    public var minutes: Int
+    /// `nil` when the task is not rated.
+    public var load: CognitiveLoad?
+    public var reason: PlacementReason
+    /// For `firstFit`: earlier free gaps existed, but all were shorter than this many minutes.
+    public var earlierGapsShorterThan: Int?
+
+    public var end: Int { start + minutes }
+
+    public init(taskKey: String, start: Int, minutes: Int, load: CognitiveLoad?, reason: PlacementReason,
+                earlierGapsShorterThan: Int? = nil) {
+        self.taskKey = taskKey
+        self.start = start
+        self.minutes = minutes
+        self.load = load
+        self.reason = reason
+        self.earlierGapsShorterThan = earlierGapsShorterThan
+    }
+}
+
+/// Why a candidate got no block (design §5.10). The reasons "rejected by the person" and "failed on apply" belong to the app.
+public enum LeftOverReason: Sendable, Hashable {
+    /// No gap lets a block end before the deadline; `longestMinutesBeforeDeadline` is the most free time in a row before it.
+    case deadlineUnreachable(longestMinutesBeforeDeadline: Int)
+    /// Even the empty gaps of the day are shorter than the block.
+    case noGapLargeEnough(neededMinutes: Int, longestGapMinutes: Int)
+    /// There would have been room, but tasks of higher rank use it.
+    case takenByHigherRank(neededMinutes: Int, longestRemainingGapMinutes: Int)
+    /// The finished plan failed the check of the existing rules; a programming error that is handled, not hidden.
+    case validationFailed
+
+    public var code: String {
+        switch self {
+        case .deadlineUnreachable: "deadlineUnreachable"
+        case .noGapLargeEnough: "noGapLargeEnough"
+        case .takenByHigherRank: "takenByHigherRank"
+        case .validationFailed: "validationFailed"
+        }
+    }
+}
+
+/// A candidate that got no block.
+public struct DayLeftOver: Sendable, Hashable {
+    public var taskKey: String
+    public var minutes: Int
+    public var reason: LeftOverReason
+
+    public init(taskKey: String, minutes: Int, reason: LeftOverReason) {
+        self.taskKey = taskKey
+        self.minutes = minutes
+        self.reason = reason
+    }
+}
+
+/// Why a stretch is longer than the focus length.
+public enum StrainCause: String, Sendable, Hashable, Codable {
+    /// No tried plan with the same candidates placed has a smaller overrun.
+    case noAlternative
+    /// A plan with a smaller overrun exists; the rank order weighed more under the chosen variety.
+    case rankKept
+    /// The improvement search ran, so a better arrangement may exist that it did not find.
+    case notExhaustive
+}
+
+/// A soft finding (design §5.10). Warnings never block anything.
+public enum DayPlanWarning: Sendable, Hashable {
+    /// Two or more blocks in a row, without relief, carry more load than the focus length. `taskKeys` are the new blocks of
+    /// the stretch; `cause` is `nil` where the planner's search is not known (an assessed plan from elsewhere).
+    case strainStretch(taskKeys: [String], startMinute: Int, endMinute: Int, loadMinutes: Int, focusMinutes: Int,
+                       cause: StrainCause?)
+    /// One block alone carries more load than the focus length.
+    case longBlock(taskKey: String, loadMinutes: Int, focusMinutes: Int)
+    /// At least half of the candidates are not rated, so the variety rule works only in part.
+    case unratedShare(unrated: Int, total: Int)
+
+    public var code: String {
+        switch self {
+        case .strainStretch: "strainStretch"
+        case .longBlock: "longBlock"
+        case .unratedShare: "unratedShare"
+        }
+    }
+}
+
+/// The result of `planDay`.
+public struct DayPlanProposal: Sendable, Hashable {
+    /// Chronological.
+    public var placements: [DayPlacement]
+    /// In rank order.
+    public var leftOver: [DayLeftOver]
+    public var warnings: [DayPlanWarning]
+    public var cost: PlanCost
+    /// Every order of the candidates was tried; otherwise the plan is a local optimum of the improvement search.
+    public var searchedEveryOrder: Bool
+
+    public var leftOverMinutes: Int { leftOver.reduce(0) { $0 + $1.minutes } }
+
+    public init(placements: [DayPlacement], leftOver: [DayLeftOver], warnings: [DayPlanWarning], cost: PlanCost,
+                searchedEveryOrder: Bool) {
+        self.placements = placements
+        self.leftOver = leftOver
+        self.warnings = warnings
+        self.cost = cost
+        self.searchedEveryOrder = searchedEveryOrder
+    }
+}
+
+/// Plans one day by rules (design §5). Pure: the same request gives the same proposal, whatever the order of the lists in it.
+/// Existing events and blocks are never touched; the proposal only adds blocks.
+///
+/// - Parameters:
+///   - exhaustiveLimit: up to this many candidates every order is tried (tests lower or raise it to compare the searches).
+///   - maximumPasses: upper bound of the passes of the improvement search; `nil` allows as many passes as candidates.
+public func planDay(_ request: DayPlanRequest, exhaustiveLimit: Int = DayPlannerConstants.exhaustiveLimit,
+                    maximumPasses: Int? = nil) -> DayPlanProposal {
+    let solver = DayPlanSolver(request: request)
+    let found = solver.search(exhaustiveLimit: exhaustiveLimit, maximumPasses: maximumPasses)
+    let plan = found.plan
+    let identity = Array(solver.candidates.indices)
+    let baseline = solver.decode(order: identity, variant: .direct)
+    let traced = solver.decode(order: found.order, variant: found.variant, recordSteps: true)
+
+    // How the overflow of the baseline compares with the chosen plan: positive when the baseline leaves a candidate of
+    // higher rank unplaced.
+    var overflowOrder = 0
+    for index in identity {
+        let left = baseline.starts[index] < 0, right = plan.starts[index] < 0
+        if left != right { overflowOrder = left ? 1 : -1; break }
+    }
+
+    var placements: [DayPlacement] = []
+    for step in traced.steps {
+        let candidate = solver.candidates[step.candidate]
+        var reason = PlacementReason.firstFit
+        if candidate.limit != nil {
+            reason = .deadline
+        } else if step.start != step.gapStart {
+            reason = .pauseBefore
+        } else if baseline.starts[step.candidate] >= 0, baseline.starts[step.candidate] != step.start {
+            if overflowOrder > 0 {
+                reason = .madeRoom
+            } else if overflowOrder == 0, baseline.excessQuarterHours > plan.excessQuarterHours {
+                reason = .alternation
+            }
+        }
+        placements.append(DayPlacement(
+            taskKey: candidate.key, start: step.start, minutes: candidate.minutes, load: candidate.load, reason: reason,
+            earlierGapsShorterThan: reason == .firstFit && step.earlierGapsAllShorter ? candidate.minutes : nil))
+    }
+    placements.sort { $0.start < $1.start }
+
+    let longestGap = solver.initialGaps.map(\.length).max() ?? 0
+    let longestRemaining = plan.remainingGaps.map(\.length).max() ?? 0
+    var leftOver: [DayLeftOver] = []
+    for (index, candidate) in solver.candidates.enumerated() where plan.starts[index] < 0 {
+        let reason: LeftOverReason
+        let beforeDeadline = candidate.limit.map { limit in
+            solver.initialGaps.map { max(0, min($0.end, limit) - $0.start) }.max() ?? 0
+        }
+        if candidate.limitIsUnreachable {
+            reason = .deadlineUnreachable(longestMinutesBeforeDeadline: 0)
+        } else if let beforeDeadline, beforeDeadline < candidate.minutes {
+            reason = .deadlineUnreachable(longestMinutesBeforeDeadline: beforeDeadline)
+        } else if candidate.minutes > longestGap {
+            reason = .noGapLargeEnough(neededMinutes: candidate.minutes, longestGapMinutes: longestGap)
+        } else {
+            reason = .takenByHigherRank(neededMinutes: candidate.minutes, longestRemainingGapMinutes: longestRemaining)
+        }
+        leftOver.append(DayLeftOver(taskKey: candidate.key, minutes: candidate.minutes, reason: reason))
+    }
+
+    return DayPlanProposal(
+        placements: placements, leftOver: leftOver, warnings: [],
+        cost: PlanCost(excessQuarterHours: plan.excessQuarterHours, inversions: plan.inversions, variety: request.rules.variety),
+        searchedEveryOrder: solver.candidates.count <= exhaustiveLimit)
+}
