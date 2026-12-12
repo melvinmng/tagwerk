@@ -236,6 +236,22 @@ public func planDay(_ request: DayPlanRequest, exhaustiveLimit: Int = DayPlanner
         leftOver.append(DayLeftOver(taskKey: candidate.key, minutes: candidate.minutes, reason: reason))
     }
 
+    // Self-check (design §5.7 step 7): the result must pass the existing hard checks. A failure is a programming error; the
+    // block moves to the left-over tasks instead of reaching the person.
+    if let day = request.input.days.first, !placements.isEmpty {
+        let output = DayPlanOutput(blocks: placements.map { DayPlanner.block(for: $0, day: day) }, unscheduled: [], risks: [],
+                                   estimates: [])
+        let failed = Set(validate(.day(output), input: request.input).violations.map(\.taskId))
+        if !failed.isEmpty {
+            for placement in placements where failed.contains(placement.taskKey) {
+                leftOver.append(DayLeftOver(taskKey: placement.taskKey, minutes: placement.minutes, reason: .validationFailed))
+            }
+            placements.removeAll { failed.contains($0.taskKey) }
+        }
+    }
+    let rankIndex = Dictionary(solver.candidates.enumerated().map { ($1.key, $0) }, uniquingKeysWith: { first, _ in first })
+    leftOver.sort { (rankIndex[$0.taskKey] ?? .max) < (rankIndex[$1.taskKey] ?? .max) }
+
     let cause: StrainCause
     if solver.candidates.count > exhaustiveLimit {
         cause = .notExhaustive
@@ -244,13 +260,39 @@ public func planDay(_ request: DayPlanRequest, exhaustiveLimit: Int = DayPlanner
     } else {
         cause = .noAlternative
     }
+    let assessed = placements.map { AssessedBlock(taskKey: $0.taskKey, range: $0.start..<$0.end, load: $0.load) }
     let warnings = DayPlanAssessment.warnings(
-        newBlocks: placements.map { AssessedBlock(taskKey: $0.taskKey, range: $0.start..<$0.end, load: $0.load) },
-        fixedBlocks: solver.fixedSlots.map(\.block), breakers: solver.breakerRanges, rules: request.rules,
-        unrated: solver.candidates.filter { $0.load == nil }.count, total: solver.candidates.count, cause: cause)
+        newBlocks: assessed, fixedBlocks: solver.fixedSlots.map(\.block), breakers: solver.breakerRanges,
+        rules: request.rules, unrated: solver.candidates.filter { $0.load == nil }.count, total: solver.candidates.count,
+        cause: cause)
+    let cost = DayPlanAssessment.cost(newBlocks: assessed, fixedSlots: solver.fixedSlots, breakers: solver.breakers,
+                                      separation: solver.separation, rules: request.rules, rankIndex: rankIndex)
 
-    return DayPlanProposal(
-        placements: placements, leftOver: leftOver, warnings: warnings,
-        cost: PlanCost(excessQuarterHours: plan.excessQuarterHours, inversions: plan.inversions, variety: request.rules.variety),
-        searchedEveryOrder: solver.candidates.count <= exhaustiveLimit)
+    return DayPlanProposal(placements: placements, leftOver: leftOver, warnings: warnings, cost: cost,
+                           searchedEveryOrder: solver.candidates.count <= exhaustiveLimit)
+}
+
+enum DayPlanner {
+    /// The block of the existing checks for a placement: wall-clock "HH:mm" on the planning day.
+    static func block(for placement: DayPlacement, day: PlanInputDay) -> PlanBlock {
+        PlanBlock(taskId: placement.taskKey, start: clockText(day.wallMinutes(forElapsed: placement.start)),
+                  minutes: placement.minutes, reason: placement.reason.rawValue)
+    }
+
+    static func clockText(_ minutes: Int) -> String {
+        let hours = minutes / 60 % 24, rest = minutes % 60
+        return (hours < 10 ? "0" : "") + String(hours) + ":" + (rest < 10 ? "0" : "") + String(rest)
+    }
+}
+
+extension DayPlanProposal {
+    /// The proposal in the form of the existing checks and of the AI planner's answer: blocks in wall-clock time, with the
+    /// code of the reason as text, and the left-over tasks as unscheduled.
+    public func output(for input: PlanInput) -> DayPlanOutput {
+        guard let day = input.days.first else { return DayPlanOutput(blocks: [], unscheduled: [], risks: [], estimates: []) }
+        return DayPlanOutput(
+            blocks: placements.map { DayPlanner.block(for: $0, day: day) },
+            unscheduled: leftOver.map { PlanUnscheduled(taskId: $0.taskKey, reason: $0.reason.code) },
+            risks: [], estimates: [])
+    }
 }

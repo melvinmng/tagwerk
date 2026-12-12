@@ -44,4 +44,23 @@ enum DayPlanAssessment {
         if total > 0, 2 * unrated >= total { result.append(.unratedShare(unrated: unrated, total: total)) }
         return result
     }
+
+    /// The cost of a plan: the overrun over all stretches (the existing blocks included) and the rank inversions among the
+    /// new blocks. `rankIndex` maps a task key to its position in the rank order.
+    static func cost(newBlocks: [AssessedBlock], fixedSlots: [StrainSlot], breakers: StrainBreakers, separation: Int,
+                     rules: DayPlannerRules, rankIndex: [String: Int]) -> PlanCost {
+        var slots = fixedSlots + newBlocks.map {
+            StrainSlot(start: $0.range.lowerBound, end: $0.range.upperBound, weight: StrainSlot.weight(of: $0.load))
+        }
+        slots.sort(by: StrainSlot.isBefore)
+        let excess = strainExcess(of: slots, breakers: breakers, separation: separation, focusMinutes: rules.focusMinutes)
+        let chronological = newBlocks.sorted { $0.range.lowerBound < $1.range.lowerBound }.compactMap { rankIndex[$0.taskKey] }
+        var inversions = 0
+        for first in chronological.indices {
+            for later in chronological.indices where later > first && chronological[first] > chronological[later] {
+                inversions += 1
+            }
+        }
+        return PlanCost(excessQuarterHours: excess, inversions: inversions, variety: rules.variety)
+    }
 }

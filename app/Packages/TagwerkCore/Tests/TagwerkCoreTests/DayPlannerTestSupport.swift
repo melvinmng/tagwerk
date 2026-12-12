@@ -219,3 +219,25 @@ enum AcceptanceScenarios {
 func describe(_ proposal: DayPlanProposal) -> [String] {
     proposal.placements.map { "\(clock($0.start))-\(clock($0.end)) \($0.taskKey)" }
 }
+
+/// A small linear congruential generator with a fixed seed, so generated scenarios and shuffles are the same on every run.
+struct SeededGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) { state = seed }
+
+    /// A number in `0..<bound`.
+    mutating func next(_ bound: Int) -> Int {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Int((state >> 33) % UInt64(bound))
+    }
+
+    mutating func shuffled<Element>(_ values: [Element]) -> [Element] {
+        var result = values
+        guard result.count > 1 else { return result }
+        for index in stride(from: result.count - 1, to: 0, by: -1) {
+            result.swapAt(index, next(index + 1))
+        }
+        return result
+    }
+}
