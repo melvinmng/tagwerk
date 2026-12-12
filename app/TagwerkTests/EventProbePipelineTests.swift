@@ -292,7 +292,7 @@ struct EventProbePipelineTests {
         // Thursday is touched, Wednesday and Friday are its neighbours; later days are the ones of the plan without the draft.
         let changed = zip(result.beforePlans, result.afterPlans).filter { $0.0 != $0.1 }.map { $0.0.day }
         #expect(changed == [harness.planDay(11, 19)])
-        #expect(result.afterPlans.count == model.probeCoverage(for: draft).range.count)
+        #expect(result.afterPlans.count == model.probeCoverage(for: draft).range.days(calendar: harness.calendar).count)
     }
 
     @Test func deadlines_areTheImportantDeadlines() async throws {
