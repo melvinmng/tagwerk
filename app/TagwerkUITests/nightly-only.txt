@@ -28,3 +28,6 @@ AccessibilityAuditAdviceLargeTextUITests
 
 # The AX5/dark variant of the reading plan screens (introduced with the reading plan, #239); the default-size audits stay in the pull request set.
 BibleReadingPlanLargeTextUITests
+
+# The AX5/dark variant of the friends screens (list, page, contact sheet, import and add sheets, settings); the default-size audits stay in the pull request set.
+FriendsLargeTextUITests
