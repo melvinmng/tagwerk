@@ -318,7 +318,7 @@ Qualität
 
 ## 7. Entscheidungen
 
-**Entschieden am 12.12.2026 vom Besitzer: WA1a, WA2a, WA3a, WA4a, WA5a, WA6a, WA7a, WA8a, WA9a, WA10a, WA11a, WA12a, WA13a.** Nicht neu verhandeln.
+**Entschieden am 12.12.2026 vom Besitzer: WA1a, WA2a, WA3a, WA4a, WA5a, WA6a, WA7a, WA8a, WA9a, WA10a, WA11a, WA12a, WA13a.** Nicht neu verhandeln. Nachtrag 12.12.2026: Die Vorauswahl des Nachfassdatums (WA4a, Standard „in 3 Tagen“) ist in den Einstellungen anpassbar.
 
 ### Entscheidungsvorlage (Stand vor der Freigabe)
 
