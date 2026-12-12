@@ -58,13 +58,13 @@ Aus dem Quelltext gelesen (Pfade unter `app/`):
 | Bereich | Stand | Folge |
 |---|---|---|
 | Kontakte | Kein `Contacts`-Framework, kein `NSContactsUsageDescription`. | Der empfohlene Import (KA2a) braucht beides nicht. |
-| Navigation | Vier Tabs in `Tagwerk/App/RootView.swift`. Am Kopf von „Aufgaben“ stehen „Einkaufsliste“ und „Notizen“ als Einstiege (`Tasks/TasksEntrySection.swift`), Seiten über `TasksDestination`. | Ein dritter Einstieg folgt demselben Muster. |
+| Navigation | Vier Tabs in `Tagwerk/App/RootView.swift`. Am Kopf von „Aufgaben“ stehen vier Einstiege: „Einkaufsliste“, „Notizen“, „Bible Study“ und „Projektfortschritt“ (`Tasks/TasksEntrySection.swift`); Seiten über `TasksDestination`, die Zuordnung der Seiten in `Tasks/TaskListView.swift`. | Ein fünfter Einstieg folgt demselben Muster; „Freunde“ steht wie im Mockup direkt unter „Notizen“. |
 | Persistenz | SwiftData, ein Container, feste Modell-Liste in `Persistence/ModelContainerFactory.swift`. Einstellungen in `AppSettings`. | Zwei neue `@Model`-Klassen, wenige neue Felder in `AppSettings`. |
 | Sicherung | `Backup/BackupCoverage.swift` verlangt für jedes Modell eine Entscheidung (gesichert oder begründet ausgenommen). | Beide neuen Modelle werden gesichert. |
 | Mitteilungen | 64 Plätze vergeben: 44 + 17 + 1 + 2 Reserve (`TagwerkCore/NotificationBudget.swift`). | Die Empfehlung kommt ohne Mitteilung aus. |
 | Widgets | Lesen nur `widget-snapshot.json` aus der App Group. | Ein Freunde-Widget braucht neue Felder. |
 | Routen | `TagwerkCore/AppRoute.swift` ist eine feste Liste ohne Parameter. | Eine neue feste Route `friends`. |
-| Kalender | EventKit-Vollzugriff vorhanden (`RemindersKit/EventKitGateway.swift`); Teilnehmer werden nicht gelesen. | Vorschläge (KA8c) brauchen eine neue Lesefunktion für vergangene Termine. |
+| Kalender | EventKit-Vollzugriff vorhanden (`RemindersKit/EventKitGateway.swift`). Vergangene Zeiträume liest schon die Suche über `RemindersKit/EventSearchReader.swift` (`EventSearching.events(in:calendarIDs:)`); Namen von Teilnehmern stehen nicht in `CalendarEvent`. | Vorschläge (KA8c) brauchen keine neue Lesefunktion, nur die Teilnehmernamen als neues Feld von `CalendarEvent`. |
 | KI | Aufgaben und Notizen gehen nach Einwilligung an OpenAI (`Tagwerk/AI/`). | Freunde werden den KI-Werkzeugen nicht bereitgestellt. |
 
 ## 4. Funktionsumfang nach den Empfehlungen
@@ -77,7 +77,7 @@ Aus dem Quelltext gelesen (Pfade unter `app/`):
 6. **Erinnern:** Abschnitt „Heute melden bei“ im Tagesstart mit einer Person; „Als Aufgabe übernehmen“ legt eine lokale Aufgabe an. Keine Mitteilung, keine Zeile in „Planen“.
 7. **Widget:** keins (KA7a).
 8. **Vorschläge:** Abschnitt „Wen hast du heute gesehen?“ in der Abendroutine; Vorschläge aus vergangenen Kalenderterminen zum Bestätigen.
-9. **Dazu, ohne eigene Entscheidung:** Geburtstagsmarke (7 Tage vorher), „Später“ (eine Woche), „Pausieren“, Siri-Kurzbefehl „Freund gesehen“, Treffer in der globalen Suche, Abschnitt in den Einstellungen.
+9. **Dazu, ohne eigene Entscheidung:** Geburtstagsmarke (7 Tage vorher), „Später“ (eine Woche), „Pausieren“, Kurzbefehl-Aktion „Freund gesehen“ (ohne fertigen Siri-Satz, siehe Abschnitt 8), Treffer in der globalen Suche, Abschnitt in den Einstellungen.
 
 ## 5. Datenmodell (Skizze)
 
@@ -107,7 +107,7 @@ Nicht gespeichert: Telefonnummern, E-Mail-Adressen, Adressen, weitere Kontaktfel
 |---|---|---|
 | `id` | UUID | Schlüssel |
 | `friendID` | UUID | Person |
-| `day` | Tagesschlüssel | Kalendertag wie `PlanDay.dayKey`, keine Uhrzeit |
+| `day` | Tagesschlüssel | Kalendertag als Text „JJJJ-MM-TT“ (`NoteDayKey.string(_:)` in `TagwerkCore/NoteText.swift`), keine Uhrzeit |
 | `kind` | String | `met`, `called`, `wrote` |
 | `note` | String | optional |
 | `source` | String | `manual`, `evening`, `calendar`, `siri`, `task` |
@@ -182,16 +182,16 @@ Geändert:
 |---|---|
 | `Tagwerk/Persistence/ModelContainerFactory.swift` | neue Modelle im Schema |
 | `Tagwerk/Persistence/AppSettings.swift` | Kreise und Schalter |
-| `Tagwerk/Tasks/TasksEntrySection.swift`, `TasksDestination.swift` | Zeile und Seiten (KA1a) |
+| `Tagwerk/Tasks/TasksEntrySection.swift`, `TasksDestination.swift`, `TaskListView.swift` | Zeile und Seiten (KA1a) |
 | `Tagwerk/Routines/MorningSheet.swift` | Abschnitt „Heute melden bei“ (KA6b) |
 | `Tagwerk/Routines/EveningSheet.swift` | Abschnitt „Wen hast du heute gesehen?“ (KA8b) |
 | `Tagwerk/Persistence/LocalTask.swift`, `Tasks/` | Aufgabe mit Verweis auf die Person; Abhaken fragt nach dem Eintrag |
 | `Tagwerk/Backup/BackupDTOs.swift`, `BackupCoverage.swift`, `BackupService.swift` | Sicherung und Wiederherstellung |
-| `Tagwerk/Search/` | Personen als Treffer |
+| `Tagwerk/Search/`, `Packages/TagwerkCore/.../Search/SearchResults.swift` | Personen als Treffer (neuer Abschnitt der Suche) |
 | `Tagwerk/Settings/` (`SettingsDestination`, `SettingsSearchIndex`, neue Seite) | Einstellungen der Funktion |
-| `Tagwerk/Intents/TagwerkIntents.swift`, `SiriPhraseCatalog.swift`, `AppShortcuts.xcstrings` | Kurzbefehl „Freund gesehen“ |
+| `Tagwerk/Intents/TagwerkIntents.swift`, `IntentServices.swift` | Aktion „Freund gesehen“ für die Kurzbefehle-App. Die zehn App-Kurzbefehle, die iOS je App zulässt, sind vergeben (`TagwerkIntents.swift`, Kommentar an `SetFocusIntent`); einen fertigen Siri-Satz gibt es deshalb nicht, `SiriPhraseCatalog.swift` und `AppShortcuts.xcstrings` bleiben unverändert. |
 | `Packages/TagwerkCore/.../AppRoute.swift` | Route `friends` |
-| `Packages/RemindersKit/.../EventKitGateway.swift` | vergangene Termine mit Titel und Teilnehmernamen (KA8c) |
+| `Packages/TagwerkCore/.../CalendarEvent.swift`, `Packages/RemindersKit/.../EventKitGateway.swift` | Teilnehmernamen als Feld von `CalendarEvent` (KA8c); gelesen wird über den vorhandenen `EventSearchReader` |
 | `Localizable.xcstrings` (App) | Deutsch und Englisch |
 | `TagwerkTests/`, `TagwerkUITests/`, Demo-Daten des UI-Testmodus | Tests, Audits, Beispielpersonen |
 
@@ -228,3 +228,12 @@ S3 und S4 können parallel laufen; S5 folgt nach S4. Vor S2 lohnt eine kurze Pr�
 | Mitteilungsplatz (falls KA6c) | nimmt einen von zwei Reserveplätzen | spricht für KA6b |
 
 Die offenen Fragen des Mockups sind beantwortet (siehe „Entscheidungen des Besitzers“ oben).
+
+## 11. Korrekturen nach der Prüfung am Quelltext (12.12.2026)
+
+Beim Schreiben des Umsetzungsplans (`docs/superpowers/plans/2026-12-12-contact-visit-reminders.md`) wurden vier Angaben berichtigt; die Entscheidungen des Besitzers sind unberührt.
+
+1. Abschnitt 3 und 8, Navigation: Am Kopf von „Aufgaben“ stehen vier Einstiege, nicht zwei; die Seiten ordnet `Tasks/TaskListView.swift` zu.
+2. Abschnitt 3 und 8, Kalender: Vergangene Termine liest der vorhandene `EventSearchReader`; neu ist nur das Feld für Teilnehmernamen.
+3. Abschnitt 5: `PlanDay` hat keine Eigenschaft `dayKey`; der Tagesschlüssel ist `NoteDayKey.string(_:)`.
+4. Abschnitt 4 und 8, Siri: Die zehn App-Kurzbefehle sind vergeben. „Freund gesehen“ wird eine Aktion für die Kurzbefehle-App ohne fertigen Siri-Satz.
