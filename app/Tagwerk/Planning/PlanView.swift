@@ -143,6 +143,8 @@ struct PlanView: View {
             }
             .refreshable { await model.taskList.reload(); await model.reload() }
             .onChange(of: model.taskList.items) { _, _ in Task { await model.reload() } }
+            // A new, changed or ended waiting mark changes what rests and what is due, without a change of the listed tasks.
+            .onChange(of: model.taskList.waitingMarks) { _, _ in Task { await model.reload() } }
             .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingDecision, titleVisibility: .visible) {
                 Button("Mitverschieben") { Task { await model.resolveBlocks(move: true) } }
                 Button("Blöcke löschen", role: .destructive) { Task { await model.resolveBlocks(move: false) } }
