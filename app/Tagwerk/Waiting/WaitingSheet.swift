@@ -6,17 +6,10 @@ import TagwerkCore
 /// source, so there is no version conflict with it.
 struct WaitingSheet: View {
     @State private var model: WaitingSheetModel
-    @State private var showsDatePicker: Bool
-    @State private var pickedDate: Date
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: WaitingSheetModel) {
         _model = State(initialValue: model)
-        var isDate = false
-        if case .date = model.choice { isDate = true }
-        _showsDatePicker = State(initialValue: isDate)
-        _pickedDate = State(initialValue: model.pickedDate.startDate(in: model.calendar))
     }
 
     var body: some View {
@@ -34,60 +27,9 @@ struct WaitingSheet: View {
                     }
                 }
 
-                Section("Zuständig (optional)") {
-                    TextField("Name", text: $model.personName)
-                        .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
-                        .onChange(of: model.personName) { _, _ in model.personTextChanged() }
-                    let suggestions = self.suggestions
-                    if !suggestions.isEmpty {
-                        WaitingChips {
-                            ForEach(suggestions, id: \.self) { suggestion in
-                                Button { model.pick(suggestion) } label: { chip(suggestion.name, isSelected: false) }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.name))
-                            }
-                        }
-                    }
-                }
+                WaitingFormSections(model: model)
 
-                Section("Nachfassen am") {
-                    WaitingChips {
-                        ForEach(model.quickChoices) { quick in
-                            let isSelected = model.isSelected(quick)
-                            Button { select(quick) } label: { chip(quick.title, isSelected: isSelected) }
-                                .buttonStyle(.plain)
-                                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                                .accessibilityIdentifier(AccessibilityID.Waiting.followUpChoice(quick.key))
-                        }
-                    }
-                    if showsDatePicker {
-                        DatePicker("Datum", selection: $pickedDate, in: model.earliestDay.startDate(in: model.calendar)...,
-                                   displayedComponents: .date)
-                            .environment(\.calendar, model.calendar)
-                            .onChange(of: pickedDate) { _, date in
-                                model.choice = .date(PlanDay(date: date, calendar: model.calendar))
-                            }
-                    }
-                    if !model.chosenDayText.isEmpty {
-                        Text(model.chosenDayText).font(.subheadline.weight(.semibold))
-                    }
-                    Text(model.hint).font(.footnote).foregroundStyle(.secondaryText)
-                }
-
-                Section("Worauf (optional)") {
-                    TextField("Worauf wartest du?", text: $model.note)
-                }
-
-                if model.showsPlanning {
-                    Section("Planung") {
-                        if let planned = model.plannedDaysText { Label(planned, systemImage: "calendar.badge.minus") }
-                        if let blocks = model.futureBlocksText {
-                            Toggle(blocks, isOn: $model.deleteFutureBlocks)
-                                .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
-                        }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
-                }
+                WaitingPlanningSection(model: model)
 
                 Section {
                     Text(model.footer).font(.footnote).foregroundStyle(.secondaryText)
@@ -109,6 +51,87 @@ struct WaitingSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+}
+
+/// The section "Planung": which planned day goes away and whether the future time blocks are deleted. Only when saving puts a task to
+/// rest that is planned.
+struct WaitingPlanningSection: View {
+    @Bindable var model: WaitingSheetModel
+
+    var body: some View {
+        if model.showsPlanning {
+            Section("Planung") {
+                if let planned = model.plannedDaysText { Label(planned, systemImage: "calendar.badge.minus") }
+                if let blocks = model.futureBlocksText {
+                    Toggle(blocks, isOn: $model.deleteFutureBlocks)
+                        .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
+                }
+            }
+            .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
+        }
+    }
+}
+
+/// The sections "Zuständig", "Nachfassen am" and "Worauf" of a form: shared by the sheet and the task editor, so both ask the same way.
+struct WaitingFormSections: View {
+    @Bindable var model: WaitingSheetModel
+    @State private var showsDatePicker: Bool
+    @State private var pickedDate: Date
+    @Environment(AppEnvironment.self) private var environment
+
+    init(model: WaitingSheetModel) {
+        self.model = model
+        var isDate = false
+        if case .date = model.choice { isDate = true }
+        _showsDatePicker = State(initialValue: isDate)
+        _pickedDate = State(initialValue: model.pickedDate.startDate(in: model.calendar))
+    }
+
+    var body: some View {
+        Section("Zuständig (optional)") {
+            TextField("Name", text: $model.personName)
+                .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
+                .onChange(of: model.personName) { _, _ in model.personTextChanged() }
+            let suggestions = self.suggestions
+            if !suggestions.isEmpty {
+                WaitingChips {
+                    ForEach(suggestions, id: \.self) { suggestion in
+                        Button { model.pick(suggestion) } label: { chip(suggestion.name, isSelected: false) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.name))
+                    }
+                }
+            }
+        }
+
+        Section("Nachfassen am") {
+            WaitingChips {
+                ForEach(model.quickChoices) { quick in
+                    let isSelected = model.isSelected(quick)
+                    Button { select(quick) } label: { chip(quick.title, isSelected: isSelected) }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier(AccessibilityID.Waiting.followUpChoice(quick.key))
+                }
+            }
+            if showsDatePicker {
+                DatePicker("Datum", selection: $pickedDate, in: model.earliestDay.startDate(in: model.calendar)...,
+                           displayedComponents: .date)
+                    .environment(\.calendar, model.calendar)
+                    .onChange(of: pickedDate) { _, date in
+                        model.choice = .date(PlanDay(date: date, calendar: model.calendar))
+                    }
+            }
+            if !model.chosenDayText.isEmpty {
+                Text(model.chosenDayText).font(.subheadline.weight(.semibold))
+            }
+            Text(model.hint).font(.footnote).foregroundStyle(.secondaryText)
+        }
+
+        Section("Worauf (optional)") {
+            TextField("Worauf wartest du?", text: $model.note)
+        }
     }
 
     private func select(_ quick: WaitingSheetModel.QuickChoice) {

@@ -182,6 +182,11 @@ final class WaitingSheetModel {
         tasks.contains { WaitingRule.state(followUp: followUp, due: $0.due, today: today) == .dormant }
     }
 
+    /// Whether the single task rests after saving when its due date is `due` (the editor may have changed it).
+    func rests(withDue due: DueDate?) -> Bool {
+        WaitingRule.state(followUp: followUp, due: due, today: today) == .dormant
+    }
+
     /// The section "Planung": only when saving puts a task to rest that has a planned day from today on or future time blocks.
     var showsPlanning: Bool {
         guard willRest else { return false }

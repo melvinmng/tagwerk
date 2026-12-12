@@ -130,6 +130,7 @@ enum AccessibilityID {
         /// The button "Vermerk entfernen" of a hint row.
         static func removeDetached(_ title: String) -> String { "waiting.detached.remove.\(title)" }
         /// The person field, the save button and the planning switch of the sheet "Warte auf …".
+        static let editorToggle = "waiting.editor.toggle"
         static let sheetPerson = "waiting.sheet.person"
         static let sheetSave = "waiting.sheet.save"
         static let sheetFutureBlocks = "waiting.sheet.futureBlocks"

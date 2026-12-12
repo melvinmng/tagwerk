@@ -115,4 +115,18 @@ struct WaitingSheetModelTests {
         #expect(make([task("A"), task("B")]).headTitle == "2 Aufgaben")
         #expect(make([task("A")]).headTitle == "A")
     }
+
+    @Test func editorDraft_dormant_hidesPlannedSection() {
+        let item = task()
+        let model = make([item])
+        // Three days out and no due date: the task rests, so the editor hides its plan.
+        #expect(model.rests(withDue: nil))
+        // A due date in the future does not end the rest yet (the task comes back on that day).
+        #expect(model.rests(withDue: DueDate(year: day(1).year, month: day(1).month, day: day(1).day)))
+        // A due date of today ends the rest.
+        #expect(!model.rests(withDue: DueDate(year: today.year, month: today.month, day: today.day)))
+        // A follow-up today does not rest either.
+        model.choice = .days(0)
+        #expect(!model.rests(withDue: nil))
+    }
 }

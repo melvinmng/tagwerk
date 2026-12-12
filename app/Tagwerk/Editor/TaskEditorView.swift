@@ -20,6 +20,10 @@ struct TaskEditorView: View {
     let onShowDay: ((PlanDay) -> Void)?
     @State private var plannedEdit: PlannedEdit?
     @State private var planningApplied = false
+    /// The draft of "Warte auf" (nil while the task cannot wait) and whether the mark is on; both are written only after the save.
+    @State private var waitingEntry: WaitingSheetModel?
+    @State private var waitingOn = false
+    @State private var waitingApplied = false
     @State private var cachedSuggestedMinutes: Int
     @State private var isRecurringItem: Bool
     @State private var saveQuestion: TaskEditorModel.SaveQuestion?
@@ -138,7 +142,15 @@ struct TaskEditorView: View {
                     Toggle("Erledigt", isOn: $model.draft.isCompleted)
                 }
 
-                if let planning, plannedEdit != nil {
+                if let waitingEntry {
+                    WaitingEditorSection(entry: waitingEntry, isOn: $waitingOn)
+                }
+
+                if waitingRests {
+                    Section {
+                        Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                } else if let planning, plannedEdit != nil {
                     PlannedSection(edit: plannedBinding, calendar: calendar,
                                    isRecurring: isRecurringItem,
                                    onShowDay: onShowDay.map { show in { day in
@@ -187,6 +199,7 @@ struct TaskEditorView: View {
             .onChange(of: planning?.days) { _, _ in refreshPlanningState() }
             .task { await loadAssignable() }
             .task { prepareReminders() }
+            .task { prepareWaiting() }
             .onChange(of: model.draft.due) { _, due in reminders?.dueChanged(to: due) }
             .navigationTitle(title)
             .confirmationDialog(TaskListView.deleteQuestion(for: model.original), isPresented: $confirmsDelete,
@@ -361,12 +374,36 @@ struct TaskEditorView: View {
         }
         if let saved = model.saved { onSaved(saved, model.requestedAssignees) }
         applyPendingPlanning()
+        applyPendingWaiting()
         dismiss()
     }
 
+    /// The mark is on and puts the task to rest: the plan has nothing to say until the task comes back.
+    private var waitingRests: Bool {
+        guard let waitingEntry, waitingOn, !model.draft.isCompleted else { return false }
+        return waitingEntry.rests(withDue: model.draft.due)
+    }
+
+    private func prepareWaiting() {
+        guard waitingEntry == nil, environment.waiting.canWait(model.original) else { return }
+        let existing = environment.waitingStore.mark(for: model.original.id)
+        waitingEntry = environment.waiting.makeSheetModel(
+            for: WaitingModel.SheetRequest(tasks: [model.original], skippedRecurring: 0, existing: existing))
+        waitingOn = existing != nil
+    }
+
+    private func applyPendingWaiting() {
+        guard !waitingApplied, let waitingEntry else { return }
+        waitingApplied = true
+        let task = model.saved ?? model.original
+        let isOn = waitingOn
+        let isListed = model.savedIsListed
+        Task { await environment.waiting.applyEditorResult(waitingEntry, isOn: isOn, task: task, isListed: isListed) }
+    }
+
     private func applyPendingPlanning() {
-        // A handed-over issue leaves the plan; its planning edits must not create a day or block again.
-        guard !planningApplied, model.savedIsListed, let planning, let plannedEdit,
+        // A handed-over issue leaves the plan; its planning edits must not create a day or block again. A resting task has none.
+        guard !planningApplied, !waitingRests, model.savedIsListed, let planning, let plannedEdit,
               plannedEdit != planning.plannedEdit(for: model.original) else { return }
         planningApplied = true
         let task = model.saved ?? model.original

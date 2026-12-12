@@ -30991,6 +30991,16 @@
         }
       }
     },
+    "Wartet. Einplanen nach „Zurück in den Ablauf“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting. Plan it after “Back to the flow”."
+          }
+        }
+      }
+    },
     "Warum es wirkt": {
       "localizations": {
         "en": {

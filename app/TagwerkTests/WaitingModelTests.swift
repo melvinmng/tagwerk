@@ -358,4 +358,79 @@ struct WaitingModelTests {
         #expect(taskList.detachedWaitingMarks.map(\.taskKey) == [item.id.key])
         #expect(store.mark(for: item.id)?.detachedReason == .handedOver)
     }
+
+    // MARK: Editor and selection
+
+    private func entry(for item: TaskItem, waiting: WaitingModel) -> WaitingSheetModel {
+        waiting.makeSheetModel(for: WaitingModel.SheetRequest(tasks: [item], skippedRecurring: 0, existing: store.mark(for: item.id)))
+    }
+
+    @Test func editorDraft_isAppliedOnlyAfterSave() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        let sheet = entry(for: item, waiting: waiting)
+        sheet.personName = "Lea"
+        // The editor is open: nothing is written before the save.
+        #expect(store.mark(for: item.id) == nil)
+        await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+        #expect(store.mark(for: item.id)?.personName == "Lea")
+        #expect(store.mark(for: item.id)?.followUp == day(3))
+    }
+
+    @Test func editorDraft_switchedOff_withoutAMark_changesNothing() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        await waiting.applyEditorResult(entry(for: item, waiting: waiting), isOn: false, task: item, isListed: true)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func editorDraft_switchedOff_endsTheMark() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(7)), for: item)
+        await waiting.applyEditorResult(entry(for: item, waiting: waiting), isOn: false, task: item, isListed: true)
+        #expect(store.mark(for: item.id) == nil)
+        #expect(caption == "Zurück im Ablauf")
+    }
+
+    @Test func editorDraft_unchanged_writesNothing() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Fahrrad")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(7)), for: item)
+        await waiting.applyEditorResult(entry(for: item, waiting: waiting), isOn: true, task: item, isListed: true)
+        #expect(undo.notice == nil)
+    }
+
+    @Test func editorDraft_notAppliedWhenTheTaskLeftTheLists() async throws {
+        let (waiting, _) = await system()
+        let item = try task("Export", .github)
+        let sheet = entry(for: item, waiting: waiting)
+        await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: false)
+        #expect(store.mark(for: item.id) == nil)
+    }
+
+    @Test func bulk_setsMarkForAllButRecurring() async throws {
+        let (waiting, _) = await system()
+        // The caller (`requestSheet(forAll:)`) already left the repeating task out and counted it.
+        let request = WaitingModel.SheetRequest(tasks: [try task("Fahrrad"), try task("Abgabe")], skippedRecurring: 1, existing: nil)
+        let sheet = waiting.makeSheetModel(for: request)
+        #expect(sheet.skippedText == "1 wiederkehrende Aufgabe wird übersprungen")
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: false)
+        #expect(store.mark(for: id("Fahrrad")) != nil)
+        #expect(store.mark(for: id("Abgabe")) != nil)
+        #expect(store.mark(for: id("Bericht")) == nil)
+    }
+
+    @Test func bulk_oneUndoRestoresAll() async throws {
+        let (waiting, _) = await system()
+        let sheet = waiting.makeSheetModel(for: WaitingModel.SheetRequest(
+            tasks: [try task("Fahrrad"), try task("Bericht")], skippedRecurring: 0, existing: nil))
+        await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: false)
+        #expect(caption == "Wartet")
+        #expect(undo.notice?.title == "2 Aufgaben")
+        await performUndo { store.mark(for: id("Fahrrad")) == nil && store.mark(for: id("Bericht")) == nil }
+        #expect(store.mark(for: id("Fahrrad")) == nil)
+        #expect(store.mark(for: id("Bericht")) == nil)
+    }
 }

@@ -131,6 +131,22 @@ final class WaitingModel {
         }
     }
 
+    /// The editor's mark, applied after its save. Nothing happens while the editor is open (the mark is a draft there), for a task that
+    /// left the lists (handed over) or a completed one. Unchanged marks stay untouched; switching the mark off ends it like
+    /// "Zurück in den Ablauf".
+    func applyEditorResult(_ entry: WaitingSheetModel, isOn: Bool, task: TaskItem, isListed: Bool) async {
+        guard isListed, !task.isCompleted, canWait(task) else { return }
+        if isOn {
+            let draft = entry.draft
+            if let existing = entry.existing,
+               WaitingDraft(personName: existing.personName, friendID: existing.friendID, note: existing.note,
+                            followUp: existing.followUp) == draft { return }
+            await save(draft, for: [task], deleteFutureBlocks: entry.deletesBlocks)
+        } else if entry.existing != nil {
+            await backToFlow(task)
+        }
+    }
+
     /// "Nachfassen verschieben": a new follow-up day (`nil` = none). A task that rests afterwards loses its planned day from today on.
     func moveFollowUp(_ item: TaskItem, to day: PlanDay?) async {
         guard let old = store.mark(for: item.id) else { return }
