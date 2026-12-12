@@ -89,6 +89,14 @@ enum AccessibilityID {
         static let addCircle = "friendAdd.circle"
         static let addSave = "friendAdd.save"
         static let addCancel = "friendAdd.cancel"
+        /// The page Einstellungen › Freunde.
+        /// `circle` is the raw value of the circle: close, friends or acquaintances.
+        static func settingsCircle(_ circle: String) -> String { "friendsSettings.circle.\(circle)" }
+        static let settingsMorning = "friendsSettings.morning"
+        static let settingsEvening = "friendsSettings.evening"
+        static let settingsCalendar = "friendsSettings.calendar"
+        static let settingsDeleteAll = "friendsSettings.deleteAll"
+        static let settingsDeleteAllConfirm = "friendsSettings.deleteAllConfirm"
     }
 
     enum EventReminders {

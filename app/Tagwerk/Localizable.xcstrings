@@ -4504,6 +4504,16 @@
         }
       }
     },
+    "1 Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 person"
+          }
+        }
+      }
+    },
     "1 Person wartet": {
       "localizations": {
         "en": {
@@ -5503,6 +5513,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "All fields are optional. The reflection stays on this iPhone only."
+          }
+        }
+      }
+    },
+    "Alle Freunde löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all friends"
+          }
+        }
+      }
+    },
+    "Alle Freunde löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all friends?"
           }
         }
       }
@@ -13033,6 +13063,16 @@
         }
       }
     },
+    "Enge Freunde, Bekannte, Wochen, Ampel, Melden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close friends, Acquaintances, Weeks, Lamp, Get in touch"
+          }
+        }
+      }
+    },
     "Englisch": {
       "localizations": {
         "en": {
@@ -13059,6 +13099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Entfernen, Zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove, Reset"
           }
         }
       }
@@ -14579,12 +14629,42 @@
         }
       }
     },
+    "Freunde in der Abendroutine fragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask about friends in the evening routine"
+          }
+        }
+      }
+    },
     "Freunde mit Verlauf und Notizen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Friends with history and notes"
+          }
+        }
+      }
+    },
+    "Freunde, Melden, Morgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, Get in touch, Morning"
+          }
+        }
+      }
+    },
+    "Freunde, Verlauf und Notizen bleiben auf diesem iPhone und in deiner Sicherung. Die KI-Funktionen sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, history and notes stay on this iPhone and in your backup. The AI features do not see them."
           }
         }
       }
@@ -17853,6 +17933,16 @@
         }
       }
     },
+    "In der Abendroutine fragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask in the evening routine"
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
@@ -19368,6 +19458,16 @@
         }
       }
     },
+    "Kontakte, Melden, Ampel, Rhythmus, Kreise, Besuch, Treffen, Telefonat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts, Get in touch, Lamp, Rhythm, Circles, Visit, Meeting, Call"
+          }
+        }
+      }
+    },
     "Kontext: %@": {
       "localizations": {
         "en": {
@@ -19562,6 +19662,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Circle for everyone"
+          }
+        }
+      }
+    },
+    "Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circles"
           }
         }
       }
@@ -25230,6 +25340,16 @@
         }
       }
     },
+    "Rhythmus der Kreise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhythm of the circles"
+          }
+        }
+      }
+    },
     "Richte zuerst einen Code für dein iPhone ein.": {
       "localizations": {
         "en": {
@@ -26477,6 +26597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start session · %@"
+          }
+        }
+      }
+    },
+    "So lange hält ein Treffen oder Telefonat die Person ruhig. Eine Nachricht hält ein Viertel davon. Für einzelne Personen lässt sich ein eigener Rhythmus einstellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is how long a meeting or a call keeps the person quiet. A message holds a quarter of it. You can set an own rhythm for single people."
           }
         }
       }
@@ -28472,6 +28602,16 @@
         }
       }
     },
+    "Termine, Treffen, Freunde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, Meetings, Friends"
+          }
+        }
+      }
+    },
     "Termine, die Tagwerk geändert hat: %lld": {
       "localizations": {
         "en": {
@@ -29271,6 +29411,16 @@
         }
       }
     },
+    "Verlauf und Notizen aller Personen werden gelöscht. Die Kontakte auf deinem iPhone bleiben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The history and notes of all people are deleted. The contacts on your iPhone stay unchanged."
+          }
+        }
+      }
+    },
     "Verlauf und Ziele": {
       "localizations": {
         "en": {
@@ -30037,6 +30187,16 @@
         }
       }
     },
+    "Vorschlag im Tagesstart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion in the morning start"
+          }
+        }
+      }
+    },
     "Vorschlag von ChatGPT": {
       "localizations": {
         "en": {
@@ -30145,6 +30305,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestions"
+          }
+        }
+      }
+    },
+    "Vorschläge aus dem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestions from the calendar"
           }
         }
       }
@@ -30647,6 +30817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Which habit?"
+          }
+        }
+      }
+    },
+    "Wen hast du gesehen, Abend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see, Evening"
           }
         }
       }

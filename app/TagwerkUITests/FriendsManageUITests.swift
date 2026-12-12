@@ -133,4 +133,48 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(app.textFields[AccessibilityID.Friends.addGivenName].waitForExistence(timeout: Self.timeout))
         try audit("Neue Person")
     }
+
+    // MARK: Settings
+
+    private func openFriendsSettings(file: StaticString = #filePath, line: UInt = #line) {
+        tab("Einstellungen")
+        openSettingsRow("Freunde", fromTop: false, file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The settings page \"Freunde\" did not open",
+                      file: file, line: line)
+    }
+
+    func testCircleRhythmChangesTheLamp() {
+        openFriends()
+        // David (circle "Freunde") was met 41 days ago: with four weeks he is red.
+        XCTAssertTrue(row("David").label.contains("Melde dich"), "David does not start red: \(row("David").label)")
+        openFriendsSettings()
+        app.buttons[AccessibilityID.Friends.settingsCircle("friends")].tap()
+        let sixWeeks = app.buttons["alle 6 Wochen"].firstMatch
+        XCTAssertTrue(sixWeeks.waitForExistence(timeout: Self.timeout), "The circle offers no \"alle 6 Wochen\"")
+        sixWeeks.tap()
+        // The page "Freunde" stays on the stack of "Aufgaben" while the settings are open.
+        tab("Aufgaben")
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The list \"Freunde\" is not open")
+        XCTAssertTrue(row("David").waitForExistence(timeout: Self.timeout), "David is missing")
+        eventually("David is not yellow with a rhythm of six weeks") { self.row("David").label.contains("Bald melden") }
+    }
+
+    func testDeleteAllFriends() {
+        openFriendsSettings()
+        let deleteAll = app.buttons[AccessibilityID.Friends.settingsDeleteAll]
+        scrollTo(deleteAll)
+        deleteAll.tap()
+        let confirm = app.buttons["Alle löschen"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "Deleting everybody does not ask first")
+        confirm.tap()
+        eventually("The button stays on after everybody is gone") { !deleteAll.isEnabled }
+        tab("Aufgaben")
+        XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
+        eventually("The row \"Freunde\" still names people") { self.entryValue == "Freunde hinzufügen" }
+    }
+
+    func testFriendsSettingsAudit() throws {
+        openFriendsSettings()
+        try audit("Einstellungen › Freunde")
+    }
 }
