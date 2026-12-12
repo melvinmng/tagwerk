@@ -27,6 +27,9 @@ public struct PlannedNotification: Sendable, Hashable, Identifiable {
     /// source prefix cover it, and its suffix never collides with the numbered due reminders.
     public static func identifier(forFollowUpOf task: TaskID) -> String { "\(taskIdentifierPrefix)\(task.key)#wait" }
 
+    /// Whether the identifier belongs to the follow-up reminder of a waiting task.
+    public static func isFollowUp(_ id: String) -> Bool { id.hasPrefix(taskIdentifierPrefix) && id.hasSuffix("#wait") }
+
     /// Identifier prefix of all task notifications of one source.
     public static func identifierPrefix(for source: TaskSource) -> String { "\(identifierPrefix)task.\(source.rawValue):" }
     public static let taskIdentifierPrefix = "\(identifierPrefix)task."

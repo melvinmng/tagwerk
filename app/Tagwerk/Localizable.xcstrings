@@ -17853,6 +17853,36 @@
         }
       }
     },
+    "In 1 Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 week"
+          }
+        }
+      }
+    },
+    "In 2 Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 2 weeks"
+          }
+        }
+      }
+    },
+    "In 3 Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 3 days"
+          }
+        }
+      }
+    },
     "In Aufgaben zeigen": {
       "localizations": {
         "en": {
@@ -21893,6 +21923,16 @@
         }
       }
     },
+    "Nachfassen vorausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-up preselected"
+          }
+        }
+      }
+    },
     "Nachher": {
       "localizations": {
         "en": {
@@ -23643,6 +23683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Offline: Changes aren’t possible right now."
+          }
+        }
+      }
+    },
+    "Ohne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
           }
         }
       }
@@ -30471,6 +30521,26 @@
         }
       }
     },
+    "Warte auf, Nachfassen, Wiedervorlage, Benachrichtigungen, Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for, follow up, follow-up, notifications, tasks"
+          }
+        }
+      }
+    },
+    "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for, follow-up, follow-up date, preselection, tomorrow, week"
+          }
+        }
+      }
+    },
     "Warte-Vermerke mit Person und Notiz": {
       "localizations": {
         "en": {
@@ -31251,6 +31321,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You set repeats, attendees and alerts in Apple’s event editor."
+          }
+        }
+      }
+    },
+    "Wiedervorlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-ups"
           }
         }
       }

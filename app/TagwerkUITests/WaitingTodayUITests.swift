@@ -163,6 +163,41 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         }
     }
 
+    /// Opens the hit of the settings search for `query` that starts with `title`; the list shows the row of the hit.
+    private func openSettingsHit(_ query: String, title: String) {
+        tab("Einstellungen")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
+        field.tap()
+        field.typeText(query)
+        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The settings search has no hit \"\(title)\"")
+        hit.tap()
+    }
+
+    func testFollowUpSwitchIsInNotificationSettings() {
+        openSettingsHit("Wiedervorlage", title: "Wiedervorlagen")
+        let toggle = app.switches[AccessibilityID.SettingsWaiting.followUpSwitch].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch \"Wiedervorlagen\" is not in the settings")
+        eventually("The switch \"Wiedervorlagen\" is not on screen") { toggle.isHittable }
+        XCTAssertEqual(toggle.value as? String, "1", "The switch \"Wiedervorlagen\" is not on by default")
+    }
+
+    func testDefaultFollowUpPickerChangesItsValue() {
+        openSettingsHit("Nachfassen", title: "Nachfassen vorausgewählt")
+        let picker = app.descendants(matching: .any)[AccessibilityID.SettingsWaiting.defaultFollowUp].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout), "The picker \"Nachfassen vorausgewählt\" is not in the settings")
+        eventually("The picker is not on screen") { picker.isHittable }
+        XCTAssertTrue(picker.label.contains("In 3 Tagen") || (picker.value as? String) == "In 3 Tagen",
+                      "The default is not three days: \(picker.label) / \(String(describing: picker.value))")
+        picker.tap()
+        let week = app.buttons["In 1 Woche"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout), "The menu does not offer \"In 1 Woche\"")
+        XCTAssertTrue(app.buttons["Ohne"].firstMatch.exists, "The menu does not offer \"Ohne\"")
+        week.tap()
+        eventually("The picker did not take the choice") { picker.label.contains("In 1 Woche") || (picker.value as? String) == "In 1 Woche" }
+    }
+
     func testDayPageFollowUpAudit() throws {
         showDayList()
         scrollThroughList(to: followUpHeader)

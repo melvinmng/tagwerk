@@ -119,6 +119,15 @@ struct SettingsView: View {
                     Toggle("Erinnerungen", isOn: $settings.reminderTaskNotifications)
                     Toggle("Lokale Aufgaben", isOn: $settings.localTaskNotifications)
                     Toggle("Deadline-Termine", isOn: $settings.deadlineCalendarNotifications)
+                    Toggle("Wiedervorlagen", isOn: $settings.waitingFollowUpNotifications)
+                        .accessibilityIdentifier(AccessibilityID.SettingsWaiting.followUpSwitch)
+                    Picker("Nachfassen vorausgewählt", selection: $settings.waitingDefaultChoice) {
+                        ForEach(WaitingDefaultFollowUp.options, id: \.self) { days in
+                            Text(WaitingDefaultFollowUp.title(days: days)).tag(days)
+                        }
+                    }
+                    .id(SettingsAnchor.waitingFollowUp)
+                    .accessibilityIdentifier(AccessibilityID.SettingsWaiting.defaultFollowUp)
                     NavigationLink(value: SettingsDestination.quietHours) {
                         LabeledContent("Ruhezeiten", value: QuietHoursSettingsView.summary(settings))
                     }

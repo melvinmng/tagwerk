@@ -9,6 +9,7 @@ enum SettingsAnchor: String, CaseIterable {
     case buffer
     case github
     case notifications
+    case waitingFollowUp
     case access
     case setup
 
@@ -19,6 +20,7 @@ enum SettingsAnchor: String, CaseIterable {
         case .buffer: "Puffer"
         case .github: "GitHub"
         case .notifications: "Benachrichtigungen"
+        case .waitingFollowUp: "Nachfassen vorausgewählt"
         case .access: "Zugriff"
         case .setup: "Einrichtung erneut starten"
         }
@@ -227,6 +229,10 @@ enum SettingsSearchIndex {
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.deadlines", "Deadline-Termine", anchor: .notifications, keywords: "Benachrichtigungen, Fristen, Klausuren"),
+        .init("notifications.waitingFollowUps", "Wiedervorlagen", anchor: .notifications,
+              keywords: "Warte auf, Nachfassen, Wiedervorlage, Benachrichtigungen, Aufgaben"),
+        .init("waiting.defaultFollowUp", "Nachfassen vorausgewählt", anchor: .waitingFollowUp,
+              keywords: "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche"),
         .init("access.permissions", "Zugriff", anchor: .access, keywords: "Health, Kalender, Erinnerungen, Benachrichtigungen, Berechtigungen, Erlauben"),
         .init("github.account", "GitHub", anchor: .github, keywords: "Anmelden, Abmelden, Konto, Issues, Login"),
         .init("setup.restart", "Einrichtung erneut starten", anchor: .setup, keywords: "Einrichtung, Willkommen, Neu starten"),

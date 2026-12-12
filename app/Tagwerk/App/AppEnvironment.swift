@@ -387,7 +387,8 @@ final class AppEnvironment {
             // The calendars Tagwerk shows: the default list reaches the events of those, not of calendars the user hid.
             eventsWithReminders: { [planning = self.planning] interval in
                 gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
-            })
+            },
+            followUps: { [taskList] in taskList.followUpReminders })
         let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)
@@ -1356,6 +1357,10 @@ final class AppEnvironment {
             hasher.combine(settings.deadlineCalendarNotifications)
             hasher.combine(settings.notifiedTaskSources)
             hasher.combine(settings.deadlineCalendarIDs)
+            // Follow-up days of the waiting marks and their switch (plan waiting-for S3).
+            hasher.combine(taskList.waitingMarks)
+            hasher.combine(taskList.detachedWaitingMarks)
+            hasher.combine(settings.waitingFollowUpNotifications)
             // Quiet hours; the bedtime counts while the window starts at it.
             hasher.combine(settings.quietHoursEnabled)
             hasher.combine(settings.quietHoursStartsAtBedtime)
@@ -1535,6 +1540,8 @@ final class AppEnvironment {
                 hasher.combine(day.deadlines)
             }
             hasher.combine(taskList.items)
+            // A waiting mark makes a task rest or return, which changes the counts of the widgets and the watch.
+            hasher.combine(taskList.waitingMarks)
             // Planning, moving back to the drawer or leaving a task on a past day changes the widget "Ungeplant"
             // without touching the events above.
             hasher.combine(planning.unplanned.map(\.id))
