@@ -45,6 +45,60 @@ enum AccessibilityID {
         static let showsInPlan = "advice.showsInPlan"
     }
 
+    enum Friends {
+        /// The row "Freunde" at the head of "Aufgaben".
+        static let entryRow = "tasks.friends"
+        /// "n weitere zeigen" under "Jetzt melden".
+        static let showMore = "friends.showMore"
+        /// The row of a person on the page "Freunde", named by the first name.
+        static func row(_ name: String) -> String { "friends.row.\(name)" }
+        /// The "+" menu of the page and its two entries.
+        static let addMenu = "friends.add"
+        static let addFromContacts = "friends.addFromContacts"
+        static let emptyAddFromContacts = "friends.empty.addFromContacts"
+        /// The button "Heute gesehen" of a row that has no date yet, named by the first name.
+        static func seenToday(_ name: String) -> String { "friends.seenToday.\(name)" }
+        static let addWithoutContact = "friends.addWithoutContact"
+        /// The sheet that takes people over from the contact picker.
+        static let importCircle = "friendImport.circle"
+        static let importConfirm = "friendImport.confirm"
+        static let importCancel = "friendImport.cancel"
+        /// The sheet "Kontakt festhalten".
+        static let contactKind = "friendContact.kind"
+        static let contactWhen = "friendContact.when"
+        static let contactDate = "friendContact.date"
+        static let contactNote = "friendContact.note"
+        static let contactCancel = "friendContact.cancel"
+        static let contactSave = "friendContact.save"
+        /// The buttons of the page of a person.
+        static let detailSeenToday = "friendDetail.seenToday"
+        static let detailLogContact = "friendDetail.logContact"
+        static let detailStatus = "friendDetail.status"
+        static let historyRow = "friendDetail.historyRow"
+        static let detailShowAll = "friendDetail.showAll"
+        static let detailNote = "friendDetail.note"
+        static let detailCircle = "friendDetail.circle"
+        static let detailCustomToggle = "friendDetail.customToggle"
+        static let detailCustomStepper = "friendDetail.customStepper"
+        static let detailRefresh = "friendDetail.refresh"
+        static let detailDelete = "friendDetail.delete"
+        static let detailDeleteConfirm = "friendDetail.deleteConfirm"
+        /// The sheet "Person ohne Kontakt anlegen".
+        static let addGivenName = "friendAdd.givenName"
+        static let addFamilyName = "friendAdd.familyName"
+        static let addCircle = "friendAdd.circle"
+        static let addSave = "friendAdd.save"
+        static let addCancel = "friendAdd.cancel"
+        /// The page Einstellungen › Freunde.
+        /// `circle` is the raw value of the circle: close, friends or acquaintances.
+        static func settingsCircle(_ circle: String) -> String { "friendsSettings.circle.\(circle)" }
+        static let settingsMorning = "friendsSettings.morning"
+        static let settingsEvening = "friendsSettings.evening"
+        static let settingsCalendar = "friendsSettings.calendar"
+        static let settingsDeleteAll = "friendsSettings.deleteAll"
+        static let settingsDeleteAllConfirm = "friendsSettings.deleteAllConfirm"
+    }
+
     enum EventReminders {
         /// The row "Erinnerungen" in the detail sheet of an event or time block; its value is the short form of the alarms.
         static let row = "eventReminders.row"
