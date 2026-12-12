@@ -407,12 +407,12 @@ struct FinanceBackupTests {
     }
 
     @Test func coverage_listsFinanceByState() {
-        typealias State = BackupCoverage.FinanceState
+        typealias State = BackupFinanceCoverage.State
         // Nothing is shown while the area is off and empty.
-        #expect(BackupCoverage.financeState(moduleEnabled: false, hasData: false, encryptionEnabled: true, inBackup: true) == State.hidden)
-        #expect(BackupCoverage.financeState(moduleEnabled: true, hasData: false, encryptionEnabled: true, inBackup: true) == .backedUp)
-        #expect(BackupCoverage.financeState(moduleEnabled: false, hasData: true, encryptionEnabled: true, inBackup: true) == .backedUp)
-        #expect(BackupCoverage.financeState(moduleEnabled: true, hasData: true, encryptionEnabled: false, inBackup: true) == .notBackedUp)
-        #expect(BackupCoverage.financeState(moduleEnabled: true, hasData: true, encryptionEnabled: true, inBackup: false) == .notBackedUp)
+        #expect(BackupFinanceCoverage.state(moduleEnabled: false, hasData: false, encryptionEnabled: true, inBackup: true) == State.hidden)
+        #expect(BackupFinanceCoverage.state(moduleEnabled: true, hasData: false, encryptionEnabled: true, inBackup: true) == .backedUp)
+        #expect(BackupFinanceCoverage.state(moduleEnabled: false, hasData: true, encryptionEnabled: true, inBackup: true) == .backedUp)
+        #expect(BackupFinanceCoverage.state(moduleEnabled: true, hasData: true, encryptionEnabled: false, inBackup: true) == .notBackedUp)
+        #expect(BackupFinanceCoverage.state(moduleEnabled: true, hasData: true, encryptionEnabled: true, inBackup: false) == .notBackedUp)
     }
 }

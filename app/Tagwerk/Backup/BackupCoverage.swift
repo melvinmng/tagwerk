@@ -15,19 +15,4 @@ enum BackupCoverage {
         "FriendSuggestionDismissal": "Calendar suggestions the user declined; keyed by calendar event identifiers of this device, so they mean nothing on another one.",
         "CalendarAlarmRecord": "Which calendar events got the default alarms and what they carried before; keyed by calendar identifiers of this device, so it means nothing on another one.",
     ]
-
-    /// Where the finance data stand in the list "Was wird gesichert?". Shown only while the area is on or holds data, so a user who
-    /// never switched it on sees nothing new.
-    enum FinanceState: Equatable {
-        case hidden
-        /// In an encrypted backup.
-        case backedUp
-        /// Not in any file written now: the backup is not encrypted or the finance switch for it is off.
-        case notBackedUp
-    }
-
-    static func financeState(moduleEnabled: Bool, hasData: Bool, encryptionEnabled: Bool, inBackup: Bool) -> FinanceState {
-        guard moduleEnabled || hasData else { return .hidden }
-        return encryptionEnabled && inBackup ? .backedUp : .notBackedUp
-    }
 }

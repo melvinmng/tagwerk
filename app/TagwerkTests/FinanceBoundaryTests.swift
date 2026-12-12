@@ -14,8 +14,8 @@ struct FinanceBoundaryTests {
     private static func sources(below folder: String) throws -> [(path: String, text: String)] {
         let root = appRoot.appendingPathComponent(folder)
         var isDirectory: ObjCBool = false
-        try #require(FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory) && isDirectory.boolValue,
-                     "the folder \(folder) is missing; the boundary test would pass without reading anything")
+        let exists = FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory)
+        try #require(exists && isDirectory.boolValue, "the folder \(folder) is missing; the boundary test would pass without reading anything")
         let enumerator = try #require(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
         var result: [(String, String)] = []
         for case let url as URL in enumerator where url.pathExtension == "swift" {

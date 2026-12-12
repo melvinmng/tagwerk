@@ -3,7 +3,7 @@ import SwiftUI
 /// Settings → Datensicherung → "Was wird gesichert?": three lists instead of long footers on the backup page.
 struct BackupCoverageView: View {
     /// Where the finance data stand; `.hidden` adds no line.
-    var finance: BackupCoverage.FinanceState = .hidden
+    var finance: BackupFinanceCoverage.State = .hidden
 
     var body: some View {
         List {
@@ -69,5 +69,22 @@ struct BackupCoverageView: View {
          String(localized: "Zugriff auf Kalender, Erinnerungen und Health"),
          String(localized: "Das Passwort der Sicherung: Tagwerk speichert nur den Schlüssel im Schlüsselbund dieses iPhones, nie das Passwort"),
          String(localized: "Der Sicherungsordner dieses iPhones")]
+    }
+}
+
+/// Where the finance data stand in the list "Was wird gesichert?". Shown only while the area is on or holds data, so a user who never
+/// switched it on sees nothing new.
+enum BackupFinanceCoverage {
+    enum State: Equatable {
+        case hidden
+        /// In an encrypted backup.
+        case backedUp
+        /// Not in any file written now: the backup is not encrypted or the finance switch for it is off.
+        case notBackedUp
+    }
+
+    static func state(moduleEnabled: Bool, hasData: Bool, encryptionEnabled: Bool, inBackup: Bool) -> State {
+        guard moduleEnabled || hasData else { return .hidden }
+        return encryptionEnabled && inBackup ? .backedUp : .notBackedUp
     }
 }

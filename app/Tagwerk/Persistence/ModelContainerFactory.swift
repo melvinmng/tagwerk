@@ -3,7 +3,7 @@ import SwiftData
 /// Builds the app's SwiftData container.
 enum ModelContainerFactory {
     /// The models that exist since before the finance area; a test rebuilds the old schema from them.
-    static let baseModelTypes: [any PersistentModel.Type] = [LocalTask.self, LocalOccurrenceCompletion.self, AppSettings.self, CachedGitHubIssue.self, GitHubSyncState.self, CachedGitHubCatalog.self, CachedProjectProgress.self,
+    static var baseModelTypes: [any PersistentModel.Type] { [LocalTask.self, LocalOccurrenceCompletion.self, AppSettings.self, CachedGitHubIssue.self, GitHubSyncState.self, CachedGitHubCatalog.self, CachedProjectProgress.self,
                                      DayAssignment.self, DayOverrideRecord.self, ReminderEstimateRecord.self, EventTaskLink.self,
                                      RecurringEffortValue.self, RecurringEffortOverride.self, RecurringOccurrenceDone.self,
                                      DayLunchRecord.self, EventAvailabilityMark.self, EventMergeDecision.self,
@@ -18,15 +18,16 @@ enum ModelContainerFactory {
                                      WeekReflectionRecord.self,
                                      FocusSessionRecord.self, EffortSampleRecord.self, NoteAttachmentRecord.self,
                                      EventTravelOverride.self, GoalPlanRecord.self, DayHealthRecord.self, FoodRecord.self,
-                                     TaskActivityRecord.self, CalendarAlarmRecord.self]
+                                     TaskActivityRecord.self, CalendarAlarmRecord.self] }
 
     /// The six models of the finance area.
-    static let financeModelTypes: [any PersistentModel.Type] = [
-        FinanceAccountRecord.self, FinanceBalanceRecord.self, FinanceRecurringRecord.self,
-        FinancePlannedItemRecord.self, FinanceGoalRecord.self, FinanceCalculationRecord.self]
+    static var financeModelTypes: [any PersistentModel.Type] {
+        [FinanceAccountRecord.self, FinanceBalanceRecord.self, FinanceRecurringRecord.self,
+         FinancePlannedItemRecord.self, FinanceGoalRecord.self, FinanceCalculationRecord.self]
+    }
 
     /// Every model of the app.
-    static let modelTypes: [any PersistentModel.Type] = baseModelTypes + financeModelTypes
+    static var modelTypes: [any PersistentModel.Type] { baseModelTypes + financeModelTypes }
 
     static let schema = Schema(modelTypes)
 

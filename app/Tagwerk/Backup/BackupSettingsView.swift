@@ -126,8 +126,8 @@ struct BackupSettingsView: View {
     }
 
     /// Where the finance data stand in "Was wird gesichert?".
-    private var coverageFinance: BackupCoverage.FinanceState {
-        BackupCoverage.financeState(moduleEnabled: environment.settings.financeEnabled, hasData: environment.financeStore.hasData,
+    private var coverageFinance: BackupFinanceCoverage.State {
+        BackupFinanceCoverage.state(moduleEnabled: environment.settings.financeEnabled, hasData: environment.financeStore.hasData,
                                     encryptionEnabled: environment.settings.backupEncryptionEnabled,
                                     inBackup: environment.settings.financeInBackup)
     }
