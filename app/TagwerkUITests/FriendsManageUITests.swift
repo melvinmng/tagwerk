@@ -123,6 +123,100 @@ final class FriendsManageUITests: FriendsUITestCase {
         try audit("Neue Person")
     }
 
+    // MARK: Later, pause, birthday and task (S3)
+
+    func testLaterMovesFriendOutOfNow() {
+        openFriends()
+        XCTAssertFalse(row("Nina").exists, "Nina shows before anybody moved out of \"Jetzt melden\"")
+        let jonas = row("Jonas")
+        XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        jonas.swipeLeft()
+        let later = app.buttons["Später"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Später\"")
+        later.tap()
+        // Jonas leaves the top of the list and says until when; Nina, the fourth red person, moves into the three places.
+        eventually("Nina did not move up into \"Jetzt melden\"") { self.row("Nina").exists }
+        XCTAssertFalse(app.buttons[AccessibilityID.Friends.showMore].exists, "\"weitere zeigen\" stays with three red people left")
+        scrollTo(row("Jonas"))
+        XCTAssertTrue(row("Jonas").label.contains("Alles gut"), "Jonas is not green after \"Später\": \(row("Jonas").label)")
+        XCTAssertTrue((row("Jonas").value as? String ?? "").contains("Später bis"), "The row does not say until when")
+    }
+
+    func testPauseAndResume() {
+        openFriends()
+        let jonas = row("Jonas")
+        XCTAssertTrue(jonas.waitForExistence(timeout: Self.timeout), "Jonas is missing")
+        jonas.swipeLeft()
+        let pause = app.buttons["Pausieren"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Pausieren\"")
+        pause.tap()
+        scrollTo(row("Jonas"))
+        eventually("Jonas is not paused") { self.row("Jonas").label.contains("Pausiert") }
+        row("Jonas").swipeLeft()
+        let resume = app.buttons["Fortsetzen"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Fortsetzen\"")
+        resume.tap()
+        for _ in 0..<8 where !(row("Jonas").exists && row("Jonas").isHittable && row("Jonas").label.contains("Melde dich")) {
+            dragPage(towardsTop: true)
+        }
+        XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas is not red after \"Fortsetzen\": \(row("Jonas").label)")
+    }
+
+    func testSeenTodayEndsLater() {
+        openFriends()
+        openFriend("Jonas")
+        let later = app.buttons[AccessibilityID.Friends.detailLater]
+        scrollTo(later)
+        later.tap()
+        eventually("The status does not say \"Später bis\"") { self.statusText.label.contains("Später bis") }
+        let seenToday = app.buttons[AccessibilityID.Friends.detailSeenToday]
+        scrollTo(seenToday)
+        seenToday.tap()
+        eventually("\"Heute gesehen\" did not end \"Später\"") { !self.statusText.label.contains("Später bis") }
+        XCTAssertFalse(app.buttons[AccessibilityID.Friends.detailLater].exists, "\"Später\" is offered for a person who is not due")
+    }
+
+    func testBirthdayMarkLeadsTheSection() {
+        openFriends()
+        let paul = row("Paul")
+        scrollTo(paul)
+        XCTAssertTrue((paul.value as? String ?? "").hasPrefix("Geburtstag"), "The row of Paul does not lead with the birthday: \(paul.value ?? "")")
+        // Paul and Tim are both green; the birthday puts Paul first although Tim is due earlier.
+        let tim = row("Tim")
+        XCTAssertTrue(tim.exists, "Tim is not next to Paul")
+        XCTAssertLessThan(paul.frame.minY, tim.frame.minY, "The birthday does not lead the section")
+    }
+
+    func testSetBirthdayByHand() {
+        openFriends()
+        openFriend("Lea")
+        let toggle = app.switches[AccessibilityID.Friends.detailBirthdayToggle]
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "0", "Lea starts with a birthday")
+        // The element spans the row; only the switch at its trailing edge toggles.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "1", "The switch \"Geburtstag eintragen\" did not turn on")
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailBirthdayMonth].waitForExistence(timeout: Self.timeout),
+                      "The month of the birthday cannot be chosen")
+        XCTAssertTrue(app.buttons[AccessibilityID.Friends.detailBirthdayDay].exists, "The day of the birthday cannot be chosen")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let lea = row("Lea")
+        scrollTo(lea)
+        // The new birthday is today: the row leads with it.
+        XCTAssertTrue((lea.value as? String ?? "").hasPrefix("Geburtstag heute"), "The row does not lead with the birthday: \(lea.value ?? "")")
+    }
+
+    func testDetailTakesTheFriendOverAsATaskOnce() {
+        openFriends()
+        openFriend("David")
+        let adopt = app.buttons[AccessibilityID.Friends.detailAdopt]
+        scrollTo(adopt)
+        adopt.tap()
+        let open = app.descendants(matching: .any)[AccessibilityID.Friends.detailTaskOpen].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout), "The page does not say that the task exists")
+        XCTAssertFalse(adopt.exists, "The page offers a second task for the same person")
+    }
+
     // MARK: Settings
 
     func testCircleRhythmChangesTheLamp() {
