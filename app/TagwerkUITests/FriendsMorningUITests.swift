@@ -23,6 +23,13 @@ class FriendsMorningTestCase: FriendsUITestCase {
     /// Erfassen › Tagesstart.
     func openMorningSheet(file: StaticString = #filePath, line: UInt = #line) {
         tab("Erfassen", file: file, line: line)
+        // At the largest text size the card lies below the fold of "Erfassen": drag the page until it can be hit.
+        let cards = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Tagesstart.*"))
+        var swipes = 0
+        while !cards.allElementsBoundByIndex.contains(where: { $0.isHittable }), swipes < 8 {
+            dragPage(towardsTop: false)
+            swipes += 1
+        }
         onScreen(label: "Tagesstart.*", matching: true, file: file, line: line).tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open",
                       file: file, line: line)
