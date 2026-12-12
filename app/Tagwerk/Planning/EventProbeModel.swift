@@ -121,6 +121,8 @@ final class EventProbeModel {
 
     /// Starts a computation after the debounce; a newer input cancels the older one (assumption A2).
     func inputChanged() {
+        // The sheet is locked while the event is written; a change then would drift from what is being written.
+        if case .writing = phase { return }
         alignRemindersWithAllDay()
         calendarChangedNotice = false
         generation += 1
@@ -329,7 +331,12 @@ final class EventProbeModel {
         case .result(let result)?: fresh = result
         case nil: fresh = await compute(fresh: true)
         }
-        guard current == generation else { return nil }
+        guard current == generation else {
+            // An input came in while the event was being checked; compute that input and write nothing.
+            phase = .computing
+            await run(generation)
+            return nil
+        }
         guard fresh.impact == shown.impact else {
             calendarChangedNotice = true
             phase = .preview(fresh)

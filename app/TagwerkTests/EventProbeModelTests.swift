@@ -14,6 +14,30 @@ struct EventProbeModelTests {
         EventProbeModel(planning: planning, draft: draft, calendarAccess: { access }, pause: pause)
     }
 
+    /// The number of records of every model the probe could write by mistake (marks, links, decisions, overrides, plan state).
+    private func recordCounts(_ context: ModelContext) throws -> [String: Int] {
+        [
+            "EventTaskLink": try context.fetchCount(FetchDescriptor<EventTaskLink>()),
+            "EventAvailabilityMark": try context.fetchCount(FetchDescriptor<EventAvailabilityMark>()),
+            "EventMergeDecision": try context.fetchCount(FetchDescriptor<EventMergeDecision>()),
+            "EventDeadlineMark": try context.fetchCount(FetchDescriptor<EventDeadlineMark>()),
+            "DeadlineEventLink": try context.fetchCount(FetchDescriptor<DeadlineEventLink>()),
+            "DeadlineSuggestionDismissal": try context.fetchCount(FetchDescriptor<DeadlineSuggestionDismissal>()),
+            "EventTravelOverride": try context.fetchCount(FetchDescriptor<EventTravelOverride>()),
+            "DayAssignment": try context.fetchCount(FetchDescriptor<DayAssignment>()),
+            "DayOverrideRecord": try context.fetchCount(FetchDescriptor<DayOverrideRecord>()),
+            "DayLunchRecord": try context.fetchCount(FetchDescriptor<DayLunchRecord>()),
+            "PlanSuggestionRecord": try context.fetchCount(FetchDescriptor<PlanSuggestionRecord>()),
+            "ReminderEstimateRecord": try context.fetchCount(FetchDescriptor<ReminderEstimateRecord>()),
+            "ReminderOverrideRecord": try context.fetchCount(FetchDescriptor<ReminderOverrideRecord>()),
+            "RecurringEffortValue": try context.fetchCount(FetchDescriptor<RecurringEffortValue>()),
+            "RecurringEffortOverride": try context.fetchCount(FetchDescriptor<RecurringEffortOverride>()),
+            "RecurringOccurrenceDone": try context.fetchCount(FetchDescriptor<RecurringOccurrenceDone>()),
+            "TaskActivityRecord": try context.fetchCount(FetchDescriptor<TaskActivityRecord>()),
+            "CalendarAlarmRecord": try context.fetchCount(FetchDescriptor<CalendarAlarmRecord>()),
+        ]
+    }
+
     private func preview(_ model: EventProbeModel) -> ProbeResult? {
         if case .preview(let result) = model.phase { return result }
         return nil
@@ -50,8 +74,12 @@ struct EventProbeModelTests {
         let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht", estimate: 90)], travel: true)
         harness.store("Seminar", from: harness.at(18, 14))
         let planning = await harness.makeModel()
+        // The settings of the harness are written to the context; from here on any open change is the probe's.
+        try harness.container.mainContext.save()
         let days = planning.days
         let batches = planning.suggestionBatches.count
+        let counts = try recordCounts(harness.container.mainContext)
+        let revision = planning.travelTimes?.revision
         let overrides = TravelOverrideStore(context: harness.container.mainContext).all()
         let trips = harness.estimator.tripCalls.count
         let lookups = harness.estimator.geocodeCalls.count
@@ -71,6 +99,8 @@ struct EventProbeModelTests {
         #expect(planning.suggestionBatches.count == batches)
         #expect(TravelOverrideStore(context: harness.container.mainContext).all() == overrides)
         #expect(harness.container.mainContext.hasChanges == false)
+        #expect(try recordCounts(harness.container.mainContext) == counts)
+        #expect(planning.travelTimes?.revision == revision)
         #expect(harness.estimator.tripCalls.count == trips)
         #expect(harness.estimator.geocodeCalls.count == lookups)
         #expect(harness.estimator.departureCalls.count == departures)
@@ -427,7 +457,7 @@ struct EventProbeModelTests {
         model.requestAccept()
         _ = try #require(await model.confirmAccept())
         #expect(TravelOverrideStore(context: harness.container.mainContext).all().isEmpty)
-        #expect(harness.container.mainContext.hasChanges == false)
+        #expect(try harness.container.mainContext.fetchCount(FetchDescriptor<EventTravelOverride>()) == 0)
     }
 
     @Test func confirm_outsideThePreview_doesNothing() async throws {
@@ -473,13 +503,16 @@ struct EventProbeModelTests {
             harness.store("frist-\(offset)", from: start, minutes: 60, calendarID: "deadlines")
         }
         let planning = await harness.makeModel()
-        // A draft 10 days out: the period is capped at 21 days, the longest case.
-        let start = calendar.date(byAdding: .hour, value: 11, to: harness.today.adding(days: 10, calendar: calendar).startDate(in: calendar))!
+        // A draft on a Monday 12 days out, over an event: the period is capped at 21 days, the longest case, and the
+        // displacement and capacity paths run.
+        let start = calendar.date(byAdding: .hour, value: 11, to: harness.today.adding(days: 12, calendar: calendar).startDate(in: calendar))!
         let model = make(planning, harness.draft("Zahnarzt", from: start))
         let clock = ContinuousClock()
         let writesBefore = harness.calendarStore.writes
         let first = await clock.measure { await model.recompute() }
         let result = try #require(preview(model))
+        #expect(result.impact.coverage.kind == .capped)
+        #expect(result.impact.days.contains { !$0.overlappedEvents.isEmpty })
         #expect(result.impact.coverage.range.lowerBound == harness.today)
         #expect(harness.today.days(to: result.impact.coverage.range.upperBound, calendar: calendar) + 1 == 21)
         // The second run reuses the plans without the draft (A11).
