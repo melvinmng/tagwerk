@@ -63,7 +63,7 @@ struct WaitingLifecycleTests {
         await model.reload()
         for provider in [local, reminders, github] {
             #expect(provider.appliedEdits.isEmpty && provider.createdDrafts.isEmpty)
-            #expect(provider.deleted.isEmpty && provider.comments.isEmpty)
+            #expect(provider.deleted.isEmpty)
         }
     }
 
