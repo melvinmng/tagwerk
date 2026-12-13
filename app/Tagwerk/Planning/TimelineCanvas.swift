@@ -655,6 +655,7 @@ struct EntryStyle {
             if isFree { parts.append(String(localized: "Frei")) }
             if !event.isEditable { parts.append("🔒") } else if event.isInvitation { parts.append(String(localized: "Einladung")) }
             if event.isRecurring { parts.append("↻") }
+            if let taskID, isBlock, model.isChangedByHand(event, taskID: taskID) { parts.append(DayPlanText.manualMark) }
             if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
             suffix = parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
             reminderMark = model.reminderMark(for: event, taskID: taskID)

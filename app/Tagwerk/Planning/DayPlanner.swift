@@ -485,3 +485,13 @@ extension PlanSuggestion {
     /// A suggestion of the rule-based planner: it carries the code of its reason (the AI does not).
     var isRuleBased: Bool { reasonCode != nil }
 }
+
+extension PlanningModel {
+    /// Whether `event`, a block of the task, is a block of the applied day plan that the person moved or resized since (the mark
+    /// "von Hand" in the grid and the lists, design §7). A block that is not part of an applied plan, or still stands as applied, is not.
+    func isChangedByHand(_ event: CalendarEvent, taskID: TaskID) -> Bool {
+        guard let applied = appliedPlans.plan(on: PlanDay(date: event.start, calendar: calendar)),
+              let block = applied.blocks.first(where: { $0.taskKey == taskID.key }) else { return false }
+        return abs(event.start.timeIntervalSince(block.start)) >= 1 || abs(event.end.timeIntervalSince(block.end)) >= 1
+    }
+}

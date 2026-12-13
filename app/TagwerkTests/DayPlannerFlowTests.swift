@@ -244,6 +244,11 @@ struct DayPlannerFlowTests {
         #expect(status.changed == 1 && status.unchanged == 4)
         #expect(status.changedTaskKeys == ["local:6"])
         #expect(DayPlanText.changedByHand(status.changed).contains("1 Block von Hand geändert"))
+        let shown = try #require(planning.days.first)
+        let movedBlock = try #require(shown.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:6" })
+        let keptBlock = try #require(shown.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:4" })
+        #expect(planning.isChangedByHand(movedBlock, taskID: Self.taskID(6)))
+        #expect(!planning.isChangedByHand(keptBlock, taskID: Self.taskID(4)))
 
         await dayPlanner.undo(day: today)
         #expect(written() == ["local:6": "09:30+30"])
