@@ -150,7 +150,7 @@ final class WaitingManageUITests: WaitingUITestCase {
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
-        scrollTo(detached("Steuerbescheid abwarten"), maxSwipes: 12)
-        try audit("Aufgaben (Hinweiszeilen)")
+        _ = scrollClearOfTabBar(detached("Steuerbescheid abwarten"), maxSwipes: 12)
+        try audit("Aufgaben")
     }
 }

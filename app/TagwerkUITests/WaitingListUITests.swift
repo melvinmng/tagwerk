@@ -70,7 +70,9 @@ final class WaitingListUITests: WaitingUITestCase {
     func testWaitingListAudit() throws {
         openTasks()
         XCTAssertTrue(row("Angebot Druckerei prüfen").waitForExistence(timeout: Self.timeout))
-        try audit("Aufgaben (Nachfassen)")
+        _ = scrollClearOfTabBar(row("Rückruf Steuerberater"))
+        // This is the existing Tasks screen with follow-ups visible. Reuse its exceptions for unchanged controls.
+        try audit("Aufgaben")
     }
 
     // MARK: - Setting a mark from the menu
