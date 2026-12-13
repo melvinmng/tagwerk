@@ -30,10 +30,16 @@ class WaitingUITestCase: UITestCase {
     /// Opens the section "Warte auf" when it is closed. The head lies at the end of the list, so it is brought above the tab bar
     /// first; a tap behind the bar would hit the bar.
     func expandWaiting(file: StaticString = #filePath, line: UInt = #line) {
-        scrollTo(waitingHeader, maxSwipes: 16, file: file, line: line)
-        let coordinate = scrollClearOfTabBar(waitingHeader, maxSwipes: 16, file: file, line: line)
+        let undoButton = app.buttons["Rückgängig"].firstMatch
+        let tabBar = app.tabBars.firstMatch
+        let lowerEdge = undoButton.exists ? undoButton.frame.minY - 12 : tabBar.frame.minY
+        for _ in 0..<16 where !(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge) {
+            dragPage(towardsTop: false, inUpperHalf: true)
+        }
+        XCTAssertTrue(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge,
+                      "The waiting section header is covered", file: file, line: line)
         guard (waitingHeader.value as? String) == "eingeklappt" else { return }
-        coordinate.tap()
+        waitingHeader.tap()
         eventually("The section \"Warte auf\" did not open", file: file, line: line) {
             (waitingHeader.value as? String) == "aufgeklappt"
         }

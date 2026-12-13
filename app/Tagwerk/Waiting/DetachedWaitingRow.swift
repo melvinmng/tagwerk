@@ -10,6 +10,7 @@ struct DetachedWaitingRow: View {
     let calendar: Calendar
     let onRemove: () -> Void
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -22,11 +23,18 @@ struct DetachedWaitingRow: View {
                 Text("Stand beim Vergeben").font(.caption2).foregroundStyle(.secondaryText)
             }
             Text(WaitingText.detachedBadge(mark, today: today, calendar: calendar)).font(.caption).foregroundStyle(.secondaryText)
-            HStack(spacing: 16) {
-                Button("Vermerk entfernen", action: onRemove)
-                    .accessibilityIdentifier(AccessibilityID.Waiting.removeDetached(mark.title))
+            let actionsLayout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 16))
+            actionsLayout {
+                Button(action: onRemove) {
+                    Text("Vermerk entfernen").frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .accessibilityIdentifier(AccessibilityID.Waiting.removeDetached(mark.title))
                 if let url = mark.url {
-                    Button("Auf GitHub öffnen") { openURL(url) }
+                    Button { openURL(url) } label: {
+                        Text("Auf GitHub öffnen").frame(minHeight: 44).contentShape(Rectangle())
+                    }
                 }
             }
             .buttonStyle(.borderless)

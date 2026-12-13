@@ -134,6 +134,8 @@ struct TaskListView: View {
                     }
                 }
             }
+            // The final header still needs to scroll clear of the floating undo capsule.
+            .contentMargins(.bottom, environment.undo.notice == nil ? 0 : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
             // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
@@ -160,8 +162,6 @@ struct TaskListView: View {
                 }
             }
             }
-            // Leave room to scroll the last section above the floating undo capsule.
-            .safeAreaPadding(.bottom, environment.undo.notice == nil ? 0 : undoClearance)
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
