@@ -200,7 +200,10 @@ struct TaskEditorView: View {
             .task { await loadAssignable() }
             .task { prepareReminders() }
             .task { prepareWaiting() }
-            .onChange(of: model.draft.due) { _, due in reminders?.dueChanged(to: due) }
+            .onChange(of: model.draft.due) { _, due in
+                reminders?.dueChanged(to: due)
+                waitingEntry?.updateEditorDue(due)
+            }
             .navigationTitle(title)
             .confirmationDialog(TaskListView.deleteQuestion(for: model.original), isPresented: $confirmsDelete,
                                 titleVisibility: .visible) {
@@ -389,6 +392,7 @@ struct TaskEditorView: View {
         let existing = environment.waitingStore.mark(for: model.original.id)
         waitingEntry = environment.waiting.makeSheetModel(
             for: WaitingModel.SheetRequest(tasks: [model.original], skippedRecurring: 0, existing: existing))
+        waitingEntry?.updateEditorDue(model.draft.due)
         waitingOn = existing != nil
     }
 

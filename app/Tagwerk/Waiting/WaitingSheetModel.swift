@@ -32,9 +32,10 @@ final class WaitingSheetModel {
     let today: PlanDay
     let calendar: Calendar
     let locale: Locale
-    /// Planned days from today on of the tasks, and the number of their future time blocks.
-    private(set) var plannedDays: [TaskID: PlanDay] = [:]
-    private(set) var futureBlockCount = 0
+    /// Keep a snapshot per task. The editor can move a deadline before the user saves.
+    private var plannedDays: [TaskID: PlanDay] = [:]
+    private var blockCounts: [TaskID: Int] = [:]
+    private var editorDue: DueDate?
 
     var personName: String
     /// Set while the text equals the name of a picked friend.
@@ -49,6 +50,7 @@ final class WaitingSheetModel {
          calendar: Calendar, locale: Locale = .current, plannedDayOf: (TaskID) -> PlanDay? = { _ in nil },
          blockCountOf: (TaskID) -> Int = { _ in 0 }) {
         self.tasks = tasks
+        self.editorDue = tasks.first?.due
         self.skippedRecurring = skippedRecurring
         self.existing = existing
         self.today = today
@@ -69,7 +71,7 @@ final class WaitingSheetModel {
         }
         for task in tasks {
             if let day = plannedDayOf(task.id), day >= today { plannedDays[task.id] = day }
-            futureBlockCount += blockCountOf(task.id)
+            blockCounts[task.id] = blockCountOf(task.id)
         }
     }
 
@@ -127,16 +129,15 @@ final class WaitingSheetModel {
         return result
     }
 
-    /// The day the picker starts on: the chosen day, else a week from today.
+    /// The picker offers future dates only. Opening an overdue mark must not move its follow-up.
     var pickedDate: PlanDay {
-        if case .date(let day) = choice { return day }
-        return followUp ?? today.adding(days: 7, calendar: calendar)
+        max(earliestDay, followUp ?? today.adding(days: 7, calendar: calendar))
     }
 
     /// Whether the chip belongs to the current choice ("Datum …" holds every date that is not a quick choice).
     func isSelected(_ quick: QuickChoice) -> Bool {
         switch (quick.choice, choice) {
-        case (.date, .date): true
+        case (.date, .date(let day)): day >= earliestDay
         default: quick.choice == choice
         }
     }
@@ -151,10 +152,16 @@ final class WaitingSheetModel {
 
     // MARK: Hint, planning and footer
 
-    /// The latest due date among the tasks that is not yet reached (a single task has one), if any.
-    private var dueDay: PlanDay? {
-        let days = tasks.compactMap { $0.due.map(PlanDay.init) }
-        return tasks.count == 1 ? days.first : nil
+    func updateEditorDue(_ due: DueDate?) {
+        editorDue = due
+    }
+
+    private var restingTasks: [TaskItem] {
+        tasks.filter { rests(withDue: tasks.count == 1 ? editorDue : $0.due) }
+    }
+
+    private var futureBlockCount: Int {
+        restingTasks.reduce(0) { $0 + (blockCounts[$1.id] ?? 0) }
     }
 
     /// "Bis dahin ruht die Aufgabe." or, when the own due day comes first, the day the task comes back at the latest.
@@ -163,9 +170,16 @@ final class WaitingSheetModel {
         if let followUp, followUp <= today {
             return String(localized: "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.")
         }
-        if let dueDay, dueDay > today {
+        if many && restingTasks.count < tasks.count {
+            return String(localized: "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.")
+        }
+        if !many, let editorDue {
+            let dueDay = PlanDay(editorDue)
+            if dueDay <= today {
+                return String(localized: "Die Aufgabe ist bereits fällig und bleibt sichtbar.")
+            }
             let due = WaitingText.dayText(dueDay, calendar: calendar, locale: locale)
-            if followUp == nil || dueDay < followUp! {
+            if followUp.map({ dueDay < $0 }) ?? true {
                 return String(localized: "Fällig \(due): Die Aufgabe kommt spätestens dann zurück.")
             }
         }
@@ -177,11 +191,6 @@ final class WaitingSheetModel {
             : String(localized: "Ohne Nachfassdatum ruht die Aufgabe, bis du sie zurückholst.")
     }
 
-    /// Whether at least one of the tasks rests after saving: neither the follow-up day nor its own due day is reached.
-    var willRest: Bool {
-        tasks.contains { WaitingRule.state(followUp: followUp, due: $0.due, today: today) == .dormant }
-    }
-
     /// Whether the single task rests after saving when its due date is `due` (the editor may have changed it).
     func rests(withDue due: DueDate?) -> Bool {
         WaitingRule.state(followUp: followUp, due: due, today: today) == .dormant
@@ -189,13 +198,12 @@ final class WaitingSheetModel {
 
     /// The section "Planung": only when saving puts a task to rest that has a planned day from today on or future time blocks.
     var showsPlanning: Bool {
-        guard willRest else { return false }
-        return !plannedDays.isEmpty || futureBlockCount > 0
+        restingTasks.contains { plannedDays[$0.id] != nil || (blockCounts[$0.id] ?? 0) > 0 }
     }
 
     /// "Geplant für heute wird entfernt" / "Geplante Tage ab heute werden entfernt"; `nil` without a planned day.
     var plannedDaysText: String? {
-        let days = Set(plannedDays.values)
+        let days = Set(restingTasks.compactMap { plannedDays[$0.id] })
         guard let first = days.first else { return nil }
         if days.count > 1 || tasks.count > 1 { return String(localized: "Geplante Tage ab heute werden entfernt") }
         let day: String
@@ -216,7 +224,7 @@ final class WaitingSheetModel {
     }
 
     /// Whether the blocks are deleted when saving: the switch is on and the task rests.
-    var deletesBlocks: Bool { willRest && deleteFutureBlocks && futureBlockCount > 0 }
+    var deletesBlocks: Bool { deleteFutureBlocks && futureBlockCount > 0 }
 
     /// "Nur in Tagwerk. Es wird nichts gesendet." and what the source keeps showing.
     var footer: String {

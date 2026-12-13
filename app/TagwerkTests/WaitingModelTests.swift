@@ -402,6 +402,23 @@ struct WaitingModelTests {
         #expect(undo.notice == nil)
     }
 
+    @Test func editorDraft_removingTheDueDateReleasesTheDayWithoutRewritingTheMark() async throws {
+        let (waiting, planning) = await system()
+        var item = try task("Heute fällig")
+        store.set(WaitingDraft(personName: "Anna", followUp: day(7)), for: item)
+        planStore.assign(item.id, to: today)
+        _ = try blocks.createBlock(for: item, start: at(19, 9), minutes: 60)
+        let sheet = entry(for: item, waiting: waiting)
+        item.due = nil
+        sheet.updateEditorDue(item.due)
+        sheet.deleteFutureBlocks = false
+        await waiting.applyEditorResult(sheet, isOn: true, task: item, isListed: true)
+        #expect(planStore.assignment(for: item.id) == nil)
+        #expect(planning.futureBlockCount(for: item.id) == 1)
+        #expect(store.mark(for: item.id)?.personName == "Anna")
+        #expect(undo.notice == nil)
+    }
+
     @Test func editorDraft_notAppliedWhenTheTaskLeftTheLists() async throws {
         let (waiting, _) = await system()
         let item = try task("Export", .github)

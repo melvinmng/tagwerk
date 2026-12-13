@@ -84,8 +84,8 @@ struct WaitingFormSections: View {
 
     init(model: WaitingSheetModel) {
         self.model = model
-        var isDate = false
-        if case .date = model.choice { isDate = true }
+        let isDate: Bool
+        if case let .date(day) = model.choice { isDate = day >= model.earliestDay } else { isDate = false }
         _showsDatePicker = State(initialValue: isDate)
         _pickedDate = State(initialValue: model.pickedDate.startDate(in: model.calendar))
     }
