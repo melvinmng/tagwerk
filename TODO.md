@@ -211,7 +211,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [ ] [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen {status: In progress; prio: P3 (Medium); aufwand: 24h; epic: #451}
 - [ ] [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung {status: In progress; prio: P3 (Medium); aufwand: 17h; epic: #451}
 - [ ] [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) {status: In progress; prio: P3 (Medium); fällig: 2027-01-08; start: 2026-12-14; aufwand: 44h}
-- [ ] [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern {status: In progress; prio: P3 (Medium); fällig: 2026-12-17; start: 2026-12-14; aufwand: 9h; epic: #458}
+- [x] [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern {status: Done; prio: P3 (Medium); fällig: 2026-12-17; start: 2026-12-14; aufwand: 9h; epic: #458}
 - [ ] [#460](https://github.com/melvinmng/tagwerk/issues/460) Terminprobe S2: Modell {status: Ready; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 11h; epic: #458}
 - [ ] [#461](https://github.com/melvinmng/tagwerk/issues/461) Terminprobe S3: Oberfläche {status: Ready; prio: P3 (Medium); fällig: 2027-01-05; start: 2026-12-28; aufwand: 14h; epic: #458}
 - [ ] [#462](https://github.com/melvinmng/tagwerk/issues/462) Terminprobe S4: Alternativen {status: Ready; prio: P3 (Medium); fällig: 2027-01-08; start: 2026-12-28; aufwand: 10h; epic: #458}
@@ -242,7 +242,7 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#462](https://github.com/melvinmng/tagwerk/issues/462) Terminprobe S4: Alternativen · @melvinmng · Prio P3 (Medium) · fällig 2027-01-08 · 10h
 - [#464](https://github.com/melvinmng/tagwerk/issues/464) Audit: abgeschnittener Text im Wochenrückblick bei AX5/dark prüfen · @melvinmng · Prio P3 (Medium)
 
-### In Arbeit (12)
+### In Arbeit (11)
 - [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel · @melvinmng · Prio P3 (Medium) · fällig 2026-12-19 · 36h
 - [#430](https://github.com/melvinmng/tagwerk/issues/430) Freunde S3: Vorschlag im Tagesstart und Aufgabe „Bei … melden“ · @melvinmng · Prio P3 (Medium) · fällig 2026-12-18 · 6h
 - [#431](https://github.com/melvinmng/tagwerk/issues/431) Freunde S4: Abendroutine, Suche und Kurzbefehle-Aktion · @melvinmng · Prio P3 (Medium) · fällig 2026-12-18 · 6h
@@ -254,7 +254,6 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen · @melvinmng · Prio P3 (Medium) · 24h
 - [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung · @melvinmng · Prio P3 (Medium) · 17h
 - [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng · Prio P3 (Medium) · fällig 2027-01-08 · 44h
-- [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern · @melvinmng · Prio P3 (Medium) · fällig 2026-12-17 · 9h
 
 ### In Prüfung (2)
 - [#438](https://github.com/melvinmng/tagwerk/issues/438) Finanzen S2a: Modelle, Sperre und Sicherung · @melvinmng · Prio P3 (Medium) · fällig 2026-12-17 · 8h
@@ -266,6 +265,7 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
+- [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern · @melvinmng
 - [#437](https://github.com/melvinmng/tagwerk/issues/437) Finanzen S1: Rechenkern `TagwerkFinance` · @melvinmng
 - [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ · @melvinmng
 - [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung · @melvinmng
@@ -275,5 +275,4 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen · @melvinmng
 - [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke · @melvinmng
 - [#355](https://github.com/melvinmng/tagwerk/issues/355) Projektübersicht über Kanban-Boards wie in Github Projects ergänzen · @melvinmng
-- [#336](https://github.com/melvinmng/tagwerk/issues/336) Prüfen, ob auch Google oder Anthropic per OAuth in Tagwerk eingebunden werden können · @melvinmng
 <!-- t3gh:end -->
