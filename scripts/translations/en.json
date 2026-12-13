@@ -3793,5 +3793,7 @@
   "Treffen mit %@ für heute festgehalten.": "Meeting with %@ logged for today.",
   "Telefonat mit %@ für heute festgehalten.": "Call with %@ logged for today.",
   "Nachricht an %@ für heute festgehalten.": "Message to %@ logged for today.",
-  "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": "The Shortcuts app also has the action “Saw a friend”."
+  "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": "The Shortcuts app also has the action “Saw a friend”.",
+  "Die Aufgabe ist bereits fällig und bleibt sichtbar.": "This task is already due and stays visible.",
+  "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.": "Tasks that are already due stay visible. Only the remaining tasks are put on hold."
 }

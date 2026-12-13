@@ -8360,6 +8360,16 @@
         }
       }
     },
+    "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks that are already due stay visible. Only the remaining tasks are put on hold."
+          }
+        }
+      }
+    },
     "Beschreibung": {
       "localizations": {
         "en": {
@@ -10761,6 +10771,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The task was created. You can set the reminders in the editor."
+          }
+        }
+      }
+    },
+    "Die Aufgabe ist bereits fällig und bleibt sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already due and stays visible."
           }
         }
       }

@@ -140,7 +140,13 @@ final class WaitingModel {
             let draft = entry.draft
             if let existing = entry.existing,
                WaitingDraft(personName: existing.personName, friendID: existing.friendID, note: existing.note,
-                            followUp: existing.followUp) == draft { return }
+                            followUp: existing.followUp) == draft {
+                // A deadline edit can put a task to rest without changing the waiting mark.
+                if let original = entry.tasks.first, !entry.rests(withDue: original.due), entry.rests(withDue: task.due) {
+                    _ = await planning.releaseForWaiting([task.id], deleteFutureBlocks: entry.deletesBlocks)
+                }
+                return
+            }
             await save(draft, for: [task], deleteFutureBlocks: entry.deletesBlocks)
         } else if entry.existing != nil {
             await backToFlow(task)

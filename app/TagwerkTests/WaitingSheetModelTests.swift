@@ -75,6 +75,55 @@ struct WaitingSheetModelTests {
         #expect(make([task()], defaultDays: 0).hint == "Ohne Nachfassdatum ruht die Aufgabe, bis du sie zurückholst.")
     }
 
+    @Test func hint_doesNotPromiseToHideTasksAlreadyDue() {
+        for offset in [-1, 0] {
+            let model = make([task(due: offset)])
+            #expect(model.hint == "Die Aufgabe ist bereits fällig und bleibt sichtbar.")
+            model.choice = .none
+            #expect(model.hint == "Die Aufgabe ist bereits fällig und bleibt sichtbar.")
+            model.choice = .date(today)
+            #expect(model.hint.contains("Nachfassen"))
+        }
+    }
+
+    @Test func planning_mixedSelectionCountsOnlyDaysAndBlocksThatCanBeRemoved() {
+        let active = task("Heute", due: 0)
+        let resting = task("Später", due: 2)
+        let tasks = [active, resting]
+        let model = make(tasks, planned: [active.id: today], blocks: [active.id: 3, resting.id: 1])
+        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.plannedDaysText == nil)
+        #expect(model.futureBlocksText == "1 künftigen Zeitblock löschen")
+        #expect(model.hint.contains("Bereits fällige Aufgaben bleiben sichtbar"))
+        let untouched = make(tasks, planned: [active.id: today], blocks: [active.id: 3])
+        #expect(!untouched.showsPlanning && !untouched.deletesBlocks)
+        model.choice = .date(today)
+        #expect(!model.showsPlanning && model.futureBlocksText == nil)
+    }
+
+    @Test func planning_editorUsesTheUnsavedDeadline() {
+        let item = task(due: 0)
+        let model = make([item], planned: [item.id: today], blocks: [item.id: 2])
+        #expect(!model.showsPlanning && !model.deletesBlocks)
+        model.updateEditorDue(nil)
+        #expect(model.showsPlanning && model.deletesBlocks)
+        #expect(model.hint == "Bis dahin ruht die Aufgabe.")
+        #expect(model.plannedDaysText == "Geplant für heute wird entfernt")
+        #expect(model.futureBlocksText == "2 künftige Zeitblöcke löschen")
+        model.updateEditorDue(item.due)
+        #expect(!model.showsPlanning && !model.deletesBlocks)
+        #expect(model.plannedDaysText == nil && model.futureBlocksText == nil)
+    }
+
+    @Test func overdueMark_isPreservedUntilANewDayIsChosen() throws {
+        let model = make([task()])
+        model.choice = .date(day(-2))
+        #expect(model.pickedDate == day(1))
+        #expect(model.draft.followUp == day(-2))
+        let dateChoice = try #require(model.quickChoices.first { $0.key == "date" })
+        #expect(!model.isSelected(dateChoice))
+    }
+
     @Test func planning_shownOnlyWhenTheResultIsDormant() {
         let item = task()
         let model = make([item], planned: [item.id: today])
