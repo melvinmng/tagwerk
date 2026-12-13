@@ -13,8 +13,8 @@ struct FriendContactPromptSheet: ViewModifier {
         content
             .sheet(item: $target, onDismiss: { environment.friends.dismissContactPrompt() }) { prompt in
                 FriendContactSheet(friendID: prompt.friendID, today: environment.friends.today, prompt: prompt)
-                    .modifier(UITestAppearance())
                     .undoCapsuleHost(.sheet)
+                    .modifier(UITestAppearance())
             }
             .onChange(of: prompt) { _, prompt in
                 if prompt == nil { target = nil }

@@ -17,12 +17,15 @@ struct FriendContactSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private enum DayChoice: Hashable { case today, yesterday, dayBefore, other }
 
     @State private var draft: FriendContactDraft
     @State private var dayChoice: DayChoice = .today
     @State private var otherDate = Date()
+
+    private var putsPromptActionsInForm: Bool { prompt != nil && typeSize.isAccessibilitySize }
 
     init(friendID: UUID, today: PlanDay, prompt: FriendContactPrompt? = nil) {
         self.friendID = friendID
@@ -43,6 +46,12 @@ struct FriendContactSheet: View {
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier(AccessibilityID.Friends.contactPromptTitle)
+                        if putsPromptActionsInForm {
+                            Text(model.name(of: friendID))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 Section {
@@ -72,22 +81,42 @@ struct FriendContactSheet: View {
                         .lineLimit(1...4)
                         .accessibilityIdentifier(AccessibilityID.Friends.contactNote)
                 }
+                if putsPromptActionsInForm {
+                    Section {
+                        Button(action: save) {
+                            Text("Sichern").frame(minHeight: 44)
+                        }
+                        .disabled(cannotSave)
+                        .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
+                        Button(role: .cancel, action: { dismiss() }) {
+                            Text("Abbrechen").frame(minHeight: 44)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
+                    }
+                }
             }
-            .navigationTitle(model.name(of: friendID))
+            .navigationTitle(putsPromptActionsInForm ? "" : model.name(of: friendID))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
-                        .disabled(model.isDuplicate(draft, for: friendID) || draft.isInTheFuture(today: today))
-                        .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
+                if !putsPromptActionsInForm {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Sichern", action: save)
+                            .disabled(cannotSave)
+                            .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
+                    }
                 }
             }
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
+    }
+
+    private var cannotSave: Bool {
+        let model = environment.friends
+        return model.isDuplicate(draft, for: friendID) || draft.isInTheFuture(today: model.today)
     }
 
     @ViewBuilder private func footer(model: FriendsModel, calendar: Calendar, today: PlanDay) -> some View {
