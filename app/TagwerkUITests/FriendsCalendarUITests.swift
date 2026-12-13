@@ -1,0 +1,78 @@
+import XCTest
+
+@MainActor
+class FriendsCalendarUITestCase: FriendsUITestCase {
+    override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestFriendsCalendar"] }
+
+    var question: XCUIElement { app.staticTexts[AccessibilityID.Friends.calendarQuestion].firstMatch }
+    var accept: XCUIElement { app.buttons[AccessibilityID.Friends.calendarAccept].firstMatch }
+    var decline: XCUIElement { app.buttons[AccessibilityID.Friends.calendarDecline].firstMatch }
+
+    func openSuggestion() {
+        openFriends()
+        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout), "The past calendar event was not suggested")
+    }
+}
+
+final class FriendsCalendarUITests: FriendsCalendarUITestCase {
+    func testSuggestionFromPastEvent() {
+        openSuggestion()
+        XCTAssertTrue(question.label.hasPrefix("Am "))
+        XCTAssertTrue(question.label.hasSuffix("Tim getroffen?"))
+        XCTAssertTrue(app.staticTexts["Bouldern mit Tim"].exists)
+    }
+
+    func testAcceptLogsMeeting() {
+        openSuggestion()
+        accept.tap()
+        eventually("The suggestion did not disappear") { !self.question.exists }
+        openFriend("Tim")
+        let history = app.descendants(matching: .any).matching(identifier: AccessibilityID.Friends.historyRow)
+        scrollTo(history.firstMatch)
+        XCTAssertEqual(history.count, 2, "The calendar meeting did not reach Tim's history")
+    }
+
+    func testDeclineIsRememberedWhenTheListReopens() {
+        openSuggestion()
+        decline.tap()
+        eventually("The declined suggestion did not disappear") { !self.question.exists }
+        app.navigationBars["Freunde"].buttons.firstMatch.tap()
+        openFriends()
+        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(question.waitForExistence(timeout: 3), "The declined event was suggested again")
+    }
+
+    func testNoSuggestionWithTheSwitchOff() {
+        openFriendsSettings()
+        let toggle = app.switches[AccessibilityID.Friends.settingsCalendar].firstMatch
+        scrollTo(toggle)
+        XCTAssertEqual(toggle.value as? String, "1")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        eventually("Calendar suggestions did not switch off") { (toggle.value as? String) == "0" }
+        openFriends()
+        XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(question.waitForExistence(timeout: 3), "A suggestion appeared with the switch off")
+    }
+
+    func testAuditCalendarSuggestion() throws {
+        openSuggestion()
+        try AuditAllowlist.audit(app, screen: "Freunde (Kalendervorschlag)", for: .all)
+    }
+}
+
+final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+    }
+
+    func testAuditCalendarSuggestionLargestTextAndDark() throws {
+        openSuggestion()
+        try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
+        scrollTo(accept)
+        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
+        scrollTo(decline)
+        XCTAssertGreaterThanOrEqual(decline.frame.height, 44)
+        decline.tap()
+        eventually("The declined suggestion did not disappear") { !self.question.exists }
+    }
+}

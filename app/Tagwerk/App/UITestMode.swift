@@ -54,6 +54,8 @@ enum UITestMode {
     /// Without it there are no friends, so the rows of "Aufgaben" keep their places for the other tests (the row "Freunde" itself is
     /// always there).
     static let friendsArgument = "-TagwerkUITestFriends"
+    /// Adds the past meeting for the calendar suggestion tests.
+    static let friendsCalendarArgument = "-TagwerkUITestFriendsCalendar"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
@@ -66,6 +68,7 @@ enum UITestMode {
 
     /// Whether the demo data holds friends and the contact picker is replaced (`-TagwerkUITestFriends`).
     static var isFriendsRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(friendsArgument) }
+    static var isFriendsCalendarRequested: Bool { isFriendsRequested && ProcessInfo.processInfo.arguments.contains(friendsCalendarArgument) }
 
     /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
     static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }
@@ -164,6 +167,7 @@ enum UITestMode {
     static var isAdviceRequested: Bool { false }
     static var isReadingPlanRequested: Bool { false }
     static var isFriendsRequested: Bool { false }
+    static var isFriendsCalendarRequested: Bool { false }
     static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }

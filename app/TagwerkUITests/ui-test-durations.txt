@@ -76,3 +76,5 @@ FriendsManageUITests 645
 FriendsLargeTextUITests 400
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
+FriendsCalendarUITests 245
+FriendsCalendarLargeTextUITests 75

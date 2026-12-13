@@ -46,6 +46,9 @@ enum AccessibilityID {
     }
 
     enum Friends {
+        static let calendarQuestion = "friends.calendar.question"
+        static let calendarAccept = "friends.calendar.accept"
+        static let calendarDecline = "friends.calendar.decline"
         /// The row "Freunde" at the head of "Aufgaben".
         static let entryRow = "tasks.friends"
         /// "n weitere zeigen" under "Jetzt melden".
