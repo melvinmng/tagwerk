@@ -164,7 +164,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(app.navigationBars["Studienkredit"].waitForExistence(timeout: Self.timeout), "The history did not open")
         app.buttons["Mehr"].tap()
         app.buttons[AccessibilityID.Finance.historyDelete].tap()
-        let confirm = app.buttons[AccessibilityID.Finance.historyDeleteConfirm]
+        let confirm = app.buttons[AccessibilityID.Finance.historyDeleteConfirm].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")
         confirm.tap()
         XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout), "The page did not go back to the overview")
@@ -178,7 +178,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let delete = app.buttons[AccessibilityID.Finance.settingsDeleteAll]
         XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "\"Alle Finanzdaten löschen\" is missing")
         delete.tap()
-        let confirm = app.buttons[AccessibilityID.Finance.settingsDeleteAllConfirm]
+        let confirm = app.buttons[AccessibilityID.Finance.settingsDeleteAllConfirm].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: Self.timeout), "The question did not close")

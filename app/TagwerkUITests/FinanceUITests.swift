@@ -85,7 +85,8 @@ class FinanceUITestCase: UITestCase {
         guard let answer else { return }
         let prompt = app.alerts["Sicherung verschlüsseln?"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout), "The question about the encryption did not show", file: file, line: line)
-        prompt.buttons[answer].tap()
+        // An alert holds each button twice in the accessibility tree (the visible one and its copy for the dismissal).
+        prompt.buttons[answer].firstMatch.tap()
     }
 }
 
