@@ -34,7 +34,7 @@ struct FriendMorningSection: View {
         let model = environment.friends
         let row = suggestion.row
         return Section {
-            FriendRow(data: row, showsChevron: false)
+            FriendRow(data: row, showsChevron: false, showsFullHistory: true)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.accessibilityLabel)
                 .accessibilityValue(row.history)

@@ -172,7 +172,8 @@ struct FriendSuggestionTests {
         #expect(people.jonas.snoozedUntilKey == "2026-11-25")
         #expect(try #require(suggestion).row.id == people.david.id)
         // Jonas is not red any more: the lamp follows the formula and says why.
-        let jonas = try #require(model.rowData(for: try #require(model.sections.fine.first { $0.id == people.jonas.id })))
+        let jonasEntry = try #require(model.sections.fine.first { $0.id == people.jonas.id })
+        let jonas = try #require(model.rowData(for: jonasEntry))
         #expect(jonas.level == .green && jonas.history.contains("Später bis"))
     }
 
@@ -185,11 +186,14 @@ struct FriendSuggestionTests {
 
     @Test func canSnooze_onlyForRedAndYellowWithinTheWeek() throws {
         let people = try addTheUsualThree()
-        let red = try #require(model.rowData(for: try #require(model.sections.now.first { $0.id == people.jonas.id })))
-        let green = try #require(model.rowData(for: try #require(model.sections.fine.first { $0.id == people.tim.id })))
+        let redEntry = try #require(model.sections.now.first { $0.id == people.jonas.id })
+        let red = try #require(model.rowData(for: redEntry))
+        let greenEntry = try #require(model.sections.fine.first { $0.id == people.tim.id })
+        let green = try #require(model.rowData(for: greenEntry))
         #expect(red.canSnooze && !green.canSnooze)
         model.postpone(people.jonas.id)
-        let snoozed = try #require(model.rowData(for: try #require(model.sections.fine.first { $0.id == people.jonas.id })))
+        let snoozedEntry = try #require(model.sections.fine.first { $0.id == people.jonas.id })
+        let snoozed = try #require(model.rowData(for: snoozedEntry))
         #expect(!snoozed.canSnooze)
     }
 
@@ -224,7 +228,8 @@ struct FriendSuggestionTests {
     @Test func prompt_save_logsCallFromTask() async throws {
         let jonas = try add("Jonas", metDaysAgo: 21)
         #expect(await model.adoptTask(for: jonas.id))
-        model.taskCompleted(try #require(TaskID(key: try #require(jonas.taskKey))))
+        let taskKey = try #require(jonas.taskKey)
+        model.taskCompleted(try #require(TaskID(key: taskKey)))
         // The sheet starts with a call.
         #expect(model.saveContactPrompt(FriendContactDraft(kind: .called, day: today)))
         let newest = try #require(store.contacts(of: jonas.id).first)
@@ -236,7 +241,8 @@ struct FriendSuggestionTests {
     @Test func prompt_cancel_logsNothing() async throws {
         let jonas = try add("Jonas", metDaysAgo: 21)
         #expect(await model.adoptTask(for: jonas.id))
-        model.taskCompleted(try #require(TaskID(key: try #require(jonas.taskKey))))
+        let taskKey = try #require(jonas.taskKey)
+        model.taskCompleted(try #require(TaskID(key: taskKey)))
         model.dismissContactPrompt()
         #expect(model.contactPrompt == nil)
         #expect(store.contacts(of: jonas.id).count == 1)
@@ -258,7 +264,8 @@ struct FriendSuggestionTests {
     @Test func undoComplete_afterTheEntryWasSaved_keepsTheEntry() async throws {
         let jonas = try add("Jonas", metDaysAgo: 21)
         #expect(await model.adoptTask(for: jonas.id))
-        let id = try #require(TaskID(key: try #require(jonas.taskKey)))
+        let taskKey = try #require(jonas.taskKey)
+        let id = try #require(TaskID(key: taskKey))
         model.taskCompleted(id)
         model.saveContactPrompt(FriendContactDraft(kind: .called, day: today))
         model.taskReopened(id)
@@ -274,7 +281,8 @@ struct FriendSuggestionTests {
         taskList.onCompletionChanged = { id, isCompleted in
             await MainActor.run { if !isCompleted { model.taskReopened(id) } }
         }
-        let id = try #require(TaskID(key: try #require(jonas.taskKey)))
+        let taskKey = try #require(jonas.taskKey)
+        let id = try #require(TaskID(key: taskKey))
         await taskList.complete(id)
         #expect(model.contactPrompt?.friendID == jonas.id)
         await taskList.undoComplete()

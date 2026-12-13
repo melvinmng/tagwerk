@@ -485,20 +485,19 @@ enum AuditAllowlist {
             + "built like its neighbours (`entryLabel`, text styles `.body` and `.subheadline`); it carries its own accessibility label and value "
             + "(the spoken count \"4 Personen warten\"), which is the one difference, and the audit reports its inner texts as separate nodes. "
             + "The texts grow in the AX5 run of \"Aufgaben\"."),
-        Entry(auditType: .dynamicType, labels: ["Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart\\.", ""],
+        Entry(auditType: .dynamicType, labels: ["Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart\\."],
               screens: ["Person"], reason:
-            "The footer of the reminder section (task, \"Später\", pause) on the page of a person (a plain `Text` in a `Section` footer in the system style) and one "
-            + "element without a label and without a frame: \"partially unsupported\" / \"unsupported\" in 4 of 4 repetitions at the default size "
-            + "(collect run 49006208740 of 2026-12-12). The same generic finding as for the footers of the sheets above and the unnamed "
-            + "element of \"Neue Person\"; the AX5 run of the page checks that the footer wraps."),
+            "The footer of the reminder section (task, \"Später\", pause) on the page of a person (a plain `Text` in a `Section` footer in the system "
+            + "style): \"partially unsupported\" in 4 of 4 repetitions at the default size (collect run 49006208740 of 2026-12-12). The same "
+            + "generic finding as for the footers of the sheets above; the AX5 run of the page checks that the footer wraps. The one finding "
+            + "without an element of the page is accepted in `acceptsFindingWithoutElement`."),
         Entry(auditType: .dynamicType, labels: [
             "Abschließen", "Legt „Bei .* melden“ für heute in deine Aufgaben\\. .*", "\\d+ weitere warten in „Freunde“\\.", "1 weitere wartet in „Freunde“\\.",
-            "Als Aufgabe übernehmen", "Später", "JW", "Jonas Weber", "Zuletzt gesehen vor .*", "1", "",
+            "Als Aufgabe übernehmen", "Später", "JW", "Jonas Weber", "Zuletzt gesehen vor .*", "1",
         ], screens: ["Tagesstart (Freunde)"], reason:
             "The start sheet with the suggestion \"Heute melden bei\": the audit reports \"partially unsupported\" for the confirmation button "
             + "of the bar and the footer of the section in 4 of 4 repetitions, and for the row (initials, name, history line), the two buttons, the "
-            + "second footer line and the number of the gratitude list in 3 of 4 repetitions each (collect run 49006208740 of 2026-12-12); one "
-            + "unnamed element in 1 of 4. All texts use text styles (`.body`, `.subheadline`, `.footnote`; the buttons are bordered `Button`s "
+            + "second footer line and the number of the gratitude list in 3 of 4 repetitions each (collect run 49006208740 of 2026-12-12). All texts use text styles (`.body`, `.subheadline`, `.footnote`; the buttons are bordered `Button`s "
             + "with a `Text` label), and the row is the one of the list \"Freunde\", which passes there. The same generic finding as for the "
             + "other rows, buttons and footers above; the AX5 run of the sheet (`FriendsMorningLargeTextUITests`) checks that the texts grow."),
         Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: withLargeText(["Einstellungen › Freunde"]), reason:
@@ -1104,7 +1103,12 @@ enum AuditAllowlist {
         // of 2026-11-26 (full local run, both default-size and part "Projektseite Zeit"); the single run of the audit class reported the
         // legend entries of the time chart with their elements, and the entries for them (see the Dynamic Type entry of the project
         // page) match there. The finding has no element and no frame, so only these screens accept it, for this audit type only.
-        if issue.auditType == .dynamicType { return ["Projektseite Zeit", "Projektseite Änderungen"].contains(currentScreen) }
+        // The page of a person and the start sheet with the suggestion of the friends report the same finding without an element: 4 of 4
+        // repetitions on "Person" and 1 of 4 on "Tagesstart (Freunde)" (collect run 49006208740 of 2026-12-12); a CI run of the page
+        // (49040686430) failed on it once more.
+        if issue.auditType == .dynamicType {
+            return ["Projektseite Zeit", "Projektseite Änderungen", "Person", "Tagesstart (Freunde)"].contains(currentScreen)
+        }
         // The card of "Artikel übersetzen" also reports one "nearly passed" contrast finding without an element (the grey second line or the
         // button on the material of the card; the same texts are reported with their frames and covered by the entries below).
         if issue.auditType == .contrast { return currentScreen == "Einkaufsliste › Karte „übersetzen“" }
