@@ -6,17 +6,21 @@ import SwiftUI
 struct FriendContactPromptSheet: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
     @Binding var target: FriendContactPrompt?
-    let offer: () -> Void
+    let offer: @MainActor (FriendContactPrompt) async -> Void
 
     func body(content: Content) -> some View {
+        let prompt = environment.friends.contactPrompt
         content
             .sheet(item: $target, onDismiss: { environment.friends.dismissContactPrompt() }) { prompt in
                 FriendContactSheet(friendID: prompt.friendID, today: environment.friends.today, prompt: prompt)
                     .modifier(UITestAppearance())
                     .undoCapsuleHost(.sheet)
             }
-            .onChange(of: environment.friends.contactPrompt) { _, prompt in
-                if prompt == nil { target = nil } else { offer() }
+            .onChange(of: prompt) { _, prompt in
+                if prompt == nil { target = nil }
+            }
+            .task(id: prompt) {
+                if let prompt { await offer(prompt) }
             }
     }
 }
