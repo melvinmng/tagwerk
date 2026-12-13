@@ -54,6 +54,9 @@ enum UITestMode {
     /// Without it there are no friends, so the rows of "Aufgaben" keep their places for the other tests (the row "Freunde" itself is
     /// always there).
     static let friendsArgument = "-TagwerkUITestFriends"
+    /// `-TagwerkUITestProbe <name>`: "Planen" opens the sheet "Terminprobe" at launch with the draft or the state that the name stands
+    /// for (see `EventProbeScenario`).
+    static let probeArgument = "-TagwerkUITestProbe"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
@@ -66,6 +69,13 @@ enum UITestMode {
 
     /// Whether the demo data holds friends and the contact picker is replaced (`-TagwerkUITestFriends`).
     static var isFriendsRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(friendsArgument) }
+
+    /// The name of the scenario of `-TagwerkUITestProbe`, `nil` without the argument.
+    static var probeScenario: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isActive, let index = arguments.firstIndex(of: probeArgument), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
 
     /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
     static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }

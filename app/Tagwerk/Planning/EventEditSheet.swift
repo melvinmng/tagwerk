@@ -17,6 +17,8 @@ struct EventEditSheet: View {
     @State private var saveError: String?
     @State private var isSaving = false
     @State private var systemEditor: SystemEditorRequest?
+    /// The event probe that "Folgen prüfen" opened; the form stays below it and is unchanged when the probe is discarded (A6).
+    @State private var probe: EventProbeLaunch?
     /// The alarms of the event (plan P4). A new event starts with the default for events.
     @State private var reminderList: ReminderListModel
     /// The list when the sheet opened; alarms are written only when it changed, so alarms Tagwerk cannot show stay as they are.
@@ -35,11 +37,7 @@ struct EventEditSheet: View {
             let list = ReminderListModel(list: model.defaultEventReminders(isAllDay: false), isAllDay: false)
             _reminderList = State(initialValue: list)
             _initialReminders = State(initialValue: [])
-            let start = suggestedBlockStart(on: day, hours: model.workHours(on: day), minutes: 60, now: model.now(),
-                                            calendar: model.calendar)
-            _draft = State(initialValue: EventDraft(title: "", start: start, end: start.addingTimeInterval(3600), isAllDay: false,
-                                                    calendarID: model.defaultEventCalendarID ?? "", notes: nil, location: nil,
-                                                    url: nil))
+            _draft = State(initialValue: model.newEventDraft(on: day))
         }
     }
 
@@ -52,6 +50,11 @@ struct EventEditSheet: View {
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
                     DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                    if existing == nil {
+                        Button("Folgen prüfen") { checkConsequences() }
+                            .disabled(!canCheckConsequences)
+                            .accessibilityIdentifier(AccessibilityID.EventEdit.checkConsequences)
+                    }
                 } footer: {
                     if !draft.isAllDay {
                         Text(model.fitText(start: draft.start, end: draft.end, excluding: existing?.id))
@@ -113,7 +116,20 @@ struct EventEditSheet: View {
                 }
                 .ignoresSafeArea()
             }
+            // An accepted probe has written the event: the form has nothing left to save.
+            .eventProbeSheet(planning: model, launch: $probe, onAccepted: { _ in dismiss() })
         }
+    }
+
+    private var canCheckConsequences: Bool {
+        !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && draft.hasValidRange
+    }
+
+    /// "Folgen prüfen": the draft goes into the probe with its calendar, place and reminders; nothing is written.
+    private func checkConsequences() {
+        var probeDraft = draft
+        probeDraft.alarms = alarmsToWrite()
+        probe = EventProbeLaunch(draft: probeDraft)
     }
 
     /// Moving the start moves the end with it, so the duration stays and the range cannot invert.
