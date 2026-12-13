@@ -54,23 +54,16 @@ struct FinanceAccountSheet: View {
                         MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
                                    identifier: AccessibilityID.Finance.accountFirstBalance)
                     } footer: {
-                        Text("Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.").foregroundStyle(.secondaryText)
+                        Text("Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.")
+                            .foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(accountID == nil ? String(localized: "Neues Konto") : String(localized: "Konto ändern"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Finance.accountCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier(AccessibilityID.Finance.accountSave)
-                }
-            }
+            .modifier(FinanceSheetActions(title: accountID == nil ? Text("Neues Konto") : Text("Konto ändern"),
+                                          cancelID: AccessibilityID.Finance.accountCancel,
+                                          saveID: AccessibilityID.Finance.accountSave, canSave: canSave, save: save))
             .onChange(of: kind) { _, newKind in
                 if !liquidTouched { countsAsLiquid = newKind.countsAsLiquidByDefault }
             }

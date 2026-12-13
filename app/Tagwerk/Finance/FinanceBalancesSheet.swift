@@ -42,18 +42,9 @@ struct FinanceBalancesSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Stände eintragen")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Finance.balancesCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
-                        .disabled(!canSave)
-                        .accessibilityIdentifier(AccessibilityID.Finance.balancesSave)
-                }
-            }
+            .modifier(FinanceSheetActions(title: Text("Stände eintragen"),
+                                          cancelID: AccessibilityID.Finance.balancesCancel,
+                                          saveID: AccessibilityID.Finance.balancesSave, canSave: canSave, save: save))
             .onAppear {
                 guard !didLoad else { return }
                 didLoad = true

@@ -22,7 +22,11 @@ struct FinanceOverviewPage: View {
                 if lines.isEmpty {
                     emptyState
                 } else {
-                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                    Button { sheet = .balances } label: { Label {
+                            Text("Stände eintragen").fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "square.and.pencil")
+                        } }
                         .accessibilityIdentifier(AccessibilityID.Finance.balances)
                     ForEach(lines) { line in
                         FinanceAccountRow(line: line, calendar: model.calendar) {

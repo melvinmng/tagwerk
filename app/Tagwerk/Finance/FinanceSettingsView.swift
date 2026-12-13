@@ -46,6 +46,7 @@ struct FinanceSettingsView: View {
             } footer: {
                 Text("Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.")
                     .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section {
