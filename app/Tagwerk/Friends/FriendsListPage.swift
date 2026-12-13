@@ -133,13 +133,14 @@ struct FriendsListPage: View {
                         calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
                     }
                 }
-            } header: {
-                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
-            } footer: {
                 Text("Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } header: {
+                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
             }
         }
     }

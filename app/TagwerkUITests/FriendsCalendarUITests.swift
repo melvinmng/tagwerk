@@ -56,7 +56,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
 
     func testAuditCalendarSuggestion() throws {
         openSuggestion()
-        try AuditAllowlist.audit(app, screen: "Freunde (Kalendervorschlag)", for: .all)
+        try AuditAllowlist.audit(app, screen: "Freunde", for: .all)
     }
 }
 
