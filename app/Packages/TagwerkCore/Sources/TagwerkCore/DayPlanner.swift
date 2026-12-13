@@ -130,7 +130,7 @@ public enum StrainCause: String, Sendable, Hashable, Codable {
 }
 
 /// A soft finding (design §5.10). Warnings never block anything.
-public enum DayPlanWarning: Sendable, Hashable {
+public enum DayPlanWarning: Sendable, Hashable, Codable {
     /// Two or more blocks in a row, without relief, carry more load than the focus length. `taskKeys` are the new blocks of
     /// the stretch; `cause` is `nil` where the planner's search is not known (an assessed plan from elsewhere).
     case strainStretch(taskKeys: [String], startMinute: Int, endMinute: Int, loadMinutes: Int, focusMinutes: Int,

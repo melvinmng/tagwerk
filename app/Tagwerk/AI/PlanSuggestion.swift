@@ -26,6 +26,10 @@ struct PlanSuggestion: Codable, Hashable, Identifiable {
     var aiPosition: SuggestionPosition?
     /// Where it was before the AI changed it in a conversation (mockup VA1, "geändert").
     var previousPosition: SuggestionPosition?
+    /// Rule-based plans: the code of the `PlacementReason` behind `reason` (day planner design §5.9); `nil` for the AI.
+    var reasonCode: String?
+    /// Rule-based plans: the demand of the task when the block was planned; `nil` when it was not rated.
+    var load: CognitiveLoad?
 
     var taskID: TaskID? { TaskID(key: taskKey) }
     var isMovedByUser: Bool { aiPosition != nil }
@@ -71,6 +75,21 @@ struct UnscheduledTask: Codable, Hashable {
     var taskKey: String
     var title: String
     var reason: String
+    /// Rule-based plans: the code of the reason (`LeftOverReason.code`, "rejectedByUser", "failedOnApply"); `nil` for the AI.
+    var code: String?
+
+    init(taskKey: String, title: String, reason: String, code: String? = nil) {
+        self.taskKey = taskKey
+        self.title = title
+        self.reason = reason
+        self.code = code
+    }
+}
+
+/// Who made a batch: the AI planner or the rule-based day planner. Decides the labels and which conversation features exist
+/// (there is no conversation about a rule-based plan, day planner design §10.1 item 6).
+enum SuggestionOrigin: String, Codable {
+    case ai, rules
 }
 
 /// The answer of one planning call that is still open.
@@ -90,8 +109,55 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
     var conversation: [SuggestionMessage]?
     /// The suggestions before the last answer of the conversation, for "Rückgängig".
     var revisionUndo: [PlanSuggestion]?
+    /// Who made the batch. A batch stored before the field existed was made by the AI.
+    var origin: SuggestionOrigin
+    /// Soft findings about the plan (stretches of demanding work, unrated tasks); shown, never blocking. Empty for older
+    /// batches and wherever nothing was assessed.
+    var warnings: [DayPlanWarning]
 
     var isEmpty: Bool { suggestions.isEmpty && unscheduled.isEmpty && risks.isEmpty }
+
+    init(id: UUID, scope: PlanScope, days: [PlanDay], createdAt: Date, suggestions: [PlanSuggestion],
+         unscheduled: [UnscheduledTask], risks: [String], estimates: [String: Int], summary: String? = nil,
+         conversation: [SuggestionMessage]? = nil, revisionUndo: [PlanSuggestion]? = nil,
+         origin: SuggestionOrigin = .ai, warnings: [DayPlanWarning] = []) {
+        self.id = id
+        self.scope = scope
+        self.days = days
+        self.createdAt = createdAt
+        self.suggestions = suggestions
+        self.unscheduled = unscheduled
+        self.risks = risks
+        self.estimates = estimates
+        self.summary = summary
+        self.conversation = conversation
+        self.revisionUndo = revisionUndo
+        self.origin = origin
+        self.warnings = warnings
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, scope, days, createdAt, suggestions, unscheduled, risks, estimates, summary, conversation, revisionUndo,
+             origin, warnings
+    }
+
+    /// Fields added later are optional in the stored JSON, so batches written by an earlier version still load.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        scope = try container.decode(PlanScope.self, forKey: .scope)
+        days = try container.decode([PlanDay].self, forKey: .days)
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        suggestions = try container.decode([PlanSuggestion].self, forKey: .suggestions)
+        unscheduled = try container.decode([UnscheduledTask].self, forKey: .unscheduled)
+        risks = try container.decode([String].self, forKey: .risks)
+        estimates = try container.decode([String: Int].self, forKey: .estimates)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        conversation = try container.decodeIfPresent([SuggestionMessage].self, forKey: .conversation)
+        revisionUndo = try container.decodeIfPresent([PlanSuggestion].self, forKey: .revisionUndo)
+        origin = try container.decodeIfPresent(SuggestionOrigin.self, forKey: .origin) ?? .ai
+        warnings = try container.decodeIfPresent([DayPlanWarning].self, forKey: .warnings) ?? []
+    }
 }
 
 /// SwiftData record holding one batch as JSON.
