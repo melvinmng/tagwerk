@@ -38,4 +38,39 @@ class WaitingUITestCase: UITestCase {
             (waitingHeader.value as? String) == "aufgeklappt"
         }
     }
+
+    /// A button of the open long-press menu. The menu of a row is taller than the screen: the section "Warte auf" lies below the
+    /// planning and due-date sections, so the entry is reached by scrolling the menu (as `UndoCapsuleUITests` does for "Erledigt").
+    func menuButton(_ label: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        let entries = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        for _ in 0..<8 {
+            if let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.frame.width > 100 && $0.isHittable }) {
+                return entry
+            }
+            let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", label)).firstMatch
+            guard menu.exists,
+                  let lowest = menu.buttons.allElementsBoundByIndex.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.midY < $1.frame.midY })
+            else {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                continue
+            }
+            let distance = min(250, lowest.frame.midY - menu.frame.minY - 20)
+            guard distance > 40 else { break }
+            let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
+        }
+        XCTFail("The menu entry \"\(label)\" could not be scrolled into reach", file: file, line: line)
+        return entries.firstMatch
+    }
+
+    /// The switch "Wartet" of the editor. The element spans the row; only the switch at its trailing edge toggles.
+    func turnWaitingSwitchOn(file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
+        for _ in 0..<14 where !(toggle.exists && toggle.isHittable) { dragPage(towardsTop: false) }
+        XCTAssertTrue(toggle.exists && toggle.isHittable, "The switch \"Wartet\" is not reachable", file: file, line: line)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Waiting.sheetPerson].waitForExistence(timeout: Self.timeout),
+                      "The switch did not open the fields of the mark", file: file, line: line)
+    }
 }

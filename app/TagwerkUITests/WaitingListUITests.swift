@@ -85,7 +85,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testContextMenuSetsMarkWithDefaults() {
         openTasks()
         openMenu(of: "Literatur sichten")
-        onScreen(label: "Warte auf …").tap()
+        menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.sheetSave)
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
         // The task is due today, so it stays in the list for today and carries the badge.
@@ -97,7 +97,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testSheetWithPersonAndWeekMovesTaskToWaiting() {
         openTasks()
         openMenu(of: "Einkaufen")
-        onScreen(label: "Warte auf …").tap()
+        menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.suggestion("Lea"))
         tapButton(AccessibilityID.Waiting.followUpChoice("7"))
         tapButton(AccessibilityID.Waiting.sheetSave)
@@ -112,7 +112,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testSheetNamesPlannedDayAndUndoRestoresIt() {
         openTasks()
         openMenu(of: "Einkaufen")
-        onScreen(label: "Warte auf …").tap()
+        menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.followUpChoice("7"))
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The sheet does not name the planned day")
@@ -134,7 +134,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testWaitingSheetAudit() throws {
         openTasks()
         openMenu(of: "Einkaufen")
-        onScreen(label: "Warte auf …").tap()
+        menuButton("Warte auf …").tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
         try audit("Warte auf … (Sheet)")
     }
@@ -150,7 +150,7 @@ final class WaitingListUITests: WaitingUITestCase {
 
     private func askAnswer(for title: String) {
         openMenu(of: title)
-        onScreen(label: "Antwort erhalten").tap()
+        menuButton("Antwort erhalten").tap()
     }
 
     func testBackToFlowReturnsTaskAndUndoRestoresMark() {
@@ -159,7 +159,7 @@ final class WaitingListUITests: WaitingUITestCase {
         scrollTo(row("Logo-Varianten"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Logo-Varianten").contains("wartet auf Mira"), "Unexpected start: \(label(of: "Logo-Varianten"))")
         scrollClearOfTabBar(row("Logo-Varianten")).press(forDuration: 1.0)
-        onScreen(label: "Zurück in den Ablauf").tap()
+        menuButton("Zurück in den Ablauf").tap()
         eventually("The badge stayed on the task: \(label(of: "Logo-Varianten"))") { !self.label(of: "Logo-Varianten").contains("wartet") }
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the task went back")
         undoButtons.firstMatch.tap()
@@ -200,7 +200,7 @@ final class WaitingListUITests: WaitingUITestCase {
     func testMoveFollowUpMovesTaskFromFollowUpToWaiting() {
         openTasks()
         openMenu(of: "Rückruf Steuerberater")
-        onScreen(label: "Nachfassen verschieben").tap()
+        menuButton("Nachfassen verschieben").tap()
         onScreen(label: "In 1 Woche").tap()
         // The follow-up is a week away now, so the task rests in the closed section.
         eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }

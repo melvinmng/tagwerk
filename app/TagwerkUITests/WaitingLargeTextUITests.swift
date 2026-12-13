@@ -27,7 +27,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
     func testAuditWaitingSheetLargestTextAndDark() throws {
         openTasks()
         openMenu(of: "Einkaufen")
-        onScreen(label: "Warte auf …").tap()
+        menuButton("Warte auf …").tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
         try audit("Warte auf … (Sheet)")
     }
@@ -35,7 +35,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
     func testAuditAnswerDialogLargestTextAndDark() throws {
         openTasks()
         openMenu(of: "Angebot Druckerei prüfen")
-        onScreen(label: "Antwort erhalten").tap()
+        menuButton("Antwort erhalten").tap()
         XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout))
         try audit("Antwort erhalten (Dialog)")
     }
@@ -51,10 +51,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
     func testAuditEditorWaitingSectionLargestTextAndDark() throws {
         openTasks()
         scrollClearOfTabBar(row("Bericht überarbeiten")).tap()
-        let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        for _ in 0..<14 where !(toggle.exists && toggle.isHittable) { dragPage(towardsTop: false) }
-        XCTAssertTrue(toggle.exists && toggle.isHittable, "The switch \"Wartet\" is not reachable")
-        toggle.tap()
+        turnWaitingSwitchOn()
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 }
