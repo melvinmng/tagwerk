@@ -22,15 +22,17 @@ struct MoneyField: View {
         MoneyEntry.cents(from: text, locale: locale, allowsNegative: allowsNegative).flatMap { Int(exactly: $0) }
     }
 
-    /// The field holds text that is not an amount. An empty field and a lone sign (the start of a negative amount) are not invalid.
+    /// An empty field is optional. Every nonempty value must parse as a complete amount before it can be saved.
     nonisolated static func isInvalid(_ text: String, allowsNegative: Bool, locale: Locale = .current) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
-        if trimmed.isEmpty || trimmed == "\u{2212}" || trimmed == "-" { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return false }
         return cents(from: trimmed, allowsNegative: allowsNegative, locale: locale) == nil
     }
 
     var body: some View {
-        let invalid = Self.isInvalid(text, allowsNegative: allowsNegative, locale: locale)
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isTypingNegativeAmount = isFocused && allowsNegative && (trimmed == "\u{2212}" || trimmed == "-")
+        let showsError = !isTypingNegativeAmount && Self.isInvalid(trimmed, allowsNegative: allowsNegative, locale: locale)
         VStack(alignment: .leading, spacing: 4) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
@@ -44,7 +46,7 @@ struct MoneyField: View {
                     field
                 }
             }
-            if invalid {
+            if showsError {
                 Label("Kein gültiger Betrag", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(.redText)
