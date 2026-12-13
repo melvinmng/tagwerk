@@ -172,7 +172,7 @@ struct FriendTextTests {
         let status = snoozedStatus(until: 7)
         #expect(status.isSnoozed)
         let text = FriendText.historyText(status, today: today, calendar: calendar, locale: german)
-        #expect(text == "Zuletzt gesehen vor 3 Wochen · Später bis Sa., 19. Dez.")
+        #expect(text == "Zuletzt gesehen vor 3 Wochen · Später bis Sa. 19. Dez.")
         // The count down to the snooze day would say it twice.
         #expect(FriendText.restText(status) == nil)
         #expect(FriendText.detailLine(status, today: today, calendar: calendar, locale: german) == text)
@@ -190,7 +190,7 @@ struct FriendTextTests {
         #expect(text(0) == "Geburtstag heute")
         #expect(text(1) == "Geburtstag morgen")
         // Three days after the Saturday, the 12th, is a Tuesday.
-        #expect(text(3) == "Geburtstag am Di., 15. Dez.")
+        #expect(text(3) == "Geburtstag am Di. 15. Dez.")
     }
 
     @Test func monthName_isTheStandaloneNameInTheLanguageOfTheLocale() {
