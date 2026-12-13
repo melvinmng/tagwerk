@@ -3694,7 +3694,7 @@
   "%lld Blöcke verdrängt": "%lld blocks displaced",
   "1 Termin überschneidet sich": "1 event overlaps",
   "%lld Termine überschneiden sich": "%lld events overlap",
-  "%@ zu viel ohne Uhrzeit": "%@ over without a time",
+  "%@ zu viel ohne Uhrzeit": "%@ too much without a time",
   "✓ Keine Folgen": "✓ No consequences",
   "Frei an dem Tag %@ → %@": "Free on that day %1$@ → %2$@",
   "Fahrzeit %@ los · %@ zurück": "Travel %1$@ leave · %2$@ back",
