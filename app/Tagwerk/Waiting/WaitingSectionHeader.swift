@@ -40,10 +40,9 @@ struct WaitingSectionHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(WaitingText.headerLabel(count: count))
         .accessibilityValue(WaitingText.headerValue(expanded: isExpanded))
-        .accessibilityAddTraits([.isButton, .isHeader])
+        .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(AccessibilityID.Waiting.header)
     }
 }

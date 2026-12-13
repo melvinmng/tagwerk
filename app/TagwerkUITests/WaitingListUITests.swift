@@ -116,6 +116,9 @@ final class WaitingListUITests: WaitingUITestCase {
     func testSheetNamesPlannedDayAndUndoRestoresIt() {
         openTasks()
         openMenu(of: "Einkaufen")
+        onScreen(label: "Morgen").tap()
+        waitUntilGone(app.buttons["Morgen"].firstMatch)
+        openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.followUpChoice("7"))
         let plannedDay = app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch
@@ -126,6 +129,10 @@ final class WaitingListUITests: WaitingUITestCase {
         undoButtons.firstMatch.tap()
         XCTAssertTrue(row("Einkaufen").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
         XCTAssertFalse(label(of: "Einkaufen").contains("wartet"), "The mark stayed: \(label(of: "Einkaufen"))")
+        openMenu(of: "Einkaufen")
+        menuButton("Warte auf …").tap()
+        scrollTo(plannedDay)
+        XCTAssertTrue(plannedDay.exists && plannedDay.label.contains("Geplant für morgen"), "Undo did not restore the planned day")
     }
 
     func testRecurringTaskHasNoWaitEntry() {
@@ -184,6 +191,10 @@ final class WaitingListUITests: WaitingUITestCase {
         scrollTo(offer)
         XCTAssertTrue(offer.exists && !offer.label.contains("wartet"), "The badge stayed on the task")
         undoButtons.firstMatch.tap()
+        let followUpHeader = app.descendants(matching: .any)[AccessibilityID.Waiting.followUpHeader].firstMatch
+        for _ in 0..<12 where !(followUpHeader.exists && followUpHeader.isHittable) {
+            dragPage(towardsTop: true)
+        }
         eventually("Undo did not bring the task back to \"Nachfassen\"") {
             offer.exists && offer.label.contains("wartet auf Anna Weber")
         }
