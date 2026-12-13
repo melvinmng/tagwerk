@@ -89,6 +89,9 @@ struct FriendEveningSection: View {
         }
         // Several controls in one row of a form: each one takes its own tap.
         .menuStyle(.borderlessButton)
+        // The label of a menu takes the tint of the app, not the foreground style of its content: with the blue accent the names on the
+        // chips failed the contrast audit in dark mode (run 49047373886). The tint of the menu itself is the primary colour.
+        .tint(.primary)
         .accessibilityLabel(chip.title)
         .accessibilityValue(chip.isMarked ? String(localized: "eingetragen") : String(localized: "nicht eingetragen"))
         .accessibilityHint(chip.isMarked ? String(localized: "Entfernt den Eintrag") : String(localized: "Trägt ein Treffen ein"))
