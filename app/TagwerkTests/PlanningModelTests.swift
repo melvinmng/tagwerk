@@ -1067,6 +1067,25 @@ struct PlanningModelTests {
         #expect(planStore.assignment(for: id("Fahrrad")) == nil)
     }
 
+    @Test func prune_removesRatingsOfCompletedTasks() async {
+        let loads = TaskLoadStore(context: container.mainContext)
+        loads.setManual(.high, for: id("Fahrrad"), at: testNow())
+        local.tasks.removeAll { $0.title == "Fahrrad" }
+        _ = await model()
+        #expect(loads.stored(for: id("Fahrrad")) == nil)
+    }
+
+    @Test func prune_keepsRatingsOfOpenTasksAndOfSourcesNotLoaded() async {
+        let loads = TaskLoadStore(context: container.mainContext)
+        loads.setManual(.high, for: id("Abgabe"), at: testNow())
+        loads.setManual(.low, for: id("Login", .github), at: testNow())
+        github.offlineSince = testNow()
+        github.tasks = []  // offline cache empty: the issue is not listed
+        _ = await model()
+        #expect(loads.stored(for: id("Abgabe"))?.level == .high)
+        #expect(loads.stored(for: id("Login", .github))?.level == .low, "an offline source must not lose its ratings")
+    }
+
     @Test func dayView_ordersRowsByTime_withLunch() async {
         calendarStore.storedEvents = [
             CalendarEvent(id: "late", externalID: nil, calendarID: "work", title: "Team-Meeting", start: at(18, 15), end: at(18, 16),
@@ -1296,6 +1315,39 @@ struct PlanningModelTests {
         await model.reload()
 
         #expect(planStore.assignment(for: id("Fahrrad")) == today)
+    }
+
+    /// The reload after the completion drops the rating with the task, so "Rückgängig" has to bring it back with the day.
+    @Test func undoComplete_putsTheRatingBack() async {
+        let loads = TaskLoadStore(context: container.mainContext)
+        loads.setManual(.high, for: id("Fahrrad"), at: testNow())
+        let model = await model()
+        wireCompletionHook(model)
+
+        await taskList.complete(id("Fahrrad"))
+        await model.reload()
+        #expect(loads.stored(for: id("Fahrrad")) == nil, "The reload must have dropped the rating of the completed task")
+
+        await taskList.undoComplete()
+        await model.reload()
+
+        #expect(loads.stored(for: id("Fahrrad"))?.level == .high)
+        #expect(loads.stored(for: id("Fahrrad"))?.source == .manual)
+    }
+
+    @Test func undoComplete_keepsARatingSetInTheMeantime() async {
+        let loads = TaskLoadStore(context: container.mainContext)
+        loads.setManual(.high, for: id("Fahrrad"), at: testNow())
+        let model = await model()
+        wireCompletionHook(model)
+        await taskList.complete(id("Fahrrad"))
+        await model.reload()
+        loads.setManual(.low, for: id("Fahrrad"), at: testNow())
+
+        await taskList.undoComplete()
+        await model.reload()
+
+        #expect(loads.stored(for: id("Fahrrad"))?.level == .low)
     }
 
     /// A day the user chose after the completion is newer than the one the completion removed.

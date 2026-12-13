@@ -52,6 +52,9 @@ final class AppSettings {
     var aiLongerDays: String = "forDeadlines"
     /// "Planungsvorgaben" (mockup VR1) as JSON: at most five short sentences.
     var aiPlanningRulesData: Data?
+    /// Settings of the rule-based day planner as JSON (`DayPlannerSettings`): rules, list defaults, AI rating switch. `nil` means
+    /// the standard settings.
+    var dayPlannerSettingsData: Data?
     /// Daily and weekly goals of the "Erfassen" tab (phase 3 design §8.5: placeholders, not a recommendation).
     var goalKilocalories: Int = 2300
     var goalWaterMilliliters: Int = 2000

@@ -242,6 +242,7 @@ struct SettingsView: View {
         case .reminderDefaults: ReminderDefaultsView()
         case .quietHours: QuietHoursSettingsView()
         case .friends: FriendsSettingsView()
+        case .dayPlanner: DayPlannerSettingsView()
         }
     }
 
