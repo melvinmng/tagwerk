@@ -4,6 +4,7 @@ import TagwerkCore
 @testable import Tagwerk
 
 /// Which entries of "Warte auf · nur in Tagwerk" a menu offers.
+@MainActor
 struct WaitingMenuTests {
     @Test func noMark_offersWaitFor() {
         #expect(WaitingMenu.entries(state: .none, isRecurring: false, isCompleted: false) == [.waitFor])

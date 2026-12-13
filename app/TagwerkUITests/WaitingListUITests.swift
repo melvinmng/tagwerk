@@ -212,11 +212,13 @@ final class WaitingListUITests: WaitingUITestCase {
 
     func testSwipeBackAndSwipeFollowUp() {
         openTasks()
-        scrollClearOfTabBar(row("Angebot Druckerei prüfen")).swipeRight()
+        _ = scrollClearOfTabBar(row("Angebot Druckerei prüfen"))
+        row("Angebot Druckerei prüfen").swipeRight()
         XCTAssertTrue(app.buttons["Zurück"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Zurück\"")
         XCTAssertFalse(app.buttons["Heute"].firstMatch.exists, "A waiting row still offers \"Heute\"")
         // Swiping another row closes the first one.
-        scrollClearOfTabBar(row("Rückruf Steuerberater")).swipeLeft()
+        _ = scrollClearOfTabBar(row("Rückruf Steuerberater"))
+        row("Rückruf Steuerberater").swipeLeft()
         XCTAssertTrue(app.buttons["Nachfassen"].firstMatch.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Nachfassen\"")
         XCTAssertFalse(app.buttons["Verschieben"].firstMatch.exists, "A waiting row still offers \"Verschieben\"")
     }
