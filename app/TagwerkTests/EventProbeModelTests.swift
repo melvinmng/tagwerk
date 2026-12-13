@@ -224,11 +224,14 @@ struct EventProbeModelTests {
     @Test func calendarChange_withTheSameResult_setsNoNotice() async throws {
         let harness = try ProbeHarness()
         let planning = await harness.makeModel()
+        // The shown week starts before today, the probe at today: an event of Tuesday changes the plans but not the probe.
+        planning.scope = .week
+        await planning.reload()
         let model = make(planning, harness.draft("Zahnarzt", from: harness.at(18, 14)))
         await model.recompute()
         let first = try #require(preview(model))
-        // An event on another day of the shown week that does not touch the draft or any deadline.
-        harness.store("Teamtreffen", from: harness.at(20, 9))
+        // An event on a day before today: shown in the week, outside every period the probe computes.
+        harness.store("Teamtreffen", from: harness.at(17, 9))
         await planning.reload()
         // The model looks at the change one turn later and computes again.
         await waitUntil { model.computationCount >= 2 }
