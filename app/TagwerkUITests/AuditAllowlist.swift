@@ -766,7 +766,7 @@ enum AuditAllowlist {
                         abandoned = true
                         throw ConfirmationAborted()
                     }
-                    return Set(try rejectedFindings(app, screen: screen, pass: pass).map(\.key))
+                    return try rejectedFindings(app, screen: screen, pass: pass)
                 }
             } catch is ConfirmationAborted {
                 for finding in rejected {
@@ -851,10 +851,15 @@ enum AuditAllowlist {
         stats.findings += findings.count
         return findings.filter { !isAccepted($0.issue, element: $0.element) }.map { finding in
             let element = finding.element
+            let frame = element?.frame
             let message = "\(screen): \(finding.issue.compactDescription) | \(finding.issue.detailedDescription) | "
-                + "label=\(element?.label ?? "-") id=\(element?.identifier ?? "-") frame=\(element?.frame ?? .zero)"
+                + "label=\(element?.label ?? "-") id=\(element?.identifier ?? "-") frame=\(frame ?? .zero)"
+            let clipping = finding.issue.auditType == .textClipped
+                ? AuditFinding.ClippingEvidence(description: "\(finding.issue.compactDescription)|\(finding.issue.detailedDescription)",
+                                                 frame: frame.flatMap { $0.isEmpty ? nil : $0 })
+                : nil
             return AuditFinding(key: "\(finding.issue.auditType.rawValue)|\(finding.issue.compactDescription)|\(element?.label ?? "-")",
-                                message: message, isDynamicType: finding.issue.auditType == .dynamicType)
+                                message: message, isDynamicType: finding.issue.auditType == .dynamicType, clippingEvidence: clipping)
         }
     }
 
