@@ -168,7 +168,7 @@ struct ProbeTimeline: View {
         case .draft:
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 7).fill(Color("ProbeDraft").opacity(0.18))
-                Hatch(color: Color("ProbeDraft").opacity(0.35), spacing: 7).clipShape(RoundedRectangle(cornerRadius: 7))
+                ProbeHatch(color: Color("ProbeDraft").opacity(0.35), spacing: 7).clipShape(RoundedRectangle(cornerRadius: 7))
                 RoundedRectangle(cornerRadius: 7).strokeBorder(Color("ProbeDraft"), style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Entwurf · \(entry.title)").font(.caption.weight(.semibold)).lineLimit(1)
@@ -199,7 +199,7 @@ struct ProbeTimeline: View {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.14))
                 if let overlap {
-                    Hatch(color: Color.red.opacity(0.55), spacing: 5)
+                    ProbeHatch(color: Color.red.opacity(0.55), spacing: 5)
                         .frame(width: overlap.width, height: overlap.height)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                         .offset(x: overlap.minX, y: overlap.minY)
@@ -267,7 +267,7 @@ struct ProbeTimeline: View {
 }
 
 /// Diagonal lines for hatching (the draft and the minutes that overlap); the meaning is always said in text as well.
-struct Hatch: View {
+private struct ProbeHatch: View {
     var color: Color
     var spacing: CGFloat = 6
 
