@@ -195,7 +195,7 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [ ] [#432](https://github.com/melvinmng/tagwerk/issues/432) Freunde S5: Vorschläge aus vergangenen Kalenderterminen {status: Ready; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-18; aufwand: 6h; epic: #427}
 - [ ] [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ {prio: P3 (Medium); start: 2026-12-14; fällig: 2027-01-09; aufwand: 59h; status: In progress}
 - [x] [#437](https://github.com/melvinmng/tagwerk/issues/437) Finanzen S1: Rechenkern `TagwerkFinance` {prio: P3 (Medium); start: 2026-12-14; fällig: 2026-12-17; aufwand: 8h; status: Done; epic: #436}
-- [ ] [#438](https://github.com/melvinmng/tagwerk/issues/438) Finanzen S2a: Modelle, Sperre und Sicherung {prio: P3 (Medium); start: 2026-12-14; fällig: 2026-12-17; aufwand: 8h; status: In progress; epic: #436}
+- [ ] [#438](https://github.com/melvinmng/tagwerk/issues/438) Finanzen S2a: Modelle, Sperre und Sicherung {prio: P3 (Medium); start: 2026-12-14; fällig: 2026-12-17; aufwand: 8h; status: In review; epic: #436}
 - [ ] [#439](https://github.com/melvinmng/tagwerk/issues/439) Finanzen S2b: Schalter, Sperrseite, Konten und Stände {prio: P3 (Medium); start: 2026-12-21; fällig: 2026-12-24; aufwand: 12h; status: Ready; epic: #436}
 - [ ] [#440](https://github.com/melvinmng/tagwerk/issues/440) Finanzen S3: Rechner {prio: P3 (Medium); start: 2026-12-28; fällig: 2027-01-02; aufwand: 12h; status: Ready; epic: #436}
 - [ ] [#441](https://github.com/melvinmng/tagwerk/issues/441) Finanzen S4: Posten, Prognose und Sparziele {prio: P3 (Medium); start: 2026-12-28; fällig: 2027-01-05; aufwand: 14h; status: Ready; epic: #436}
