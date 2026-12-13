@@ -6,7 +6,6 @@ import TagwerkCore
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var suggestions: [FriendEventSuggestion] = []
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsAllNow = false
@@ -86,6 +85,8 @@ struct FriendsListPage: View {
                         Button { withAnimation { showsAllNow = true } } label: {
                             Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
                                  : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
+                                .font(.body)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
@@ -136,7 +137,9 @@ struct FriendsListPage: View {
                 Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.")
+                    .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -146,9 +149,6 @@ struct FriendsListPage: View {
         let date = suggestion.start.formatted(
             Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
         )
-        let buttons = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
         return VStack(alignment: .leading, spacing: 8) {
             Text("Am \(date) \(name) getroffen?")
                 .font(.headline)
@@ -156,23 +156,32 @@ struct FriendsListPage: View {
             if !suggestion.title.isEmpty {
                 Text(suggestion.title).font(.subheadline).foregroundStyle(.secondaryText)
             }
-            buttons {
-                Button {
-                    _ = calendarSuggestions.accept(suggestion)
-                    suggestions.removeAll { $0.friendID == suggestion.friendID && $0.day == suggestion.day }
-                } label: {
-                    Text("Als Treffen übernehmen").frame(minHeight: 44)
-                }
-                .accessibilityIdentifier(AccessibilityID.Friends.calendarAccept)
-                Button {
-                    calendarSuggestions.decline(suggestion)
-                    suggestions.removeAll { $0.id == suggestion.id }
-                } label: {
-                    Text("Nein").frame(minHeight: 44)
-                }
-                .accessibilityIdentifier(AccessibilityID.Friends.calendarDecline)
+            Button {
+                _ = calendarSuggestions.accept(suggestion)
+                suggestions.removeAll { $0.friendID == suggestion.friendID && $0.day == suggestion.day }
+            } label: {
+                Text("Als Treffen übernehmen")
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 12))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Friends.calendarAccept)
+            Button {
+                calendarSuggestions.decline(suggestion)
+                suggestions.removeAll { $0.id == suggestion.id }
+            } label: {
+                Text("Nein")
+                    .font(.body)
+                    .foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Friends.calendarDecline)
         }
     }
 
