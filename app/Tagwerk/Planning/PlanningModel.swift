@@ -1909,13 +1909,18 @@ final class PlanningModel {
     }
 
     /// Deletes a block; the task keeps its planned day.
-    func deleteBlock(_ block: CalendarEvent) async {
+    @discardableResult
+    func deleteBlock(_ block: CalendarEvent) async -> Bool {
+        let deleted: Bool
         do {
             try calendarStore.deleteBlock(id: block.id, expectedVersion: block.version)
+            deleted = true
         } catch {
             lastError = TaskListModel.message(for: error)
+            deleted = false
         }
         await reload()
+        return deleted
     }
 
     /// Free stretches of the day for dropping tasks (today from now on), around events, blocks, lunch and buffer.

@@ -40,6 +40,7 @@ final class DayPlanner {
     /// How often `planDay` ran. Only the tests look at it: it has to stay 0 until somebody taps (design §6.2).
     private(set) var runCount = 0
     private(set) var isPlanning = false
+    private(set) var isUndoing = false
     /// The result of the last "Anwenden", until the next plan, undo or discard.
     private(set) var lastApply: ApplyOutcome?
     /// The line after "Rückgängig" ("Plan zurückgenommen · 1 geänderter Block bleibt").
@@ -431,37 +432,51 @@ final class DayPlanner {
                              changedTaskKeys: changedKeys)
     }
 
-    private enum BlockState { case unchanged, changed, gone }
+    private enum BlockState {
+        case unchanged(CalendarEvent)
+        case changed
+        case gone
+    }
 
     private func state(of block: AppliedDayPlan.Block, in plan: DayPlan) -> BlockState {
         let mine = plan.blocks.filter { event in
             (plan.links[event.id]?.key ?? event.url.flatMap(TaskLinkURL.parse)?.key) == block.taskKey
         }
-        if mine.isEmpty { return .gone }
-        let same = mine.contains { abs($0.start.timeIntervalSince(block.start)) < 1 && abs($0.end.timeIntervalSince(block.end)) < 1 }
-        return same ? .unchanged : .changed
+        func matchesTime(_ event: CalendarEvent) -> Bool {
+            abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1
+        }
+        if let original = mine.first(where: { $0.id == block.eventID }) {
+            return matchesTime(original) ? .unchanged(original) : .changed
+        }
+        // The original can still exist outside this day, or have been moved to another calendar or relinked.
+        if planning.event(id: block.eventID) != nil { return .changed }
+        // Calendar identifiers can change during sync. Use the original task and time when the match is unique.
+        let matches = mine.filter(matchesTime)
+        if matches.count == 1, let match = matches.first { return .unchanged(match) }
+        return mine.isEmpty ? .gone : .changed
     }
 
     /// "Rückgängig": deletes the blocks of the plan that still stand where the plan put them and puts the planned days back.
     /// Blocks the person changed stay, with their planned day; they are named in the notice (DT8a).
     func undo(day: PlanDay) async {
-        guard let applied = planning.appliedPlans.plan(on: day) else { return }
+        guard !isUndoing, var applied = planning.appliedPlans.plan(on: day) else { return }
+        isUndoing = true
+        defer { isUndoing = false }
         guard let plan = await planning.dayPlans(in: day...day, withDeadlines: false).first else { return }
         var kept = 0
         var restored: Set<String> = []
+        var retry: [AppliedDayPlan.Block] = []
         for block in applied.blocks {
             switch state(of: block, in: plan) {
             case .changed:
                 kept += 1
             case .gone:
                 restored.insert(block.taskKey)
-            case .unchanged:
-                if let event = plan.blocks.first(where: { event in
-                    (plan.links[event.id]?.key ?? event.url.flatMap(TaskLinkURL.parse)?.key) == block.taskKey
-                        && abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1
-                }) {
-                    await planning.deleteBlock(event)
+            case .unchanged(let event):
+                if await planning.deleteBlock(event) {
                     restored.insert(block.taskKey)
+                } else {
+                    retry.append(block)
                 }
             }
         }
@@ -469,9 +484,19 @@ final class DayPlanner {
             guard let id = TaskID(key: assignment.taskKey) else { continue }
             if let previous = assignment.day { planning.planStore.restore(id, to: previous) } else { planning.planStore.unassign(id) }
         }
-        planning.appliedPlans.remove(day: day)
         lastApply = nil
-        lastUndoNotice = DayPlanText.undoneNotice(kept: kept)
+        if retry.isEmpty {
+            planning.appliedPlans.remove(day: day)
+            lastUndoNotice = DayPlanText.undoneNotice(kept: kept)
+            notice = nil
+        } else {
+            let retryKeys = Set(retry.map(\.taskKey))
+            applied.blocks = retry
+            applied.previousAssignments.removeAll { !retryKeys.contains($0.taskKey) }
+            planning.appliedPlans.save(applied)
+            lastUndoNotice = nil
+            notice = planning.lastError
+        }
         await planning.reload()
     }
 

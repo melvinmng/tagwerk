@@ -228,6 +228,28 @@ struct DayPlannerFlowTests {
         #expect(dayPlanner.runCount == 1)
     }
 
+    @Test func undoKeepsTheRecordForABlockTheCalendarCouldNotDelete() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        _ = await dayPlanner.apply(day: today)
+        let task = Self.taskID(6)
+        let index = try #require(calendarStore.storedEvents.firstIndex { $0.url.flatMap(TaskLinkURL.parse) == task })
+        let eventID = calendarStore.storedEvents[index].id
+        calendarStore.storedEvents[index].isEditable = false
+
+        await dayPlanner.undo(day: today)
+        #expect(written() == [task.key: "17:10+30"])
+        #expect(planning.appliedPlans.plan(on: today)?.blocks.map(\.eventID) == [eventID])
+        #expect(dayPlanner.lastUndoNotice == nil)
+        #expect(dayPlanner.notice != nil)
+
+        let remainingIndex = try #require(calendarStore.storedEvents.firstIndex { $0.id == eventID })
+        calendarStore.storedEvents[remainingIndex].isEditable = true
+        await dayPlanner.undo(day: today)
+        #expect(written().isEmpty)
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+        #expect(dayPlanner.notice == nil)
+    }
+
     // MARK: AT-17 and AT-18 hand changes
 
     @Test func manualMove_doesNotPlanAgain_andUndoKeepsTheChangedBlock() async throws {

@@ -212,11 +212,15 @@ struct DayPlanBar: View {
                     Text("Rückgängig").frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .disabled(dayPlanner.isUndoing)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.undo)
             }
             if status.changed > 0 {
                 Text(DayPlanText.changedByHand(status.changed)).font(.caption).foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.DayPlanner.changedByHand)
+            }
+            if let notice = dayPlanner.notice {
+                Text(notice).font(.caption).foregroundStyle(.secondaryText)
             }
             if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty { failureLines(outcome) }
         }
