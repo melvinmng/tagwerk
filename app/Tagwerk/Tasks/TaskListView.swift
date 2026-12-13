@@ -28,6 +28,7 @@ struct TaskListView: View {
     @State private var selection = Set<TaskID>()
     @State private var bulkDate: BulkDateTarget?
     @State private var confirmsBulkDelete = false
+    @ScaledMetric(relativeTo: .body) private var undoClearance: CGFloat = 88
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
 
@@ -151,13 +152,16 @@ struct TaskListView: View {
                 }
             }
             // "n wartende Aufgaben ruhen" on the day page opens the section and shows its head.
-            .onChange(of: environment.waitingRevealRequests) { _, _ in
+            .onChange(of: environment.waitingRevealRequests, initial: true) { _, request in
+                guard request > 0 else { return }
                 Task { @MainActor in
                     await Task.yield()
                     withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
                 }
             }
             }
+            // Leave room to scroll the last section above the floating undo capsule.
+            .safeAreaPadding(.bottom, environment.undo.notice == nil ? 0 : undoClearance)
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")

@@ -25,10 +25,13 @@ enum WaitingPersonSuggestions {
         var result: [Suggestion] = []
         for candidate in candidates {
             let name = candidate.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, seen.insert(name.lowercased()).inserted else { continue }
+            // The @ marks a GitHub suggestion for display. An earlier suggestion with the same spelling takes precedence.
+            let key = (name.hasPrefix("@") ? String(name.dropFirst()) : name).lowercased()
+            guard !key.isEmpty else { continue }
             if !needle.isEmpty, !name.localizedCaseInsensitiveContains(needle) { continue }
             // A name that was typed in full is not offered again.
             if !needle.isEmpty, name.caseInsensitiveCompare(needle) == .orderedSame { continue }
+            guard seen.insert(key).inserted else { continue }
             result.append(Suggestion(name: name, friendID: candidate.friendID))
             if result.count >= limit { break }
         }
