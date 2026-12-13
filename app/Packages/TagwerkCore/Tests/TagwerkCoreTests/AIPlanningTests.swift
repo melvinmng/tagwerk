@@ -451,6 +451,24 @@ struct AIPlanningTests {
         #expect(result.tasks.first { $0.title == "p1 ohne Datum" }?.important == true)
     }
 
+    /// A task with its own key and title, so that two tasks can share a title.
+    func keyedItem(_ rawValue: String, title: String) -> TaskItem {
+        TaskItem(id: TaskID(source: .local, rawValue: rawValue), title: title, notes: nil, due: nil, priority: nil,
+                 estimateMinutes: nil, isCompleted: false, container: TaskContainer(id: "local", name: "Lokal", colorHex: nil),
+                 url: nil, version: "1", editableFields: [.title, .notes, .due, .priority, .estimate])
+    }
+
+    @Test func makePlanInput_sameTitle_endsInTheKeyOrder_whateverTheInputOrder() {
+        let first = keyedItem("a", title: "Gleicher Titel")
+        let second = keyedItem("b", title: "Gleicher Titel")
+        let third = keyedItem("10", title: "Gleicher Titel")
+        let assignments = Dictionary(uniqueKeysWithValues: [first, second, third].map { ($0.id, today) })
+        let expected = ["local:10", "local:a", "local:b"]
+        for order in [[first, second, third], [third, second, first], [second, third, first], [second, first, third]] {
+            #expect(makeInput(tasks: order, assignments: assignments).tasks.map(\.id) == expected)
+        }
+    }
+
     @Test func makePlanInput_largeEffort_entersBeforeItsDueWindow_withDailyShare() {
         // 20 h due on the 28th at P5: 4 h a day → work must start on the 24th; with 2 h already blocked
         // (18 h left) still on the 24th. A day plan on the 21st (window up to 24th) includes it.
@@ -753,5 +771,45 @@ struct AIPlanningTests {
         // Now is 10:00 today; 09:00 tomorrow is not in the past.
         let result = validate(dayOutput([block("a", "09:00")]), input: input(days: [planDay(tomorrow)], tasks: [task("a")]))
         #expect(acceptedBlocks(result.accepted) == ["local:a"])
+    }
+
+    // MARK: Late rule with plain values
+
+    private let monday = PlanDay(year: 2026, month: 12, day: 14)
+    private let friday = PlanDay(year: 2026, month: 12, day: 18)
+    private let saturday = PlanDay(year: 2026, month: 12, day: 19)
+
+    @Test func isLate_dayAfterTheLimit() {
+        let limit = DueDate(year: 2026, month: 12, day: 18)
+        #expect(isLate(day: saturday, endMinutes: nil, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_sameDay_endAfterTheTime() {
+        let limit = DueDate(year: 2026, month: 12, day: 18, hour: 12, minute: 0)
+        #expect(isLate(day: friday, endMinutes: 735, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+        #expect(!isLate(day: friday, endMinutes: 720, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_limitWithoutTime_includesItsDay() {
+        let limit = DueDate(year: 2026, month: 12, day: 18)
+        #expect(!isLate(day: friday, endMinutes: 1020, limit: limit, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+    }
+
+    @Test func isLate_limitAlreadyPassed_isNotEnforced() {
+        let yesterday = DueDate(year: 2026, month: 12, day: 13)
+        #expect(!isLate(day: monday, endMinutes: 600, limit: yesterday, today: monday, earliestWorkDay: monday, nowMinutes: 540))
+        let todayNine = DueDate(year: 2026, month: 12, day: 14, hour: 9, minute: 0)
+        #expect(!isLate(day: monday, endMinutes: 700, limit: todayNine, today: monday, earliestWorkDay: monday, nowMinutes: 600))
+    }
+
+    @Test func isLate_limitBeforeTheEarliestWorkDay() {
+        // Today is Friday, the work day is over, so planning starts on Monday; a limit on Saturday cannot be met any more.
+        let limit = DueDate(year: 2026, month: 12, day: 19)
+        let nextMonday = PlanDay(year: 2026, month: 12, day: 21)
+        #expect(!isLate(day: nextMonday, endMinutes: 600, limit: limit, today: friday, earliestWorkDay: nextMonday, nowMinutes: 1100))
+    }
+
+    @Test func isLate_noLimit() {
+        #expect(!isLate(day: saturday, endMinutes: 600, limit: nil, today: monday, earliestWorkDay: monday, nowMinutes: 540))
     }
 }
