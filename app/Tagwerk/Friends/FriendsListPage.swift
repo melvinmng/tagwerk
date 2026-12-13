@@ -5,6 +5,10 @@ import TagwerkCore
 /// gut", "Noch offen", "Pausiert"). A swipe or the button "Heute gesehen" writes a meeting for today and offers "Rückgängig".
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var suggestions: [FriendEventSuggestion] = []
+    @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsAllNow = false
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
@@ -16,11 +20,21 @@ struct FriendsListPage: View {
 
     var body: some View {
         let model = environment.friends
+        let scope = suggestionScope
         Group {
             if model.hasFriends {
                 list(model)
             } else {
                 emptyState
+            }
+        }
+        .task(id: SuggestionRefresh(scope: scope, isActive: scenePhase == .active,
+                                    calendarRevision: environment.storeChangesHandled, friendRevision: environment.friendsStore.revision)) {
+            guard scenePhase == .active else { return }
+            let loaded = await calendarSuggestions.load(in: scope)
+            if !Task.isCancelled {
+                suggestions = loaded
+                displayedScope = scope
             }
         }
         .navigationTitle("Freunde")
@@ -64,6 +78,7 @@ struct FriendsListPage: View {
     private func list(_ model: FriendsModel) -> some View {
         let sections = model.sections
         return List {
+            calendarSection
             if !sections.now.isEmpty {
                 Section {
                     ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
@@ -82,6 +97,82 @@ struct FriendsListPage: View {
             section("Alles gut", sections.fine, model: model)
             section("Noch offen", sections.open, model: model)
             section("Pausiert", sections.paused, model: model)
+        }
+    }
+
+    private struct SuggestionRefresh: Hashable {
+        let scope: FriendCalendarSuggestions.Scope
+        let isActive: Bool
+        let calendarRevision: Int
+        let friendRevision: Int
+    }
+
+    private var suggestionScope: FriendCalendarSuggestions.Scope {
+        let settings = environment.settings
+        return .init(isEnabled: settings.friendCalendarSuggestionsEnabled,
+                     hasCalendarAccess: environment.gateway.calendarAccessState == .fullAccess,
+                     selectedCalendarIDs: settings.selectedCalendarIDs.map(Set.init), planCalendarID: settings.planCalendarID)
+    }
+
+    private var calendarSuggestions: FriendCalendarSuggestions {
+        FriendCalendarSuggestions(store: environment.friendsStore, eventSearcher: environment.eventSearcher)
+    }
+
+    @ViewBuilder private var calendarSection: some View {
+        if suggestionScope.canRead, displayedScope == suggestionScope, !suggestions.isEmpty {
+            let friends = environment.friendsStore.friends()
+            Section {
+                ForEach(suggestions) { suggestion in
+                    if let friend = friends.first(where: { $0.id == suggestion.friendID }) {
+                        let givenName = FriendsModel.firstName(of: friend)
+                        let sharesName = friends.contains {
+                            $0.id != friend.id && FriendsModel.firstName(of: $0)
+                                .compare(givenName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                        }
+                        calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
+                    }
+                }
+            } header: {
+                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
+            } footer: {
+                Text("Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
+    private func calendarRow(_ suggestion: FriendEventSuggestion, name: String) -> some View {
+        let calendar = environment.friendsStore.calendar
+        let date = suggestion.start.formatted(
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        )
+        let buttons = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Am \(date) \(name) getroffen?")
+                .font(.headline)
+                .accessibilityIdentifier(AccessibilityID.Friends.calendarQuestion)
+            if !suggestion.title.isEmpty {
+                Text(suggestion.title).font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            buttons {
+                Button {
+                    _ = calendarSuggestions.accept(suggestion)
+                    suggestions.removeAll { $0.friendID == suggestion.friendID && $0.day == suggestion.day }
+                } label: {
+                    Text("Als Treffen übernehmen").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.calendarAccept)
+                Button {
+                    calendarSuggestions.decline(suggestion)
+                    suggestions.removeAll { $0.id == suggestion.id }
+                } label: {
+                    Text("Nein").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.calendarDecline)
+            }
+            .buttonStyle(.bordered)
         }
     }
 

@@ -5939,6 +5939,16 @@
         }
       }
     },
+    "Als Treffen übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log as a meeting"
+          }
+        }
+      }
+    },
     "Als Vorgabe merken": {
       "localizations": {
         "en": {
@@ -5995,6 +6005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "On the %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Am %@ %@ getroffen?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Am %1$@ %2$@ getroffen?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did you see %2$@ on %1$@?"
           }
         }
       }
@@ -7527,6 +7553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Import from Notion"
+          }
+        }
+      }
+    },
+    "Aus deinem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From your calendar"
           }
         }
       }
@@ -28105,6 +28141,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk reminds you before the due date of GitHub and local tasks and of events from your deadline calendars. Reminders from the Reminders app still notify you on their own."
+          }
+        }
+      }
+    },
+    "Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk matches your friends’ names with events from the past 14 days on this device."
           }
         }
       }

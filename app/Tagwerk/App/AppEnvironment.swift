@@ -140,8 +140,8 @@ final class AppEnvironment {
     /// Set by `DemoData` once the sample data is created; the UI tests wait for the marker view it drives.
     var isDemoDataReady = false
     /// Number of EventKit changes `startObservingChanges()` has finished handling, and whether one is being handled now.
-    /// The UI test mode waits for them (`StoreChangeSettle`) before it reports the app as ready.
-    @ObservationIgnored private(set) var storeChangesHandled = 0
+    /// Calendar suggestions reload when this changes. UI tests also wait for it before reporting the app as ready.
+    private(set) var storeChangesHandled = 0
     @ObservationIgnored private(set) var isHandlingStoreChange = false
     /// A tab another view asks to show (e.g. "Mit KI planen" from the task list jumps to "Planen").
     var requestedTab: Int?

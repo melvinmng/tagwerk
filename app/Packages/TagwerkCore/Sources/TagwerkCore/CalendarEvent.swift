@@ -12,6 +12,9 @@ public struct CalendarEvent: Sendable, Hashable, Identifiable {
     public var url: URL?
     /// False for events marked "free" and for declined invitations.
     public var isBusy: Bool
+    public var isCancelled = false
+    /// Display names of the other attendees.
+    public var attendeeNames: [String] = []
     public var version: String
     /// Other calendars that hold the same event (merged display, design §13.11).
     public var mergedCalendarIDs: [String] = []
