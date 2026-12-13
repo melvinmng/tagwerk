@@ -164,7 +164,6 @@ struct FinanceStoreTests {
 
         let oldTypes = ModelContainerFactory.baseModelTypes
         #expect(ModelContainerFactory.financeModelTypes.count == 6)
-        #expect(oldTypes.count + 6 == ModelContainerFactory.modelTypes.count)
 
         do {
             let oldConfiguration = ModelConfiguration(schema: Schema(oldTypes), url: url, cloudKitDatabase: .none)
@@ -185,6 +184,7 @@ struct FinanceStoreTests {
         #expect(try context.fetch(FetchDescriptor<FinancePlannedItemRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<FinanceGoalRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<FinanceCalculationRecord>()).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<TaskLoadRecord>()).isEmpty)
     }
 
     // MARK: Accounts

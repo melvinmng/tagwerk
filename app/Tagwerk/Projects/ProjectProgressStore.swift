@@ -128,10 +128,12 @@ final class ProjectProgressStore {
     @ObservationIgnored private let cache: ProjectProgressCache?
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
+    /// Advances when a project load starts, even if it finishes before a waiting caller resumes.
+    @ObservationIgnored private var loadGenerations: [String: Int] = [:]
     /// Counts the sign-outs: a load that was started before one must neither show nor store its result.
     @ObservationIgnored private var signOutCount = 0
     /// How many readings a change of a task has caused, and the number of the latest one per project (`changeMark`).
-    @ObservationIgnored private var changeRefreshCount = 0
+    @ObservationIgnored private(set) var changeRefreshCount = 0
     @ObservationIgnored private var changeRefreshes: [String: ChangeRefresh] = [:]
 
     init(sources: ProjectProgressSources, cache: ProjectProgressCache? = nil, now: @escaping () -> Date = Date.init) {
@@ -241,11 +243,12 @@ final class ProjectProgressStore {
     func load(_ reference: ProjectProgressReference, force: Bool = false) async {
         let key = reference.key
         if let task = running[key] {
+            let generation = loadGenerations[key]
             await task.value
             guard force else { return }
-            // A task that is registered now was started after this call began: it already reads what the caller wants to see.
-            if let newer = running[key], newer != task {
-                await newer.value
+            // A newer load covers this forced request, including when that load has already finished.
+            if loadGenerations[key] != generation {
+                if let newer = running[key] { await newer.value }
                 return
             }
         }
@@ -279,6 +282,7 @@ final class ProjectProgressStore {
                 self.states[key] = .failed(.other, stale: stale)
             }
         }
+        loadGenerations[key, default: 0] += 1
         running[key] = task
         await task.value
         // A forced call that waited for this load may have registered the next one already; that one stays.

@@ -42,6 +42,8 @@ final class AppEnvironment {
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
     let planning: PlanningModel
+    /// The local ratings of the cognitive load of tasks ("Anspruch"); the store of the planning model, so both clean it together.
+    var taskLoads: TaskLoadStore { planning.taskLoads }
     /// Travel times before events with a place; asks Apple Maps only for addresses (#168).
     let travelTimes: TravelTimeService
     /// Address completion for the home address in the settings; the simulator can answer with fixed suggestions.

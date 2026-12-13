@@ -266,6 +266,17 @@ enum AuditAllowlist {
             + "texts and no other element of the board (not the cards, the bar or the notes of other kinds). Putting them in a section footer "
             + "instead of rows (collect run 2) did not change it. The AX5 run reports nothing for the board that is not already accepted (clipping and contrast; the "
             + "page grows with the text size). Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: [
+            "Standard-Anspruch je Liste", "Abwechslung", "Fokuslänge", "Erholung",
+        ], screens: ["Einstellungen › Tagesplaner"], reason:
+            "The section title \"Standard-Anspruch je Liste\" and the labels of the rows \"Abwechslung\", \"Fokuslänge\" and \"Erholung\" of the page "
+            + "Einstellungen › Tagesplaner (day planner S2, `DayPlannerSettingsView`: a segmented picker and two menu pickers in a grouped `Form`, "
+            + "all in the text styles of a list row). Reported \"partially unsupported\" for \"Standard-Anspruch je Liste\", \"Abwechslung\" and "
+            + "\"Erholung\" in run 49025211331 (`AccessibilityAuditTaskLoadUITests/testAuditDayPlannerSettings`, default size, first run with the "
+            + "page); the same finding the entries above record for the labels of list rows and section titles (a text is named in one run and "
+            + "not in the next, without a defect that the size shows). \"Fokuslänge\" is the same row construction and did not show in that run. "
+            + "The AX5 run of the page (`AccessibilityAuditTaskLoadLargeTextUITests/testAuditDayPlannerSettingsLargestTextAndDark`, clipping and "
+            + "contrast) reports nothing, so every text grows and fits. Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: [
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",

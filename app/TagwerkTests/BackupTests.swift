@@ -259,6 +259,8 @@ struct BackupTests {
         context.insert(TaskActivityRecord(TaskActivityEntry(
             kind: .statusChanged, taskKey: "github:I_1", title: "Projektfortschritt", from: "Ready", to: "In progress",
             projectKeys: ["gitHubProject:PVT_1"], occurredAt: now), id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1") ?? UUID()))
+        context.insert(TaskLoadRecord(taskKey: "github:I_1", level: .high, source: .manual, updatedAt: now))
+        context.insert(TaskLoadRecord(taskKey: "local:2", level: .low, source: .ai, updatedAt: now))
         settings.foodLookupConsent = true
         settings.foodLookupContact = "backup@example.org"
         settings.activityCreditPercent = 75
@@ -693,6 +695,40 @@ struct BackupTests {
         let entry = try #require(stored.first?.entry)
         #expect(entry.kind == .statusChanged && entry.from == "Ready" && entry.to == "In progress")
         #expect(entry.projectKeys == ["gitHubProject:PVT_1"] && entry.taskKey == "github:I_1")
+    }
+
+    @Test func restore_oldFileWithoutTheTaskLoads_keepsTheRatingsOfTheDevice() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["taskLoads"] = nil
+        object["entities"] = entities
+        let target = try makeTarget()
+        target.container.mainContext.insert(TaskLoadRecord(taskKey: "local:9", level: .medium, source: .manual, updatedAt: clock.now))
+        try target.service.restore(try target.service.inspect(JSONSerialization.data(withJSONObject: object)))
+        let stored = try target.container.mainContext.fetch(FetchDescriptor<TaskLoadRecord>())
+        #expect(stored.map(\.taskKey) == ["local:9"], "a file without the ratings must not wipe the ratings of the device")
+    }
+
+    @Test func inspect_oldFileWithoutTheTaskLoads_decodesWithNoList() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["taskLoads"] = nil
+        object["entities"] = entities
+        let inspection = try backup.inspect(JSONSerialization.data(withJSONObject: object))
+        #expect(inspection.entities.taskLoads == nil)
+    }
+
+    @Test func restore_withTheTaskLoads_replacesTheRatingsAndKeepsEveryValue() throws {
+        let target = try makeTarget()
+        target.container.mainContext.insert(TaskLoadRecord(taskKey: "local:9", level: .medium, source: .manual, updatedAt: clock.now))
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let store = TaskLoadStore(context: target.container.mainContext)
+        let all = store.all()
+        #expect(all.count == 2)
+        let manual = try #require(all[TaskID(source: .github, rawValue: "I_1")])
+        #expect(manual.level == .high && manual.source == .manual && manual.updatedAt == clock.now)
+        let estimate = try #require(all[TaskID(source: .local, rawValue: "2")])
+        #expect(estimate.level == .low && estimate.source == .ai)
     }
 
     // MARK: Round trip

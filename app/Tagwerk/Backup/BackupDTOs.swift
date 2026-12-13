@@ -1816,6 +1816,29 @@ struct TaskActivityBackup: BackupEntity {
     }
 }
 
+/// The local rating of the cognitive load of a task (day planner S2). It cannot be rebuilt from the sources, so it is backed up.
+struct TaskLoadBackup: BackupEntity {
+    static let modelName = "TaskLoadRecord"
+    var taskKey: String
+    var levelRaw: String
+    var sourceRaw: String
+    var updatedAt: Date
+
+    init(_ record: TaskLoadRecord) {
+        taskKey = record.taskKey
+        levelRaw = record.levelRaw
+        sourceRaw = record.sourceRaw
+        updatedAt = record.updatedAt
+    }
+
+    func makeRecord() -> TaskLoadRecord {
+        let record = TaskLoadRecord(taskKey: taskKey, level: .medium, source: .manual, updatedAt: updatedAt)
+        record.levelRaw = levelRaw
+        record.sourceRaw = sourceRaw
+        return record
+    }
+}
+
 /// One food of "Meine Lebensmittel".
 struct FoodBackup: BackupEntity {
     static let modelName = "FoodRecord"
@@ -2025,6 +2048,9 @@ struct AppSettingsBackup: Codable, Equatable {
     var homeLongitude: Double?
     var travelTransportRaw: String?
     var travelShowsReturn: Bool?
+    /// Optional, so a file written before the day planner still opens; a missing value keeps the settings of the device. A file
+    /// written now always carries the field, with the standard settings written out, so a restore puts the defaults back.
+    var dayPlannerSettingsData: Data?
 
     init(_ record: AppSettings) {
         reminderDefaultsData = record.reminderDefaultsData
@@ -2151,6 +2177,7 @@ struct AppSettingsBackup: Codable, Equatable {
         homeLongitude = record.homeLongitude
         travelTransportRaw = record.travelTransportRaw
         travelShowsReturn = record.travelShowsReturn
+        dayPlannerSettingsData = record.dayPlannerSettingsData ?? DayPlannerSettings.standardData
     }
 
     /// Writes the values into the one settings record the app already holds; it is never replaced.
@@ -2290,6 +2317,7 @@ struct AppSettingsBackup: Codable, Equatable {
         }
         if let travelTransportRaw { record.travelTransportRaw = travelTransportRaw }
         if let travelShowsReturn { record.travelShowsReturn = travelShowsReturn }
+        if let dayPlannerSettingsData { record.dayPlannerSettingsData = dayPlannerSettingsData }
     }
 }
 
@@ -2367,6 +2395,9 @@ struct BackupEntities: Codable, Equatable {
     /// Optional like the focus data: a file written before "Warte auf" has no list, and a restore then leaves the marks of this device
     /// alone instead of wiping them. An empty list is a statement: the marks of this device are replaced by none.
     var waitingMarks: [WaitingMarkBackup]?
+    /// Optional like the focus data: a file written before the task load ratings has no list, and a restore then leaves the ratings of
+    /// this device alone instead of wiping them.
+    var taskLoads: [TaskLoadBackup]?
 
     init() {}
 
@@ -2422,11 +2453,12 @@ struct BackupEntities: Codable, Equatable {
         dayHealth = try container.decodeIfPresent([DayHealthBackup].self, forKey: .dayHealth)
         foods = try container.decodeIfPresent([FoodBackup].self, forKey: .foods)
         taskActivities = try container.decodeIfPresent([TaskActivityBackup].self, forKey: .taskActivities)
+        taskLoads = try container.decodeIfPresent([TaskLoadBackup].self, forKey: .taskLoads)
         waitingMarks = try container.decodeIfPresent([WaitingMarkBackup].self, forKey: .waitingMarks)
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
-    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName]
+    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName]
 }
 
 extension BackupEntities {
@@ -2502,6 +2534,7 @@ extension BackupEntities {
         foods = Self.fetch(FoodRecord.self, in: context).map(FoodBackup.init)
         taskActivities = Self.fetch(TaskActivityRecord.self, in: context).map(TaskActivityBackup.init)
         waitingMarks = Self.fetch(WaitingMark.self, in: context).map(WaitingMarkBackup.init)
+        taskLoads = Self.fetch(TaskLoadRecord.self, in: context).map(TaskLoadBackup.init)
     }
 
     /// Replaces the data of every model in the file with the content of the file. The settings record is updated in place. When
@@ -2630,6 +2663,8 @@ extension BackupEntities {
         if taskActivities != nil { Self.delete(TaskActivityRecord.self, in: context) { _ in true } }
         // Files from before "Warte auf" leave the waiting marks of this device untouched.
         if waitingMarks != nil { Self.delete(WaitingMark.self, in: context) { _ in true } }
+        // Files from before the task load ratings leave the ratings of this device untouched.
+        if taskLoads != nil { Self.delete(TaskLoadRecord.self, in: context) { _ in true } }
         // Unique keys of the old records must be gone before records with the same keys come in.
         try context.save()
         for item in localTasks { context.insert(item.makeRecord()) }
@@ -2699,6 +2734,7 @@ extension BackupEntities {
         for item in foods ?? [] { context.insert(item.makeRecord()) }
         for item in taskActivities ?? [] { context.insert(item.makeRecord()) }
         for item in waitingMarks ?? [] { context.insert(item.makeRecord()) }
+        for item in taskLoads ?? [] { context.insert(item.makeRecord()) }
         try context.save()
     }
 
