@@ -67,7 +67,8 @@ class FriendsMorningTestCase: FriendsUITestCase {
     func completeTask(for name: String, file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let row = taskRow(for: name)
-        scrollTo(row, file: file, line: line)
+        // At the largest text size the head of the list is long and the list builds the rows only when they come near the screen.
+        scrollTo(row, maxSwipes: 24, file: file, line: line)
         row.swipeRight()
         tapButton("Erledigt", file: file, line: line)
     }
