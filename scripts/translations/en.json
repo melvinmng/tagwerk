@@ -3671,6 +3671,11 @@
   "Wen hast du gesehen, Abend": "Who did you see, Evening",
   "Termine, Treffen, Freunde": "Events, Meetings, Friends",
   "Entfernen, Zurücksetzen": "Remove, Reset",
+  "Tagwerk entsperrt damit den Bereich Finanzen.": "Tagwerk uses this to unlock the Finance area.",
+  "Finanzen": "Finance",
+  "Finanzen (verschlüsselt)": "Finance (encrypted)",
+  "Finanzen: nur in einer verschlüsselten Sicherung": "Finance: only in an encrypted backup",
+  "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off.",
   "Wen hast du heute gesehen?": "Who did you see today?",
   "Wen hast du am %@ gesehen?": "Who did you see on %@?",
   "Tippen trägt ein Treffen von heute ein. Lange drücken: telefoniert oder geschrieben.": "Tap to log a meeting today. Press and hold: called or wrote.",
@@ -3690,5 +3695,6 @@
   "Treffen mit %@ für heute festgehalten.": "Meeting with %@ logged for today.",
   "Telefonat mit %@ für heute festgehalten.": "Call with %@ logged for today.",
   "Nachricht an %@ für heute festgehalten.": "Message to %@ logged for today.",
-  "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": "The Shortcuts app also has the action “Saw a friend”."
+  "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": "The Shortcuts app also has the action “Saw a friend”.",
+  "Warte-Vermerke mit Person und Notiz": "Waiting marks with person and note"
 }
