@@ -223,12 +223,23 @@ final class DayPlanner {
         parts.append("busy:" + day.busy.sorted { $0.lowerBound < $1.lowerBound }.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","))
         parts.append("blocks:" + day.blocks.sorted { $0.lowerBound < $1.lowerBound }.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","))
         let tasks = request.input.tasks.sorted { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }.map { task in
-            "\(task.id)=\(task.remainingMinutes ?? task.minutes ?? -1)/\(task.priority?.rawValue ?? 0)/\(request.loads.taskLoads[task.id]?.rawValue ?? "-")"
+            let effort = task.remainingMinutes ?? task.minutes ?? -1
+            let priority = task.priority?.rawValue ?? 0
+            let load = request.loads.taskLoads[task.id]?.rawValue ?? "-"
+            let due = Self.deadlineSignature(task.due)
+            let anchor = Self.deadlineSignature(task.anchor)
+            return "\(task.id)=\(effort)/\(priority)/\(load)/\(due)/\(anchor)"
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
         let rules = request.rules
         parts.append("rules:\(rules.variety.rawValue)/\(rules.focusMinutes)/\(rules.recoveryMinutes)")
         return parts.joined(separator: "|")
+    }
+
+    private static func deadlineSignature(_ due: DueDate?) -> String {
+        guard let due else { return "-" }
+        // A date-only deadline is distinct from a deadline at midnight.
+        return "\(due.year)-\(due.month)-\(due.day)@\(due.hour ?? -1):\(due.minute ?? -1)"
     }
 
     /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.

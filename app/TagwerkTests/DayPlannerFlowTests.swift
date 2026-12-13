@@ -288,6 +288,24 @@ struct DayPlannerFlowTests {
 
     // MARK: AT-20 a stale preview
 
+    @Test func movingOnlyTheDeadline_marksPreviewStaleWithoutReplanning() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let before = try #require(store.batches().first)
+        #expect(!dayPlanner.isOutdated(before))
+
+        let index = try #require(local.tasks.firstIndex { $0.id == Self.taskID(1) })
+        local.tasks[index].due = DueDate(year: 2026, month: 11, day: 18, hour: 11)
+        await taskList.reload()
+        await planning.reload()
+
+        let after = try #require(store.batches().first)
+        #expect(after.suggestions == before.suggestions)
+        #expect(dayPlanner.isOutdated(after))
+        #expect(dayPlanner.offersRecompute(after))
+        #expect(dayPlanner.runCount == 1)
+        #expect(written().isEmpty)
+    }
+
     @Test func stalePreview_staysAsItIs_andAppliesWhatStillFits() async throws {
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
         let before = try #require(store.batches().first)
