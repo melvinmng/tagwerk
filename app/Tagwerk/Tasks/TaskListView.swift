@@ -14,6 +14,8 @@ struct TaskListView: View {
     @State private var clipboardMail: ClipboardMail?
     @State private var showsEmptyClipboard = false
     @State private var reschedulingItem: TaskItem?
+    /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
+    @State private var movingFollowUp: TaskItem?
     @State private var pickingDateFor: TaskItem?
     @State private var editing: TaskItem?
     @State private var editingContainers: [TaskContainer] = []
@@ -31,6 +33,12 @@ struct TaskListView: View {
 
     var body: some View {
         let sections = model.sections
+        let followUps = model.followUpItems
+        let followUpHints = model.followUpDetached
+        let waitingTasks = model.waitingItems
+        let waitingHints = model.waitingDetached
+        let waitingCount = waitingTasks.count + waitingHints.count
+        let waitingExpanded = environment.settings.waitingSectionExpanded
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
@@ -73,7 +81,7 @@ struct TaskListView: View {
                 if !isSelecting { TasksEntrySection() }
 
                 // A row instead of an overlay: the entry section above always has rows the overlay would cover.
-                if sections.isEmpty && problemSources.isEmpty {
+                if sections.isEmpty && followUps.isEmpty && followUpHints.isEmpty && waitingCount == 0 && problemSources.isEmpty {
                     Group {
                         if !model.loadingSources.isDisjoint(with: model.filter.sources) {
                             ProgressView("Aufgaben werden geladen …")
@@ -88,11 +96,40 @@ struct TaskListView: View {
                     .listRowSeparator(.hidden)
                 }
 
+                // Due follow-ups: the section at the top (WA2a). Only when something is due.
+                if !followUps.isEmpty || !followUpHints.isEmpty {
+                    Section {
+                        ForEach(followUps) { item in
+                            row(item, section: dateSection(of: item), waitingLeads: true)
+                        }
+                        ForEach(followUpHints, id: \.taskKey) { mark in detachedRow(mark) }
+                    } header: {
+                        FollowUpSectionHeader(count: followUps.count + followUpHints.count)
+                    }
+                }
+
                 ForEach(sections, id: \.0) { section, items in
                     Section(section.title) {
                         ForEach(items) { item in
                             row(item, section: section)
                         }
+                    }
+                }
+
+                // Resting tasks: one folding section at the end of the list. Its state is a setting, so it survives a restart.
+                if waitingCount > 0 {
+                    Section {
+                        if waitingExpanded {
+                            ForEach(waitingTasks) { item in
+                                row(item, section: dateSection(of: item), waitingLeads: true)
+                            }
+                            ForEach(waitingHints, id: \.taskKey) { mark in detachedRow(mark) }
+                        }
+                    } header: {
+                        WaitingSectionHeader(count: waitingCount, isExpanded: waitingExpanded) {
+                            withAnimation { environment.settings.waitingSectionExpanded.toggle() }
+                        }
+                        .id(Self.waitingAnchor)
                     }
                 }
             }
@@ -101,10 +138,23 @@ struct TaskListView: View {
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
                 guard let id else { return }
                 model.filter = .all
-                withAnimation { proxy.scrollTo(id, anchor: .center) }
+                // A resting task sits in the closed section: open it first, so the row exists when the list scrolls to it.
+                let opensWaiting = !environment.settings.waitingSectionExpanded && model.dormantItems.contains { $0.id == id }
+                if opensWaiting { environment.settings.waitingSectionExpanded = true }
+                Task { @MainActor in
+                    if opensWaiting { await Task.yield() }
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                }
                 Task {
                     try? await Task.sleep(for: .seconds(3))
                     withAnimation { model.clearHighlight() }
+                }
+            }
+            // "n wartende Aufgaben ruhen" on the day page opens the section and shows its head.
+            .onChange(of: environment.waitingRevealRequests) { _, _ in
+                Task { @MainActor in
+                    await Task.yield()
+                    withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
                 }
             }
             }
@@ -141,7 +191,8 @@ struct TaskListView: View {
                 }
                 if isSelecting {
                     ToolbarItem(placement: .topBarLeading) {
-                        let all = Set(sections.flatMap { $0.1 }.map(\.id))
+                        // Rows of the closed section are not on screen, so "Alle" leaves them out.
+                        let all = model.visibleTaskIDs(waitingExpanded: waitingExpanded)
                         Button(selection == all ? "Keine" : "Alle") { selection = selection == all ? [] : all }
                     }
                 }
@@ -221,10 +272,24 @@ struct TaskListView: View {
         }
     }
 
-    private func row(_ item: TaskItem, section: TaskSection) -> some View {
+    private static let waitingAnchor = "tasks.waiting.section"
+
+    /// The date section a task would be in without its mark; it only colours the due date of the row.
+    private func dateSection(of item: TaskItem) -> TaskSection {
+        TagwerkCore.section(for: item, now: model.now(), calendar: model.calendar)
+    }
+
+    /// The hint row of a mark whose task is gone.
+    private func detachedRow(_ mark: WaitingMarkValue) -> some View {
+        DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
+                           onRemove: { environment.waiting.removeDetached(mark) })
+    }
+
+    private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
-                reminderMark: model.reminderMarks[item.id.key]) {
+                reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
+                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item)) {
             if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
         }
         .tag(item.id)
@@ -255,6 +320,16 @@ struct TaskListView: View {
             Button("Nächste Woche (Mo)") { Task { await model.reschedule(item.id, option: .nextMonday) } }
             Button("Datum wählen …") { pickingDateFor = item }
         }
+        .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
+            Button("Morgen") { Task { await environment.waiting.moveFollowUp(item, inDays: 1) } }
+            Button("In 3 Tagen") { Task { await environment.waiting.moveFollowUp(item, inDays: 3) } }
+            Button("In 1 Woche") { Task { await environment.waiting.moveFollowUp(item, inDays: 7) } }
+            Button("Datum wählen …") { environment.waiting.askMoveDate(item) }
+        }
+        .confirmationDialog(WaitingModel.answerQuestion(for: item), isPresented: answerBinding(for: item),
+                            titleVisibility: .visible) {
+            WaitingAnswerButtons(task: item)
+        }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {
             Button(Self.deleteTitle(for: item), role: .destructive) { Task { await model.delete(item.id) } }
@@ -266,13 +341,26 @@ struct TaskListView: View {
                 }
                 .tint(.green)
             }
-            Button { Task { await environment.planning.planToday([item.id]) } } label: {
-                Label("Heute", systemImage: "sun.max")
+            if isWaitingRow(item) {
+                // A resting or due follow-up goes back into the flow instead of onto today's plan.
+                Button { Task { await environment.waiting.backToFlow(item) } } label: {
+                    Label("Zurück", systemImage: "arrow.uturn.backward")
+                }
+                .tint(.indigo)
+            } else {
+                Button { Task { await environment.planning.planToday([item.id]) } } label: {
+                    Label("Heute", systemImage: "sun.max")
+                }
+                .tint(.orange)
             }
-            .tint(.orange)
         }
         .swipeActions(edge: .trailing) {
-            if isWritable(item) {
+            if isWaitingRow(item) {
+                Button { movingFollowUp = item } label: {
+                    Label("Nachfassen", systemImage: "calendar.badge.clock")
+                }
+                .tint(.orange)
+            } else if isWritable(item) {
                 Button { reschedulingItem = item } label: {
                     Label("Verschieben", systemImage: "calendar")
                 }
@@ -281,6 +369,29 @@ struct TaskListView: View {
                     Label(Self.deleteTitle(for: item), systemImage: "trash")
                 }
                 .tint(.red)
+            }
+        }
+    }
+
+    /// The rows of the sections "Nachfassen" and "Warte auf" (a due follow-up or a resting task) swipe differently.
+    private func isWaitingRow(_ item: TaskItem) -> Bool {
+        switch model.waitingState(of: item) {
+        case .dormant, .followUpDue: true
+        case .none, .dueReached: false
+        }
+    }
+
+    /// Named accessibility actions: the entries of the menu "Warte auf", so they work without the long press.
+    private func waitingActions(for item: TaskItem) -> WaitingRowActions? {
+        let entries = WaitingMenu.entries(state: model.waitingState(of: item), isRecurring: environment.waiting.isRecurring(item),
+                                          isCompleted: item.isCompleted)
+        guard !entries.isEmpty else { return nil }
+        return WaitingRowActions(entries: entries) { entry in
+            switch entry {
+            case .waitFor, .edit: environment.waiting.requestSheet(for: item)
+            case .answered: environment.waiting.askAnswer(item, surface: .taskList)
+            case .moveFollowUp: movingFollowUp = item
+            case .backToFlow: Task { await environment.waiting.backToFlow(item) }
             }
         }
     }
@@ -339,6 +450,9 @@ struct TaskListView: View {
                 Button("Nächste Woche", systemImage: "arrow.forward.to.line") { bulkPlan(.nextMonday) }
             }
             Button("Anderer Tag …", systemImage: "calendar") { bulkDate = .plan }
+        }
+        Section("Warte auf · nur in Tagwerk") {
+            Button("Warte auf …", systemImage: "hourglass") { runBulk { ids in await environment.waiting.requestSheet(forAll: ids) } }
         }
         Section("Fälligkeit · ändert die Quelle") {
             Menu {
@@ -412,6 +526,8 @@ struct TaskListView: View {
                     }
                     Text("GitHub-Aufgaben sind nur lesbar, bis GitHub wieder antwortet.")
                         .font(.subheadline).foregroundStyle(.secondaryText)
+                    Text("Warte-Vermerke lassen sich weiter ändern.")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
                     Button("Erneut versuchen") {
                         showsOfflineInfo = false
                         Task { await model.reload(only: [.github]) }
@@ -441,7 +557,8 @@ struct TaskListView: View {
             },
             isWritable: isWritable(item),
             plannedText: environment.planning.plannedText(for: item.id),
-            setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } }
+            setStatus: { projectID, status in Task { await model.setStatus(item.id, subContainerID: projectID, to: status) } },
+            waitingAnswer: { environment.waiting.askAnswer(item, surface: .taskList) }
         )
     }
 
@@ -483,6 +600,12 @@ struct TaskListView: View {
     private func dialogBinding(_ selection: Binding<TaskItem?>, for item: TaskItem) -> Binding<Bool> {
         Binding(get: { selection.wrappedValue?.id == item.id },
                 set: { if !$0, selection.wrappedValue?.id == item.id { selection.wrappedValue = nil } })
+    }
+
+    /// True while the question after "Antwort erhalten" hangs on this row.
+    private func answerBinding(for item: TaskItem) -> Binding<Bool> {
+        Binding(get: { environment.waiting.answerPrompt.map { $0.task.id == item.id && $0.surface == .taskList } ?? false },
+                set: { if !$0, environment.waiting.answerPrompt?.task.id == item.id { environment.waiting.answerPrompt = nil } })
     }
 
     private var isSigningIn: Binding<Bool> {

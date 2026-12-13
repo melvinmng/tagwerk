@@ -97,6 +97,10 @@ final class AppEnvironment {
     /// The waiting marks ("Warte auf"): Tagwerk only, never written to a source. Person and note stay on this device (not in the
     /// AI planning, the assistant's tools, the widget or the watch).
     let waitingStore: WaitingStore
+    /// The actions on waiting marks and the sheet and questions they bring up. Created at first use.
+    @ObservationIgnored private(set) lazy var waiting = WaitingModel(
+        store: waitingStore, taskList: taskList, planning: planning, undo: undo,
+        defaultDays: { [settings] in settings.waitingDefaultDays })
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })

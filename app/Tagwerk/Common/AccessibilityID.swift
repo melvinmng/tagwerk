@@ -120,6 +120,26 @@ enum AccessibilityID {
         static let editorTitle = "tasks.editorTitle"
     }
 
+    enum Waiting {
+        /// The head of the section "Warte auf" at the end of the task list: a button whose value is "eingeklappt" or "aufgeklappt".
+        static let header = "tasks.waiting.header"
+        /// The head of the section "Nachfassen" at the top of the task list.
+        static let followUpHeader = "tasks.followUp.header"
+        /// The hint row of a mark whose task is gone; the stored title makes it unique.
+        static func detached(_ title: String) -> String { "waiting.detached.\(title)" }
+        /// The button "Vermerk entfernen" of a hint row.
+        static func removeDetached(_ title: String) -> String { "waiting.detached.remove.\(title)" }
+        /// The person field, the save button and the planning switch of the sheet "Warte auf …".
+        static let editorToggle = "waiting.editor.toggle"
+        static let sheetPerson = "waiting.sheet.person"
+        static let sheetSave = "waiting.sheet.save"
+        static let sheetFutureBlocks = "waiting.sheet.futureBlocks"
+        static let sheetPlanning = "waiting.sheet.planning"
+        /// A suggestion chip of the person field and a choice of the follow-up day, named by their text.
+        static func suggestion(_ name: String) -> String { "waiting.sheet.suggestion.\(name)" }
+        static func followUpChoice(_ key: String) -> String { "waiting.sheet.followUp.\(key)" }
+    }
+
     enum Search {
         /// A hit among the repositories of the GitHub account in the search; the full name "owner/name" makes it unique.
         static func repositoryHit(_ fullName: String) -> String { "search.repository.\(fullName)" }
