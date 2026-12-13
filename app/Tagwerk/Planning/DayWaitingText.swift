@@ -14,16 +14,13 @@ enum DayWaitingText {
     static func followUpLine(_ info: WaitingInfo, today: PlanDay, calendar: Calendar) -> String {
         let when = followUpWhen(info.followUp, today: today, calendar: calendar)
         let person = info.personName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return person.isEmpty ? when : "\(person) · \(when)"
+        return WaitingText.followUpLabel(person: person, when: when)
     }
 
-    /// "Nachfassen heute", or "Nachfassen seit Fr." up to six days back and "Nachfassen seit 9. Dez." before.
+    /// "Nachfassen heute", or the same overdue date as in the task list.
     static func followUpWhen(_ day: PlanDay?, today: PlanDay, calendar: Calendar) -> String {
-        guard let day, day < today else { return String(localized: "Nachfassen heute") }
-        let name = day.days(to: today, calendar: calendar) <= 6
-            ? DateText.shortWeekday(day, calendar: calendar)
-            : dayAndMonth(day, calendar: calendar)
-        return String(localized: "Nachfassen seit \(name)")
+        guard let day else { return String(localized: "Nachfassen heute") }
+        return WaitingText.followUpDueText(followUp: day, today: today, calendar: calendar)
     }
 
     /// What follows the usual line of a waiting task in "Heute offen" and "Überfällig": the follow-up line when the follow-up is due
@@ -40,7 +37,7 @@ enum DayWaitingText {
     /// "wartet auf Kanzlei Brandt", or "wartet" when nobody is named.
     static func waitingBadge(_ info: WaitingInfo) -> String {
         let person = info.personName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return person.isEmpty ? String(localized: "wartet") : String(localized: "wartet auf \(person)")
+        return WaitingText.waitingLabel(person: person)
     }
 
     /// The line at the end of the day page: "4 wartende Aufgaben ruhen" / "1 wartende Aufgabe ruht".
@@ -51,7 +48,7 @@ enum DayWaitingText {
     /// Its second line: "nächste Wiedervorlage Mi., 16. Dez."; `nil` when no resting task has a follow-up day.
     static func hintNextFollowUp(_ day: PlanDay?, calendar: Calendar) -> String? {
         guard let day else { return nil }
-        let date = weekdayAndDate(day, calendar: calendar)
+        let date = WaitingText.dayText(day, calendar: calendar)
         return String(localized: "nächste Wiedervorlage \(date)")
     }
 
@@ -60,15 +57,4 @@ enum DayWaitingText {
         String(localized: "\(count) nachfassen")
     }
 
-    /// "Mi., 16. Dez."
-    static func weekdayAndDate(_ day: PlanDay, calendar: Calendar) -> String {
-        day.startDate(in: calendar)
-            .formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
-    }
-
-    /// "9. Dez."
-    private static func dayAndMonth(_ day: PlanDay, calendar: Calendar) -> String {
-        day.startDate(in: calendar)
-            .formatted(Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated))
-    }
 }

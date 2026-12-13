@@ -319,7 +319,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
                             panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
-                                         identifier: AccessibilityID.PlanWaiting.followUp)
+                                         identifier: AccessibilityID.PlanWaiting.followUp, showsFollowUpMenu: true)
                             panelSection(DayPanelText.dueSectionTitle(day: plan.day, today: model.today, calendar: model.calendar),
                                          openToday, commit: .assign)
                             panelSection(String(localized: "Überfällig"), overdueToday, commit: .assign, isOverdue: true)
@@ -399,12 +399,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     @ViewBuilder
     private func panelSection(_ title: String, _ tasks: [TaskItem], commit: Commit?, isOverdue: Bool = false,
-                              identifier: String? = nil) -> some View {
+                              identifier: String? = nil, showsFollowUpMenu: Bool = false) -> some View {
         if !tasks.isEmpty {
             let header = Text(title).font(.caption.weight(.semibold)).foregroundStyle(isOverdue ? Color.orangeText : Color.secondaryText)
                 .padding(.top, 8).padding(.bottom, 2)
             if let identifier { header.accessibilityIdentifier(identifier) } else { header }
-            ForEach(tasks) { task in panelRow(task, commit: commit, isOverdue: isOverdue) }
+            ForEach(tasks) { task in
+                panelRow(task, commit: commit, isOverdue: isOverdue, showsFollowUpMenu: showsFollowUpMenu)
+            }
         }
     }
 
@@ -433,15 +435,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     @ViewBuilder
-    private func panelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool) -> some View {
+    private func panelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool, showsFollowUpMenu: Bool = false) -> some View {
         if let move = moveSuggestions[task.id.key] {
             MoveSuggestionRow(suggestion: move)
         } else {
-            plainPanelRow(task, commit: commit, isOverdue: isOverdue)
+            plainPanelRow(task, commit: commit, isOverdue: isOverdue, showsFollowUpMenu: showsFollowUpMenu)
         }
     }
 
-    private func plainPanelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool) -> some View {
+    private func plainPanelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool, showsFollowUpMenu: Bool) -> some View {
         HStack(spacing: 8) {
             // Mockup 6A: the title area opens the task and its menu; the grip beside it only drags. The grip is not
             // inside the menu's region, so a drag cannot also count as the long press that opens the menu (#304).
@@ -475,6 +477,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 }
                 .buttonStyle(.bordered).controlSize(.small)
             }
+            if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
             grip(task)
         }
         .padding(.leading, 4)

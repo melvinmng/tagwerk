@@ -4,6 +4,10 @@ import XCTest
 /// context menu and answering or moving a follow-up. The people in the demo data (`-TagwerkUITestWaiting`) are invented. The tests
 /// check identifiers and the beginning of texts, never a date. Every audit is one test with a fresh start and the fixed clock.
 final class WaitingListUITests: WaitingUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + (name.contains("UnplannedAgain") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
+    }
+
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
     }
@@ -182,6 +186,28 @@ final class WaitingListUITests: WaitingUITestCase {
         eventually("Undo did not bring the task back to \"Nachfassen\": \(label(of: "Angebot Druckerei prüfen"))") {
             self.label(of: "Angebot Druckerei prüfen").contains("wartet auf Anna Weber")
         }
+    }
+
+    func testBackToFlowMakesTaskUnplannedAgain() {
+        let search = app.textFields["Ungeplante suchen"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The unplanned drawer did not open")
+        openTasks()
+        expandWaiting()
+        openMenu(of: "Logo-Varianten")
+        menuButton("Zurück in den Ablauf").tap()
+        let undo = undoButtons.firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "The waiting mark was not removed")
+        tab("Planen")
+        if !search.isHittable {
+            let drawer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ungeplant")).firstMatch
+            XCTAssertTrue(drawer.waitForExistence(timeout: Self.timeout), "The unplanned drawer is missing")
+            drawer.tap()
+        }
+        eventually("The unplanned drawer stayed collapsed") { search.isHittable }
+        search.tap()
+        search.typeText("Logo")
+        XCTAssertTrue(app.staticTexts["Logo-Varianten"].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The task did not return to the unplanned drawer")
     }
 
     func testAnswerReceivedDoneCompletesAndUndoRestoresTaskAndMark() {

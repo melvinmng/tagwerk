@@ -43,7 +43,8 @@ struct DayWaitingTextTests {
 
     @Test func followUpWhen_olderThanSixDays_namesTheDate() {
         // Wednesday, 11 November.
-        #expect(DayWaitingText.followUpWhen(later(-7), today: today, calendar: calendar) == "Nachfassen seit 11. Nov.")
+        let date = DateText.numericDay(later(-7), calendar: calendar)
+        #expect(DayWaitingText.followUpWhen(later(-7), today: today, calendar: calendar) == "Nachfassen seit \(date)")
     }
 
     @Test func rowNote_followsTheState() {

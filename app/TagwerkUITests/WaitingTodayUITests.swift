@@ -100,7 +100,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.staticTexts["Vertrag zurückschicken"].firstMatch.exists)
     }
 
-    func testDormantHintCountsAndOpensTasks() {
+    func testDormantHintOpensTasksWithWaitingExpanded() {
         showDayList()
         scrollThroughList(to: hintLine)
         XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
@@ -109,6 +109,23 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(show.isHittable, "The button \"Anzeigen\" is not on screen")
         show.tap()
         XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
+        eventually("The waiting section did not open") { (self.waitingHeader.value as? String) == "aufgeklappt" }
+        XCTAssertTrue(row("Logo-Varianten").waitForExistence(timeout: Self.timeout), "The resting task is not visible after opening the section")
+    }
+
+    func testFollowUpRowMenuOffersWaitingActions() {
+        showDayList()
+        let menu = app.buttons["plan.followUp.actions.Angebot Druckerei prüfen"].firstMatch
+        scrollThroughList(to: menu)
+        menu.tap()
+        XCTAssertTrue(app.buttons["Nachfassen verschieben"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Zurück in den Ablauf"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Vermerk bearbeiten …"].firstMatch.exists)
+        app.buttons["Antwort erhalten"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The day page did not ask how to continue")
+        app.buttons["Ohne Einplanung"].firstMatch.tap()
+        eventually("The follow-up remained on the day page") { !menu.exists }
     }
 
     func testEmptyDayPageHasNoFollowUpSectionOrHint() {
@@ -183,7 +200,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertEqual(toggle.value as? String, "1", "The switch \"Wiedervorlagen\" is not on by default")
     }
 
-    func testDefaultFollowUpPickerChangesItsValue() {
+    func testDefaultFollowUpIsAdjustable() {
         openSettingsHit("Nachfassen", title: "Nachfassen vorausgewählt")
         let picker = app.descendants(matching: .any)[AccessibilityID.SettingsWaiting.defaultFollowUp].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout), "The picker \"Nachfassen vorausgewählt\" is not in the settings")
@@ -196,6 +213,12 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.buttons["Ohne"].firstMatch.exists, "The menu does not offer \"Ohne\"")
         week.tap()
         eventually("The picker did not take the choice") { picker.label.contains("In 1 Woche") || (picker.value as? String) == "In 1 Woche" }
+        openTasks()
+        scrollClearOfTabBar(row("Literatur sichten")).press(forDuration: 1.0)
+        menuButton("Warte auf …").tap()
+        let weekChoice = app.buttons[AccessibilityID.Waiting.followUpChoice("7")].firstMatch
+        XCTAssertTrue(weekChoice.waitForExistence(timeout: Self.timeout), "The waiting sheet did not open")
+        XCTAssertTrue(weekChoice.isSelected, "The waiting sheet did not use the saved default")
     }
 
     func testDayPageFollowUpAudit() throws {

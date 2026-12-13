@@ -6,6 +6,7 @@ extension AccessibilityID {
     enum PlanWaiting {
         /// The header of the section "Nachfassen" on today's page.
         static let followUp = "plan.followUp"
+        static func actions(_ title: String) -> String { "plan.followUp.actions.\(title)" }
         /// The first line of the row "n wartende Aufgaben ruhen"; the button beside it has `hintShow`.
         static let waitingHint = "plan.waitingHint"
         static let hintShow = "plan.waitingHint.show"
@@ -40,15 +41,36 @@ struct FollowUpSection: View {
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
         return layout {
             FollowUpTexts(model: model, task: task)
-            if !isLarge { Spacer() }
-            Button(DayPanelText.commitTitle(day: model.today, today: model.today, calendar: model.calendar)) {
-                Task { await model.commitToShownDay(task.id) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { onOpenTask(task.id) }
+                .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
+            HStack {
+                Button(DayPanelText.commitTitle(day: model.today, today: model.today, calendar: model.calendar)) {
+                    Task { await model.commitToShownDay(task.id) }
+                }
+                .buttonStyle(.bordered)
+                FollowUpActionsMenu(task: task)
             }
-            .buttonStyle(.bordered)
         }
-        .contentShape(Rectangle())
-        .onTapGesture { onOpenTask(task.id) }
-        .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
+    }
+}
+
+struct FollowUpActionsMenu: View {
+    let task: TaskItem
+
+    var body: some View {
+        Menu {
+            WaitingMenuSection(item: task)
+        } label: {
+            Label("Aktionen", systemImage: "ellipsis.circle")
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .menuOrder(.fixed)
+        .accessibilityIdentifier(AccessibilityID.PlanWaiting.actions(task.title))
     }
 }
 
