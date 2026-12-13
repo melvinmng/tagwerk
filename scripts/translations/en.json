@@ -3704,5 +3704,17 @@
   "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Die Verschlüsselung ist gerade aus.": "Finance data are only saved in an encrypted backup. Encryption is currently off.",
   "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel": "Money, Account, Accounts, Net worth, Forecast, Calculator, Loan, Savings plan, Savings goal",
   "Modul, Geld, Konten": "Module, Money, Accounts",
-  "Sperre, Gerätecode, Entsperren": "Lock, Passcode, Unlock"
+  "Sperre, Gerätecode, Entsperren": "Lock, Passcode, Unlock",
+  "Finanzen sind ausgeschaltet": "Finance is switched off",
+  "Du kannst sie in den Einstellungen einschalten.": "You can switch it on in the settings.",
+  "Finanzen sind gesperrt": "Finance is locked",
+  "Bleibt offen, bis du Tagwerk verlässt.": "Stays open until you leave Tagwerk.",
+  "Entsperre mit Face ID oder dem Gerätecode.": "Unlock with Face ID or your passcode.",
+  "Entsperre mit Touch ID oder dem Gerätecode.": "Unlock with Touch ID or your passcode.",
+  "Entsperre mit Optic ID oder dem Gerätecode.": "Unlock with Optic ID or your passcode.",
+  "Entsperre mit dem Gerätecode.": "Unlock with your passcode.",
+  "Konten anlegen": "Add accounts",
+  "Stände eintragen": "Enter balances",
+  "Stände vom %@": "Balances of %@",
+  "Konten": "Accounts"
 }

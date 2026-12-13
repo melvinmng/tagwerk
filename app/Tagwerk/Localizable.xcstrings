@@ -8658,6 +8658,16 @@
         }
       }
     },
+    "Bleibt offen, bis du Tagwerk verlässt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays open until you leave Tagwerk."
+          }
+        }
+      }
+    },
     "Bleibt unverändert": {
       "localizations": {
         "en": {
@@ -12180,6 +12190,16 @@
         }
       }
     },
+    "Du kannst sie in den Einstellungen einschalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can switch it on in the settings."
+          }
+        }
+      }
+    },
     "Du statt Sie": {
       "localizations": {
         "en": {
@@ -13199,6 +13219,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unpack the ZIP file in the Files app (tap the file). Tagwerk doesn’t read a ZIP file itself."
+          }
+        }
+      }
+    },
+    "Entsperre mit Face ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Face ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Optic ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Optic ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Touch ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Touch ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with your passcode."
           }
         }
       }
@@ -14265,6 +14325,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protect Finance with Touch ID"
+          }
+        }
+      }
+    },
+    "Finanzen sind ausgeschaltet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is switched off"
+          }
+        }
+      }
+    },
+    "Finanzen sind gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is locked"
           }
         }
       }
@@ -19704,6 +19784,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contacts, Get in touch, Lamp, Rhythm, Circles, Visit, Meeting, Call"
+          }
+        }
+      }
+    },
+    "Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts"
+          }
+        }
+      }
+    },
+    "Konten anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add accounts"
           }
         }
       }
@@ -27871,6 +27971,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hours"
+          }
+        }
+      }
+    },
+    "Stände eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter balances"
+          }
+        }
+      }
+    },
+    "Stände vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances of %@"
           }
         }
       }

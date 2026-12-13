@@ -69,4 +69,19 @@ final class FinanceModel {
         store.deleteAll()
         return true
     }
+
+    // MARK: Entry row
+
+    /// At least one account that is not archived.
+    var hasAccounts: Bool { !store.accounts().isEmpty }
+
+    /// The day of the oldest of the latest balances of the accounts that are not archived (assumption A3); `nil` without a balance.
+    var balancesDay: PlanDay? {
+        store.accounts().compactMap { store.latestBalance(of: $0.id) }.compactMap { NoteDayKey.day($0.dayKey) }.min()
+    }
+
+    /// The second line of the row in "Aufgaben": "Gesperrt", "Konten anlegen" or "Stände vom 10. Dez.", never an amount.
+    var entrySubtitle: String {
+        FinanceText.entrySubtitle(isConcealed: lock.isConcealed, hasAccounts: hasAccounts, balancesDay: balancesDay, calendar: calendar)
+    }
 }

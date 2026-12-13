@@ -46,6 +46,16 @@ class FinanceUITestCase: UITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
+    /// Aufgaben › the row "Finanzen" › the overview.
+    func openFinance(file: StaticString = #filePath, line: UInt = #line) {
+        tab("Aufgaben", file: file, line: line)
+        // The row is the last of the head of the list: with a large text it lies below the fold, where the list has not built it yet.
+        scrollTo(entryRow, maxSwipes: 16, file: file, line: line)
+        entryRow.tap()
+        XCTAssertTrue(app.navigationBars["Finanzen"].waitForExistence(timeout: Self.timeout), "The page \"Finanzen\" did not open",
+                      file: file, line: line)
+    }
+
     /// Einstellungen › Finanzen, by the row of the list.
     func openFinanceSettings(file: StaticString = #filePath, line: UInt = #line) {
         tab("Einstellungen", file: file, line: line)
@@ -70,6 +80,16 @@ class FinanceUITestCase: UITestCase {
 final class FinanceUITests: FinanceUITestCase {
     private func audit(_ screen: String) throws {
         try AuditAllowlist.audit(app, screen: screen, for: .all)
+    }
+
+    func testEntryRowOpensTheOverview() {
+        tab("Aufgaben")
+        scrollTo(entryRow, maxSwipes: 16)
+        let subtitle = entryRow.value as? String ?? ""
+        XCTAssertTrue(subtitle.hasPrefix("Stände vom"), "The row does not name the day of the balances: \(subtitle)")
+        XCTAssertFalse(subtitle.contains("€"), "The row shows an amount: \(subtitle)")
+        entryRow.tap()
+        XCTAssertTrue(app.navigationBars["Finanzen"].waitForExistence(timeout: Self.timeout), "The overview did not open")
     }
 
     // MARK: First run and settings
@@ -115,5 +135,89 @@ final class FinanceUITests: FinanceUITestCase {
     func testFinanceSettingsAudit() throws {
         XCTAssertTrue(enabledSwitch.waitForExistence(timeout: Self.timeout), "The settings page did not open")
         try audit("Einstellungen › Finanzen")
+    }
+}
+
+/// The lock of the area. The device check is replaced by fixed answers (`-TagwerkUITestLockAuthentication`), because the simulator has
+/// no Face ID prompt the tests could answer: "fail" for a test that looks at the lock screen, "succeed,fail" for a test in which the
+/// first check belongs to the notes, "succeed" otherwise. The area asks once when its first page appears; later it asks only on
+/// "Entsperren".
+@MainActor
+class FinanceLockUITestCase: FinanceUITestCase {
+    /// The answers of the device check in turn; the last one repeats (see `UITestMode.lockAuthentication`).
+    var authenticationAnswers: String {
+        if name.contains("NoAmounts") { return "fail" }
+        if name.contains("Notes") { return "succeed,fail" }
+        return "succeed"
+    }
+
+    override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestLockAuthentication", authenticationAnswers] }
+
+    /// The button "Entsperren" of the lock screen.
+    var unlockButton: XCUIElement { app.buttons[AccessibilityID.Finance.unlock] }
+
+    /// Whether a text of the screen begins with one of the figures of the demo data.
+    func showsAnyAmount() -> Bool {
+        ["21.850", "2.340", "8.500", "14.210", "3.200"].contains { text(beginningWith: $0).exists || text(beginningWith: "−" + $0).exists }
+    }
+}
+
+final class FinanceLockUITests: FinanceLockUITestCase {
+    func testLockedAreaShowsNoAmounts() {
+        tab("Aufgaben")
+        scrollTo(entryRow, maxSwipes: 16)
+        XCTAssertEqual(entryRow.value as? String, "Gesperrt", "The row does not say that the area is locked")
+        entryRow.tap()
+        // The check fails: the lock screen stays, and no figure of the demo data is anywhere on the screen.
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The lock screen did not show")
+        XCTAssertFalse(showsAnyAmount(), "An amount shows although the area is locked")
+        XCTAssertFalse(app.buttons[AccessibilityID.Finance.lockButton].exists, "The lock button of the overview shows on the lock screen")
+    }
+
+    func testUnlockOpensTheOverview() {
+        openFinance()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The overview did not open after the check")
+        XCTAssertFalse(unlockButton.exists, "The lock screen is still there")
+    }
+
+    func testBackgroundLocksAgain() {
+        openFinance()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The overview did not open")
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The area was not locked again after the app left the foreground")
+        XCTAssertFalse(app.buttons[AccessibilityID.Finance.lockButton].exists, "The overview is still there")
+        // The button asks again and opens the area.
+        unlockButton.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.lockButton].waitForExistence(timeout: Self.timeout), "The button \"Entsperren\" did not open the area")
+    }
+
+    func testNotesUnlockDoesNotOpenFinance() {
+        // The first check belongs to the notes: locking a note with the explanation asks once and leaves the session of the notes open.
+        openNotes()
+        let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen, ")).firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: Self.timeout), "The folder \"Notizen\" is missing")
+        folder.tap()
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Geschenkidee für Lea")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "The demo note is missing")
+        card.press(forDuration: 1.0)
+        let lockEntry = app.buttons["Sperren"].firstMatch
+        XCTAssertTrue(lockEntry.waitForExistence(timeout: Self.timeout), "The menu of the card has no entry \"Sperren\"")
+        lockEntry.tap()
+        let confirm = app.buttons["lock.intro.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The explanation of the note lock did not show")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: Self.timeout), "The explanation did not close")
+        // The notes are open now; the finance area still asks, and the second check fails.
+        var steps = 0
+        while !app.navigationBars["Aufgaben"].exists, steps < 4 {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            steps += 1
+        }
+        XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "Did not get back to \"Aufgaben\"")
+        scrollTo(entryRow, maxSwipes: 16)
+        entryRow.tap()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The unlocked notes opened the finance area")
+        XCTAssertFalse(showsAnyAmount(), "An amount shows although only the notes are unlocked")
     }
 }

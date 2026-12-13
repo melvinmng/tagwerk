@@ -1,0 +1,75 @@
+import SwiftUI
+import TagwerkCore
+
+/// The pages of the finance area. All of them hang on the one case `TasksDestination.finance`, so one shell (`FinancePageView`)
+/// decides about the lock for every page.
+enum FinancePage: Hashable {
+    /// Net worth and accounts.
+    case overview
+}
+
+/// The shell around every page of the area: the page itself while the area is open, the lock screen while it is locked, a notice
+/// while the module is off (an old path in the stack), and an opaque cover while the app is not active, so the app switcher
+/// shows no amount. Sheets of the pages are attached inside the page, so locking closes them with it.
+struct FinancePageView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
+    let page: FinancePage
+
+    var body: some View {
+        let isOn = environment.settings.financeEnabled
+        let lock = environment.financeLock
+        Group {
+            if !isOn {
+                FinanceSwitchedOffView()
+            } else if lock.isConcealed {
+                FinanceLockedView()
+            } else {
+                content
+            }
+        }
+        .overlay { if isOn, lock.isActive, scenePhase != .active { LockCoverView() } }
+        // A locked area asks once when it appears; a failed or cancelled check leaves the lock screen standing. Locking by hand or
+        // returning from the background does not ask again: the button "Entsperren" does.
+        .task {
+            guard isOn, lock.isConcealed, scenePhase == .active else { return }
+            _ = await lock.unlock()
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page {
+        case .overview: FinanceOverviewPage()
+        }
+    }
+}
+
+/// What an old path in the stack shows after the module was switched off.
+struct FinanceSwitchedOffView: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                Image(systemName: "eurosign.circle")
+                    .font(.system(size: 44))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                Text("Finanzen sind ausgeschaltet").font(.headline).multilineTextAlignment(.center)
+                Text("Du kannst sie in den Einstellungen einschalten.")
+                    .font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
+                Button("Einstellungen öffnen") {
+                    environment.openSettings(SettingsTarget(path: SettingsDestination.finance.path, anchor: nil))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemBackground))
+        .navigationTitle("Finanzen")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier(AccessibilityID.Finance.switchedOff)
+    }
+}
