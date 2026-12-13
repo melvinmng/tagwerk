@@ -70,13 +70,30 @@ class WaitingUITestCase: UITestCase {
         return entries.firstMatch
     }
 
-    /// The switch "Wartet" of the editor. The element spans the row; only the switch at its trailing edge toggles.
+    /// Bring the control inside the form's visible area before tapping. SwiftUI can report the row as hittable while
+    /// the trailing control is still below the visible edge.
     func turnWaitingSwitchOn(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        for _ in 0..<14 where !(toggle.exists && toggle.isHittable) { dragPage(towardsTop: false) }
-        XCTAssertTrue(toggle.exists && toggle.isHittable, "The switch \"Wartet\" is not reachable", file: file, line: line)
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertTrue(app.textFields[AccessibilityID.Waiting.sheetPerson].waitForExistence(timeout: Self.timeout),
-                      "The switch did not open the fields of the mark", file: file, line: line)
+        func isReachable() -> Bool {
+            guard toggle.exists, toggle.isHittable else { return false }
+            return toggle.frame.midY < app.frame.maxY - 80
+        }
+        for _ in 0..<16 {
+            if isReachable() { break }
+            dragPage(towardsTop: false)
+        }
+        guard isReachable() else {
+            XCTFail("The switch \"Wartet\" is not reachable", file: file, line: line)
+            return
+        }
+        let control = toggle.descendants(matching: .switch).firstMatch
+        if control.exists && control.isHittable {
+            control.tap()
+        } else {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        }
+        eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
+        let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        scrollTo(person, maxSwipes: 6, file: file, line: line)
     }
 }

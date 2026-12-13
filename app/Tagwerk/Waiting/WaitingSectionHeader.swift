@@ -10,6 +10,7 @@ struct FollowUpSectionHeader: View {
             Spacer()
             Text(verbatim: "\(count)")
         }
+        .foregroundStyle(.secondaryText)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(AccessibilityID.Waiting.followUpHeader)
@@ -35,6 +36,7 @@ struct WaitingSectionHeader: View {
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
             }
+            .foregroundStyle(.secondaryText)
             // The whole width counts as the button, and at least 44 pt high.
             .frame(minHeight: 44)
             .contentShape(Rectangle())

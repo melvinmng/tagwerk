@@ -91,7 +91,7 @@ struct WaitingFormSections: View {
     }
 
     var body: some View {
-        Section("Zuständig (optional)") {
+        Section {
             TextField("Name", text: $model.personName)
                 .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
                 .onChange(of: model.personName) { _, _ in model.personTextChanged() }
@@ -105,9 +105,11 @@ struct WaitingFormSections: View {
                     }
                 }
             }
+        } header: {
+            Text("Zuständig (optional)").foregroundStyle(.secondaryText)
         }
 
-        Section("Nachfassen am") {
+        Section {
             WaitingChips {
                 ForEach(model.quickChoices) { quick in
                     let isSelected = model.isSelected(quick)
@@ -129,10 +131,14 @@ struct WaitingFormSections: View {
                 Text(model.chosenDayText).font(.subheadline.weight(.semibold))
             }
             Text(model.hint).font(.footnote).foregroundStyle(.secondaryText)
+        } header: {
+            Text("Nachfassen am").foregroundStyle(.secondaryText)
         }
 
-        Section("Worauf (optional)") {
+        Section {
             TextField("Worauf wartest du?", text: $model.note)
+        } header: {
+            Text("Worauf (optional)").foregroundStyle(.secondaryText)
         }
     }
 
