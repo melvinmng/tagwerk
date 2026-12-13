@@ -101,6 +101,10 @@ final class AppEnvironment {
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
+    /// The question "Wen hast du heute gesehen?" of the evening wrap-up. Created at first use.
+    @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
+        store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
+        isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
@@ -801,6 +805,12 @@ final class AppEnvironment {
         requestedTab = 1
     }
 
+    /// Shows the page of one friend in the tab "Aufgaben", with the list "Freunde" below it. Replaces whatever was pushed there.
+    func openFriend(_ id: UUID) {
+        tasksPath = [.friends, .friend(id)]
+        requestedTab = 1
+    }
+
     /// "Heute nicht" on the Bible Study reminder: the calendar day is remembered and the reminder of today goes at once. The
     /// planner leaves the day out from now on, so the next run does not bring it back.
     func skipBibleStudyToday() async {
@@ -918,6 +928,16 @@ final class AppEnvironment {
     /// Folder names by id, the label of a note in a folder.
     static func folderNames(_ notes: NoteStore) -> [UUID: String] {
         Dictionary(notes.folders().map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
+    /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
+    static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
+        {
+            store.friends()
+                .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+                .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+        }
     }
 
     /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
@@ -1136,6 +1156,7 @@ final class AppEnvironment {
                 return items
             },
             shopping: Self.searchShoppingSource(shopping: shopping),
+            friends: Self.searchFriendsSource(store: friendsStore),
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
             searchOnline: searchOnline)
