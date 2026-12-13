@@ -8,9 +8,11 @@ struct WaitingEditorSection: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Section("Warte auf · nur in Tagwerk") {
+        Section {
             Toggle("Wartet", isOn: $isOn)
                 .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
+        } header: {
+            Text("Warte auf · nur in Tagwerk").foregroundStyle(.secondaryText)
         }
         if isOn {
             WaitingFormSections(model: entry)
