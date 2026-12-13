@@ -443,6 +443,25 @@ final class EventProbeModel {
         await searchTask?.value
     }
 
+    /// What the texts of the alternatives say about the search: the stretch a place needs (the draft with its trips) and how many
+    /// days were searched (7, or 14 after the search was extended). `nil` while no search belongs to the shown result.
+    struct SearchSummary: Equatable {
+        var neededMinutes: Int
+        var days: Int
+        var travelBefore: Int
+        var travelAfter: Int
+    }
+
+    var searchSummary: SearchSummary? {
+        guard let progress = searchProgress, progress.generation == generation else { return nil }
+        let draft = progress.basis.draft
+        let trips = Self.tripLengths(in: progress.basis.days.after)
+        let minutes = Int((draft.end.timeIntervalSince(draft.start) / 60).rounded())
+        return SearchSummary(neededMinutes: trips.before + minutes + trips.after,
+                             days: progress.horizon == Self.defaultHorizon ? Self.defaultHorizon : Self.extendedHorizon + 1,
+                             travelBefore: trips.before, travelAfter: trips.after)
+    }
+
     private var shownResult: ProbeResult? {
         switch phase {
         case .preview(let result), .confirming(let result), .failed(_, let result): result

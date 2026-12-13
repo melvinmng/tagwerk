@@ -982,6 +982,16 @@
         }
       }
     },
+    "%@ zu viel ohne Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ over without a time"
+          }
+        }
+      }
+    },
     "%@ · %@": {
       "localizations": {
         "de": {
@@ -2019,6 +2029,16 @@
         }
       }
     },
+    "%lld Blöcke verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks displaced"
+          }
+        }
+      }
+    },
     "%lld Einträge": {
       "localizations": {
         "de": {
@@ -2075,6 +2095,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld reminders"
+          }
+        }
+      }
+    },
+    "%lld Fristen gefährdet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld deadlines at risk"
           }
         }
       }
@@ -2601,6 +2631,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Termine überschneiden sich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld events overlap"
           }
         }
       }
@@ -4434,6 +4474,16 @@
         }
       }
     },
+    "1 Block verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block displaced"
+          }
+        }
+      }
+    },
     "1 Eintrag importieren": {
       "localizations": {
         "en": {
@@ -4450,6 +4500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 reminder"
+          }
+        }
+      }
+    },
+    "1 Frist gefährdet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 deadline at risk"
           }
         }
       }
@@ -4590,6 +4650,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 event"
+          }
+        }
+      }
+    },
+    "1 Termin überschneidet sich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 event overlaps"
           }
         }
       }
@@ -5975,6 +6045,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saved as “%@”."
+          }
+        }
+      }
+    },
+    "Alternativen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternatives"
+          }
+        }
+      }
+    },
+    "Alternativen · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternatives · %lld"
           }
         }
       }
@@ -9697,6 +9787,16 @@
         }
       }
     },
+    "Dauer oder Fahrzeit ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change duration or travel time"
+          }
+        }
+      }
+    },
     "Dauer: %@": {
       "extractionState": "stale",
       "localizations": {
@@ -9863,6 +9963,16 @@
     },
     "Debug": {
       "shouldTranslate": false
+    },
+    "Dein Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft"
+          }
+        }
+      }
     },
     "Den Vorschlag gibt es nicht mehr.": {
       "localizations": {
@@ -10772,6 +10882,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "There are too many photos or they are too large. Use at most %lld photos."
+          }
+        }
+      }
+    },
+    "Die Frist „%@“ bliebe gefährdet (%@ fehlen).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Die Frist „%1$@“ bliebe gefährdet (%2$@ fehlen)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deadline “%1$@” would stay at risk (%2$@ missing)."
+          }
+        }
+      }
+    },
+    "Die Frist „%@“ bliebe gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deadline “%@” would stay at risk."
           }
         }
       }
@@ -11718,6 +11854,16 @@
         }
       }
     },
+    "Diese Zeit probieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try this time"
+          }
+        }
+      }
+    },
     "Diese Ziele gelten für einen Tag ohne angerechnete Aktivität. Mit angerechneter Aktivität wachsen Kohlenhydrate und Fett im Verhältnis ihrer Kalorien; Eiweiß und Ballaststoffe bleiben fest.": {
       "localizations": {
         "en": {
@@ -12391,6 +12537,16 @@
         }
       }
     },
+    "Ein Zeitpunkt mit weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One time with fewer consequences"
+          }
+        }
+      }
+    },
     "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.": {
       "localizations": {
         "en": {
@@ -12407,6 +12563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A new password only applies to new backups. Older files keep the password they were written with."
+          }
+        }
+      }
+    },
+    "Eine Alternative ändert nur den Entwurf. Eingetragen wird nichts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An alternative only changes the draft. Nothing is added to the calendar."
           }
         }
       }
@@ -13988,6 +14154,22 @@
         }
       }
     },
+    "Fahrzeit %@ los · %@ zurück": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Fahrzeit %1$@ los · %2$@ zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel %1$@ leave · %2$@ back"
+          }
+        }
+      }
+    },
     "Fahrzeit %lld Minuten %@, %@": {
       "localizations": {
         "en": {
@@ -14575,6 +14757,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Free"
+          }
+        }
+      }
+    },
+    "Frei an dem Tag %@ → %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Frei an dem Tag %1$@ → %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free on that day %1$@ → %2$@"
           }
         }
       }
@@ -15599,6 +15797,32 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planned blocks on days without an occurrence stay in your calendar: %@"
+          }
+        }
+      }
+    },
+    "Geprüft und verworfen: %@. %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Geprüft und verworfen: %1$@. %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked and rejected: %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Geprüft und verworfen: %@. Eine Frist bliebe jeweils gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked and rejected: %@. A deadline would stay at risk in each case."
           }
         }
       }
@@ -16679,6 +16903,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk will listen again in a moment"
+          }
+        }
+      }
+    },
+    "Gleiche Uhrzeit am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same time on %@"
           }
         }
       }
@@ -17913,6 +18147,38 @@
         }
       }
     },
+    "In den nächsten %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "In den nächsten %1$lld Tagen ist keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the next %1$lld days there is no stretch of %2$@ free that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "In den nächsten %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "In den nächsten %1$lld Tagen ist sonst keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the next %1$lld days there is no other stretch of %2$@ free that does not put a deadline at risk."
+          }
+        }
+      }
+    },
     "In den nächsten freien Block": {
       "localizations": {
         "en": {
@@ -18762,6 +19028,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "Keine Alternative gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No alternative found"
           }
         }
       }
@@ -23487,6 +23763,26 @@
         }
       }
     },
+    "Nächster freier Platz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next free slot"
+          }
+        }
+      }
+    },
+    "Nächster freier Platz am selben Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next free slot on the same day"
+          }
+        }
+      }
+    },
     "Nährwerte": {
       "localizations": {
         "en": {
@@ -26342,6 +26638,16 @@
         }
       }
     },
+    "Setzt den Entwurf auf diese Zeit. Trägt nichts ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sets the draft to this time. Does not add anything."
+          }
+        }
+      }
+    },
     "Sicherheitskopie löschen?": {
       "localizations": {
         "en": {
@@ -27575,12 +27881,32 @@
         }
       }
     },
+    "Suche auf %lld Tage erweitern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend the search to %lld days"
+          }
+        }
+      }
+    },
     "Suche bei Open Food Facts …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Searching Open Food Facts …"
+          }
+        }
+      }
+    },
+    "Suche nach Alternativen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for alternatives …"
           }
         }
       }
@@ -29317,6 +29643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assigned: %@. Open on GitHub available."
+          }
+        }
+      }
+    },
+    "Vergleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare"
           }
         }
       }
@@ -33014,6 +33350,16 @@
         }
       }
     },
+    "Zwei Zeitpunkte mit weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two times with fewer consequences"
+          }
+        }
+      }
+    },
     "Zwischenspeicher (GitHub, Vorschläge der Planung)": {
       "localizations": {
         "en": {
@@ -34217,6 +34563,16 @@
         }
       }
     },
+    "keine Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no consequences"
+          }
+        }
+      }
+    },
     "keine Fälligkeit": {
       "localizations": {
         "en": {
@@ -34453,6 +34809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "after due date"
+          }
+        }
+      }
+    },
+    "nach „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after “%@”"
           }
         }
       }
@@ -35126,6 +35492,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "female"
+          }
+        }
+      }
+    },
+    "weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fewer consequences"
           }
         }
       }
@@ -36392,6 +36768,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "✓ Completed"
+          }
+        }
+      }
+    },
+    "✓ Keine Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ No consequences"
           }
         }
       }
