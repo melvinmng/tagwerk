@@ -13,12 +13,12 @@ struct PercentField: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The typed percentage as a fraction ("6" is 0.06); `nil` for an empty or an unreadable text.
-    static func fraction(from text: String, locale: Locale = .current) -> Decimal? {
+    nonisolated static func fraction(from text: String, locale: Locale = .current) -> Decimal? {
         MoneyEntry.fraction(fromPercent: text, locale: locale)
     }
 
     /// The field holds text that is not a percentage; an empty field and a lone sign are not invalid.
-    static func isInvalid(_ text: String, locale: Locale = .current) -> Bool {
+    nonisolated static func isInvalid(_ text: String, locale: Locale = .current) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty || trimmed == "\u{2212}" || trimmed == "-" { return false }
         return fraction(from: trimmed, locale: locale) == nil
