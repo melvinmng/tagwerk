@@ -52,6 +52,25 @@ struct EventProbeDeadlineTests {
         #expect(impact.alreadyAtRisk.map(\.id) == ["event:abgabe"])
     }
 
+    @Test func g3_draftThatBecameABlockOfACountedTask_doesItsWork() {
+        // 450 minutes of effort for "task:a" against 480 free. The draft becomes a 60-minute block of "task:a": with its
+        // buffers it takes 80 minutes of free time (400 left) and does 60 minutes of the work (390 left), so the deadline is
+        // not newly at risk.
+        let specs = [f.spec(2)]
+        let monday = deadline("monday", on: 2)
+        var draft = f.draft(on: f.day(2), from: (10, 0), to: (11, 0))
+        draft.linkedTaskKey = "task:a"
+        let impact = f.impact(specs, draft: draft, deadlines: [monday],
+                              demands: [demand("task:a", 450, until: limit(2), deadline: "monday")])
+        #expect(impact.deadlineRisks.isEmpty)
+
+        // The same block for another task does not do the work of "task:a".
+        draft.linkedTaskKey = "task:b"
+        let other = f.impact(specs, draft: draft, deadlines: [monday],
+                             demands: [demand("task:a", 450, until: limit(2), deadline: "monday")])
+        #expect(other.deadlineRisks.map(\.deadline.id) == ["monday"])
+    }
+
     @Test func g3_deadlineWithoutTime_includesItsDay() throws {
         // Monday to Friday, 480 minutes free each. A draft on Monday takes 80 (hour plus buffer on both sides).
         let specs = (2...6).map { f.spec($0) }

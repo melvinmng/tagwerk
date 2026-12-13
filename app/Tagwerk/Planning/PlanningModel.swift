@@ -142,6 +142,8 @@ final class PlanningModel {
     private static let droppedAssignmentLimit = 50
     /// How long after the completion a reopening still puts the planned day back.
     private static let droppedAssignmentLifetime: TimeInterval = 3600
+    /// The cognitive-load ratings the reload dropped together with completed tasks; like `droppedAssignments`, for "Rückgängig" only.
+    @ObservationIgnored private var droppedLoads: [TaskID: (value: StoredTaskLoad, at: Date)] = [:]
     private(set) var days: [DayPlan] = []
     /// Plans of the neighbouring days (day scope) or weeks (week scope) for the page previews while swiping. They
     /// carry no AI suggestions; see `loadNeighbours()`.
@@ -213,6 +215,8 @@ final class PlanningModel {
 
     /// Events marked as deadlines in Tagwerk and the calendar events that prepare for a deadline.
     let deadlineMarks: DeadlineMarkStore
+    /// Local ratings of the cognitive load of tasks (day planner); cleaned together with the planned days.
+    let taskLoads: TaskLoadStore
     /// Events of the shown range that are deadlines: from a deadline calendar or marked.
     private(set) var deadlineEventIDs: Set<String> = []
     /// Marks whose event could not be found again; shown in the deadline card, never deleted silently.
@@ -245,6 +249,7 @@ final class PlanningModel {
          travelTimes: TravelTimeService? = nil) {
         self.travelTimes = travelTimes
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
+        self.taskLoads = TaskLoadStore(context: marks.modelContext)
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList
@@ -455,23 +460,33 @@ final class PlanningModel {
 
     /// The plans of days outside (or inside) the shown range, computed like `reload()` without changing what is shown.
     /// Page previews ask for the deadlines too; the AI view does not need them.
-    func dayPlans(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true) async -> [DayPlan] {
-        await dayPlansAndState(in: range, withDeadlines: withDeadlines).plans
+    ///
+    /// `hypothetical` are events that exist in memory only (the event probe): they are added to the events read from the
+    /// calendar, in calendars that are read, and go through every rule a stored event goes through. `extraTravelOverrides`
+    /// are travel decisions that exist in memory only, added to the stored ones. Nothing is written; with the empty
+    /// defaults the result is the one of a plain call.
+    func dayPlans(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true, hypothetical: [CalendarEvent] = [],
+                  extraTravelOverrides: [TravelOverride] = []) async -> [DayPlan] {
+        await dayPlansAndState(in: range, withDeadlines: withDeadlines, hypothetical: hypothetical,
+                               extraTravelOverrides: extraTravelOverrides).plans
     }
 
     /// The plans of `range` with the derived state of its events that the pages show: merge suggestions, deadline
-    /// event IDs and preparation targets. Changes nothing that is shown.
-    private func dayPlansAndState(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true) async
+    /// event IDs and preparation targets. Changes nothing that is shown. `links` are the links of the events of the range
+    /// as they were resolved, including those of deadline events (a plan lists only the blocks of its day).
+    func dayPlansAndState(in range: ClosedRange<PlanDay>, withDeadlines: Bool = true, hypothetical: [CalendarEvent] = [],
+                          extraTravelOverrides: [TravelOverride] = []) async
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
-            preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock]) {
+            preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
         let open = taskList.items.filter { !$0.isCompleted }
         let series = await recurringSeries(open: open)
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
                                     end: range.upperBound.adding(days: 1, calendar: calendar).startDate(in: calendar))
-        let raw = calendarStore.events(in: interval, calendarIDs: readableCalendarIDs())
+        let raw = readEvents(in: interval, hypothetical: hypothetical)
         let marked = deadlineMarks.markedIDs(in: raw)
-        let (events, merges) = markedEvents(raw, keeping: marked)
+        // Events that exist in memory only must not leave their ID in the state of the shown merges.
+        let (events, merges) = markedEvents(raw, keeping: marked, recordsMerges: hypothetical.isEmpty)
         let deadlineIDs = deadlineIDs(in: events, marked: marked)
         let links = Dictionary(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map { ($0.eventID, $0.taskID) },
                                uniquingKeysWith: { first, _ in first })
@@ -485,7 +500,8 @@ final class PlanningModel {
         let overrides = planStore.overrides(in: range)
         let tasksByID = Dictionary(open.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lunches = marks.lunches(in: range)
-        let travelOverrides = settings.travelTimeEnabled ? TravelOverrideStore(context: marks.modelContext).all() : []
+        let travelOverrides = settings.travelTimeEnabled
+            ? TravelOverrideStore(context: marks.modelContext).all() + extraTravelOverrides : []
         let effortSnapshot = efforts.snapshot()
         let occurrencesByTask = Dictionary(series.map { ($0.id, Set(TagwerkCore.occurrences(of: $0.recurrence, in: range, calendar: calendar))) },
                                            uniquingKeysWith: { first, _ in first })
@@ -500,7 +516,41 @@ final class PlanningModel {
                                   includeTravel: true))
             day = day.adding(days: 1, calendar: calendar)
         }
-        return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:])
+        return (result, merges, deadlineIDs, deadlineMarks.preparationTargets(for: events), trimmedBlockLookup?(events) ?? [:], links)
+    }
+
+    /// The events the plans are made of: the events of the read calendars in `interval` and, as if they were stored,
+    /// `hypothetical` events that lie in `interval` and in a calendar that is read. Reads only.
+    private func readEvents(in interval: DateInterval, hypothetical: [CalendarEvent]) -> [CalendarEvent] {
+        let readable = readableCalendarIDs()
+        var raw = calendarStore.events(in: interval, calendarIDs: readable)
+        raw += hypothetical.filter { event in
+            event.end > interval.start && event.start < interval.end && (readable?.contains(event.calendarID) ?? true)
+        }
+        return raw
+    }
+
+    /// Event ID → task for the events of `interval` (with `hypothetical` ones), resolved like the plans resolve them: also
+    /// the links of deadline events, which a `DayPlan` leaves out of its blocks. Reads only.
+    func resolvedTaskLinks(in interval: DateInterval, open: [TaskItem], hypothetical: [CalendarEvent] = []) -> [String: TaskID] {
+        let raw = readEvents(in: interval, hypothetical: hypothetical)
+        let (events, _) = markedEvents(raw, keeping: deadlineMarks.markedIDs(in: raw), recordsMerges: false)
+        return Dictionary(resolveLinks(events: events, tasks: open, manual: blocks.links.manualLinks()).map { ($0.eventID, $0.taskID) },
+                          uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Deadline events (deadline calendars and marked events) linked to a task are that task's anchor (§11.7); the earlier
+    /// one wins. `taskID` maps an event ID to the task it is linked to.
+    func deadlineAnchors(for deadlines: [ImportantDeadline], taskID: (String) -> TaskID?) -> [TaskID: DueDate] {
+        var anchors: [TaskID: DueDate] = [:]
+        for deadline in deadlines where deadline.kind == .deadlineCalendar || deadline.kind == .markedEvent {
+            guard let eventID = deadline.eventID, let id = taskID(eventID) else { continue }
+            let due = deadline.time.map { DueDate(date: $0, includeTime: true, calendar: calendar) }
+                ?? DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
+            if let existing = anchors[id], existing.startDate(in: calendar) <= due.startDate(in: calendar) { continue }
+            anchors[id] = due
+        }
+        return anchors
     }
 
     /// The state of the shown day page besides `days`.
@@ -936,6 +986,7 @@ final class PlanningModel {
             return
         }
         let restoredDay = restoreDroppedAssignment(of: id)
+        restoreDroppedLoad(of: id)
         // Not tied to `recurringTaskIDs`: the reload after the completion has rebuilt it from the open tasks, and a series that moved
         // on to a new occurrence (a reminder gets a new identifier) no longer lists the task that is reopened now.
         let unmarked = efforts.isDone(task: id, day: today)
@@ -945,6 +996,7 @@ final class PlanningModel {
 
     /// A completion failed after its row had left the list: the planned day the plan dropped with the row comes back.
     func didFailCompletion(_ id: TaskID) async {
+        restoreDroppedLoad(of: id)
         if restoreDroppedAssignment(of: id) { await reload() }
     }
 
@@ -957,6 +1009,13 @@ final class PlanningModel {
         guard now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime, planStore.assignment(for: id) == nil else { return false }
         planStore.assign(id, to: dropped.day)
         return true
+    }
+
+    /// Puts the rating back that `pruneAssignments` dropped with the completed task, unless the task got a rating in the meantime.
+    private func restoreDroppedLoad(of id: TaskID) {
+        guard let dropped = droppedLoads.removeValue(forKey: id),
+              now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime else { return }
+        taskLoads.restore(dropped.value, for: id)
     }
 
     /// Blocks of a task that start after this moment; exactly those a hand-over deletes.
@@ -1227,7 +1286,9 @@ final class PlanningModel {
 
     /// Applies Tagwerk's free marks and accepted merges; returns the undecided merge suggestions. Events in
     /// `keeping` (marked as deadlines) never take part in merging, so a deadline is never hidden.
-    private func markedEvents(_ raw: [CalendarEvent], keeping: Set<String> = []) -> ([CalendarEvent], [MergeSuggestion]) {
+    /// `recordsMerges: false` leaves the memory of the applied merges alone (events that exist in memory only).
+    private func markedEvents(_ raw: [CalendarEvent], keeping: Set<String> = [],
+                              recordsMerges: Bool = true) -> ([CalendarEvent], [MergeSuggestion]) {
         let freeMarks = marks.allMarks()
         var events = raw.map { event in
             var event = event
@@ -1235,7 +1296,10 @@ final class PlanningModel {
             return event
         }
         // Switching merging off ("Termine zusammenfassen") shows every event and asks nothing.
-        guard settings.mergeDuplicateEvents else { appliedMerges = [:]; return (events, []) }
+        guard settings.mergeDuplicateEvents else {
+            if recordsMerges { appliedMerges = [:] }
+            return (events, [])
+        }
         let decisions = marks.mergeDecisions()
         var hidden = [String: MergeSuggestion]()
         var open: [MergeSuggestion] = []
@@ -1250,7 +1314,7 @@ final class PlanningModel {
         // The kept event names the calendars of its hidden copies ("2 Kalender").
         var merges: [String: [MergeSuggestion]] = [:]
         for suggestion in hidden.values { merges[suggestion.keptID, default: []].append(suggestion) }
-        appliedMerges.merge(merges) { _, new in new }
+        if recordsMerges { appliedMerges.merge(merges) { _, new in new } }
         events = events.filter { hidden[$0.id] == nil }.map { event in
             var event = event
             event.mergedCalendarIDs = (merges[event.id] ?? []).map(\.placeholderCalendarID)
@@ -2167,7 +2231,7 @@ final class PlanningModel {
 
     /// Unlinked copies (same title and time in another calendar) of linked events: their time is already
     /// counted as the task's planned load (design §13.11).
-    private func copiesOfLinked(_ events: [CalendarEvent], links: [String: TaskID]) -> Set<String> {
+    func copiesOfLinked(_ events: [CalendarEvent], links: [String: TaskID]) -> Set<String> {
         let linked = events.filter { links[$0.id] != nil }
         return Set(events.filter { event in
             links[event.id] == nil && linked.contains {
@@ -2178,7 +2242,7 @@ final class PlanningModel {
         }.map(\.id))
     }
 
-    private func minutes(_ date: Date, from dayStart: Date) -> Int {
+    func minutes(_ date: Date, from dayStart: Date) -> Int {
         Int(date.timeIntervalSince(dayStart) / 60)
     }
 
@@ -2307,12 +2371,27 @@ final class PlanningModel {
         // view reloads when the list changes, EventKit reports changes), also before the completion has reported itself, so the
         // snapshot is taken here, where the day is deleted, and not when the completion is reported.
         let removed = planStore.prune(keeping: keep)
+        pruneLoads(open: open, loadedSources: loaded)
         guard !removed.isEmpty else { return }
         let at = now()
         droppedAssignments.removeAll { dropped in removed[dropped.id] != nil || at.timeIntervalSince(dropped.at) > Self.droppedAssignmentLifetime }
         droppedAssignments += removed.map { (id: $0.key, day: $0.value, at: at) }
         if droppedAssignments.count > Self.droppedAssignmentLimit {
             droppedAssignments.removeFirst(droppedAssignments.count - Self.droppedAssignmentLimit)
+        }
+    }
+
+    /// Drops the ratings of tasks that are gone, with the same guard as the planned days: a source that did not load completely keeps
+    /// its ratings. What goes is kept for a short while, so "Rückgängig" after a completion brings the rating back with the task.
+    private func pruneLoads(open: [TaskItem], loadedSources: Set<TaskSource>) {
+        let keep = Set(open.map(\.id)).union(taskLoads.all().keys.filter { !loadedSources.contains($0.source) })
+        let removed = taskLoads.prune(keeping: keep)
+        let at = now()
+        droppedLoads = droppedLoads.filter { id, dropped in removed[id] == nil && at.timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime }
+        for (id, value) in removed { droppedLoads[id] = (value, at) }
+        if droppedLoads.count > Self.droppedAssignmentLimit {
+            let oldest = droppedLoads.sorted { $0.value.at < $1.value.at }.prefix(droppedLoads.count - Self.droppedAssignmentLimit)
+            for (id, _) in oldest { droppedLoads[id] = nil }
         }
     }
 
