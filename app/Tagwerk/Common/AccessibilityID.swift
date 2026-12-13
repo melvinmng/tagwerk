@@ -104,6 +104,11 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventEdit {
+        /// The field "Ort" of the event form.
+        static let location = "eventEdit.location"
+    }
+
     enum Shopping {
         /// The entries "Erledigte entfernen (N)" and "Liste leeren (N) …" of the menu; the number in the title changes.
         static let removeCompleted = "shopping.removeCompleted"

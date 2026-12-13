@@ -48,6 +48,7 @@ struct EventEditSheet: View {
             Form {
                 Section {
                     TextField("Titel", text: $draft.title)
+                    TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
                     DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
@@ -126,6 +127,11 @@ struct EventEditSheet: View {
 
     private var showsSaveError: Binding<Bool> {
         Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
+    }
+
+    /// An empty field means no location (`nil`), so the event does not carry an empty string.
+    private var location: Binding<String> {
+        Binding(get: { draft.location ?? "" }, set: { draft.location = $0.isEmpty ? nil : $0 })
     }
 
     private var notes: Binding<String> {
