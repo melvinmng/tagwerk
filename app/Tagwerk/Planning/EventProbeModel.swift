@@ -105,6 +105,10 @@ final class EventProbeModel {
         var draft = draft
         // A new event always carries Tagwerk's list, also an empty one, so the default alert of iOS is removed (#358).
         if draft.alarms == nil { draft.alarms = planning.defaultEventReminders(isAllDay: draft.isAllDay) }
+        // Without a plan calendar the draft starts without a target; the first writable calendar takes its place, so the
+        // confirmation step has a valid selection. The computation itself needs no calendar.
+        let writable = planning.writableCalendars.map(\.id)
+        if !writable.contains(draft.calendarID), let first = writable.first { draft.calendarID = first }
         self.planning = planning
         self.draft = draft
         self.calendarAccess = calendarAccess
@@ -172,7 +176,9 @@ final class EventProbeModel {
         let access = calendarAccess()
         guard access == .fullAccess else { return .unavailable(.noCalendarAccess(access)) }
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, !draft.calendarID.isEmpty, draft.hasValidRange, draft.isAllDay || draft.end > draft.start else {
+        // The probe only reads: a missing target calendar does not stop the computation (design section 10, "Kein
+        // beschreibbarer Kalender"); the confirmation step says that nothing can be written.
+        guard !title.isEmpty, draft.hasValidRange, draft.isAllDay || draft.end > draft.start else {
             return .editing
         }
         let lastDay = PlanDay(date: max(draft.start, draft.end.addingTimeInterval(-1)), calendar: planning.calendar)
@@ -297,7 +303,7 @@ final class EventProbeModel {
     }
 
     /// `false` when no calendar accepts events: the confirmation step then shows a sentence instead of the button.
-    var canWrite: Bool { !planning.writableCalendars.isEmpty }
+    var canWrite: Bool { planning.writableCalendars.contains { $0.id == draft.calendarID } }
 
     /// The only place that writes. Loads the calendar again and computes again; when the result differs from the one
     /// shown, nothing is written and the new result is shown with the notice (design 9.2, like `AIPlanner.accept`).

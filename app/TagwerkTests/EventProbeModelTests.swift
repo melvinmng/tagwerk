@@ -157,6 +157,29 @@ struct EventProbeModelTests {
         #expect(model.phase == .editing)
     }
 
+    @Test func draftWithoutCalendar_takesTheFirstWritableCalendarAndComputes() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14), calendarID: ""))
+        #expect(model.draft.calendarID == "plan")
+        await model.recompute()
+        #expect(preview(model) != nil)
+        #expect(model.canWrite)
+    }
+
+    @Test func noWritableCalendar_stillComputesButCannotWrite() async throws {
+        let harness = try ProbeHarness()
+        let planning = await harness.makeModel()
+        harness.calendarStore.calendars = []
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(19, 14), calendarID: ""))
+        await model.recompute()
+        #expect(preview(model) != nil)
+        #expect(!model.canWrite)
+        model.requestAccept()
+        #expect(await model.confirmAccept() == nil)
+        #expect(harness.calendarStore.writes.isEmpty)
+    }
+
     @Test func draftEntirelyInThePast_computesNothing() async throws {
         let harness = try ProbeHarness(tasks: [ProbeHarness.task("Bericht", due: DueDate(year: 2026, month: 11, day: 20),
                                                                   priority: .p1, estimate: 120)])
