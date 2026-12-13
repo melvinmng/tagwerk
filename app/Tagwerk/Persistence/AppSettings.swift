@@ -301,6 +301,17 @@ final class AppSettings {
     /// "YYYY-MM-DD": the day on which the suggestion in the morning start was taken over as a task.
     var friendSuggestionDoneDayKey: String? = nil
 
+    /// "Warte auf": whether the section at the end of the task list is expanded, whether a follow-up day brings a notification, and
+    /// the preselected distance of the follow-up date in days (0 = no date). All three are part of the backup.
+    var waitingSectionExpanded: Bool = false
+    var waitingFollowUpNotifications: Bool = true
+    var waitingDefaultFollowUpDays: Int = 3
+
+    /// The preselected follow-up distance, limited to the allowed range.
+    var waitingDefaultDays: Int {
+        min(max(waitingDefaultFollowUpDays, WaitingRule.allowedDefaultDays.lowerBound), WaitingRule.allowedDefaultDays.upperBound)
+    }
+
     /// The three circles as the rules of the friend lamp want them (each value inside 1...365).
     var friendRhythm: FriendRhythm {
         get { FriendRhythm(closeDays: friendCloseDays, friendsDays: friendFriendsDays, acquaintancesDays: friendAcquaintancesDays) }

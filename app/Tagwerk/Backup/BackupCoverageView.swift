@@ -44,6 +44,7 @@ struct BackupCoverageView: View {
          String(localized: "Tagebuch und Bible Study (wenn der Schalter an ist)"),
          String(localized: "Gewohnheiten, Routinen und Reflexionen"),
          String(localized: "Freunde mit Verlauf und Notizen"),
+         String(localized: "Warte-Vermerke mit Person und Notiz"),
          String(localized: "Mahlzeiten, Rezepte und Einkaufsliste"),
          String(localized: "Fokus-Sitzungen und Einstellungen")]
     }
