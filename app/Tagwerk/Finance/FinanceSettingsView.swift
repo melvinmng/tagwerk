@@ -162,13 +162,13 @@ private struct FinanceForecastFields: View {
     var body: some View {
         @Bindable var bindable = environment.settings
         Group {
-            MoneyField(title: "Variable Ausgaben je Monat", text: $spending, prompt: "0,00",
+            MoneyField(title: Text("Variable Ausgaben je Monat"), text: $spending, prompt: "0,00",
                        identifier: AccessibilityID.Finance.settingsVariableSpending)
             Stepper(value: $bindable.financeVariableMarginPercent, in: 5...50, step: 5) {
                 LabeledContent("Spanne der Schätzung", value: "\(bindable.financeVariableMarginPercent) %")
             }
             .accessibilityIdentifier(AccessibilityID.Finance.settingsMargin)
-            MoneyField(title: "Mindestpuffer", text: $buffer, prompt: "0,00", identifier: AccessibilityID.Finance.settingsBuffer)
+            MoneyField(title: Text("Mindestpuffer"), text: $buffer, prompt: "0,00", identifier: AccessibilityID.Finance.settingsBuffer)
         }
         .onAppear(perform: load)
         .onChange(of: spending) { _, text in write(text) { bindable.financeVariableSpendingCents = $0 } }

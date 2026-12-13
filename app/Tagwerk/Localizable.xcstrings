@@ -6883,6 +6883,16 @@
         }
       }
     },
+    "Archivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {
@@ -9393,6 +9403,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera image stays on the device. At most the number is sent, and only with your consent."
+          }
+        }
+      }
+    },
+    "Das Konto gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account no longer exists."
+          }
+        }
+      }
+    },
+    "Das Konto und alle seine Stände werden gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account and all its balances will be deleted."
           }
         }
       }
@@ -20046,6 +20076,26 @@
         }
       }
     },
+    "Konto löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account"
+          }
+        }
+      }
+    },
+    "Konto löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account?"
+          }
+        }
+      }
+    },
     "Konto ändern": {
       "localizations": {
         "en": {
@@ -20369,6 +20419,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a food"
+          }
+        }
+      }
+    },
+    "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
           }
         }
       }
@@ -29679,6 +29739,16 @@
         }
       }
     },
+    "Trägt den Stand wieder ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enters the balance again"
+          }
+        }
+      }
+    },
     "Täglich": {
       "localizations": {
         "en": {
@@ -32043,6 +32113,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe an entry left to delete it."
+          }
+        }
+      }
+    },
+    "Wische über einen Stand, um ihn zu löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe a balance to delete it."
           }
         }
       }
@@ -35350,6 +35430,16 @@
         }
       }
     },
+    "noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no balance yet"
+          }
+        }
+      }
+    },
     "noch leer": {
       "localizations": {
         "en": {
@@ -35722,6 +35812,16 @@
         }
       }
     },
+    "unverändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unchanged"
+          }
+        }
+      }
+    },
     "verbunden": {
       "localizations": {
         "en": {
@@ -35999,6 +36099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "last %@"
+          }
+        }
+      }
+    },
+    "zuletzt %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "last %@ on %@"
           }
         }
       }

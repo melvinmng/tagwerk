@@ -85,4 +85,131 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         openAccountSheet()
         try audit("Finanzen › Konto-Blatt")
     }
+
+    // MARK: Balances, history, archive and delete
+
+    /// Opens "Stände eintragen", types an amount per account name and saves.
+    private func recordBalances(_ amounts: [(account: String, text: String)]) {
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout), "The button \"Stände eintragen\" is missing")
+        open.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: Self.timeout), "The sheet \"Stände eintragen\" did not open")
+        for amount in amounts {
+            enter(amount.text, into: app.textFields[AccessibilityID.Finance.balancesField(amount.account)])
+        }
+        app.buttons[AccessibilityID.Finance.balancesSave].tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForNonExistence(timeout: Self.timeout), "The sheet did not close")
+    }
+
+    private func historyRows() -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeHistory.row."))
+    }
+
+    func testRecordBalancesUpdatesNetWorth() {
+        openFinance()
+        let before = text(beginningWith: "Stände vom")
+        XCTAssertTrue(before.waitForExistence(timeout: Self.timeout), "The day of the balances is missing")
+        let dayBefore = before.label
+        recordBalances([("Girokonto", "2198,40"), ("Depot", "14455,00")])
+        eventually("The net worth does not follow the new balances: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("21.953") }
+        // The two empty fields keep their last balance, and every account carries the new day.
+        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Girokonto")).label.hasPrefix("Girokonto, 2.198,40"), "The Girokonto was not updated")
+        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Depot")).label.hasPrefix("Depot, 14.455,00"), "The Depot was not updated")
+        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Tagesgeld")).label.hasPrefix("Tagesgeld, 8.500,00"), "The Tagesgeld changed")
+        eventually("\"Stände vom\" does not name today") {
+            let label = self.text(beginningWith: "Stände vom").label
+            return label != dayBefore && label.hasPrefix("Stände vom")
+        }
+    }
+
+    func testHistoryShowsBalancesAndUndoRestoresADeletedOne() {
+        openFinance()
+        recordBalances([("Girokonto", "2198,40")])
+        let row = element(AccessibilityID.Finance.accountRow("Girokonto"))
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The account is missing")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        eventually("The history does not show both balances: \(historyRows().count)") { self.historyRows().count == 2 }
+        // The newest balance is the first row; a swipe deletes it.
+        historyRows().firstMatch.swipeLeft()
+        let delete = app.buttons["Löschen"].firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Löschen\"")
+        delete.tap()
+        eventually("The balance was not deleted: \(historyRows().count)") { self.historyRows().count == 1 }
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "The capsule offers no \"Rückgängig\"")
+        undo.tap()
+        eventually("The balance did not come back: \(historyRows().count)") { self.historyRows().count == 2 }
+    }
+
+    func testArchivedAccountLeavesTheOverview() {
+        openFinance()
+        let row = element(AccessibilityID.Finance.accountRow("Depot"))
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The account is missing")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Depot"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        app.buttons["Mehr"].tap()
+        let archive = app.buttons[AccessibilityID.Finance.historyArchive]
+        XCTAssertTrue(archive.waitForExistence(timeout: Self.timeout), "The menu has no \"Archivieren\"")
+        archive.tap()
+        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout), "The page did not go back to the overview")
+        waitUntilGone(element(AccessibilityID.Finance.accountRow("Depot")))
+        // 21.850,18 − 14.210,00 = 7.640,18.
+        eventually("The net worth still counts the archived account: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("7.640") }
+    }
+
+    func testDeleteAccountRemovesItWithItsBalances() {
+        openFinance()
+        element(AccessibilityID.Finance.accountRow("Studienkredit")).tap()
+        XCTAssertTrue(app.navigationBars["Studienkredit"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        app.buttons["Mehr"].tap()
+        app.buttons[AccessibilityID.Finance.historyDelete].tap()
+        let confirm = app.buttons[AccessibilityID.Finance.historyDeleteConfirm]
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout), "The page did not go back to the overview")
+        waitUntilGone(element(AccessibilityID.Finance.accountRow("Studienkredit")))
+        // Without the debt of 3.200,00 the net worth is 25.050,18.
+        eventually("The net worth still counts the deleted account: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("25.050") }
+    }
+
+    func testDeleteAllFinanceData() {
+        openFinanceSettings()
+        let delete = app.buttons[AccessibilityID.Finance.settingsDeleteAll]
+        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "\"Alle Finanzdaten löschen\" is missing")
+        delete.tap()
+        let confirm = app.buttons[AccessibilityID.Finance.settingsDeleteAllConfirm]
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: Self.timeout), "The question did not close")
+        XCTAssertEqual(enabledSwitch.value as? String, "1", "Deleting the data switched the module off")
+        openFinance()
+        XCTAssertTrue(element(AccessibilityID.Finance.emptyState).waitForExistence(timeout: Self.timeout), "The overview is not empty after deleting everything")
+    }
+
+    func testStaleBalancesHint() {
+        openFinance()
+        XCTAssertTrue(element(AccessibilityID.Finance.staleHint).waitForExistence(timeout: Self.timeout), "The notice about old balances is missing")
+        XCTAssertTrue(text(beginningWith: "Die Stände sind über einen Monat alt").exists, "The notice does not say it in text")
+        let button = app.buttons[AccessibilityID.Finance.staleHintButton]
+        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "The notice has no button")
+        button.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: Self.timeout), "The button did not open the sheet")
+    }
+
+    func testBalancesSheetAudit() throws {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        XCTAssertTrue(open.waitForExistence(timeout: Self.timeout), "The button \"Stände eintragen\" is missing")
+        open.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: Self.timeout), "The sheet did not open")
+        try audit("Finanzen › Stände eintragen")
+    }
+
+    func testAccountHistoryAudit() throws {
+        openFinance()
+        element(AccessibilityID.Finance.accountRow("Girokonto")).tap()
+        XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        try audit("Finanzen › Verlauf")
+    }
 }

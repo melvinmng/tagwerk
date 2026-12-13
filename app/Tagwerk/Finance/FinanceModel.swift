@@ -146,4 +146,42 @@ final class FinanceModel {
         if let firstBalanceCents { store.setBalance(accountID: record.id, day: store.today, cents: firstBalanceCents) }
         return true
     }
+
+    // MARK: Balances
+
+    /// What "Rückgängig" needs to bring a deleted balance back.
+    struct DeletedBalance: Equatable {
+        let accountID: UUID
+        let day: PlanDay
+        let cents: Int
+    }
+
+    /// Writes one balance per account for `day` from what the user typed: an empty text keeps the account at its last balance.
+    /// `false` when a text is not an amount or the day lies after today; nothing is written then.
+    @discardableResult
+    func recordBalances(day: PlanDay, texts: [UUID: String]) -> Bool {
+        var values: [UUID: Int?] = [:]
+        for (id, text) in texts {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty { continue }
+            guard let cents = MoneyField.cents(from: trimmed, allowsNegative: true) else { return false }
+            values[id] = cents
+        }
+        guard day <= store.today else { return false }
+        store.recordBalances(day: day, values: values)
+        return true
+    }
+
+    /// Deletes one balance of the history and returns what brings it back; `nil` when its day cannot be read.
+    func deleteBalance(_ record: FinanceBalanceRecord) -> DeletedBalance? {
+        guard let day = NoteDayKey.day(record.dayKey) else { return nil }
+        let deleted = DeletedBalance(accountID: record.accountID, day: day, cents: record.amountCents)
+        store.deleteBalance(record.id)
+        return deleted
+    }
+
+    /// Writes a deleted balance again; an account that is gone meanwhile gets nothing.
+    func restore(_ deleted: DeletedBalance) {
+        store.setBalance(accountID: deleted.accountID, day: deleted.day, cents: deleted.cents)
+    }
 }

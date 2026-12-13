@@ -199,4 +199,43 @@ struct FinanceModelTests {
         #expect(model.accountLines.first?.balanceCents == 123_456)
         #expect(model.accountLines.first?.name == "Bausparer neu")
     }
+
+    // MARK: Recording and deleting balances
+
+    @Test func recordBalances_writesTypedAmounts_andKeepsEmptyFields() throws {
+        let ids = addDemoAccounts()
+        let texts = [ids["Girokonto"]!: "2.198,40", ids["Depot"]!: "14455", ids["Tagesgeld"]!: "  ", ids["Studienkredit"]!: ""]
+        #expect(model.recordBalances(day: today, texts: texts))
+        // Girokonto 2.198,40 + Tagesgeld 8.500,00 + Depot 14.455,00 − Studienkredit 3.200,00 = 21.953,40.
+        #expect(model.netWorthCents == 2_195_340)
+        // Every account got a balance of the day: the empty fields took over the last one.
+        #expect(model.balancesDay == today)
+        #expect(store.balances(of: ids["Tagesgeld"]!).count == 2)
+        #expect(store.latestBalance(of: ids["Tagesgeld"]!)?.amountCents == 850_000)
+    }
+
+    @Test func recordBalances_rejectsAnUnreadableAmount_andWritesNothing() {
+        let ids = addDemoAccounts()
+        let before = model.netWorthCents
+        #expect(!model.recordBalances(day: today, texts: [ids["Girokonto"]!: "2198,40", ids["Depot"]!: "12,345"]))
+        #expect(model.netWorthCents == before)
+        #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+    }
+
+    @Test func recordBalances_rejectsADayAfterToday() {
+        let ids = addDemoAccounts()
+        #expect(!model.recordBalances(day: today.adding(days: 1, calendar: calendar), texts: [ids["Girokonto"]!: "1"]))
+        #expect(store.balances(of: ids["Girokonto"]!).count == 1)
+    }
+
+    @Test func deleteBalance_canBeRestored() throws {
+        let ids = addDemoAccounts()
+        store.setBalance(accountID: ids["Girokonto"]!, day: today, cents: 219_840)
+        let newest = try #require(store.latestBalance(of: ids["Girokonto"]!))
+        let deleted = try #require(model.deleteBalance(newest))
+        #expect(store.latestBalance(of: ids["Girokonto"]!)?.amountCents == 234_018)
+        model.restore(deleted)
+        #expect(store.latestBalance(of: ids["Girokonto"]!)?.amountCents == 219_840)
+        #expect(store.balances(of: ids["Girokonto"]!).count == 2)
+    }
 }

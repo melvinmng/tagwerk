@@ -6,6 +6,8 @@ import TagwerkCore
 enum FinancePage: Hashable {
     /// Net worth and accounts.
     case overview
+    /// The history of one account.
+    case account(UUID)
 }
 
 /// The shell around every page of the area: the page itself while the area is open, the lock screen while it is locked, a notice
@@ -25,7 +27,15 @@ struct FinancePageView: View {
             } else if lock.isConcealed {
                 FinanceLockedView()
             } else {
-                content
+                content.toolbar {
+                    // The lock button is on every page, so a deep page closes the area as well.
+                    if lock.isActive {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { lock.lockNow() } label: { Label("Jetzt sperren", systemImage: "lock.fill") }
+                                .accessibilityIdentifier(AccessibilityID.Finance.lockButton)
+                        }
+                    }
+                }
             }
         }
         .overlay { if isOn, lock.isActive, scenePhase != .active { LockCoverView() } }
@@ -40,6 +50,7 @@ struct FinancePageView: View {
     @ViewBuilder private var content: some View {
         switch page {
         case .overview: FinanceOverviewPage()
+        case .account(let id): FinanceAccountPage(accountID: id)
         }
     }
 }

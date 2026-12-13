@@ -5,7 +5,8 @@ import TagwerkFinance
 /// field when the text is not an amount, and shows the amount in a fixed form when the field loses the focus. The decimal pad has
 /// no minus, so a field that allows a negative amount gets a button "±" above the keyboard.
 struct MoneyField: View {
-    let title: LocalizedStringKey
+    /// The label; an account name goes in as `Text(verbatim:)`, so it is never looked up in the catalog.
+    let title: Text
     @Binding var text: String
     var allowsNegative = false
     /// What an empty field shows; "0,00" without a value.
@@ -33,12 +34,12 @@ struct MoneyField: View {
         VStack(alignment: .leading, spacing: 4) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
+                    title
                     field
                 }
             } else {
                 HStack {
-                    Text(title)
+                    title
                     Spacer(minLength: 8)
                     field
                 }
@@ -70,7 +71,7 @@ struct MoneyField: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField(title, text: $text, prompt: Text(verbatim: prompt ?? "0,00"))
+            TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00")) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($isFocused)

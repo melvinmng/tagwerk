@@ -51,7 +51,7 @@ struct FinanceAccountSheet: View {
 
                 if accountID == nil {
                     Section {
-                        MoneyField(title: "Erster Stand", text: $firstBalance, allowsNegative: true,
+                        MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
                                    identifier: AccessibilityID.Finance.accountFirstBalance)
                     } footer: {
                         Text("Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.").foregroundStyle(.secondaryText)

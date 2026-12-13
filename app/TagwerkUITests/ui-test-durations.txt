@@ -76,5 +76,5 @@ FriendsManageUITests 645
 FriendsLargeTextUITests 400
 FinanceUITests 200
 FinanceLockUITests 250
-FinanceAccountsUITests 400
+FinanceAccountsUITests 700
 FinanceSettingsLockUITests 150

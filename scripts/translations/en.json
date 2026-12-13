@@ -3746,5 +3746,16 @@
   "Depot": "Securities account",
   "Kein gültiger Betrag": "Not a valid amount",
   "Vorzeichen wechseln": "Switch sign",
-  "Kein gültiger Prozentsatz": "Not a valid percentage"
+  "Kein gültiger Prozentsatz": "Not a valid percentage",
+  "Das Konto gibt es nicht mehr.": "This account no longer exists.",
+  "Wische über einen Stand, um ihn zu löschen.": "Swipe a balance to delete it.",
+  "Archivieren": "Archive",
+  "Konto löschen": "Delete account",
+  "Konto löschen?": "Delete account?",
+  "Das Konto und alle seine Stände werden gelöscht.": "The account and all its balances will be deleted.",
+  "Trägt den Stand wieder ein": "Enters the balance again",
+  "unverändert": "unchanged",
+  "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": "Empty fields stay at the last balance. Debts are entered as a negative amount.",
+  "noch kein Stand": "no balance yet",
+  "zuletzt %@ am %@": "last %@ on %@"
 }

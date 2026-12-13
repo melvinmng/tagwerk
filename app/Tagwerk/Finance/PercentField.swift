@@ -4,7 +4,7 @@ import TagwerkFinance
 /// A field for a percentage ("3,6"). It reads the text through `MoneyEntry.fraction`; a text that is not a percentage gets a line
 /// of text below the field, not only a colour.
 struct PercentField: View {
-    let title: LocalizedStringKey
+    let title: Text
     @Binding var text: String
     var identifier: String
     var locale: Locale = .current
@@ -28,12 +28,12 @@ struct PercentField: View {
         VStack(alignment: .leading, spacing: 4) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
+                    title
                     field
                 }
             } else {
                 HStack {
-                    Text(title)
+                    title
                     Spacer(minLength: 8)
                     field
                 }
@@ -49,7 +49,7 @@ struct PercentField: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField(title, text: $text, prompt: Text(verbatim: "0"))
+            TextField(text: $text, prompt: Text(verbatim: "0")) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .focused($isFocused)

@@ -5,12 +5,15 @@ import TagwerkCore
 /// "Konten" lists the accounts. The lock button in the bar closes the area at once.
 struct FinanceOverviewPage: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var showsAccountSheet = false
+    @State private var sheet: Sheet?
+
+    private enum Sheet: Identifiable {
+        case newAccount, balances
+        var id: Self { self }
+    }
 
     var body: some View {
         let model = environment.finance
-        let lock = environment.financeLock
         let lines = model.accountLines
         List {
             if model.hasBalances { head(model) }
@@ -19,10 +22,14 @@ struct FinanceOverviewPage: View {
                 if lines.isEmpty {
                     emptyState
                 } else {
+                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                        .accessibilityIdentifier(AccessibilityID.Finance.balances)
                     ForEach(lines) { line in
-                        FinanceAccountRow(line: line, calendar: model.calendar)
+                        FinanceAccountRow(line: line, calendar: model.calendar) {
+                            environment.tasksPath.append(.finance(.account(line.id)))
+                        }
                     }
-                    Button { showsAccountSheet = true } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
+                    Button { sheet = .newAccount } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
                         .accessibilityIdentifier(AccessibilityID.Finance.addAccount)
                 }
             } header: {
@@ -31,13 +38,10 @@ struct FinanceOverviewPage: View {
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showsAccountSheet) { FinanceAccountSheet(accountID: nil) }
-        .toolbar {
-            if lock.isActive {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { lock.lockNow() } label: { Label("Jetzt sperren", systemImage: "lock.fill") }
-                        .accessibilityIdentifier(AccessibilityID.Finance.lockButton)
-                }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .newAccount: FinanceAccountSheet(accountID: nil)
+            case .balances: FinanceBalancesSheet()
             }
         }
     }
@@ -61,6 +65,10 @@ struct FinanceOverviewPage: View {
                         .font(.footnote)
                         .foregroundStyle(.orangeText)
                         .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
+                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
                 }
             }
             .padding(.vertical, 4)
@@ -73,7 +81,7 @@ struct FinanceOverviewPage: View {
             Text("Noch keine Konten").font(.headline).accessibilityIdentifier(AccessibilityID.Finance.emptyState)
             Text("Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.")
                 .font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
-            Button { showsAccountSheet = true } label: { Text("Konto hinzufügen") }
+            Button { sheet = .newAccount } label: { Text("Konto hinzufügen") }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier(AccessibilityID.Finance.emptyAddAccount)

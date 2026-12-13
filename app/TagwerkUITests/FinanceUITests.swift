@@ -18,7 +18,9 @@ class FinanceUITestCase: UITestCase {
     /// a test with "Off" in its name has the data and the module off.
     var financeArguments: [String] {
         if name.contains("Enabling") || name.contains("EncryptionPrompt") { return [] }
-        return name.contains("Off") ? ["-TagwerkUITestFinance", "-TagwerkUITestFinanceOff"] : ["-TagwerkUITestFinance"]
+        if name.contains("Off") { return ["-TagwerkUITestFinance", "-TagwerkUITestFinanceOff"] }
+        // Every balance is 40 days old.
+        return name.contains("Stale") ? ["-TagwerkUITestFinance", "-TagwerkUITestFinanceStale"] : ["-TagwerkUITestFinance"]
     }
 
     /// A test of the settings page opens it at launch (no scrolling in the list).
@@ -247,5 +249,21 @@ final class FinanceSettingsLockUITests: FinanceLockUITestCase {
         XCTAssertTrue(spending.waitForExistence(timeout: Self.timeout), "The values did not show after the check")
         XCTAssertEqual(spending.value as? String, "650,00", "The estimate is not the one of the demo data")
         XCTAssertEqual(app.textFields[AccessibilityID.Finance.settingsBuffer].value as? String, "8500,00", "The buffer is not the one of the demo data")
+    }
+}
+
+extension FinanceLockUITests {
+    func testLockButtonLocksAtOnce_evenOnADeepPage() {
+        openFinance()
+        let row = element(AccessibilityID.Finance.accountRow("Girokonto"))
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The account is missing")
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        let lockButton = app.buttons[AccessibilityID.Finance.lockButton]
+        XCTAssertTrue(lockButton.waitForExistence(timeout: Self.timeout), "The history has no lock button")
+        lockButton.tap()
+        XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The lock button did not lock the area")
+        XCTAssertFalse(showsAnyAmount(), "An amount shows although the area is locked")
+        XCTAssertFalse(text(beginningWith: "2.340").exists, "The balance of the account shows although the area is locked")
     }
 }
