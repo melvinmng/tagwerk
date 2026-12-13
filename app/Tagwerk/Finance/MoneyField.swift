@@ -18,12 +18,12 @@ struct MoneyField: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The typed amount in cents; `nil` for an empty or an unreadable text.
-    static func cents(from text: String, allowsNegative: Bool, locale: Locale = .current) -> Int? {
+    nonisolated static func cents(from text: String, allowsNegative: Bool, locale: Locale = .current) -> Int? {
         MoneyEntry.cents(from: text, locale: locale, allowsNegative: allowsNegative).flatMap { Int(exactly: $0) }
     }
 
     /// The field holds text that is not an amount. An empty field and a lone sign (the start of a negative amount) are not invalid.
-    static func isInvalid(_ text: String, allowsNegative: Bool, locale: Locale = .current) -> Bool {
+    nonisolated static func isInvalid(_ text: String, allowsNegative: Bool, locale: Locale = .current) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty || trimmed == "\u{2212}" || trimmed == "-" { return false }
         return cents(from: trimmed, allowsNegative: allowsNegative, locale: locale) == nil

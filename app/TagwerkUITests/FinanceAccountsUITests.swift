@@ -3,6 +3,11 @@ import XCTest
 /// The overview of the finance area: net worth, accounts and the sheet that creates an account (strand S2b). The demo data hold four
 /// accounts (see `FinanceUITestCase`); a test whose name contains "Enabling" starts without data and switches the module on first.
 final class FinanceAccountsUITests: FinanceUITestCase {
+    override var extraLaunchArguments: [String] {
+        // Enabling finance can turn on the lock when the simulator has a passcode.
+        super.extraLaunchArguments + (name.contains("afterEnabling") ? ["-TagwerkUITestLockAuthentication", "succeed"] : [])
+    }
+
     /// An amount text begins with its digits; the whole label is compared by prefix (a formatted amount has a no-break space).
     private func netWorthLabel() -> String {
         let head = app.staticTexts[AccessibilityID.Finance.netWorth]

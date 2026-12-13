@@ -51,6 +51,7 @@ struct FinanceBalancesSheet: View {
                 day = model.store.today.startDate(in: model.calendar)
             }
         }
+        .modifier(UITestAppearance())
     }
 
     private func binding(for id: UUID) -> Binding<String> {

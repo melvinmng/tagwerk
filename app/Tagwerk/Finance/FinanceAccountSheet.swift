@@ -69,6 +69,7 @@ struct FinanceAccountSheet: View {
             }
             .onAppear(perform: load)
         }
+        .modifier(UITestAppearance())
     }
 
     private func load() {
