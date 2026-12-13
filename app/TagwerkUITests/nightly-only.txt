@@ -31,3 +31,6 @@ BibleReadingPlanLargeTextUITests
 
 # The AX5/dark variant of the friends screens (list, page, contact sheet, import and add sheets, settings); the default-size audits stay in the pull request set.
 FriendsLargeTextUITests
+
+# The AX5/dark variant of the finance screens (settings, lock page, overview, account sheet, balances sheet, history); the default-size audits stay in the pull request set.
+FinanceLargeTextUITests

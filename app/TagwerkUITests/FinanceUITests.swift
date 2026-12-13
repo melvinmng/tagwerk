@@ -267,3 +267,63 @@ extension FinanceLockUITests {
         XCTAssertFalse(text(beginningWith: "2.340").exists, "The balance of the account shows although the area is locked")
     }
 }
+
+/// The screens of the finance area in the largest text size (AX5) and dark mode: clipped text and contrast (the Dynamic Type check is
+/// left to the default-size audits). Nightly only, like the other AX5 variants. One test per screen with a fresh start.
+final class FinanceLargeTextUITests: FinanceUITestCase {
+    override var extraLaunchArguments: [String] {
+        // The lock page needs a device check that fails, so the area stays locked.
+        super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+            + (name.contains("LockPage") ? ["-TagwerkUITestLockAuthentication", "fail"] : [])
+    }
+
+    private func largeAudit(_ screen: String) throws {
+        try AuditAllowlist.audit(app, screen: "AX5/dark " + screen, for: [.textClipped, .contrast])
+    }
+
+    func testSettingsAuditLargestTextAndDark() throws {
+        XCTAssertTrue(enabledSwitch.waitForExistence(timeout: Self.timeout), "The settings page did not open")
+        try largeAudit("Einstellungen › Finanzen")
+    }
+
+    func testLockPageAuditLargestTextAndDark() throws {
+        tab("Aufgaben")
+        scrollTo(entryRow, maxSwipes: 16)
+        entryRow.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.unlock].waitForExistence(timeout: Self.timeout), "The lock page did not show")
+        try largeAudit("Finanzen › Sperrseite")
+    }
+
+    func testOverviewAuditLargestTextAndDark() throws {
+        openFinance()
+        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout), "The overview did not load")
+        try largeAudit("Finanzen › Übersicht")
+    }
+
+    func testAccountSheetAuditLargestTextAndDark() throws {
+        openFinance()
+        let add = app.buttons[AccessibilityID.Finance.addAccount]
+        scrollTo(add, maxSwipes: 16)
+        add.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout), "The sheet did not open")
+        try largeAudit("Finanzen › Konto-Blatt")
+    }
+
+    func testBalancesSheetAuditLargestTextAndDark() throws {
+        openFinance()
+        let open = app.buttons[AccessibilityID.Finance.balances]
+        scrollTo(open, maxSwipes: 16)
+        open.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.balancesSave].waitForExistence(timeout: Self.timeout), "The sheet did not open")
+        try largeAudit("Finanzen › Stände eintragen")
+    }
+
+    func testHistoryAuditLargestTextAndDark() throws {
+        openFinance()
+        let row = element(AccessibilityID.Finance.accountRow("Girokonto"))
+        scrollTo(row, maxSwipes: 16)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
+        try largeAudit("Finanzen › Verlauf")
+    }
+}
