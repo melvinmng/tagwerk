@@ -269,7 +269,9 @@ struct EventProbePipelineTests {
         await model.reload()
         let draft = harness.draft("Zahnarzt", from: harness.at(19, 13))
         let result = await probe(draft, in: model)
-        for shown in model.days {
+        // The shown week starts before today; the probe computes from today on.
+        let range = model.probeCoverage(for: draft).range
+        for shown in model.days where range.contains(shown.day) {
             let computed = try #require(result.beforePlans.first { $0.day == shown.day })
             #expect(computed == shown)
         }
