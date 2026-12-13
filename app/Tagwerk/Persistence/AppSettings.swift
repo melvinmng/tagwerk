@@ -304,6 +304,49 @@ final class AppSettings {
     /// "YYYY-MM-DD": the day on which the suggestion in the morning start was taken over as a task.
     var friendSuggestionDoneDayKey: String? = nil
 
+    /// "Finanzen": the switch of the area, the one-time sheets, the lock, the backup switch, the estimates and the tax values.
+    /// All of it belongs to the finance data: it travels in the finance part of an encrypted backup (`FinanceSettingsBackup`),
+    /// never in `AppSettingsBackup`.
+    var financeEnabled: Bool = false
+    /// The sheet shown when the area is switched on for the first time was shown.
+    var financeIntroShown: Bool = false
+    /// The one-time question whether the backup encryption should be switched on was asked.
+    var financeEncryptionPromptShown: Bool = false
+    /// "Finanzen mit Face ID schützen"; takes effect only with a device passcode.
+    var financeLockEnabled: Bool = true
+    /// Finance data go into the encrypted backup.
+    var financeInBackup: Bool = true
+    /// Estimated variable spending per month, in cents.
+    var financeVariableSpendingCents: Int = 0
+    /// Width of the estimate band in percent (a setting, not a measurement).
+    var financeVariableMarginPercent: Int = 15
+    /// Minimum buffer in cents.
+    var financeBufferCents: Int = 0
+    /// The two kinds of local tasks the area may create; each can be switched off.
+    var financeCancelTaskOffered: Bool = true
+    var financeBalanceTaskOffered: Bool = true
+    /// `TaskID.key` of the task "Kontostände eintragen"; empty when there is none.
+    var financeBalanceTaskKey: String = ""
+    /// Tax rate in thousandths of a percent (26375 = 26.375 %).
+    var financeTaxRateMilliPercent: Int = 26_375
+    /// Still free saver's allowance in cents (100000 = 1,000 EUR, single assessment).
+    var financeTaxAllowanceCents: Int = 100_000
+    /// Partial exemption in percent (0, 15 or 30).
+    var financeTaxPartialExemptionPercent: Int = 30
+    /// "YYYY-MM-DD" of the last change of the tax values; empty means the start values.
+    var financeTaxValuesDayKey: String = ""
+
+    /// "Warte auf": whether the section at the end of the task list is expanded, whether a follow-up day brings a notification, and
+    /// the preselected distance of the follow-up date in days (0 = no date). All three are part of the backup.
+    var waitingSectionExpanded: Bool = false
+    var waitingFollowUpNotifications: Bool = true
+    var waitingDefaultFollowUpDays: Int = 3
+
+    /// The preselected follow-up distance, limited to the allowed range.
+    var waitingDefaultDays: Int {
+        min(max(waitingDefaultFollowUpDays, WaitingRule.allowedDefaultDays.lowerBound), WaitingRule.allowedDefaultDays.upperBound)
+    }
+
     /// The three circles as the rules of the friend lamp want them (each value inside 1...365).
     var friendRhythm: FriendRhythm {
         get { FriendRhythm(closeDays: friendCloseDays, friendsDays: friendFriendsDays, acquaintancesDays: friendAcquaintancesDays) }

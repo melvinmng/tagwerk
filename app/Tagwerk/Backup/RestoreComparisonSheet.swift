@@ -12,15 +12,28 @@ enum RestoreComparison {
 
     static func rows(device: BackupService.Counts, inspection: BackupService.Inspection) -> [Row] {
         let file = inspection.counts
-        return [
+        var rows = [
             Row(title: String(localized: "Aufgaben"), device: device.tasks, file: file.tasks),
             Row(title: String(localized: "Notizen"), device: device.notes, file: file.notes),
             Row(title: String(localized: "Gewohnheiten"), device: device.habits, file: file.habits),
             Row(title: String(localized: "Mahlzeiten"), device: device.meals, file: file.meals),
             Row(title: String(localized: "Freunde"), device: device.friends, file: file.friends),
-            Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
-                file: inspection.header.includesPrivateNotes ? file.privateNotes : nil),
         ]
+        // Accounts and items only, never an amount. The row stays out while neither side has finance data, so the sheet of a user
+        // who never switched the area on shows nothing new. A file without finance data leaves the ones on the device alone.
+        let fileHoldsFinance = inspection.header.includesFinance == true
+        if device.finance > 0 || (fileHoldsFinance && file.finance > 0) {
+            rows.append(Row(title: String(localized: "Finanzen"), device: device.finance, file: fileHoldsFinance ? file.finance : nil))
+        }
+        rows.append(Row(title: String(localized: "Tagebuch, Bible Study"), device: device.privateNotes,
+                        file: inspection.header.includesPrivateNotes ? file.privateNotes : nil))
+        return rows
+    }
+
+    /// The restore replaces the finance data on this iPhone (the file carries them and there are some), but the safety copy that
+    /// Tagwerk writes before it cannot hold them because the encryption of the backup is off: nothing brings them back afterwards.
+    static func warnsAboutFinance(device: BackupService.Counts, inspection: BackupService.Inspection, encryptionEnabled: Bool) -> Bool {
+        inspection.header.includesFinance == true && device.finance > 0 && !encryptionEnabled
     }
 
     /// The moment the file was written; `nil` when the header holds no readable date.
@@ -34,6 +47,8 @@ enum RestoreComparison {
 struct RestoreComparisonSheet: View {
     let inspection: BackupService.Inspection
     let device: BackupService.Counts
+    /// The encryption of the backup is on on this iPhone: the safety copy then holds the finance data too.
+    var encryptionEnabled = true
     let onReplace: () -> Void
     let onCancel: () -> Void
 
@@ -64,6 +79,11 @@ struct RestoreComparisonSheet: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Alles auf diesem iPhone wird ersetzt.").font(.subheadline.weight(.semibold))
                         Text(addedLater).font(.subheadline)
+                        if RestoreComparison.warnsAboutFinance(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled) {
+                            Text("Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.")
+                                .font(.subheadline.weight(.semibold))
+                                .accessibilityIdentifier("restore.financeWarning")
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)

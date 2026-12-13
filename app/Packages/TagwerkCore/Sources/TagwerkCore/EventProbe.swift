@@ -518,6 +518,14 @@ private func limit(of deadline: ImportantDeadline, calendar: Calendar) -> DueDat
     return DueDate(year: deadline.day.year, month: deadline.day.month, day: deadline.day.day)
 }
 
+/// The earlier of two limits; `nil` is no limit. A limit without a time lies at the end of its day, like in `isLate`, so a
+/// time on the same day is earlier. The app uses it for the limit of a task (earlier of due date and anchor).
+public func earlierLimit(_ lhs: DueDate?, _ rhs: DueDate?) -> DueDate? {
+    guard let lhs else { return rhs }
+    guard let rhs else { return lhs }
+    return isNotAfter(lhs, rhs) ? lhs : rhs
+}
+
 /// Orders limits by time; a limit without a time lies at the end of its day (`isLate` includes the whole day).
 private func isNotAfter(_ lhs: DueDate, _ rhs: DueDate) -> Bool {
     func key(_ due: DueDate) -> [Int] {
@@ -535,6 +543,21 @@ private func freeMinutes(until limit: DueDate, in days: [ProbeDay], context: Pro
         guard day.day == limitDay, let hour = limit.hour else { return total + gaps.reduce(0) { $0 + $1.count } }
         let cutoff = day.planInput.elapsedMinutes(forWall: hour * 60 + (limit.minute ?? 0))
         return total + gaps.reduce(0) { $0 + max(0, min($1.upperBound, cutoff) - $1.lowerBound) }
+    }
+}
+
+/// The minutes of a draft that became a time block of `taskKey`, from now until `limit` (on its day only before its time).
+private func draftBlockMinutes(of taskKey: String, until limit: DueDate, in days: [ProbeDay], context: ProbeContext) -> Int {
+    let limitDay = PlanDay(limit)
+    return days.reduce(0) { total, day in
+        guard day.day >= context.today, day.day <= limitDay, let draft = day.draft, draft.linkedTaskKey == taskKey,
+              let range = draft.range else { return total }
+        let from = day.day == context.today ? max(range.lowerBound, context.nowMinutes) : range.lowerBound
+        var to = range.upperBound
+        if day.day == limitDay, let hour = limit.hour {
+            to = min(to, day.planInput.elapsedMinutes(forWall: hour * 60 + (limit.minute ?? 0)))
+        }
+        return total + max(0, to - from)
     }
 }
 
@@ -597,7 +620,12 @@ private func assessDeadlines(before: [ProbeDay], after: [ProbeDay], days: [Probe
             let countedKeys = Set(counted.map(\.taskKey))
             let effort = counted.reduce(0) { $0 + $1.minutes }
             let displacedMinutes = displaced.filter { countedKeys.contains($0.block.taskKey) }.reduce(0) { $0 + $1.overlapMinutes }
-            needed = effort + displacedMinutes
+            // A draft that became a time block of a counted task does that task's work: its minutes before the limit leave
+            // the free time and the open effort alike, at most the open effort of the task.
+            let draftWork = counted.reduce(0) { total, demand in
+                total + min(demand.minutes, draftBlockMinutes(of: demand.taskKey, until: due, in: after, context: context))
+            }
+            needed = effort + displacedMinutes - draftWork
             freeBefore = freeMinutes(until: due, in: before, context: context)
             freeAfter = freeMinutes(until: due, in: after, context: context)
             wasShort = effort > freeBefore

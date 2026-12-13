@@ -129,10 +129,14 @@ struct WatchBridgeTests {
         #expect(executor.performed.isEmpty)
     }
 
+    /// Generous on purpose: the in-memory load finishes at once, but a loaded CI host can delay the main actor
+    /// for longer than a short window, which turned the result into `.later`. No test here relies on the expiry.
+    private static let loadTimeout: Duration = .seconds(30)
+
     @Test func completeMissingTask_isIgnoredAndSnapshotIsResent() async throws {
         let (environment, services) = try makeEnvironment()
         let session = FakeWatchSession()
-        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: .milliseconds(500))
+        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: Self.loadTimeout)
         let bridge = makeBridge(session: session, executor: executor)
         // The task was completed or deleted on the phone; the watch still shows it.
         let created = try #require(await environment.taskList.create(TaskDraft(title: "Done on the phone", due: today(environment)), in: .local))
@@ -150,7 +154,7 @@ struct WatchBridgeTests {
 
     @Test func completeTask_completesOnce_andUndoReopensIt() async throws {
         let (environment, services) = try makeEnvironment()
-        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: .milliseconds(500))
+        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: Self.loadTimeout)
         let bridge = makeBridge(session: FakeWatchSession(), executor: executor)
         let created = try #require(await environment.taskList.create(TaskDraft(title: "Write report", due: today(environment)), in: .local))
         let (actionID, payload) = try data(.completeTask(key: created.id.key, version: created.version))
@@ -165,7 +169,7 @@ struct WatchBridgeTests {
 
     @Test func undoAfterApply_reopensTask_evenWhenAnotherTaskWasCompletedLast() async throws {
         let (environment, services) = try makeEnvironment()
-        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: .milliseconds(500))
+        let executor = WatchActionExecutor(environment: environment, services: services, loadTimeout: Self.loadTimeout)
         let bridge = makeBridge(session: FakeWatchSession(), executor: executor)
         let first = try #require(await environment.taskList.create(TaskDraft(title: "First", due: today(environment)), in: .local))
         let second = try #require(await environment.taskList.create(TaskDraft(title: "Second", due: today(environment)), in: .local))
