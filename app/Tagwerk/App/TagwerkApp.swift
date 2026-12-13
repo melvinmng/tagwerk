@@ -38,6 +38,7 @@ struct TagwerkApp: App {
             // The watch app talks to the phone here too; hosted tests never activate the system session.
             if !isTestHost { WatchBridge.install(environment: environment, services: services) }
             HabitEntitySource.activeHabits = { services.activeHabits() }
+            FriendEntitySource.provider = { services.friendEntities(includePaused: $0) }
             // New article names become speakable, also after a Siri add that launched the app in the background
             // (`RootView.task` does not run then). Hosted unit tests do not talk to the system.
             if !isTestHost {

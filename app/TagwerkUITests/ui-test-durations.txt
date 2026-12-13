@@ -74,6 +74,8 @@ DayGridDragUITests 120
 FriendsUITests 475
 FriendsManageUITests 645
 FriendsLargeTextUITests 400
+FriendsEveningUITests 440
+FriendsEveningLargeTextUITests 115
 FinanceUITests 200
 FinanceLockUITests 250
 FinanceAccountsUITests 700

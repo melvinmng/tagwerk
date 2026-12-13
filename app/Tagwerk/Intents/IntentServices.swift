@@ -88,6 +88,31 @@ final class IntentServices {
         return changed ? "\(name) ist für heute abgehakt." : "\(name) war heute schon abgehakt."
     }
 
+    /// The friends for the action "Freund gesehen", by name. The picker suggests the people who are not paused; a saved shortcut
+    /// resolves its person among everybody, so it keeps working after the person was paused.
+    func friendEntities(includePaused: Bool) -> [FriendEntity] {
+        environment.friendsStore.friends()
+            .filter { includePaused || !$0.isPaused }
+            .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+            .map { FriendEntity(id: $0.id, name: $0.displayName) }
+    }
+
+    /// "Freund gesehen": writes an entry for today (source Siri) and answers with the name. The answer never names a date or a
+    /// lamp, and a person who is gone is told so politely. A second action of the same kind on the same day writes nothing.
+    func logFriendContact(id: UUID, kind: FriendContactKind) -> LocalizedStringResource {
+        let store = environment.friendsStore
+        guard let friend = store.friend(id) else { return "Diese Person gibt es nicht mehr." }
+        let name = friend.displayName
+        guard store.logContact(friendID: id, day: store.today, kind: kind, source: .siri) != nil else {
+            return "Bei \(name) steht heute schon ein solcher Eintrag."
+        }
+        switch kind {
+        case .met: return "Treffen mit \(name) für heute festgehalten."
+        case .called: return "Telefonat mit \(name) für heute festgehalten."
+        case .wrote: return "Nachricht an \(name) für heute festgehalten."
+        }
+    }
+
     struct Overview {
         var text: String
         var entries: [SnapshotEntry]
