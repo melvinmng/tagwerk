@@ -55,6 +55,8 @@ class FriendsMorningTestCase: FriendsUITestCase {
     func adoptSuggestionAndClose(file: StaticString = #filePath, line: UInt = #line) {
         openMorningSheet(file: file, line: line)
         scrollToSuggestion(file: file, line: line)
+        // At the largest text size the buttons lie below the row and the list builds them only when they come near the screen.
+        scrollTo(adoptButton, maxSwipes: 6, file: file, line: line)
         adoptButton.tap()
         XCTAssertTrue(adoptedLine.waitForExistence(timeout: Self.timeout), "The section does not say that the task was created",
                       file: file, line: line)
