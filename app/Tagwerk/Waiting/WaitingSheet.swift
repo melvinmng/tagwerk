@@ -182,3 +182,48 @@ private struct WaitingChips<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// The sheet "Warte auf …", the date picker of "Nachfassen verschieben" and the question after "Antwort erhalten" for every place
+/// without a row of its own. Applied once, at the root of the app.
+private struct WaitingPresentations: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
+
+    func body(content: Content) -> some View {
+        let waiting = environment.waiting
+        content
+            .sheet(item: Bindable(waiting).sheet) { request in
+                WaitingSheet(model: waiting.makeSheetModel(for: request))
+            }
+            .sheet(item: Bindable(waiting).moveDateRequest) { task in
+                moveDateSheet(for: task)
+            }
+            .confirmationDialog(answerTitle, isPresented: answerIsPresented, titleVisibility: .visible) {
+                if let task = waiting.answerPrompt?.task { WaitingAnswerButtons(task: task) }
+            }
+    }
+
+    private func moveDateSheet(for task: TaskItem) -> some View {
+        let calendar = environment.planning.calendar
+        return BulkDateSheet(title: "Nachfassen am", calendar: calendar) { date in
+            let day = PlanDay(date: date, calendar: calendar)
+            Task { await environment.waiting.moveFollowUp(task, to: day) }
+        }
+    }
+
+    private var answerTitle: String {
+        guard let task = environment.waiting.answerPrompt?.task else { return "" }
+        return WaitingModel.answerQuestion(for: task)
+    }
+
+    private var answerIsPresented: Binding<Bool> {
+        Binding(
+            get: { environment.waiting.answerPrompt?.surface == .other },
+            set: { if !$0, environment.waiting.answerPrompt?.surface == .other { environment.waiting.answerPrompt = nil } })
+    }
+}
+
+extension View {
+    func waitingPresentations() -> some View {
+        modifier(WaitingPresentations())
+    }
+}
