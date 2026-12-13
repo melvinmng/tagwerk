@@ -20,8 +20,8 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         openTasks()
         XCTAssertTrue(row("Angebot Druckerei prüfen").waitForExistence(timeout: Self.timeout))
         expandWaiting()
-        scrollTo(row("Logo-Varianten"), maxSwipes: 20)
-        try audit("Aufgaben (Warte auf)")
+        _ = scrollClearOfTabBar(row("Logo-Varianten"), maxSwipes: 20)
+        try audit("Aufgaben")
     }
 
     func testAuditWaitingSheetLargestTextAndDark() throws {
@@ -43,9 +43,9 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
     func testAuditDetachedRowsLargestTextAndDark() throws {
         openTasks()
         expandWaiting()
-        let row = app.descendants(matching: .any)[AccessibilityID.Waiting.detached("Steuerbescheid abwarten")].firstMatch
-        scrollTo(row, maxSwipes: 24)
-        try audit("Aufgaben (Hinweiszeilen)")
+        let remove = app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch
+        _ = scrollClearOfTabBar(remove, maxSwipes: 24)
+        try audit("Aufgaben")
     }
 
     func testAuditEditorWaitingSectionLargestTextAndDark() throws {
