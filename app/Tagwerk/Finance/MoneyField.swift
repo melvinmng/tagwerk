@@ -1,0 +1,91 @@
+import SwiftUI
+import TagwerkFinance
+
+/// A field for an amount in euros. It reads the typed text through `MoneyEntry` (never through `Double`), names the reason below the
+/// field when the text is not an amount, and shows the amount in a fixed form when the field loses the focus. The decimal pad has
+/// no minus, so a field that allows a negative amount gets a button "±" above the keyboard.
+struct MoneyField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var allowsNegative = false
+    /// What an empty field shows; "0,00" without a value.
+    var prompt: String?
+    var identifier: String
+    var locale: Locale = .current
+
+    @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The typed amount in cents; `nil` for an empty or an unreadable text.
+    static func cents(from text: String, allowsNegative: Bool, locale: Locale = .current) -> Int? {
+        MoneyEntry.cents(from: text, locale: locale, allowsNegative: allowsNegative).flatMap { Int(exactly: $0) }
+    }
+
+    /// The field holds text that is not an amount. An empty field and a lone sign (the start of a negative amount) are not invalid.
+    static func isInvalid(_ text: String, allowsNegative: Bool, locale: Locale = .current) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed == "\u{2212}" || trimmed == "-" { return false }
+        return cents(from: trimmed, allowsNegative: allowsNegative, locale: locale) == nil
+    }
+
+    var body: some View {
+        let invalid = Self.isInvalid(text, allowsNegative: allowsNegative, locale: locale)
+        VStack(alignment: .leading, spacing: 4) {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                    field
+                }
+            } else {
+                HStack {
+                    Text(title)
+                    Spacer(minLength: 8)
+                    field
+                }
+            }
+            if invalid {
+                Label("Kein gültiger Betrag", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.redText)
+                    .accessibilityIdentifier(identifier + ".error")
+            }
+        }
+        .onChange(of: isFocused) { _, focused in
+            // Leaving the field writes the amount in its fixed form ("1234,5" becomes "1234,50").
+            if !focused, let cents = Self.cents(from: text, allowsNegative: allowsNegative, locale: locale) {
+                text = FinanceText.fieldText(cents, locale: locale)
+            }
+        }
+        .toolbar {
+            if isFocused, allowsNegative {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Button { toggleSign() } label: { Text(verbatim: "±").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel("Vorzeichen wechseln")
+                        .accessibilityIdentifier(AccessibilityID.Finance.moneySign)
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: 4) {
+            TextField(title, text: $text, prompt: Text(verbatim: prompt ?? "0,00"))
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($isFocused)
+                .keyboardDoneButton(focus: $isFocused)
+                .accessibilityIdentifier(identifier)
+            Text(verbatim: "€").foregroundStyle(.secondaryText).accessibilityHidden(true)
+        }
+    }
+
+    private func toggleSign() {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("\u{2212}") || trimmed.hasPrefix("-") {
+            text = String(trimmed.dropFirst())
+        } else {
+            text = "\u{2212}" + trimmed
+        }
+    }
+}

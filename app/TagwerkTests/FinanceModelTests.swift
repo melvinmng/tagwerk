@@ -122,4 +122,81 @@ struct FinanceModelTests {
         #expect(authenticator.prompts == 0)
         #expect(!store.hasData)
     }
+
+    // MARK: Accounts and net worth
+
+    /// The four accounts of the demo data on the day of `testNow()`: Girokonto 2.340,18 €, Tagesgeld 8.500,00 €, Depot 14.210,00 €
+    /// (11 days old) and Studienkredit −3.200,00 €.
+    @discardableResult
+    private func addDemoAccounts() -> [String: UUID] {
+        var ids: [String: UUID] = [:]
+        let specs: [(String, FinanceAccountKind, Int, Int)] = [
+            ("Girokonto", .checking, 234_018, 2), ("Tagesgeld", .savings, 850_000, 2),
+            ("Depot", .securities, 1_421_000, 11), ("Studienkredit", .liability, -320_000, 2),
+        ]
+        for (name, kind, cents, daysAgo) in specs {
+            let record = store.addAccount(name: name, kind: kind)!
+            store.setBalance(accountID: record.id, day: today.adding(days: -daysAgo, calendar: calendar), cents: cents)
+            ids[name] = record.id
+        }
+        return ids
+    }
+
+    @Test func netWorth_sumsLatestBalances_liabilitiesNegative() {
+        addDemoAccounts()
+        #expect(model.netWorthCents == 2_185_018)
+        // A newer balance replaces the older one of its account; the older one stays in the history.
+        let girokonto = store.accounts().first { $0.name == "Girokonto" }!
+        store.setBalance(accountID: girokonto.id, day: today, cents: 219_840)
+        #expect(model.netWorthCents == 2_185_018 - 234_018 + 219_840)
+    }
+
+    @Test func netWorth_ofAnAccountWithoutABalance_countsNothing() {
+        store.addAccount(name: "Bausparer", kind: .savings)
+        #expect(model.netWorthCents == 0)
+        #expect(!model.hasBalances)
+        #expect(model.hasAccounts)
+    }
+
+    @Test func balancesDate_isTheOldestLatestBalance() {
+        addDemoAccounts()
+        #expect(model.balancesDay == today.adding(days: -11, calendar: calendar))
+        #expect(model.balancesAgeInDays == 11)
+    }
+
+    @Test func staleHint_from35Days() {
+        let record = store.addAccount(name: "Girokonto", kind: .checking)!
+        store.setBalance(accountID: record.id, day: today.adding(days: -34, calendar: calendar), cents: 10_000)
+        #expect(!model.hasStaleBalances)
+        store.setBalance(accountID: record.id, day: today.adding(days: -35, calendar: calendar), cents: 10_000)
+        // Two balances of the account: the newer one (34 days) still counts.
+        #expect(!model.hasStaleBalances)
+        store.deleteAccount(record.id)
+        let old = store.addAccount(name: "Tagesgeld", kind: .savings)!
+        store.setBalance(accountID: old.id, day: today.adding(days: -35, calendar: calendar), cents: 10_000)
+        #expect(model.hasStaleBalances)
+    }
+
+    @Test func archivedAccounts_doNotCount() {
+        let ids = addDemoAccounts()
+        store.archive(ids["Depot"]!)
+        #expect(model.netWorthCents == 2_185_018 - 1_421_000)
+        // The oldest balance is now the one of two days ago.
+        #expect(model.balancesDay == today.adding(days: -2, calendar: calendar))
+        #expect(model.accountLines.map(\.name) == ["Girokonto", "Tagesgeld", "Studienkredit"])
+    }
+
+    @Test func saveAccount_createsWithLiquidFlagNoteAndFirstBalance() throws {
+        #expect(model.saveAccount(id: nil, name: "  Bausparer ", kind: .savings, countsAsLiquid: false, note: "Vertrag 2", firstBalanceCents: 123_456))
+        let line = try #require(model.accountLines.first)
+        #expect(line.name == "Bausparer" && !line.countsAsLiquid && line.balanceCents == 123_456 && line.balanceDay == today)
+        #expect(store.account(line.id)?.note == "Vertrag 2")
+        // An empty name is rejected and creates nothing.
+        #expect(!model.saveAccount(id: nil, name: "  ", kind: .cash, countsAsLiquid: true, note: ""))
+        #expect(model.accountLines.count == 1)
+        // Changing keeps the balance.
+        #expect(model.saveAccount(id: line.id, name: "Bausparer neu", kind: .savings, countsAsLiquid: true, note: ""))
+        #expect(model.accountLines.first?.balanceCents == 123_456)
+        #expect(model.accountLines.first?.name == "Bausparer neu")
+    }
 }

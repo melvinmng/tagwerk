@@ -79,6 +79,8 @@ struct FinanceSettingsView: View {
                 }
             }
 
+            if settings.financeEnabled { FinanceForecastSettingsSection() }
+
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
                     Label("Alle Finanzdaten löschen", systemImage: "trash").foregroundStyle(.redText)
@@ -120,5 +122,72 @@ struct FinanceSettingsView: View {
         } message: {
             Text("Konten, Stände, Posten, Sparziele und Rechnungen werden gelöscht. Die Schalter bleiben, wie sie sind.")
         }
+    }
+}
+
+/// The values the forecast starts from. They are amounts, and the page stands outside the lock of the area, so they show only while
+/// the area is unlocked; with the lock on, a button asks for the check first. An opaque cover hides them in the app switcher.
+private struct FinanceForecastSettingsSection: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        let lock = environment.financeLock
+        Section {
+            if lock.isConcealed {
+                Button { Task { _ = await lock.unlock() } } label: { Label("Entsperren, um die Werte zu sehen", systemImage: "lock") }
+                    .accessibilityIdentifier(AccessibilityID.Finance.settingsUnlockValues)
+            } else {
+                FinanceForecastFields()
+            }
+        } header: {
+            Text("Prognose").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("Die Werte sind Schätzungen. Der Mindestpuffer ist das Geld, das du nicht ausgeben willst.")
+                .foregroundStyle(.secondaryText)
+        }
+        .overlay {
+            if lock.isActive, scenePhase != .active { LockCoverView() }
+        }
+    }
+}
+
+/// The three fields of the forecast values. Typed text is written back as soon as it is an amount; an empty field means 0.
+private struct FinanceForecastFields: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var spending = ""
+    @State private var buffer = ""
+    @State private var didLoad = false
+
+    var body: some View {
+        @Bindable var bindable = environment.settings
+        Group {
+            MoneyField(title: "Variable Ausgaben je Monat", text: $spending, prompt: "0,00",
+                       identifier: AccessibilityID.Finance.settingsVariableSpending)
+            Stepper(value: $bindable.financeVariableMarginPercent, in: 5...50, step: 5) {
+                LabeledContent("Spanne der Schätzung", value: "\(bindable.financeVariableMarginPercent) %")
+            }
+            .accessibilityIdentifier(AccessibilityID.Finance.settingsMargin)
+            MoneyField(title: "Mindestpuffer", text: $buffer, prompt: "0,00", identifier: AccessibilityID.Finance.settingsBuffer)
+        }
+        .onAppear(perform: load)
+        .onChange(of: spending) { _, text in write(text) { bindable.financeVariableSpendingCents = $0 } }
+        .onChange(of: buffer) { _, text in write(text) { bindable.financeBufferCents = $0 } }
+    }
+
+    private var settings: AppSettings { environment.settings }
+
+    private func load() {
+        guard !didLoad else { return }
+        didLoad = true
+        spending = settings.financeVariableSpendingCents == 0 ? "" : FinanceText.fieldText(settings.financeVariableSpendingCents)
+        buffer = settings.financeBufferCents == 0 ? "" : FinanceText.fieldText(settings.financeBufferCents)
+    }
+
+    /// An empty field is 0; an amount below 0 or unreadable text changes nothing.
+    private func write(_ text: String, apply: (Int) -> Void) {
+        guard didLoad else { return }
+        if text.trimmingCharacters(in: .whitespaces).isEmpty { apply(0); return }
+        if let cents = MoneyField.cents(from: text, allowsNegative: false) { apply(cents) }
     }
 }

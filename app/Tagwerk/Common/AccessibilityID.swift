@@ -298,6 +298,8 @@ enum AccessibilityID {
         static let settingsVariableSpending = "finance.settings.variableSpending"
         static let settingsMargin = "finance.settings.margin"
         static let settingsBuffer = "finance.settings.buffer"
+        /// The button that asks for the check before the forecast values show.
+        static let settingsUnlockValues = "finance.settings.unlockValues"
         static let settingsDeleteAll = "finance.settings.deleteAll"
         static let settingsDeleteAllConfirm = "finance.settings.deleteAllConfirm"
         /// "Verstanden" of the sheet at the first switching on.

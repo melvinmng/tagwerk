@@ -84,4 +84,66 @@ final class FinanceModel {
     var entrySubtitle: String {
         FinanceText.entrySubtitle(isConcealed: lock.isConcealed, hasAccounts: hasAccounts, balancesDay: balancesDay, calendar: calendar)
     }
+
+    // MARK: Accounts and net worth
+
+    /// One account with its latest balance, as the overview lists it.
+    struct AccountLine: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+        let kind: FinanceAccountKind
+        let countsAsLiquid: Bool
+        /// `nil` while the account has no balance.
+        let balanceCents: Int?
+        let balanceDay: PlanDay?
+    }
+
+    /// The accounts that are not archived, with their latest balances, in the order of the list.
+    var accountLines: [AccountLine] {
+        store.accounts().map { account in
+            let latest = store.latestBalance(of: account.id)
+            return AccountLine(id: account.id, name: account.name, kind: account.kind, countsAsLiquid: account.countsAsLiquid,
+                               balanceCents: latest?.amountCents, balanceDay: latest.flatMap { NoteDayKey.day($0.dayKey) })
+        }
+    }
+
+    /// The sum of the latest balances of the accounts that are not archived; a liability counts with its negative balance. An account
+    /// without a balance counts nothing.
+    var netWorthCents: Int {
+        accountLines.reduce(0) { $0 + ($1.balanceCents ?? 0) }
+    }
+
+    /// At least one account has a balance, so the net worth means something.
+    var hasBalances: Bool {
+        accountLines.contains { $0.balanceCents != nil }
+    }
+
+    /// From this many days on, the head of the overview says that the balances are old (assumption A3).
+    static let staleAfterDays = 35
+
+    /// Whole days from the oldest of the latest balances to today; `nil` without a balance.
+    var balancesAgeInDays: Int? {
+        balancesDay.map { $0.days(to: store.today, calendar: calendar) }
+    }
+
+    /// The balances are at least `staleAfterDays` old.
+    var hasStaleBalances: Bool {
+        (balancesAgeInDays ?? 0) >= Self.staleAfterDays
+    }
+
+    // MARK: Writing accounts
+
+    /// Creates an account (`id == nil`) or changes one. A new account may get a first balance of today. `false` when the name is
+    /// empty or the account does not exist.
+    @discardableResult
+    func saveAccount(id: UUID?, name: String, kind: FinanceAccountKind, countsAsLiquid: Bool, note: String,
+                     firstBalanceCents: Int? = nil) -> Bool {
+        if let id {
+            return store.updateAccount(id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
+        }
+        guard let record = store.addAccount(name: name, kind: kind) else { return false }
+        store.updateAccount(record.id, name: name, kind: kind, countsAsLiquid: countsAsLiquid, note: note)
+        if let firstBalanceCents { store.setBalance(accountID: record.id, day: store.today, cents: firstBalanceCents) }
+        return true
+    }
 }

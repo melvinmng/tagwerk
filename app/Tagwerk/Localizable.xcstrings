@@ -7913,6 +7913,16 @@
         }
       }
     },
+    "Bargeld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash"
+          }
+        }
+      }
+    },
     "Bearbeiten": {
       "localizations": {
         "en": {
@@ -9934,6 +9944,16 @@
         }
       }
     },
+    "Depot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities account"
+          }
+        }
+      }
+    },
     "Der Abschnitt von heute ist gelesen · dieser ist für %@ geplant": {
       "localizations": {
         "en": {
@@ -11300,6 +11320,16 @@
         }
       }
     },
+    "Die Stände sind über einen Monat alt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balances are over a month old."
+          }
+        }
+      }
+    },
     "Die Suche braucht mindestens 2 Zeichen.": {
       "localizations": {
         "en": {
@@ -11407,6 +11437,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Werte sind Schätzungen. Der Mindestpuffer ist das Geld, das du nicht ausgeben willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The values are estimates. The minimum buffer is the money you do not want to spend."
           }
         }
       }
@@ -13273,6 +13313,16 @@
         }
       }
     },
+    "Entsperren, um die Werte zu sehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock to see the values"
+          }
+        }
+      }
+    },
     "Entsperrt: Der Assistent kann diese Notiz lesen und ändern, bis du Tagwerk verlässt.": {
       "localizations": {
         "en": {
@@ -13872,6 +13922,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "First section: %1$@ · last section: %2$@"
+          }
+        }
+      }
+    },
+    "Erster Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First balance"
           }
         }
       }
@@ -16793,6 +16853,16 @@
         }
       }
     },
+    "Girokonto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current account"
+          }
+        }
+      }
+    },
     "GitHub": {
       "localizations": {
         "en": {
@@ -19076,6 +19146,26 @@
         }
       }
     },
+    "Kein gültiger Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid amount"
+          }
+        }
+      }
+    },
+    "Kein gültiger Prozentsatz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid percentage"
+          }
+        }
+      }
+    },
     "Keine": {
       "localizations": {
         "en": {
@@ -19946,6 +20036,26 @@
         }
       }
     },
+    "Konto hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add account"
+          }
+        }
+      }
+    },
+    "Konto ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit account"
+          }
+        }
+      }
+    },
     "Kopf mit Gehirn": {
       "localizations": {
         "en": {
@@ -20531,6 +20641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Left"
+          }
+        }
+      }
+    },
+    "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid accounts hold the money you can spend soon, such as a current account and a savings account with instant access."
           }
         }
       }
@@ -21432,6 +21552,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At least %lld characters. Write the password down in a safe place: Tagwerk does not know it and cannot reset it."
+          }
+        }
+      }
+    },
+    "Mindestpuffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum buffer"
           }
         }
       }
@@ -22583,6 +22713,16 @@
         }
       }
     },
+    "Neues Konto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New account"
+          }
+        }
+      }
+    },
     "Neues Lebensmittel": {
       "localizations": {
         "en": {
@@ -23031,6 +23171,16 @@
         }
       }
     },
+    "Noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balance yet"
+          }
+        }
+      }
+    },
     "Noch keine": {
       "localizations": {
         "en": {
@@ -23057,6 +23207,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No friends yet"
+          }
+        }
+      }
+    },
+    "Noch keine Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No accounts yet"
           }
         }
       }
@@ -23997,6 +24157,16 @@
         }
       }
     },
+    "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No IBAN and no bank name: Tagwerk needs neither."
+          }
+        }
+      }
+    },
     "Ohne Mengen": {
       "localizations": {
         "en": {
@@ -24277,6 +24447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Food Facts requires every app to name a contact address in each request, so the operator can reach out if there are problems. The operator sees this address with every request. Tagwerk does not enter an address itself and takes none from the device or an account; you can choose an address of your own for this purpose."
+          }
+        }
+      }
+    },
+    "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. The balance is for today; enter debts as a negative amount."
           }
         }
       }
@@ -25063,6 +25243,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Product"
+          }
+        }
+      }
+    },
+    "Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast"
           }
         }
       }
@@ -26258,6 +26448,16 @@
         }
       }
     },
+    "Schulden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debts"
+          }
+        }
+      }
+    },
     "Schutz": {
       "localizations": {
         "en": {
@@ -27174,6 +27374,16 @@
         }
       }
     },
+    "Spanne der Schätzung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range of the estimate"
+          }
+        }
+      }
+    },
     "Sperre": {
       "localizations": {
         "en": {
@@ -27459,6 +27669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "As of %@"
+          }
+        }
+      }
+    },
+    "Stand vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance of %@"
           }
         }
       }
@@ -28302,6 +28522,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Day wrap-up, evening"
+          }
+        }
+      }
+    },
+    "Tagesgeld oder Sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings"
           }
         }
       }
@@ -29182,6 +29412,16 @@
         }
       }
     },
+    "Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your accounts with their balances and Tagwerk shows your net worth."
+          }
+        }
+      }
+    },
     "Training": {
       "localizations": {
         "en": {
@@ -29651,6 +29891,16 @@
         }
       }
     },
+    "Variable Ausgaben je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable spending per month"
+          }
+        }
+      }
+    },
     "Verbinde GitHub oder erlaube Erinnerungen unter Einstellungen.": {
       "localizations": {
         "en": {
@@ -29867,6 +30117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open trends and goals"
+          }
+        }
+      }
+    },
+    "Vermögen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net worth"
           }
         }
       }
@@ -30819,6 +31079,16 @@
         }
       },
       "shouldTranslate": false
+    },
+    "Vorzeichen wechseln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch sign"
+          }
+        }
+      }
     },
     "Vorzeitig beendet, Stufe %lld": {
       "extractionState": "stale",
@@ -33504,6 +33774,16 @@
         }
       }
     },
+    "Zählt als liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts as liquid"
+          }
+        }
+      }
+    },
     "ab %@ bis %@ · ganzer Tag %@": {
       "localizations": {
         "de": {
@@ -34817,6 +35097,16 @@
         }
       }
     },
+    "minus %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minus %@"
+          }
+        }
+      }
+    },
     "mit Bus und Bahn": {
       "localizations": {
         "en": {
@@ -34986,6 +35276,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "not chosen"
+          }
+        }
+      }
+    },
+    "nicht liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not liquid"
           }
         }
       }

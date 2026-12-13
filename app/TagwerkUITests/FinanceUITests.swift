@@ -46,6 +46,16 @@ class FinanceUITestCase: UITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
     }
 
+    /// One audit of the screen as it stands (all checks); every audit is a test of its own with a fresh start.
+    func audit(_ screen: String) throws {
+        try AuditAllowlist.audit(app, screen: screen, for: .all)
+    }
+
+    /// An element by its identifier, whatever its type (a row without a button trait is no `button`).
+    func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
     /// Aufgaben › the row "Finanzen" › the overview.
     func openFinance(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
@@ -78,10 +88,6 @@ class FinanceUITestCase: UITestCase {
 }
 
 final class FinanceUITests: FinanceUITestCase {
-    private func audit(_ screen: String) throws {
-        try AuditAllowlist.audit(app, screen: screen, for: .all)
-    }
-
     func testEntryRowOpensTheOverview() {
         tab("Aufgaben")
         scrollTo(entryRow, maxSwipes: 16)
@@ -219,5 +225,27 @@ final class FinanceLockUITests: FinanceLockUITestCase {
         entryRow.tap()
         XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The unlocked notes opened the finance area")
         XCTAssertFalse(showsAnyAmount(), "An amount shows although only the notes are unlocked")
+    }
+}
+
+/// The settings page and the lock: the forecast values are amounts on a page outside the area, so they show only while it is open.
+final class FinanceSettingsLockUITests: FinanceLockUITestCase {
+    func testSettingsForecastNoAmountsOutsideTheLock() {
+        XCTAssertTrue(app.buttons[AccessibilityID.Finance.settingsUnlockValues].waitForExistence(timeout: Self.timeout),
+                      "The button that asks for the check did not show")
+        XCTAssertFalse(app.textFields[AccessibilityID.Finance.settingsVariableSpending].exists, "The estimate shows although the area is locked")
+        XCTAssertFalse(app.textFields[AccessibilityID.Finance.settingsBuffer].exists, "The buffer shows although the area is locked")
+        XCTAssertFalse(showsAnyAmount() || text(beginningWith: "650").exists || text(beginningWith: "8500").exists,
+                       "An amount shows on the settings page although the area is locked")
+    }
+
+    func testSettingsForecastShowsValuesAfterUnlock() {
+        let unlock = app.buttons[AccessibilityID.Finance.settingsUnlockValues]
+        XCTAssertTrue(unlock.waitForExistence(timeout: Self.timeout), "The button that asks for the check did not show")
+        unlock.tap()
+        let spending = app.textFields[AccessibilityID.Finance.settingsVariableSpending]
+        XCTAssertTrue(spending.waitForExistence(timeout: Self.timeout), "The values did not show after the check")
+        XCTAssertEqual(spending.value as? String, "650,00", "The estimate is not the one of the demo data")
+        XCTAssertEqual(app.textFields[AccessibilityID.Finance.settingsBuffer].value as? String, "8500,00", "The buffer is not the one of the demo data")
     }
 }
