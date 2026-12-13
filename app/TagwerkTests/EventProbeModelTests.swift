@@ -519,12 +519,23 @@ struct EventProbeModelTests {
         #expect(result.impact.days.contains { !$0.overlappedEvents.isEmpty })
         #expect(result.impact.coverage.range.lowerBound == harness.today)
         #expect(harness.today.days(to: result.impact.coverage.range.upperBound, calendar: calendar) + 1 == 21)
+        // The consequences are shown first; the search for alternatives follows on its own and is measured apart (AK30: it
+        // may be delayed, the consequences may not).
+        #expect(result.alternatives == .searching)
+        let search = await clock.measure { await model.settle() }
+        let searched = try #require(preview(model))
+        #expect(searched.alternatives != .searching)
+        #expect(model.checkedCandidateCount > 0)
         // The second run reuses the plans without the draft (A11).
         model.draft.title = "Zahnarzt Kontrolle"
         let second = await clock.measure { await model.recompute() }
-        print("probe over 21 days: first run \(first), run with reused plans \(second)")
+        let secondSearch = await clock.measure { await model.settle() }
+        print("probe over 21 days: first run \(first), run with reused plans \(second); search for alternatives "
+              + "\(search) (\(model.checkedCandidateCount) candidates), again \(secondSearch)")
         #expect(first < .milliseconds(1000))
         #expect(second < .milliseconds(1000))
+        #expect(search < .milliseconds(3000))
+        #expect(secondSearch < .milliseconds(3000))
         #expect(harness.calendarStore.writes == writesBefore)
     }
 }
