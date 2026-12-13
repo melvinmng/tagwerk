@@ -30,6 +30,8 @@ class FriendsUITestCase: UITestCase {
     /// Aufgaben › Freunde.
     func openFriends(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
+        // The tab keeps its navigation stack: after a trip to another tab the page is still open, and the entry row lies below it.
+        if app.navigationBars["Freunde"].exists { return }
         // In the largest text size the head of the list pushes the row below the fold, where the list has not built it yet.
         scrollTo(entryRow, maxSwipes: 16, file: file, line: line)
         entryRow.tap()

@@ -81,6 +81,9 @@ struct EveningSheet: View {
                     }
                 }
 
+                FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
+                                     calendar: model.calendar, onOther: { openFriends() })
+
                 NoteField(model: note, session: noteSession)
 
                 TimeWithGodSection(day: day, showsJournal: true,
@@ -223,6 +226,16 @@ struct EveningSheet: View {
             for move in report.moves.reversed() { await model.planning.undo(move) }
             // The same group may still be offered by the capsule of "Planen".
             if model.planning.lastMoveGroup == report.moves { model.planning.clearMoveGroupUndo() }
+        }
+    }
+
+    /// "Andere …" of the question about the friends: closes the wrap-up and shows the page "Freunde".
+    private func openFriends() {
+        model.closeSheet()
+        // A sheet that opens in the same update in which another one closes is dropped (as with "Wochenplanung starten").
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            environment.openFriends()
         }
     }
 
