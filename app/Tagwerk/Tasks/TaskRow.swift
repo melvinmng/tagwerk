@@ -44,7 +44,7 @@ struct TaskRow: View {
                 HStack(spacing: 6) {
                     if let waiting, waitingLeads, !typeSize.isAccessibilitySize {
                         WaitingBadgeLabel(badge: waiting)
-                        Text("·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                     }
                     if isRecurring {
                         Image(systemName: "arrow.trianglehead.2.clockwise").accessibilityLabel("wiederkehrend")
@@ -52,19 +52,19 @@ struct TaskRow: View {
                     if let due = item.due, !(waiting != nil && waitingLeads) {
                         Text(DueText.text(due, now: now, calendar: calendar))
                             .foregroundStyle(dueColor)
-                        Text("·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                     }
                     Circle()
                         .fill(Color(hex: item.container.colorHex) ?? .accentColor)
                         .frame(width: 7, height: 7)
                     Text(item.container.name)
                     if let progress {
-                        Text("·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                         Image(systemName: "circle.lefthalf.filled").imageScale(.small)
                         Text(TaskRowText.statusText(progress))
                     }
                     if let reminderMark {
-                        Text("·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                         switch reminderMark {
                         case .custom(let count):
                             Label("\(count)", systemImage: "bell.fill").labelStyle(.titleAndIcon).imageScale(.small)
@@ -73,7 +73,7 @@ struct TaskRow: View {
                         }
                     }
                     if let waiting, !waitingLeads, !typeSize.isAccessibilitySize {
-                        Text("·")
+                        Text(verbatim: "·").accessibilityHidden(true)
                         WaitingBadgeLabel(badge: waiting)
                     }
                 }

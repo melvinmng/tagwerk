@@ -62,13 +62,15 @@ struct WaitingPlanningSection: View {
     var body: some View {
         if model.showsPlanning {
             Section("Planung") {
-                if let planned = model.plannedDaysText { Label(planned, systemImage: "calendar.badge.minus") }
+                if let planned = model.plannedDaysText {
+                    Label(planned, systemImage: "calendar.badge.minus")
+                        .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
+                }
                 if let blocks = model.futureBlocksText {
                     Toggle(blocks, isOn: $model.deleteFutureBlocks)
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
                 }
             }
-            .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
         }
     }
 }

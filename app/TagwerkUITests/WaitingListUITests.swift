@@ -118,8 +118,9 @@ final class WaitingListUITests: WaitingUITestCase {
         openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
         tapButton(AccessibilityID.Waiting.followUpChoice("7"))
-        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch.waitForExistence(timeout: Self.timeout),
-                      "The sheet does not name the planned day")
+        let plannedDay = app.descendants(matching: .any)[AccessibilityID.Waiting.sheetPlanning].firstMatch
+        scrollTo(plannedDay)
+        XCTAssertTrue(plannedDay.exists && plannedDay.label.contains("Geplant für morgen"), "The sheet does not name tomorrow as the planned day")
         tapButton(AccessibilityID.Waiting.sheetSave)
         eventually("The task did not move to the closed section") { !self.row("Einkaufen").exists }
         undoButtons.firstMatch.tap()
@@ -178,13 +179,13 @@ final class WaitingListUITests: WaitingUITestCase {
         _ = dialogButton("Morgen einplanen")
         _ = dialogButton("Ohne Einplanung")
         dialogButton("Heute einplanen").tap()
-        eventually("The badge stayed on the task: \(label(of: "Angebot Druckerei prüfen"))") {
-            !self.label(of: "Angebot Druckerei prüfen").contains("wartet")
-        }
         XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No capsule after the answer")
+        let offer = row("Angebot Druckerei prüfen")
+        scrollTo(offer)
+        XCTAssertTrue(offer.exists && !offer.label.contains("wartet"), "The badge stayed on the task")
         undoButtons.firstMatch.tap()
-        eventually("Undo did not bring the task back to \"Nachfassen\": \(label(of: "Angebot Druckerei prüfen"))") {
-            self.label(of: "Angebot Druckerei prüfen").contains("wartet auf Anna Weber")
+        eventually("Undo did not bring the task back to \"Nachfassen\"") {
+            offer.exists && offer.label.contains("wartet auf Anna Weber")
         }
     }
 
