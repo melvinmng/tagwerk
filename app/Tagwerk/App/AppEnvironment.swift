@@ -53,6 +53,8 @@ final class AppEnvironment {
     let ai: AIEnvironment
     /// "Tag/Woche/Monat planen" with ChatGPT; calls only on the user's tap.
     let planner: AIPlanner
+    /// "Tag planen" by rules, without AI and without the network; computes only on the user's tap (day planner design §6).
+    let dayPlanner: DayPlanner
     /// The assistant chat (design §8.3); sends only what the user writes.
     let assistant: AssistantModel
     /// Reads answers aloud (plan voice-chat).
@@ -301,6 +303,7 @@ final class AppEnvironment {
                                      defer { ai.modelFallbackNotice = false }
                                      return ai.modelFallbackNotice
                                  })
+        self.dayPlanner = DayPlanner(planning: planning, planner: planner, store: suggestionStore)
         planner.workAhead = { settings.aiWorkAhead }
         planner.longerDays = { AIPlanner.LongerDays(rawValue: settings.aiLongerDays) ?? .forDeadlines }
         planner.preferences = { settings.aiPlanningRules }

@@ -114,13 +114,16 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
     /// Soft findings about the plan (stretches of demanding work, unrated tasks); shown, never blocking. Empty for older
     /// batches and wherever nothing was assessed.
     var warnings: [DayPlanWarning]
+    /// Rule-based plans: what the proposal was computed from (a text, see `DayPlanner`), to tell a stale preview from a current
+    /// one. `nil` for the AI and for older data.
+    var basis: String?
 
     var isEmpty: Bool { suggestions.isEmpty && unscheduled.isEmpty && risks.isEmpty }
 
     init(id: UUID, scope: PlanScope, days: [PlanDay], createdAt: Date, suggestions: [PlanSuggestion],
          unscheduled: [UnscheduledTask], risks: [String], estimates: [String: Int], summary: String? = nil,
          conversation: [SuggestionMessage]? = nil, revisionUndo: [PlanSuggestion]? = nil,
-         origin: SuggestionOrigin = .ai, warnings: [DayPlanWarning] = []) {
+         origin: SuggestionOrigin = .ai, warnings: [DayPlanWarning] = [], basis: String? = nil) {
         self.id = id
         self.scope = scope
         self.days = days
@@ -134,11 +137,12 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
         self.revisionUndo = revisionUndo
         self.origin = origin
         self.warnings = warnings
+        self.basis = basis
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, scope, days, createdAt, suggestions, unscheduled, risks, estimates, summary, conversation, revisionUndo,
-             origin, warnings
+             origin, warnings, basis
     }
 
     /// Fields added later are optional in the stored JSON, so batches written by an earlier version still load.
@@ -157,6 +161,7 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
         revisionUndo = try container.decodeIfPresent([PlanSuggestion].self, forKey: .revisionUndo)
         origin = try container.decodeIfPresent(SuggestionOrigin.self, forKey: .origin) ?? .ai
         warnings = try container.decodeIfPresent([DayPlanWarning].self, forKey: .warnings) ?? []
+        basis = try container.decodeIfPresent(String.self, forKey: .basis)
     }
 }
 

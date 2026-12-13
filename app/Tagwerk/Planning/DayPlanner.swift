@@ -1,0 +1,458 @@
+import Foundation
+import Observation
+import TagwerkCore
+
+/// The rule-based day planner of the app (day planner design §5 to §8): it builds the request for the pure function `planDay`,
+/// keeps the result as a preview (a suggestion batch with `origin == .rules`), writes the blocks only on "Anwenden" and takes
+/// them back on "Rückgängig".
+///
+/// **Nothing here runs by itself.** `propose(day:trigger:)` and `recompute(day:trigger:)` need a `UserTap`, a value that only the
+/// planning bar of the day can make. No view appearing, no data change, no notification and no background task reaches them
+/// (design §6); the guard test reads the sources to check that. The planner needs neither the network nor the AI: applying and
+/// taking back go through the calls of the suggestion store and the plan calendar only.
+@MainActor
+@Observable
+final class DayPlanner {
+    /// What "Anwenden" did, for the line under the bar: how many placements became blocks and which did not.
+    struct ApplyOutcome: Equatable {
+        var applied: Int
+        var total: Int
+        /// The placements that failed the check against fresh data (`code == "failedOnApply"`).
+        var failed: [UnscheduledTask]
+    }
+
+    /// The state of an applied plan on the day, read from the calendar as it is now.
+    struct AppliedStatus: Equatable {
+        var appliedAt: Date
+        var total: Int
+        /// Blocks still where the plan put them.
+        var unchanged: Int
+        /// Blocks of the plan that the person moved or resized.
+        var changed: Int
+        /// The tasks of the changed blocks.
+        var changedTaskKeys: Set<String>
+    }
+
+    @ObservationIgnored let planning: PlanningModel
+    @ObservationIgnored let planner: AIPlanner
+    @ObservationIgnored let store: SuggestionStore
+
+    /// How often `planDay` ran. Only the tests look at it: it has to stay 0 until somebody taps (design §6.2).
+    private(set) var runCount = 0
+    private(set) var isPlanning = false
+    /// The result of the last "Anwenden", until the next plan, undo or discard.
+    private(set) var lastApply: ApplyOutcome?
+    /// The line after "Rückgängig" ("Plan zurückgenommen · 1 geänderter Block bleibt").
+    private(set) var lastUndoNotice: String?
+    /// What the last tap could not do, as text.
+    private(set) var notice: String?
+
+    init(planning: PlanningModel, planner: AIPlanner, store: SuggestionStore) {
+        self.planning = planning
+        self.planner = planner
+        self.store = store
+    }
+
+    private var settings: AppSettings { planning.settings }
+
+    // MARK: Planning (only on a tap)
+
+    /// "Tag planen": computes the proposal for `day` and keeps it as the open suggestion batch of the day (it replaces an
+    /// older one). Nothing is written to the calendar.
+    func propose(day: PlanDay, trigger: UserTap) async {
+        _ = trigger
+        await run(day: day, recompute: false)
+    }
+
+    /// "Neu berechnen" in an open preview: plans again with the suggestions the person moved as fixed blocks and without the
+    /// tasks the person rejected.
+    func recompute(day: PlanDay, trigger: UserTap) async {
+        _ = trigger
+        await run(day: day, recompute: true)
+    }
+
+    private func run(day: PlanDay, recompute: Bool) async {
+        guard !isPlanning else { return }
+        isPlanning = true
+        defer { isPlanning = false }
+        lastApply = nil
+        lastUndoNotice = nil
+        notice = nil
+        await planning.reload()
+        guard let plan = planning.days.first(where: { $0.day == day }), planning.scope == .day, planning.anchor == day,
+              !plan.isPast, !plan.capacity.isDayOff, let dayInput = plan.planInput else {
+            notice = DayPlanText.noBlocksHint
+            return
+        }
+        let previous = openBatch(on: day)
+        var pinned: [PlanSuggestion] = []
+        var rejected: [UnscheduledTask] = []
+        if recompute, let previous {
+            pinned = previous.suggestions.filter { $0.kind == .block && $0.isMovedByUser }
+            rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
+        }
+        let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
+        let keys = Set(dayInput.countedTaskMinutes.keys).subtracting(excluded)
+        guard var request = makeRequest(plan: plan, keys: keys, pinned: pinned) else { return }
+        // A task whose blocks already hold its whole effort has nothing left to plan.
+        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
+        runCount += 1
+        let work = request
+        let proposal = await Task.detached(priority: .userInitiated) { planDay(work) }.value
+
+        let titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard let inputDay = request.input.days.first else { return }
+        var suggestions = pinned.map { suggestion -> PlanSuggestion in
+            var kept = suggestion
+            kept.dependsOn = nil
+            kept.previousPosition = nil
+            return kept
+        }
+        for placement in proposal.placements {
+            suggestions.append(PlanSuggestion(
+                id: UUID(), kind: .block, taskKey: placement.taskKey, title: titles[placement.taskKey] ?? placement.taskKey, day: day,
+                startMinutes: inputDay.wallMinutes(forElapsed: placement.start), minutes: placement.minutes,
+                reason: DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
+                                           deadlineMinutes: tasks[placement.taskKey].flatMap(Self.deadlineMinutes),
+                                           recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar),
+                reasonCode: placement.reason.rawValue, load: placement.load))
+        }
+        suggestions.sort { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
+        let leftOver = proposal.leftOver.map {
+            UnscheduledTask(taskKey: $0.taskKey, title: titles[$0.taskKey] ?? $0.taskKey, reason: DayPlanText.leftOver($0.reason),
+                            code: $0.reason.code)
+        }
+        var batch = SuggestionBatch(id: UUID(), scope: .day, days: [day], createdAt: planning.now(), suggestions: suggestions,
+                                    unscheduled: rejected + leftOver, risks: [], estimates: [:], origin: .rules,
+                                    warnings: proposal.warnings)
+        if !pinned.isEmpty, let all = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) {
+            // With fixed suggestions the stretches cross them: the warnings come from the check of the whole batch.
+            batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
+        }
+        batch.basis = signature(of: plan, request: request)
+        store.replace(with: batch)
+        await planning.reload()
+        if batch.suggestions.isEmpty && batch.unscheduled.isEmpty { notice = DayPlanText.noBlocksHint }
+    }
+
+    // MARK: The request
+
+    /// The request for `plan`'s day with the tasks `keys` as candidates. `pinned` suggestions count as existing blocks.
+    private func makeRequest(plan: DayPlan, keys: Set<String>, pinned: [PlanSuggestion]) -> DayPlanRequest? {
+        guard plan.planInput != nil else { return nil }
+        let ids = Set(keys.compactMap { TaskID(key: $0) })
+        var input = planner.makeInput(scope: .day, only: ids)
+        guard !input.days.isEmpty else { return nil }
+        let rules = settings.dayPlannerRules
+        let ratings = settings.dayPlannerSettings
+        var taskLoads: [String: CognitiveLoad] = [:]
+        for item in planning.taskList.items where ids.contains(item.id) {
+            if let rated = ratings.rating(inContainer: item.container.id, stored: planning.taskLoads.stored(for: item.id)) {
+                taskLoads[item.id.key] = rated.level
+            }
+        }
+        let dayStart = plan.day.startDate(in: planning.calendar)
+        let dayLength = plan.day.dayLengthMinutes(in: planning.calendar)
+        var fixed: [FixedBlock] = []
+        for event in plan.blocks {
+            // The same range the capacity and `PlanInputDay.blocks` use.
+            let from = max(0, Int(event.start.timeIntervalSince(dayStart) / 60))
+            let to = min(dayLength, Int(event.end.timeIntervalSince(dayStart) / 60))
+            guard from < to else { continue }
+            let load = plan.links[event.id].flatMap { id in
+                planning.taskList.items.first { $0.id == id }.flatMap { item in
+                    ratings.rating(inContainer: item.container.id, stored: planning.taskLoads.stored(for: item.id))?.level
+                }
+            }
+            fixed.append(FixedBlock(range: from..<to, load: load))
+        }
+        for suggestion in pinned {
+            guard let start = suggestion.startMinutes, let minutes = suggestion.minutes else { continue }
+            let elapsed = input.days[0].elapsedMinutes(forWall: start)
+            input.days[0].blocks.append(elapsed..<(elapsed + minutes))
+            fixed.append(FixedBlock(range: elapsed..<(elapsed + minutes), load: suggestion.load))
+        }
+        return DayPlanRequest(input: input, loads: LoadContext(taskLoads: taskLoads, fixedBlocks: fixed), rules: rules)
+    }
+
+    /// The deadline time of a task as wall-clock minutes, if it has one with a time.
+    private static func deadlineMinutes(_ task: PlanInputTask) -> Int? {
+        [task.due, task.anchor].compactMap { $0 }.compactMap { due in
+            due.hour.map { $0 * 60 + (due.minute ?? 0) }
+        }.min()
+    }
+
+    // MARK: Assessment (a check, not a planning)
+
+    /// The warnings of the batch as it stands now. Where a warning matches one the planner gave, its cause is kept.
+    private func warnings(of batch: SuggestionBatch, request: DayPlanRequest, inheriting known: [DayPlanWarning]) -> [DayPlanWarning] {
+        let output = DayPlanOutput(
+            blocks: batch.suggestions.filter { $0.kind == .block }.map {
+                PlanBlock(taskId: $0.taskKey, start: AIPlanner.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0,
+                          reason: $0.reasonCode ?? "")
+            }, unscheduled: [], risks: [], estimates: [])
+        let assessed = PlanValidator.assess(output, input: request.input, loads: request.loads, rules: request.rules)
+        return assessed.warnings.map { warning in
+            guard case .strainStretch(let keys, let start, let end, let load, let focus, nil) = warning else { return warning }
+            for case .strainStretch(let oldKeys, _, _, _, _, let cause?) in known + batch.warnings where Set(oldKeys) == Set(keys) {
+                return .strainStretch(taskKeys: keys, startMinute: start, endMinute: end, loadMinutes: load, focusMinutes: focus,
+                                      cause: cause)
+            }
+            return warning
+        }
+    }
+
+    /// The warnings of `batch` after a change of its suggestions; the batch itself is not stored here.
+    private func refreshedWarnings(of batch: SuggestionBatch) -> [DayPlanWarning] {
+        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
+              let request = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) else { return batch.warnings }
+        return warnings(of: batch, request: request, inheriting: [])
+    }
+
+    // MARK: Staleness
+
+    /// A text that changes when something the proposal was computed from changes: hours, lunch, events, blocks, the open tasks
+    /// of the day with their effort and demand, and the rules.
+    private func signature(of plan: DayPlan, request: DayPlanRequest) -> String {
+        guard let day = plan.planInput else { return "" }
+        var parts: [String] = []
+        parts.append("hours:\(day.hours.map { "\($0.startMinutes)-\($0.endMinutes)" } ?? "off")")
+        parts.append("lunch:\(day.lunch.map { "\($0.lowerBound)-\($0.upperBound)" } ?? "none")")
+        parts.append("buffer:\(day.bufferMinutes)")
+        parts.append("busy:" + day.busy.sorted { $0.lowerBound < $1.lowerBound }.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","))
+        parts.append("blocks:" + day.blocks.sorted { $0.lowerBound < $1.lowerBound }.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ","))
+        let tasks = request.input.tasks.sorted { $0.id.utf8.lexicographicallyPrecedes($1.id.utf8) }.map { task in
+            "\(task.id)=\(task.remainingMinutes ?? task.minutes ?? -1)/\(task.priority?.rawValue ?? 0)/\(request.loads.taskLoads[task.id]?.rawValue ?? "-")"
+        }
+        parts.append("tasks:" + tasks.joined(separator: ","))
+        let rules = request.rules
+        parts.append("rules:\(rules.variety.rawValue)/\(rules.focusMinutes)/\(rules.recoveryMinutes)")
+        return parts.joined(separator: "|")
+    }
+
+    /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.
+    private func currentSignature(of batch: SuggestionBatch) -> String? {
+        guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
+              let dayInput = plan.planInput else { return nil }
+        let keys = Set(dayInput.countedTaskMinutes.keys)
+        guard var request = makeRequest(plan: plan, keys: keys, pinned: []) else { return nil }
+        request.input.tasks.removeAll { $0.remainingMinutes == 0 }
+        // The batch was computed without the fixed suggestions and rejected tasks; compare like with like.
+        let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
+                           + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
+        request.input.tasks.removeAll { excluded.contains($0.id) }
+        return signature(of: plan, request: request)
+    }
+
+    /// Whether the data changed since the proposal. A stale preview stays as it is; this only shows the hint and the button
+    /// "Neu berechnen". A batch without a stored basis (older data) is never stale.
+    func isOutdated(_ batch: SuggestionBatch) -> Bool {
+        guard batch.origin == .rules, let basis = batch.basis, let now = currentSignature(of: batch) else { return false }
+        return basis != now
+    }
+
+    /// Whether "Neu berechnen" is offered: after a rejection, a move by hand or changed data.
+    func offersRecompute(_ batch: SuggestionBatch) -> Bool {
+        guard batch.origin == .rules else { return false }
+        return batch.unscheduled.contains { $0.code == UnscheduledCode.rejectedByUser }
+            || batch.suggestions.contains(where: \.isMovedByUser) || isOutdated(batch)
+    }
+
+    // MARK: Reading
+
+    /// The open rule-based batch of `day`.
+    func openBatch(on day: PlanDay) -> SuggestionBatch? {
+        planning.suggestionBatches.first { $0.origin == .rules && $0.scope == .day && $0.days.contains(day) }
+    }
+
+    // MARK: Rejecting and discarding
+
+    /// ✕ on one placement: the suggestion goes, its task is listed as rejected by the person. The others stay where they are;
+    /// only the warnings are assessed again (design §7).
+    func reject(_ suggestion: PlanSuggestion) async {
+        guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } })
+        else { return }
+        batch.suggestions.removeAll { $0.id == suggestion.id }
+        if !batch.unscheduled.contains(where: { $0.taskKey == suggestion.taskKey }) {
+            batch.unscheduled.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
+                                                     reason: DayPlanText.rejectedByUserReason, code: UnscheduledCode.rejectedByUser))
+        }
+        batch.revisionUndo = nil
+        batch.warnings = refreshedWarnings(of: batch)
+        store.update(batch)
+        await planning.reload()
+    }
+
+    /// "Verwerfen": drops the preview. Nothing was written, so nothing is taken back.
+    func discard(day: PlanDay) async {
+        for batch in store.batches() where batch.origin == .rules && batch.days.contains(day) { store.remove(batch.id) }
+        lastApply = nil
+        await planning.reload()
+    }
+
+    /// Warnings of a batch after a suggestion was moved by hand (assessment only).
+    func reassess(batchContaining id: UUID) async {
+        guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == id } }) else { return }
+        batch.warnings = refreshedWarnings(of: batch)
+        store.update(batch)
+        await planning.reload()
+    }
+
+    // MARK: Applying
+
+    /// "Anwenden": every placement of the preview is checked against fresh data and then written; what no longer fits is not
+    /// written and is named in the result. The undo state is stored.
+    @discardableResult
+    func apply(day: PlanDay) async -> ApplyOutcome? {
+        await planning.reload()
+        guard let batch = openBatch(on: day) else { return nil }
+        let blocks = batch.suggestions.filter { $0.kind == .block }
+        let before = previousAssignments(for: blocks)
+        await planner.acceptAll(scope: .day)
+        let created = planner.lastAcceptAll?.createdBlocks ?? []
+        planner.clearAcceptUndo()
+        return await finishApply(day: day, batch: batch, attempted: blocks, created: created, before: before)
+    }
+
+    /// ✓ on one placement.
+    @discardableResult
+    func accept(_ suggestion: PlanSuggestion) async -> ApplyOutcome? {
+        await planning.reload()
+        guard let batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == suggestion.id } }),
+              let day = batch.days.first else { return nil }
+        let before = previousAssignments(for: [suggestion])
+        await planner.accept(suggestion)
+        let created = planner.lastAcceptAll?.createdBlocks ?? []
+        planner.clearAcceptUndo()
+        return await finishApply(day: day, batch: batch, attempted: [suggestion], created: created, before: before)
+    }
+
+    private func previousAssignments(for suggestions: [PlanSuggestion]) -> [AppliedDayPlan.Assignment] {
+        suggestions.compactMap { suggestion in
+            suggestion.taskID.map { AppliedDayPlan.Assignment(taskKey: suggestion.taskKey, day: planning.planStore.assignment(for: $0)) }
+        }
+    }
+
+    private func finishApply(day: PlanDay, batch: SuggestionBatch, attempted: [PlanSuggestion], created: [CalendarEvent],
+                             before: [AppliedDayPlan.Assignment]) async -> ApplyOutcome {
+        let current = store.batches().first { $0.id == batch.id }
+        let createdKeys = Set(created.compactMap { $0.url.flatMap(TaskLinkURL.parse)?.key })
+        var failed: [UnscheduledTask] = []
+        for suggestion in attempted where !createdKeys.contains(suggestion.taskKey) {
+            // A write error leaves the suggestion in the batch for another try; a failed check moved it to "nicht eingeplant".
+            if current?.suggestions.contains(where: { $0.id == suggestion.id }) == true { continue }
+            let detail = current?.unscheduled.first { $0.taskKey == suggestion.taskKey }?.reason ?? ""
+            failed.append(UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
+                                          reason: DayPlanText.failedOnApplyReason(detail), code: UnscheduledCode.failedOnApply))
+        }
+        if !created.isEmpty {
+            // Blocks of the same preview add up (one by one with ✓ or all at once); another preview starts a new plan.
+            var plan = planning.appliedPlans.plan(on: day).flatMap { $0.batchID == batch.id ? $0 : nil }
+                ?? AppliedDayPlan(day: day, appliedAt: planning.now(), batchID: batch.id, blocks: [], previousAssignments: [])
+            for event in created {
+                guard let key = event.url.flatMap(TaskLinkURL.parse)?.key else { continue }
+                plan.blocks.append(AppliedDayPlan.Block(taskKey: key, eventID: event.id, start: event.start,
+                                                        minutes: Int(event.end.timeIntervalSince(event.start) / 60)))
+            }
+            for assignment in before where !plan.previousAssignments.contains(where: { $0.taskKey == assignment.taskKey }) {
+                plan.previousAssignments.append(assignment)
+            }
+            planning.appliedPlans.save(plan)
+        }
+        // The preview ends when no suggestion is left; what did not fit is in the result, not in a batch that lingers.
+        if let remaining = store.batches().first(where: { $0.id == batch.id }), remaining.suggestions.isEmpty {
+            store.remove(remaining.id)
+        }
+        let outcome = ApplyOutcome(applied: created.count, total: attempted.count, failed: failed)
+        lastApply = outcome
+        lastUndoNotice = nil
+        await planning.reload()
+        return outcome
+    }
+
+    // MARK: The applied plan
+
+    /// What is left of the applied plan of the day, from the blocks the calendar holds now. `nil` without a plan or when all of
+    /// its blocks are gone.
+    func status(on day: PlanDay, in plan: DayPlan) -> AppliedStatus? {
+        guard let applied = planning.appliedPlans.plan(on: day) else { return nil }
+        var unchanged = 0, changed = 0
+        var changedKeys: Set<String> = []
+        for block in applied.blocks {
+            switch state(of: block, in: plan) {
+            case .unchanged: unchanged += 1
+            case .changed: changed += 1; changedKeys.insert(block.taskKey)
+            case .gone: break
+            }
+        }
+        guard unchanged + changed > 0 else { return nil }
+        return AppliedStatus(appliedAt: applied.appliedAt, total: applied.blocks.count, unchanged: unchanged, changed: changed,
+                             changedTaskKeys: changedKeys)
+    }
+
+    private enum BlockState { case unchanged, changed, gone }
+
+    private func state(of block: AppliedDayPlan.Block, in plan: DayPlan) -> BlockState {
+        let mine = plan.blocks.filter { event in
+            (plan.links[event.id]?.key ?? event.url.flatMap(TaskLinkURL.parse)?.key) == block.taskKey
+        }
+        if mine.isEmpty { return .gone }
+        let same = mine.contains { abs($0.start.timeIntervalSince(block.start)) < 1 && abs($0.end.timeIntervalSince(block.end)) < 1 }
+        return same ? .unchanged : .changed
+    }
+
+    /// "Rückgängig": deletes the blocks of the plan that still stand where the plan put them and puts the planned days back.
+    /// Blocks the person changed stay, with their planned day; they are named in the notice (DT8a).
+    func undo(day: PlanDay) async {
+        guard let applied = planning.appliedPlans.plan(on: day) else { return }
+        guard let plan = await planning.dayPlans(in: day...day, withDeadlines: false).first else { return }
+        var kept = 0
+        var restored: Set<String> = []
+        for block in applied.blocks {
+            switch state(of: block, in: plan) {
+            case .changed:
+                kept += 1
+            case .gone:
+                restored.insert(block.taskKey)
+            case .unchanged:
+                if let event = plan.blocks.first(where: { event in
+                    (plan.links[event.id]?.key ?? event.url.flatMap(TaskLinkURL.parse)?.key) == block.taskKey
+                        && abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1
+                }) {
+                    await planning.deleteBlock(event)
+                    restored.insert(block.taskKey)
+                }
+            }
+        }
+        for assignment in applied.previousAssignments where restored.contains(assignment.taskKey) {
+            guard let id = TaskID(key: assignment.taskKey) else { continue }
+            if let previous = assignment.day { planning.planStore.restore(id, to: previous) } else { planning.planStore.unassign(id) }
+        }
+        planning.appliedPlans.remove(day: day)
+        lastApply = nil
+        lastUndoNotice = DayPlanText.undoneNotice(kept: kept)
+        await planning.reload()
+    }
+
+    /// Hides the line after "Rückgängig" once the person has read it.
+    func clearUndoNotice() {
+        lastUndoNotice = nil
+    }
+}
+
+/// The codes of the reasons a task is listed as not planned that the app adds to those of `LeftOverReason.code`.
+enum UnscheduledCode {
+    static let rejectedByUser = "rejectedByUser"
+    static let failedOnApply = "failedOnApply"
+}
+
+extension SuggestionBatch {
+    /// The tasks the batch speaks about, planned or not.
+    var taskKeys: [String] { suggestions.filter { $0.kind == .block }.map(\.taskKey) + unscheduled.map(\.taskKey) }
+}
+
+extension PlanSuggestion {
+    /// A suggestion of the rule-based planner: it carries the code of its reason (the AI does not).
+    var isRuleBased: Bool { reasonCode != nil }
+}

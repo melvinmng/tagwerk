@@ -217,6 +217,8 @@ final class PlanningModel {
     let deadlineMarks: DeadlineMarkStore
     /// Local ratings of the cognitive load of tasks (day planner); cleaned together with the planned days.
     let taskLoads: TaskLoadStore
+    /// The blocks the day planner wrote for a day, kept for "Rückgängig"; cleaned up when the day is over.
+    let appliedPlans: AppliedDayPlanStore
     /// Events of the shown range that are deadlines: from a deadline calendar or marked.
     private(set) var deadlineEventIDs: Set<String> = []
     /// Marks whose event could not be found again; shown in the deadline card, never deleted silently.
@@ -250,6 +252,7 @@ final class PlanningModel {
         self.travelTimes = travelTimes
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
         self.taskLoads = TaskLoadStore(context: marks.modelContext)
+        self.appliedPlans = AppliedDayPlanStore(context: marks.modelContext)
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList
@@ -330,6 +333,8 @@ final class PlanningModel {
         let range = self.range
         let open = taskList.items.filter { !$0.isCompleted }
         pruneAssignments(open: open)
+        // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
+        appliedPlans.prune(before: today)
 
         let series = await recurringSeries(open: open)
         // A page change while the reminders were read: the reload of the new range shows the new page. Everything from
