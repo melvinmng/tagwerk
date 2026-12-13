@@ -17,7 +17,8 @@ struct AIPlanBar: View {
     private var planning: PlanningModel { environment.planning }
     /// Only the results of this kind of plan: the day shows the day plan, week and month the period plan.
     private var batches: [SuggestionBatch] {
-        (pageExtras?.suggestionBatches ?? planning.suggestionBatches).filter { ($0.scope == .day) == (scope == .day) }
+        (pageExtras?.suggestionBatches ?? planning.suggestionBatches)
+            .filter { ($0.scope == .day) == (scope == .day) && $0.origin == .ai }
     }
     private var suggestions: [PlanSuggestion] { batches.flatMap(\.suggestions) }
     private var unscheduledCount: Int { batches.reduce(0) { $0 + $1.unscheduled.count } }
@@ -193,7 +194,7 @@ struct AIPlanBar: View {
     /// The button that starts planning: a whole sentence per scope, so that translations can inflect it.
     static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
-        case .day: String(localized: "Tag planen")
+        case .day: String(localized: "Mit KI planen")
         case .week: String(localized: "Woche planen")
         case .month: String(localized: "Monat planen")
         }
@@ -218,7 +219,7 @@ struct PlanResultSheet: View {
     @State private var editing: TaskItem?
 
     private var batches: [SuggestionBatch] {
-        environment.planning.suggestionBatches.filter { ($0.scope == .day) == (scope == .day) }
+        environment.planning.suggestionBatches.filter { ($0.scope == .day) == (scope == .day) && $0.origin == .ai }
     }
 
     var body: some View {
@@ -297,7 +298,7 @@ enum SuggestionText {
         switch suggestion.kind {
         case .dayChange: "clock.badge"
         case .move: "arrow.uturn.right"
-        case .block, .assignment: "sparkles"
+        case .block, .assignment: suggestion.isRuleBased ? "list.bullet.indent" : "sparkles"
         }
     }
 

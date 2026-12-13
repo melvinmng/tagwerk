@@ -13,3 +13,283 @@ struct UserTap {
     static var simulatedForTests: UserTap { UserTap() }
     #endif
 }
+
+/// The rule-based planner in the capacity card of the day (mockups a, b, c): "Tag planen", the preview with its summary,
+/// warnings and left-out tasks, "Anwenden", "Verwerfen", "Neu berechnen", and after applying the line with "Rückgängig".
+/// Nothing here runs by itself: the planner starts only from the buttons of this view (design §6).
+struct DayPlanBar: View {
+    @Environment(AppEnvironment.self) private var environment
+    /// Set in the preview of a neighbour page: that page only shows, it does not plan.
+    @Environment(\.dayPageExtras) private var pageExtras
+    let plan: DayPlan
+    @State private var showsLeftOut = false
+
+    private var dayPlanner: DayPlanner { environment.dayPlanner }
+
+    var body: some View {
+        if pageExtras == nil {
+            let batch = dayPlanner.openBatch(on: plan.day)
+            VStack(alignment: .leading, spacing: 8) {
+                if let batch {
+                    preview(batch)
+                } else if let status = dayPlanner.status(on: plan.day, in: plan) {
+                    applied(status)
+                } else {
+                    idle
+                }
+            }
+            .font(.subheadline)
+            .sheet(isPresented: $showsLeftOut) {
+                if let batch { DayPlanLeftOutSheet(day: plan.day, batchID: batch.id) }
+            }
+        }
+    }
+
+    // MARK: Before planning
+
+    private var idle: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let notice = dayPlanner.lastUndoNotice {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(notice, systemImage: "arrow.uturn.backward")
+                        .accessibilityIdentifier(AccessibilityID.DayPlanner.undoneNotice)
+                    Spacer(minLength: 0)
+                    Button("OK") { dayPlanner.clearUndoNotice() }
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .foregroundStyle(.secondaryText)
+            }
+            if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty {
+                failureLines(outcome)
+            }
+            if let notice = dayPlanner.notice {
+                Text(notice).foregroundStyle(.orangeText)
+            }
+            if dayPlanner.isPlanning {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Der Tag wird geplant …").foregroundStyle(.secondaryText)
+                }
+            } else {
+                Button {
+                    Task { await propose() }
+                } label: {
+                    Label("Tag planen", systemImage: "slider.horizontal.3").frame(minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
+                Text("Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.")
+                    .font(.caption).foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.note)
+            }
+        }
+    }
+
+    // MARK: Preview
+
+    @ViewBuilder
+    private func preview(_ batch: SuggestionBatch) -> some View {
+        let blocks = batch.suggestions.filter { $0.kind == .block }
+        let minutes = blocks.compactMap(\.minutes).reduce(0, +)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(DayPlanText.previewTitle(day: plan.day, today: environment.planning.today)).font(.headline)
+            Text(DayPlanText.originCaption).font(.caption).foregroundStyle(.secondaryText)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.preview)
+        if blocks.isEmpty {
+            Text(batch.unscheduled.isEmpty ? DayPlanText.noBlocksHint : DayPlanText.nothingFitsHint).foregroundStyle(.secondaryText)
+        } else {
+            Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.purpleText)
+        }
+        ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, warning in
+            Label(DayPlanText.warning(warning) { title(of: $0, in: batch) }, systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orangeText)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.warning)
+        }
+        if !batch.unscheduled.isEmpty {
+            Button { showsLeftOut = true } label: {
+                HStack {
+                    Label(leftOutText(batch), systemImage: "tray.full").foregroundStyle(.orangeText)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOut)
+        }
+        if dayPlanner.isOutdated(batch) {
+            Label(DayPlanText.outdatedHint, systemImage: "clock.arrow.circlepath")
+                .font(.caption).foregroundStyle(.secondaryText)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.outdated)
+        }
+        if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty {
+            failureLines(outcome)
+        }
+        if dayPlanner.isPlanning {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Der Tag wird neu berechnet …").foregroundStyle(.secondaryText)
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { previewButtons(batch, blocks: blocks.count) }
+                VStack(alignment: .leading, spacing: 8) { previewButtons(batch, blocks: blocks.count) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func previewButtons(_ batch: SuggestionBatch, blocks: Int) -> some View {
+        Button {
+            Task { await apply() }
+        } label: {
+            Text("Anwenden (\(blocks))").frame(minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(blocks == 0)
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.apply)
+        Button {
+            Task { await dayPlanner.discard(day: plan.day) }
+        } label: {
+            Text("Verwerfen").frame(minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)
+        if dayPlanner.offersRecompute(batch) {
+            Button {
+                Task { await recompute() }
+            } label: {
+                Text("Neu berechnen").frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.recompute)
+        }
+    }
+
+    private func leftOutText(_ batch: SuggestionBatch) -> String {
+        let entries = batch.unscheduled
+        let minutes = entries.compactMap { entry in
+            environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
+                .map { $0.estimateMinutes ?? environment.planning.defaultTaskMinutes }
+        }.reduce(0, +)
+        return DayPlanText.leftOutLine(count: entries.count, firstTitle: entries.first?.title, minutes: minutes)
+    }
+
+    private func title(of key: String, in batch: SuggestionBatch) -> String {
+        batch.suggestions.first { $0.taskKey == key }?.title
+            ?? batch.unscheduled.first { $0.taskKey == key }?.title
+            ?? environment.planning.taskList.items.first { $0.id.key == key }?.title ?? key
+    }
+
+    /// The tasks "Anwenden" could not write because the day changed.
+    private func failureLines(_ outcome: DayPlanner.ApplyOutcome) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(DayPlanText.appliedCount(applied: outcome.applied, total: outcome.total)).foregroundStyle(.orangeText)
+            ForEach(outcome.failed, id: \.taskKey) { entry in
+                let line = entry.title + ": " + entry.reason
+                Label(line, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
+            }
+        }
+    }
+
+    // MARK: After applying
+
+    private func applied(_ status: DayPlanner.AppliedStatus) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 8) {
+                Label(DayPlanText.appliedTitle(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total),
+                      systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.primary)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await dayPlanner.undo(day: plan.day) }
+                } label: {
+                    Text("Rückgängig").frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.undo)
+            }
+            if status.changed > 0 {
+                Text(DayPlanText.changedByHand(status.changed)).font(.caption).foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.changedByHand)
+            }
+            if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty { failureLines(outcome) }
+        }
+    }
+
+    // MARK: The taps
+
+    private func propose() async {
+        await dayPlanner.propose(day: plan.day, trigger: UserTap())
+        announcePreview()
+    }
+
+    private func recompute() async {
+        await dayPlanner.recompute(day: plan.day, trigger: UserTap())
+        announcePreview()
+    }
+
+    private func apply() async {
+        _ = await dayPlanner.apply(day: plan.day)
+        AccessibilityNotification.Announcement(DayPlanText.appliedAnnouncement).post()
+    }
+
+    private func announcePreview() {
+        guard let batch = dayPlanner.openBatch(on: plan.day) else { return }
+        AccessibilityNotification.Announcement(DayPlanText.previewAnnouncement(
+            blocks: batch.suggestions.filter { $0.kind == .block }.count, warnings: batch.warnings.count,
+            leftOver: batch.unscheduled.count)).post()
+    }
+}
+
+/// The left-out tasks of the preview (mockup b, "Nicht eingeplant"): each with the reason it did not fit and the handles that
+/// exist anyway: open the task (change its effort), or put it on the next day. The planner changes nothing of them.
+struct DayPlanLeftOutSheet: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    let day: PlanDay
+    let batchID: UUID
+    @State private var editing: TaskItem?
+
+    private var entries: [UnscheduledTask] {
+        environment.planning.suggestionBatches.first { $0.id == batchID }?.unscheduled ?? []
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(entries, id: \.taskKey) { entry in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button { editing = environment.planning.taskList.items.first { $0.id.key == entry.taskKey } } label: {
+                                UnscheduledRow(entry: entry)
+                            }
+                            .buttonStyle(.plain)
+                            if entry.code != UnscheduledCode.rejectedByUser {
+                                Button("Auf morgen legen") {
+                                    Task { await environment.dayPlanner.postpone(entry, from: day) }
+                                }
+                                .buttonStyle(.bordered)
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier(AccessibilityID.DayPlanner.postpone)
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.")
+                }
+            }
+            .navigationTitle("Nicht eingeplant")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .onChange(of: entries.isEmpty) { _, empty in if empty { dismiss() } }
+        }
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOutSheet)
+        .sheet(item: $editing) { TaskEditorSheet(task: $0) }
+    }
+}

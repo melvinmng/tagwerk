@@ -1962,6 +1962,16 @@
         }
       }
     },
+    "%lld Aufgaben passen nicht (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks don’t fit (%@)"
+          }
+        }
+      }
+    },
     "%lld Aufgaben, %lld Notizen, %lld Gewohnheiten, %lld Mahlzeiten": {
       "extractionState": "stale",
       "localizations": {
@@ -2015,6 +2025,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Blöcke von Hand geändert. Es wird nichts neu berechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks changed by hand. Nothing is recalculated."
+          }
+        }
+      }
+    },
+    "%lld Blöcke · %@ · noch nichts im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks · %@ · nothing in the calendar yet"
           }
         }
       }
@@ -3528,6 +3558,16 @@
         }
       }
     },
+    "%lld von %lld Aufgaben haben keinen Anspruch; die Abwechslung wirkt nur teilweise.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld tasks have no demand rating; the variety rule only works in part."
+          }
+        }
+      }
+    },
     "%lld von %lld Messungen": {
       "localizations": {
         "de": {
@@ -3540,6 +3580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld measurements"
+          }
+        }
+      }
+    },
+    "%lld von %lld angewendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld applied"
           }
         }
       }
@@ -4434,6 +4484,26 @@
         }
       }
     },
+    "1 Aufgabe passt nicht: %@ (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task doesn’t fit: %@ (%@)"
+          }
+        }
+      }
+    },
+    "1 Block von Hand geändert. Es wird nichts neu berechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block changed by hand. Nothing is recalculated."
+          }
+        }
+      }
+    },
     "1 Eintrag importieren": {
       "localizations": {
         "en": {
@@ -4953,6 +5023,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Timeline"
+          }
+        }
+      }
+    },
+    "Ablehnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject"
+          }
+        }
+      }
+    },
+    "Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejecting only removes this proposal. The others stay as they are; it is only recalculated with “Recalculate”. Only “Accept” creates the block in the plan calendar."
           }
         }
       }
@@ -6622,12 +6712,32 @@
         }
       }
     },
+    "Anspruch hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand high"
+          }
+        }
+      }
+    },
     "Anspruch hoch gesetzt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Demand set to high"
+          }
+        }
+      }
+    },
+    "Anspruch mittel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand medium"
           }
         }
       }
@@ -6642,12 +6752,32 @@
         }
       }
     },
+    "Anspruch niedrig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand low"
+          }
+        }
+      }
+    },
     "Anspruch niedrig gesetzt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Demand set to low"
+          }
+        }
+      }
+    },
+    "Anspruch ohne Angabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand not rated"
           }
         }
       }
@@ -6668,6 +6798,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demand, Lists, low, medium, high"
+          }
+        }
+      }
+    },
+    "Anspruchsvolle Aufgaben hintereinander: %lld min bei einer Fokuslänge von %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demanding tasks in a row: %lld min with a focus length of %lld min."
           }
         }
       }
@@ -6738,6 +6878,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Read answers aloud"
+          }
+        }
+      }
+    },
+    "Anwenden (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply (%lld)"
           }
         }
       }
@@ -7169,6 +7319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schedule on a day"
+          }
+        }
+      }
+    },
+    "Auf morgen legen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to tomorrow"
           }
         }
       }
@@ -8567,6 +8727,26 @@
         }
       }
     },
+    "Bis zur Frist ist an diesem Tag keine Zeit frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No time is free before the deadline on this day."
+          }
+        }
+      }
+    },
+    "Bis zur Frist sind höchstens %@ am Stück frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At most %@ in a row are free before the deadline."
+          }
+        }
+      }
+    },
     "Bisher: %@": {
       "localizations": {
         "en": {
@@ -8784,6 +8964,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brain Dump with dictation running"
+          }
+        }
+      }
+    },
+    "Braucht %@ am Stück. Die längste freie Lücke hat %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs %@ in a row. The longest free gap has %@."
+          }
+        }
+      }
+    },
+    "Braucht %@ am Stück. Nach den ranghöheren Aufgaben ist die längste freie Lücke %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs %@ in a row. After the higher-ranked tasks the longest free gap is %@."
           }
         }
       }
@@ -9829,6 +10029,16 @@
         }
       }
     },
+    "Davor bleiben %lld min Erholung frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min of recovery stay free before it."
+          }
+        }
+      }
+    },
     "Deadline": {
       "localizations": {
         "en": {
@@ -10274,6 +10484,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "The day is in the past."
+          }
+        }
+      }
+    },
+    "Der Tag wird geplant …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day is being planned …"
+          }
+        }
+      }
+    },
+    "Der Tag wird neu berechnet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day is being recalculated …"
           }
         }
       }
@@ -11167,12 +11397,32 @@
         }
       }
     },
+    "Die Prüfung hat diese Platzierung nicht zugelassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The check did not allow this placement."
+          }
+        }
+      }
+    },
     "Die Quelle ist nicht verfügbar.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The source isn’t available."
+          }
+        }
+      }
+    },
+    "Die Reihenfolge nach Rang war wichtiger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The order by rank mattered more."
           }
         }
       }
@@ -11668,6 +11918,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This task repeats. Title, due date and priority apply to all days."
+          }
+        }
+      }
+    },
+    "Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These tasks don’t fit the proposal. The planner doesn’t change them."
           }
         }
       }
@@ -12547,6 +12807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A repeating task needs a due date."
+          }
+        }
+      }
+    },
+    "Eine bessere Anordnung wurde vielleicht nicht gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A better arrangement may not have been found."
           }
         }
       }
@@ -13926,6 +14196,16 @@
         }
       }
     },
+    "Es gibt keine andere Lücke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no other gap."
+          }
+        }
+      }
+    },
     "Es gibt keine erledigten Artikel.": {
       "localizations": {
         "en": {
@@ -14829,6 +15109,16 @@
         }
       }
     },
+    "Frist %@ – endet %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline %@ – ends %@."
+          }
+        }
+      }
+    },
     "Frist in den nächsten %lld Tagen": {
       "localizations": {
         "en": {
@@ -15273,6 +15563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This follow-up needs your consent."
+          }
+        }
+      }
+    },
+    "Für diesen Tag gibt es nichts zu planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is nothing to plan for this day."
           }
         }
       }
@@ -15739,6 +16039,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planned without a time"
+          }
+        }
+      }
+    },
+    "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning only happens when you tap. The proposal only enters the plan when you apply it."
           }
         }
       }
@@ -19356,6 +19666,16 @@
         }
       }
     },
+    "Keine der Aufgaben passt in die freie Zeit des Tages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of the tasks fits into the free time of the day."
+          }
+        }
+      }
+    },
     "Keine gelöschten Notizen.": {
       "localizations": {
         "en": {
@@ -21466,6 +21786,16 @@
         }
       }
     },
+    "Mit Frist: der Block endet vor ihr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With a deadline: the block ends before it."
+          }
+        }
+      }
+    },
     "Mit Gerätecode schützen": {
       "localizations": {
         "en": {
@@ -21983,6 +22313,16 @@
         }
       }
     },
+    "Nach hinten gestellt, damit eine Aufgabe mit höherem Rang noch Platz findet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved back so that a task of higher rank still finds room."
+          }
+        }
+      }
+    },
     "Nach „%@“ verschieben": {
       "localizations": {
         "en": {
@@ -22139,6 +22479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New (7 days)"
+          }
+        }
+      }
+    },
+    "Neu berechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculate"
           }
         }
       }
@@ -23657,6 +24007,26 @@
         }
       }
     },
+    "Nächste nach Rang, erste passende Lücke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next by rank, first gap that fits."
+          }
+        }
+      }
+    },
+    "Nächste nach Rang, erste passende Lücke. Frühere Lücken sind kürzer als %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next by rank, first gap that fits. Earlier gaps are shorter than %@."
+          }
+        }
+      }
+    },
     "Nächster Monat": {
       "localizations": {
         "en": {
@@ -24252,6 +24622,16 @@
         }
       }
     },
+    "Passt nicht mehr: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer fits: %@"
+          }
+        }
+      }
+    },
     "Passwort": {
       "localizations": {
         "en": {
@@ -24571,6 +24951,26 @@
         }
       }
     },
+    "Plan angewendet · %@ · %lld Blöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied · %@ · %lld blocks"
+          }
+        }
+      }
+    },
+    "Plan angewendet, Rückgängig verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied, undo available"
+          }
+        }
+      }
+    },
     "Plan beenden": {
       "localizations": {
         "en": {
@@ -24587,6 +24987,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete plan"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen · %lld geänderte Blöcke bleiben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone · %lld changed blocks stay"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen · 1 geänderter Block bleibt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone · 1 changed block stays"
           }
         }
       }
@@ -26235,6 +26665,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Since start"
+          }
+        }
+      }
+    },
+    "Seit dem Vorschlag hat sich etwas geändert. Der Vorschlag bleibt, wie er ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something has changed since the proposal. The proposal stays as it is."
           }
         }
       }
@@ -29381,6 +29821,16 @@
         }
       }
     },
+    "Umgestellt, damit anspruchsvolle Aufgaben nicht direkt aufeinander folgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rearranged so that demanding tasks do not follow each other directly."
+          }
+        }
+      }
+    },
     "Unbekannte Funktion %@.": {
       "localizations": {
         "en": {
@@ -30027,6 +30477,16 @@
         }
       }
     },
+    "Von dir abgelehnt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected by you"
+          }
+        }
+      }
+    },
     "Von dir eingetragen.": {
       "localizations": {
         "en": {
@@ -30467,12 +30927,42 @@
         }
       }
     },
+    "Vorschlag für diesen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal for this day"
+          }
+        }
+      }
+    },
+    "Vorschlag für heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal for today"
+          }
+        }
+      }
+    },
     "Vorschlag im Tagesstart": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion in the morning start"
+          }
+        }
+      }
+    },
+    "Vorschlag mit %lld Blöcken, %lld Warnungen, %lld Aufgaben nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with %lld blocks, %lld warnings, %lld tasks not scheduled"
           }
         }
       }
@@ -30575,6 +31065,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apply"
+          }
+        }
+      }
+    },
+    "Vorschlag: %@, %@, %@. Grund: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal: %@, %@, %@. Reason: %@"
           }
         }
       }
@@ -30687,6 +31187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Why it works"
+          }
+        }
+      }
+    },
+    "Warum hier?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why here?"
           }
         }
       }
@@ -33151,6 +33661,16 @@
         }
       }
     },
+    "Zurück zum Vorschlag des Planers (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the planner’s proposal (%@)"
+          }
+        }
+      }
+    },
     "Zurücksetzen": {
       "localizations": {
         "en": {
@@ -34197,6 +34717,16 @@
         }
       }
     },
+    "hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "high"
+          }
+        }
+      }
+    },
     "https://…": {
       "localizations": {
         "en": {
@@ -34687,6 +35217,16 @@
         }
       }
     },
+    "mittel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "medium"
+          }
+        }
+      }
+    },
     "ml": {
       "localizations": {
         "en": {
@@ -34743,6 +35283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "after due date"
+          }
+        }
+      }
+    },
+    "nach Regeln · ohne KI": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by rules · no AI"
           }
         }
       }
@@ -34836,6 +35386,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "unassigned"
+          }
+        }
+      }
+    },
+    "niedrig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "low"
           }
         }
       }
@@ -35350,6 +35910,16 @@
         }
       }
     },
+    "von Hand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by hand"
+          }
+        }
+      }
+    },
     "von Hand abgehakt": {
       "localizations": {
         "en": {
@@ -35396,6 +35966,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "moved by you · AI: %@"
+          }
+        }
+      }
+    },
+    "von dir verschoben · Planer: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moved by you · planner: %@"
           }
         }
       }
@@ -36357,6 +36937,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”"
+          }
+        }
+      }
+    },
+    "„%@“ allein verlangt %lld min bei einer Fokuslänge von %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” alone demands %lld min with a focus length of %lld min."
           }
         }
       }

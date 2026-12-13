@@ -1,6 +1,28 @@
 import SwiftUI
 import TagwerkCore
 
+// MARK: Origin (day planner design §13)
+
+extension PlanSuggestion {
+    /// The mark of a suggestion in the grid and in lists: the sparkle belongs to the AI; a placement by rules has its own mark.
+    var originSymbol: String {
+        if isRuleBased { return isMovedByUser ? "pencil" : "list.bullet.indent" }
+        return isMovedByUser ? "pencil" : "sparkles"
+    }
+}
+
+extension AppEnvironment {
+    /// ✓ on a suggestion: a placement by rules is applied by the day planner, everything else by the AI planner.
+    func acceptSuggestion(_ suggestion: PlanSuggestion) async {
+        if suggestion.isRuleBased { _ = await dayPlanner.accept(suggestion) } else { await planner.accept(suggestion) }
+    }
+
+    /// ✕ on a suggestion: a placement by rules becomes "von dir abgelehnt" in its preview.
+    func dismissSuggestion(_ suggestion: PlanSuggestion) async {
+        if suggestion.isRuleBased { await dayPlanner.reject(suggestion) } else { await planner.dismiss(suggestion) }
+    }
+}
+
 // MARK: Capsules (mockups VC1, VU1)
 
 extension SuggestionFacts.Urgency {
@@ -133,15 +155,30 @@ struct SuggestionBlock: View {
             SuggestionMenu(acceptEnabled: acceptEnabled, onAccept: onAccept, onOpenTask: onOpenTask, onDismiss: onDismiss)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(SuggestionText.accessibility(suggestion, facts: facts, time: timeText))
+        .accessibilityLabel(accessibilityText(facts))
+        .accessibilityIdentifier(suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.block")
         .accessibilityAction(named: "Übernehmen", onAccept)
         .accessibilityAction(named: "Verwerfen", onDismiss)
+    }
+
+    /// By rules: "Vorschlag: Code-Review, 14:30 bis 15:30, Anspruch hoch. Grund: …" plus the warning that names the task.
+    private func accessibilityText(_ facts: SuggestionFacts) -> String {
+        guard suggestion.isRuleBased else {
+            return SuggestionText.accessibility(suggestion, facts: facts, time: timeText)
+        }
+        var text = DayPlanText.blockAccessibility(title: suggestion.title, time: timeText, load: suggestion.load,
+                                                  reason: suggestion.reason)
+        if let warning = environment.dayPlanner.warningText(for: suggestion) { text += " " + warning }
+        return text
     }
 
     private func content(_ facts: SuggestionFacts, time: Bool, reasonLines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             titleLine(facts)
             SuggestionCapsules(facts: facts)
+            if suggestion.isRuleBased, suggestion.load != nil {
+                FactCapsule(text: DayPlanText.loadWord(suggestion.load), symbol: "gauge.with.dots.needle.50percent")
+            }
             if time { Text(timeText).font(.caption2).foregroundStyle(.secondaryText) }
             if reasonLines > 0, !suggestion.reason.isEmpty {
                 Text("„\(suggestion.reason)“").font(.caption2).lineLimit(reasonLines)
@@ -152,7 +189,7 @@ struct SuggestionBlock: View {
     /// 15-minute blocks: ✦ title, an urgent due date, P mark.
     private func singleLine(_ facts: SuggestionFacts) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: suggestion.isMovedByUser ? "pencil" : "sparkles").font(.caption2)
+            Image(systemName: suggestion.originSymbol).font(.caption2)
             Text(suggestion.title).font(.caption.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 0)
             if facts.dueIsUrgent, let due = facts.dueShort {
@@ -164,7 +201,7 @@ struct SuggestionBlock: View {
 
     private func titleLine(_ facts: SuggestionFacts) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: suggestion.isMovedByUser ? "pencil" : "sparkles").font(.caption2)
+            Image(systemName: suggestion.originSymbol).font(.caption2)
             Text(suggestion.title).font(.caption.weight(.semibold)).lineLimit(1)
             Spacer(minLength: 0)
             if suggestion.previousPosition != nil {
@@ -254,8 +291,8 @@ struct SuggestionRow: View {
             .onTapGesture { if let onOpen { onOpen() } else { showsSheet = true } }
             Divider().frame(height: 36)
             SuggestionButtons(acceptEnabled: !isWaiting,
-                              onAccept: { Task { await environment.planner.accept(suggestion) } },
-                              onDismiss: { Task { await environment.planner.dismiss(suggestion) } })
+                              onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
+                              onDismiss: { Task { await environment.dismissSuggestion(suggestion) } })
         }
         .padding(.leading, 8)
         .padding(.vertical, 4)
@@ -263,9 +300,9 @@ struct SuggestionRow: View {
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.purple, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
         .contextMenu {
             SuggestionMenu(acceptEnabled: !isWaiting,
-                           onAccept: { Task { await environment.planner.accept(suggestion) } },
+                           onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
                            onOpenTask: task.map { task in { editing = task } },
-                           onDismiss: { Task { await environment.planner.dismiss(suggestion) } })
+                           onDismiss: { Task { await environment.dismissSuggestion(suggestion) } })
         }
         .sheet(isPresented: $showsSheet) { SuggestionSheet(suggestion: suggestion) }
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
@@ -279,6 +316,7 @@ struct SuggestionRow: View {
             } else {
                 Label(SuggestionText.title(suggestion, calendar: environment.planning.calendar), systemImage: SuggestionText.symbol(suggestion))
                     .font(.subheadline).foregroundStyle(.purpleText).lineLimit(2)
+                    .accessibilityIdentifier(suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row")
             }
             Spacer(minLength: 0)
             if let priority = facts.priority { PriorityMark(mark: priority) }
@@ -371,21 +409,27 @@ struct SuggestionDetail: View {
             } else if current.kind == .dayChange {
                 Section { Text(SuggestionText.detail(current, planning: planning)).foregroundStyle(.secondaryText) }
             }
-            if !current.reason.isEmpty {
+            if current.isRuleBased {
+                rulesReason(current)
+            } else if !current.reason.isEmpty {
                 Section("Begründung") {
                     Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.purpleText)
                 }
             }
             if current.kind != .dayChange, live != nil {
                 SuggestionMoveSection(suggestion: current)
-                if environment.ai.isSignedIn {
+                if environment.ai.isSignedIn && !current.isRuleBased {
                     SuggestionConversation(suggestion: current, isFocused: $isTyping, isRecording: $isRecordingVoice)
                 }
             }
             Section {
             } footer: {
-                Text(isWaiting ? "Übernimm zuerst die längere Arbeitszeit."
-                     : "Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                if current.isRuleBased {
+                    Text("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                } else {
+                    Text(isWaiting ? "Übernimm zuerst die längere Arbeitszeit."
+                         : "Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -398,18 +442,36 @@ struct SuggestionDetail: View {
         .onChange(of: live == nil) { _, gone in if gone { onDone() } }
     }
 
+    /// "Warum hier?" of a placement by rules (mockup b): the demand, the reason and the warning that names the task.
+    @ViewBuilder
+    private func rulesReason(_ current: PlanSuggestion) -> some View {
+        Section("Anspruch") {
+            Text(DayPlanText.loadWord(current.load))
+        }
+        Section("Warum hier?") {
+            Label(current.reason, systemImage: "questionmark.circle").foregroundStyle(.purpleText)
+            if let warning = environment.dayPlanner.warningText(for: current) {
+                Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+            }
+        }
+    }
+
     private func decision(_ current: PlanSuggestion, isWaiting: Bool) -> some View {
             HStack(spacing: 10) {
                 Button(role: .destructive) {
-                    Task { await environment.planner.dismiss(current); onDone() }
-                } label: { Text("Verwerfen").frame(maxWidth: .infinity, minHeight: 44) }
+                    Task { await environment.dismissSuggestion(current); onDone() }
+                } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
                 Button {
-                    Task { await environment.planner.accept(current); onDone() }
-                } label: { Label("Übernehmen", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
+                    Task { await environment.acceptSuggestion(current); onDone() }
+                } label: {
+                    Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+                }
                     .buttonStyle(.borderedProminent)
                     .tint(.purple)
                     .disabled(isWaiting)
+                    .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
             }
             .padding(.horizontal)
             .padding(.vertical, 8)
@@ -425,7 +487,10 @@ struct SuggestionStateLabel: View {
     var body: some View {
         let calendar = environment.planning.calendar
         if let ai = suggestion.aiPosition {
-            Label("von dir verschoben · KI: \(Self.difference(ai, suggestion.position, calendar: calendar))", systemImage: "pencil")
+            Label(suggestion.isRuleBased
+                  ? String(localized: "von dir verschoben · Planer: \(Self.difference(ai, suggestion.position, calendar: calendar))")
+                  : String(localized: "von dir verschoben · KI: \(Self.difference(ai, suggestion.position, calendar: calendar))"),
+                  systemImage: "pencil")
                 .font(.caption).foregroundStyle(.secondaryText)
         } else if let previous = suggestion.previousPosition {
             Label("geändert · war \(Self.difference(previous, suggestion.position, calendar: calendar))", systemImage: "arrow.triangle.2.circlepath")
@@ -464,9 +529,15 @@ struct SuggestionMoveSection: View {
             }
             if let ai = suggestion.aiPosition {
                 Button {
-                    Task { await environment.planner.resetSuggestion(suggestion) }
+                    Task {
+                        await environment.planner.resetSuggestion(suggestion)
+                        if suggestion.isRuleBased { await environment.dayPlanner.reassess(batchContaining: suggestion.id) }
+                    }
                 } label: {
-                    Label("Zurück zum Vorschlag der KI (\(AIPlanner.positionText(ai, calendar: calendar)))", systemImage: "arrow.uturn.backward")
+                    Label(suggestion.isRuleBased
+                          ? String(localized: "Zurück zum Vorschlag des Planers (\(AIPlanner.positionText(ai, calendar: calendar)))")
+                          : String(localized: "Zurück zum Vorschlag der KI (\(AIPlanner.positionText(ai, calendar: calendar)))"),
+                          systemImage: "arrow.uturn.backward")
                 }
             }
             if let error {
@@ -501,7 +572,10 @@ struct SuggestionMoveSection: View {
     }
 
     private func move(day: PlanDay, start: Int?, minutes: Int?) {
-        Task { error = await environment.planner.moveSuggestion(suggestion, day: day, start: start, minutes: minutes) }
+        Task {
+            error = await environment.planner.moveSuggestion(suggestion, day: day, start: start, minutes: minutes)
+            if suggestion.isRuleBased { await environment.dayPlanner.reassess(batchContaining: suggestion.id) }
+        }
     }
 }
 

@@ -291,6 +291,35 @@ final class DayPlanner {
         await planning.reload()
     }
 
+    /// The warning that names the task of `suggestion` (a stretch it belongs to, or its own length), as a sentence; `nil` without one.
+    func warningText(for suggestion: PlanSuggestion) -> String? {
+        guard let batch = openBatch(on: suggestion.day) ?? planning.suggestionBatches.first(where: { $0.suggestions.contains { $0.id == suggestion.id } })
+        else { return nil }
+        for warning in batch.warnings {
+            switch warning {
+            case .strainStretch(let keys, _, _, _, _, _) where keys.contains(suggestion.taskKey):
+                return DayPlanText.warning(warning) { key in batch.suggestions.first { $0.taskKey == key }?.title ?? key }
+            case .longBlock(let key, _, _) where key == suggestion.taskKey:
+                return DayPlanText.warning(warning) { key in batch.suggestions.first { $0.taskKey == key }?.title ?? key }
+            default:
+                continue
+            }
+        }
+        return nil
+    }
+
+    /// "Auf morgen legen" for a task that did not fit: it gets the next day as its planned day and leaves the list of left-out
+    /// tasks. Nothing else of the preview changes.
+    func postpone(_ entry: UnscheduledTask, from day: PlanDay) async {
+        guard let id = TaskID(key: entry.taskKey) else { return }
+        planning.planStore.assign(id, to: day.adding(days: 1, calendar: planning.calendar))
+        if var batch = store.batches().first(where: { $0.origin == .rules && $0.unscheduled.contains { $0.taskKey == entry.taskKey } }) {
+            batch.unscheduled.removeAll { $0.taskKey == entry.taskKey }
+            store.update(batch)
+        }
+        await planning.reload()
+    }
+
     /// Warnings of a batch after a suggestion was moved by hand (assessment only).
     func reassess(batchContaining id: UUID) async {
         guard var batch = store.batches().first(where: { $0.origin == .rules && $0.suggestions.contains { $0.id == id } }) else { return }
