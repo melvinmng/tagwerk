@@ -451,6 +451,24 @@ struct AIPlanningTests {
         #expect(result.tasks.first { $0.title == "p1 ohne Datum" }?.important == true)
     }
 
+    /// A task with its own key and title, so that two tasks can share a title.
+    func keyedItem(_ rawValue: String, title: String) -> TaskItem {
+        TaskItem(id: TaskID(source: .local, rawValue: rawValue), title: title, notes: nil, due: nil, priority: nil,
+                 estimateMinutes: nil, isCompleted: false, container: TaskContainer(id: "local", name: "Lokal", colorHex: nil),
+                 url: nil, version: "1", editableFields: [.title, .notes, .due, .priority, .estimate])
+    }
+
+    @Test func makePlanInput_sameTitle_endsInTheKeyOrder_whateverTheInputOrder() {
+        let first = keyedItem("a", title: "Gleicher Titel")
+        let second = keyedItem("b", title: "Gleicher Titel")
+        let third = keyedItem("10", title: "Gleicher Titel")
+        let assignments = Dictionary(uniqueKeysWithValues: [first, second, third].map { ($0.id, today) })
+        let expected = ["local:10", "local:a", "local:b"]
+        for order in [[first, second, third], [third, second, first], [second, third, first], [second, first, third]] {
+            #expect(makeInput(tasks: order, assignments: assignments).tasks.map(\.id) == expected)
+        }
+    }
+
     @Test func makePlanInput_largeEffort_entersBeforeItsDueWindow_withDailyShare() {
         // 20 h due on the 28th at P5: 4 h a day → work must start on the 24th; with 2 h already blocked
         // (18 h left) still on the 24th. A day plan on the 21st (window up to 24th) includes it.
