@@ -2,10 +2,13 @@ import SwiftUI
 
 /// Settings → Datensicherung → "Was wird gesichert?": three lists instead of long footers on the backup page.
 struct BackupCoverageView: View {
+    /// Where the finance data stand; `.hidden` adds no line.
+    var finance: BackupFinanceCoverage.State = .hidden
+
     var body: some View {
         List {
             Section {
-                ForEach(Self.backedUp, id: \.self) { Text($0) }
+                ForEach(backedUp, id: \.self) { Text($0) }
             } header: {
                 Text("Gesichert")
                     .foregroundStyle(.secondaryText)
@@ -15,7 +18,7 @@ struct BackupCoverageView: View {
             }
 
             Section {
-                ForEach(Self.notBackedUp, id: \.self) { Text($0) }
+                ForEach(notBackedUp, id: \.self) { Text($0) }
             } header: {
                 Text("Nicht gesichert")
                     .foregroundStyle(.secondaryText)
@@ -38,7 +41,15 @@ struct BackupCoverageView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private static var backedUp: [String] {
+    private var backedUp: [String] {
+        Self.backedUpBase + (finance == .backedUp ? [String(localized: "Finanzen (verschlüsselt)")] : [])
+    }
+
+    private var notBackedUp: [String] {
+        Self.notBackedUpBase + (finance == .notBackedUp ? [String(localized: "Finanzen: nur in einer verschlüsselten Sicherung")] : [])
+    }
+
+    private static var backedUpBase: [String] {
         [String(localized: "Aufgaben, Zuordnungen zu Tagen und Wiederholungen"),
          String(localized: "Notizen mit ihren Bildern und Dateien"),
          String(localized: "Tagebuch und Bible Study (wenn der Schalter an ist)"),
@@ -49,7 +60,7 @@ struct BackupCoverageView: View {
          String(localized: "Fokus-Sitzungen und Einstellungen")]
     }
 
-    private static var notBackedUp: [String] {
+    private static var notBackedUpBase: [String] {
         [String(localized: "Chatverlauf mit dem Assistenten"),
          String(localized: "Zwischenspeicher (GitHub, Vorschläge der Planung)")]
     }
@@ -59,5 +70,22 @@ struct BackupCoverageView: View {
          String(localized: "Zugriff auf Kalender, Erinnerungen und Health"),
          String(localized: "Das Passwort der Sicherung: Tagwerk speichert nur den Schlüssel im Schlüsselbund dieses iPhones, nie das Passwort"),
          String(localized: "Der Sicherungsordner dieses iPhones")]
+    }
+}
+
+/// Where the finance data stand in the list "Was wird gesichert?". Shown only while the area is on or holds data, so a user who never
+/// switched it on sees nothing new.
+enum BackupFinanceCoverage {
+    enum State: Equatable {
+        case hidden
+        /// In an encrypted backup.
+        case backedUp
+        /// Not in any file written now: the backup is not encrypted or the finance switch for it is off.
+        case notBackedUp
+    }
+
+    static func state(moduleEnabled: Bool, hasData: Bool, encryptionEnabled: Bool, inBackup: Bool) -> State {
+        guard moduleEnabled || hasData else { return .hidden }
+        return encryptionEnabled && inBackup ? .backedUp : .notBackedUp
     }
 }
