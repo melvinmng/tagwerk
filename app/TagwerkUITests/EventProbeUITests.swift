@@ -1,22 +1,357 @@
 import XCTest
 
-/// The event probe ("Terminprobe") and the event form it hangs on (plan 2026-12-12-event-probe, strand S3). Every test starts the
-/// app on the morning clock (9:30), so the demo data looks the same at every hour of the run.
-final class EventProbeUITests: UITestCase {
-    override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
+/// The common base of the event probe tests: the scenario of `-TagwerkUITestProbe` follows from the name of the test method (see
+/// `scenarios`), so every test starts with the sheet the plan names for it and a fixed clock (9:30).
+class EventProbeUITestCase: UITestCase {
+    /// Test method → scenario of `-TagwerkUITestProbe`. A method that is not listed starts the app without a probe.
+    static let scenarios: [String: String] = [
+        "testDisplacedBlockIsNamed": "displaced", "testDiscardAndAcceptSitInDifferentBars": "displaced",
+        "testFirstHeadingAfterTheInputIsTheSummary": "displaced", "testInputChangeRecomputes": "displaced",
+        "testAcceptAsksBeforeWriting": "displaced", "testBackToTheProbeWritesNothing": "displaced",
+        "testConfirmedEventAppearsOnItsDayWithUndo": "displaced", "testUndoRemovesTheEvent": "displaced",
+        "testProbePreviewAudit": "displaced", "testProbeConfirmAudit": "displaced",
+        "testProbePreviewAuditLargestTextAndDark": "displaced", "testProbeConfirmAuditLargestTextAndDark": "displaced",
+        "testDeadlineAtRiskIsNamed": "deadline", "testProbeDeadlineAudit": "deadline",
+        "testProbeDeadlineAuditLargestTextAndDark": "deadline",
+        "testFitsWithoutConsequences": "free", "testAllDayHidesDurationAndTravel": "free", "testProbeFitsAudit": "free",
+        "testProbeFitsAuditLargestTextAndDark": "free",
+        "testDayOffSaysItCostsNoWorkingTime": "dayOff", "testProbeDayOffAudit": "dayOff",
+        "testCappedRangeNamesTheUncheckedDeadlines": "capped", "testFarDraftNamesTheUncheckedDeadlines": "far",
+        "testNoCalendarAccessOffersTheSettings": "unavailable", "testProbeUnavailableAudit": "unavailable",
+        "testProbeUnavailableAuditLargestTextAndDark": "unavailable",
+        "testWriteFailureKeepsTheInput": "writeFailure", "testProbeWriteFailureAudit": "writeFailure",
+        "testProbeWriteFailureAuditLargestTextAndDark": "writeFailure",
+    ]
 
-    /// Opens the form "Neuer Termin" from the plan tab.
-    private func openNewEventForm(file: StaticString = #filePath, line: UInt = #line) {
-        let button = app.buttons["Neuer Termin"].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "The button for a new event is missing", file: file, line: line)
-        button.tap()
+    /// The name of the test method of this run ("-[Class testMethod]" → "testMethod").
+    private var methodName: String {
+        name.split(separator: " ").last.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "]")) } ?? ""
+    }
+
+    var sizeArguments: [String] { [] }
+
+    override var extraLaunchArguments: [String] {
+        let scenario = Self.scenarios[methodName].map { ["-TagwerkUITestProbe", $0] } ?? []
+        return AuditAllowlist.fixedClockArguments + sizeArguments + scenario
+    }
+
+    // MARK: Elements
+
+    var sheetBar: XCUIElement { app.navigationBars["Terminprobe"] }
+    var summary: XCUIElement { app.descendants(matching: .any)[AccessibilityID.EventProbe.summary].firstMatch }
+    var titleField: XCUIElement { app.textFields[AccessibilityID.EventProbe.title] }
+    var acceptButton: XCUIElement { app.buttons[AccessibilityID.EventProbe.accept] }
+    var discardButton: XCUIElement { app.buttons[AccessibilityID.EventProbe.discard] }
+
+    func waitForProbe(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(sheetBar.waitForExistence(timeout: Self.timeout), "The sheet Terminprobe did not open", file: file, line: line)
+    }
+
+    /// The sheet is open and has computed (the sentence that names the result is there).
+    func waitForResult(file: StaticString = #filePath, line: UInt = #line) {
+        waitForProbe(file: file, line: line)
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result", file: file, line: line)
+    }
+
+    func element(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    func openProbeFromTheMenu(file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
+        menu.tap()
+        tapButton("Termin probieren …", file: file, line: line)
+        waitForProbe(file: file, line: line)
+    }
+
+    func openNewEventForm(file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
+        menu.tap()
+        tapButton("Neuer Termin", file: file, line: line)
         XCTAssertTrue(app.textFields["Titel"].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
     }
 
-    private func type(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    func type(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "\(field) is missing", file: file, line: line)
         field.tap()
         field.typeText(text)
+    }
+
+    func openConfirmation(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "The button Übernehmen is missing", file: file, line: line)
+        eventually("Übernehmen … stays disabled", file: file, line: line) { acceptButton.isEnabled }
+        acceptButton.tap()
+        XCTAssertTrue(app.navigationBars["Termin eintragen?"].waitForExistence(timeout: Self.timeout),
+                      "The confirmation sheet did not open", file: file, line: line)
+    }
+}
+
+/// The event probe ("Terminprobe") and the event form it hangs on (plan 2026-12-12-event-probe, strand S3).
+final class EventProbeUITests: EventProbeUITestCase {
+    // MARK: Entry and discarding (Task 3.3)
+
+    func testPlusMenuOffersNewEventAndProbe() {
+        let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
+        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing")
+        menu.tap()
+        XCTAssertTrue(app.buttons["Neuer Termin"].waitForExistence(timeout: Self.timeout), "The entry Neuer Termin is missing")
+        XCTAssertTrue(app.buttons["Termin probieren …"].exists, "The entry Termin probieren … is missing")
+    }
+
+    func testProbeFromThePlusMenuStartsEmpty() {
+        openProbeFromTheMenu()
+        let value = (titleField.value as? String) ?? ""
+        XCTAssertTrue(value.isEmpty || value == "Titel", "The title of a new probe is not empty: \(value)")
+        XCTAssertFalse(summary.exists, "A probe without a title already shows a result")
+        XCTAssertFalse(acceptButton.isEnabled, "A probe without a title can be accepted")
+    }
+
+    func testDiscardClosesWithoutAskingAndLeavesNoEvent() {
+        openProbeFromTheMenu()
+        type("Zahnarzt", into: titleField)
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result")
+        discardButton.tap()
+        waitUntilGone(sheetBar)
+        XCTAssertFalse(app.alerts.firstMatch.exists, "Verwerfen asked a question")
+        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch
+        XCTAssertFalse(entry.exists, "A discarded probe left an event in the day")
+        openProbeFromTheMenu()
+        let value = (titleField.value as? String) ?? ""
+        XCTAssertTrue(value.isEmpty || value == "Titel", "The discarded draft was remembered: \(value)")
+    }
+
+    func testSwipeDownDiscards() {
+        openProbeFromTheMenu()
+        type("Zahnarzt", into: titleField)
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result")
+        app.keyboards.buttons["return"].firstMatch.tap()
+        let start = sheetBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 600)))
+        waitUntilGone(sheetBar)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch.exists,
+                       "A probe that was swiped away left an event in the day")
+    }
+
+    func testDisplacedBlockIsNamed() {
+        waitForResult()
+        let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Verdrängt")).firstMatch
+        scrollTo(header)
+        let block = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
+        scrollTo(block)
+        XCTAssertGreaterThan(block.frame.minY, header.frame.minY, "The block is not listed under Verdrängt")
+    }
+
+    func testDeadlineAtRiskIsNamed() {
+        waitForResult()
+        let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Gefährdete Fristen")).firstMatch
+        scrollTo(header)
+        XCTAssertTrue(element(containing: "Klausur Statistik").waitForExistence(timeout: Self.timeout),
+                      "The deadline Klausur Statistik is not named")
+    }
+
+    func testDiscardAndAcceptSitInDifferentBars() {
+        waitForResult()
+        XCTAssertTrue(sheetBar.buttons["Verwerfen"].exists, "Verwerfen is not in the navigation bar")
+        XCTAssertFalse(sheetBar.buttons["Übernehmen …"].exists, "Übernehmen … sits in the navigation bar")
+        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "Übernehmen … is missing")
+        XCTAssertGreaterThan(acceptButton.frame.minY, sheetBar.frame.maxY, "Übernehmen … does not sit below the navigation bar")
+    }
+
+    func testFirstHeadingAfterTheInputIsTheSummary() {
+        waitForResult()
+        let location = app.textFields[AccessibilityID.EventProbe.location]
+        XCTAssertTrue(location.exists, "The field Ort is missing")
+        XCTAssertGreaterThanOrEqual(summary.frame.minY, location.frame.maxY, "The summary does not follow the input")
+        for title in ["Verdrängt", "Gefährdete Fristen", "Freie Zeit"] {
+            let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            if header.exists {
+                XCTAssertLessThan(summary.frame.minY, header.frame.minY, "The section \(title) comes before the summary")
+            }
+        }
+    }
+
+    func testInputChangeRecomputes() {
+        waitForResult()
+        let before = summary.label
+        let toggle = app.switches[AccessibilityID.EventProbe.allDay]
+        XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
+        toggle.tap()
+        eventually("The result did not change after the input changed") { summary.exists && summary.label != before }
+    }
+
+    // MARK: Confirming, writing, undoing (Task 3.4)
+
+    func testAcceptAsksBeforeWriting() {
+        waitForResult()
+        openConfirmation()
+        XCTAssertTrue(app.buttons["Trotzdem eintragen"].waitForExistence(timeout: Self.timeout), "Trotzdem eintragen is missing")
+        XCTAssertTrue(app.buttons["Zurück zur Probe"].exists, "Zurück zur Probe is missing")
+        XCTAssertFalse(app.buttons["Rückgängig"].exists, "Something was written before the confirmation")
+    }
+
+    func testBackToTheProbeWritesNothing() {
+        waitForResult()
+        openConfirmation()
+        tapButton("Zurück zur Probe")
+        waitUntilGone(app.navigationBars["Termin eintragen?"])
+        XCTAssertTrue(sheetBar.exists, "The probe is gone after Zurück zur Probe")
+        XCTAssertEqual(titleField.value as? String, "Zahnarzt", "The input was lost")
+        XCTAssertTrue(acceptButton.waitForExistence(timeout: Self.timeout), "Übernehmen … is missing after Zurück zur Probe")
+        XCTAssertFalse(app.buttons["Rückgängig"].exists, "Something was written")
+    }
+
+    func testConfirmedEventAppearsOnItsDayWithUndo() {
+        waitForResult()
+        openConfirmation()
+        tapButton("Trotzdem eintragen")
+        waitUntilGone(sheetBar)
+        XCTAssertTrue(app.buttons["Rückgängig"].waitForExistence(timeout: Self.timeout), "The capsule with Rückgängig is missing")
+        XCTAssertTrue(element(containing: "Termin eingetragen").exists, "The capsule does not say Termin eingetragen")
+        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
+    }
+
+    func testUndoRemovesTheEvent() {
+        waitForResult()
+        openConfirmation()
+        tapButton("Trotzdem eintragen")
+        waitUntilGone(sheetBar)
+        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahnarzt")).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The event is not in the day view of its day")
+        tapButton("Rückgängig")
+        waitUntilGone(entry)
+    }
+
+    func testProbeFromTheEventFormKeepsCalendarAndLocation() {
+        openNewEventForm()
+        type("Zahnarzt", into: app.textFields["Titel"])
+        type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
+        tapButton(AccessibilityID.EventEdit.checkConsequences)
+        waitForResult()
+        XCTAssertEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber",
+                       "The location of the form is not in the probe")
+        openConfirmation()
+        XCTAssertTrue(element(containing: "Praxis Weber").exists, "The confirmation does not name the place")
+    }
+
+    func testDiscardFromTheFormReturnsToTheForm() {
+        openNewEventForm()
+        type("Zahnarzt", into: app.textFields["Titel"])
+        tapButton(AccessibilityID.EventEdit.checkConsequences)
+        waitForResult()
+        discardButton.tap()
+        waitUntilGone(sheetBar)
+        XCTAssertTrue(app.textFields["Titel"].waitForExistence(timeout: Self.timeout), "The form is gone after Verwerfen")
+        XCTAssertEqual(app.textFields["Titel"].value as? String, "Zahnarzt", "The form lost its input")
+    }
+
+    func testWriteFailureKeepsTheInput() {
+        waitForResult()
+        openConfirmation()
+        tapButton("Trotzdem eintragen")
+        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
+        app.alerts["Termin nicht gesichert"].buttons["OK"].tap()
+        XCTAssertTrue(sheetBar.exists, "The probe closed after the failure")
+        XCTAssertEqual(titleField.value as? String, "Zahnarzt", "The input was lost after the failure")
+    }
+
+    // MARK: Special states (Task 3.5)
+
+    func testFitsWithoutConsequences() {
+        waitForResult()
+        XCTAssertTrue(summary.label.contains("Passt ohne Folgen"), "The result is not Passt ohne Folgen: \(summary.label)")
+        openConfirmation()
+        XCTAssertTrue(app.buttons["Termin eintragen"].waitForExistence(timeout: Self.timeout),
+                      "Without consequences the button is Termin eintragen")
+    }
+
+    func testDayOffSaysItCostsNoWorkingTime() {
+        waitForResult()
+        XCTAssertTrue(summary.label.contains("Kein Arbeitstag"), "The day off is not named: \(summary.label)")
+        XCTAssertTrue(element(containing: "keine Arbeitszeit").waitForExistence(timeout: Self.timeout),
+                      "The text does not say that the event costs no working time")
+    }
+
+    func testNoCalendarAccessOffersTheSettings() {
+        waitForProbe()
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout),
+                      "Einstellungen öffnen is missing")
+        XCTAssertFalse(acceptButton.exists, "Übernehmen … is offered without calendar access")
+        XCTAssertTrue(discardButton.label == "Schließen", "The sheet does not offer Schließen: \(discardButton.label)")
+    }
+
+    func testCappedRangeNamesTheUncheckedDeadlines() {
+        waitForResult()
+        let note = app.descendants(matching: .any)[AccessibilityID.EventProbe.coverageNote].firstMatch
+        scrollTo(note)
+        XCTAssertTrue(note.label.contains("Fristen nach dem"), "The note does not name the unchecked deadlines: \(note.label)")
+    }
+
+    func testFarDraftNamesTheUncheckedDeadlines() {
+        waitForResult()
+        let note = app.descendants(matching: .any)[AccessibilityID.EventProbe.coverageNote].firstMatch
+        scrollTo(note)
+        XCTAssertTrue(note.label.contains("Fristen vor dem"), "The note does not name the unchecked deadlines: \(note.label)")
+    }
+
+    func testAllDayHidesDurationAndTravel() {
+        waitForResult()
+        XCTAssertTrue(app.steppers[AccessibilityID.EventProbe.duration].exists, "The duration is missing for a timed draft")
+        app.switches[AccessibilityID.EventProbe.allDay].tap()
+        waitUntilGone(app.steppers[AccessibilityID.EventProbe.duration])
+        XCTAssertFalse(app.switches[AccessibilityID.EventProbe.noTravel].exists, "The travel time stays for an all-day draft")
+    }
+
+    // MARK: Accessibility audits (one launch each, design TP1, TP2b, TP3a, c, d, e)
+
+    func testProbePreviewAudit() throws {
+        waitForResult()
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Vorschau", for: .all)
+    }
+
+    func testProbeDeadlineAudit() throws {
+        waitForResult()
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Frist gefährdet", for: .all)
+    }
+
+    func testProbeConfirmAudit() throws {
+        waitForResult()
+        openConfirmation()
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Bestätigung", for: .all)
+    }
+
+    func testProbeFitsAudit() throws {
+        waitForResult()
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Passt ohne Folgen", for: .all)
+    }
+
+    func testProbeUnavailableAudit() throws {
+        waitForProbe()
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Kein Zugriff", for: .all)
+    }
+
+    func testProbeWriteFailureAudit() throws {
+        waitForResult()
+        openConfirmation()
+        tapButton("Trotzdem eintragen")
+        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Schreibfehler", for: .all)
+    }
+
+    func testProbeDayOffAudit() throws {
+        waitForResult()
+        try AuditAllowlist.audit(app, screen: "Terminprobe › Kein Arbeitstag", for: .all)
+    }
+
+    func testEventFormWithLocationAudit() throws {
+        openNewEventForm()
+        type("Zahnarzt", into: app.textFields["Titel"])
+        type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
+        app.keyboards.buttons["return"].firstMatch.tap()
+        try AuditAllowlist.audit(app, screen: "Neuer Termin › mit Ort", for: .all)
     }
 
     // MARK: Field "Ort" (TP-E12a)
@@ -37,5 +372,49 @@ final class EventProbeUITests: UITestCase {
         let field = app.textFields[AccessibilityID.EventEdit.location]
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The field Ort is missing in the form of the saved event")
         XCTAssertEqual(field.value as? String, location, "The location was not kept")
+    }
+}
+
+/// The event probe in the largest text size (AX5) and dark mode: clipped text and contrast. Nightly only, like the other AX5 variants.
+final class EventProbeLargeTextUITests: EventProbeUITestCase {
+    override var sizeArguments: [String] { ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] }
+
+    private func audit(_ screen: String) throws {
+        try AuditAllowlist.audit(app, screen: "AX5/dark " + screen, for: [.textClipped, .contrast])
+    }
+
+    func testProbePreviewAuditLargestTextAndDark() throws {
+        waitForResult()
+        try audit("Terminprobe › Vorschau")
+    }
+
+    func testProbeDeadlineAuditLargestTextAndDark() throws {
+        waitForResult()
+        try audit("Terminprobe › Frist gefährdet")
+    }
+
+    func testProbeConfirmAuditLargestTextAndDark() throws {
+        waitForResult()
+        openConfirmation()
+        try audit("Terminprobe › Bestätigung")
+    }
+
+    func testProbeFitsAuditLargestTextAndDark() throws {
+        waitForResult()
+        try audit("Terminprobe › Passt ohne Folgen")
+    }
+
+    func testProbeUnavailableAuditLargestTextAndDark() throws {
+        waitForProbe()
+        XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
+        try audit("Terminprobe › Kein Zugriff")
+    }
+
+    func testProbeWriteFailureAuditLargestTextAndDark() throws {
+        waitForResult()
+        openConfirmation()
+        tapButton("Trotzdem eintragen")
+        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
+        try audit("Terminprobe › Schreibfehler")
     }
 }
