@@ -157,6 +157,7 @@ enum SettingsSearchIndex {
         .init(page: .reminderDefaults, keywords: "Erinnerungen, Benachrichtigungen, Standard, Vorlauf, Zeitblöcke, Termine"),
         .init(page: .quietHours, keywords: "Nicht stören, Stille, Nacht, Fokus-Filter, Benachrichtigungen"),
         .init(page: .friends, keywords: "Kontakte, Melden, Ampel, Rhythmus, Kreise, Besuch, Treffen, Telefonat"),
+        .init(page: .finance, keywords: "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel"),
     ]
 
     // MARK: Single settings
@@ -223,6 +224,10 @@ enum SettingsSearchIndex {
         .init("friends.evening", "Freunde in der Abendroutine fragen", on: .friends, keywords: "Wen hast du gesehen, Abend"),
         .init("friends.calendar", "Vorschläge aus dem Kalender", on: .friends, keywords: "Termine, Treffen, Freunde"),
         .init("friends.deleteAll", "Alle Freunde löschen", on: .friends, keywords: "Entfernen, Zurücksetzen"),
+        // Finanzen
+        .init("finance.enabled", "Finanzen verwenden", on: .finance, keywords: "Modul, Geld, Konten"),
+        .init("finance.lock", "Finanzen mit Face ID schützen", on: .finance, keywords: "Sperre, Gerätecode, Entsperren"),
+        .init("finance.deleteAll", "Alle Finanzdaten löschen", on: .finance, keywords: "Entfernen, Zurücksetzen"),
         .init("notifications.github", "GitHub-Issues", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben, Fristen"),
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),

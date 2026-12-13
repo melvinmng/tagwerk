@@ -98,6 +98,8 @@ final class AppEnvironment {
     let friendsStore: FriendsStore
     /// The finance data (accounts, balances, items, goals, calculations). Nothing of it goes to the AI, the widget or the assistant's tools.
     let financeStore: FinanceStore
+    /// The finance data as the views read them: the switch of the module and the figures of the overview. Created at first use.
+    @ObservationIgnored private(set) lazy var finance = FinanceModel(store: financeStore, lock: financeLock, settings: settings)
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })

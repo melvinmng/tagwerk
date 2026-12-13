@@ -287,6 +287,63 @@ enum AccessibilityID {
         static let checkboxTaskButton = "noteEditor.checkboxTask"
     }
 
+    enum Finance {
+        /// The row "Finanzen" at the head of "Aufgaben".
+        static let entryRow = "tasks.finance"
+        /// The switches and rows of Einstellungen › Finanzen.
+        static let settingsEnabled = "finance.settings.enabled"
+        static let settingsLock = "finance.settings.lock"
+        static let settingsInBackup = "finance.settings.inBackup"
+        static let settingsEncryption = "finance.settings.encryption"
+        static let settingsVariableSpending = "finance.settings.variableSpending"
+        static let settingsMargin = "finance.settings.margin"
+        static let settingsBuffer = "finance.settings.buffer"
+        static let settingsDeleteAll = "finance.settings.deleteAll"
+        static let settingsDeleteAllConfirm = "finance.settings.deleteAllConfirm"
+        /// "Verstanden" of the sheet at the first switching on.
+        static let introDone = "finance.intro.done"
+        /// The question about the backup encryption after the sheet: its two buttons.
+        static let encryptionSetUp = "finance.encryptionPrompt.setUp"
+        static let encryptionNotNow = "finance.encryptionPrompt.notNow"
+        /// The lock screen: "Entsperren"; the lock button in the bar of the pages.
+        static let unlock = "finance.unlock"
+        static let lockButton = "finance.lock"
+        /// The page of the area while it is switched off (an old path in the stack).
+        static let switchedOff = "finance.switchedOff"
+        /// The head of the overview and its notice about old balances.
+        static let netWorth = "finance.netWorth"
+        static let staleHint = "finance.staleHint"
+        static let staleHintButton = "finance.staleHint.button"
+        /// "Stände eintragen" in the section "Konten", "Konto hinzufügen" and the empty state.
+        static let balances = "finance.balances"
+        static let addAccount = "finance.addAccount"
+        static let emptyAddAccount = "finance.empty.addAccount"
+        static let emptyState = "finance.empty"
+        /// The row of an account on the overview, named by the account.
+        static func accountRow(_ name: String) -> String { "finance.account.\(name)" }
+        /// The sheet of an account.
+        static let accountName = "financeAccount.name"
+        static let accountKind = "financeAccount.kind"
+        static let accountLiquid = "financeAccount.liquid"
+        static let accountNote = "financeAccount.note"
+        static let accountFirstBalance = "financeAccount.firstBalance"
+        static let accountSave = "financeAccount.save"
+        static let accountCancel = "financeAccount.cancel"
+        /// The sheet "Stände eintragen": the date, one field per account (named by the account) and "Sichern".
+        static let balancesDate = "financeBalances.date"
+        static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
+        static let balancesSave = "financeBalances.save"
+        static let balancesCancel = "financeBalances.cancel"
+        /// The page of an account: archive, delete and a row of the history (named by the day key).
+        static let historyArchive = "financeHistory.archive"
+        static let historyDelete = "financeHistory.delete"
+        static let historyDeleteConfirm = "financeHistory.deleteConfirm"
+        static let historyEdit = "financeHistory.edit"
+        static func historyRow(_ dayKey: String) -> String { "financeHistory.row.\(dayKey)" }
+        /// The "±" key above the keyboard of a money field.
+        static let moneySign = "finance.money.sign"
+    }
+
     enum Common {
         /// The symbol button above the keyboard that closes it.
         static let hideKeyboard = "common.hideKeyboard"

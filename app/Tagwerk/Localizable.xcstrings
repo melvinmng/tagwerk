@@ -5517,6 +5517,26 @@
         }
       }
     },
+    "Alle Finanzdaten löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data"
+          }
+        }
+      }
+    },
+    "Alle Finanzdaten löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data?"
+          }
+        }
+      }
+    },
     "Alle Freunde löschen": {
       "localizations": {
         "en": {
@@ -6939,6 +6959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assistant"
+          }
+        }
+      }
+    },
+    "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant, planning, search, widgets and Siri do not see any finance data."
           }
         }
       }
@@ -8604,6 +8634,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stays on the iPhone: locked notes never go to ChatGPT, not even when unlocked."
+          }
+        }
+      }
+    },
+    "Bleibt auf diesem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on this iPhone"
           }
         }
       }
@@ -10681,6 +10721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The data could not be loaded."
+          }
+        }
+      }
+    },
+    "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The data live only in Tagwerk. A backup holds them only encrypted."
           }
         }
       }
@@ -14129,6 +14179,26 @@
         }
       }
     },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Die Verschlüsselung ist gerade aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. Encryption is currently off."
+          }
+        }
+      }
+    },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Solange die Verschlüsselung aus ist, fehlen sie in der Datei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. While encryption is off, they are missing from the file."
+          }
+        }
+      }
+    },
     "Finanzen": {
       "localizations": {
         "en": {
@@ -14145,6 +14215,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finance (encrypted)"
+          }
+        }
+      }
+    },
+    "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance stays on this iPhone. The AI features, widgets and search do not see it."
+          }
+        }
+      }
+    },
+    "Finanzen mit Face ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Face ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Gerätecode schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with the device passcode"
+          }
+        }
+      }
+    },
+    "Finanzen mit Optic ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Optic ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Touch ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Touch ID"
+          }
+        }
+      }
+    },
+    "Finanzen verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Finance"
           }
         }
       }
@@ -15054,6 +15184,16 @@
         }
       }
     },
+    "Für die KI unsichtbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invisible to the AI"
+          }
+        }
+      }
+    },
     "Für die Online-Suche fehlt deine Kontaktadresse.": {
       "extractionState": "stale",
       "localizations": {
@@ -15431,6 +15571,16 @@
         }
       }
     },
+    "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money, Account, Accounts, Net worth, Forecast, Calculator, Loan, Savings plan, Savings goal"
+          }
+        }
+      }
+    },
     "Gelesen: %@": {
       "localizations": {
         "en": {
@@ -15785,6 +15935,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated effort in hours"
+          }
+        }
+      }
+    },
+    "Geschützt mit Face ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Face ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Optic ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Optic ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Touch ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Touch ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit dem Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with the device passcode"
           }
         }
       }
@@ -17983,6 +18173,16 @@
         }
       }
     },
+    "In die Sicherung aufnehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include in the backup"
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
@@ -19504,6 +19704,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contacts, Get in touch, Lamp, Rhythm, Circles, Visit, Meeting, Call"
+          }
+        }
+      }
+    },
+    "Konten, Stände, Posten, Sparziele und Rechnungen werden gelöscht. Die Schalter bleiben, wie sie sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts, balances, items, savings goals and calculations will be deleted. The switches stay as they are."
           }
         }
       }
@@ -21673,6 +21883,16 @@
         }
       }
     },
+    "Modul, Geld, Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, Money, Accounts"
+          }
+        }
+      }
+    },
     "Monat": {
       "localizations": {
         "en": {
@@ -23653,6 +23873,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without a due date, the repeat is removed."
+          }
+        }
+      }
+    },
+    "Ohne Gerätecode lässt sich nichts sperren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a device passcode nothing can be locked."
           }
         }
       }
@@ -25928,6 +26158,16 @@
         }
       }
     },
+    "Schutz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
+          }
+        }
+      }
+    },
     "Schwimmen": {
       "localizations": {
         "en": {
@@ -26452,6 +26692,16 @@
         }
       }
     },
+    "Sicherung verschlüsseln?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypt the backup?"
+          }
+        }
+      }
+    },
     "Sicherung vom %@": {
       "localizations": {
         "en": {
@@ -26840,6 +27090,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove lock"
+          }
+        }
+      }
+    },
+    "Sperre, Gerätecode, Entsperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock, Passcode, Unlock"
           }
         }
       }
@@ -29597,6 +29857,26 @@
         }
       }
     },
+    "Verschlüsselung der Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup encryption"
+          }
+        }
+      }
+    },
+    "Verschlüsselung einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up encryption"
+          }
+        }
+      }
+    },
     "Verschlüsselung einschalten": {
       "localizations": {
         "en": {
@@ -29663,6 +29943,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verses"
+          }
+        }
+      }
+    },
+    "Verstanden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
           }
         }
       }
