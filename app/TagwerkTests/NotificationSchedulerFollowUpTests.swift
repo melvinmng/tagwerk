@@ -182,6 +182,24 @@ struct NotificationSchedulerFollowUpTests {
         #expect(center.pendingIDs == [waitID("Issue", source: .github)])
     }
 
+    @Test func sourceSwitchOffWhileSourceNotLoaded_removesOnlyTheDueRequest() async {
+        let task = makeTask("Issue", source: .github, due: due(24))
+        github.tasks = [task]
+        let list = await loadedList()
+        mark(task, followUp: day(20))
+        let scheduler = makeScheduler(list)
+        await scheduler.reschedule()
+        let followUp = waitID("Issue", source: .github)
+        #expect(center.pendingIDs == [dueID("Issue", source: .github), followUp])
+
+        github.readError = .failed("kaputt")
+        await list.reload()
+        settings.githubTaskNotifications = false
+        await scheduler.reschedule()
+
+        #expect(center.pendingIDs == [followUp])
+    }
+
     @Test func signedOutSource_plansNoFollowUps() async {
         let task = makeTask("Issue", source: .github)
         github.tasks = [task]
