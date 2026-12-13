@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tagwerk · Terminprobe · Mockup TP3</title>
+<style>
+  /* Page chrome follows the host theme; the phone screens depict the app in iOS dark or light mode. */
+  :root { color-scheme: light dark; }
+  body { font: 14px system-ui, -apple-system, sans-serif; color: CanvasText; background: Canvas; margin: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 30px 0 4px; padding-top: 14px; border-top: 1px solid rgba(128,128,128,.3); }
+  .lead { color: #777; margin: 0 0 12px; line-height: 1.5; max-width: 1040px; }
+  .lead b, .pc b, .label b { color: CanvasText; }
+  .modes { font-size: 13px; margin: 0 0 16px; color: #777; }
+  .modes a { color: inherit; margin-right: 10px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 26px 22px; align-items: flex-start; }
+  .shot { margin: 0; width: 409px; max-width: 100%; }
+  .label { font: 600 13px system-ui; color: #777; margin: 0 0 8px 4px; }
+  .code { display: inline-block; background: rgba(128,128,128,.28); color: CanvasText; border-radius: 6px; padding: 1px 8px; font: 800 13px system-ui; margin-right: 4px; }
+  .pc { font-size: 12.5px; color: #777; line-height: 1.5; margin: 8px 4px 0; }
+  .box { border: 1px solid rgba(128,128,128,.4); background: rgba(128,128,128,.07); border-radius: 12px; padding: 12px 16px; margin-top: 18px; line-height: 1.55; font-size: 13px; max-width: 1040px; }
+  .box.warn { border-color: rgba(255,159,10,.6); background: rgba(255,159,10,.08); }
+  .box h3 { margin: 0 0 6px; font-size: 14px; }
+  .box ul { margin: 4px 0 0; padding-left: 20px; }
+  .box li { margin-bottom: 3px; }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(128,128,128,.16); padding: 1px 4px; border-radius: 4px; }
+
+  /* Appearance filter without scripts: mockup-TPn.html#hell, #dunkel; #e-hell and #e-dunkel also hide the page chrome (index). */
+  body:has(#hell:target) .shot.dark, body:has(#e-hell:target) .shot.dark,
+  body:has(#dunkel:target) .shot.light, body:has(#e-dunkel:target) .shot.light,
+  body:has(#e-hell:target) .chrome, body:has(#e-dunkel:target) .chrome { display: none; }
+  body:has(#e-hell:target), body:has(#e-dunkel:target) { margin: 8px; }
+
+  .phone {
+    --bg: #000; --sheet: #1c1c1e; --card: #2c2c2e; --card2: #3a3a3c; --sep: #48484a; --text: #fff; --sub: #a1a1a8;
+    --blue: #4da3ff; --bluefill: #0a84ff; --onblue: #fff;
+    --tg: #30d158; --to: #ff9f0a; --tr: #ff6961; --tob: rgba(255,159,10,.16); --trb: rgba(255,105,97,.16); --tgb: rgba(48,209,88,.15);
+    --teal: #5ac8e0; --tealb: rgba(90,200,224,.16); --tealh: rgba(90,200,224,.30);
+    --event: #5e5ce6; --eventb: rgba(94,92,230,.30); --block: #30d158; --blockb: rgba(48,209,88,.20);
+    --frame: #2a2a2c; --dim: rgba(0,0,0,.55);
+    width: 393px; height: 852px; box-sizing: content-box; border: 8px solid var(--frame); border-radius: 46px;
+    background: var(--sheet); color: var(--text); font: 15px -apple-system, "SF Pro Text", system-ui, sans-serif;
+    position: relative; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .phone.light {
+    --bg: #f2f2f7; --sheet: #f2f2f7; --card: #fff; --card2: #e5e5ea; --sep: #d1d1d6; --text: #000; --sub: #5f5f64;
+    --blue: #0062cc; --bluefill: #0a6fe8; --onblue: #fff;
+    --tg: #1f7a35; --to: #a84400; --tr: #b3261e; --tob: rgba(168,68,0,.11); --trb: rgba(179,38,30,.10); --tgb: rgba(31,122,53,.11);
+    --teal: #00687a; --tealb: rgba(0,104,122,.10); --tealh: rgba(0,104,122,.22);
+    --event: #4b49c8; --eventb: rgba(75,73,200,.16); --block: #1f7a35; --blockb: rgba(31,122,53,.14);
+    --frame: #c7c7cc; --dim: rgba(0,0,0,.32);
+  }
+  .phone.short { height: 640px; }
+  .status { height: 44px; flex: none; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 30px 6px; font: 600 15px system-ui; }
+  .status .bat { width: 24px; height: 11px; border: 1.5px solid var(--text); border-radius: 3.5px; opacity: .85; position: relative; }
+  .status .bat::before { content: ""; position: absolute; inset: 1.5px; right: 6px; background: var(--text); border-radius: 1.5px; }
+  .grab { width: 36px; height: 5px; border-radius: 99px; background: var(--sep); margin: 0 auto 2px; flex: none; }
+  .nav { height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .nav .l, .nav .r { color: var(--blue); font-size: 16px; min-width: 96px; }
+  .nav .r { text-align: right; }
+  .nav .t { font: 600 16px system-ui; }
+  .scroll { flex: 1; min-height: 0; overflow: hidden; padding: 0 14px; }
+  .bottom { flex: none; padding: 7px 16px 24px; border-top: 1px solid var(--sep); background: var(--sheet); }
+  .bottom small { display: block; text-align: center; color: var(--sub); font-size: 11.5px; margin-bottom: 6px; }
+  .pb { background: var(--bluefill); color: var(--onblue); text-align: center; font: 600 16px system-ui; border-radius: 14px; padding: 13px; }
+  .sb { color: var(--blue); text-align: center; font: 600 15px system-ui; border-radius: 14px; padding: 12px; background: var(--card); margin-top: 8px; }
+  .tb { color: var(--blue); text-align: center; font: 600 14px system-ui; border-radius: 11px; padding: 9px; background: var(--card2); margin-top: 9px; }
+  .home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 99px; background: var(--text); opacity: .55; }
+
+  .draft { display: inline-flex; align-items: center; gap: 6px; border: 1.5px dashed var(--teal); color: var(--teal); background: var(--tealb);
+           border-radius: 99px; padding: 3px 11px; font: 700 11.5px system-ui; letter-spacing: .3px; margin: 2px 0 8px; }
+  .fh { color: var(--sub); font: 600 11.5px system-ui; text-transform: uppercase; letter-spacing: .4px; margin: 10px 6px 4px; display: flex; justify-content: space-between; }
+  .fh i { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--blue); font-weight: 400; }
+  .ff { color: var(--sub); font-size: 11.5px; line-height: 1.4; margin: 5px 6px 0; }
+  .card { background: var(--card); border-radius: 14px; overflow: hidden; }
+  .card.pad { padding: 10px 12px; }
+  .fr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--sep); font-size: 14.5px; min-height: 20px; }
+  .fr:last-child { border-bottom: 0; }
+  .fr .k { color: var(--sub); font-size: 13.5px; flex: none; }
+  .fr .v { text-align: right; }
+  .fr .v small { display: block; color: var(--sub); font-size: 11.5px; }
+  .fr.three { padding: 0; align-items: stretch; }
+  .fr.three > div { flex: 1; padding: 6px 12px 7px; border-right: 1px solid var(--sep); }
+  .fr.three > div:last-child { border-right: 0; }
+  .fr.three small { display: block; color: var(--sub); font-size: 11px; }
+  .fr.three b { font: 600 14.5px system-ui; }
+  .off { opacity: .4; }
+
+  .sum { border-radius: 12px; padding: 7px 12px; margin-top: 8px; font: 600 12.5px/1.35 system-ui; display: flex; gap: 8px; align-items: flex-start; }
+  .sum.bad { background: var(--tob); color: var(--to); }
+  .sum.ok { background: var(--tgb); color: var(--tg); }
+  .sum.info { background: var(--card); color: var(--text); }
+  .sum small { display: block; font-weight: 400; font-size: 12px; color: var(--sub); margin-top: 2px; }
+
+  /* Timeline excerpt: 46 px per hour. */
+  .tl { position: relative; height: 186px; margin: 2px 0 0 0; }
+  .tl .h { position: absolute; left: 0; right: 0; border-top: 1px solid var(--sep); height: 0; }
+  .tl .h span { position: absolute; top: -8px; left: 0; width: 38px; font-size: 10.5px; color: var(--sub); background: var(--card); }
+  .tl .e { position: absolute; left: 46px; right: 0; border-radius: 7px; padding: 3px 7px; font-size: 11.5px; line-height: 1.25; box-sizing: border-box; overflow: hidden; }
+  .tl .e b { font-weight: 600; display: block; }
+  .tl .e small { font-size: 10.5px; opacity: .85; }
+  .tl .lunch { background: repeating-linear-gradient(135deg, var(--card2) 0 6px, transparent 6px 12px); color: var(--sub); }
+  .tl .blk { background: var(--blockb); border-left: 3px solid var(--block); }
+  .tl .ev { background: var(--eventb); border-left: 3px solid var(--event); }
+  .tl .dr { border: 1.5px dashed var(--teal); color: var(--teal);
+            background: repeating-linear-gradient(135deg, var(--tealb) 0 7px, var(--tealh) 7px 9px); }
+  .tl .tr { border: 1.5px dashed var(--teal); color: var(--teal); background: transparent; padding: 0 7px; font-size: 10.5px; display: flex; align-items: center; }
+  .tl .hit { position: absolute; left: 0; right: 0; top: 0; background: repeating-linear-gradient(135deg, var(--trb) 0 5px, transparent 5px 10px);
+             border-bottom: 1.5px solid var(--tr); }
+  .tl .hitl { position: absolute; left: 8px; top: 5px; font: 700 10.5px/1.2 system-ui; color: var(--tr); }
+  .tl .left { right: 44%; }
+  .tl .right { left: calc(46px + 58% - 26px); }
+
+  .cap2 { display: flex; gap: 12px; }
+  .cap2 > div { flex: 1; min-width: 0; }
+  .cap2 .w { font: 600 11px system-ui; text-transform: uppercase; letter-spacing: .4px; color: var(--sub); }
+  .cap2 .n { font: 700 17px system-ui; margin-top: 1px; }
+  .cap2 .n small { font: 400 12px system-ui; color: var(--sub); }
+  .bar { height: 6px; border-radius: 99px; background: var(--card2); overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--tg); }
+  .capx { font-size: 11.5px; color: var(--sub); line-height: 1.35; margin-top: 5px; }
+  .capx.red { color: var(--tr); }
+  .capx b { color: var(--to); font-weight: 600; }
+
+  .it { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--sep); }
+  .it:last-child { border-bottom: 0; }
+  .it .ic { width: 26px; height: 26px; border-radius: 7px; flex: none; display: grid; place-items: center; font: 700 13px system-ui; }
+  .it .ic.r { background: var(--trb); color: var(--tr); }
+  .it .ic.o { background: var(--tob); color: var(--to); }
+  .it .ic.g { background: var(--tgb); color: var(--tg); }
+  .it .ic.t { background: var(--tealb); color: var(--teal); }
+  .it .tx { flex: 1; min-width: 0; font-size: 14px; }
+  .it .tx b { font-weight: 600; display: block; }
+  .it .tx small { display: block; color: var(--sub); font-size: 12px; line-height: 1.4; margin-top: 1px; }
+  .it .tx .st { font-weight: 600; font-size: 12.5px; margin-top: 4px; }
+  .it .tx .st.r { color: var(--tr); } .it .tx .st.o { color: var(--to); } .it .tx .st.g { color: var(--tg); }
+  .it .ch { color: var(--sub); align-self: center; }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; color: var(--sub); margin-top: 3px; }
+  .kv b { color: var(--text); font-weight: 600; display: inline !important; }
+  .tag { display: inline-block; font: 600 11.5px system-ui; border-radius: 99px; padding: 2px 8px; margin: 5px 4px 0 0; }
+  .tag.r { background: var(--trb); color: var(--tr); } .tag.o { background: var(--tob); color: var(--to); } .tag.g { background: var(--tgb); color: var(--tg); }
+
+  .dimmer { position: absolute; inset: 0; background: var(--dim); }
+  .sheet2 { position: absolute; left: 0; right: 0; bottom: 0; background: var(--sheet); border-radius: 22px 22px 0 0; padding: 8px 16px 30px; }
+  .sheet2 h4 { font: 700 19px system-ui; margin: 8px 2px 10px; }
+  .warnbox { background: var(--tob); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 13px; line-height: 1.45; }
+  .warnbox b { color: var(--to); display: block; margin-bottom: 3px; font-size: 12.5px; }
+  .warnbox ul { margin: 0; padding-left: 17px; }
+  .alert { position: absolute; left: 50%; top: 336px; width: 272px; margin-left: -136px; background: var(--card); border-radius: 16px; text-align: center; overflow: hidden;
+           box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+  .alert b { display: block; font: 600 16px system-ui; padding: 18px 16px 2px; }
+  .alert p { font-size: 13px; margin: 0; padding: 0 16px 16px; line-height: 1.4; }
+  .alert .ok { border-top: 1px solid var(--sep); padding: 11px; color: var(--blue); font: 600 16px system-ui; }
+  .empty { text-align: center; padding: 34px 22px 10px; }
+  .empty .big { font-size: 40px; line-height: 1; color: var(--sub); }
+  .empty b { display: block; font: 700 18px system-ui; margin: 12px 0 6px; }
+  .empty p { color: var(--sub); font-size: 13.5px; line-height: 1.45; margin: 0; }
+</style>
+</head>
+<body>
+<span id="hell"></span><span id="dunkel"></span><span id="e-hell"></span><span id="e-dunkel"></span>
+<h1 class="chrome">TP3 · Leer- und Fehlerzustände</h1>
+<p class="lead chrome">Fünf Zustände derselben Seite, jeweils gekürzt auf den Teil, der sich ändert. Die Beispiele c und d nutzen den Entwurf aus TP1; a, b und e haben eigene Entwürfe. Die Zahlen in a folgen der Kapazitätsregel (30 min Termin, 10 min Puffer auf beiden Seiten).</p>
+<p class="modes chrome">Anzeige: <a href="#">hell und dunkel</a><a href="#hell">nur hell</a><a href="#dunkel">nur dunkel</a> · <a href="index.html">Übersicht</a></p>
+<div class="grid">
+<figure class="shot dark"><figcaption class="label"><span class="code">TP3a</span> <b>Passt ohne Folgen</b> · dunkel</figcaption><div class="phone short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Telefonat Vermieter</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Di., 22. Dez.</b></div><div><small>Beginn</small><b>17:00</b></div><div><small>Dauer</small><b>30 min</b></div></div>
+  </div>
+  <div class="sum ok"><span>✓</span><span>Passt ohne Folgen<small>Keine Frist gefährdet, nichts verdrängt, keine Überschneidung.</small></span></div>
+  <div class="fh"><span>Freie Zeit</span></div>
+  <div class="card pad">
+    <div class="cap2">
+      <div><div class="w">Vorher</div><div class="n">2 h 10 <small>frei von 6 h</small></div><div class="bar"><i style="width:64%"></i></div></div>
+      <div><div class="w">Mit Entwurf</div><div class="n">1 h 20 <small>frei von 5 h 10</small></div><div class="bar"><i style="width:74%"></i></div></div>
+    </div>
+    <div class="capx">30 min Termin und 10 min Puffer davor und danach</div>
+  </div>
+  <div class="ff" style="margin-top:10px">Alternativen: nicht nötig.</div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Grüner Satz statt der Abschnitte „Fristen“ und „Verdrängt“. Die freie Zeit wird trotzdem gezeigt. Alternativen entfallen (TP-E5).</p></figure>
+<figure class="shot light"><figcaption class="label"><span class="code">TP3a</span> <b>Passt ohne Folgen</b> · hell</figcaption><div class="phone light short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Telefonat Vermieter</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Di., 22. Dez.</b></div><div><small>Beginn</small><b>17:00</b></div><div><small>Dauer</small><b>30 min</b></div></div>
+  </div>
+  <div class="sum ok"><span>✓</span><span>Passt ohne Folgen<small>Keine Frist gefährdet, nichts verdrängt, keine Überschneidung.</small></span></div>
+  <div class="fh"><span>Freie Zeit</span></div>
+  <div class="card pad">
+    <div class="cap2">
+      <div><div class="w">Vorher</div><div class="n">2 h 10 <small>frei von 6 h</small></div><div class="bar"><i style="width:64%"></i></div></div>
+      <div><div class="w">Mit Entwurf</div><div class="n">1 h 20 <small>frei von 5 h 10</small></div><div class="bar"><i style="width:74%"></i></div></div>
+    </div>
+    <div class="capx">30 min Termin und 10 min Puffer davor und danach</div>
+  </div>
+  <div class="ff" style="margin-top:10px">Alternativen: nicht nötig.</div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Grüner Satz statt der Abschnitte „Fristen“ und „Verdrängt“. Die freie Zeit wird trotzdem gezeigt. Alternativen entfallen (TP-E5).</p></figure>
+<figure class="shot dark"><figcaption class="label"><span class="code">TP3b</span> <b>Keine Alternative gefunden</b> · dunkel</figcaption><div class="phone short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Blockseminar</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Do., 17. Dez.</b></div><div><small>Beginn</small><b>9:00</b></div><div><small>Dauer</small><b>8 h</b></div></div>
+  </div>
+  <div class="sum bad"><span>⚠</span><span>1 Frist gefährdet · 2 Blöcke verdrängt · 4 h 35 weniger frei</span></div>
+  <div class="fh"><span>Alternativen</span></div>
+  <div class="card pad">
+    <b style="font-weight:600">Keine Alternative gefunden</b>
+    <div class="ff" style="margin:3px 0 0">In den nächsten 7 Tagen ist keine Strecke von 8 h frei, die keine Frist gefährdet.</div>
+    <div class="tb">Suche auf 14 Tage erweitern</div>
+    <div class="tb">Dauer ändern</div>
+  </div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Die Folgen bleiben sichtbar. Statt der Vorschläge steht der Grund, mit zwei Wegen weiter. „Übernehmen …“ bleibt möglich: Die Person darf die Folgen in Kauf nehmen.</p></figure>
+<figure class="shot light"><figcaption class="label"><span class="code">TP3b</span> <b>Keine Alternative gefunden</b> · hell</figcaption><div class="phone light short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Blockseminar</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Do., 17. Dez.</b></div><div><small>Beginn</small><b>9:00</b></div><div><small>Dauer</small><b>8 h</b></div></div>
+  </div>
+  <div class="sum bad"><span>⚠</span><span>1 Frist gefährdet · 2 Blöcke verdrängt · 4 h 35 weniger frei</span></div>
+  <div class="fh"><span>Alternativen</span></div>
+  <div class="card pad">
+    <b style="font-weight:600">Keine Alternative gefunden</b>
+    <div class="ff" style="margin:3px 0 0">In den nächsten 7 Tagen ist keine Strecke von 8 h frei, die keine Frist gefährdet.</div>
+    <div class="tb">Suche auf 14 Tage erweitern</div>
+    <div class="tb">Dauer ändern</div>
+  </div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Die Folgen bleiben sichtbar. Statt der Vorschläge steht der Grund, mit zwei Wegen weiter. „Übernehmen …“ bleibt möglich: Die Person darf die Folgen in Kauf nehmen.</p></figure>
+<figure class="shot dark"><figcaption class="label"><span class="code">TP3c</span> <b>Keine Kalenderberechtigung</b> · dunkel</figcaption><div class="phone short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Schließen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="off">
+    <div class="draft">ENTWURF · nicht im Kalender</div>
+    <div class="card">
+      <div class="fr"><span class="k">Titel</span><span class="v">Zahnarzt</span></div>
+      <div class="fr three"><div><small>Tag</small><b>Do., 17. Dez.</b></div><div><small>Beginn</small><b>13:30</b></div><div><small>Dauer</small><b>1 h</b></div></div>
+    </div>
+  </div>
+  <div class="empty">
+    <div class="big">⊘</div>
+    <b>Kein Zugriff auf den Kalender</b>
+    <p>Ohne Zugriff kann Tagwerk die Folgen nicht rechnen. Die Probe liest deine Termine und ändert nichts.</p>
+  </div>
+  <div class="pb" style="margin:16px 6px 0">Einstellungen öffnen</div>
+  <div class="ff" style="text-align:center;margin-top:10px">Gilt auch, wenn nur „Termine hinzufügen“ erlaubt ist.</div>
+</div>
+<div class="home"></div>
+</div><p class="pc chrome">Ohne vollen Lesezugriff gibt es keine Rechnung und kein „Übernehmen“. Die Eingabe ist ausgegraut, links oben steht „Schließen“.</p></figure>
+<figure class="shot light"><figcaption class="label"><span class="code">TP3c</span> <b>Keine Kalenderberechtigung</b> · hell</figcaption><div class="phone light short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Schließen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="off">
+    <div class="draft">ENTWURF · nicht im Kalender</div>
+    <div class="card">
+      <div class="fr"><span class="k">Titel</span><span class="v">Zahnarzt</span></div>
+      <div class="fr three"><div><small>Tag</small><b>Do., 17. Dez.</b></div><div><small>Beginn</small><b>13:30</b></div><div><small>Dauer</small><b>1 h</b></div></div>
+    </div>
+  </div>
+  <div class="empty">
+    <div class="big">⊘</div>
+    <b>Kein Zugriff auf den Kalender</b>
+    <p>Ohne Zugriff kann Tagwerk die Folgen nicht rechnen. Die Probe liest deine Termine und ändert nichts.</p>
+  </div>
+  <div class="pb" style="margin:16px 6px 0">Einstellungen öffnen</div>
+  <div class="ff" style="text-align:center;margin-top:10px">Gilt auch, wenn nur „Termine hinzufügen“ erlaubt ist.</div>
+</div>
+<div class="home"></div>
+</div><p class="pc chrome">Ohne vollen Lesezugriff gibt es keine Rechnung und kein „Übernehmen“. Die Eingabe ist ausgegraut, links oben steht „Schließen“.</p></figure>
+<figure class="shot dark"><figcaption class="label"><span class="code">TP3d</span> <b>Schreibfehler beim Übernehmen</b> · dunkel</figcaption><div class="phone short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  
+<div class="card">
+  <div class="fr"><span class="k">Titel</span><span class="v">Zahnarzt</span></div>
+  <div class="fr three">
+    <div><small>Tag</small><b>Do., 17. Dez.</b></div>
+    <div><small>Beginn</small><b>13:30</b></div>
+    <div><small>Dauer</small><b>1 h</b></div>
+  </div>
+  <div class="fr"><span class="k">Ort</span><span class="v">Praxis Dr. Weber, Lindenstr. 4</span></div>
+  <div class="fr"><span class="k">Fahrzeit</span><span class="v">20 min je Weg ›<small>bekannter Weg · 13:10 los, 14:50 zurück</small></span></div>
+</div>
+
+  <div class="sum bad"><span>⚠</span><span>1 Frist gefährdet · 1 Block verdrängt · 50 min weniger frei</span></div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div>
+<div class="dimmer"></div>
+<div class="alert"><b>Termin nicht gesichert</b><p>Der Kalender „Privat“ lässt gerade keine Änderungen zu. Deine Eingaben sind noch da.</p><div class="ok">OK</div></div>
+<div class="home"></div>
+</div><p class="pc chrome">EventKit lehnt das Eintragen ab. Die Meldung nennt den Grund; nach „OK“ steht wieder die Vorschau mit <b>allen Eingaben und dem Ergebnis</b>.</p></figure>
+<figure class="shot light"><figcaption class="label"><span class="code">TP3d</span> <b>Schreibfehler beim Übernehmen</b> · hell</figcaption><div class="phone light short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  
+<div class="card">
+  <div class="fr"><span class="k">Titel</span><span class="v">Zahnarzt</span></div>
+  <div class="fr three">
+    <div><small>Tag</small><b>Do., 17. Dez.</b></div>
+    <div><small>Beginn</small><b>13:30</b></div>
+    <div><small>Dauer</small><b>1 h</b></div>
+  </div>
+  <div class="fr"><span class="k">Ort</span><span class="v">Praxis Dr. Weber, Lindenstr. 4</span></div>
+  <div class="fr"><span class="k">Fahrzeit</span><span class="v">20 min je Weg ›<small>bekannter Weg · 13:10 los, 14:50 zurück</small></span></div>
+</div>
+
+  <div class="sum bad"><span>⚠</span><span>1 Frist gefährdet · 1 Block verdrängt · 50 min weniger frei</span></div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div>
+<div class="dimmer"></div>
+<div class="alert"><b>Termin nicht gesichert</b><p>Der Kalender „Privat“ lässt gerade keine Änderungen zu. Deine Eingaben sind noch da.</p><div class="ok">OK</div></div>
+<div class="home"></div>
+</div><p class="pc chrome">EventKit lehnt das Eintragen ab. Die Meldung nennt den Grund; nach „OK“ steht wieder die Vorschau mit <b>allen Eingaben und dem Ergebnis</b>.</p></figure>
+<figure class="shot dark"><figcaption class="label"><span class="code">TP3e</span> <b>Tag ohne Arbeitszeit</b> · dunkel</figcaption><div class="phone short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Umzug helfen</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Sa., 19. Dez.</b></div><div><small>Beginn</small><b>10:00</b></div><div><small>Dauer</small><b>3 h</b></div></div>
+  </div>
+  <div class="sum info"><span>ⓘ</span><span>Kein Arbeitstag<small>Der Termin kostet keine Arbeitszeit. Keine Überschneidung, keine Frist betroffen.</small></span></div>
+  <div class="fh"><span>Freie Zeit</span></div>
+  <div class="card pad">
+    <div class="cap2">
+      <div><div class="w">Vorher</div><div class="n" style="font-size:15px">kein Arbeitstag</div></div>
+      <div><div class="w">Mit Entwurf</div><div class="n" style="font-size:15px">kein Arbeitstag</div></div>
+    </div>
+    <div class="capx">Soll der Samstag zählen, stelle die Arbeitszeit für diesen Tag in der Tagesansicht ein.</div>
+  </div>
+  <div class="ff" style="margin-top:10px">Alternativen: nicht nötig.</div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Neutraler Hinweis statt Warnung: Ein freier Tag hat keine Kapazität, die der Termin kosten könnte. Überschneidungen und Fristen würden trotzdem gemeldet.</p></figure>
+<figure class="shot light"><figcaption class="label"><span class="code">TP3e</span> <b>Tag ohne Arbeitszeit</b> · hell</figcaption><div class="phone light short">
+<div class="status"><span>9:41</span><span class="bat"></span></div><div class="grab"></div><div class="nav"><span class="l">Verwerfen</span><span class="t">Terminprobe</span><span class="r"></span></div>
+<div class="scroll">
+  <div class="draft">ENTWURF · nicht im Kalender</div>
+  <div class="card">
+    <div class="fr"><span class="k">Titel</span><span class="v">Umzug helfen</span></div>
+    <div class="fr three"><div><small>Tag</small><b>Sa., 19. Dez.</b></div><div><small>Beginn</small><b>10:00</b></div><div><small>Dauer</small><b>3 h</b></div></div>
+  </div>
+  <div class="sum info"><span>ⓘ</span><span>Kein Arbeitstag<small>Der Termin kostet keine Arbeitszeit. Keine Überschneidung, keine Frist betroffen.</small></span></div>
+  <div class="fh"><span>Freie Zeit</span></div>
+  <div class="card pad">
+    <div class="cap2">
+      <div><div class="w">Vorher</div><div class="n" style="font-size:15px">kein Arbeitstag</div></div>
+      <div><div class="w">Mit Entwurf</div><div class="n" style="font-size:15px">kein Arbeitstag</div></div>
+    </div>
+    <div class="capx">Soll der Samstag zählen, stelle die Arbeitszeit für diesen Tag in der Tagesansicht ein.</div>
+  </div>
+  <div class="ff" style="margin-top:10px">Alternativen: nicht nötig.</div>
+</div>
+<div class="bottom"><small>Trägt erst nach deiner Bestätigung ein</small><div class="pb">Übernehmen …</div></div><div class="home"></div>
+</div><p class="pc chrome">Neutraler Hinweis statt Warnung: Ein freier Tag hat keine Kapazität, die der Termin kosten könnte. Überschneidungen und Fristen würden trotzdem gemeldet.</p></figure>
+</div>
+<div class="chrome"><div class="box"><h3>Weitere Zustände ohne eigenes Bild (Texte in der Spec <code>docs/superpowers/specs/2026-12-12-event-probe-design.md</code>, Abschnitt 10)</h3><ul><li>Ganztägig: „Ganztägige Termine belegen in Tagwerk keine Arbeitszeit.“</li><li>Außerhalb der Arbeitszeit: „Liegt außerhalb der Arbeitszeit (9:00–18:00) und kostet keine freie Zeit.“</li><li>Über Mitternacht: zwei Tagesabschnitte im Ergebnis.</li><li>Fahrzeit unbekannt: „Fahrzeit unbekannt: ohne Fahrzeit gerechnet.“ mit Feld für Minuten.</li><li>Kalender hat sich geändert: „Der Kalender hat sich geändert. Die Probe wurde neu gerechnet.“</li></ul></div><div class="box warn"><h3>Nicht geprüft</h3>Farben, Abstände und Umbrüche sind Skizzen und nicht am Gerät geprüft. Das Blaugrün des Entwurfs ist entschieden (TP-E9a); sein Kontrast in Hell und Dunkel ist zu messen. Große Schriftgrößen sind nicht gezeichnet: Dort stehen „Vorher“ und „Mit Entwurf“ untereinander, und die Zeitleiste wird eine Liste.</div></div>
+</body>
+</html>
