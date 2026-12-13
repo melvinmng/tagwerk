@@ -175,3 +175,64 @@ public func probeCandidates(original: ProbeCandidate, minutes: Int, travelBefore
     }
     return result
 }
+
+// MARK: - Choice
+
+/// Calendar days between two days, without a time zone: a day is a date here, so a fixed calendar counts them.
+private let dayCounter: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+    return calendar
+}()
+
+/// A candidate with the impact the pipeline found for it.
+public typealias CheckedProbeCandidate = (candidate: ProbeCandidate, impact: ProbeImpact)
+
+/// Nearer places first (design 8.4 from the second criterion on): the same day before another day, the smaller distance in
+/// days, then in minutes, then the earlier one.
+private func isNearer(_ lhs: ProbeCandidate, _ rhs: ProbeCandidate, to original: ProbeCandidate) -> Bool {
+    func key(_ candidate: ProbeCandidate) -> [Int] {
+        let days = abs(original.day.days(to: candidate.day, calendar: dayCounter))
+        return [days == 0 ? 0 : 1, days, abs(candidate.startWallMinutes - original.startWallMinutes),
+                candidate.day.year, candidate.day.month, candidate.day.day, candidate.startWallMinutes]
+    }
+    return key(lhs).lexicographicallyPrecedes(key(rhs))
+}
+
+private func isInThePast(_ impact: ProbeImpact) -> Bool {
+    impact.days.contains { $0.notes.contains(.inThePast) }
+}
+
+/// The best two of the checked candidates that are strictly better than the original. Pure.
+///
+/// A candidate counts when it puts no deadline at risk, displaces no block and has a smaller score than the original; with
+/// an original without consequences there is nothing to improve and the result is empty. The candidates are ordered by
+/// score, then the same day before another day, the smaller distance (days, then minutes) and the earlier start. Of those
+/// the best two are shown that differ: another day or at least 60 minutes apart. Never filled up: fewer than two found
+/// means fewer than two shown.
+public func probeAlternatives(_ checked: [CheckedProbeCandidate], original: CheckedProbeCandidate) -> [CheckedProbeCandidate] {
+    guard original.impact.hasConsequences else { return [] }
+    let good = checked.filter { item in
+        item.impact.score.newDeadlineRisks == 0 && item.impact.score.displacedBlockMinutes == 0
+            && item.impact.score < original.impact.score && !isInThePast(item.impact)
+    }
+    let ranked = good.sorted { lhs, rhs in
+        if lhs.impact.score != rhs.impact.score { return lhs.impact.score < rhs.impact.score }
+        return isNearer(lhs.candidate, rhs.candidate, to: original.candidate)
+    }
+    guard let first = ranked.first else { return [] }
+    let second = ranked.dropFirst().first { item in
+        item.candidate.day != first.candidate.day
+            || abs(item.candidate.startWallMinutes - first.candidate.startWallMinutes) >= 60
+    }
+    return [first] + (second.map { [$0] } ?? [])
+}
+
+/// The checked candidates that only fail at a deadline: a new deadline at risk, no displaced block. They are named in the
+/// footnote "geprüft und verworfen", so that the nearest place is seen to have been checked. The nearest first. Pure.
+public func probeRejected(_ checked: [CheckedProbeCandidate], original: CheckedProbeCandidate) -> [CheckedProbeCandidate] {
+    guard original.impact.hasConsequences else { return [] }
+    return checked.filter { item in
+        item.impact.score.newDeadlineRisks > 0 && item.impact.score.displacedBlockMinutes == 0 && !isInThePast(item.impact)
+    }.sorted { isNearer($0.candidate, $1.candidate, to: original.candidate) }
+}

@@ -276,4 +276,154 @@ struct EventProbeAlternativesTests {
         let found = candidates(original(f.day(2), 13, 30), days: days(specs), context: f.context(firstDay: f.day(2), lastDay: f.day(2)))
         #expect(found.isEmpty)
     }
+
+    // MARK: Alternatives (8.3, 8.4)
+
+    private typealias Checked = (candidate: ProbeCandidate, impact: ProbeImpact)
+
+    /// An impact that carries only a score; enough for the choice, which reads the score and the displaced blocks.
+    private func impact(_ score: ProbeScore, inThePast: Bool = false) -> ProbeImpact {
+        var days: [ProbeImpact.Day] = []
+        if inThePast {
+            let empty = capacity(CapacityInput(hours: nil, lunchStartMinutes: 0, lunchMinutes: 0, bufferMinutes: 0,
+                                               busyIntervals: [], untimedPlannedMinutes: 0, estimatedCount: 0))
+            days = [ProbeImpact.Day(day: f.day(2), before: empty, after: empty, notes: [.inThePast])]
+        }
+        let consequences = score.newDeadlineRisks + score.displacedBlockMinutes + score.overlappedEvents + score.addedOverflowMinutes > 0
+        return ProbeImpact(days: days, deadlineRisks: [], alreadyAtRisk: [], coverage: f.context().coverage, score: score,
+                           hasConsequences: consequences)
+    }
+
+    private func checked(_ day: Int, _ hour: Int, _ minute: Int = 0, rule: ProbeCandidate.Rule = .sameTimeOtherDay,
+                         _ score: ProbeScore, inThePast: Bool = false) -> Checked {
+        (ProbeCandidate(day: f.day(day), startWallMinutes: wall(hour, minute), rule: rule), impact(score, inThePast: inThePast))
+    }
+
+    private let worse = ProbeScore(newDeadlineRisks: 1, displacedBlockMinutes: 60, overlappedEvents: 1, addedOverflowMinutes: 0,
+                                   lostFreeMinutes: 60)
+    private let clean = ProbeScore(lostFreeMinutes: 60)
+
+    private func draftOriginal() -> Checked { (original(f.day(2), 13, 30), impact(worse)) }
+
+    @Test func tp1_alternatives() {
+        let tp1 = Tp1()
+        let days = days(tp1.specs)
+        let context = tp1.fixture.context(firstDay: tp1.thursday, lastDay: tp1.thursday)
+        let start = original(tp1.thursday, 13, 30)
+        let starts = candidates(start, days: days, context: context)
+        func impact(of candidate: ProbeCandidate) -> ProbeImpact {
+            let end = (candidate.startWallMinutes / 60 + 1, candidate.startWallMinutes % 60)
+            let draft = tp1.fixture.draft(on: candidate.day, from: (candidate.startWallMinutes / 60, candidate.startWallMinutes % 60),
+                                          to: end, travel: 20)
+            return tp1.fixture.impact(tp1.specs, draft: draft, deadlines: [tp1.deadline], demands: tp1.demands)
+        }
+        let originalImpact = tp1.impact()
+        #expect(originalImpact.hasConsequences)
+        let checked = starts.map { (candidate: $0, impact: impact(of: $0)) }
+        let chosen = probeAlternatives(checked, original: (start, originalImpact))
+        #expect(chosen.map(\.candidate.day) == [tp1.friday, tp1.fixture.day(9)])
+        #expect(chosen.map(\.candidate.startWallMinutes) == [wall(13, 30), wall(13, 30)])
+        for item in chosen {
+            #expect(item.impact.score < originalImpact.score)
+            #expect(item.impact.score.newDeadlineRisks == 0 && item.impact.score.displacedBlockMinutes == 0)
+        }
+        // Thursday 10:30 is the nearest place, but the deadline would stay at risk (55 minutes are missing).
+        let thursdayMorning = checked.first { $0.candidate.day == tp1.thursday }
+        #expect(thursdayMorning?.candidate.startWallMinutes == wall(10, 30))
+        #expect(thursdayMorning?.impact.deadlineRisks.first?.reasons.contains(.notEnoughTime(missingMinutes: 55)) == true)
+        #expect(!chosen.contains { $0.candidate.day == tp1.thursday })
+        let rejected = probeRejected(checked, original: (start, originalImpact))
+        #expect(rejected.map(\.candidate) == [ProbeCandidate(day: tp1.thursday, startWallMinutes: wall(10, 30), rule: .sameDayNearest)])
+    }
+
+    @Test func alternative_hasNoRiskAndNoDisplacedBlock() {
+        let displaced = ProbeScore(newDeadlineRisks: 0, displacedBlockMinutes: 30, overlappedEvents: 0, addedOverflowMinutes: 0,
+                                   lostFreeMinutes: 0)
+        let risky = ProbeScore(newDeadlineRisks: 1, displacedBlockMinutes: 0, overlappedEvents: 0, addedOverflowMinutes: 0,
+                               lostFreeMinutes: 0)
+        let found = probeAlternatives([checked(3, 13, 30, displaced), checked(4, 13, 30, risky)], original: draftOriginal())
+        #expect(found.isEmpty)
+    }
+
+    @Test func alternative_mustBeStrictlyBetter() {
+        let same = checked(3, 13, 30, worse)
+        #expect(probeAlternatives([same], original: draftOriginal()).isEmpty)
+        // A smaller number that comes from a cheaper last digit only is better, too: it is a strictly smaller score.
+        let original = (candidate: original(f.day(2), 13, 30),
+                        impact: impact(ProbeScore(newDeadlineRisks: 0, displacedBlockMinutes: 0, overlappedEvents: 1,
+                                                  addedOverflowMinutes: 0, lostFreeMinutes: 60)))
+        let better = checked(3, 13, 30, ProbeScore(lostFreeMinutes: 60))
+        #expect(probeAlternatives([better], original: original).count == 1)
+        let equal = checked(3, 13, 30, ProbeScore(newDeadlineRisks: 0, displacedBlockMinutes: 0, overlappedEvents: 1,
+                                                  addedOverflowMinutes: 0, lostFreeMinutes: 60))
+        #expect(probeAlternatives([equal], original: original).isEmpty)
+    }
+
+    @Test func atMostTwo_andDistinct() {
+        let found = probeAlternatives([
+            checked(2, 10, 0, rule: .sameDayNearest, clean), checked(2, 10, 30, rule: .sameDayNearest, clean),
+            checked(3, 13, 30, clean), checked(4, 13, 30, clean)
+        ], original: draftOriginal())
+        #expect(found.count == 2)
+        // 10:30 is nearer than 10:00; 10:00 lies only 30 minutes away from it and is passed over for the next day.
+        #expect(found.map(\.candidate) == [
+            ProbeCandidate(day: f.day(2), startWallMinutes: wall(10, 30), rule: .sameDayNearest),
+            ProbeCandidate(day: f.day(3), startWallMinutes: wall(13, 30), rule: .sameTimeOtherDay)
+        ])
+        let sixty = probeAlternatives([checked(2, 10, 0, rule: .sameDayNearest, clean), checked(2, 12, 0, rule: .sameDayNearest, clean)],
+                                      original: draftOriginal())
+        // Two places on the same day 60 minutes or more apart are two alternatives.
+        #expect(sixty.count == 2)
+    }
+
+    @Test func order_rankThenSameDayThenDistance() {
+        let original = draftOriginal()
+        let best = ProbeScore(lostFreeMinutes: 10)
+        // A smaller score beats everything else.
+        let byScore = probeAlternatives([checked(3, 13, 30, clean), checked(6, 13, 30, best)], original: original)
+        #expect(byScore.first?.candidate.day == f.day(6))
+        // Equal scores: the same day before another day, although it is farther away in minutes.
+        let byDay = probeAlternatives([checked(3, 13, 30, clean), checked(2, 8, 0, rule: .sameDayNearest, clean)], original: original)
+        #expect(byDay.first?.candidate.day == f.day(2))
+        // Then the smaller distance in days.
+        let byDistance = probeAlternatives([checked(5, 13, 30, clean), checked(3, 13, 30, clean)], original: original)
+        #expect(byDistance.map(\.candidate.day) == [f.day(3), f.day(5)])
+        // Then the smaller distance in minutes on the same day.
+        let byMinutes = probeAlternatives([checked(2, 9, 0, rule: .sameDayNearest, clean), checked(2, 11, 30, rule: .sameDayNearest, clean)],
+                                          original: original)
+        #expect(byMinutes.map(\.candidate.startWallMinutes) == [wall(11, 30), wall(9, 0)])
+        // Then the earlier before the later one.
+        let early = probeAlternatives([checked(2, 14, 30, rule: .sameDayNearest, clean), checked(2, 12, 30, rule: .sameDayNearest, clean)],
+                                      original: original)
+        #expect(early.map(\.candidate.startWallMinutes) == [wall(12, 30), wall(14, 30)])
+    }
+
+    @Test func originalWithoutConsequences_hasNone() {
+        let none = (candidate: original(f.day(2), 13, 30), impact: impact(ProbeScore(lostFreeMinutes: 30)))
+        #expect(!none.impact.hasConsequences)
+        #expect(probeAlternatives([checked(3, 13, 30, ProbeScore(lostFreeMinutes: 10))], original: none).isEmpty)
+        #expect(probeRejected([checked(3, 13, 30, worse)], original: none).isEmpty)
+    }
+
+    @Test func oneAlternative_isReturnedAlone() {
+        let found = probeAlternatives([checked(3, 13, 30, clean), checked(4, 13, 30, worse)], original: draftOriginal())
+        #expect(found.count == 1)
+        #expect(found.first?.candidate.day == f.day(3))
+        #expect(probeAlternatives([], original: draftOriginal()).isEmpty)
+    }
+
+    @Test func anAlternativeInThePast_isNoAlternative() {
+        let found = probeAlternatives([checked(3, 13, 30, clean, inThePast: true)], original: draftOriginal())
+        #expect(found.isEmpty)
+    }
+
+    @Test func rejected_areTheNearestPlacesThatOnlyFailAtADeadline() {
+        let risky = ProbeScore(newDeadlineRisks: 1, lostFreeMinutes: 60)
+        let displaced = ProbeScore(newDeadlineRisks: 1, displacedBlockMinutes: 30, lostFreeMinutes: 60)
+        let items = [checked(5, 13, 30, risky), checked(2, 10, 30, rule: .sameDayNearest, risky), checked(3, 13, 30, displaced),
+                     checked(4, 13, 30, clean)]
+        let rejected = probeRejected(items, original: draftOriginal())
+        // The same day first, then the nearer day; a place with a displaced block is no near miss; a good one is no reject.
+        #expect(rejected.map(\.candidate.day) == [f.day(2), f.day(5)])
+    }
 }
