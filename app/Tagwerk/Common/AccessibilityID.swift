@@ -127,6 +127,20 @@ enum AccessibilityID {
         static func projectHit(_ title: String) -> String { "search.project.\(title)" }
     }
 
+    enum FriendsSearch {
+        /// A hit among the friends in the search; the whole name makes it unique.
+        static func hit(_ name: String) -> String { "search.friend.\(name)" }
+    }
+
+    /// The question "Wen hast du heute gesehen?" in the evening wrap-up.
+    enum FriendsEvening {
+        /// A chip, named by the given name (the whole name while two people share the given name).
+        static func chip(_ name: String) -> String { "friendsEvening.chip.\(name)" }
+        static let chipPrefix = "friendsEvening.chip."
+        /// "Andere …": the page "Freunde".
+        static let other = "friendsEvening.other"
+    }
+
     enum ProjectProgress {
         /// The row "Projektfortschritt" at the head of "Aufgaben".
         static let entryRow = "projectProgress.entryRow"
