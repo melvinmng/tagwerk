@@ -1083,7 +1083,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Next up"
+            "value": "Up next"
           }
         }
       }
@@ -2441,7 +2441,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Now"
+            "value": "Running"
           }
         }
       }

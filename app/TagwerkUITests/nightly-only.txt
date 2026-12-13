@@ -32,8 +32,11 @@ BibleReadingPlanLargeTextUITests
 # The AX5/dark variant of the friends screens (list, page, contact sheet, import and add sheets, settings); the default-size audits stay in the pull request set.
 FriendsLargeTextUITests
 
-# The AX5/dark variant of the day page with follow-ups and the hint for resting waiting tasks (list and grid panel); the default-size audits stay in the pull request set.
-WaitingTodayLargeTextUITests
+# The AX5/dark variant of the evening question about the friends; the default-size audit stays in the pull request set.
+FriendsEveningLargeTextUITests
 
 # AX5/dark audits of "Warte auf" (#453): clipped text and contrast only; the default-size audits stay in the pull request set.
 WaitingLargeTextUITests
+
+# The AX5/dark variant of the day page with follow-ups and the hint for resting waiting tasks (list and grid panel); the default-size audits stay in the pull request set.
+WaitingTodayLargeTextUITests
