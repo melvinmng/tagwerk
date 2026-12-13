@@ -1,0 +1,278 @@
+import SwiftUI
+import TagwerkCore
+
+/// The sections of the result of an event probe (design 9.3), in the order of the screen: the sentence that names the result,
+/// notes, free time, deadlines, displaced entries. A section without content does not exist; "Alternativen" is added by the
+/// alternatives strand below "Verdrängt". Everything that says something carries text and a symbol, never colour alone.
+
+// MARK: Summary
+
+struct ProbeSummarySection: View {
+    let impact: ProbeImpact
+    /// The days the draft touches.
+    let days: [ProbeImpact.Day]
+
+    private var isDayOffOnly: Bool {
+        !impact.hasConsequences && !days.isEmpty && days.allSatisfy { $0.notes.contains(.dayOff) }
+    }
+
+    var body: some View {
+        Section {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                if impact.hasConsequences {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orangeText).accessibilityHidden(true)
+                } else if isDayOffOnly {
+                    Image(systemName: "info.circle.fill").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+                } else {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.greenText).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(headline)
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier(AccessibilityID.EventProbe.summary)
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                    }
+                }
+            }
+        }
+    }
+
+    private var headline: String {
+        isDayOffOnly ? String(localized: "Kein Arbeitstag") : EventProbeText.summary(impact)
+    }
+
+    private var detail: String? {
+        if isDayOffOnly { return String(localized: "Der Termin kostet keine Arbeitszeit. Keine Überschneidung, keine Frist betroffen.") }
+        if !impact.hasConsequences { return String(localized: "Keine Frist gefährdet, nichts verdrängt, keine Überschneidung.") }
+        return nil
+    }
+}
+
+// MARK: Notes
+
+struct ProbeNotesSection: View {
+    let days: [ProbeImpact.Day]
+    let calendar: Calendar
+    let workHours: (PlanDay) -> WorkHours?
+
+    private var lines: [String] {
+        var result: [String] = []
+        for day in days {
+            let hours = workHours(day.day).map { EventProbeText.workHoursText($0, on: day.day, calendar: calendar) }
+            for note in EventProbeText.ordered(day.notes) {
+                let line = EventProbeText.note(note, on: day, workHours: hours, calendar: calendar)
+                if !result.contains(line) { result.append(line) }
+            }
+        }
+        if days.contains(where: { $0.notes.contains(.dayOff) || $0.notes.contains(.allDay) }) {
+            result.append(EventProbeText.changeWorkingHoursHint)
+        }
+        return result
+    }
+
+    var body: some View {
+        if !lines.isEmpty {
+            Section {
+                ForEach(lines, id: \.self) { line in
+                    Label { Text(line).font(.subheadline) } icon: {
+                        Image(systemName: "info.circle").foregroundStyle(Color.secondaryText)
+                    }
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.note)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Free time
+
+struct ProbeFreeTimeSection: View {
+    let days: [ProbeImpact.Day]
+    let calendar: Calendar
+
+    var body: some View {
+        Section {
+            ForEach(days, id: \.day) { day in
+                FreeTimeRow(day: day, calendar: calendar, showsDay: days.count > 1)
+            }
+        } header: {
+            Text("Freie Zeit")
+        }
+    }
+}
+
+private struct FreeTimeRow: View {
+    let day: ProbeImpact.Day
+    let calendar: Calendar
+    let showsDay: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        // Side by side up to the largest standard size, one below the other with the accessibility sizes (design 9.4).
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+        VStack(alignment: .leading, spacing: 6) {
+            if showsDay {
+                Text(EventProbeText.longDay(day.day, calendar: calendar)).font(.subheadline.weight(.semibold))
+            }
+            layout {
+                column(String(localized: "Vorher"), day.before)
+                column(String(localized: "Mit Entwurf"), day.after)
+            }
+            if let needed = EventProbeText.neededForDisplacedBlocks(day) {
+                Text(needed).font(.caption).foregroundStyle(.secondaryText)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(EventProbeText.spokenFreeTime(day))
+        .accessibilityIdentifier(AccessibilityID.EventProbe.freeTime)
+    }
+
+    private func column(_ caption: String, _ capacity: DayCapacity) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(caption).font(.caption).foregroundStyle(.secondaryText)
+            Text(EventProbeText.freeTime(capacity)).font(.subheadline.weight(.semibold))
+                .foregroundStyle(capacity.isOverbooked ? Color.redText : Color.primary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: Deadlines
+
+struct ProbeDeadlinesSection: View {
+    let impact: ProbeImpact
+    let calendar: Calendar
+
+    var body: some View {
+        if !impact.deadlineRisks.isEmpty {
+            Section {
+                ForEach(impact.deadlineRisks, id: \.deadline.id) { risk in
+                    RiskRow(risk: risk, calendar: calendar)
+                }
+                Text(EventProbeText.deadlineHelp).font(.footnote).foregroundStyle(.secondaryText)
+            } header: {
+                Text("Gefährdete Fristen · \(impact.deadlineRisks.count)")
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.deadlines)
+            }
+        }
+        if let note = EventProbeText.coverageNote(impact.coverage, calendar: calendar) {
+            Section {
+                Label { Text(note).font(.subheadline) } icon: {
+                    Image(systemName: "calendar.badge.exclamationmark").foregroundStyle(Color.secondaryText)
+                }
+                .accessibilityIdentifier(AccessibilityID.EventProbe.coverageNote)
+            }
+        }
+        if !impact.alreadyAtRisk.isEmpty {
+            Section {
+                ForEach(impact.alreadyAtRisk, id: \.id) { deadline in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(deadline.title).font(.subheadline)
+                        Text(EventProbeText.deadlineDetail(deadline, calendar: calendar)).font(.caption).foregroundStyle(.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text("War schon gefährdet")
+            }
+        }
+    }
+}
+
+private struct RiskRow: View {
+    let risk: ProbeImpact.DeadlineRisk
+    let calendar: Calendar
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label {
+                Text(risk.deadline.title).font(.subheadline.weight(.semibold))
+            } icon: {
+                Image(systemName: "flag.fill").foregroundStyle(Color.redText)
+            }
+            Text(EventProbeText.deadlineDetail(risk.deadline, calendar: calendar)).font(.caption).foregroundStyle(.secondaryText)
+            ForEach(Array(risk.reasons.enumerated()), id: \.offset) { _, reason in
+                Text(EventProbeText.reason(reason)).font(.subheadline).foregroundStyle(Color.redText)
+            }
+            if let needed = EventProbeText.neededLine(risk) {
+                Text(needed).font(.caption).foregroundStyle(.secondaryText)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Displaced
+
+struct ProbeDisplacedSection: View {
+    let days: [ProbeImpact.Day]
+    let calendar: Calendar
+
+    private var blocks: [(day: PlanDay, block: ProbeImpact.DisplacedBlock)] {
+        days.flatMap { day in day.displacedBlocks.map { (day.day, $0) } }
+    }
+
+    private var untimed: [(day: ProbeImpact.Day, task: ProbeUntimedTask)] {
+        days.flatMap { day in day.newlyUnfitting.map { (day, $0) } }
+    }
+
+    private var events: [ProbeEvent] {
+        days.flatMap(\.overlappedEvents)
+    }
+
+    var body: some View {
+        if !blocks.isEmpty || !untimed.isEmpty {
+            Section {
+                ForEach(Array(blocks.enumerated()), id: \.offset) { _, entry in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label {
+                            Text(entry.block.block.title).font(.subheadline.weight(.semibold))
+                        } icon: {
+                            Image(systemName: "rectangle.stack.fill").foregroundStyle(Color.secondaryText)
+                        }
+                        Text(EventProbeText.blockTime(entry.block.block, on: entry.day, calendar: calendar))
+                            .font(.caption).foregroundStyle(.secondaryText)
+                        Text(EventProbeText.overlap(entry.block)).font(.subheadline)
+                        Text(EventProbeText.replacement(entry.block.replacement, calendar: calendar))
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(Array(untimed.enumerated()), id: \.offset) { _, entry in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label {
+                            Text(entry.task.title).font(.subheadline.weight(.semibold))
+                        } icon: {
+                            Image(systemName: "checklist").foregroundStyle(Color.secondaryText)
+                        }
+                        Text(EventProbeText.untimed(entry.task)).font(.caption).foregroundStyle(.secondaryText)
+                        Text("passt nicht mehr in die freie Zeit").font(.subheadline)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                ForEach(days.filter { !$0.newlyUnfitting.isEmpty }, id: \.day) { day in
+                    Text(EventProbeText.untimedTotal(day)).font(.footnote).foregroundStyle(.secondaryText)
+                }
+            } header: {
+                Text("Verdrängt · \(blocks.count + untimed.count)")
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.displaced)
+            }
+        }
+        if !events.isEmpty {
+            Section {
+                ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                    Label {
+                        Text(event.title).font(.subheadline)
+                    } icon: {
+                        Image(systemName: "calendar").foregroundStyle(Color.secondaryText)
+                    }
+                }
+            } header: {
+                Text("Überschneidet · \(events.count)")
+            }
+        }
+    }
+}
