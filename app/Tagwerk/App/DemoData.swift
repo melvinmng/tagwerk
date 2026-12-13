@@ -62,6 +62,7 @@ enum DemoData {
                 settings.adviceEnabled = UITestMode.isAdviceRequested
             }
             await environment.taskList.reload()
+            if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
             await environment.planning.reload()
             try seedIntake(environment)
@@ -235,6 +236,49 @@ enum DemoData {
         ])
     }
 
+    /// The tasks of the day planner day (`-TagwerkUITestPlannerDay`, design §5.11): six open tasks, planned for today, with the demand the
+    /// mockups show. Local tasks are not wiped, so the tasks of an earlier run are removed first.
+    private static func seedPlannerDay(_ environment: AppEnvironment) async {
+        let context = environment.modelContainer.mainContext
+        let titles = ["Angebot Müller prüfen", "Konzept Onboarding schreiben", "Code-Review PR 412", "E-Mails beantworten",
+                      "Quartalsbericht lesen", "Reisekosten einreichen"]
+        for old in (try? context.fetch(FetchDescriptor<LocalTask>())) ?? [] where titles.contains(old.title) { context.delete(old) }
+        let planning = environment.planning
+        let today = planning.today
+        struct Sample {
+            let title: String
+            let minutes: Int
+            let priority: Int
+            let load: CognitiveLoad?
+            let deadline: (hour: Int, minute: Int)?
+        }
+        let samples = [
+            Sample(title: titles[0], minutes: 60, priority: 1, load: .high, deadline: (12, 0)),
+            Sample(title: titles[1], minutes: 90, priority: 2, load: .high, deadline: nil),
+            Sample(title: titles[2], minutes: 60, priority: 2, load: .high, deadline: nil),
+            Sample(title: titles[3], minutes: 30, priority: 3, load: .low, deadline: nil),
+            Sample(title: titles[4], minutes: 120, priority: 3, load: .high, deadline: nil),
+            Sample(title: titles[5], minutes: 30, priority: 3, load: nil, deadline: nil),
+        ]
+        var ids: [(TaskID, CognitiveLoad?)] = []
+        for (index, sample) in samples.enumerated() {
+            let task = LocalTask(title: sample.title, createdAt: Date.now.addingTimeInterval(TimeInterval(index)))
+            task.estimateMinutes = sample.minutes
+            task.priorityRaw = sample.priority
+            if let deadline = sample.deadline {
+                task.due = DueDate(year: today.year, month: today.month, day: today.day, hour: deadline.hour, minute: deadline.minute)
+            }
+            context.insert(task)
+            ids.append((TaskID(source: .local, rawValue: task.id.uuidString), sample.load))
+        }
+        try? context.save()
+        await environment.taskList.reload()
+        for (id, load) in ids {
+            planning.planStore.assign(id, to: today)
+            if let load { planning.taskLoads.setManual(load, for: id) }
+        }
+    }
+
     /// A local task repeating every three days from today, to try ticking off and "Rückgängig" (plan 2026-11-18,
     /// stage 2). Local tasks are not wiped, so it is created only once.
     private static func seedRecurringLocalTask(_ environment: AppEnvironment) {
@@ -383,10 +427,20 @@ enum DemoData {
             item.isAllDay = allDay
             try store.save(item, span: .thisEvent, commit: false)
         }
+        let plannerDay = UITestMode.isPlannerDayRequested
+        if plannerDay {
+            // The day of the day planner mockups: a locked appointment (its calendar is named with `-TagwerkUITestReadOnlyCalendar`)
+            // and an own one; the demo events of today are left out below.
+            let locked = try makeCalendar("Demo Gesperrt", for: .event, color: CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30))
+            try event("Zahnarzt", work, at(0, 16), at(0, 17))
+        }
         // The same meeting in two calendars reproduces duplicate rows.
-        try event("Seminar", work, at(0, 10), at(0, 12, 30), location: "Universität, Unter den Linden 6, Berlin")
-        try event("Seminar", copy, at(0, 10), at(0, 12, 30))
-        try event("Sprechstunde", work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
+        if !plannerDay {
+            try event("Seminar", work, at(0, 10), at(0, 12, 30), location: "Universität, Unter den Linden 6, Berlin")
+            try event("Seminar", copy, at(0, 10), at(0, 12, 30))
+            try event("Sprechstunde", work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
+        }
         if DemoTravelEstimator.isRequested {
             // The trip to the seminar takes 30 minutes in the demo estimator, so it starts at 09:30, ten minutes before the
             // call ends: the capsule "10 min zu früh" (PL10b).
@@ -397,15 +451,17 @@ enum DemoData {
                 try event(title, work, at(0, 13, 30), at(0, 14, 30))
             }
         }
-        try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
-        try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        if !plannerDay {
+            try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
+            try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        }
         try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
         try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)
         try event("Teamtreffen", work, at(1, 9, 30), at(1, 11), location: "Zoom")
         // A deadline whose notification fires about two minutes after the start (checks banner and tap).
         let soon = UITestMode.now().addingTimeInterval(TimeInterval((leadTimeMinutes + 3) * 60))
         let soonStart = calendar.date(bySetting: .second, value: 0, of: soon) ?? soon
-        try event("Abgabe Kurzbericht", uni, soonStart, soonStart.addingTimeInterval(30 * 60))
+        if !plannerDay { try event("Abgabe Kurzbericht", uni, soonStart, soonStart.addingTimeInterval(30 * 60)) }
         let sport = EKEvent(eventStore: store)
         sport.calendar = work
         sport.title = "Sport"
@@ -439,8 +495,10 @@ enum DemoData {
             weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: EKRecurrenceEnd(occurrenceCount: 12)))
         try reminder("Versicherung prüfen", due: 5, recurrence: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
         try reminder("Pretest vorbereiten", due: 1, priority: 1)
-        try reminder("Bericht überarbeiten", due: -2, priority: 5)
-        try reminder("Literatur sichten", due: 0)
+        if !plannerDay {
+            try reminder("Bericht überarbeiten", due: -2, priority: 5)
+            try reminder("Literatur sichten", due: 0)
+        }
         try reminder("Einkaufen", due: nil)
         try store.commit()
         return SeededIDs(reminderList: list.calendarIdentifier, planCalendar: plan.calendarIdentifier,
