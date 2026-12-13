@@ -178,7 +178,12 @@ struct EventProbeAlternativesText {
         weekday.locale = locale
         rest.timeZone = calendar.timeZone
         rest.locale = locale
-        return "\(date.formatted(weekday)), \(date.formatted(rest))"
+        var weekdayText = date.formatted(weekday)
+        // The standalone German abbreviation may omit the period depending on the OS locale data.
+        if locale.language.languageCode?.identifier == "de", !weekdayText.hasSuffix(".") {
+            weekdayText += "."
+        }
+        return "\(weekdayText), \(date.formatted(rest))"
     }
 
     private func clock(_ date: Date) -> String {

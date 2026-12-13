@@ -111,7 +111,9 @@ struct EventProbeAlternativesModelTests {
     }
 
     @Test func chosenAlternative_matchesItsPreview() async throws {
-        let (_, _, model) = try await displacedScenario()
+        let (harness, _, model) = try await displacedScenario()
+        // The settings used by the planner require their SwiftData container to stay alive.
+        defer { withExtendedLifetime(harness) {} }
         await model.recompute()
         await model.settle()
         for place in try found(model).places {
