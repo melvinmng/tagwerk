@@ -65,6 +65,14 @@ struct EventProbeAlternativesTests {
         for candidate in found { #expect(candidate.startWallMinutes % 15 == 0) }
     }
 
+    @Test func offGridOriginalOffersOnlyOnGridStarts() {
+        let start = f.day(2)
+        let found = candidates(original(start, 13, 37), minutes: 60, travel: 0,
+                               days: days(all(2...3)), context: f.context(firstDay: start, lastDay: start))
+        #expect(found.contains(ProbeCandidate(day: f.day(3), startWallMinutes: wall(9), rule: .nextFreeSlot)))
+        #expect(found.allSatisfy { $0.startWallMinutes.isMultiple(of: 15) })
+    }
+
     @Test func aStretchThatLeavesTheGap_isNotACandidate() {
         // The gap 9:55 to 10:55 holds 60 minutes of event but not 20 minutes of travel on each side.
         let day = f.spec(2, events: [.init(id: "early", from: 540, to: 585), .init(id: "late", from: 665, to: 720)])

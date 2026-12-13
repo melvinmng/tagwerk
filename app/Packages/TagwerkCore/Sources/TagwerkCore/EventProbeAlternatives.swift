@@ -75,7 +75,7 @@ private func gridStarts(in gap: Range<Int>, on day: PlanInputDay, stretch: Stret
 /// Whether the stretch of an event starting at wall-clock minute `startWall` lies in `gap`. A clock time that the day does
 /// not have (2:30 on the day the clocks jump forward) does not fit: it maps to another time of day and back.
 private func fits(startWall: Int, in gap: Range<Int>, on day: PlanInputDay, stretch: Stretch) -> Bool {
-    guard startWall >= 0, startWall < 24 * 60 else { return false }
+    guard startWall >= 0, startWall < 24 * 60, startWall.isMultiple(of: startGridMinutes) else { return false }
     let start = day.elapsedMinutes(forWall: startWall)
     guard day.wallMinutes(forElapsed: start) == startWall else { return false }
     return gap.lowerBound <= start - stretch.before && start + stretch.minutes + stretch.after <= gap.upperBound
