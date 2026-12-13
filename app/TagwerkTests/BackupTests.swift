@@ -465,11 +465,20 @@ struct BackupTests {
         #expect(record.value.calendarPlanned)
     }
 
-    @Test func theTestData_holdsARecordOfEveryModelInTheBackup() {
+    @Test func theTestData_holdsARecordOfEveryModelInTheBackup() throws {
         var counts: [String: Int] = [:]
-        for child in Mirror(reflecting: entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles)).children {
-            if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
+        func count(_ entities: BackupEntities) {
+            for child in Mirror(reflecting: entities).children {
+                if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
+            }
         }
+        count(entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles))
+        // The finance models only appear in an encrypted file and stay out of this data (a plain backup holds none, and the comparison
+        // sheet shows a row for them): a second container holds a record of each, collected the way an encrypted file does.
+        let finance = try ModelContainerFactory.make(inMemory: true)
+        let financeSettings = try AppSettings.current(in: finance.mainContext)
+        FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
+        count(BackupEntities(collecting: finance.mainContext, settings: financeSettings, includePrivate: true, includeFinance: true))
         let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"])
         #expect(missing.isEmpty, "no test record for: \(missing.sorted())")
     }

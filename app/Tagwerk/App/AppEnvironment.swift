@@ -36,6 +36,8 @@ final class AppEnvironment {
     let backup: BackupService
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
+    /// The lock session of the finance area; separate from the one of the notes.
+    let financeLock: FinanceLock
     let taskList: TaskListModel
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
@@ -94,6 +96,8 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
     let friendsStore: FriendsStore
+    /// The finance data (accounts, balances, items, goals, calculations). Nothing of it goes to the AI, the widget or the assistant's tools.
+    let financeStore: FinanceStore
     /// The waiting marks ("Warte auf"): Tagwerk only, never written to a source. Person and note stay on this device (not in the
     /// AI planning, the assistant's tools, the widget or the watch).
     let waitingStore: WaitingStore
@@ -104,6 +108,10 @@ final class AppEnvironment {
     /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
     @ObservationIgnored private(set) lazy var friends = FriendsModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
+    /// The question "Wen hast du heute gesehen?" of the evening wrap-up. Created at first use.
+    @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
+        store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
+        isEnabled: { [settings] in settings.friendEveningQuestionEnabled })
     /// The routine sheets, the evening line and the evening wrap-up (phase 7).
     let routines: RoutinesModel
     /// The daily advice (#364): today's card, its switches and the main switch for the widget.
@@ -252,6 +260,7 @@ final class AppEnvironment {
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        self.financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
@@ -428,6 +437,7 @@ final class AppEnvironment {
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
         self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.waitingStore = waitingStore
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
@@ -807,6 +817,12 @@ final class AppEnvironment {
         requestedTab = 1
     }
 
+    /// Shows the page of one friend in the tab "Aufgaben", with the list "Freunde" below it. Replaces whatever was pushed there.
+    func openFriend(_ id: UUID) {
+        tasksPath = [.friends, .friend(id)]
+        requestedTab = 1
+    }
+
     /// Counts the requests to show the section "Warte auf" of the task list; the list scrolls to it when the number changes.
     private(set) var waitingRevealRequests = 0
 
@@ -936,6 +952,16 @@ final class AppEnvironment {
     /// Folder names by id, the label of a note in a folder.
     static func folderNames(_ notes: NoteStore) -> [UUID: String] {
         Dictionary(notes.folders().map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The friends of the app search: the name and the name of the circle, in alphabetical order. Only the search sheet reads them;
+    /// the assistant builds its own sources (`AppTools+Search`) and gets no friends.
+    static func searchFriendsSource(store: FriendsStore) -> @MainActor () -> [FriendSearchItem] {
+        {
+            store.friends()
+                .sorted { $0.sortName.localizedStandardCompare($1.sortName) == .orderedAscending }
+                .map { FriendSearchItem(id: $0.id, name: $0.displayName, detail: FriendText.circleName($0.circle)) }
+        }
     }
 
     /// Open items of a list that is set up; completed ones stay out (spec F7). Shared by the search sheet and the assistant.
@@ -1154,6 +1180,7 @@ final class AppEnvironment {
                 return items
             },
             shopping: Self.searchShoppingSource(shopping: shopping),
+            friends: Self.searchFriendsSource(store: friendsStore),
             settings: { SettingsSearchIndex.searchItems(for: $0) },
             githubTargets: githubTargets,
             searchOnline: searchOnline)
@@ -1176,6 +1203,7 @@ final class AppEnvironment {
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
         friendsStore.noteExternalChange()
+        financeStore.noteExternalChange()
         waitingStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.
