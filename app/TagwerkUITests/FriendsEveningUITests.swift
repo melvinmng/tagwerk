@@ -40,6 +40,30 @@ class FriendsEveningUITestCase: FriendsUITestCase {
         scrollTo(chip(name), maxSwipes: 20, file: file, line: line)
     }
 
+    /// Scrolls the chip into the upper part of the screen. `scrollToChip` stops as soon as the chip can be hit, which at the largest text
+    /// size is the moment its top edge appears at the bottom of the screen (run 49011528758: frame y 864 of 874 pt); an audit of the
+    /// contrast takes its colours from the pixels of the element, so it must lie completely on screen.
+    func scrollChipIntoView(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        scrollToChip(name, file: file, line: line)
+        var drags = 0
+        while chip(name).frame.maxY > app.frame.height * 0.75, drags < 6 {
+            dragPage(towardsTop: false)
+            drags += 1
+        }
+    }
+
+    /// Scrolls the list "Freunde" until the row of a person can be hit, wherever the list stands. The page keeps its scroll position
+    /// while another tab is shown, and a person who turns red moves up to "Melde dich", above the fold; `scrollTo` only drags down.
+    func scrollToRowFromAnywhere(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = row(name)
+        var drags = 0
+        while !(element.exists && element.isHittable), drags < 6 {
+            dragPage(towardsTop: true)
+            drags += 1
+        }
+        scrollTo(element, maxSwipes: 16, file: file, line: line)
+    }
+
     /// The value of a chip: "eingetragen" or "nicht eingetragen".
     func chipValue(_ name: String) -> String { chip(name).value as? String ?? "" }
 
@@ -97,7 +121,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
         closeEvening()
 
         openFriends()
-        scrollTo(row("Jonas"), maxSwipes: 16)
+        scrollToRowFromAnywhere("Jonas")
         XCTAssertTrue(row("Jonas").label.contains("Melde dich"), "Jonas did not come back to red: \(row("Jonas").label)")
     }
 
@@ -177,7 +201,7 @@ final class FriendsEveningUITests: FriendsEveningUITestCase {
 
     func testEveningSectionAudit() throws {
         openEvening()
-        scrollToChip("Jonas")
+        scrollChipIntoView("Jonas")
         try audit("Tagesabschluss (Abend)")
     }
 }
@@ -188,7 +212,7 @@ final class FriendsEveningLargeTextUITests: FriendsEveningUITestCase {
 
     func testAuditEveningSectionLargestTextAndDark() throws {
         openEvening()
-        scrollToChip("Jonas")
+        scrollChipIntoView("Jonas")
         try AuditAllowlist.audit(app, screen: "AX5/dark Tagesabschluss (Abend)", for: [.textClipped, .contrast])
     }
 
