@@ -479,6 +479,21 @@ struct EventProbeModelTests {
     /// The longest period: 21 days with 8 events and 2 time blocks a day, 60 open tasks and 5 deadlines. The bound of 1 s is
     /// the one for the CI machine; AK30 asks for 300 ms on a device, so the measured value goes to the report.
     @Test func probe_over21Days_staysInsideTheBudget() async throws {
+        // Eight events a day leave no stretch for the draft: the search finds nothing and ends fast.
+        let (searched, candidates) = try await measureProbeOver21Days(
+            eventStarts: [(9, 0), (9, 45), (10, 30), (11, 15), (13, 0), (13, 45), (14, 30), (15, 15)], draftAt: (11, 0), label: "booked out")
+        #expect(candidates == 0)
+        guard case .none = searched.alternatives else { Issue.record("expected no alternative, got \(searched.alternatives)"); return }
+    }
+
+    /// The same period with room for places: the search runs its candidates through the pipeline (the slowest case, AK30).
+    @Test func probeAlternatives_over21Days_staysInsideTheBudget() async throws {
+        let (searched, candidates) = try await measureProbeOver21Days(eventStarts: [(9, 0), (10, 30), (13, 30), (15, 0)], draftAt: (13, 30), label: "with room")
+        #expect(candidates > 0)
+        #expect(searched.alternatives != .searching)
+    }
+
+    private func measureProbeOver21Days(eventStarts: [(Int, Int)], draftAt: (Int, Int), label: String) async throws -> (searched: ProbeResult, candidates: Int) {
         let calendar = testCalendar()
         let tasks: [TaskItem] = (0..<60).map { index in
             let due = index % 2 == 0 ? ProbeHarnessDates.due(daysFromToday: 2 + index % 18, calendar: calendar) : nil
@@ -486,7 +501,6 @@ struct EventProbeModelTests {
         }
         let harness = try ProbeHarness(tasks: tasks)
         harness.settings.deadlineCalendarIDs = ["deadlines"]
-        let eventStarts = [(9, 0), (9, 45), (10, 30), (11, 15), (13, 0), (13, 45), (14, 30), (15, 15)]
         for offset in 0..<21 {
             let day = harness.today.adding(days: offset, calendar: calendar)
             let midnight = day.startDate(in: calendar)
@@ -509,7 +523,8 @@ struct EventProbeModelTests {
         let planning = await harness.makeModel()
         // A draft on a Monday 12 days out, over an event: the period is capped at 21 days, the longest case, and the
         // displacement and capacity paths run.
-        let start = calendar.date(byAdding: .hour, value: 11, to: harness.today.adding(days: 12, calendar: calendar).startDate(in: calendar))!
+        let start = calendar.date(byAdding: .minute, value: draftAt.0 * 60 + draftAt.1,
+                                  to: harness.today.adding(days: 12, calendar: calendar).startDate(in: calendar))!
         let model = make(planning, harness.draft("Zahnarzt", from: start))
         let clock = ContinuousClock()
         let writesBefore = harness.calendarStore.writes
@@ -525,18 +540,18 @@ struct EventProbeModelTests {
         let search = await clock.measure { await model.settle() }
         let searched = try #require(preview(model))
         #expect(searched.alternatives != .searching)
-        #expect(model.checkedCandidateCount > 0)
         // The second run reuses the plans without the draft (A11).
         model.draft.title = "Zahnarzt Kontrolle"
         let second = await clock.measure { await model.recompute() }
         let secondSearch = await clock.measure { await model.settle() }
-        print("probe over 21 days: first run \(first), run with reused plans \(second); search for alternatives "
+        print("probe over 21 days (\(label)): first run \(first), run with reused plans \(second); search for alternatives "
               + "\(search) (\(model.checkedCandidateCount) candidates), again \(secondSearch)")
         #expect(first < .milliseconds(1000))
         #expect(second < .milliseconds(1000))
         #expect(search < .milliseconds(3000))
         #expect(secondSearch < .milliseconds(3000))
         #expect(harness.calendarStore.writes == writesBefore)
+        return (searched, model.checkedCandidateCount)
     }
 }
 

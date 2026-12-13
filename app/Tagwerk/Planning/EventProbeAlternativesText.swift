@@ -172,10 +172,13 @@ struct EventProbeAlternativesText {
 
     /// "Fr., 18. Dez.".
     private func dayText(_ date: Date) -> String {
-        var style = Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated)
-        style.timeZone = calendar.timeZone
-        style.locale = locale
-        return date.formatted(style)
+        var weekday = Date.FormatStyle().weekday(.abbreviated)
+        var rest = Date.FormatStyle().day().month(.abbreviated)
+        weekday.timeZone = calendar.timeZone
+        weekday.locale = locale
+        rest.timeZone = calendar.timeZone
+        rest.locale = locale
+        return "\(date.formatted(weekday)), \(date.formatted(rest))"
     }
 
     private func clock(_ date: Date) -> String {

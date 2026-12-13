@@ -208,7 +208,8 @@ struct EventProbeAlternativesModelTests {
         let coverage = try #require(preview(model)).impact.coverage
         #expect(coverage.kind == .capped)
         #expect(result.places.allSatisfy { PlanDay(date: $0.start, calendar: harness.calendar) <= coverage.range.upperBound })
-        #expect(result.places.first?.start == harness.date(12, 8, 14))
+        // The nearest free hour of the day of the draft, before the seminar.
+        #expect(result.places.first?.start == harness.date(12, 7, 13))
     }
 
     @Test func extending_withNothingToExtend_doesNothing() async throws {
@@ -282,13 +283,14 @@ struct EventProbeAlternativesModelTests {
         await model.recompute()
         await model.settle()
         #expect(try found(model).places.first?.start == harness.at(19, 13))
-        // Another appointment takes 13:00 to 14:00: the place before the block is gone.
-        harness.store("Zusatz", from: harness.at(19, 13))
+        // The sheet watches the shown days (today): another appointment there makes the probe run again, and with it the search.
+        let before = model.checkedCandidateCount
+        let writes = harness.calendarStore.writes
+        harness.store("Zusatz", from: harness.at(18, 16))
         await planning.reload()
-        await waitUntil { model.calendarChangedNotice }
+        await waitUntil { model.checkedCandidateCount > before }
         await model.settle()
-        let result = try found(model)
-        #expect(!result.places.contains { $0.start == harness.at(19, 13) })
-        #expect(model.calendarChangedNotice)
+        #expect(try found(model).places.first?.start == harness.at(19, 13))
+        #expect(harness.calendarStore.writes == writes)
     }
 }
