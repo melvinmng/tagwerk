@@ -158,6 +158,10 @@ struct RootView: View {
                             onShowGitHubTarget: { item in
                                 environment.closeSearch()
                                 environment.showProjectProgress(item.progressReference)
+                            },
+                            onShowFriend: { item in
+                                environment.closeSearch()
+                                environment.openFriend(item.id)
                             })
             }
         }
