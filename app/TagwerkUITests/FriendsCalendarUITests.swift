@@ -57,12 +57,18 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
 
     func testAuditCalendarSuggestion() throws {
         openSuggestion()
-        // Keep the last visible overdue friend above the tab bar without scrolling the calendar explanation out of view.
+        // Keep the last visible overdue friend clear of the tab bar. Within 26 pt, the bar covers at least half the following row.
         let lastOverdueRow = row("Ben")
         let tabBar = app.tabBars.firstMatch
-        let navigationBar = app.navigationBars.firstMatch
-        let rowTop = tabBar.frame.minY - lastOverdueRow.frame.height - 6
-        dragPage(toPlace: lastOverdueRow, atTopBelowNavigationBar: rowTop - navigationBar.frame.maxY)
+        let safeGap: ClosedRange<CGFloat> = 4...26
+        let preferredGap = (safeGap.lowerBound + safeGap.upperBound) / 2
+        for _ in 0..<4 {
+            let gap = tabBar.frame.minY - lastOverdueRow.frame.maxY
+            if safeGap.contains(gap) { break }
+            dragPageSlowly(by: gap - preferredGap)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertTrue(isClearOfBars(lastOverdueRow), "The last overdue friend overlaps a bar")
         XCTAssertTrue(isClearOfBars(explanation), "The calendar explanation is outside the visible list")
         try AuditAllowlist.audit(app, screen: "Freunde", for: .all)
     }
