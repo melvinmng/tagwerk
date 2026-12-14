@@ -461,6 +461,24 @@ struct AIPlannerTests {
         #expect(added.startMinutes == 600)
     }
 
+    @Test func omittedP1_isNotAddedAfterItsDeadline() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 18, hour: 11)
+        var urgent = makeTask("Wichtig", source: .local, due: due)
+        urgent.priority = .p1
+        urgent.estimateMinutes = 30
+        local.tasks.append(urgent)
+        calendarStore.storedEvents = [event("Besprechung", 18, 10, 11)]
+        responder.enqueue(Self.dayAnswer(Self.block("github:Login", "14:00")))
+        let (planner, planning) = await make()
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.map(\.taskKey) == ["github:Login"])
+        #expect(batch.unscheduled.first { $0.taskKey == urgent.id.key }?.reason == PlanViolation.Reason.afterDue.text)
+        #expect(responder.calls.count == 1)
+    }
+
     @Test func overdueRecurringP1_isPlannedWithItsEffort() async throws {
         let access = FakeAccessStore()
         access.openRecords = [ReminderRecord(id: "blumen", title: "Blumen gießen", notes: nil, due: DueDate(year: 2026, month: 11, day: 15),

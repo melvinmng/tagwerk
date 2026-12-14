@@ -201,8 +201,20 @@ final class AIPlanner {
             let length = max(15, min(task.sessionMinutes ?? .max, task.remainingMinutes ?? input.defaultTaskMinutes))
             guard let slot = nextFreeSlot(day, after: day.elapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: from),
                   slot.count >= length else { continue }
-            plan.blocks.append(PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)), minutes: length,
-                                         reason: Self.addedLocallyReason))
+            let block = PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)),
+                                  minutes: length, reason: Self.addedLocallyReason)
+            var candidate = plan
+            candidate.blocks.append(block)
+            let checked = validate(.day(candidate), input: input)
+            plan.unscheduled.removeAll { $0.taskId == task.id }
+            // Validate alongside the accepted blocks, so a local addition cannot displace a valid suggestion.
+            guard case .day(let accepted) = checked.accepted, accepted.blocks.contains(block),
+                  accepted.blocks.count == candidate.blocks.count else {
+                let reason = checked.violations.first { $0.taskId == task.id }?.reason ?? .overCapacity
+                plan.unscheduled.append(PlanUnscheduled(taskId: task.id, reason: reason.text))
+                continue
+            }
+            plan.blocks.append(block)
             day.blocks.append(slot.lowerBound..<(slot.lowerBound + length))
         }
         return .day(plan)
