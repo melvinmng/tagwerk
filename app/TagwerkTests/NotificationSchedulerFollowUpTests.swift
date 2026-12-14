@@ -65,7 +65,8 @@ struct NotificationSchedulerFollowUpTests {
         let added = center.added.first
         #expect(added?.fireDate == fire(20))
         #expect(added?.title == "Nachfassen: Angebot")
-        #expect(added?.body == "Wartet seit heute auf Anna Weber.")
+        // The text describes the waiting time on the delivery day, two days after the mark was set.
+        #expect(added?.body == "Wartet seit 2 Tagen auf Anna Weber.")
         #expect(added?.target == .task(task.id))
     }
 
