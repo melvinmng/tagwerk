@@ -119,6 +119,33 @@ struct AIPlannerTests {
         #expect(text.contains("\"id\":\"local:Abgabe\""))
     }
 
+    @Test func planDay_inputIncludesOnlyEffectiveLoadRatings() async throws {
+        let (planner, planning) = await make()
+        settings.setLoadDefault(.low, forContainer: TaskSource.local.rawValue)
+        planning.taskLoads.setManual(.high, for: TaskID(source: .local, rawValue: "Fahrrad"))
+        planning.taskLoads.setEstimate(.medium, for: TaskID(source: .github, rawValue: "Login"))
+        responder.enqueue(Self.dayAnswer(""))
+        await planner.plan(scope: .day, anchor: today)
+
+        guard case .user(let text) = try #require(responder.calls.first?.input.first) else {
+            Issue.record("Expected the plan input as a user message")
+            return
+        }
+        let object = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        let input = try #require(object as? [String: Any])
+        let tasks = try #require(input["tasks"] as? [[String: Any]])
+        let manual = try #require(tasks.first { $0["id"] as? String == "local:Fahrrad" })
+        let listDefault = try #require(tasks.first { $0["id"] as? String == "local:Abgabe" })
+        let estimated = try #require(tasks.first { $0["id"] as? String == "github:Login" })
+        #expect(manual["load"] as? String == "high")
+        #expect(listDefault["load"] as? String == "low")
+        #expect(estimated["load"] == nil)
+
+        settings.aiLoadRatingEnabled = true
+        let optedIn = planner.makeInput(scope: .day, only: nil)
+        #expect(optedIn.tasks.first { $0.id == "github:Login" }?.ratedLoad == RatedLoad(level: .medium, source: .ai))
+    }
+
     @Test func planDay_violations_retriedOnce_thenUnscheduled() async throws {
         calendarStore.storedEvents = [event("Meeting", 18, 14, 15)]
         responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00") + "," + Self.block("github:Login", "16:00")))

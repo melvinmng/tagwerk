@@ -733,7 +733,7 @@ final class AIPlanner {
             copy.estimateMinutes = recurring.minutes
             return copy
         }
-        return makePlanInput(
+        var input = makePlanInput(
             scope: scope, days: days, tasks: tasks,
             assignments: planning.planStore.assignments(in: everything), anchors: deadlineAnchors(),
             today: today, nowMinutes: Int(now.timeIntervalSince(dayStart) / 60),
@@ -749,6 +749,16 @@ final class AIPlanner {
             expectedMinutes: expectedMinutes(tasks),
             calendar: planning.calendar
         )
+        if scope == .day {
+            let ratings = planning.settings.dayPlannerSettings
+            let stored = planning.taskLoads.all()
+            let tasksByKey = Dictionary(tasks.map { ($0.id.key, $0) }, uniquingKeysWith: { first, _ in first })
+            for index in input.tasks.indices {
+                guard let task = tasksByKey[input.tasks[index].id] else { continue }
+                input.tasks[index].ratedLoad = ratings.rating(inContainer: task.container.id, stored: stored[task.id])
+            }
+        }
+        return input
     }
 
     /// Deadline events (deadline calendars and marked events) linked to a task are that task's anchor (§11.7).
