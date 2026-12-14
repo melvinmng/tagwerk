@@ -72,6 +72,12 @@ final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
         XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
         scrollTo(decline)
         XCTAssertGreaterThanOrEqual(decline.frame.height, 44)
+
+        let explanation = app.staticTexts[AccessibilityID.Friends.calendarExplanation].firstMatch
+        dragUntilClearOfBars(explanation, towardsTopWhileAbsent: false, what: "The calendar explanation")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
+
+        dragUntilClearOfBars(decline, towardsTopWhileAbsent: true, what: "The decline button")
         decline.tap()
         eventually("The declined suggestion did not disappear") { !self.question.exists }
     }

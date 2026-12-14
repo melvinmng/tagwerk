@@ -134,9 +134,9 @@ struct FriendsListPage: View {
                     }
                 }
                 Text("Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.")
-                    .font(.footnote)
+                    .font(.body)
                     .foregroundStyle(.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(AccessibilityID.Friends.calendarExplanation)
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } header: {
