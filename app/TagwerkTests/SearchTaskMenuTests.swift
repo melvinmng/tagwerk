@@ -60,22 +60,23 @@ struct SearchTaskMenuTests {
         ])
     }
 
-    @Test func searchTaskMenu_neverOffersDeleteOrStatus() {
+    @Test func searchTaskMenu_containsOnlySupportedActions() {
         let allowed: Set<SearchTaskMenu.Entry> = [
             .open, .showInTasks, .showInPlan, .planToday, .planTomorrow, .planOnDate, .startFocus, .openOnGitHub, .complete,
+            .waitFor, .editWaiting,
         ]
+        #expect(Set(SearchTaskMenu.Entry.allCases) == allowed)
         let items = [makeTask("Wäsche", source: .local), makeTask("Anruf", source: .reminders), issue()]
+        let waitingStates: [WaitingState?] = [nil, WaitingState.none, .dormant, .followUpDue, .dueReached]
         for item in items {
             for planned in [true, false] {
                 for offline in [true, false] {
-                    #expect(Set(entries(item, isPlanned: planned, isOffline: offline)).isSubset(of: allowed))
+                    for waitingState in waitingStates {
+                        let actions = SearchTaskMenu.entries(for: item, isPlanned: planned, isOffline: offline, waitingState: waitingState)
+                        #expect(Set(actions).isSubset(of: allowed))
+                    }
                 }
             }
-        }
-        // The entry type itself has no case for deleting, closing, status, due date, weekend, next week, effort or AI.
-        let names = SearchTaskMenu.Entry.allCases.map { String(describing: $0).lowercased() }
-        for forbidden in ["delete", "close", "status", "due", "weekend", "nextweek", "effort", "ai"] {
-            #expect(!names.contains { $0.contains(forbidden) }, "Unexpected entry containing \(forbidden)")
         }
     }
 
@@ -88,5 +89,34 @@ struct SearchTaskMenuTests {
         let other = SearchTaskMenu.plannedAnnouncement(day: PlanDay(year: 2026, month: 11, day: 21), today: today, calendar: calendar)
         #expect(other.hasPrefix("Eingeplant für "))
         #expect(other.contains("21"))
+    }
+
+    @Test func openHitWithoutMark_offersWaitFor() {
+        let list = SearchTaskMenu.entries(for: makeTask("Wäsche", source: .local), isPlanned: false, isOffline: false, waitingState: WaitingState.none)
+        #expect(list.contains(.waitFor) && !list.contains(.editWaiting))
+        // Between planning and the focus start, so the entries before it keep their order.
+        #expect(list == [.open, .showInTasks, .planToday, .planTomorrow, .planOnDate, .waitFor, .startFocus, .complete])
+    }
+
+    @Test func hitWithMark_offersEditWaiting() {
+        for state in [WaitingState.dormant, .followUpDue, .dueReached] {
+            let list = SearchTaskMenu.entries(for: makeTask("Wäsche", source: .local), isPlanned: false, isOffline: false, waitingState: state)
+            #expect(list.contains(.editWaiting) && !list.contains(.waitFor))
+        }
+    }
+
+    @Test func recurringOrCompletedHit_offersNeither() {
+        let recurring = SearchTaskMenu.entries(for: makeTask("Wäsche", source: .local), isPlanned: false, isOffline: false,
+                                               waitingState: WaitingState.none, isRecurring: true)
+        #expect(!recurring.contains(.waitFor) && !recurring.contains(.editWaiting))
+        var done = makeTask("Wäsche", source: .local)
+        done.isCompleted = true
+        let completed = SearchTaskMenu.entries(for: done, isPlanned: false, isOffline: false, waitingState: WaitingState.none)
+        #expect(!completed.contains(.waitFor) && !completed.contains(.editWaiting))
+    }
+
+    @Test func offline_stillOffersWaitFor() {
+        let list = SearchTaskMenu.entries(for: issue(), isPlanned: false, isOffline: true, waitingState: WaitingState.none)
+        #expect(list.contains(.waitFor))
     }
 }

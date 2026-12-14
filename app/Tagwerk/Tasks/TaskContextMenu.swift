@@ -23,6 +23,8 @@ struct TaskMenuActions {
     /// Day view of today only: marks the task as today's focus or removes the mark (phase 7).
     var toggleFocus: (() -> Void)? = nil
     var isFocus = false
+    /// The task list asks "Wie geht es weiter?" on its own row after "Antwort erhalten"; `nil` leaves it to the root view.
+    var waitingAnswer: (() -> Void)? = nil
 }
 
 struct TaskContextMenu: View {
@@ -49,17 +51,24 @@ struct TaskContextMenu: View {
         if Self.showsFocusStart(for: item) {
             Section { FocusStartButton(task: item) }
         }
+        // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
+        if typeSize.isAccessibilitySize {
+            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
+        }
         // Mockup F1: the planned day lives in Tagwerk only; the due date changes the source.
-        Section("Einplanen · nur in Tagwerk") {
-            if typeSize >= .accessibility1 {
-                planButton(.today); planButton(.tomorrow); planButton(.weekend); planButton(.nextMonday)
-            } else {
-                // iOS hides the section title when control groups come first; this row keeps it and shows the current day.
-                Text(actions.plannedText)
-                ControlGroup { planButton(.today); planButton(.tomorrow) }
-                ControlGroup { planButton(.weekend); planButton(.nextMonday) }
+        // A resting task is planned only after "Zurück in den Ablauf", so the section is missing while it rests.
+        if environment.taskList.waitingState(of: item) != .dormant {
+            Section("Einplanen · nur in Tagwerk") {
+                if typeSize >= .accessibility1 {
+                    planButton(.today); planButton(.tomorrow); planButton(.weekend); planButton(.nextMonday)
+                } else {
+                    // iOS hides the section title when control groups come first; this row keeps it and shows the current day.
+                    Text(actions.plannedText)
+                    ControlGroup { planButton(.today); planButton(.tomorrow) }
+                    ControlGroup { planButton(.weekend); planButton(.nextMonday) }
+                }
+                Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
             }
-            Button("Anderer Tag …", systemImage: "calendar") { actions.planOnDate() }
         }
         if actions.isWritable {
             Section("Fälligkeit · ändert \(sourceName)") {
@@ -74,6 +83,10 @@ struct TaskContextMenu: View {
                     Text(dueText)
                 }
             }
+        }
+        // "Warte auf": Tagwerk's own mark, so it does not depend on the source being writable (also while GitHub is offline).
+        if !typeSize.isAccessibilitySize {
+            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
         }
         if actions.isWritable, let setStatus = actions.setStatus, !Self.statusRows(of: item).isEmpty {
             Section("Status · ändert GitHub") {

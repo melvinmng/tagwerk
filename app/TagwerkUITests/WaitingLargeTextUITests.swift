@@ -1,0 +1,63 @@
+import XCTest
+
+/// The screens of "Warte auf" in the largest text size (AX5) and dark mode: clipped text and contrast (the Dynamic Type check is left to
+/// the default-size audits in `WaitingListUITests` and `WaitingManageUITests`). One audit per screen with a fresh start, as in
+/// `FriendsLargeTextUITests`. Nightly only (`nightly-only.txt`).
+final class WaitingLargeTextUITests: WaitingUITestCase {
+    override var extraLaunchArguments: [String] {
+        waitingArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + AuditAllowlist.fixedClockArguments
+    }
+
+    private func audit(_ screen: String) throws {
+        try AuditAllowlist.audit(app, screen: "AX5/dark " + screen, for: [.textClipped, .contrast])
+    }
+
+    private func taskOnScreen(_ title: String) -> XCUIElement {
+        let task = row(title)
+        dragUntilClearOfBars(task, towardsTopWhileAbsent: false, what: title)
+        return task
+    }
+
+    private func openMenu(of title: String) {
+        taskOnScreen(title).press(forDuration: 1.0)
+    }
+
+    func testAuditWaitingListLargestTextAndDark() throws {
+        openTasks()
+        expandWaiting()
+        _ = taskOnScreen("Logo-Varianten")
+        try audit("Aufgaben")
+    }
+
+    func testAuditWaitingSheetLargestTextAndDark() throws {
+        openTasks()
+        openMenu(of: "Einkaufen")
+        menuButton("Warte auf …").tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
+        try audit("Warte auf … (Sheet)")
+    }
+
+    func testAuditAnswerDialogLargestTextAndDark() throws {
+        openTasks()
+        openMenu(of: "Angebot Druckerei prüfen")
+        menuButton("Antwort erhalten").tap()
+        XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        try audit("Antwort erhalten (Dialog)")
+    }
+
+    func testAuditDetachedRowsLargestTextAndDark() throws {
+        openTasks()
+        expandWaiting()
+        let remove = app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch
+        dragUntilClearOfBars(remove, towardsTopWhileAbsent: false, what: "The remove button")
+        try audit("Aufgaben")
+    }
+
+    func testAuditEditorWaitingSectionLargestTextAndDark() throws {
+        openTasks()
+        taskOnScreen("Bericht überarbeiten").tap()
+        turnWaitingSwitchOn()
+        positionWaitingEditorForAudit()
+        try audit("Aufgabe bearbeiten (Warte auf)")
+    }
+}

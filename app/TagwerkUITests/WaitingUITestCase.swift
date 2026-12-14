@@ -17,7 +17,7 @@ class WaitingUITestCase: UITestCase {
     override var extraLaunchArguments: [String] { waitingArguments + auditLaunchArguments }
 
     /// The head of the section "Warte auf" at the end of the task list: a button whose value is "eingeklappt" or "aufgeklappt".
-    var waitingHeader: XCUIElement { app.buttons["tasks.waiting.header"].firstMatch }
+    var waitingHeader: XCUIElement { app.buttons[AccessibilityID.Waiting.header].firstMatch }
 
     /// A task row of the list, by title.
     func row(_ title: String) -> XCUIElement { app.descendants(matching: .any)[AccessibilityID.Tasks.row(title)].firstMatch }
@@ -30,12 +30,84 @@ class WaitingUITestCase: UITestCase {
     /// Opens the section "Warte auf" when it is closed. The head lies at the end of the list, so it is brought above the tab bar
     /// first; a tap behind the bar would hit the bar.
     func expandWaiting(file: StaticString = #filePath, line: UInt = #line) {
-        scrollTo(waitingHeader, maxSwipes: 16, file: file, line: line)
-        let coordinate = scrollClearOfTabBar(waitingHeader, maxSwipes: 16, file: file, line: line)
+        let undoButton = app.buttons["Rückgängig"].firstMatch
+        let tabBar = app.tabBars.firstMatch
+        func headerIsReachable() -> Bool {
+            let lowerEdge = undoButton.exists ? undoButton.frame.minY - 18 : tabBar.frame.minY
+            return waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge
+        }
+        for _ in 0..<40 {
+            if headerIsReachable() {
+                waitUntilScreenIsStable()
+                if headerIsReachable() { break }
+            }
+            dragPage(towardsTop: false, inUpperHalf: true)
+        }
+        XCTAssertTrue(headerIsReachable(),
+                      "The waiting section header is covered", file: file, line: line)
         guard (waitingHeader.value as? String) == "eingeklappt" else { return }
-        coordinate.tap()
+        waitingHeader.tap()
         eventually("The section \"Warte auf\" did not open", file: file, line: line) {
             (waitingHeader.value as? String) == "aufgeklappt"
         }
+    }
+
+    /// A button of the open long-press menu. The menu of a row is taller than the screen: the section "Warte auf" lies below the
+    /// planning and due-date sections, so the entry is reached by scrolling the menu (as `UndoCapsuleUITests` does for "Erledigt").
+    func menuButton(_ label: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        let entries = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        for _ in 0..<8 {
+            if let entry = entries.allElementsBoundByIndex.first(where: { $0.exists && $0.frame.width > 100 && $0.isHittable }) {
+                return entry
+            }
+            let menu = app.collectionViews.containing(NSPredicate(format: "label == %@", label)).firstMatch
+            guard menu.exists,
+                  let lowest = menu.buttons.allElementsBoundByIndex.filter({ $0.exists && $0.isHittable }).max(by: { $0.frame.midY < $1.frame.midY })
+            else {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                continue
+            }
+            let distance = min(250, lowest.frame.midY - menu.frame.minY - 20)
+            guard distance > 40 else { break }
+            let start = lowest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)))
+        }
+        XCTFail("The menu entry \"\(label)\" could not be scrolled into reach", file: file, line: line)
+        return entries.firstMatch
+    }
+
+    /// Bring the control inside the form's visible area before tapping. SwiftUI can report the row as hittable while
+    /// the trailing control is still below the visible edge.
+    func turnWaitingSwitchOn(file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
+        func isReachable() -> Bool {
+            guard toggle.exists, toggle.isHittable else { return false }
+            return toggle.frame.midY < app.frame.maxY - 80
+        }
+        for _ in 0..<16 {
+            if isReachable() { break }
+            dragPage(towardsTop: false)
+        }
+        guard isReachable() else {
+            XCTFail("The switch \"Wartet\" is not reachable", file: file, line: line)
+            return
+        }
+        let control = toggle.descendants(matching: .switch).firstMatch
+        if control.exists && control.isHittable {
+            control.tap()
+        } else {
+            toggle.tap()
+        }
+        eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
+        let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        scrollTo(person, maxSwipes: 6, file: file, line: line)
+    }
+
+    func positionWaitingEditorForAudit() {
+        let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
+        dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
+        let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        XCTAssertTrue(isClearOfBars(person), "The waiting fields must be visible for the audit")
     }
 }

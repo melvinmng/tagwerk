@@ -1034,6 +1034,43 @@ final class PlanningModel {
         await reload()
     }
 
+    /// The planned day of a task, if it has one.
+    func plannedDay(of id: TaskID) -> PlanDay? {
+        planStore.assignment(for: id)
+    }
+
+    /// "Warte auf": the tasks go to rest. Their planned day from today on is removed (a day in the past stays, it is history), and on
+    /// request their future time blocks go too. Reloads once. Returns the removed days, so "Rückgängig" can put them back; deleted
+    /// blocks do not come back.
+    func releaseForWaiting(_ ids: [TaskID], deleteFutureBlocks: Bool) async -> [TaskID: PlanDay] {
+        var removed: [TaskID: PlanDay] = [:]
+        let firstDay = today
+        for id in ids {
+            if let day = planStore.assignment(for: id), day >= firstDay {
+                removed[id] = day
+                planStore.unassign(id)
+            }
+            if deleteFutureBlocks {
+                do {
+                    try blocks.deleteFutureBlocks(of: id, after: now())
+                } catch {
+                    lastError = TaskListModel.message(for: error)
+                }
+            }
+        }
+        await reload()
+        return removed
+    }
+
+    /// Puts the planned days back to what they were (`nil` = not planned); the counterpart of `releaseForWaiting` and of planning a
+    /// task out of a waiting mark. Reloads once.
+    func restorePlannedDays(_ days: [TaskID: PlanDay?]) async {
+        for (id, day) in days {
+            if let day { planStore.restore(id, to: day) } else { planStore.unassign(id) }
+        }
+        if !days.isEmpty { await reload() }
+    }
+
     /// Planned day and future blocks of a task, for the editor's "Geplant" section.
     func plannedInfo(for id: TaskID) -> (day: PlanDay?, blocks: [CalendarEvent]) {
         (planStore.assignment(for: id), blocks.futureBlocks(for: id, after: today.startDate(in: calendar)))

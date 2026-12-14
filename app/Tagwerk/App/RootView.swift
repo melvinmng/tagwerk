@@ -54,6 +54,7 @@ struct RootView: View {
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
             || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
+            || environment.waiting.sheet != nil || environment.waiting.moveDateRequest != nil
     }
 
     struct RecurringEdit: Identifiable {
@@ -127,6 +128,9 @@ struct RootView: View {
         .sheet(isPresented: focusPresented) {
             FocusTimerView()
         }
+        // "Warte auf": the sheet and the questions of the actions hang here, so every place of the app can bring them up (day page,
+        // search, editor). The task list shows the question after "Antwort erhalten" on its own row.
+        .waitingPresentations()
         // The consent and the data sheet of the goal planning hang here, never on a row; the next step waits until a sheet has left.
         .sheet(item: Binding(get: { environment.goalPlanning.stage }, set: { if $0 == nil { environment.goalPlanning.dismissed() } }),
                onDismiss: { Task { await environment.goalPlanning.finishPresentation() } }) { stage in

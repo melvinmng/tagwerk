@@ -22,6 +22,10 @@ struct TaskEditorView: View {
     /// A rating of the cognitive load chosen in the row "Anspruch"; written with "Sichern" and dropped with "Abbrechen".
     @State private var pendingLoad: PendingTaskLoad?
     @State private var planningApplied = false
+    /// The draft of "Warte auf" (nil while the task cannot wait) and whether the mark is on; both are written only after the save.
+    @State private var waitingEntry: WaitingSheetModel?
+    @State private var waitingOn = false
+    @State private var waitingApplied = false
     @State private var cachedSuggestedMinutes: Int
     @State private var isRecurringItem: Bool
     @State private var saveQuestion: TaskEditorModel.SaveQuestion?
@@ -101,6 +105,10 @@ struct TaskEditorView: View {
                             ForEach(containers, id: \.id) { Text($0.name).tag($0.id) }
                         }
                     }
+                } header: {
+                    if let issueTitle {
+                        Text(issueTitle).foregroundStyle(.secondaryText)
+                    }
                 }
 
                 Section {
@@ -132,15 +140,18 @@ struct TaskEditorView: View {
                 Section {
                     TaskLoadRow(rated: ratedLoad, listName: model.draft.container.name) { pendingLoad = PendingTaskLoad(choice: $0) }
                 } footer: {
-                    Text(TaskLoadText.footer(for: ratedLoad))
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: TaskLoadText.footer(for: ratedLoad), style: .footnote,
+                                      color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                 }
 
                 statusSection
 
                 if model.isVisible(.notes) {
-                    Section(model.original.id.source == .github ? "Beschreibung (Markdown)" : "Notiz") {
+                    Section {
                         TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                    } header: {
+                        Text(model.original.id.source == .github ? "Beschreibung (Markdown)" : "Notiz")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
 
@@ -148,7 +159,15 @@ struct TaskEditorView: View {
                     Toggle("Erledigt", isOn: $model.draft.isCompleted)
                 }
 
-                if let planning, plannedEdit != nil {
+                if let waitingEntry {
+                    WaitingEditorSection(entry: waitingEntry, isOn: $waitingOn)
+                }
+
+                if waitingRests {
+                    Section {
+                        Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                } else if let planning, plannedEdit != nil {
                     PlannedSection(edit: plannedBinding, calendar: calendar,
                                    isRecurring: isRecurringItem,
                                    onShowDay: onShowDay.map { show in { day in
@@ -198,8 +217,11 @@ struct TaskEditorView: View {
             .onChange(of: planning?.days) { _, _ in refreshPlanningState() }
             .task { await loadAssignable() }
             .task { prepareReminders() }
-            .onChange(of: model.draft.due) { _, due in reminders?.dueChanged(to: due) }
-            .navigationTitle(title)
+            .task { prepareWaiting() }
+            .onChange(of: model.draft.due) { _, due in
+                reminders?.dueChanged(to: due)
+                waitingEntry?.updateEditorDue(due)
+            }
             .confirmationDialog(TaskListView.deleteQuestion(for: model.original), isPresented: $confirmsDelete,
                                 titleVisibility: .visible) {
                 Button(TaskListView.deleteTitle(for: model.original), role: .destructive) {
@@ -263,14 +285,17 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button { dismiss() } label: {
+                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
+                    }
+                    .accessibilityLabel("Abbrechen")
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
                     if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button {
                         // The reach question only comes when the effort of a recurring reminder changed (R1);
                         // a changed rule that leaves planned blocks off the series names them in the same step.
                         let effortChanged = isRecurring && plannedEdit.map { $0.recurringMinutes != $0.originalRecurringMinutes } == true
@@ -286,8 +311,11 @@ struct TaskEditorView: View {
                         } else {
                             Task { await finish(model.save()) }
                         }
+                    } label: {
+                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                        .disabled(isReadOnly || model.isSaving || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityLabel("Sichern")
+                    .disabled(isReadOnly || model.isSaving || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -357,11 +385,11 @@ struct TaskEditorView: View {
         }
     }
 
-    private var title: String {
+    private var issueTitle: String? {
         if model.original.id.source == .github, let number = model.original.url?.lastPathComponent, Int(number) != nil {
             return String(localized: "Issue #\(number)")
         }
-        return model.original.title
+        return nil
     }
 
     private func finish(_ success: Bool) {
@@ -373,7 +401,32 @@ struct TaskEditorView: View {
         if let saved = model.saved { onSaved(saved, model.requestedAssignees) }
         applyPendingLoad()
         applyPendingPlanning()
+        applyPendingWaiting()
         dismiss()
+    }
+
+    /// The mark is on and puts the task to rest: the plan has nothing to say until the task comes back.
+    private var waitingRests: Bool {
+        guard let waitingEntry, waitingOn, !model.draft.isCompleted else { return false }
+        return waitingEntry.rests(withDue: model.draft.due)
+    }
+
+    private func prepareWaiting() {
+        guard waitingEntry == nil, environment.waiting.canWait(model.original) else { return }
+        let existing = environment.waitingStore.mark(for: model.original.id)
+        waitingEntry = environment.waiting.makeSheetModel(
+            for: WaitingModel.SheetRequest(tasks: [model.original], skippedRecurring: 0, existing: existing))
+        waitingEntry?.updateEditorDue(model.draft.due)
+        waitingOn = existing != nil
+    }
+
+    private func applyPendingWaiting() {
+        guard !waitingApplied, let waitingEntry else { return }
+        waitingApplied = true
+        let task = model.saved ?? model.original
+        let isOn = waitingOn
+        let isListed = model.savedIsListed
+        Task { await environment.waiting.applyEditorResult(waitingEntry, isOn: isOn, task: task, isListed: isListed) }
     }
 
     /// The rating that counts for the task now, with the change that waits for "Sichern".
@@ -390,8 +443,8 @@ struct TaskEditorView: View {
     }
 
     private func applyPendingPlanning() {
-        // A handed-over issue leaves the plan; its planning edits must not create a day or block again.
-        guard !planningApplied, model.savedIsListed, let planning, let plannedEdit,
+        // A handed-over issue leaves the plan; its planning edits must not create a day or block again. A resting task has none.
+        guard !planningApplied, !waitingRests, model.savedIsListed, let planning, let plannedEdit,
               plannedEdit != planning.plannedEdit(for: model.original) else { return }
         planningApplied = true
         let task = model.saved ?? model.original

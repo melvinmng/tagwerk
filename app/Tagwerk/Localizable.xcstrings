@@ -3154,6 +3154,16 @@
         }
       }
     },
+    "%lld künftige Zeitblöcke löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %lld future time blocks"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "en": {
@@ -3738,6 +3748,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld wiederkehrende Aufgaben werden übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld recurring tasks are skipped"
           }
         }
       }
@@ -4614,6 +4634,16 @@
         }
       }
     },
+    "1 künftigen Zeitblock löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete 1 future time block"
+          }
+        }
+      }
+    },
     "1 passt nicht mehr": {
       "localizations": {
         "en": {
@@ -4640,6 +4670,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show 1 more"
+          }
+        }
+      }
+    },
+    "1 wiederkehrende Aufgabe wird übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 recurring task is skipped"
           }
         }
       }
@@ -6768,12 +6808,32 @@
         }
       }
     },
+    "Antwort erhalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got an answer"
+          }
+        }
+      }
+    },
     "Antwort zeigen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Show answer"
+          }
+        }
+      }
+    },
+    "Antwort zu „%@“ erhalten. Wie geht es weiter?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got an answer on “%@”. What next?"
           }
         }
       }
@@ -8446,6 +8506,16 @@
         }
       }
     },
+    "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks that are already due stay visible. Only the remaining tasks are put on hold."
+          }
+        }
+      }
+    },
     "Beschreibung": {
       "localizations": {
         "en": {
@@ -8653,6 +8723,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "To chapter"
+          }
+        }
+      }
+    },
+    "Bis dahin ruhen die Aufgaben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tasks rest until then."
+          }
+        }
+      }
+    },
+    "Bis dahin ruht die Aufgabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task rests until then."
           }
         }
       }
@@ -9539,6 +9629,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The camera image stays on the device. At most the number is sent, and only with your consent."
+          }
+        }
+      }
+    },
+    "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The follow-up date is reached: the task is listed under “Follow up”."
           }
         }
       }
@@ -10841,6 +10941,16 @@
         }
       }
     },
+    "Die Aufgabe ist bereits fällig und bleibt sichtbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already due and stays visible."
+          }
+        }
+      }
+    },
     "Die Aufgabe ist gesichert, die Erinnerungen nicht: %@": {
       "localizations": {
         "en": {
@@ -10967,6 +11077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Reminders app is not available."
+          }
+        }
+      }
+    },
+    "Die Erinnerungen-App zeigt die Aufgabe unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Reminders app shows the task unchanged."
           }
         }
       }
@@ -11309,6 +11429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The source isn’t available."
+          }
+        }
+      }
+    },
+    "Die Quellen zeigen die Aufgaben unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The sources show the tasks unchanged."
           }
         }
       }
@@ -13409,6 +13539,16 @@
         }
       }
     },
+    "Entfernt den Vermerk wieder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the mark again"
+          }
+        }
+      }
+    },
     "Entpacke die ZIP-Datei in der Dateien-App (Tipp auf die Datei). Tagwerk liest keine ZIP-Datei selbst.": {
       "localizations": {
         "en": {
@@ -15158,6 +15298,16 @@
         }
       }
     },
+    "Fällig %@: Die Aufgabe kommt spätestens dann zurück.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due %@: the task comes back then at the latest."
+          }
+        }
+      }
+    },
     "Fällig am": {
       "localizations": {
         "en": {
@@ -16019,6 +16169,16 @@
         }
       }
     },
+    "Geplant für %@ wird entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The plan for %@ is removed"
+          }
+        }
+      }
+    },
     "Geplant ohne Uhrzeit": {
       "localizations": {
         "en": {
@@ -16035,6 +16195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planned blocks on days without an occurrence stay in your calendar: %@"
+          }
+        }
+      }
+    },
+    "Geplante Tage ab heute werden entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned days from today on are removed"
           }
         }
       }
@@ -17029,6 +17199,16 @@
         }
       }
     },
+    "GitHub zeigt das Issue unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub shows the issue unchanged."
+          }
+        }
+      }
+    },
     "GitHub · online": {
       "localizations": {
         "en": {
@@ -17426,6 +17606,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try it today"
+          }
+        }
+      }
+    },
+    "Heute einplanen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for today"
           }
         }
       }
@@ -18289,6 +18479,56 @@
         }
       }
     },
+    "In 1 Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 week"
+          }
+        }
+      }
+    },
+    "In 1 Woche · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 1 week · %@"
+          }
+        }
+      }
+    },
+    "In 2 Wochen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 2 weeks · %@"
+          }
+        }
+      }
+    },
+    "In 3 Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 3 days"
+          }
+        }
+      }
+    },
+    "In 3 Tagen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 3 days · %@"
+          }
+        }
+      }
+    },
     "In Aufgaben zeigen": {
       "localizations": {
         "en": {
@@ -18419,6 +18659,16 @@
         }
       }
     },
+    "In der Auswahl erledigt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done in the selection."
+          }
+        }
+      }
+    },
     "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": {
       "localizations": {
         "en": {
@@ -18495,6 +18745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "During this time, Tagwerk holds notifications back. They arrive at %@, nothing is dropped."
+          }
+        }
+      }
+    },
+    "In keinem Projekt mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In no project any more."
           }
         }
       }
@@ -22249,6 +22509,16 @@
         }
       }
     },
+    "Morgen einplanen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan for tomorrow"
+          }
+        }
+      }
+    },
     "Morgen fällig, nicht zugeordnet": {
       "localizations": {
         "en": {
@@ -22285,6 +22555,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan tomorrow with %lld from today"
+          }
+        }
+      }
+    },
+    "Morgen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow · %@"
           }
         }
       }
@@ -22365,6 +22645,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moved to “%@”, issue reopened"
+          }
+        }
+      }
+    },
+    "Nachfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up"
+          }
+        }
+      }
+    },
+    "Nachfassen %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up %@"
+          }
+        }
+      }
+    },
+    "Nachfassen am": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up on"
+          }
+        }
+      }
+    },
+    "Nachfassen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up today"
+          }
+        }
+      }
+    },
+    "Nachfassen seit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow up since %@"
+          }
+        }
+      }
+    },
+    "Nachfassen verschieben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move follow-up"
+          }
+        }
+      }
+    },
+    "Nachfassen war %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-up was %@"
           }
         }
       }
@@ -22956,6 +23306,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "No longer in the calendar: %lld"
+          }
+        }
+      }
+    },
+    "Nicht mehr in Erinnerungen: dort erledigt oder gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in Reminders: completed or deleted there."
+          }
+        }
+      }
+    },
+    "Nicht mehr in deinen GitHub-Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in your GitHub lists."
+          }
+        }
+      }
+    },
+    "Nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer in your lists."
           }
         }
       }
@@ -23913,6 +24293,16 @@
         }
       }
     },
+    "Nur in Tagwerk. Es wird nichts gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only in Tagwerk. Nothing is sent."
+          }
+        }
+      }
+    },
     "Nur lesbar, GitHub offline": {
       "localizations": {
         "en": {
@@ -24133,6 +24523,16 @@
         }
       }
     },
+    "Ohne": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        }
+      }
+    },
     "Ohne %@": {
       "localizations": {
         "en": {
@@ -24173,6 +24573,16 @@
         }
       }
     },
+    "Ohne Einplanung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a plan"
+          }
+        }
+      }
+    },
     "Ohne Fälligkeit entfällt die Wiederholung.": {
       "localizations": {
         "en": {
@@ -24199,6 +24609,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Without quantities"
+          }
+        }
+      }
+    },
+    "Ohne Nachfassdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No follow-up date"
+          }
+        }
+      }
+    },
+    "Ohne Nachfassdatum ruhen die Aufgaben, bis du sie zurückholst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a follow-up date the tasks rest until you bring them back."
+          }
+        }
+      }
+    },
+    "Ohne Nachfassdatum ruht die Aufgabe, bis du sie zurückholst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a follow-up date the task rests until you bring it back."
           }
         }
       }
@@ -27659,6 +28099,16 @@
         }
       }
     },
+    "Stand beim Vergeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As of the hand-over"
+          }
+        }
+      }
+    },
     "Stand von %@ geladen": {
       "localizations": {
         "en": {
@@ -28021,12 +28471,42 @@
         }
       }
     },
+    "Stellt das alte Datum wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the old date"
+          }
+        }
+      }
+    },
     "Stellt den Eintrag wieder her": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Restores the entry"
+          }
+        }
+      }
+    },
+    "Stellt den Vermerk wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the mark"
+          }
+        }
+      }
+    },
+    "Stellt den vorherigen Vermerk wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the previous mark"
           }
         }
       }
@@ -30037,6 +30517,26 @@
         }
       }
     },
+    "Vergeben an %@ · nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handed over to %@ · no longer in your lists."
+          }
+        }
+      }
+    },
+    "Vergeben · nicht mehr in deinen Listen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Handed over · no longer in your lists."
+          }
+        }
+      }
+    },
     "Vergeben: %@. Auf GitHub öffnen verfügbar.": {
       "localizations": {
         "en": {
@@ -30163,6 +30663,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open trends and goals"
+          }
+        }
+      }
+    },
+    "Vermerk bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit mark"
+          }
+        }
+      }
+    },
+    "Vermerk bearbeiten …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit mark …"
+          }
+        }
+      }
+    },
+    "Vermerk entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove mark"
+          }
+        }
+      }
+    },
+    "Vermerk entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark removed"
           }
         }
       }
@@ -31117,6 +31657,16 @@
         }
       }
     },
+    "Warte auf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for"
+          }
+        }
+      }
+    },
     "Warte auf Bestätigung …": {
       "localizations": {
         "en": {
@@ -31127,12 +31677,82 @@
         }
       }
     },
+    "Warte auf · nur in Tagwerk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for · only in Tagwerk"
+          }
+        }
+      }
+    },
+    "Warte auf …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for …"
+          }
+        }
+      }
+    },
+    "Warte auf, %lld Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for, %lld tasks"
+          }
+        }
+      }
+    },
+    "Warte auf, 1 Aufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for, 1 task"
+          }
+        }
+      }
+    },
+    "Warte-Vermerke lassen sich weiter ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting marks can still be changed."
+          }
+        }
+      }
+    },
     "Warte-Vermerke mit Person und Notiz": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Waiting marks with person and note"
+          }
+        }
+      }
+    },
+    "Wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting"
+          }
+        }
+      }
+    },
+    "Wartet. Einplanen nach „Zurück in den Ablauf“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting. Plan it after “Back to the flow”."
           }
         }
       }
@@ -32278,6 +32898,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekday and day of the month come from the due date."
+          }
+        }
+      }
+    },
+    "Worauf (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What for (optional)"
+          }
+        }
+      }
+    },
+    "Worauf wartest du?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What are you waiting for?"
           }
         }
       }
@@ -33617,6 +34257,26 @@
         }
       }
     },
+    "Zurück im Ablauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back in the flow"
+          }
+        }
+      }
+    },
+    "Zurück in den Ablauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the flow"
+          }
+        }
+      }
+    },
     "Zurück zum Vorschlag der KI": {
       "localizations": {
         "en": {
@@ -33683,6 +34343,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Merged at your request; the copy with the most details is shown."
+          }
+        }
+      }
+    },
+    "Zuständig (optional)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responsible (optional)"
           }
         }
       }
@@ -34068,6 +34738,16 @@
         }
       }
     },
+    "aufgeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "expanded"
+          }
+        }
+      }
+    },
     "aus": {
       "localizations": {
         "en": {
@@ -34251,6 +34931,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "you"
+          }
+        }
+      }
+    },
+    "eingeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "collapsed"
           }
         }
       }
@@ -35233,6 +35923,36 @@
         }
       }
     },
+    "nachfassen %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up %@"
+          }
+        }
+      }
+    },
+    "nachfassen heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up today"
+          }
+        }
+      }
+    },
+    "nachfassen seit %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "follow up since %@"
+          }
+        }
+      }
+    },
     "nein": {
       "localizations": {
         "en": {
@@ -35467,6 +36187,26 @@
         }
       }
     },
+    "ohne Nachfassdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no follow-up date"
+          }
+        }
+      }
+    },
+    "ohne Person": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nobody named"
+          }
+        }
+      }
+    },
     "ohne Project": {
       "extractionState": "stale",
       "localizations": {
@@ -35648,6 +36388,16 @@
         }
       }
     },
+    "seit %lld Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "for %lld weeks"
+          }
+        }
+      }
+    },
     "seit 1 Tag dran": {
       "localizations": {
         "en": {
@@ -35664,6 +36414,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "since yesterday"
+          }
+        }
+      }
+    },
+    "seit heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "since today"
           }
         }
       }
@@ -35926,6 +36686,26 @@
         }
       }
     },
+    "wartet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting"
+          }
+        }
+      }
+    },
+    "wartet auf %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for %@"
+          }
+        }
+      }
+    },
     "weiblich": {
       "localizations": {
         "en": {
@@ -36076,6 +36856,7 @@
       }
     },
     "·": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

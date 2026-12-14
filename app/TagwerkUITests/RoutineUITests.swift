@@ -117,8 +117,10 @@ final class RoutineUITests: UITestCase {
     func testReflectionQuestionsStayVisibleWithAnswer() {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
-        scrollTo(question)
+        dragUntilClearOfBars(question, towardsTopWhileAbsent: false, what: "The first reflection question")
         // A multi-line field shows up as a text view or as a text field, depending on the system version.
         let asField = app.textFields["Was lief gut?"].firstMatch
         let field = asField.waitForExistence(timeout: 2) ? asField : app.textViews["Was lief gut?"].firstMatch

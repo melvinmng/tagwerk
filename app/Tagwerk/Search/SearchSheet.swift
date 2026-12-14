@@ -222,6 +222,15 @@ struct SearchSheet: View {
         }
     }
 
+    /// "Warte auf …" and "Vermerk bearbeiten …": closes the sheet, then the sheet of the mark follows.
+    private func requestWaiting(_ item: TaskItem) {
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            environment.waiting.requestSheet(for: item)
+        }
+    }
+
     /// "Im Ordner zeigen": the list of the note in "Aufgaben"; a note without a folder lies in "Notizen".
     private func showNoteFolder(_ note: NoteSearchItem) {
         // A day that only has gratitude lies in "Tagesstart".
@@ -489,7 +498,8 @@ struct SearchSheet: View {
         case .task(let item, let match):
             SearchTaskRow(item: item, match: match, now: now, calendar: calendar,
                           isReadOnly: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
-                          reminderMark: environment.taskList.reminderMarks[item.id.key]) { complete(item) }
+                          reminderMark: environment.taskList.reminderMarks[item.id.key],
+                          waiting: environment.taskList.waitingBadge(for: item)) { complete(item) }
                 .onTapGesture { open(item) }
                 .contextMenu { taskMenu(item) }
                 .accessibilityAddTraits(.isButton)
@@ -577,7 +587,9 @@ struct SearchSheet: View {
 
     private func taskMenuEntries(_ item: TaskItem) -> [SearchTaskMenu.Entry] {
         SearchTaskMenu.entries(for: item, isPlanned: environment.planning.plannedInfo(for: item.id).day != nil,
-                               isOffline: environment.taskList.sourceStates[item.id.source]?.isOffline == true)
+                               isOffline: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
+                               waitingState: environment.taskList.waitingState(of: item),
+                               isRecurring: environment.waiting.isRecurring(item))
     }
 
     private func taskMenuActions(_ item: TaskItem) -> SearchTaskMenuActions {
@@ -586,6 +598,7 @@ struct SearchSheet: View {
             show: { showTask(item) },
             plan: { option in plan(item) { await environment.planning.plan(item.id, option: option) } },
             planOnDate: { planningDateFor = item },
+            waiting: { requestWaiting(item) },
             startFocus: { startFocus(item) },
             openOnGitHub: { if let url = item.url { openURL(url) } },
             complete: { complete(item) })
