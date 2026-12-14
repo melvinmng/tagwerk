@@ -3,6 +3,7 @@ import EventKit
 import Foundation
 import SwiftData
 import TagwerkCore
+import TagwerkFinance
 import UIKit
 
 /// Simulator-only sample data for manual checks, enabled with the launch argument `-TagwerkDemoData`.
@@ -69,7 +70,10 @@ enum DemoData {
             seedCompletedTasks(environment)
             seedNotes(environment)
             if UITestMode.isFriendsRequested { seedFriends(environment) }
-            if UITestMode.isFinanceRequested { seedFinance(environment) }
+            if UITestMode.isFinanceRequested {
+                seedFinance(environment)
+                seedFinanceForecast(environment)
+            }
             if UITestMode.isWaitingRequested { await seedWaiting(environment) }
             // Phase 4: the widget reads the demo plan right away.
             environment.writeSnapshot()
@@ -213,6 +217,38 @@ enum DemoData {
             guard let account = store.addAccount(name: entry.name, kind: entry.kind) else { continue }
             store.setBalance(accountID: account.id, day: ago(stale ? 40 : entry.daysAgo), cents: entry.cents)
         }
+    }
+
+    /// Finance forecast fixtures stay in the shared finance UI-test mode and use its pinned day.
+    private static func seedFinanceForecast(_ environment: AppEnvironment) {
+        let store = environment.financeStore
+        let today = store.today
+        let month = FinanceMonth(year: today.year, month: today.month)
+        func dayKey(_ number: Int, in month: FinanceMonth) -> String {
+            FinanceDay(year: month.year, month: month.month, day: min(number, month.numberOfDays)).key
+        }
+        let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 120_000,
+                                                  targetDayKey: dayKey(today.day, in: month.adding(months: 7))))
+        let drafts: [FinanceRecurringDraft] = [
+            .init(title: "Gehalt", direction: .income, amountCents: 245_000, anchorDayKey: dayKey(30, in: month), category: .income),
+            .init(title: "Miete", amountCents: 78_000, anchorDayKey: dayKey(1, in: month), adjustBasisPointsPerYear: 200, category: .housing),
+            .init(title: "Strom", amountCents: 6_200, anchorDayKey: dayKey(5, in: month), category: .housing),
+            .init(title: "Deutschlandticket", amountCents: 6_300, anchorDayKey: dayKey(1, in: month), category: .mobility),
+            .init(title: "Fitnessstudio", amountCents: 2_990, anchorDayKey: dayKey(20, in: month), category: .subscription,
+                  cancelByDayKey: month.adding(months: 2).lastDay.key),
+            .init(title: "Rundfunkbeitrag", amountCents: 5_508, intervalMonths: 3, anchorDayKey: dayKey(15, in: month)),
+            .init(title: "Internet", amountCents: 3_999, anchorDayKey: dayKey(3, in: month), category: .subscription),
+            .init(title: "Handy", amountCents: 1_999, anchorDayKey: dayKey(10, in: month), category: .subscription),
+            .init(title: "Streaming", amountCents: 1_099, anchorDayKey: dayKey(28, in: month), category: .subscription),
+            .init(title: "ETF-Sparplan", direction: .saving, amountCents: 30_000, anchorDayKey: dayKey(15, in: month), category: .saving),
+            .init(title: "Urlaubskasse", direction: .saving, amountCents: 15_000, anchorDayKey: dayKey(15, in: month),
+                  category: .saving, goalID: goal.id),
+        ]
+        for draft in drafts { store.addRecurring(draft) }
+        store.addPlannedItem(FinancePlannedItemDraft(title: "Laptop", amountCents: 140_000,
+                                                    dayKey: dayKey(15, in: month.adding(months: 3))))
+        store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
+                                                    dayKey: dayKey(15, in: month.adding(months: 7))))
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.

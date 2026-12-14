@@ -33,11 +33,14 @@ struct FinanceForecastModelTests {
                                                 anchorDayKey: "2026-12-15"))
         store.addRecurring(FinanceRecurringDraft(title: "Due tomorrow", direction: .expense, amountCents: 700,
                                                 anchorDayKey: "2026-12-16"))
+        let income = store.addRecurring(FinanceRecurringDraft(title: "Salary", direction: .income, amountCents: 245_000,
+                                                             anchorDayKey: "2026-12-30"))
         let snapshot = try #require(model.forecastSnapshot)
         #expect(snapshot.input.today.key == "2026-12-15")
         #expect(snapshot.input.liquidStart.cents == 100_000)
         #expect(snapshot.forecast.months.count == 12)
         #expect(snapshot.freeUntilMonthEnd.due.cents == 700)
+        #expect(snapshot.freeUntilMonthEnd.expectedIncome.map(\.itemID) == [income.id])
         #expect(snapshot.forecast.months.first?.expenses.cents == 700)
     }
 

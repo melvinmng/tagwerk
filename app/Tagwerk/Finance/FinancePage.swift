@@ -8,6 +8,9 @@ enum FinancePage: Hashable {
     case overview
     /// The history of one account.
     case account(UUID)
+    case recurring
+    case forecast
+    case goals
 }
 
 /// The shell around every page of the area: the page itself while the area is open, the lock screen while it is locked, a notice
@@ -51,6 +54,9 @@ struct FinancePageView: View {
         switch page {
         case .overview: FinanceOverviewPage()
         case .account(let id): FinanceAccountPage(accountID: id)
+        case .recurring: FinanceRecurringPage()
+        case .forecast: FinanceForecastPage()
+        case .goals: FinanceGoalsPage()
         }
     }
 }

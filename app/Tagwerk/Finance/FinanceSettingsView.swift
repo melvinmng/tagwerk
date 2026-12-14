@@ -128,7 +128,9 @@ struct FinanceSettingsView: View {
 
 /// The values the forecast starts from. They are amounts, and the page stands outside the lock of the area, so they show only while
 /// the area is unlocked; with the lock on, a button asks for the check first. An opaque cover hides them in the app switcher.
-private struct FinanceForecastSettingsSection: View {
+struct FinanceForecastSettingsSection: View {
+    var title: LocalizedStringKey = "Prognose"
+
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
 
@@ -142,7 +144,7 @@ private struct FinanceForecastSettingsSection: View {
                 FinanceForecastFields()
             }
         } header: {
-            Text("Prognose").foregroundStyle(.secondaryText)
+            Text(title).foregroundStyle(.secondaryText)
         } footer: {
             Text("Die Werte sind Schätzungen. Der Mindestpuffer ist das Geld, das du nicht ausgeben willst.")
                 .foregroundStyle(.secondaryText)
@@ -170,6 +172,15 @@ private struct FinanceForecastFields: View {
             }
             .accessibilityIdentifier(AccessibilityID.Finance.settingsMargin)
             MoneyField(title: Text("Mindestpuffer"), text: $buffer, prompt: "0,00", identifier: AccessibilityID.Finance.settingsBuffer)
+            if let suggestion = environment.finance.variableSpendingSuggestion {
+                Text("≈ Aus deinen Ständen: etwa \(FinanceText.forecastAmount(suggestion, estimate: true)) je Monat")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                Button("Übernehmen") {
+                    environment.finance.adoptVariableSpendingSuggestion()
+                    spending = FinanceText.fieldText(bindable.financeVariableSpendingCents)
+                }
+                .accessibilityIdentifier("financeForecast.adoptSpending")
+            }
         }
         .onAppear(perform: load)
         .onChange(of: spending) { _, text in write(text) { bindable.financeVariableSpendingCents = $0 } }

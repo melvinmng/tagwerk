@@ -15,7 +15,18 @@ struct FinanceOverviewPage: View {
     var body: some View {
         let model = environment.finance
         let lines = model.accountLines
+        let snapshot = model.forecastSnapshot
         List {
+            if let snapshot {
+                Section { FinanceForecastOverviewHead(model: model, snapshot: snapshot) }
+            } else {
+                Section {
+                    Text("Frei bis Monatsende").font(.subheadline)
+                    Text("Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
+            }
+
             if model.hasBalances { head(model) }
 
             Section {
@@ -39,6 +50,8 @@ struct FinanceOverviewPage: View {
             } header: {
                 Text("Konten").foregroundStyle(.secondaryText)
             }
+
+            FinanceForecastOverviewLinks(snapshot: snapshot)
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)

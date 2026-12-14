@@ -1,0 +1,77 @@
+import XCTest
+
+@MainActor
+class FinanceForecastUITestCase: FinanceUITestCase {
+    override var auditLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
+
+    func openForecastArea(_ section: String) {
+        openFinance()
+        let button = app.buttons["finance.\(section)"]
+        scrollTo(button, maxSwipes: 20)
+        button.tap()
+    }
+}
+
+final class FinanceForecastUITests: FinanceForecastUITestCase {
+    func testOverviewShowsFreeUntilMonthEndAndNetWorth() {
+        openFinance()
+        let free = app.staticTexts["financeForecast.freeUntilMonthEnd"]
+        XCTAssertTrue(free.waitForExistence(timeout: Self.timeout), "The available amount did not show")
+        let wealth = app.staticTexts[AccessibilityID.Finance.netWorth]
+        scrollTo(wealth, maxSwipes: 12)
+        XCTAssertTrue(wealth.exists, "The net worth did not show below the forecast summary")
+    }
+
+    func testRecurringTotalsUseMonthlyEquivalents() {
+        openForecastArea("recurring")
+        for (type, prefix) in [("income", "2.450,00"), ("expense", "1.024,23"), ("saving", "450,00")] {
+            let value = app.staticTexts["financeRecurring.total.\(type)"]
+            scrollTo(value, maxSwipes: 20)
+            XCTAssertTrue(value.label.hasPrefix(prefix), "Unexpected \(type) total: \(value.label)")
+        }
+    }
+
+    func testForecastChartAndTableUseTheSameMonths() {
+        openForecastArea("forecast")
+        let chart = element("financeForecast.chart")
+        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout), "The chart is missing")
+        XCTAssertTrue(chart.label.contains("Tiefster Monat"), "The chart has no textual summary")
+        let table = app.switches["financeForecast.showTable"]
+        flip(table)
+        let first = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeForecast.month.")).firstMatch
+        scrollTo(first, maxSwipes: 8)
+        XCTAssertTrue(first.exists, "The first monthly section did not show")
+        let last = app.staticTexts["financeForecast.month.12"]
+        scrollTo(last, maxSwipes: 40)
+        XCTAssertTrue(last.exists, "The twelfth monthly section did not show")
+    }
+
+    func testTrackedGoalShowsTheRequiredRateAndGap() {
+        openForecastArea("goals")
+        let goal = element("financeGoals.goal.Urlaub")
+        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout), "The seeded savings goal did not show")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "171,43")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
+    }
+
+    func testForecastAudit() throws {
+        openForecastArea("forecast")
+        try audit("Finanzen › Prognose")
+    }
+}
+
+final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+    }
+
+    func testForecastAuditLargestTextAndDark() throws {
+        openForecastArea("forecast")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Prognose", for: [.textClipped, .contrast])
+    }
+
+    func testGoalsAuditLargestTextAndDark() throws {
+        openForecastArea("goals")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Sparziele", for: [.textClipped, .contrast])
+    }
+}
