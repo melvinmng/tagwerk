@@ -400,7 +400,8 @@ struct ProjectProgressStoreTests {
         recorder.gate = gate
         let tasks = (0..<5).map { _ in Task { await store.refreshLoaded(containingTask: github1) } }
         await gate.waitUntilEntered()
-        await settle()
+        // Every completion must register against the same in-flight load before it can finish.
+        while store.changeRefreshCount < tasks.count { await Task.yield() }
         gate.open()
         for task in tasks { await task.value }
         #expect(recorder.loads[github.key] == 3, "one load at the start and two readings for five completions, not one reading each")

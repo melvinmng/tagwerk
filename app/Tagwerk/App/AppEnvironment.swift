@@ -36,10 +36,14 @@ final class AppEnvironment {
     let backup: BackupService
     /// The lock session of the notes (NL1a): hides locked notes and private folders until the device owner is checked.
     let noteLock: NoteLock
+    /// The lock session of the finance area; separate from the one of the notes.
+    let financeLock: FinanceLock
     let taskList: TaskListModel
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
     let planning: PlanningModel
+    /// The local ratings of the cognitive load of tasks ("Anspruch"); the store of the planning model, so both clean it together.
+    var taskLoads: TaskLoadStore { planning.taskLoads }
     /// Travel times before events with a place; asks Apple Maps only for addresses (#168).
     let travelTimes: TravelTimeService
     /// Address completion for the home address in the settings; the simulator can answer with fixed suggestions.
@@ -94,9 +98,14 @@ final class AppEnvironment {
     let routineStore: RoutineStore
     /// The friends and their contact history. Nothing of it goes to the AI, the widget or the assistant's tools.
     let friendsStore: FriendsStore
-    /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen". Created at first use.
-    @ObservationIgnored private(set) lazy var friends = FriendsModel(
-        store: friendsStore, rhythm: { [settings] in settings.friendRhythm }, showNotice: { [undo] in undo.show($0) })
+    /// The finance data (accounts, balances, items, goals, calculations). Nothing of it goes to the AI, the widget or the assistant's tools.
+    let financeStore: FinanceStore
+    /// The waiting marks ("Warte auf"): Tagwerk only, never written to a source. Person and note stay on this device (not in the
+    /// AI planning, the assistant's tools, the widget or the watch).
+    let waitingStore: WaitingStore
+    /// The friends as the views read them: lamp sections, counts for the row in "Aufgaben", "Heute gesehen", the suggestion in the
+    /// morning start and the question after the task of a friend was ticked off.
+    let friends: FriendsModel
     /// The question "Wen hast du heute gesehen?" of the evening wrap-up. Created at first use.
     @ObservationIgnored private(set) lazy var friendEvening = FriendEveningModel(
         store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
@@ -249,6 +258,7 @@ final class AppEnvironment {
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
+        self.financeLock = FinanceLock(settings: settings, authenticator: authenticator)
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
@@ -424,7 +434,15 @@ final class AppEnvironment {
                                        bodyProfile: bodyProfile, goals: goals, calendar: .tagwerk, now: Date.init)
         self.goalPlanning = GoalPlanningFlow(settings: settings, builder: goalData, assistant: assistant, isSignedIn: { ai.isSignedIn })
         self.routineStore = RoutineStore(context: context)
-        self.friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.friendsStore = friendsStore
+        let friends = FriendsModel(store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
+                                   showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
+                                   tasks: .live(taskList: taskList))
+        self.friends = friends
+        self.financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.waitingStore = waitingStore
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
         let routineDays = self.routineStore
         let noteDays = self.notes
@@ -533,10 +551,12 @@ final class AppEnvironment {
         // Only the expected minutes per task go to the planning, and only while the setting is on.
         planner.expectedMinutes = { effort.expectedMinutes(for: $0) }
         planning.trimmedBlockLookup = { effort.trimmedBlocks(among: $0) }
-        taskList.onCompletedItem = { item, date in
+        taskList.onCompletedItem = { [friends] item, date in
             // A timer running for the task ends first, so its focus time counts for this completion.
             await focus.didComplete(taskKey: item.id.key)
             if await effort.didComplete(item, at: date) { await planning.reload() }
+            // The task "Bei … melden" of a friend: the question "Kontakt festhalten?" follows.
+            await MainActor.run { friends.taskCompleted(item.id) }
         }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
         taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
@@ -571,11 +591,18 @@ final class AppEnvironment {
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
             if !isCompleted, await effort.didReopen(id) { await planning.reload() }
             await planning.didChangeCompletion(id, isCompleted: isCompleted)
-            await MainActor.run { routines.focusChanged(id, isCompleted: isCompleted) }
+            await MainActor.run {
+                routines.focusChanged(id, isCompleted: isCompleted)
+                // A question that is still open goes away; the task belongs to the person again.
+                if !isCompleted { friends.taskReopened(id) }
+            }
             // A project that is open (the board of GitHub, a list of Reminders) lists the task in its old state otherwise, up to five
             // minutes. The reading runs on its own: the hooks of the next completion and "Rückgängig" do not wait for the network.
             Task { @MainActor in await projectProgress.refreshLoaded(containingTask: id) }
         }
+        // The waiting marks follow the task list (completing, deleting, handing over, complete loads). After the hooks above, so the
+        // mark of a reopened task is back before the plan reads again.
+        WaitingWiring.connect(store: waitingStore, taskList: taskList)
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {
@@ -803,6 +830,18 @@ final class AppEnvironment {
     func openFriend(_ id: UUID) {
         tasksPath = [.friends, .friend(id)]
         requestedTab = 1
+    }
+
+    /// Counts the requests to show the section "Warte auf" of the task list; the list scrolls to it when the number changes.
+    private(set) var waitingRevealRequests = 0
+
+    /// Shows the task list with the section "Warte auf" opened (the day page's line "n wartende Aufgaben ruhen"). Replaces whatever was
+    /// pushed on the tab "Aufgaben".
+    func showWaiting() {
+        settings.waitingSectionExpanded = true
+        tasksPath = []
+        requestedTab = 1
+        waitingRevealRequests += 1
     }
 
     /// "Heute nicht" on the Bible Study reminder: the calendar day is remembered and the reminder of today goes at once. The
@@ -1173,6 +1212,8 @@ final class AppEnvironment {
         routineStore.noteExternalChange()
         reminderOverrides.noteExternalChange()
         friendsStore.noteExternalChange()
+        financeStore.noteExternalChange()
+        waitingStore.noteExternalChange()
         routines.refreshFocus()
         // Local notifications were planned from the replaced data.
         notifications.scheduleSoon()

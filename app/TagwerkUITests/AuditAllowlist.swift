@@ -172,11 +172,12 @@ enum AuditAllowlist {
             + " Patterns that no finding matched in either measurement stay: the evening runs of the measurement are incomplete (one of three failed "
             + "each time) and earlier runs reported them; only patterns that were reported in every repetition before and in none after were struck."),
 
-        Entry(auditType: .contrast, labels: ["Abschließen"], screens: ["Tagesabschluss", "Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)"], reason:
+        Entry(auditType: .contrast, labels: ["Abschließen"], screens: ["Tagesabschluss", "Tagesabschluss (Abend)", "AX5/dark Tagesabschluss (Abend)", "Tagesstart (Freunde)"], reason:
             "Confirmation button of the wrap-up sheet in the navigation bar: the text sits on the Liquid Glass of the bar, whose background "
             + "lets the list scroll behind it. \"Fertig\" was narrower and passed; the longer \"Abschließen\" (#188 TA3) reaches over more of the "
             + "list and is reported (morning and evening run at the default size, and the AX5 run of the evening sheet in dark mode). The system draws the background; same group as \"Verwerfen\" and \"Auswählen\" above (#188, "
-            + "\"Schrift auf Liquid Glass\")."),
+            + "\"Schrift auf Liquid Glass\"). The same button reports \"Contrast failed\" on the start sheet with the suggestion of the friends "
+            + "(\"Tagesstart (Freunde)\"): 4 of 4 repetitions at the default size (collect run 49006208740 of 2026-12-12)."),
         Entry(auditType: .contrast, labels: [
             "Morgen planen", "30 min zu viel", "Arbeitszeit vorbei · .*", "[A-Z][a-z]\\. \\d+\\. [A-Za-zä]+\\. · .* frei · \\d+ von heute übrig",
             "Unerledigtes verschieben · \\d+ Aufgaben?",
@@ -266,6 +267,17 @@ enum AuditAllowlist {
             + "texts and no other element of the board (not the cards, the bar or the notes of other kinds). Putting them in a section footer "
             + "instead of rows (collect run 2) did not change it. The AX5 run reports nothing for the board that is not already accepted (clipping and contrast; the "
             + "page grows with the text size). Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: [
+            "Standard-Anspruch je Liste", "Abwechslung", "Fokuslänge", "Erholung",
+        ], screens: ["Einstellungen › Tagesplaner"], reason:
+            "The section title \"Standard-Anspruch je Liste\" and the labels of the rows \"Abwechslung\", \"Fokuslänge\" and \"Erholung\" of the page "
+            + "Einstellungen › Tagesplaner (day planner S2, `DayPlannerSettingsView`: a segmented picker and two menu pickers in a grouped `Form`, "
+            + "all in the text styles of a list row). Reported \"partially unsupported\" for \"Standard-Anspruch je Liste\", \"Abwechslung\" and "
+            + "\"Erholung\" in run 49025211331 (`AccessibilityAuditTaskLoadUITests/testAuditDayPlannerSettings`, default size, first run with the "
+            + "page); the same finding the entries above record for the labels of list rows and section titles (a text is named in one run and "
+            + "not in the next, without a defect that the size shows). \"Fokuslänge\" is the same row construction and did not show in that run. "
+            + "The AX5 run of the page (`AccessibilityAuditTaskLoadLargeTextUITests/testAuditDayPlannerSettingsLargestTextAndDark`, clipping and "
+            + "contrast) reports nothing, so every text grows and fits. Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: [
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
@@ -504,6 +516,21 @@ enum AuditAllowlist {
             + "built like its neighbours (`entryLabel`, text styles `.body` and `.subheadline`); it carries its own accessibility label and value "
             + "(the spoken count \"4 Personen warten\"), which is the one difference, and the audit reports its inner texts as separate nodes. "
             + "The texts grow in the AX5 run of \"Aufgaben\"."),
+        Entry(auditType: .dynamicType, labels: ["Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart\\."],
+              screens: ["Person"], reason:
+            "The footer of the reminder section (task, \"Später\", pause) on the page of a person (a plain `Text` in a `Section` footer in the system "
+            + "style): \"partially unsupported\" in 4 of 4 repetitions at the default size (collect run 49006208740 of 2026-12-12). The same "
+            + "generic finding as for the footers of the sheets above; the AX5 run of the page checks that the footer wraps. The one finding "
+            + "without an element of the page is accepted in `acceptsFindingWithoutElement`."),
+        Entry(auditType: .dynamicType, labels: [
+            "Abschließen", "Legt „Bei .* melden“ für heute in deine Aufgaben\\. .*", "\\d+ weitere warten in „Freunde“\\.", "1 weitere wartet in „Freunde“\\.",
+            "Als Aufgabe übernehmen", "Später", "JW", "Jonas Weber", "Zuletzt gesehen vor .*", "1",
+        ], screens: ["Tagesstart (Freunde)"], reason:
+            "The start sheet with the suggestion \"Heute melden bei\": the audit reports \"partially unsupported\" for the confirmation button "
+            + "of the bar and the footer of the section in 4 of 4 repetitions, and for the row (initials, name, history line), the two buttons, the "
+            + "second footer line and the number of the gratitude list in 3 of 4 repetitions each (collect run 49006208740 of 2026-12-12). All texts use text styles (`.body`, `.subheadline`, `.footnote`; the buttons are bordered `Button`s "
+            + "with a `Text` label), and the row is the one of the list \"Freunde\", which passes there. The same generic finding as for the "
+            + "other rows, buttons and footers above; the AX5 run of the sheet (`FriendsMorningLargeTextUITests`) checks that the texts grow."),
         Entry(auditType: .textClipped, labels: ["alle \\d+ Wochen", "jede Woche", "alle \\d+ Tage", "jeden Tag"], screens: withLargeText(["Einstellungen › Freunde"]), reason:
             "The value of the three circle pickers (the selected period, a `UILabel` the system draws for the menu style of `Picker`): \"may be "
             + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098) and at AX5/dark (collect run 48949330838), also with "
@@ -628,12 +655,17 @@ enum AuditAllowlist {
         // MARK: Data backup pages (DS1, DS3, DS4)
         Entry(auditType: .contrast, labels: [
             "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT und GitHub", "Zugriff auf Kalender, Erinnerungen und Health",
+            "Zwischenspeicher \\(GitHub, Vorschläge der Planung\\)",
         ], screens: backupScreens, reason:
             "What is left of the backup pages after decision D1 (2026-11-25): the section headers and footers are in `secondaryText` now (they were "
             + "in the system grey, which the user had accepted; strand K had already darkened the same grey everywhere else). Measured with "
             + "`--collect-all` on `BackupUITests`, two runs each: 30 findings in 15 patterns on the code before the change, 8 findings in the 4 "
             + "patterns listed here after it. They are rows and the last footer at the lower edge of the pages, which lie under the Liquid Glass of the "
-            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above)."),
+            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above). "
+            + "Added on 2026-12-12: the new line \"Warte-Vermerke mit Person und Notiz\" in \"Gesichert\" lengthens the page by one row, so the row "
+            + "\"Zwischenspeicher …\" of \"Nicht gesichert\" moved from above the tab bar onto its edge (frame y 751 to 823 pt on a 874 pt screen, "
+            + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
+            + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
         Entry(auditType: .dynamicType, labels: [
             "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*", "Noch keine Sicherheitskopien\\.", "(?s)Kein Sicherungsordner gewählt\\. .*",
         ], screens: backupScreens, reason:
@@ -1107,7 +1139,12 @@ enum AuditAllowlist {
         // of 2026-11-26 (full local run, both default-size and part "Projektseite Zeit"); the single run of the audit class reported the
         // legend entries of the time chart with their elements, and the entries for them (see the Dynamic Type entry of the project
         // page) match there. The finding has no element and no frame, so only these screens accept it, for this audit type only.
-        if issue.auditType == .dynamicType { return ["Projektseite Zeit", "Projektseite Änderungen"].contains(currentScreen) }
+        // The page of a person and the start sheet with the suggestion of the friends report the same finding without an element: 4 of 4
+        // repetitions on "Person" and 1 of 4 on "Tagesstart (Freunde)" (collect run 49006208740 of 2026-12-12); a CI run of the page
+        // (49040686430) failed on it once more.
+        if issue.auditType == .dynamicType {
+            return ["Projektseite Zeit", "Projektseite Änderungen", "Person", "Tagesstart (Freunde)"].contains(currentScreen)
+        }
         // The card of "Artikel übersetzen" also reports one "nearly passed" contrast finding without an element (the grey second line or the
         // button on the material of the card; the same texts are reported with their frames and covered by the entries below).
         if issue.auditType == .contrast { return currentScreen == "Einkaufsliste › Karte „übersetzen“" }

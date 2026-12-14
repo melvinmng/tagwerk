@@ -86,6 +86,21 @@ enum AccessibilityID {
         static let detailRefresh = "friendDetail.refresh"
         static let detailDelete = "friendDetail.delete"
         static let detailDeleteConfirm = "friendDetail.deleteConfirm"
+        /// Task, later, pause and the birthday by hand on the page of a person.
+        static let detailAdopt = "friendDetail.adopt"
+        static let detailTaskOpen = "friendDetail.taskOpen"
+        static let detailLater = "friendDetail.later"
+        static let detailPause = "friendDetail.pause"
+        static let detailBirthdayToggle = "friendDetail.birthdayToggle"
+        static let detailBirthdayMonth = "friendDetail.birthdayMonth"
+        static let detailBirthdayDay = "friendDetail.birthdayDay"
+        /// The section "Heute melden bei" of the morning start.
+        static let morningRow = "friendMorning.row"
+        static let morningAdopt = "friendMorning.adopt"
+        static let morningLater = "friendMorning.later"
+        static let morningAdopted = "friendMorning.adopted"
+        /// The question above the sheet that follows the ticking off of the task of a friend.
+        static let contactPromptTitle = "friendContact.promptTitle"
         /// The sheet "Person ohne Kontakt anlegen".
         static let addGivenName = "friendAdd.givenName"
         static let addFamilyName = "friendAdd.familyName"
@@ -114,6 +129,24 @@ enum AccessibilityID {
         /// The two buttons that end the recipe input: "Zutaten auf die Einkaufsliste" and "Nur als Rezept speichern".
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
+    }
+
+    enum TaskLoad {
+        /// The row "Anspruch" of the task editor and the text next to its title that says where the value comes from.
+        static let row = "taskLoad.row"
+        static let caption = "taskLoad.caption"
+        /// A choice of the row or of the menu that replaces it with large text: `none`, `low`, `medium` or `high`.
+        static func option(_ name: String) -> String { "taskLoad.option.\(name)" }
+        static let menu = "taskLoad.menu"
+        /// The submenu "Anspruch" in the context menu of a task.
+        static let contextMenu = "taskLoad.contextMenu"
+        /// The page Einstellungen › Tagesplaner.
+        static let settingsRow = "dayPlannerSettings.row"
+        static let settingsVariety = "dayPlannerSettings.variety"
+        static let settingsFocus = "dayPlannerSettings.focus"
+        static let settingsRecovery = "dayPlannerSettings.recovery"
+        /// The default rating of a list, named by the list identifier.
+        static func settingsListDefault(_ containerID: String) -> String { "dayPlannerSettings.listDefault.\(containerID)" }
     }
 
     enum Tasks {

@@ -27,6 +27,7 @@ enum SettingsDestination: Hashable, CaseIterable {
     case reminderDefaults
     case quietHours
     case friends
+    case dayPlanner
 
     /// The page that holds the row of this page; `nil` for a page that is a row of the settings list itself.
     var parent: SettingsDestination? {
@@ -69,6 +70,7 @@ enum SettingsDestination: Hashable, CaseIterable {
         case .reminderDefaults: "Standard-Erinnerungen"
         case .quietHours: "Ruhezeiten"
         case .friends: "Freunde"
+        case .dayPlanner: "Tagesplaner"
         }
     }
 }
