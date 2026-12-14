@@ -33,7 +33,7 @@ class WaitingUITestCase: UITestCase {
         let undoButton = app.buttons["Rückgängig"].firstMatch
         let tabBar = app.tabBars.firstMatch
         let lowerEdge = undoButton.exists ? undoButton.frame.minY - 12 : tabBar.frame.minY
-        for _ in 0..<16 where !(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge) {
+        for _ in 0..<40 where !(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge) {
             dragPage(towardsTop: false, inUpperHalf: true)
         }
         XCTAssertTrue(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge,
@@ -90,10 +90,17 @@ class WaitingUITestCase: UITestCase {
         if control.exists && control.isHittable {
             control.tap()
         } else {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            toggle.tap()
         }
         eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
         scrollTo(person, maxSwipes: 6, file: file, line: line)
+    }
+
+    func positionWaitingEditorForAudit() {
+        let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
+        dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
+        let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        XCTAssertTrue(isClearOfBars(person), "The waiting fields must be visible for the audit")
     }
 }

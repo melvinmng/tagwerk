@@ -99,6 +99,7 @@ final class WaitingManageUITests: WaitingUITestCase {
         openTasks()
         openEditor(of: "Bericht überarbeiten")
         turnWaitingSwitchOn()
+        positionWaitingEditorForAudit()
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 
@@ -144,13 +145,14 @@ final class WaitingManageUITests: WaitingUITestCase {
         hit.press(forDuration: 1.0)
         onScreen(label: "Vermerk bearbeiten …").tap()
         // The search closes first, then the sheet of the mark opens.
-        XCTAssertTrue(app.navigationBars["Warte auf …"].waitForExistence(timeout: Self.timeout + 5), "The sheet \"Warte auf …\" did not open")
+        XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout + 5),
+                      "The waiting sheet did not open")
     }
 
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
-        _ = scrollClearOfTabBar(detached("Steuerbescheid abwarten"), maxSwipes: 12)
+        dragUntilClearOfBars(detached("Steuerbescheid abwarten"), towardsTopWhileAbsent: false, what: "The detached reminder")
         try audit("Aufgaben")
     }
 }

@@ -110,10 +110,12 @@ struct TaskListView: View {
                 }
 
                 ForEach(sections, id: \.0) { section, items in
-                    Section(section.title) {
+                    Section {
                         ForEach(items) { item in
                             row(item, section: section)
                         }
+                    } header: {
+                        Text(section.title).foregroundStyle(.secondaryText)
                     }
                 }
 
@@ -134,8 +136,8 @@ struct TaskListView: View {
                     }
                 }
             }
-            // The final header still needs to scroll clear of the floating undo capsule.
-            .contentMargins(.bottom, environment.undo.notice == nil ? 0 : undoClearance, for: .scrollContent)
+            // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
+            .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
             // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in

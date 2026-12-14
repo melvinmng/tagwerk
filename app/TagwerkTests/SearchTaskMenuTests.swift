@@ -60,22 +60,23 @@ struct SearchTaskMenuTests {
         ])
     }
 
-    @Test func searchTaskMenu_neverOffersDeleteOrStatus() {
+    @Test func searchTaskMenu_containsOnlySupportedActions() {
         let allowed: Set<SearchTaskMenu.Entry> = [
             .open, .showInTasks, .showInPlan, .planToday, .planTomorrow, .planOnDate, .startFocus, .openOnGitHub, .complete,
+            .waitFor, .editWaiting,
         ]
+        #expect(Set(SearchTaskMenu.Entry.allCases) == allowed)
         let items = [makeTask("Wäsche", source: .local), makeTask("Anruf", source: .reminders), issue()]
+        let waitingStates: [WaitingState?] = [nil, WaitingState.none, .dormant, .followUpDue, .dueReached]
         for item in items {
             for planned in [true, false] {
                 for offline in [true, false] {
-                    #expect(Set(entries(item, isPlanned: planned, isOffline: offline)).isSubset(of: allowed))
+                    for waitingState in waitingStates {
+                        let actions = SearchTaskMenu.entries(for: item, isPlanned: planned, isOffline: offline, waitingState: waitingState)
+                        #expect(Set(actions).isSubset(of: allowed))
+                    }
                 }
             }
-        }
-        // The entry type itself has no case for deleting, closing, status, due date, weekend, next week, effort or AI.
-        let names = SearchTaskMenu.Entry.allCases.map { String(describing: $0).lowercased() }
-        for forbidden in ["delete", "close", "status", "due", "weekend", "nextweek", "effort", "ai"] {
-            #expect(!names.contains { $0.contains(forbidden) }, "Unexpected entry containing \(forbidden)")
         }
     }
 
