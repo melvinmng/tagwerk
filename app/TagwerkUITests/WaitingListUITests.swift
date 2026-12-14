@@ -110,6 +110,7 @@ final class WaitingListUITests: WaitingUITestCase {
         eventually("The sheet did not close") { !self.app.buttons[AccessibilityID.Waiting.sheetSave].exists }
         // Without a due date the task rests until the follow-up day, so it moves into the closed section.
         eventually("The task still stands in the open list") { !self.row("Einkaufen").exists }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after marking the task")
         expandWaiting()
         scrollTo(row("Einkaufen"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Einkaufen").contains("wartet auf Lea, nachfassen"), "Unexpected badge: \(label(of: "Einkaufen"))")
@@ -250,6 +251,7 @@ final class WaitingListUITests: WaitingUITestCase {
         onScreen(label: "In 1 Woche").tap()
         // The follow-up is a week away now, so the task rests in the closed section.
         eventually("The task still stands in the open list") { !self.row("Rückruf Steuerberater").exists }
+        XCTAssertTrue(undoButtons.firstMatch.waitForExistence(timeout: Self.timeout), "No undo capsule after moving the follow-up")
         expandWaiting()
         scrollTo(row("Rückruf Steuerberater"), maxSwipes: 8)
         XCTAssertTrue(label(of: "Rückruf Steuerberater").contains("wartet auf Hr. Brandt, nachfassen"),

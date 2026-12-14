@@ -51,6 +51,10 @@ struct TaskContextMenu: View {
         if Self.showsFocusStart(for: item) {
             Section { FocusStartButton(task: item) }
         }
+        // Bring the waiting actions into the first screen of the long menu at accessibility sizes.
+        if typeSize.isAccessibilitySize {
+            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
+        }
         // Mockup F1: the planned day lives in Tagwerk only; the due date changes the source.
         // A resting task is planned only after "Zurück in den Ablauf", so the section is missing while it rests.
         if environment.taskList.waitingState(of: item) != .dormant {
@@ -81,7 +85,9 @@ struct TaskContextMenu: View {
             }
         }
         // "Warte auf": Tagwerk's own mark, so it does not depend on the source being writable (also while GitHub is offline).
-        WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
+        if !typeSize.isAccessibilitySize {
+            WaitingMenuSection(item: item, onAnswer: actions.waitingAnswer)
+        }
         if actions.isWritable, let setStatus = actions.setStatus, !Self.statusRows(of: item).isEmpty {
             Section("Status · ändert GitHub") {
                 statusMenu(setStatus)

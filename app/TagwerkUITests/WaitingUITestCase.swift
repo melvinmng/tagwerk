@@ -32,11 +32,18 @@ class WaitingUITestCase: UITestCase {
     func expandWaiting(file: StaticString = #filePath, line: UInt = #line) {
         let undoButton = app.buttons["Rückgängig"].firstMatch
         let tabBar = app.tabBars.firstMatch
-        let lowerEdge = undoButton.exists ? undoButton.frame.minY - 12 : tabBar.frame.minY
-        for _ in 0..<40 where !(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge) {
+        func headerIsReachable() -> Bool {
+            let lowerEdge = undoButton.exists ? undoButton.frame.minY - 18 : tabBar.frame.minY
+            return waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge
+        }
+        for _ in 0..<40 {
+            if headerIsReachable() {
+                waitUntilScreenIsStable()
+                if headerIsReachable() { break }
+            }
             dragPage(towardsTop: false, inUpperHalf: true)
         }
-        XCTAssertTrue(waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge,
+        XCTAssertTrue(headerIsReachable(),
                       "The waiting section header is covered", file: file, line: line)
         guard (waitingHeader.value as? String) == "eingeklappt" else { return }
         waitingHeader.tap()
