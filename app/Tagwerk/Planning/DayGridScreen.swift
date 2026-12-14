@@ -375,7 +375,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
                 }
                 if !followUps.isEmpty {
-                    Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+                    Text(DayWaitingText.panelSummary(count: followUps.count))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.orangeText)
+                        .fixedSize(horizontal: !stacked, vertical: true)
                 }
                 if !leftovers.isEmpty {
                     Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
@@ -444,15 +447,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     private func plainPanelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool, showsFollowUpMenu: Bool) -> some View {
-        HStack(spacing: 8) {
+        let largeText = typeSize.isAccessibilitySize
+        let layout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             // Mockup 6A: the title area opens the task and its menu; the grip beside it only drags. The grip is not
             // inside the menu's region, so a drag cannot also count as the long press that opens the menu (#304).
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(task.title).font(.subheadline).lineLimit(2)
-                    Text(rowDetails(task, isOverdue: isOverdue)).font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                    WrappingTextLabel(text: task.title, style: .subheadline)
+                    WrappingTextLabel(text: rowDetails(task, isOverdue: isOverdue), style: .caption1,
+                                      color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                 }
-                Spacer(minLength: 4)
                 if let progress = model.sessionProgress[task.id], toScheduleIDs.contains(task.id) {
                     Text("noch \(CapacityText.duration(progress.remaining))").font(.caption.weight(.semibold)).foregroundStyle(.greenText)
                 }
@@ -465,20 +470,22 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             .contentShape(Rectangle())
             .onTapGesture { onPlanTask(task) }
             .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
-            if let commit {
-                Button(commitTitle) {
-                    let day = plan.day
-                    Task {
-                        switch commit {
-                        case .assign: await model.commitToShownDay(task.id)
-                        case .move: await model.moveTask(task.id, to: day)
+            HStack(spacing: 8) {
+                if let commit {
+                    Button(commitTitle) {
+                        let day = plan.day
+                        Task {
+                            switch commit {
+                            case .assign: await model.commitToShownDay(task.id)
+                            case .move: await model.moveTask(task.id, to: day)
+                            }
                         }
                     }
+                    .buttonStyle(.bordered).controlSize(largeText ? .regular : .small)
                 }
-                .buttonStyle(.bordered).controlSize(.small)
+                if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
+                grip(task)
             }
-            if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
-            grip(task)
         }
         .padding(.leading, 4)
         .opacity(taskDrag?.task.id == task.id ? 0.4 : 1)

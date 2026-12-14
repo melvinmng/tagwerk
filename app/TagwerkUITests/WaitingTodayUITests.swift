@@ -223,9 +223,9 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
 
     func testDayPageFollowUpAudit() throws {
         showDayList()
-        scrollThroughList(to: followUpHeader)
-        scrollPageClearOfBarEdges()
-        try AuditAllowlist.audit(app, screen: "Planen (Liste, Nachfassen)", for: .all)
+        dragUntilClearOfBars(followUpHeader, towardsTopWhileAbsent: false, what: "The follow-up section")
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 
     func testDayGridPanelAudit() throws {
@@ -233,7 +233,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         alignDayGridToNow()
         openPanel()
         waitUntilScreenIsStable()
-        try AuditAllowlist.audit(app, screen: "Planen (Raster, Nachfassen)", for: .all)
+        try AuditAllowlist.audit(app, screen: "Planen (Tag)", for: .all)
     }
 }
 
@@ -247,10 +247,10 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         showDayList()
         scrollThroughList(to: followUpHeader)
         scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
-        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Nachfassen)", for: [.textClipped, .contrast])
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
         scrollToEndOfList()
         scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
-        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Hinweis)", for: [.textClipped, .contrast])
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 
     func testAuditDayGridPanelFollowUpLargestTextAndDark() throws {
@@ -258,6 +258,6 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         alignDayGridToNow()
         openPanel()
         waitUntilScreenIsStable()
-        try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Raster, Nachfassen)", for: [.textClipped, .contrast])
+        try AuditAllowlist.audit(app, screen: "AX5/dark Planen", for: [.textClipped, .contrast])
     }
 }

@@ -13,7 +13,7 @@
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
-AccessibilityAuditDayListLargeTextUITests 130
+AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 190
 AccessibilityAuditEveningUITests 130
@@ -29,7 +29,7 @@ AssistantCardUITests 75
 AssistantReviseAllUITests 70
 BackupUITests 125
 BibleReadingPlanLargeTextUITests 250
-BibleReadingPlanProgressUITests 630
+BibleReadingPlanProgressUITests 805
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
@@ -86,5 +86,5 @@ FriendsCalendarLargeTextUITests 75
 WaitingListUITests 480
 WaitingManageUITests 450
 WaitingLargeTextUITests 420
-WaitingTodayUITests 360
-WaitingTodayLargeTextUITests 160
+WaitingTodayUITests 1050
+WaitingTodayLargeTextUITests 230
