@@ -203,6 +203,21 @@ struct DayPlannerFlowTests {
         #expect(suggestions.allSatisfy(\.isRuleBased))
     }
 
+    @Test func aTaskWithAPartialBlockDoesNotReceiveAnotherBlockThatDay() async throws {
+        let task = Self.taskID(2)
+        let partial = CalendarEvent(id: "partial", externalID: nil, calendarID: "plan", title: "Konzept Onboarding",
+                                    start: at(13, 0), end: at(13, 30), isAllDay: false,
+                                    url: TaskLinkURL.make(task), isBusy: true, version: "1")
+        calendarStore.storedEvents.append(partial)
+
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+
+        let batch = try #require(store.batches().first)
+        #expect(!batch.taskKeys.contains(task.key))
+        #expect(calendarStore.storedEvents.contains(partial))
+        #expect(dayPlanner.runCount == 1)
+    }
+
     // MARK: AT-16 apply and undo
 
     @Test func applyThenUndo_restoresTheDay() async throws {

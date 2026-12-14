@@ -102,6 +102,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         planTheDay()
         applyThePlan()
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists, "The preview stays after applying")
+        XCTAssertTrue(planButton.waitForExistence(timeout: Self.timeout), "An applied day does not offer a new plan")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).label.contains("5 Blöcke"), "Unexpected line: \(element(AccessibilityID.DayPlanner.applied).label)")
         XCTAssertTrue(block("Angebot Müller prüfen").waitForExistence(timeout: Self.timeout), "The block of the deadline task is not in the plan")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch.exists,
@@ -164,7 +165,6 @@ final class DayPlannerUITests: DayPlannerUITestCase {
 
         XCTAssertNotEqual(block("Reisekosten einreichen").label, before, "The block did not move")
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists, "A moved block planned the day again")
-        XCTAssertFalse(planButton.exists, "A moved block started the planner")
         eventually("The line does not say that a block was changed by hand") {
             self.element(AccessibilityID.DayPlanner.changedByHand).exists
         }

@@ -81,7 +81,7 @@ final class DayPlanner {
         notice = nil
         await planning.reload()
         guard let plan = planning.days.first(where: { $0.day == day }), planning.scope == .day, planning.anchor == day,
-              !plan.isPast, !plan.capacity.isDayOff, let dayInput = plan.planInput else {
+              !plan.isPast, !plan.capacity.isDayOff, plan.planInput != nil else {
             notice = DayPlanText.noBlocksHint
             return
         }
@@ -93,7 +93,7 @@ final class DayPlanner {
             rejected = previous.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }
         }
         let excluded = Set(pinned.map(\.taskKey) + rejected.map(\.taskKey))
-        let keys = Set(dayInput.countedTaskMinutes.keys).subtracting(excluded)
+        let keys = candidateKeys(in: plan).subtracting(excluded)
         guard var request = makeRequest(plan: plan, keys: keys, pinned: pinned) else { return }
         // A task whose blocks already hold its whole effort has nothing left to plan.
         request.input.tasks.removeAll { $0.remainingMinutes == 0 }
@@ -138,6 +138,15 @@ final class DayPlanner {
     }
 
     // MARK: The request
+
+    /// Once a task has a block on this day, the rule-based planner keeps it as fixed work.
+    private func candidateKeys(in plan: DayPlan) -> Set<String> {
+        guard let input = plan.planInput else { return [] }
+        let planned = plan.blocks.compactMap { event in
+            (plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse))?.key
+        }
+        return Set(input.countedTaskMinutes.keys).subtracting(planned)
+    }
 
     /// The request for `plan`'s day with the tasks `keys` as candidates. `pinned` suggestions count as existing blocks.
     private func makeRequest(plan: DayPlan, keys: Set<String>, pinned: [PlanSuggestion]) -> DayPlanRequest? {
@@ -246,9 +255,7 @@ final class DayPlanner {
     /// The signature of the day as it is now, for the keys of `batch`. `nil` when the day is not shown.
     private func currentSignature(of batch: SuggestionBatch) -> String? {
         guard let day = batch.days.first, let plan = planning.days.first(where: { $0.day == day }),
-              let dayInput = plan.planInput else { return nil }
-        let keys = Set(dayInput.countedTaskMinutes.keys)
-        guard var request = makeRequest(plan: plan, keys: keys, pinned: []) else { return nil }
+              var request = makeRequest(plan: plan, keys: candidateKeys(in: plan), pinned: []) else { return nil }
         request.input.tasks.removeAll { $0.remainingMinutes == 0 }
         // The batch was computed without the fixed suggestions and rejected tasks; compare like with like.
         let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)

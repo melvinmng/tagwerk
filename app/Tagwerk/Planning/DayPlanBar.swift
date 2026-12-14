@@ -65,23 +65,30 @@ struct DayPlanBar: View {
             if let notice = dayPlanner.notice {
                 Text(notice).foregroundStyle(.orangeText)
             }
-            if dayPlanner.isPlanning {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Der Tag wird geplant …").foregroundStyle(.secondaryText)
-                }
-            } else {
-                Button {
-                    Task { await propose() }
-                } label: {
-                    Label("Tag planen", systemImage: "slider.horizontal.3").frame(minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
+            planControl
+            if !dayPlanner.isPlanning {
                 Text("Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.")
                     .font(.caption).foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.DayPlanner.note)
             }
+        }
+    }
+
+    @ViewBuilder private var planControl: some View {
+        if dayPlanner.isPlanning {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Der Tag wird geplant …").foregroundStyle(.secondaryText)
+            }
+        } else {
+            Button {
+                Task { await propose() }
+            } label: {
+                Label("Tag planen", systemImage: "slider.horizontal.3").frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+            .disabled(dayPlanner.isUndoing)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
         }
     }
 
@@ -212,7 +219,7 @@ struct DayPlanBar: View {
                     Text("Rückgängig").frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
-                .disabled(dayPlanner.isUndoing)
+                .disabled(dayPlanner.isUndoing || dayPlanner.isPlanning)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.undo)
             }
             if status.changed > 0 {
@@ -223,6 +230,7 @@ struct DayPlanBar: View {
                 Text(notice).font(.caption).foregroundStyle(.secondaryText)
             }
             if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty { failureLines(outcome) }
+            planControl
         }
     }
 
