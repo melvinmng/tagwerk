@@ -1,10 +1,14 @@
 import SwiftUI
 import TagwerkCore
+import UIKit
 
 /// "Freunde": everybody who was taken over, in the sections of the lamp ("Jetzt melden" with at most three people, "Bald", "Alles
 /// gut", "Noch offen", "Pausiert"). A swipe or the button "Heute gesehen" writes a meeting for today and offers "Rückgängig".
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var suggestions: [FriendEventSuggestion] = []
+    @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsAllNow = false
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
@@ -16,11 +20,21 @@ struct FriendsListPage: View {
 
     var body: some View {
         let model = environment.friends
+        let scope = suggestionScope
         Group {
             if model.hasFriends {
                 list(model)
             } else {
                 emptyState
+            }
+        }
+        .task(id: SuggestionRefresh(scope: scope, isActive: scenePhase == .active,
+                                    calendarRevision: environment.storeChangesHandled, friendRevision: environment.friendsStore.revision)) {
+            guard scenePhase == .active else { return }
+            let loaded = await calendarSuggestions.load(in: scope)
+            if !Task.isCancelled {
+                suggestions = loaded
+                displayedScope = scope
             }
         }
         .navigationTitle("Freunde")
@@ -64,6 +78,7 @@ struct FriendsListPage: View {
     private func list(_ model: FriendsModel) -> some View {
         let sections = model.sections
         return List {
+            calendarSection
             if !sections.now.isEmpty {
                 Section {
                     ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
@@ -71,6 +86,8 @@ struct FriendsListPage: View {
                         Button { withAnimation { showsAllNow = true } } label: {
                             Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
                                  : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
+                                .font(.body)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
@@ -82,6 +99,88 @@ struct FriendsListPage: View {
             section("Alles gut", sections.fine, model: model)
             section("Noch offen", sections.open, model: model)
             section("Pausiert", sections.paused, model: model)
+        }
+    }
+
+    private struct SuggestionRefresh: Hashable {
+        let scope: FriendCalendarSuggestions.Scope
+        let isActive: Bool
+        let calendarRevision: Int
+        let friendRevision: Int
+    }
+
+    private var suggestionScope: FriendCalendarSuggestions.Scope {
+        let settings = environment.settings
+        return .init(isEnabled: settings.friendCalendarSuggestionsEnabled,
+                     hasCalendarAccess: environment.gateway.calendarAccessState == .fullAccess,
+                     selectedCalendarIDs: settings.selectedCalendarIDs.map(Set.init), planCalendarID: settings.planCalendarID)
+    }
+
+    private var calendarSuggestions: FriendCalendarSuggestions {
+        FriendCalendarSuggestions(store: environment.friendsStore, eventSearcher: environment.eventSearcher)
+    }
+
+    @ViewBuilder private var calendarSection: some View {
+        if suggestionScope.canRead, displayedScope == suggestionScope, !suggestions.isEmpty {
+            let friends = environment.friendsStore.friends()
+            Section {
+                ForEach(suggestions) { suggestion in
+                    if let friend = friends.first(where: { $0.id == suggestion.friendID }) {
+                        let givenName = FriendsModel.firstName(of: friend)
+                        let sharesName = friends.contains {
+                            $0.id != friend.id && FriendsModel.firstName(of: $0)
+                                .compare(givenName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                        }
+                        calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
+                    }
+                }
+                FriendCalendarExplanation()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } header: {
+                Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
+            }
+        }
+    }
+
+    private func calendarRow(_ suggestion: FriendEventSuggestion, name: String) -> some View {
+        let calendar = environment.friendsStore.calendar
+        let date = suggestion.start.formatted(
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated)
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Am \(date) \(name) getroffen?")
+                .font(.headline)
+                .accessibilityIdentifier(AccessibilityID.Friends.calendarQuestion)
+            if !suggestion.title.isEmpty {
+                Text(suggestion.title).font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            Button {
+                _ = calendarSuggestions.accept(suggestion)
+                suggestions.removeAll { $0.friendID == suggestion.friendID && $0.day == suggestion.day }
+            } label: {
+                Text("Als Treffen übernehmen")
+                    .font(.body.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.accentColor.opacity(0.14), in: .rect(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Friends.calendarAccept)
+            Button {
+                calendarSuggestions.decline(suggestion)
+                suggestions.removeAll { $0.id == suggestion.id }
+            } label: {
+                Text("Nein")
+                    .font(.body)
+                    .foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.Friends.calendarDecline)
         }
     }
 
@@ -213,5 +312,36 @@ struct FriendsListPage: View {
         notice.showsAction = false
         notice.announcement = title
         environment.undo.show(notice)
+    }
+}
+
+/// Exposes the wrapping text as a label with its own Dynamic Type traits inside the SwiftUI list row.
+private struct FriendCalendarExplanation: UIViewRepresentable {
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textColor = UIColor(named: "TextSecondary") ?? .secondaryLabel
+        label.accessibilityIdentifier = AccessibilityID.Friends.calendarExplanation
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.text = String(localized: "Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.",
+                            locale: context.environment.locale)
+        // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system's size directly.
+        if let size = UITestMode.dynamicTypeSize {
+            let category = UIContentSizeCategory(size)
+            label.traitOverrides.preferredContentSizeCategory = category
+            label.font = .preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        let fittingSize = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: ceil(fittingSize.height))
     }
 }

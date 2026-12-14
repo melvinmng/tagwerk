@@ -81,3 +81,5 @@ FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
+FriendsCalendarUITests 245
+FriendsCalendarLargeTextUITests 75
