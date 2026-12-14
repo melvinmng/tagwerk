@@ -142,6 +142,8 @@ final class PlanningModel {
     private static let droppedAssignmentLimit = 50
     /// How long after the completion a reopening still puts the planned day back.
     private static let droppedAssignmentLifetime: TimeInterval = 3600
+    /// The cognitive-load ratings the reload dropped together with completed tasks; like `droppedAssignments`, for "Rückgängig" only.
+    @ObservationIgnored private var droppedLoads: [TaskID: (value: StoredTaskLoad, at: Date)] = [:]
     private(set) var days: [DayPlan] = []
     /// Plans of the neighbouring days (day scope) or weeks (week scope) for the page previews while swiping. They
     /// carry no AI suggestions; see `loadNeighbours()`.
@@ -213,6 +215,8 @@ final class PlanningModel {
 
     /// Events marked as deadlines in Tagwerk and the calendar events that prepare for a deadline.
     let deadlineMarks: DeadlineMarkStore
+    /// Local ratings of the cognitive load of tasks (day planner); cleaned together with the planned days.
+    let taskLoads: TaskLoadStore
     /// Events of the shown range that are deadlines: from a deadline calendar or marked.
     private(set) var deadlineEventIDs: Set<String> = []
     /// Marks whose event could not be found again; shown in the deadline card, never deleted silently.
@@ -245,6 +249,7 @@ final class PlanningModel {
          travelTimes: TravelTimeService? = nil) {
         self.travelTimes = travelTimes
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
+        self.taskLoads = TaskLoadStore(context: marks.modelContext)
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList
@@ -981,6 +986,7 @@ final class PlanningModel {
             return
         }
         let restoredDay = restoreDroppedAssignment(of: id)
+        restoreDroppedLoad(of: id)
         // Not tied to `recurringTaskIDs`: the reload after the completion has rebuilt it from the open tasks, and a series that moved
         // on to a new occurrence (a reminder gets a new identifier) no longer lists the task that is reopened now.
         let unmarked = efforts.isDone(task: id, day: today)
@@ -990,6 +996,7 @@ final class PlanningModel {
 
     /// A completion failed after its row had left the list: the planned day the plan dropped with the row comes back.
     func didFailCompletion(_ id: TaskID) async {
+        restoreDroppedLoad(of: id)
         if restoreDroppedAssignment(of: id) { await reload() }
     }
 
@@ -1002,6 +1009,13 @@ final class PlanningModel {
         guard now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime, planStore.assignment(for: id) == nil else { return false }
         planStore.assign(id, to: dropped.day)
         return true
+    }
+
+    /// Puts the rating back that `pruneAssignments` dropped with the completed task, unless the task got a rating in the meantime.
+    private func restoreDroppedLoad(of id: TaskID) {
+        guard let dropped = droppedLoads.removeValue(forKey: id),
+              now().timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime else { return }
+        taskLoads.restore(dropped.value, for: id)
     }
 
     /// Blocks of a task that start after this moment; exactly those a hand-over deletes.
@@ -2357,12 +2371,27 @@ final class PlanningModel {
         // view reloads when the list changes, EventKit reports changes), also before the completion has reported itself, so the
         // snapshot is taken here, where the day is deleted, and not when the completion is reported.
         let removed = planStore.prune(keeping: keep)
+        pruneLoads(open: open, loadedSources: loaded)
         guard !removed.isEmpty else { return }
         let at = now()
         droppedAssignments.removeAll { dropped in removed[dropped.id] != nil || at.timeIntervalSince(dropped.at) > Self.droppedAssignmentLifetime }
         droppedAssignments += removed.map { (id: $0.key, day: $0.value, at: at) }
         if droppedAssignments.count > Self.droppedAssignmentLimit {
             droppedAssignments.removeFirst(droppedAssignments.count - Self.droppedAssignmentLimit)
+        }
+    }
+
+    /// Drops the ratings of tasks that are gone, with the same guard as the planned days: a source that did not load completely keeps
+    /// its ratings. What goes is kept for a short while, so "Rückgängig" after a completion brings the rating back with the task.
+    private func pruneLoads(open: [TaskItem], loadedSources: Set<TaskSource>) {
+        let keep = Set(open.map(\.id)).union(taskLoads.all().keys.filter { !loadedSources.contains($0.source) })
+        let removed = taskLoads.prune(keeping: keep)
+        let at = now()
+        droppedLoads = droppedLoads.filter { id, dropped in removed[id] == nil && at.timeIntervalSince(dropped.at) <= Self.droppedAssignmentLifetime }
+        for (id, value) in removed { droppedLoads[id] = (value, at) }
+        if droppedLoads.count > Self.droppedAssignmentLimit {
+            let oldest = droppedLoads.sorted { $0.value.at < $1.value.at }.prefix(droppedLoads.count - Self.droppedAssignmentLimit)
+            for (id, _) in oldest { droppedLoads[id] = nil }
         }
     }
 

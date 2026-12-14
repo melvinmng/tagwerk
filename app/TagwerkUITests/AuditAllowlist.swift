@@ -266,6 +266,17 @@ enum AuditAllowlist {
             + "texts and no other element of the board (not the cards, the bar or the notes of other kinds). Putting them in a section footer "
             + "instead of rows (collect run 2) did not change it. The AX5 run reports nothing for the board that is not already accepted (clipping and contrast; the "
             + "page grows with the text size). Stays on the device test list (large text)."),
+        Entry(auditType: .dynamicType, labels: [
+            "Standard-Anspruch je Liste", "Abwechslung", "Fokuslänge", "Erholung",
+        ], screens: ["Einstellungen › Tagesplaner"], reason:
+            "The section title \"Standard-Anspruch je Liste\" and the labels of the rows \"Abwechslung\", \"Fokuslänge\" and \"Erholung\" of the page "
+            + "Einstellungen › Tagesplaner (day planner S2, `DayPlannerSettingsView`: a segmented picker and two menu pickers in a grouped `Form`, "
+            + "all in the text styles of a list row). Reported \"partially unsupported\" for \"Standard-Anspruch je Liste\", \"Abwechslung\" and "
+            + "\"Erholung\" in run 49025211331 (`AccessibilityAuditTaskLoadUITests/testAuditDayPlannerSettings`, default size, first run with the "
+            + "page); the same finding the entries above record for the labels of list rows and section titles (a text is named in one run and "
+            + "not in the next, without a defect that the size shows). \"Fokuslänge\" is the same row construction and did not show in that run. "
+            + "The AX5 run of the page (`AccessibilityAuditTaskLoadLargeTextUITests/testAuditDayPlannerSettingsLargestTextAndDark`, clipping and "
+            + "contrast) reports nothing, so every text grows and fits. Stays on the device test list (large text)."),
         Entry(auditType: .textClipped, labels: [
             "Eingeplant: Zeitblöcke, die Tagwerk für diese Aufgaben angelegt hat\\.",
             "Investiert: Fokus-Timer und Blöcke bis zum Erledigen in Tagwerk\\.",
@@ -354,9 +365,18 @@ enum AuditAllowlist {
         Entry(auditType: .dynamicType, labels: [
             "Punkte in den Einstellungen anlegen", "(Morgen|[A-Z][a-z]\\.) planen", "Abschließen", "Brain Dump", "Leitfragen einfügen", "\\d+\\.\\d+\\.", "Wochenplanung starten",
             "Tagebuch schreiben", "Bible Study starten", "Zuletzt: .*", "Leseplan: .*", "Unerledigtes verschieben · .*",
+            "Andere …",
         ], screens: ["Tagesabschluss", "Tagesabschluss (Abend)"], reason: "Texts of the evening sheet (hint line, buttons, date of the next planning day, the rows of "
             + "\"Zeit mit Gott\", the leftover row with `.subheadline` that wraps) report a partial lack of Dynamic Type support; no fixed frame, line limit or fixed font in the code, 15 view "
-            + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size)."),
+            + "variants gave the same findings, no clipping in the large text run. Stays on the device test list (largest text size). The chip \"Andere …\" of the question \"Wen hast du heute gesehen?\" "
+            + "(`FriendEveningSection`: one `.subheadline` text, no fixed frame width, line limit or fixed font) was reported in run 49000004102 (CI, default size, "
+            + "frame 93 x 44 pt); the same view grows in the AX5 run (`FriendsEveningLargeTextUITests`), which checks the clipping and the contrast."),
+        Entry(auditType: .dynamicType, labels: ["Jonas", "David", "Ben", "Nina", "Opa Karl", "Lea", "Paul", "Tim"], screens: ["Tagesabschluss (Abend)"], reason:
+            "The names on the chips of the question \"Wen hast du heute gesehen?\" (the invented friends of `FriendsUITestCase`, in the shown order): each chip is a "
+            + "`Menu` with a primary action in the style `.borderlessButton`, so the system draws its label; the audit reports all eight names as \"partially "
+            + "unsupported\" in run 49011525499 (CI, default size), while the same chips as plain buttons with a context menu were not reported in run 49000004102 (only \"Andere …\" was). The text is one "
+            + "`.subheadline` line without a fixed frame width, line limit or fixed font, and the chips stand one below the other at accessibility sizes; "
+            + "`FriendsEveningLargeTextUITests` checks the clipping, the contrast and the height of the chip at AX5."),
         Entry(auditType: .dynamicType, labels: ["Bible Study", "Zuletzt: .*", "Leseplan: .*", "Sitzung läuft · .*"], screens: ["Aufgaben"], reason:
             "Title and second line of the row \"Bible Study\" in \"Aufgaben\" (where the last session ended): `.subheadline` in the same entry label as the "
             + "row of the notes, so it grows with the text size and is not clipped in the large text run; the audit reports a partial lack of "
@@ -619,12 +639,17 @@ enum AuditAllowlist {
         // MARK: Data backup pages (DS1, DS3, DS4)
         Entry(auditType: .contrast, labels: [
             "(?s)Gilt für „Jetzt sichern“.*", "Was wird gesichert\\?", "Anmeldung bei ChatGPT und GitHub", "Zugriff auf Kalender, Erinnerungen und Health",
+            "Zwischenspeicher \\(GitHub, Vorschläge der Planung\\)",
         ], screens: backupScreens, reason:
             "What is left of the backup pages after decision D1 (2026-11-25): the section headers and footers are in `secondaryText` now (they were "
             + "in the system grey, which the user had accepted; strand K had already darkened the same grey everywhere else). Measured with "
             + "`--collect-all` on `BackupUITests`, two runs each: 30 findings in 15 patterns on the code before the change, 8 findings in the 4 "
             + "patterns listed here after it. They are rows and the last footer at the lower edge of the pages, which lie under the Liquid Glass of the "
-            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above)."),
+            + "tab bar, whose background the system draws and lets the list scroll behind it (same group as \"Schrift auf Liquid Glass\" above). "
+            + "Added on 2026-12-12: the new line \"Warte-Vermerke mit Person und Notiz\" in \"Gesichert\" lengthens the page by one row, so the row "
+            + "\"Zwischenspeicher …\" of \"Nicht gesichert\" moved from above the tab bar onto its edge (frame y 751 to 823 pt on a 874 pt screen, "
+            + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
+            + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
         Entry(auditType: .dynamicType, labels: [
             "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*", "Noch keine Sicherheitskopien\\.", "(?s)Kein Sicherungsordner gewählt\\. .*",
         ], screens: backupScreens, reason:

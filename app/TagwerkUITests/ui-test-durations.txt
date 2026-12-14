@@ -19,6 +19,8 @@ AccessibilityAuditDayListUITests 190
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
 AccessibilityAuditRecipesUITests 725
+AccessibilityAuditTaskLoadLargeTextUITests 200
+AccessibilityAuditTaskLoadUITests 200
 AccessibilityAuditUITests 765
 AdviceUITests 280
 AssistantCardFollowUpUITests 65
@@ -59,6 +61,7 @@ SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
 ShoppingUITests 210
 TaskFlowUITests 345
+TaskLoadUITests 240
 UndoCapsuleUITests 330
 VoiceChoiceUITests 35
 EventReminderMarkUITests 330
@@ -76,3 +79,5 @@ FriendsManageUITests 645
 FriendsLargeTextUITests 400
 EventProbeUITests 600
 EventProbeLargeTextUITests 300
+FriendsEveningUITests 440
+FriendsEveningLargeTextUITests 115

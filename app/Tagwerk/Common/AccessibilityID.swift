@@ -155,6 +155,24 @@ enum AccessibilityID {
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
     }
 
+    enum TaskLoad {
+        /// The row "Anspruch" of the task editor and the text next to its title that says where the value comes from.
+        static let row = "taskLoad.row"
+        static let caption = "taskLoad.caption"
+        /// A choice of the row or of the menu that replaces it with large text: `none`, `low`, `medium` or `high`.
+        static func option(_ name: String) -> String { "taskLoad.option.\(name)" }
+        static let menu = "taskLoad.menu"
+        /// The submenu "Anspruch" in the context menu of a task.
+        static let contextMenu = "taskLoad.contextMenu"
+        /// The page Einstellungen › Tagesplaner.
+        static let settingsRow = "dayPlannerSettings.row"
+        static let settingsVariety = "dayPlannerSettings.variety"
+        static let settingsFocus = "dayPlannerSettings.focus"
+        static let settingsRecovery = "dayPlannerSettings.recovery"
+        /// The default rating of a list, named by the list identifier.
+        static func settingsListDefault(_ containerID: String) -> String { "dayPlannerSettings.listDefault.\(containerID)" }
+    }
+
     enum Tasks {
         /// A task row (task list, search results); the title makes it unique.
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
@@ -167,6 +185,20 @@ enum AccessibilityID {
         static func repositoryHit(_ fullName: String) -> String { "search.repository.\(fullName)" }
         /// A hit among the GitHub projects in the search; the title makes it unique.
         static func projectHit(_ title: String) -> String { "search.project.\(title)" }
+    }
+
+    enum FriendsSearch {
+        /// A hit among the friends in the search; the whole name makes it unique.
+        static func hit(_ name: String) -> String { "search.friend.\(name)" }
+    }
+
+    /// The question "Wen hast du heute gesehen?" in the evening wrap-up.
+    enum FriendsEvening {
+        /// A chip, named by the given name (the whole name while two people share the given name).
+        static func chip(_ name: String) -> String { "friendsEvening.chip.\(name)" }
+        static let chipPrefix = "friendsEvening.chip."
+        /// "Andere …": the page "Freunde".
+        static let other = "friendsEvening.other"
     }
 
     enum ProjectProgress {
