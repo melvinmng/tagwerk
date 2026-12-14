@@ -55,7 +55,7 @@ final class ProjectBoardGitHubUITests: ProjectBoardUITestCase {
         openEditor(of: "Strichcode-Scan")
         XCTAssertTrue(isOn(completedSwitch), "The editor of a completed issue does not show it as completed")
         let link = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Auf GitHub öffnen")).firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: Self.timeout), "The editor of the issue offers no \"Auf GitHub öffnen\"")
+        scrollTo(link)
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(editorTitle)
         XCTAssertTrue(card("Strichcode-Scan").exists, "The card left Done although nothing was changed")
