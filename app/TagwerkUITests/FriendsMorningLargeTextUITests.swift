@@ -25,9 +25,20 @@ final class FriendsMorningLargeTextUITests: FriendsMorningTestCase {
         try audit("Kontakt festhalten (Rückfrage)")
         let save = app.buttons[AccessibilityID.Friends.contactSave].firstMatch
         let cancel = app.buttons[AccessibilityID.Friends.contactCancel].firstMatch
-        scrollTo(save)
+
+        // At AX5 a drag from the center starts on the "Wann" menu. Start in the form's trailing gutter so the list scrolls.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.70))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.40))
+        for _ in 0..<8 {
+            if save.exists && save.isHittable && cancel.exists && cancel.isHittable { break }
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+
+        XCTAssertTrue(save.exists && save.isHittable, "The save button is not reachable by scrolling")
+        XCTAssertTrue(cancel.exists && cancel.isHittable, "The cancel button is not reachable by scrolling")
         XCTAssertGreaterThanOrEqual(save.frame.height, 44)
-        scrollTo(cancel)
         XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        save.tap()
+        waitUntilGone(promptTitle)
     }
 }
