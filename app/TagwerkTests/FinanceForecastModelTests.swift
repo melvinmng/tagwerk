@@ -72,6 +72,40 @@ struct FinanceForecastModelTests {
         #expect(tracked.progress == Decimal(1) / 4)
     }
 
+    @Test func excludingAPlannedExpenseUpdatesTheTableAndTheFollowingMonths() throws {
+        let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        store.setBalance(accountID: cash.id, day: today, cents: 500_000)
+        let item = store.addPlannedItem(FinancePlannedItemDraft(title: "Computer", amountCents: 140_000,
+                                                               dayKey: "2027-03-05"))
+        let before = try #require(model.forecastSnapshot)
+        #expect(before.forecast.months[3].plannedItemIDs == [item.id])
+        #expect(before.forecast.months[3].plannedNet.cents == -140_000)
+
+        store.setIncluded(item.id, false)
+        let after = try #require(model.forecastSnapshot)
+        #expect(after.forecast.months[3].plannedItemIDs.isEmpty)
+        #expect(after.forecast.months[3].middle.cents - before.forecast.months[3].middle.cents == 140_000)
+        #expect(after.forecast.months[4].middle.cents - before.forecast.months[4].middle.cents == 140_000)
+    }
+
+    @Test func undoRestoresTheItemWithItsOriginalIdentityAndAssignment() throws {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15"))
+        let draft = FinanceRecurringDraft(title: "Reserve", direction: .saving, amountCents: 15_000,
+                                          anchorDayKey: "2026-12-15", goalID: goal.id)
+        let entry = store.addRecurring(draft)
+        let id = entry.id
+        let date = entry.createdAt
+        store.deleteRecurring(id)
+        store.restoreRecurring(draft, id: id, date: date, paused: true, cancelTaskKey: "local:cancel")
+        let restored = try #require(store.recurring().first)
+        #expect(restored.id == id)
+        #expect(restored.goalID == goal.id)
+        #expect(restored.isPaused)
+        #expect(restored.cancelTaskKey == "local:cancel")
+        store.restoreRecurring(draft, id: id, date: date, paused: false, cancelTaskKey: nil)
+        #expect(store.recurring().count == 1)
+    }
+
     @Test func suggestedSpendingRequiresTwoCompleteBalanceDaysAndExplicitAdoption() throws {
         let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
         let checking = try #require(store.addAccount(name: "Checking", kind: .checking))

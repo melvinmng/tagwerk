@@ -54,6 +54,34 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "21,43")).firstMatch.exists)
     }
 
+    func testPlannedItemCanBeExcludedFromTheForecast() {
+        openForecastArea("forecast")
+        let include = app.switches["financeForecast.include.Laptop"]
+        scrollTo(include, maxSwipes: 20)
+        XCTAssertEqual(include.value as? String, "1")
+        flip(include)
+        eventually("The planned item remained included") { include.value as? String == "0" }
+    }
+
+    func testRecurringItemCanBeAdded() {
+        openForecastArea("recurring")
+        let add = app.buttons["financeRecurring.add"]
+        scrollTo(add, maxSwipes: 22)
+        add.tap()
+        let title = app.textFields["financeRecurring.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        title.tap()
+        title.typeText("Versicherung")
+        let amount = app.textFields["financeRecurring.amount"]
+        amount.tap()
+        amount.typeText("120")
+        app.buttons["financeRecurring.save"].tap()
+
+        let saved = app.buttons["financeRecurring.item.Versicherung"]
+        scrollTo(saved, maxSwipes: 16)
+        XCTAssertTrue(saved.exists)
+    }
+
     func testForecastAudit() throws {
         openForecastArea("forecast")
         try audit("Finanzen › Prognose")
