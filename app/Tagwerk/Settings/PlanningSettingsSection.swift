@@ -23,6 +23,10 @@ struct PlanningSettingsSection: View {
                     enabled: settings.travelTimeEnabled, transport: settings.travelTransport, hasHome: settings.homePlace != nil))
             }
             Toggle("Termine zusammenfassen (mit Rückfrage)", isOn: $settings.mergeDuplicateEvents)
+            NavigationLink(value: SettingsDestination.dayPlanner) {
+                LabeledContent("Tagesplaner", value: DayPlannerSettingsView.varietyName(settings.dayPlannerRules.variety))
+            }
+            .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRow)
             NavigationLink("Zusammenfassen-Regeln", value: SettingsDestination.mergeRules)
             Button("Zusammenfassungen zurücksetzen") { Task { await environment.planning.resetMergeDecisions() } }
             NavigationLink("Kalender-Diagnose", value: SettingsDestination.calendarDiagnostics)

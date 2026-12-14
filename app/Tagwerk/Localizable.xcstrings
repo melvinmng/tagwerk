@@ -5060,6 +5060,16 @@
         }
       }
     },
+    "Abwechslung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variety"
+          }
+        }
+      }
+    },
     "Adresse löschen": {
       "localizations": {
         "en": {
@@ -6592,6 +6602,76 @@
         }
       }
     },
+    "Anspruch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand"
+          }
+        }
+      }
+    },
+    "Anspruch entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand removed"
+          }
+        }
+      }
+    },
+    "Anspruch hoch gesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand set to high"
+          }
+        }
+      }
+    },
+    "Anspruch mittel gesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand set to medium"
+          }
+        }
+      }
+    },
+    "Anspruch niedrig gesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand set to low"
+          }
+        }
+      }
+    },
+    "Anspruch, Aufgaben abwechseln, leicht, stark, Tag planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand, Alternate tasks, light, strong, Plan day"
+          }
+        }
+      }
+    },
+    "Anspruch, Listen, niedrig, mittel, hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand, Lists, low, medium, high"
+          }
+        }
+      }
+    },
     "Anteil": {
       "localizations": {
         "en": {
@@ -6869,6 +6949,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Type"
+          }
+        }
+      }
+    },
+    "Art des Kontakts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kind of contact"
           }
         }
       }
@@ -8016,6 +8106,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reason: %@"
+          }
+        }
+      }
+    },
+    "Bei %@ steht heute schon ein solcher Eintrag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ already has an entry like this today."
           }
         }
       }
@@ -10087,6 +10187,16 @@
         }
       }
     },
+    "Der Planer wechselt anspruchsvolle und leichte Aufgaben ab, wenn Zeiten und Fristen es erlauben. Die Fokuslänge sagt, wie lange Anspruchsvolles am Stück sein darf, bevor es Punkte kostet. Zwei anspruchsvolle Aufgaben hintereinander bleiben immer erlaubt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The planner alternates demanding and light tasks when times and deadlines allow it. The focus length says how long demanding work may run in a row before it costs points. Two demanding tasks in a row are always allowed."
+          }
+        }
+      }
+    },
     "Der Punkt konnte nicht gespeichert werden.": {
       "localizations": {
         "en": {
@@ -10184,6 +10294,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The day is in the past."
+          }
+        }
+      }
+    },
+    "Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day planner only calculates when you tap “Plan day”. It needs neither network nor AI."
           }
         }
       }
@@ -10766,6 +10886,16 @@
         }
       }
     },
+    "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off."
+          }
+        }
+      }
+    },
     "Die Fotos sind zu viele oder zu groß. Nimm höchstens %lld Fotos.": {
       "localizations": {
         "en": {
@@ -11033,6 +11163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The package only states values per serving, not per 100 g."
+          }
+        }
+      }
+    },
+    "Die Pause bleibt als freie Zeit stehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The break stays as free time."
           }
         }
       }
@@ -11588,6 +11728,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This note is locked."
+          }
+        }
+      }
+    },
+    "Diese Person gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This person no longer exists."
           }
         }
       }
@@ -13123,6 +13273,16 @@
         }
       }
     },
+    "Entfernt den Eintrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the entry"
+          }
+        }
+      }
+    },
     "Entfernt den Eintrag wieder": {
       "localizations": {
         "en": {
@@ -13232,6 +13392,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planning result"
+          }
+        }
+      }
+    },
+    "Erholung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery"
+          }
+        }
+      }
+    },
+    "Erholung, Pause, freie Zeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovery, Break, Free time"
           }
         }
       }
@@ -14119,6 +14299,36 @@
         }
       }
     },
+    "Finanzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance"
+          }
+        }
+      }
+    },
+    "Finanzen (verschlüsselt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance (encrypted)"
+          }
+        }
+      }
+    },
+    "Finanzen: nur in einer verschlüsselten Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance: only in an encrypted backup"
+          }
+        }
+      }
+    },
     "Fokus": {
       "localizations": {
         "en": {
@@ -14398,6 +14608,16 @@
         }
       }
     },
+    "Fokuslänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Focus length"
+          }
+        }
+      }
+    },
     "Fokuszeit vorbei": {
       "localizations": {
         "en": {
@@ -14609,6 +14829,26 @@
         }
       }
     },
+    "Freund": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friend"
+          }
+        }
+      }
+    },
+    "Freund gesehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saw a friend"
+          }
+        }
+      }
+    },
     "Freunde": {
       "localizations": {
         "en": {
@@ -14645,6 +14885,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Friends with history and notes"
+          }
+        }
+      }
+    },
+    "Freunde · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends · %lld"
+          }
+        }
+      }
+    },
+    "Freunde, %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, %lld"
           }
         }
       }
@@ -15113,6 +15373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This task has scheduled time blocks in the calendar."
+          }
+        }
+      }
+    },
+    "Für diese Aufgabe gilt der Standard ihrer Liste. Tippe eine Stufe an, um sie hier festzulegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task uses the default of its list. Tap a level to set it here."
           }
         }
       }
@@ -15739,6 +16009,16 @@
         }
       }
     },
+    "Geschätzt, weil du die KI-Einstufung eingeschaltet hast. Tippe eine Stufe an, um sie zu bestätigen oder zu ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated because you turned on AI rating. Tap a level to confirm or change it."
+          }
+        }
+      }
+    },
     "Geschätzter Aufwand in Stunden": {
       "localizations": {
         "en": {
@@ -16305,6 +16585,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies to"
+          }
+        }
+      }
+    },
+    "Gilt für Aufgaben ohne eigene Angabe. Eine Angabe an der Aufgabe geht immer vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applies to tasks without a rating of their own. A rating on the task always takes precedence."
           }
         }
       }
@@ -17281,6 +17571,16 @@
         }
       }
     },
+    "Hält ein Treffen, ein Telefonat oder eine Nachricht mit einem Freund für heute fest, ohne Tagwerk zu öffnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs a meeting, a call or a message with a friend for today without opening Tagwerk."
+          }
+        }
+      }
+    },
     "Häufigkeit": {
       "localizations": {
         "en": {
@@ -17939,6 +18239,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ask in the evening routine"
+          }
+        }
+      }
+    },
+    "In der Kurzbefehle-App gibt es außerdem die Aktion „Freund gesehen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Shortcuts app also has the action “Saw a friend”."
           }
         }
       }
@@ -18762,6 +19072,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "Keine Angabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not stated"
           }
         }
       }
@@ -19596,6 +19916,16 @@
         }
       }
     },
+    "Konzentration, am Stück, anspruchsvolle Aufgaben, Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concentration, in a row, demanding tasks, Minutes"
+          }
+        }
+      }
+    },
     "Kopf mit Gehirn": {
       "localizations": {
         "en": {
@@ -19922,6 +20252,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Creates a note in the “Recipes” folder, with the ingredients in the amounts of the recipe."
+          }
+        }
+      }
+    },
+    "Leicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
           }
         }
       }
@@ -21843,6 +22183,16 @@
         }
       }
     },
+    "Nachricht an %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message to %@ logged for today."
+          }
+        }
+      }
+    },
     "Nachricht …": {
       "localizations": {
         "en": {
@@ -23587,6 +23937,16 @@
         }
       }
     },
+    "Ohne Angabe zählt die Aufgabe für den Planer weder als anstrengend noch als Entlastung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a rating, the planner counts the task neither as demanding nor as relief."
+          }
+        }
+      }
+    },
     "Ohne Betreff": {
       "localizations": {
         "en": {
@@ -24186,6 +24546,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Break tomorrow %1$@–%2$@"
+          }
+        }
+      }
+    },
+    "Pause nach einer Fokusstrecke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Break after a focus stretch"
           }
         }
       }
@@ -27113,6 +27483,16 @@
         }
       }
     },
+    "Standard der Liste „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default of the list “%@”"
+          }
+        }
+      }
+    },
     "Standard des Modells": {
       "localizations": {
         "en": {
@@ -27139,6 +27519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore default"
+          }
+        }
+      }
+    },
+    "Standard-Anspruch je Liste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default demand per list"
           }
         }
       }
@@ -27190,6 +27580,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore Default Categories"
+          }
+        }
+      }
+    },
+    "Stark": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong"
           }
         }
       }
@@ -27685,6 +28085,16 @@
         }
       }
     },
+    "Tag planen, Anspruch, Abwechslung, Fokuslänge, Pause, Erholung, Aufgaben abwechseln, Regeln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan day, Demand, Variety, Focus length, Break, Recovery, Alternate tasks, Rules"
+          }
+        }
+      }
+    },
     "Tag und Fokus": {
       "localizations": {
         "en": {
@@ -27926,6 +28336,16 @@
         }
       }
     },
+    "Tagesplaner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day planner"
+          }
+        }
+      }
+    },
     "Tagesroutine": {
       "localizations": {
         "en": {
@@ -27975,6 +28395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk isn’t allowed to write to Health. Your entries stay in Tagwerk. You can change this in the Health app under Profile › Apps › Tagwerk."
+          }
+        }
+      }
+    },
+    "Tagwerk entsperrt damit den Bereich Finanzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk uses this to unlock the Finance area."
           }
         }
       }
@@ -28343,6 +28773,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share"
+          }
+        }
+      }
+    },
+    "Telefonat mit %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call with %@ logged for today."
           }
         }
       }
@@ -28722,6 +29162,26 @@
         }
       }
     },
+    "Tippen trägt ein Treffen für diesen Tag ein. Lange drücken: telefoniert oder geschrieben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to log a meeting for this day. Press and hold: called or wrote."
+          }
+        }
+      }
+    },
+    "Tippen trägt ein Treffen von heute ein. Lange drücken: telefoniert oder geschrieben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to log a meeting today. Press and hold: called or wrote."
+          }
+        }
+      }
+    },
     "Titel": {
       "localizations": {
         "en": {
@@ -28899,6 +29359,16 @@
         }
       }
     },
+    "Treffen mit %@ für heute festgehalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting with %@ logged for today."
+          }
+        }
+      }
+    },
     "Trend · 4 Wochen": {
       "localizations": {
         "en": {
@@ -29005,6 +29475,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logs water in Tagwerk without opening the app."
+          }
+        }
+      }
+    },
+    "Trägt ein Treffen ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logs a meeting"
           }
         }
       }
@@ -29117,6 +29597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unknown function %@."
+          }
+        }
+      }
+    },
+    "Unbekannte Liste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown list"
           }
         }
       }
@@ -30401,6 +30891,16 @@
         }
       }
     },
+    "Warte-Vermerke mit Person und Notiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting marks with person and note"
+          }
+        }
+      }
+    },
     "Warum es wirkt": {
       "localizations": {
         "en": {
@@ -30821,12 +31321,32 @@
         }
       }
     },
+    "Wen hast du am %@ gesehen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see on %@?"
+          }
+        }
+      }
+    },
     "Wen hast du gesehen, Abend": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Who did you see, Evening"
+          }
+        }
+      }
+    },
+    "Wen hast du heute gesehen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who did you see today?"
           }
         }
       }
@@ -30909,6 +31429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who is assigned after the change. Only people who can be assigned in this repository can be chosen."
+          }
+        }
+      }
+    },
+    "Wer?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Who?"
           }
         }
       }
@@ -31040,6 +31570,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How are my goals, projects and tasks going?"
+          }
+        }
+      }
+    },
+    "Wie viel Konzentration die Aufgabe verlangt. Deine Angabe geht jeder anderen vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How much concentration the task takes. Your rating always takes precedence."
           }
         }
       }
@@ -34500,6 +35040,16 @@
     "nicht ausgewählt": {
       "shouldTranslate": false
     },
+    "nicht eingetragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not logged"
+          }
+        }
+      }
+    },
     "nicht erlaubt": {
       "localizations": {
         "en": {
@@ -35070,12 +35620,32 @@
         }
       }
     },
+    "von der KI geschätzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "estimated by the AI"
+          }
+        }
+      }
+    },
     "von dir angepasst": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "adjusted by you"
+          }
+        }
+      }
+    },
+    "von dir gesetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "set by you"
           }
         }
       }

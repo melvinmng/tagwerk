@@ -57,6 +57,13 @@ struct SettingsSearchIndexTests {
         #expect(ids("Rat des Tages").contains("routines.advice"))
     }
 
+    @Test func hits_findTheDayPlannerByItsWordsAndKeywords() {
+        #expect(ids("Tagesplaner").first == "page.dayPlanner")
+        #expect(ids("Fokuslänge").contains("dayPlanner.focus"))
+        #expect(ids("Anspruch").contains("dayPlanner.listDefaults"))
+        #expect(SettingsSearchIndex.hits(for: "Tagesplaner").first { $0.id == "page.dayPlanner" }?.target.path == [.dayPlanner])
+    }
+
     @Test func hits_ignoreCaseAndUmlauts() {
         #expect(ids("ERINNERUNGSLISTEN").contains("page.reminderLists"))
         #expect(ids("fahrzeit").contains("page.travel"))

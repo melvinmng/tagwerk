@@ -185,6 +185,27 @@ struct BackupTests {
                                            eventKey: "evt-9", createdAt: now))
         context.insert(FriendSuggestionDismissal(eventKey: "evt-9", friendID: friend.id, start: now))
 
+        settings.waitingSectionExpanded = true
+        settings.waitingFollowUpNotifications = false
+        settings.waitingDefaultFollowUpDays = 7
+        let detachedMark = WaitingMark(taskKey: "github:I_77", createdAt: now)
+        detachedMark.personName = "Mira"
+        detachedMark.friendID = friend.id
+        detachedMark.note = "Entwurf des Logos"
+        detachedMark.followUp = PlanDay(year: 2026, month: 11, day: 23)
+        detachedMark.updatedAt = now.addingTimeInterval(60)
+        detachedMark.title = "Logo abstimmen"
+        detachedMark.containerName = "beispiel/app"
+        detachedMark.urlString = "https://github.com/beispiel/app/issues/77"
+        detachedMark.detachedSince = now.addingTimeInterval(120)
+        detachedMark.detachedReasonRaw = WaitingDetachedReason.handedOver.rawValue
+        detachedMark.detachedDetail = "@mira"
+        context.insert(detachedMark)
+        let plainMark = WaitingMark(taskKey: "local:5F3A", createdAt: now)
+        plainMark.title = "Quellen sichten"
+        plainMark.containerName = "Lokal"
+        context.insert(plainMark)
+
         let habit = Habit(name: "Lesen", symbol: "book", order: 1, source: .journal, daysPerWeek: 5, daylightMinutes: 30, start: day,
                           pausedSince: nil, pauses: [HabitPause(from: day, to: day.adding(days: 2, calendar: testCalendar()))])
         context.insert(HabitRecord(habit, createdAt: now))
@@ -238,6 +259,8 @@ struct BackupTests {
         context.insert(TaskActivityRecord(TaskActivityEntry(
             kind: .statusChanged, taskKey: "github:I_1", title: "Projektfortschritt", from: "Ready", to: "In progress",
             projectKeys: ["gitHubProject:PVT_1"], occurredAt: now), id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1") ?? UUID()))
+        context.insert(TaskLoadRecord(taskKey: "github:I_1", level: .high, source: .manual, updatedAt: now))
+        context.insert(TaskLoadRecord(taskKey: "local:2", level: .low, source: .ai, updatedAt: now))
         settings.foodLookupConsent = true
         settings.foodLookupContact = "backup@example.org"
         settings.activityCreditPercent = 75
@@ -444,11 +467,20 @@ struct BackupTests {
         #expect(record.value.calendarPlanned)
     }
 
-    @Test func theTestData_holdsARecordOfEveryModelInTheBackup() {
+    @Test func theTestData_holdsARecordOfEveryModelInTheBackup() throws {
         var counts: [String: Int] = [:]
-        for child in Mirror(reflecting: entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles)).children {
-            if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
+        func count(_ entities: BackupEntities) {
+            for child in Mirror(reflecting: entities).children {
+                if let list = child.value as? [any BackupEntity], let first = list.first { counts[type(of: first).modelName, default: 0] += list.count }
+            }
         }
+        count(entities(of: source.mainContext, settings: sourceSettings, attachments: sourceFiles))
+        // The finance models only appear in an encrypted file and stay out of this data (a plain backup holds none, and the comparison
+        // sheet shows a row for them): a second container holds a record of each, collected the way an encrypted file does.
+        let finance = try ModelContainerFactory.make(inMemory: true)
+        let financeSettings = try AppSettings.current(in: finance.mainContext)
+        FinanceBackupTests.populateFinance(finance.mainContext, settings: financeSettings, now: clock.now)
+        count(BackupEntities(collecting: finance.mainContext, settings: financeSettings, includePrivate: true, includeFinance: true))
         let missing = BackupEntities.modelNames.subtracting(counts.keys).subtracting(["AppSettings"])
         #expect(missing.isEmpty, "no test record for: \(missing.sorted())")
     }
@@ -663,6 +695,40 @@ struct BackupTests {
         let entry = try #require(stored.first?.entry)
         #expect(entry.kind == .statusChanged && entry.from == "Ready" && entry.to == "In progress")
         #expect(entry.projectKeys == ["gitHubProject:PVT_1"] && entry.taskKey == "github:I_1")
+    }
+
+    @Test func restore_oldFileWithoutTheTaskLoads_keepsTheRatingsOfTheDevice() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["taskLoads"] = nil
+        object["entities"] = entities
+        let target = try makeTarget()
+        target.container.mainContext.insert(TaskLoadRecord(taskKey: "local:9", level: .medium, source: .manual, updatedAt: clock.now))
+        try target.service.restore(try target.service.inspect(JSONSerialization.data(withJSONObject: object)))
+        let stored = try target.container.mainContext.fetch(FetchDescriptor<TaskLoadRecord>())
+        #expect(stored.map(\.taskKey) == ["local:9"], "a file without the ratings must not wipe the ratings of the device")
+    }
+
+    @Test func inspect_oldFileWithoutTheTaskLoads_decodesWithNoList() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["taskLoads"] = nil
+        object["entities"] = entities
+        let inspection = try backup.inspect(JSONSerialization.data(withJSONObject: object))
+        #expect(inspection.entities.taskLoads == nil)
+    }
+
+    @Test func restore_withTheTaskLoads_replacesTheRatingsAndKeepsEveryValue() throws {
+        let target = try makeTarget()
+        target.container.mainContext.insert(TaskLoadRecord(taskKey: "local:9", level: .medium, source: .manual, updatedAt: clock.now))
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let store = TaskLoadStore(context: target.container.mainContext)
+        let all = store.all()
+        #expect(all.count == 2)
+        let manual = try #require(all[TaskID(source: .github, rawValue: "I_1")])
+        #expect(manual.level == .high && manual.source == .manual && manual.updatedAt == clock.now)
+        let estimate = try #require(all[TaskID(source: .local, rawValue: "2")])
+        #expect(estimate.level == .low && estimate.source == .ai)
     }
 
     // MARK: Round trip
@@ -1028,6 +1094,98 @@ struct BackupTests {
         target.settings.friendCloseDays = 21
         older.apply(to: target.settings)
         #expect(target.settings.friendCloseDays == 21 && target.settings.friendMorningSuggestionEnabled)
+    }
+
+    // MARK: Waiting marks
+
+    @Test func waitingMarks_roundTrip() throws {
+        let target = try makeTarget()
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let marks = try target.container.mainContext.fetch(FetchDescriptor<WaitingMark>()).sorted { $0.taskKey < $1.taskKey }
+        #expect(marks.map(\.taskKey) == ["github:I_77", "local:5F3A"])
+        let detached = try #require(marks.first)
+        #expect(detached.personName == "Mira" && detached.note == "Entwurf des Logos" && detached.friendID != nil)
+        #expect(detached.followUp == PlanDay(year: 2026, month: 11, day: 23))
+        #expect(detached.createdAt == clock.now && detached.updatedAt == clock.now.addingTimeInterval(60))
+        #expect(detached.title == "Logo abstimmen" && detached.containerName == "beispiel/app")
+        #expect(detached.urlString == "https://github.com/beispiel/app/issues/77")
+        #expect(detached.detachedSince == clock.now.addingTimeInterval(120))
+        #expect(detached.detachedReasonRaw == "handedOver" && detached.detachedDetail == "@mira")
+        // The three day fields stay empty when the mark has no follow-up day.
+        let plain = try #require(marks.last)
+        #expect(plain.followUp == nil && plain.followUpYear == nil && plain.followUpMonth == nil && plain.followUpDay == nil)
+        #expect(plain.personName.isEmpty && plain.friendID == nil && plain.detachedSince == nil && plain.detachedReasonRaw == nil)
+    }
+
+    @Test func waitingSettings_roundTrip() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let target = try makeTarget()
+        #expect(!target.settings.waitingSectionExpanded && target.settings.waitingFollowUpNotifications)
+        #expect(target.settings.waitingDefaultFollowUpDays == 3)
+        try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
+        #expect(target.settings.waitingSectionExpanded && !target.settings.waitingFollowUpNotifications)
+        #expect(target.settings.waitingDefaultFollowUpDays == 7)
+    }
+
+    @Test func waitingSettings_withoutTheFields_keepTheDeviceValues() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for key in ["waitingSectionExpanded", "waitingFollowUpNotifications", "waitingDefaultFollowUpDays"] { object[key] = nil }
+        let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
+        let target = try makeTarget()
+        target.settings.waitingDefaultFollowUpDays = 14
+        older.apply(to: target.settings)
+        #expect(target.settings.waitingDefaultFollowUpDays == 14 && target.settings.waitingFollowUpNotifications)
+    }
+
+    @Test func waitingSettings_defaultDaysAreClampedOnRestore() throws {
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object["waitingDefaultFollowUpDays"] = 400
+        let loud = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: object))
+        let target = try makeTarget()
+        loud.apply(to: target.settings)
+        #expect(target.settings.waitingDefaultFollowUpDays == 30)
+    }
+
+    @Test func restore_fileWithoutWaitingList_keepsMarksOfTheDevice() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        #expect(entities["waitingMarks"] != nil)
+        entities["waitingMarks"] = nil
+        object["entities"] = entities
+        let target = try makeTarget()
+        let own = WaitingMark(taskKey: "local:ONLY-HERE", createdAt: clock.now)
+        own.personName = "Nur auf dem Ziel"
+        target.container.mainContext.insert(own)
+        try target.service.restore(try target.service.inspect(JSONSerialization.data(withJSONObject: object)))
+        let stored = try target.container.mainContext.fetch(FetchDescriptor<WaitingMark>())
+        #expect(stored.map(\.taskKey) == ["local:ONLY-HERE"] && stored.first?.personName == "Nur auf dem Ziel")
+    }
+
+    @Test func restore_fileWithEmptyList_clearsMarks() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: backup.makeBackupData()) as? [String: Any])
+        var entities = try #require(object["entities"] as? [String: Any])
+        entities["waitingMarks"] = [Any]()
+        object["entities"] = entities
+        let target = try makeTarget()
+        target.container.mainContext.insert(WaitingMark(taskKey: "local:ONLY-HERE", createdAt: clock.now))
+        try target.service.restore(try target.service.inspect(JSONSerialization.data(withJSONObject: object)))
+        #expect(try target.container.mainContext.fetchCount(FetchDescriptor<WaitingMark>()) == 0)
+    }
+
+    @Test func restore_replacesTheMarksOfThisDevice() throws {
+        let target = try makeTarget()
+        target.container.mainContext.insert(WaitingMark(taskKey: "local:ONLY-HERE", createdAt: clock.now))
+        try target.service.restore(try target.service.inspect(try backup.makeBackupData()))
+        let keys = try target.container.mainContext.fetch(FetchDescriptor<WaitingMark>()).map(\.taskKey).sorted()
+        #expect(keys == ["github:I_77", "local:5F3A"])
+    }
+
+    @Test func waitingMarks_areInTheDefaultBackup() throws {
+        // The switch for journal and Bible Study does not touch the marks.
+        let inspection = try makeTarget().service.inspect(try backup.makeBackupData(includePrivate: false))
+        #expect(inspection.entities.waitingMarks?.count == 2)
     }
 
     @Test func friendSettings_leaveTheSuggestionDayOnTheDevice() throws {

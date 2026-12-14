@@ -82,7 +82,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checks the task off"
+            "value" : "Checks off the task"
           }
         }
       }
@@ -192,7 +192,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "done"
+            "value" : "completed"
           }
         }
       }
@@ -212,7 +212,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "of %@"
+            "value" : "from %@"
           }
         }
       }
