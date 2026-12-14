@@ -4,8 +4,8 @@ import XCTest
 /// plan and in sheets, and undoing brings the task back to its day or its due date. The UI test mode keeps the capsule on screen
 /// (no five-second timer), so a tap does not race the time; the timer itself is covered by the unit tests of `UndoCenter`.
 final class UndoCapsuleUITests: UITestCase {
-    /// Pinned to the morning (09:30) like the other task flow tests, so the day views give the same result at every hour.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    /// Pin the date as well as the hour: a run can cross midnight between completing and restoring a reminder.
+    override var extraLaunchArguments: [String] { ["-TagwerkUITestNow", "2026-12-14T09:30"] }
 
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
 

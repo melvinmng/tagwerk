@@ -13,12 +13,13 @@
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
+# WaitingToday and the changed PR weights use the measured test times from runs 49396508410 and 49396528638.
 AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 190
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
-AccessibilityAuditRecipesUITests 725
+AccessibilityAuditRecipesUITests 1040
 AccessibilityAuditTaskLoadLargeTextUITests 200
 AccessibilityAuditTaskLoadUITests 200
 AccessibilityAuditUITests 765
@@ -61,7 +62,7 @@ SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
 ShoppingUITests 210
 TaskFlowUITests 345
-TaskLoadUITests 240
+TaskLoadUITests 375
 UndoCapsuleUITests 330
 VoiceChoiceUITests 35
 EventReminderMarkUITests 330
@@ -83,8 +84,8 @@ FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
 FriendsCalendarLargeTextUITests 75
-WaitingListUITests 480
-WaitingManageUITests 450
+WaitingListUITests 1190
+WaitingManageUITests 740
 WaitingLargeTextUITests 420
 WaitingTodayUITests 1050
 WaitingTodayLargeTextUITests 230

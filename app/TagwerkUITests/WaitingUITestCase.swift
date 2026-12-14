@@ -93,11 +93,13 @@ class WaitingUITestCase: UITestCase {
             XCTFail("The switch \"Wartet\" is not reachable", file: file, line: line)
             return
         }
+        dragPage(toPlace: toggle, atTopBelowNavigationBar: 48, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
         let control = toggle.descendants(matching: .switch).firstMatch
         if control.exists && control.isHittable {
-            control.tap()
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         } else {
-            toggle.tap()
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         }
         eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
