@@ -123,10 +123,16 @@ final class WaitingListUITests: WaitingUITestCase {
         scrollTo(plannedDay)
         XCTAssertTrue(plannedDay.exists && plannedDay.label.contains("Geplant für morgen"), "The sheet does not name tomorrow as the planned day")
         tapButton(AccessibilityID.Waiting.sheetSave)
+        waitUntilGone(app.buttons[AccessibilityID.Waiting.sheetSave].firstMatch)
         eventually("The task did not move to the closed section") { !self.row("Einkaufen").exists }
+        eventually("The undo button for the waiting mark is not reachable") { self.undoButtons.firstMatch.isHittable }
+        waitUntilScreenIsStable()
         undoButtons.firstMatch.tap()
-        XCTAssertTrue(row("Einkaufen").waitForExistence(timeout: Self.timeout), "Undo did not bring the task back")
-        XCTAssertFalse(label(of: "Einkaufen").contains("wartet"), "The mark stayed: \(label(of: "Einkaufen"))")
+        waitUntilGone(undoButtons.firstMatch)
+        eventually("Undo did not restore the task without the waiting mark") {
+            let task = self.row("Einkaufen")
+            return task.exists && !task.label.contains("wartet")
+        }
         openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
         scrollTo(plannedDay)

@@ -138,7 +138,7 @@ struct WaitingFormSections: View {
                     }
             }
             if !model.chosenDayText.isEmpty {
-                Text(model.chosenDayText).font(.subheadline.weight(.semibold))
+                WrappingTextLabel(text: model.chosenDayText, style: .headline)
             }
             WrappingTextLabel(text: model.hint, style: .footnote, color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
         } header: {
