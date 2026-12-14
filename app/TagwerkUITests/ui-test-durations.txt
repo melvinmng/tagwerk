@@ -75,8 +75,10 @@ ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
 DayGridDragUITests 120
 FriendsUITests 475
-FriendsManageUITests 645
+FriendsManageUITests 870
+FriendsMorningUITests 450
 FriendsLargeTextUITests 400
+FriendsMorningLargeTextUITests 160
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 WaitingListUITests 480
