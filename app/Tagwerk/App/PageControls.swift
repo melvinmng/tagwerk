@@ -62,7 +62,12 @@ struct PageTitleLabel: View {
                 .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
                 .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(title).font(titleFont).lineLimit(1).minimumScaleFactor(titleScales ? 0.8 : 1)
+                // Like the caption, the title wraps at the accessibility sizes: "7.–13. Dez." in the weekly review stays truncated even at 80 %
+                // next to the arrows (frame 141 × 52 pt in AX5, collect runs of 2026-12-13). Below them it keeps one line that may shrink.
+                Text(title).font(titleFont)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(titleScales && !typeSize.isAccessibilitySize ? 0.8 : 1)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
             }
         }
