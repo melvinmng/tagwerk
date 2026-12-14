@@ -110,10 +110,12 @@ struct TaskListView: View {
                 }
 
                 ForEach(sections, id: \.0) { section, items in
-                    Section(section.title) {
+                    Section {
                         ForEach(items) { item in
                             row(item, section: section)
                         }
+                    } header: {
+                        Text(section.title).foregroundStyle(.secondaryText)
                     }
                 }
 

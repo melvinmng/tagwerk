@@ -16,9 +16,10 @@ struct DetachedWaitingRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "hourglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                Text(mark.title.isEmpty ? String(localized: "Aufgabe") : mark.title).font(.body)
+                WrappingTextLabel(text: mark.title.isEmpty ? String(localized: "Aufgabe") : mark.title)
             }
-            Text(WaitingText.detachedReason(mark)).font(.caption).foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: WaitingText.detachedReason(mark), style: .caption1,
+                              color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
             if mark.detachedReason == .handedOver {
                 Text("Stand beim Vergeben").font(.caption2).foregroundStyle(.secondaryText)
             }

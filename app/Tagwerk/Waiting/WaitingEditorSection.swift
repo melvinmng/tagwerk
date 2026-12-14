@@ -9,8 +9,14 @@ struct WaitingEditorSection: View {
 
     var body: some View {
         Section {
-            Toggle("Wartet", isOn: $isOn)
-                .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
+            HStack(spacing: 12) {
+                WrappingTextLabel(text: String(localized: "Wartet"))
+                    .accessibilityHidden(true)
+                Toggle("Wartet", isOn: $isOn)
+                    .labelsHidden()
+                    .accessibilityLabel("Wartet")
+                    .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
+            }
         } header: {
             Text("Warte auf · nur in Tagwerk").foregroundStyle(.secondaryText)
         }

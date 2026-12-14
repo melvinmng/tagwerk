@@ -12,15 +12,20 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         try AuditAllowlist.audit(app, screen: "AX5/dark " + screen, for: [.textClipped, .contrast])
     }
 
+    private func taskOnScreen(_ title: String) -> XCUIElement {
+        let task = row(title)
+        dragUntilClearOfBars(task, towardsTopWhileAbsent: false, what: title)
+        return task
+    }
+
     private func openMenu(of title: String) {
-        scrollClearOfTabBar(row(title)).press(forDuration: 1.0)
+        taskOnScreen(title).press(forDuration: 1.0)
     }
 
     func testAuditWaitingListLargestTextAndDark() throws {
         openTasks()
-        XCTAssertTrue(row("Angebot Druckerei prüfen").waitForExistence(timeout: Self.timeout))
         expandWaiting()
-        _ = scrollClearOfTabBar(row("Logo-Varianten"), maxSwipes: 20)
+        _ = taskOnScreen("Logo-Varianten")
         try audit("Aufgaben")
     }
 
@@ -44,14 +49,15 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         openTasks()
         expandWaiting()
         let remove = app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch
-        _ = scrollClearOfTabBar(remove, maxSwipes: 24)
+        dragUntilClearOfBars(remove, towardsTopWhileAbsent: false, what: "The remove button")
         try audit("Aufgaben")
     }
 
     func testAuditEditorWaitingSectionLargestTextAndDark() throws {
         openTasks()
-        scrollClearOfTabBar(row("Bericht überarbeiten")).tap()
+        taskOnScreen("Bericht überarbeiten").tap()
         turnWaitingSwitchOn()
+        positionWaitingEditorForAudit()
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 }

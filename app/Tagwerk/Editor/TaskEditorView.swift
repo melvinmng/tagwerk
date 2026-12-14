@@ -105,6 +105,10 @@ struct TaskEditorView: View {
                             ForEach(containers, id: \.id) { Text($0.name).tag($0.id) }
                         }
                     }
+                } header: {
+                    if let issueTitle {
+                        Text(issueTitle).foregroundStyle(.secondaryText)
+                    }
                 }
 
                 Section {
@@ -136,15 +140,18 @@ struct TaskEditorView: View {
                 Section {
                     TaskLoadRow(rated: ratedLoad, listName: model.draft.container.name) { pendingLoad = PendingTaskLoad(choice: $0) }
                 } footer: {
-                    Text(TaskLoadText.footer(for: ratedLoad))
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: TaskLoadText.footer(for: ratedLoad), style: .footnote,
+                                      color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                 }
 
                 statusSection
 
                 if model.isVisible(.notes) {
-                    Section(model.original.id.source == .github ? "Beschreibung (Markdown)" : "Notiz") {
+                    Section {
                         TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                    } header: {
+                        Text(model.original.id.source == .github ? "Beschreibung (Markdown)" : "Notiz")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
 
@@ -215,7 +222,6 @@ struct TaskEditorView: View {
                 reminders?.dueChanged(to: due)
                 waitingEntry?.updateEditorDue(due)
             }
-            .navigationTitle(title)
             .confirmationDialog(TaskListView.deleteQuestion(for: model.original), isPresented: $confirmsDelete,
                                 titleVisibility: .visible) {
                 Button(TaskListView.deleteTitle(for: model.original), role: .destructive) {
@@ -279,14 +285,17 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button { dismiss() } label: {
+                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
+                    }
+                    .accessibilityLabel("Abbrechen")
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
                     if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button {
                         // The reach question only comes when the effort of a recurring reminder changed (R1);
                         // a changed rule that leaves planned blocks off the series names them in the same step.
                         let effortChanged = isRecurring && plannedEdit.map { $0.recurringMinutes != $0.originalRecurringMinutes } == true
@@ -302,8 +311,11 @@ struct TaskEditorView: View {
                         } else {
                             Task { await finish(model.save()) }
                         }
+                    } label: {
+                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                        .disabled(isReadOnly || model.isSaving || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityLabel("Sichern")
+                    .disabled(isReadOnly || model.isSaving || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -373,11 +385,11 @@ struct TaskEditorView: View {
         }
     }
 
-    private var title: String {
+    private var issueTitle: String? {
         if model.original.id.source == .github, let number = model.original.url?.lastPathComponent, Int(number) != nil {
             return String(localized: "Issue #\(number)")
         }
-        return model.original.title
+        return nil
     }
 
     private func finish(_ success: Bool) {

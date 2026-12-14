@@ -25,6 +25,11 @@ struct WaitingSheet: View {
                     if let skipped = model.skippedText {
                         Label(skipped, systemImage: "arrow.trianglehead.2.clockwise").font(.footnote).foregroundStyle(.secondaryText)
                     }
+                } header: {
+                    Text("Warte auf …")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .accessibilityAddTraits(.isHeader)
                 }
 
                 WaitingFormSections(model: model)
@@ -35,17 +40,22 @@ struct WaitingSheet: View {
                     Text(model.footer).font(.footnote).foregroundStyle(.secondaryText)
                 }
             }
-            .navigationTitle("Warte auf …")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { environment.waiting.sheet = nil }
+                    Button { environment.waiting.sheet = nil } label: {
+                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
+                    }
+                    .accessibilityLabel("Abbrechen")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button {
                         let model = self.model
                         Task { await environment.waiting.save(model.draft, for: model.tasks, deleteFutureBlocks: model.deletesBlocks) }
+                    } label: {
+                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
+                    .accessibilityLabel("Sichern")
                     .accessibilityIdentifier(AccessibilityID.Waiting.sheetSave)
                 }
             }
@@ -130,7 +140,7 @@ struct WaitingFormSections: View {
             if !model.chosenDayText.isEmpty {
                 Text(model.chosenDayText).font(.subheadline.weight(.semibold))
             }
-            Text(model.hint).font(.footnote).foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: model.hint, style: .footnote, color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
         } header: {
             Text("Nachfassen am").foregroundStyle(.secondaryText)
         }
