@@ -3845,5 +3845,9 @@
   "Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart.": "A paused person does not appear in “Get in touch now” or in the morning start.",
   "Geburtstag eintragen": "Add birthday",
   "Geburtstag": "Birthday",
-  "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": "In the week before the birthday the person is at the top of their section. Only month and day are stored."
+  "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": "In the week before the birthday the person is at the top of their section. Only month and day are stored.",
+  "Als Treffen übernehmen": "Log as a meeting",
+  "Am %@ %@ getroffen?": "Did you see %2$@ on %1$@?",
+  "Aus deinem Kalender": "From your calendar",
+  "Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.": "Tagwerk matches your friends’ names with events from the past 14 days on this device."
 }

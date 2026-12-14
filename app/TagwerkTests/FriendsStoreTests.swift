@@ -295,7 +295,7 @@ struct FriendsStoreTests {
 
         #expect(store.friends().map(\.id) == [david.id])
         #expect(store.contacts(of: jonas.id).isEmpty && store.contacts(of: david.id).count == 1)
-        #expect(store.dismissedPairs() == [FriendDismissalKey(eventKey: "evt-1", friendID: david.id)])
+        #expect(store.dismissedPairs() == [FriendEventPair(eventKey: "evt-1", friendID: david.id)])
     }
 
     @Test func deleteAll_leavesNothing() throws {
@@ -318,7 +318,7 @@ struct FriendsStoreTests {
         store.dismissSuggestion(eventKey: "evt-new", friendID: friend.id, start: clock.now)
         #expect(store.dismissedPairs().count == 2)
         store.pruneDismissals(before: clock.now.addingTimeInterval(-14 * 86_400))
-        #expect(store.dismissedPairs() == [FriendDismissalKey(eventKey: "evt-new", friendID: friend.id)])
+        #expect(store.dismissedPairs() == [FriendEventPair(eventKey: "evt-new", friendID: friend.id)])
     }
 
     // MARK: Schema and settings

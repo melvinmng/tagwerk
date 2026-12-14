@@ -706,7 +706,8 @@ extension EventKitGateway: CalendarStore {
     }
 
     nonisolated static func calendarEvent(_ event: EKEvent) -> CalendarEvent {
-        let declined = event.attendees?.first(where: \.isCurrentUser)?.participantStatus == .declined
+        let attendees = event.attendees ?? []
+        let declined = attendees.first(where: \.isCurrentUser)?.participantStatus == .declined
         let identifier = event.eventIdentifier ?? event.calendarItemIdentifier
         var result = CalendarEvent(
             // Subscribed calendars and detached occurrences can share one identifier across many events, so
@@ -724,6 +725,12 @@ extension EventKitGateway: CalendarStore {
             isBusy: event.availability != .free && !declined,
             version: event.lastModifiedDate.map { String($0.timeIntervalSince1970) } ?? "0"
         )
+        result.isCancelled = event.status == .canceled
+        result.attendeeNames = attendees.compactMap { attendee in
+            guard !attendee.isCurrentUser,
+                  let name = attendee.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return nil }
+            return name
+        }
         result.isRecurring = event.hasRecurrenceRules
         result.isInvitation = event.hasAttendees && event.organizer?.isCurrentUser == false
         result.isEditable = event.calendar?.allowsContentModifications ?? false
