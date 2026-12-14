@@ -60,6 +60,51 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("neededAmount", beginsWith: "1.485,95")
     }
 
+    func testInvestmentReferenceCase() {
+        openCalculator("investment")
+        typeValue("10000", field: "purchase")
+        typeValue("3000", field: "surplus")
+        typeValue("4", field: "years")
+        typeValue("4", field: "discountRate")
+        amount("netPresentValue", beginsWith: "889,69")
+    }
+
+    func testSimplifiedTaxIsOptionalAndChangesTheSavingsResult() {
+        openCalculator("savingsPlan")
+        typeValue("200", field: "monthlyRate")
+        typeValue("20", field: "years")
+        typeValue("6", field: "yearlyReturn")
+        let switcher = app.switches["financeCalculator.deductTax"]
+        scrollTo(switcher, maxSwipes: 16)
+        XCTAssertEqual(switcher.value as? String, "0")
+        flip(switcher)
+        amount("tax", beginsWith: "7.617,47")
+        amount("afterTax", beginsWith: "83.070,26")
+    }
+
+    func testSavingAnInvestmentKeepsItsInputsOnReopen() {
+        openCalculator("investment")
+        typeValue("10000", field: "purchase")
+        typeValue("3000", field: "surplus")
+        typeValue("4", field: "years")
+        typeValue("4", field: "discountRate")
+        app.buttons["financeCalculator.save"].tap()
+
+        let alert = app.alerts["Rechnung sichern"]
+        XCTAssertTrue(alert.waitForExistence(timeout: Self.timeout), "The save dialog is missing")
+        let title = alert.textFields.firstMatch
+        title.tap()
+        title.typeText("Vergleich")
+        alert.buttons["Sichern"].firstMatch.tap()
+        waitUntilGone(alert)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        let saved = app.buttons.containing(.staticText, identifier: "Vergleich").firstMatch
+        scrollTo(saved, maxSwipes: 16)
+        saved.tap()
+        amount("netPresentValue", beginsWith: "889,69")
+    }
+
     func testPurchasingPowerAudit() throws {
         openCalculator("purchasingPower")
         try audit("Finanzen › Kaufkraft")
