@@ -144,6 +144,17 @@ enum AccessibilityID {
         static let noWritableCalendar = "eventProbe.confirm.noCalendar"
         /// "Einstellungen öffnen" of the state without calendar access.
         static let openSettings = "eventProbe.openSettings"
+
+        enum Alternatives {
+            static let searching = "probe.alternatives.searching"
+            static let row = "probe.alternatives.row"
+            static let choose = "probe.alternatives.choose"
+            static let compare = "probe.alternatives.compare"
+            static let none = "probe.alternatives.none"
+            static let extend = "probe.alternatives.extend"
+            static let changeInput = "probe.alternatives.changeInput"
+            static let rejected = "probe.alternatives.rejected"
+        }
     }
 
     enum Shopping {

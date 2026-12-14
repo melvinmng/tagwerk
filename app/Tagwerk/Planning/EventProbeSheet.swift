@@ -55,12 +55,16 @@ struct EventProbeSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                draftMark
-                inputSections
-                resultSections
+            ScrollViewReader { proxy in
+                Form {
+                    draftMark
+                    inputSections
+                    resultSections {
+                        proxy.scrollTo(AccessibilityID.EventProbe.title, anchor: .top)
+                    }
+                }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -103,6 +107,7 @@ struct EventProbeSheet: View {
         Section {
             TextField("Titel", text: Bindable(model).draft.title)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.title)
+                .id(AccessibilityID.EventProbe.title)
             Toggle("Ganztägig", isOn: allDay).accessibilityIdentifier(AccessibilityID.EventProbe.allDay)
             DatePicker("Tag", selection: day, displayedComponents: .date)
             if !model.draft.isAllDay {
@@ -156,7 +161,7 @@ struct EventProbeSheet: View {
     }
 
     @ViewBuilder
-    private var resultSections: some View {
+    private func resultSections(changeInput: @escaping () -> Void) -> some View {
         switch model.phase {
         case .editing:
             EmptyView()
@@ -165,17 +170,17 @@ struct EventProbeSheet: View {
         case .unavailable:
             unavailableSection
         case .writing:
-            if let result { resultBody(result) }
+            if let result { resultBody(result, changeInput: changeInput) }
             Section { HStack(spacing: 10) { ProgressView(); Text("Trägt ein …").foregroundStyle(.secondaryText) } }
         case .accepted:
             EmptyView()
         case .preview, .confirming, .failed:
-            if let result { resultBody(result) }
+            if let result { resultBody(result, changeInput: changeInput) }
         }
     }
 
     @ViewBuilder
-    private func resultBody(_ result: ProbeResult) -> some View {
+    private func resultBody(_ result: ProbeResult, changeInput: @escaping () -> Void) -> some View {
         let touched = touchedDays(of: result)
         if model.calendarChangedNotice {
             Section {
@@ -208,7 +213,7 @@ struct EventProbeSheet: View {
             ProbeDeadlinesSection(impact: result.impact, calendar: calendar)
             ProbeDisplacedSection(days: result.impact.days.filter { !$0.displacedBlocks.isEmpty || !$0.newlyUnfitting.isEmpty || !$0.overlappedEvents.isEmpty },
                                   calendar: calendar)
-            // Strand S4 puts the section "Alternativen" here (ProbeAlternativesViews); `result.alternatives` stays `.notSearched` until then.
+            ProbeAlternativesSection(model: model, result: result, changeInput: changeInput)
         }
     }
 
@@ -285,8 +290,11 @@ struct EventProbeSheet: View {
         case .preview(let result):
             // A recheck that found another calendar closes the confirmation: the new result is shown first.
             if confirming && model.calendarChangedNotice { confirming = false }
-            if !result.isEntirelyInThePast, announced != result {
-                announced = result
+            // A change in the separate search does not announce the same probe result again.
+            var resultToAnnounce = result
+            resultToAnnounce.alternatives = .notSearched
+            if !result.isEntirelyInThePast, announced != resultToAnnounce {
+                announced = resultToAnnounce
                 AccessibilityNotification.Announcement(EventProbeText.spokenSummary(result.impact)).post()
             }
         case .failed:

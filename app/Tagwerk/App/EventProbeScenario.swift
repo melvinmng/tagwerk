@@ -12,6 +12,9 @@ enum EventProbeScenario {
         case "displaced": draft(planning, daysAhead: 1, hour: 14, minute: 0, minutes: 60)
         case "deadline": draft(planning, daysAhead: 3, hour: 10, minute: 30, minutes: 60)
         case "free": draft(planning, daysAhead: 1, hour: 15, minute: 30, minutes: 30)
+        case "noAlternative":
+            // Overlaps the demo block but exceeds every uninterrupted stretch of working time.
+            draft(planning, daysAhead: 1, hour: 14, minute: 0, minutes: 540)
         case "capped": draft(planning, daysAhead: 10, hour: 10, minute: 0, minutes: 60)
         case "far": draft(planning, daysAhead: 30, hour: 10, minute: 0, minutes: 60)
         case "dayOff": dayOff(planning)

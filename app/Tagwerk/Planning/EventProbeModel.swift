@@ -389,7 +389,7 @@ final class EventProbeModel {
         await planning.reload()
         // Our own reload is no change by someone else.
         lastSeenDays = planning.days
-        var fresh: ProbeResult
+        let fresh: ProbeResult
         var basis: SearchBasis?
         switch early() {
         case .editing?:
@@ -415,15 +415,15 @@ final class EventProbeModel {
             phase = .preview(basis.map { withSearch(fresh, basis: $0, generation: current) } ?? fresh)
             return nil
         }
-        // The same result as the one shown: the alternatives that were found for it stay valid.
-        fresh.alternatives = shown.alternatives == .searching ? .notSearched : shown.alternatives
         do {
             let created = try await write(draft)
             lastSeenDays = planning.days
             phase = .accepted(created)
             return created
         } catch {
-            phase = .failed(message: TaskListModel.message(for: error), fresh)
+            // Confirmation cancelled the search. Restore it for the preview the person returns to.
+            let restored = basis.map { withSearch(fresh, basis: $0, generation: current) } ?? fresh
+            phase = .failed(message: TaskListModel.message(for: error), restored)
             return nil
         }
     }

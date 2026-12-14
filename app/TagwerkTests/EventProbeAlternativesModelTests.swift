@@ -122,6 +122,26 @@ struct EventProbeAlternativesModelTests {
         }
     }
 
+    @Test func failedWrite_restoresTheAlternativeSearch() async throws {
+        let (harness, _, model) = try await displacedScenario()
+        await model.recompute()
+        await model.settle()
+        let original = try found(model).places
+        let draft = model.draft
+        harness.calendarStore.createEventError = TaskWriteError.failed("This calendar cannot be changed.")
+
+        model.requestAccept()
+        #expect(await model.confirmAccept() == nil)
+        model.cancelAccept()
+        await model.settle()
+
+        #expect(model.draft == draft)
+        #expect(try found(model).places == original)
+        #expect(model.searchSummary != nil)
+        #expect(harness.calendarStore.writes.last == .createEvent)
+        #expect(harness.calendarStore.storedEvents.allSatisfy { $0.title != draft.title })
+    }
+
     @Test func alternative_afterEqualsTheRealPlan() async throws {
         let (harness, planning, model) = try await displacedScenario()
         await model.recompute()

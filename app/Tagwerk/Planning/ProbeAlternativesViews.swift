@@ -1,21 +1,6 @@
 import SwiftUI
 import TagwerkCore
 
-/// Accessibility identifiers of the alternatives of the event probe. Kept here until the alternatives are built into the sheet;
-/// the UI tests need them in `AccessibilityID`, which the UI test target compiles too.
-enum ProbeAlternativesID {
-    static let section = "probe.alternatives.section"
-    static let searching = "probe.alternatives.searching"
-    static let row = "probe.alternatives.row"
-    static let choose = "probe.alternatives.choose"
-    static let compare = "probe.alternatives.compare"
-    static let compareSheet = "probe.alternatives.compareSheet"
-    static let none = "probe.alternatives.none"
-    static let extend = "probe.alternatives.extend"
-    static let changeInput = "probe.alternatives.changeInput"
-    static let rejected = "probe.alternatives.rejected"
-}
-
 /// The section "Alternativen" of the probe sheet (mockups TP1, TP3b): the one or two better places with the reason and "Diese
 /// Zeit probieren", "Vergleichen", the footnote of the checked and rejected places, or "Keine Alternative gefunden". Shown below
 /// the consequences; empty while nothing was searched. Choosing only moves the draft: nothing is written.
@@ -39,7 +24,7 @@ struct ProbeAlternativesSection: View {
                     Text(text.searching).foregroundStyle(.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(ProbeAlternativesID.searching)
+                .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.searching)
             } header: {
                 Text("Alternativen").foregroundStyle(.secondaryText)
             }
@@ -55,11 +40,11 @@ struct ProbeAlternativesSection: View {
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
                 Button(text.compareButton, systemImage: "rectangle.split.2x1") { comparing = true }
-                    .accessibilityIdentifier(ProbeAlternativesID.compare)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.compare)
                 if canExtend { extendButton }
                 if let footnote = text.rejectedFootnote(rejected) {
                     Text(footnote).font(.footnote).foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier(ProbeAlternativesID.rejected)
+                        .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.rejected)
                 }
             } header: {
                 Text(text.sectionTitle(count: places.count)).foregroundStyle(.secondaryText)
@@ -81,7 +66,7 @@ struct ProbeAlternativesSection: View {
 
     private var extendButton: some View {
         Button(text.extend(toDays: 14), systemImage: "calendar.badge.plus") { Task { await model.extendSearch() } }
-            .accessibilityIdentifier(ProbeAlternativesID.extend)
+            .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
     }
 }
 
@@ -99,11 +84,11 @@ struct ProbeAlternativeRow: View {
             Button(text.chooseButton, action: choose)
                 .buttonStyle(.bordered)
                 .accessibilityHint(text.chooseHint)
-                .accessibilityIdentifier(ProbeAlternativesID.choose)
+                .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.choose)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(text.accessibilityLabel(place, original: original))
-        .accessibilityIdentifier(ProbeAlternativesID.row)
+        .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.row)
     }
 }
 
@@ -125,19 +110,19 @@ struct ProbeNoAlternativeView: View {
             }
             if canExtend {
                 Button(text.extend(toDays: 14), systemImage: "calendar.badge.plus", action: extend)
-                    .accessibilityIdentifier(ProbeAlternativesID.extend)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
             }
             if let changeInput {
                 Button(text.changeInput, systemImage: "slider.horizontal.3", action: changeInput)
-                    .accessibilityIdentifier(ProbeAlternativesID.changeInput)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.changeInput)
             }
             if let footnote = text.rejectedFootnote(rejected) {
                 Text(footnote).font(.footnote).foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier(ProbeAlternativesID.rejected)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.rejected)
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(ProbeAlternativesID.none)
+        .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.none)
     }
 }
 
@@ -176,7 +161,6 @@ struct ProbeCompareSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button(text.closeButton) { dismiss() } }
             }
         }
-        .accessibilityIdentifier(ProbeAlternativesID.compareSheet)
     }
 
     private var rejectedPlaces: [ProbeAlternative] {
@@ -235,7 +219,7 @@ private struct ProbeCompareCard: View {
                 Button(action.label, action: action.run)
                     .buttonStyle(.borderedProminent)
                     .accessibilityHint(action.hint)
-                    .accessibilityIdentifier(ProbeAlternativesID.choose)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.choose)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

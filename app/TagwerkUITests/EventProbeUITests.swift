@@ -21,6 +21,17 @@ class EventProbeUITestCase: UITestCase {
         "testProbeUnavailableAuditLargestTextAndDark": "unavailable",
         "testWriteFailureKeepsTheInput": "writeFailure", "testProbeWriteFailureAudit": "writeFailure",
         "testProbeWriteFailureAuditLargestTextAndDark": "writeFailure",
+        "testAlternativesAreOfferedForADisplacedBlock": "displaced",
+        "testChoosingAnAlternativeMovesTheDraftAndWritesNothing": "displaced",
+        "testCompareSheetShowsBothAlternatives": "displaced",
+        "testAlternativesAudit": "displaced", "testAlternativesAuditInDarkMode": "displaced",
+        "testCompareAudit": "displaced", "testCompareAuditInDarkMode": "displaced",
+        "testProbeCompareAuditLargestTextAndDark": "displaced",
+        "testNoAlternativeOffersToExtendTheSearch": "noAlternative",
+        "testNoAlternativeReturnsToTheInput": "noAlternative",
+        "testNoAlternativeAudit": "noAlternative", "testNoAlternativeAuditInDarkMode": "noAlternative",
+        "testProbeNoAlternativeAuditLargestTextAndDark": "noAlternative",
+        "testFitsWithoutConsequencesShowsNoAlternatives": "free",
     ]
 
     /// The name of the test method of this run ("-[Class testMethod]" → "testMethod").
@@ -408,6 +419,16 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
         waitForProbe()
         XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
         try audit("Terminprobe › Kein Zugriff")
+    }
+
+    func testProbeCompareAuditLargestTextAndDark() throws {
+        openProbeAlternativesComparison()
+        try audit("Terminprobe › Alternativen vergleichen")
+    }
+
+    func testProbeNoAlternativeAuditLargestTextAndDark() throws {
+        showNoProbeAlternative()
+        try audit("Terminprobe › Keine Alternative gefunden")
     }
 
     func testProbeWriteFailureAuditLargestTextAndDark() throws {
