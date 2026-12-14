@@ -217,7 +217,8 @@ struct DayPlannerFlowTests {
         #expect(calendarStore.storedEvents.filter { ["locked", "dentist"].contains($0.id) } == events)
         #expect(store.batches().isEmpty)
         #expect(planning.appliedPlans.plan(on: today)?.blocks.count == 5)
-        let status = try #require(dayPlanner.status(on: today, in: try #require(planning.days.first)))
+        let day = try #require(planning.days.first)
+        let status = try #require(dayPlanner.status(on: today, in: day))
         #expect(status.total == 5 && status.unchanged == 5 && status.changed == 0)
 
         await dayPlanner.undo(day: today)
@@ -262,13 +263,13 @@ struct DayPlannerFlowTests {
         expected["local:6"] = "09:30+30"
         #expect(written() == expected)
         #expect(store.batches().isEmpty)
-        let status = try #require(dayPlanner.status(on: today, in: try #require(planning.days.first)))
+        let day = try #require(planning.days.first)
+        let status = try #require(dayPlanner.status(on: today, in: day))
         #expect(status.changed == 1 && status.unchanged == 4)
         #expect(status.changedTaskKeys == ["local:6"])
         #expect(DayPlanText.changedByHand(status.changed).contains("1 Block von Hand geändert"))
-        let shown = try #require(planning.days.first)
-        let movedBlock = try #require(shown.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:6" })
-        let keptBlock = try #require(shown.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:4" })
+        let movedBlock = try #require(day.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:6" })
+        let keptBlock = try #require(day.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:4" })
         #expect(planning.isChangedByHand(movedBlock, taskID: Self.taskID(6)))
         #expect(!planning.isChangedByHand(keptBlock, taskID: Self.taskID(4)))
 
@@ -290,7 +291,8 @@ struct DayPlannerFlowTests {
         settings.dayPlannerSettings = rating
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
         // A stored AI estimate is not used while the setting is off.
-        #expect(try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" }).load == nil)
+        let suggestion = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" })
+        #expect(suggestion.load == nil)
         #expect(plan() == expectedPlan)
         _ = await dayPlanner.apply(day: today)
         #expect(written() == expectedPlan)
@@ -305,7 +307,8 @@ struct DayPlannerFlowTests {
         rating.aiRatingEnabled = true
         settings.dayPlannerSettings = rating
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
-        #expect(try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" }).load == .high)
+        let suggestion = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" })
+        #expect(suggestion.load == .high)
     }
 
     // MARK: AT-20 a stale preview
