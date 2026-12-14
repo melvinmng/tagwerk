@@ -14,6 +14,8 @@ struct SearchSources {
     var completedTasks: @MainActor () async -> [CompletedTask]
     var notes: @MainActor () -> [NoteSearchItem] = { [] }
     var shopping: @MainActor () -> [ShoppingSearchItem] = { [] }
+    /// The friends of this device, matched by name only; read for the filter "Alle" only. Never given to the assistant.
+    var friends: @MainActor () -> [FriendSearchItem] = { [] }
     /// The hits in the settings for a search text, best first (the index of the settings matches titles and keywords).
     var settings: @MainActor (String) -> [SettingsSearchItem] = { _ in [] }
     /// The repositories and projects of the signed-in GitHub account, read once per search from what is stored on the device (a
@@ -295,7 +297,8 @@ final class SearchModel {
                                 openTasks: sources.openTasks(), completed: completedLoaded ? completed : [], online: online,
                                 notes: sources.notes(), shopping: sources.shopping(),
                                 settings: filter == .all ? sources.settings(query.text) : [],
-                                githubTargets: filter == .all ? githubTargets : [])
+                                githubTargets: filter == .all ? githubTargets : [],
+                                friends: filter == .all ? sources.friends() : [])
         results = SearchResults.make(query: query, filter: filter, includeCompleted: includeCompleted, input: input,
                                      now: now(), calendar: calendar)
     }

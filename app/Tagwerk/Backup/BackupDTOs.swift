@@ -991,6 +991,324 @@ struct FriendContactBackup: BackupEntity {
     }
 }
 
+/// A waiting mark of a task ("Warte auf"): person, note, follow-up day and the snapshot of the task. Keyed by the task key, so marks
+/// of local tasks and GitHub issues fit on another device; marks of reminders show as detached there (the identifier is device-bound).
+struct WaitingMarkBackup: BackupEntity {
+    static let modelName = "WaitingMark"
+    var taskKey: String
+    var personName: String
+    var friendID: UUID?
+    var note: String
+    var followUpYear: Int?
+    var followUpMonth: Int?
+    var followUpDay: Int?
+    var createdAt: Date
+    var updatedAt: Date
+    var title: String
+    var containerName: String
+    var urlString: String?
+    var detachedSince: Date?
+    var detachedReasonRaw: String?
+    var detachedDetail: String
+
+    init(_ record: WaitingMark) {
+        taskKey = record.taskKey
+        personName = record.personName
+        friendID = record.friendID
+        note = record.note
+        followUpYear = record.followUpYear
+        followUpMonth = record.followUpMonth
+        followUpDay = record.followUpDay
+        createdAt = record.createdAt
+        updatedAt = record.updatedAt
+        title = record.title
+        containerName = record.containerName
+        urlString = record.urlString
+        detachedSince = record.detachedSince
+        detachedReasonRaw = record.detachedReasonRaw
+        detachedDetail = record.detachedDetail
+    }
+
+    func makeRecord() -> WaitingMark {
+        let record = WaitingMark(taskKey: taskKey, createdAt: createdAt)
+        record.personName = personName
+        record.friendID = friendID
+        record.note = note
+        record.followUpYear = followUpYear
+        record.followUpMonth = followUpMonth
+        record.followUpDay = followUpDay
+        record.updatedAt = updatedAt
+        record.title = title
+        record.containerName = containerName
+        record.urlString = urlString
+        record.detachedSince = detachedSince
+        record.detachedReasonRaw = detachedReasonRaw
+        record.detachedDetail = detachedDetail
+        return record
+    }
+}
+
+// MARK: Finance
+
+struct FinanceAccountBackup: BackupEntity {
+    static let modelName = "FinanceAccountRecord"
+    var id: UUID
+    var name: String
+    var kindRaw: String
+    var countsAsLiquid: Bool
+    var sortIndex: Int
+    var isArchived: Bool
+    var note: String
+    var createdAt: Date
+
+    init(_ record: FinanceAccountRecord) {
+        id = record.id
+        name = record.name
+        kindRaw = record.kindRaw
+        countsAsLiquid = record.countsAsLiquid
+        sortIndex = record.sortIndex
+        isArchived = record.isArchived
+        note = record.note
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinanceAccountRecord {
+        let record = FinanceAccountRecord(name: name, kind: FinanceAccountKind(rawValue: kindRaw) ?? .other, createdAt: createdAt)
+        record.id = id
+        record.kindRaw = kindRaw
+        record.countsAsLiquid = countsAsLiquid
+        record.sortIndex = sortIndex
+        record.isArchived = isArchived
+        record.note = note
+        return record
+    }
+}
+
+struct FinanceBalanceBackup: BackupEntity {
+    static let modelName = "FinanceBalanceRecord"
+    var id: UUID
+    var accountID: UUID
+    var dayKey: String
+    var amountCents: Int
+    var createdAt: Date
+
+    init(_ record: FinanceBalanceRecord) {
+        id = record.id
+        accountID = record.accountID
+        dayKey = record.dayKey
+        amountCents = record.amountCents
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinanceBalanceRecord {
+        let record = FinanceBalanceRecord(accountID: accountID, dayKey: dayKey, amountCents: amountCents, createdAt: createdAt)
+        record.id = id
+        return record
+    }
+}
+
+struct FinanceRecurringBackup: BackupEntity {
+    static let modelName = "FinanceRecurringRecord"
+    var id: UUID
+    var title: String
+    var directionRaw: String
+    var amountCents: Int
+    var intervalMonths: Int
+    var anchorDayKey: String
+    var endDayKey: String?
+    var adjustBasisPointsPerYear: Int?
+    var categoryRaw: String
+    var cancelByDayKey: String?
+    var cancelTaskKey: String?
+    var goalID: UUID?
+    var isPaused: Bool
+    var note: String
+    var createdAt: Date
+
+    init(_ record: FinanceRecurringRecord) {
+        id = record.id
+        title = record.title
+        directionRaw = record.directionRaw
+        amountCents = record.amountCents
+        intervalMonths = record.intervalMonths
+        anchorDayKey = record.anchorDayKey
+        endDayKey = record.endDayKey
+        adjustBasisPointsPerYear = record.adjustBasisPointsPerYear
+        categoryRaw = record.categoryRaw
+        cancelByDayKey = record.cancelByDayKey
+        cancelTaskKey = record.cancelTaskKey
+        goalID = record.goalID
+        isPaused = record.isPaused
+        note = record.note
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinanceRecurringRecord {
+        let record = FinanceRecurringRecord(title: title, direction: FinanceItemDirection(rawValue: directionRaw) ?? .expense,
+                                            amountCents: amountCents, createdAt: createdAt)
+        record.id = id
+        record.directionRaw = directionRaw
+        record.intervalMonths = intervalMonths
+        record.anchorDayKey = anchorDayKey
+        record.endDayKey = endDayKey
+        record.adjustBasisPointsPerYear = adjustBasisPointsPerYear
+        record.categoryRaw = categoryRaw
+        record.cancelByDayKey = cancelByDayKey
+        record.cancelTaskKey = cancelTaskKey
+        record.goalID = goalID
+        record.isPaused = isPaused
+        record.note = note
+        return record
+    }
+}
+
+struct FinancePlannedItemBackup: BackupEntity {
+    static let modelName = "FinancePlannedItemRecord"
+    var id: UUID
+    var title: String
+    var directionRaw: String
+    var amountCents: Int
+    var dayKey: String
+    var isIncluded: Bool
+    var note: String
+    var createdAt: Date
+
+    init(_ record: FinancePlannedItemRecord) {
+        id = record.id
+        title = record.title
+        directionRaw = record.directionRaw
+        amountCents = record.amountCents
+        dayKey = record.dayKey
+        isIncluded = record.isIncluded
+        note = record.note
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinancePlannedItemRecord {
+        let record = FinancePlannedItemRecord(title: title, direction: FinanceItemDirection(rawValue: directionRaw) ?? .expense,
+                                              amountCents: amountCents, dayKey: dayKey, createdAt: createdAt)
+        record.id = id
+        record.directionRaw = directionRaw
+        record.isIncluded = isIncluded
+        record.note = note
+        return record
+    }
+}
+
+struct FinanceGoalBackup: BackupEntity {
+    static let modelName = "FinanceGoalRecord"
+    var id: UUID
+    var title: String
+    var targetCents: Int
+    var targetDayKey: String
+    var savedCents: Int
+    var accountID: UUID?
+    var createdAt: Date
+
+    init(_ record: FinanceGoalRecord) {
+        id = record.id
+        title = record.title
+        targetCents = record.targetCents
+        targetDayKey = record.targetDayKey
+        savedCents = record.savedCents
+        accountID = record.accountID
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinanceGoalRecord {
+        let record = FinanceGoalRecord(title: title, targetCents: targetCents, targetDayKey: targetDayKey, createdAt: createdAt)
+        record.id = id
+        record.savedCents = savedCents
+        record.accountID = accountID
+        return record
+    }
+}
+
+struct FinanceCalculationBackup: BackupEntity {
+    static let modelName = "FinanceCalculationRecord"
+    var id: UUID
+    var kindRaw: String
+    var title: String
+    var parametersVersion: Int
+    var parameters: Data
+    var createdAt: Date
+
+    init(_ record: FinanceCalculationRecord) {
+        id = record.id
+        kindRaw = record.kindRaw
+        title = record.title
+        parametersVersion = record.parametersVersion
+        parameters = record.parameters
+        createdAt = record.createdAt
+    }
+
+    func makeRecord() -> FinanceCalculationRecord {
+        let record = FinanceCalculationRecord(kind: FinanceCalculationKind(rawValue: kindRaw) ?? .savingsPlan, title: title,
+                                              parameters: parameters, createdAt: createdAt)
+        record.id = id
+        record.kindRaw = kindRaw
+        record.parametersVersion = parametersVersion
+        return record
+    }
+}
+
+/// The `finance…` settings of `AppSettings` (the table of the design lists fifteen fields). They belong to the finance data, so they
+/// travel only in the finance part of an encrypted file and never in `AppSettingsBackup`. Every field is optional so a later
+/// version can add fields and still read this one; a missing field leaves the value on the device alone.
+struct FinanceSettingsBackup: Codable, Equatable {
+    var enabled: Bool?
+    var introShown: Bool?
+    var encryptionPromptShown: Bool?
+    var lockEnabled: Bool?
+    var inBackup: Bool?
+    var variableSpendingCents: Int?
+    var variableMarginPercent: Int?
+    var bufferCents: Int?
+    var cancelTaskOffered: Bool?
+    var balanceTaskOffered: Bool?
+    var balanceTaskKey: String?
+    var taxRateMilliPercent: Int?
+    var taxAllowanceCents: Int?
+    var taxPartialExemptionPercent: Int?
+    var taxValuesDayKey: String?
+
+    init(_ settings: AppSettings) {
+        enabled = settings.financeEnabled
+        introShown = settings.financeIntroShown
+        encryptionPromptShown = settings.financeEncryptionPromptShown
+        lockEnabled = settings.financeLockEnabled
+        inBackup = settings.financeInBackup
+        variableSpendingCents = settings.financeVariableSpendingCents
+        variableMarginPercent = settings.financeVariableMarginPercent
+        bufferCents = settings.financeBufferCents
+        cancelTaskOffered = settings.financeCancelTaskOffered
+        balanceTaskOffered = settings.financeBalanceTaskOffered
+        balanceTaskKey = settings.financeBalanceTaskKey
+        taxRateMilliPercent = settings.financeTaxRateMilliPercent
+        taxAllowanceCents = settings.financeTaxAllowanceCents
+        taxPartialExemptionPercent = settings.financeTaxPartialExemptionPercent
+        taxValuesDayKey = settings.financeTaxValuesDayKey
+    }
+
+    func apply(to settings: AppSettings) {
+        if let enabled { settings.financeEnabled = enabled }
+        if let introShown { settings.financeIntroShown = introShown }
+        if let encryptionPromptShown { settings.financeEncryptionPromptShown = encryptionPromptShown }
+        if let lockEnabled { settings.financeLockEnabled = lockEnabled }
+        if let inBackup { settings.financeInBackup = inBackup }
+        if let variableSpendingCents { settings.financeVariableSpendingCents = variableSpendingCents }
+        if let variableMarginPercent { settings.financeVariableMarginPercent = variableMarginPercent }
+        if let bufferCents { settings.financeBufferCents = bufferCents }
+        if let cancelTaskOffered { settings.financeCancelTaskOffered = cancelTaskOffered }
+        if let balanceTaskOffered { settings.financeBalanceTaskOffered = balanceTaskOffered }
+        if let balanceTaskKey { settings.financeBalanceTaskKey = balanceTaskKey }
+        if let taxRateMilliPercent { settings.financeTaxRateMilliPercent = taxRateMilliPercent }
+        if let taxAllowanceCents { settings.financeTaxAllowanceCents = taxAllowanceCents }
+        if let taxPartialExemptionPercent { settings.financeTaxPartialExemptionPercent = taxPartialExemptionPercent }
+        if let taxValuesDayKey { settings.financeTaxValuesDayKey = taxValuesDayKey }
+    }
+}
+
 struct HabitBackup: BackupEntity {
     static let modelName = "HabitRecord"
     var id: UUID
@@ -1634,6 +1952,10 @@ struct AppSettingsBackup: Codable, Equatable {
     var friendMorningSuggestionEnabled: Bool?
     var friendEveningQuestionEnabled: Bool?
     var friendCalendarSuggestionsEnabled: Bool?
+    /// Optional, so a file written before "Warte auf" still opens; a missing value keeps the device's value.
+    var waitingSectionExpanded: Bool?
+    var waitingFollowUpNotifications: Bool?
+    var waitingDefaultFollowUpDays: Int?
     var mealEstimationConsent: Bool
     var shoppingListID: String?
     var shoppingSuggestionDismissed: Bool
@@ -1784,6 +2106,9 @@ struct AppSettingsBackup: Codable, Equatable {
         friendMorningSuggestionEnabled = record.friendMorningSuggestionEnabled
         friendEveningQuestionEnabled = record.friendEveningQuestionEnabled
         friendCalendarSuggestionsEnabled = record.friendCalendarSuggestionsEnabled
+        waitingSectionExpanded = record.waitingSectionExpanded
+        waitingFollowUpNotifications = record.waitingFollowUpNotifications
+        waitingDefaultFollowUpDays = record.waitingDefaultFollowUpDays
         mealEstimationConsent = record.mealEstimationConsent
         shoppingListID = record.shoppingListID
         shoppingSuggestionDismissed = record.shoppingSuggestionDismissed
@@ -1910,6 +2235,12 @@ struct AppSettingsBackup: Codable, Equatable {
         if let friendMorningSuggestionEnabled { record.friendMorningSuggestionEnabled = friendMorningSuggestionEnabled }
         if let friendEveningQuestionEnabled { record.friendEveningQuestionEnabled = friendEveningQuestionEnabled }
         if let friendCalendarSuggestionsEnabled { record.friendCalendarSuggestionsEnabled = friendCalendarSuggestionsEnabled }
+        if let waitingSectionExpanded { record.waitingSectionExpanded = waitingSectionExpanded }
+        if let waitingFollowUpNotifications { record.waitingFollowUpNotifications = waitingFollowUpNotifications }
+        if let waitingDefaultFollowUpDays {
+            record.waitingDefaultFollowUpDays = min(max(waitingDefaultFollowUpDays, WaitingRule.allowedDefaultDays.lowerBound),
+                                                    WaitingRule.allowedDefaultDays.upperBound)
+        }
         record.mealEstimationConsent = mealEstimationConsent
         record.shoppingListID = shoppingListID
         record.shoppingSuggestionDismissed = shoppingSuggestionDismissed
@@ -2030,6 +2361,16 @@ struct BackupEntities: Codable, Equatable {
     /// replaced, like the habits. A file written before the friends has no such lists and reads as "no friends".
     var friends: [FriendBackup] = []
     var friendContacts: [FriendContactBackup] = []
+    /// The finance area: records and settings. Only an encrypted file holds them (`BackupService.makeBackupFile`); a plain file and a
+    /// file from before the finance area read as empty lists and no settings, and the header (`includesFinance`) says whether a
+    /// restore replaces the finance data of the device.
+    var financeAccounts: [FinanceAccountBackup] = []
+    var financeBalances: [FinanceBalanceBackup] = []
+    var financeRecurring: [FinanceRecurringBackup] = []
+    var financePlannedItems: [FinancePlannedItemBackup] = []
+    var financeGoals: [FinanceGoalBackup] = []
+    var financeCalculations: [FinanceCalculationBackup] = []
+    var financeSettings: FinanceSettingsBackup?
     var habits: [HabitBackup] = []
     var habitChecks: [HabitCheckBackup] = []
     var routineDays: [RoutineDayBackup] = []
@@ -2051,6 +2392,9 @@ struct BackupEntities: Codable, Equatable {
     /// Optional like the focus data: a file written before the project progress has no activity log, and a restore then leaves the log
     /// of this device alone instead of wiping it.
     var taskActivities: [TaskActivityBackup]?
+    /// Optional like the focus data: a file written before "Warte auf" has no list, and a restore then leaves the marks of this device
+    /// alone instead of wiping them. An empty list is a statement: the marks of this device are replaced by none.
+    var waitingMarks: [WaitingMarkBackup]?
     /// Optional like the focus data: a file written before the task load ratings has no list, and a restore then leaves the ratings of
     /// this device alone instead of wiping them.
     var taskLoads: [TaskLoadBackup]?
@@ -2090,6 +2434,13 @@ struct BackupEntities: Codable, Equatable {
         bibleReadingPlans = try container.decodeIfPresent([BibleReadingPlanBackup].self, forKey: .bibleReadingPlans) ?? []
         friends = try container.decodeIfPresent([FriendBackup].self, forKey: .friends) ?? []
         friendContacts = try container.decodeIfPresent([FriendContactBackup].self, forKey: .friendContacts) ?? []
+        financeAccounts = try container.decodeIfPresent([FinanceAccountBackup].self, forKey: .financeAccounts) ?? []
+        financeBalances = try container.decodeIfPresent([FinanceBalanceBackup].self, forKey: .financeBalances) ?? []
+        financeRecurring = try container.decodeIfPresent([FinanceRecurringBackup].self, forKey: .financeRecurring) ?? []
+        financePlannedItems = try container.decodeIfPresent([FinancePlannedItemBackup].self, forKey: .financePlannedItems) ?? []
+        financeGoals = try container.decodeIfPresent([FinanceGoalBackup].self, forKey: .financeGoals) ?? []
+        financeCalculations = try container.decodeIfPresent([FinanceCalculationBackup].self, forKey: .financeCalculations) ?? []
+        financeSettings = try container.decodeIfPresent(FinanceSettingsBackup.self, forKey: .financeSettings)
         habits = try container.decodeIfPresent([HabitBackup].self, forKey: .habits) ?? []
         habitChecks = try container.decodeIfPresent([HabitCheckBackup].self, forKey: .habitChecks) ?? []
         routineDays = try container.decodeIfPresent([RoutineDayBackup].self, forKey: .routineDays) ?? []
@@ -2103,18 +2454,21 @@ struct BackupEntities: Codable, Equatable {
         foods = try container.decodeIfPresent([FoodBackup].self, forKey: .foods)
         taskActivities = try container.decodeIfPresent([TaskActivityBackup].self, forKey: .taskActivities)
         taskLoads = try container.decodeIfPresent([TaskLoadBackup].self, forKey: .taskLoads)
+        waitingMarks = try container.decodeIfPresent([WaitingMarkBackup].self, forKey: .waitingMarks)
     }
 
     /// Model names of everything the file holds, for the completeness check against the schema.
-    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, TaskLoadBackup.modelName]
+    static let modelNames: Set<String> = ["AppSettings", LocalTaskBackup.modelName, LocalOccurrenceCompletionBackup.modelName, DayAssignmentBackup.modelName, DayOverrideBackup.modelName, ReminderEstimateBackup.modelName, EventTaskLinkBackup.modelName, RecurringEffortValueBackup.modelName, RecurringEffortOverrideBackup.modelName, RecurringOccurrenceDoneBackup.modelName, DayLunchBackup.modelName, EventAvailabilityMarkBackup.modelName, EventMergeDecisionBackup.modelName, EventTravelOverrideBackup.modelName, ReminderOverrideBackup.modelName, EventDeadlineMarkBackup.modelName, DeadlineEventLinkBackup.modelName, DeadlineSuggestionDismissalBackup.modelName, MealBackup.modelName, DrinkBackup.modelName, WorkoutBackup.modelName, WeightBackup.modelName, ShoppingCategoryBackup.modelName, ShoppingAssignmentBackup.modelName, NoteBackup.modelName, NoteFolderBackup.modelName, NoteAttachmentBackup.modelName, BibleStudySessionBackup.modelName, BibleReadingPlanBackup.modelName, FriendBackup.modelName, FriendContactBackup.modelName, FinanceAccountBackup.modelName, FinanceBalanceBackup.modelName, FinanceRecurringBackup.modelName, FinancePlannedItemBackup.modelName, FinanceGoalBackup.modelName, FinanceCalculationBackup.modelName, HabitBackup.modelName, HabitCheckBackup.modelName, RoutineDayBackup.modelName, EveningChecklistItemBackup.modelName, FocusMarkBackup.modelName, FocusSessionBackup.modelName, EffortSampleBackup.modelName, WeekReflectionBackup.modelName, GoalPlanBackup.modelName, DayHealthBackup.modelName, FoodBackup.modelName, TaskActivityBackup.modelName, WaitingMarkBackup.modelName, TaskLoadBackup.modelName]
 }
 
 extension BackupEntities {
     /// All records of the models in the backup. `includePrivate: false` leaves out journal and Bible Study content: the notes of
-    /// those kinds, their system folders, the sessions and the attachments of those notes. `attachments` supplies the bytes
-    /// of the attachments; without it the file holds none.
+    /// those kinds, their system folders, the sessions and the attachments of those notes. `includeFinance: false` leaves the six
+    /// finance lists empty and the finance settings out. `attachments` supplies the bytes of the attachments; without it the file
+    /// holds none.
     @MainActor
-    init(collecting context: ModelContext, settings: AppSettings, includePrivate: Bool, attachments: NoteAttachmentStore? = nil) {
+    init(collecting context: ModelContext, settings: AppSettings, includePrivate: Bool, includeFinance: Bool = false,
+         attachments: NoteAttachmentStore? = nil) {
         self.init()
         self.settings = AppSettingsBackup(settings)
         localTasks = Self.fetch(LocalTask.self, in: context).map(LocalTaskBackup.init)
@@ -2157,6 +2511,15 @@ extension BackupEntities {
         bibleReadingPlans = includePrivate ? Self.fetch(BibleReadingPlanRecord.self, in: context).map(BibleReadingPlanBackup.init) : []
         friends = Self.fetch(FriendRecord.self, in: context).map(FriendBackup.init)
         friendContacts = Self.fetch(FriendContactRecord.self, in: context).map(FriendContactBackup.init)
+        if includeFinance {
+            financeAccounts = Self.fetch(FinanceAccountRecord.self, in: context).map(FinanceAccountBackup.init)
+            financeBalances = Self.fetch(FinanceBalanceRecord.self, in: context).map(FinanceBalanceBackup.init)
+            financeRecurring = Self.fetch(FinanceRecurringRecord.self, in: context).map(FinanceRecurringBackup.init)
+            financePlannedItems = Self.fetch(FinancePlannedItemRecord.self, in: context).map(FinancePlannedItemBackup.init)
+            financeGoals = Self.fetch(FinanceGoalRecord.self, in: context).map(FinanceGoalBackup.init)
+            financeCalculations = Self.fetch(FinanceCalculationRecord.self, in: context).map(FinanceCalculationBackup.init)
+            financeSettings = FinanceSettingsBackup(settings)
+        }
         habits = Self.fetch(HabitRecord.self, in: context).map(HabitBackup.init)
         habitChecks = Self.fetch(HabitCheckRecord.self, in: context).map(HabitCheckBackup.init)
         routineDays = Self.fetch(RoutineDayRecord.self, in: context).map(RoutineDayBackup.init)
@@ -2170,25 +2533,31 @@ extension BackupEntities {
         dayHealth = Self.fetch(DayHealthRecord.self, in: context).map(DayHealthBackup.init)
         foods = Self.fetch(FoodRecord.self, in: context).map(FoodBackup.init)
         taskActivities = Self.fetch(TaskActivityRecord.self, in: context).map(TaskActivityBackup.init)
+        waitingMarks = Self.fetch(WaitingMark.self, in: context).map(WaitingMarkBackup.init)
         taskLoads = Self.fetch(TaskLoadRecord.self, in: context).map(TaskLoadBackup.init)
     }
 
     /// Replaces the data of every model in the file with the content of the file. The settings record is updated in place. When
     /// `replacePrivate` is false (the file was written without journal and Bible Study content), the journal and Bible Study
-    /// notes, their folders and the sessions on this device stay as they are.
+    /// notes, their folders and the sessions on this device stay as they are. `replaceFinance` is true when the file carries the finance
+    /// data (`BackupService.Header.includesFinance`): only then are the six finance models replaced and the finance settings applied;
+    /// otherwise everything financial on this device stays as it is.
     ///
     /// Nothing outside the store changes before the records are saved: the settings are applied and the files of the replaced
     /// attachments are removed only after the final save succeeded. If a step after the first save throws, the previous
     /// settings are put back and the attachment files written so far are removed; the records themselves come back from the
     /// caller's safety copy (see `BackupService.restore`).
     @MainActor
-    func restore(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, attachments: NoteAttachmentStore? = nil) throws {
+    func restore(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool = false,
+                 attachments: NoteAttachmentStore? = nil) throws {
         let previousSettings = AppSettingsBackup(settings)
+        let previousFinanceSettings = FinanceSettingsBackup(settings)
         let previousGoalPlansMigrated = settings.goalPlansMigrated
         var obsoleteAttachmentFiles: [URL] = []
         var writtenAttachmentFiles: [URL] = []
         do {
-            try replaceEntities(into: context, settings: settings, replacePrivate: replacePrivate, attachments: attachments,
+            try replaceEntities(into: context, settings: settings, replacePrivate: replacePrivate, replaceFinance: replaceFinance,
+                                attachments: attachments,
                                 obsoleteAttachmentFiles: &obsoleteAttachmentFiles, writtenAttachmentFiles: &writtenAttachmentFiles)
         } catch {
             // Files of the old attachments stay: the safety copy needs them and a record may still point at them.
@@ -2198,6 +2567,7 @@ extension BackupEntities {
         }
         // The entities are persisted: the settings and the cleanup of the disk follow.
         self.settings?.apply(to: settings)
+        if replaceFinance { financeSettings?.apply(to: settings) }
         // A file without goal plans: the plans of this device would not match the restored single goals, so the first plan is
         // rebuilt from them.
         if goalPlans == nil { settings.goalPlansMigrated = false }
@@ -2206,6 +2576,7 @@ extension BackupEntities {
             try context.save()
         } catch {
             previousSettings.apply(to: settings)
+            previousFinanceSettings.apply(to: settings)
             settings.goalPlansMigrated = previousGoalPlansMigrated
             throw error
         }
@@ -2215,8 +2586,8 @@ extension BackupEntities {
     }
 
     @MainActor
-    private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, attachments: NoteAttachmentStore?,
-                                 obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
+    private func replaceEntities(into context: ModelContext, settings: AppSettings, replacePrivate: Bool, replaceFinance: Bool,
+                                 attachments: NoteAttachmentStore?, obsoleteAttachmentFiles: inout [URL], writtenAttachmentFiles: inout [URL]) throws {
         let existingFolders = Self.fetch(NoteFolderRecord.self, in: context)
         let existingPrivateFolders = Self.privateBackupFolderIDs(in: existingFolders.map(\.info))
         // Private notes and folders that stay on this device keep their IDs: a file that holds the same ID (a note moved into the
@@ -2264,6 +2635,15 @@ extension BackupEntities {
         if replacePrivate { Self.delete(BibleReadingPlanRecord.self, in: context) { _ in true } }
         Self.delete(FriendRecord.self, in: context) { _ in true }
         Self.delete(FriendContactRecord.self, in: context) { _ in true }
+        // A file without finance data leaves the finance data of this device alone: it is a plain file, or one from before the area.
+        if replaceFinance {
+            Self.delete(FinanceAccountRecord.self, in: context) { _ in true }
+            Self.delete(FinanceBalanceRecord.self, in: context) { _ in true }
+            Self.delete(FinanceRecurringRecord.self, in: context) { _ in true }
+            Self.delete(FinancePlannedItemRecord.self, in: context) { _ in true }
+            Self.delete(FinanceGoalRecord.self, in: context) { _ in true }
+            Self.delete(FinanceCalculationRecord.self, in: context) { _ in true }
+        }
         Self.delete(HabitRecord.self, in: context) { _ in true }
         Self.delete(HabitCheckRecord.self, in: context) { _ in true }
         Self.delete(RoutineDayRecord.self, in: context) { _ in true }
@@ -2281,6 +2661,8 @@ extension BackupEntities {
         if foods != nil { Self.delete(FoodRecord.self, in: context) { _ in true } }
         // Files from before the project progress leave the activity log of this device untouched.
         if taskActivities != nil { Self.delete(TaskActivityRecord.self, in: context) { _ in true } }
+        // Files from before "Warte auf" leave the waiting marks of this device untouched.
+        if waitingMarks != nil { Self.delete(WaitingMark.self, in: context) { _ in true } }
         // Files from before the task load ratings leave the ratings of this device untouched.
         if taskLoads != nil { Self.delete(TaskLoadRecord.self, in: context) { _ in true } }
         // Unique keys of the old records must be gone before records with the same keys come in.
@@ -2330,6 +2712,14 @@ extension BackupEntities {
         if replacePrivate { for item in bibleReadingPlans { context.insert(item.makeRecord()) } }
         for item in friends { context.insert(item.makeRecord()) }
         for item in friendContacts { context.insert(item.makeRecord()) }
+        if replaceFinance {
+            for item in financeAccounts { context.insert(item.makeRecord()) }
+            for item in financeBalances { context.insert(item.makeRecord()) }
+            for item in financeRecurring { context.insert(item.makeRecord()) }
+            for item in financePlannedItems { context.insert(item.makeRecord()) }
+            for item in financeGoals { context.insert(item.makeRecord()) }
+            for item in financeCalculations { context.insert(item.makeRecord()) }
+        }
         for item in habits { context.insert(item.makeRecord()) }
         for item in habitChecks { context.insert(item.makeRecord()) }
         for item in routineDays { context.insert(item.makeRecord()) }
@@ -2343,6 +2733,7 @@ extension BackupEntities {
         for item in dayHealth ?? [] { context.insert(item.makeRecord()) }
         for item in foods ?? [] { context.insert(item.makeRecord()) }
         for item in taskActivities ?? [] { context.insert(item.makeRecord()) }
+        for item in waitingMarks ?? [] { context.insert(item.makeRecord()) }
         for item in taskLoads ?? [] { context.insert(item.makeRecord()) }
         try context.save()
     }

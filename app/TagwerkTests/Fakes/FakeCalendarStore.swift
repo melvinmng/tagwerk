@@ -14,6 +14,14 @@ final class FakeCalendarStore: CalendarStore {
     var alarmsByEvent: [String: [ReminderOffset]] = [:]
     /// The span of every `updateEvent`, in order.
     private(set) var updateSpans: [EventSpan] = []
+    /// A call that changes the calendar.
+    enum Write: Equatable { case createEvent, createBlock, updateEvent, deleteEvent, replaceAlarms }
+    /// Every call that changes the calendar, in order. Reads are not listed.
+    private(set) var writes: [Write] = []
+    /// Makes `createEvent` throw this error (after it was counted), to test a failing write.
+    var createEventError: Error?
+    /// How often events were read with `events(in:calendarIDs:)`.
+    private(set) var readCount = 0
 
     func alarms(ofEvent id: String) -> [ReminderOffset] { alarmsByEvent[id] ?? [] }
 
@@ -25,7 +33,8 @@ final class FakeCalendarStore: CalendarStore {
     }
 
     func events(in interval: DateInterval, calendarIDs: Set<String>?) -> [CalendarEvent] {
-        storedEvents.filter { $0.end > interval.start && $0.start < interval.end && (calendarIDs?.contains($0.calendarID) ?? true) }
+        readCount += 1
+        return storedEvents.filter { $0.end > interval.start && $0.start < interval.end && (calendarIDs?.contains($0.calendarID) ?? true) }
             .map(withAlarms)
     }
 
@@ -40,6 +49,7 @@ final class FakeCalendarStore: CalendarStore {
     }
 
     func createBlock(_ draft: BlockDraft, in calendarID: String) throws -> CalendarEvent {
+        writes.append(.createBlock)
         counter += 1
         let event = CalendarEvent(id: "block-\(counter)", externalID: nil, calendarID: calendarID, title: draft.title,
                                   start: draft.start, end: draft.end, isAllDay: false, url: TaskLinkURL.make(draft.taskID),
@@ -54,6 +64,8 @@ final class FakeCalendarStore: CalendarStore {
     func eventCalendars() -> [ListInfo] { calendars }
 
     func createEvent(_ draft: EventDraft) throws -> CalendarEvent {
+        writes.append(.createEvent)
+        if let createEventError { throw createEventError }
         counter += 1
         var event = CalendarEvent(id: "event-\(counter)", externalID: nil, calendarID: draft.calendarID, title: draft.title,
                                   start: draft.start, end: draft.end, isAllDay: draft.isAllDay, url: draft.url,
@@ -68,6 +80,7 @@ final class FakeCalendarStore: CalendarStore {
     /// `.futureEvents` applies the title and the time shift to every later occurrence of the same series ("<id>|<seconds>").
     func updateEvent(id: String, with draft: EventDraft, span: EventSpan, expectedVersion: String?) throws -> CalendarEvent {
         beforeUpdate?()
+        writes.append(.updateEvent)
         guard let index = storedEvents.firstIndex(where: { $0.id == id }) else { throw TaskWriteError.notFound }
         let current = storedEvents[index]
         try CalendarBlockRules.checkEditable(current)
@@ -98,6 +111,7 @@ final class FakeCalendarStore: CalendarStore {
     }
 
     func deleteEvent(id: String, span: EventSpan, expectedVersion: String?) throws {
+        writes.append(.deleteEvent)
         guard let index = storedEvents.firstIndex(where: { $0.id == id }) else { throw TaskWriteError.notFound }
         let current = storedEvents[index]
         try CalendarBlockRules.checkEditable(current)
@@ -107,5 +121,11 @@ final class FakeCalendarStore: CalendarStore {
             other.id == id || (span == .futureEvents && current.isRecurring
                                && CalendarBlockRules.parseOccurrenceID(other.id).0 == series && other.start > current.start)
         }
+    }
+
+    /// Counted like every other write; the fake cannot change alarms of stored events, as before.
+    func replaceAlarms(ofEvent id: String, with alarms: [StoredAlarm], wholeSeries: Bool) throws {
+        writes.append(.replaceAlarms)
+        throw TaskWriteError.failed("This calendar cannot be changed.")
     }
 }
