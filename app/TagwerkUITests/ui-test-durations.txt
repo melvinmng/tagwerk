@@ -81,6 +81,8 @@ FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
+FriendsCalendarUITests 245
+FriendsCalendarLargeTextUITests 75
 WaitingListUITests 480
 WaitingManageUITests 450
 WaitingLargeTextUITests 420

@@ -10,12 +10,6 @@ struct FriendImportReport: Equatable {
     var skipped = 0
 }
 
-/// A declined calendar suggestion: one event for one friend.
-struct FriendDismissalKey: Hashable {
-    var eventKey: String
-    var friendID: UUID
-}
-
 /// The friends on this device and their contact history. The only place that writes `FriendRecord`, `FriendContactRecord` and
 /// `FriendSuggestionDismissal`; views and models read through it. Nothing here leaves the device.
 @MainActor
@@ -135,7 +129,10 @@ final class FriendsStore {
                     eventKey: String? = nil) -> FriendContactRecord? {
         guard let friend = friendRecord(friendID), day <= today else { return nil }
         let dayKey = NoteDayKey.string(day)
-        guard !contactRecords(of: friendID).contains(where: { $0.dayKey == dayKey && $0.kindRaw == kind.rawValue }) else { return nil }
+        let isDuplicate = contactRecords(of: friendID).contains {
+            ($0.dayKey == dayKey && $0.kindRaw == kind.rawValue) || (eventKey != nil && $0.eventKey == eventKey)
+        }
+        guard !isDuplicate else { return nil }
         let record = FriendContactRecord(friendID: friendID, dayKey: dayKey, kind: kind,
                                          note: note.trimmingCharacters(in: .whitespacesAndNewlines), source: source,
                                          eventKey: eventKey, createdAt: now())
@@ -232,9 +229,9 @@ final class FriendsStore {
         save()
     }
 
-    func dismissedPairs() -> Set<FriendDismissalKey> {
+    func dismissedPairs() -> Set<FriendEventPair> {
         _ = revision
-        return Set(dismissals().map { FriendDismissalKey(eventKey: $0.eventKey, friendID: $0.friendID) })
+        return Set(dismissals().map { FriendEventPair(eventKey: $0.eventKey, friendID: $0.friendID) })
     }
 
     /// Forgets the declines of events that started before `date`.
