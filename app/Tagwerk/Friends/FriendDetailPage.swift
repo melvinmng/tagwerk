@@ -7,6 +7,7 @@ struct FriendDetailPage: View {
     let friendID: UUID
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var contactTarget: FriendContactTarget?
     @State private var showsAllEntries = false
     @State private var note = ""
@@ -56,6 +57,7 @@ struct FriendDetailPage: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailLogContact)
             }
+            reminderSection(data)
             historySection
             Section {
                 TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
@@ -66,9 +68,7 @@ struct FriendDetailPage: View {
                 Text("Notiz").foregroundStyle(.secondaryText)
             }
             rhythmSection(data)
-            if let birthday = data.birthdayLine {
-                Section { Label(birthday, systemImage: "gift") }
-            }
+            birthdaySection(data)
             Section {
                 if data.isFromContacts {
                     Button { showsPicker = true } label: {
@@ -120,6 +120,75 @@ struct FriendDetailPage: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier(AccessibilityID.Friends.detailStatus)
+        }
+    }
+
+    // MARK: Task, later, pause
+
+    /// The ways to deal with the lamp without writing an entry: take the person over as a task, send them away for a week, pause them.
+    @ViewBuilder private func reminderSection(_ data: FriendDetailData) -> some View {
+        let model = environment.friends
+        Section {
+            if data.hasOpenTask {
+                Label("Aufgabe liegt in deiner Liste", systemImage: "checklist")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailTaskOpen)
+            } else {
+                Button { Task { await model.adoptTask(for: friendID) } } label: {
+                    Label("Als Aufgabe übernehmen", systemImage: "checklist")
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailAdopt)
+            }
+            if data.canSnooze {
+                Button { model.postpone(friendID) } label: { Label("Später (1 Woche)", systemImage: "clock.arrow.circlepath") }
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailLater)
+            }
+            Button { model.setPaused(friendID, !data.isPaused) } label: {
+                data.isPaused ? Label("Fortsetzen", systemImage: "play.circle") : Label("Pausieren", systemImage: "pause.circle")
+            }
+            .accessibilityIdentifier(AccessibilityID.Friends.detailPause)
+        } footer: {
+            Text("Eine Person, die pausiert ist, erscheint nicht in der Liste „Jetzt melden“ und nicht im Tagesstart.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    // MARK: Birthday
+
+    private static let daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+    /// The birthday by hand: month and day, no year. It is also the way when the contact delivered none.
+    @ViewBuilder private func birthdaySection(_ data: FriendDetailData) -> some View {
+        let store = environment.friendsStore
+        let today = environment.friends.today
+        Section {
+            Toggle("Geburtstag eintragen", isOn: Binding(
+                get: { data.birthday != nil },
+                set: { isOn in
+                    store.setBirthday(friendID, isOn ? FriendBirthday(month: today.month, day: today.day) : nil)
+                }))
+                .accessibilityIdentifier(AccessibilityID.Friends.detailBirthdayToggle)
+            if let birthday = data.birthday {
+                Picker("Monat", selection: Binding(
+                    get: { birthday.month },
+                    set: { month in
+                        store.setBirthday(friendID, FriendBirthday(month: month, day: min(birthday.day, Self.daysInMonth[month - 1])))
+                    })) {
+                    ForEach(1...12, id: \.self) { Text(FriendText.monthName($0, locale: locale)).tag($0) }
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailBirthdayMonth)
+                Picker("Tag", selection: Binding(
+                    get: { birthday.day },
+                    set: { store.setBirthday(friendID, FriendBirthday(month: birthday.month, day: $0)) })) {
+                    ForEach(1...Self.daysInMonth[birthday.month - 1], id: \.self) { Text(verbatim: "\($0)").tag($0) }
+                }
+                .accessibilityIdentifier(AccessibilityID.Friends.detailBirthdayDay)
+            }
+        } header: {
+            Text("Geburtstag").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.")
+                .foregroundStyle(.secondaryText)
         }
     }
 

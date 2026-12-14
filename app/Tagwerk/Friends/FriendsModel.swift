@@ -17,6 +17,11 @@ struct FriendRowData: Identifiable, Equatable {
     var rest: String?
     /// "Jonas Weber, Melde dich, seit 7 Tagen dran".
     var accessibilityLabel: String
+    /// A birthday within the next days leads the second line and shows a gift.
+    var hasBirthdayMark = false
+    /// "Später" has an effect: the person is red, or yellow with the due day inside the week, and not sent away already.
+    var canSnooze = false
+    var isPaused = false
 
     /// The whole second line.
     var detailLine: String { ([history] + [rest].compactMap { $0 }).joined(separator: " · ") }
@@ -44,6 +49,64 @@ struct FriendDetailData: Equatable {
     var birthdayLine: String?
     /// Whether the person came from the contact picker (and can be updated from it).
     var isFromContacts: Bool
+    /// The birthday as stored; `nil` without one.
+    var birthday: FriendBirthday?
+    /// "Später (1 Woche)" has an effect (see `FriendRowData.canSnooze`).
+    var canSnooze = false
+    var isPaused = false
+    /// An open task "Bei … melden" of this person exists.
+    var hasOpenTask = false
+}
+
+/// What the morning start shows of the friends.
+enum FriendMorningState: Equatable {
+    case hidden
+    /// The first red person with the button that takes them over as a task.
+    case suggestion(FriendMorningSuggestion)
+    /// The suggestion of the day was taken over as a task.
+    case adopted(taskTitle: String)
+}
+
+/// The one person the morning start suggests.
+struct FriendMorningSuggestion: Equatable {
+    var row: FriendRowData
+    /// "Bei David melden".
+    var taskTitle: String
+    /// The other red people who wait without a task; they are in "Freunde".
+    var othersWaiting: Int
+}
+
+/// The question that follows the ticking off of the task of a friend: "Kontakt mit David festhalten?". Lives in memory only (assumption
+/// A8): if the app ends before it is answered, it is gone.
+struct FriendContactPrompt: Equatable, Identifiable {
+    var id: UUID { friendID }
+    let friendID: UUID
+    /// `TaskID.key` of the task that was ticked off; it goes back to the person when the tick is taken back.
+    let taskKey: String
+    let firstName: String
+
+    var title: String { FriendText.promptTitle(firstName: firstName) }
+}
+
+/// What the friends need of the task list, as closures so that the model does not depend on the whole app.
+struct FriendTaskAccess {
+    /// Creates a local task due on `day` and returns its key; `nil` when nothing was created.
+    var create: @MainActor (_ title: String, _ day: PlanDay) async -> String?
+    /// The keys of the open local tasks; `nil` while the local list is not loaded, so a link is never judged stale too early.
+    var openKeys: @MainActor () -> Set<String>?
+
+    @MainActor
+    static func live(taskList: TaskListModel) -> FriendTaskAccess {
+        FriendTaskAccess(
+            create: { title, day in
+                let due = DueDate(year: day.year, month: day.month, day: day.day)
+                return await taskList.create(TaskDraft(title: title, due: due), in: .local)?.id.key
+            },
+            openKeys: {
+                guard taskList.sourceStates[.local] == .loaded else { return nil }
+                return Set(taskList.items.filter { $0.id.source == .local }.map(\.id.key))
+            })
+    }
 }
 
 /// One entry of the history of a person.
@@ -72,14 +135,25 @@ final class FriendsModel {
     @ObservationIgnored private let rhythm: () -> FriendRhythm
     @ObservationIgnored private let showNotice: (UndoCenter.Notice) -> Void
     @ObservationIgnored private let locale: Locale
+    /// The switch and the day of the suggestion in the morning start; without settings there is no suggestion.
+    @ObservationIgnored private let settings: AppSettings?
+    @ObservationIgnored private let tasks: FriendTaskAccess?
+    /// People whose task is being created right now, so a second tap on the button creates no second task.
+    @ObservationIgnored private var adopting: Set<UUID> = []
+    /// The title of the task that was created from the suggestion today; the morning start says so instead of the suggestion.
+    private(set) var adoptedTitle: String?
+    /// The question after the task of a friend was ticked off; the root view shows it as soon as no other sheet is open.
+    private(set) var contactPrompt: FriendContactPrompt?
 
     /// `rhythm` reads the three circles from the settings each time, so a change there reaches the lamp at once.
     init(store: FriendsStore, rhythm: @escaping () -> FriendRhythm, showNotice: @escaping (UndoCenter.Notice) -> Void,
-         locale: Locale = .current) {
+         locale: Locale = .current, settings: AppSettings? = nil, tasks: FriendTaskAccess? = nil) {
         self.store = store
         self.rhythm = rhythm
         self.showNotice = showNotice
         self.locale = locale
+        self.settings = settings
+        self.tasks = tasks
     }
 
     var today: PlanDay { store.today }
@@ -103,11 +177,22 @@ final class FriendsModel {
         guard let friend = store.friend(entry.id) else { return nil }
         let status = entry.status
         let calendar = store.calendar
+        // A birthday in the next days leads the line; the history follows it.
+        let birthday = status.birthdayInDays.map {
+            FriendText.upcomingBirthdayText(daysAway: $0, today: store.today, calendar: calendar, locale: locale)
+        }
+        let history = ([birthday].compactMap { $0 }
+            + [FriendText.historyText(status, today: store.today, calendar: calendar, locale: locale)]).joined(separator: " · ")
         return FriendRowData(id: entry.id, name: friend.displayName, firstName: Self.firstName(of: friend),
-                             thumbnail: friend.thumbnail, level: status.level,
-                             history: FriendText.historyText(status, today: store.today, calendar: calendar, locale: locale),
-                             rest: FriendText.restText(status),
-                             accessibilityLabel: FriendText.rowLabel(name: friend.displayName, status: status))
+                             thumbnail: friend.thumbnail, level: status.level, history: history, rest: FriendText.restText(status),
+                             accessibilityLabel: FriendText.rowLabel(name: friend.displayName, status: status),
+                             hasBirthdayMark: birthday != nil, canSnooze: Self.canSnooze(status), isPaused: friend.isPaused)
+    }
+
+    /// "Später" moves the due day only when it lies inside the week: for a red person, and for a yellow one who is due within it.
+    static func canSnooze(_ status: FriendLampStatus) -> Bool {
+        guard !status.isSnoozed, let daysLeft = status.daysLeft else { return false }
+        return (status.level == .red || status.level == .yellow) && daysLeft < FriendLamp.snoozeDays
     }
 
     /// The given name; the family name for a person who has none.
@@ -146,7 +231,8 @@ final class FriendsModel {
             accessibilityLabel: FriendText.rowLabel(name: friend.displayName, status: status), rhythmDays: input.rhythmDays,
             customDays: friend.customIntervalDays, note: friend.note,
             birthdayLine: friend.birthday.map { FriendText.birthdayLine($0, locale: locale) },
-            isFromContacts: friend.contactIdentifier != nil)
+            isFromContacts: friend.contactIdentifier != nil, birthday: friend.birthday, canSnooze: Self.canSnooze(status),
+            isPaused: friend.isPaused, hasOpenTask: friendsWithOpenTask().contains(id))
     }
 
     /// The entries of the history, newest first.
@@ -211,9 +297,9 @@ final class FriendsModel {
 
     /// Writes the entry of the sheet and shows the capsule that takes it back. `false` when nothing was written.
     @discardableResult
-    func save(_ draft: FriendContactDraft, for id: UUID) -> Bool {
+    func save(_ draft: FriendContactDraft, for id: UUID, source: FriendContactSource = .manual) -> Bool {
         guard let friend = store.friend(id),
-              let entry = store.logContact(friendID: id, day: draft.day, kind: draft.kind, note: draft.note, source: .manual) else { return false }
+              let entry = store.logContact(friendID: id, day: draft.day, kind: draft.kind, note: draft.note, source: source) else { return false }
         let name = friend.displayName
         let entryID = entry.id
         let store = self.store
@@ -251,5 +337,117 @@ final class FriendsModel {
         notice.announcement = String(localized: "Heute gesehen: \(name). Rückgängig verfügbar.")
         showNotice(notice)
         return .logged
+    }
+
+    // MARK: Later and pause
+
+    /// "Später": the person stays out of "Jetzt melden" for a week; the next red person moves up. Logging a contact ends it.
+    func postpone(_ id: UUID) {
+        store.snooze(id, until: store.today.adding(days: FriendLamp.snoozeDays, calendar: store.calendar))
+    }
+
+    func setPaused(_ id: UUID, _ paused: Bool) {
+        store.setPaused(id, paused)
+    }
+
+    // MARK: Tasks of friends
+
+    /// The people whose task "Bei … melden" is open. A link to a task that is gone does not count; while the local list is not
+    /// loaded the links count as open, so nothing is suggested twice in the first moments of the app.
+    private func friendsWithOpenTask() -> Set<UUID> {
+        let open = tasks?.openKeys()
+        return Set(store.friends().compactMap { friend -> UUID? in
+            guard let key = friend.taskKey else { return nil }
+            guard let open else { return friend.id }
+            return open.contains(key) ? friend.id : nil
+        })
+    }
+
+    func hasOpenTask(_ id: UUID) -> Bool { friendsWithOpenTask().contains(id) }
+
+    /// Forgets the links to tasks that were deleted. Called when a screen appears, never while one is drawn; does nothing before the
+    /// local list is loaded.
+    func pruneStaleTaskKeys() {
+        guard let open = tasks?.openKeys() else { return }
+        for friend in store.friends() {
+            if let key = friend.taskKey, !open.contains(key) { store.setTaskKey(nil, for: friend.id) }
+        }
+    }
+
+    /// Creates the local task "Bei … melden" for today and remembers it at the person. `fromSuggestion` also ends the suggestion of
+    /// the day. `false` when no task was created: unknown person, a task of this person is open or being created, or the write failed.
+    @discardableResult
+    func adoptTask(for id: UUID, fromSuggestion: Bool = false) async -> Bool {
+        guard let tasks, let friend = store.friend(id), !adopting.contains(id), !friendsWithOpenTask().contains(id) else { return false }
+        adopting.insert(id)
+        defer { adopting.remove(id) }
+        let day = store.today
+        let title = FriendText.taskTitle(firstName: Self.firstName(of: friend))
+        guard let key = await tasks.create(title, day) else { return false }
+        store.setTaskKey(key, for: id)
+        if fromSuggestion, let settings {
+            settings.friendSuggestionDoneDayKey = NoteDayKey.string(day)
+            adoptedTitle = title
+        } else {
+            var notice = UndoCenter.Notice(title: title, action: {})
+            notice.caption = "Aufgabe angelegt"
+            notice.symbol = "checklist"
+            notice.showsAction = false
+            notice.announcement = FriendText.adoptedText(taskTitle: title)
+            showNotice(notice)
+        }
+        return true
+    }
+
+    // MARK: Suggestion in the morning start
+
+    /// What the morning start shows: the first red person without an open task, unless the switch is off or today's suggestion was
+    /// taken over already (then it says so). "Später" ends nothing: the next red person follows.
+    var morningState: FriendMorningState {
+        guard let settings, settings.friendMorningSuggestionEnabled else { return .hidden }
+        let today = store.today
+        if settings.friendSuggestionDoneDayKey == NoteDayKey.string(today) {
+            return adoptedTitle.map { FriendMorningState.adopted(taskTitle: $0) } ?? FriendMorningState.hidden
+        }
+        let excluded = friendsWithOpenTask()
+        let inputs = store.lampInputs(rhythm: rhythm())
+        let calendar = store.calendar
+        guard let entry = FriendLamp.suggestion(inputs, today: today, calendar: calendar, excluding: excluded),
+              let row = rowData(for: entry) else { return .hidden }
+        let others = FriendLamp.sections(inputs, today: today, calendar: calendar).now
+            .filter { $0.id != entry.id && !excluded.contains($0.id) }.count
+        return .suggestion(FriendMorningSuggestion(row: row, taskTitle: FriendText.taskTitle(firstName: row.firstName), othersWaiting: others))
+    }
+
+    // MARK: Question after ticking off the task
+
+    /// From the hook of the completion of a task: when the task belongs to a friend, the question "Kontakt festhalten?" is set up and
+    /// the link is dropped. The root view shows it as soon as no other sheet is open.
+    func taskCompleted(_ id: TaskID) {
+        guard let friend = store.friend(forTaskKey: id.key) else { return }
+        store.setTaskKey(nil, for: friend.id)
+        contactPrompt = FriendContactPrompt(friendID: friend.id, taskKey: id.key, firstName: Self.firstName(of: friend))
+    }
+
+    /// The tick was taken back: a question that is still open goes away and the task belongs to the person again. An entry that was
+    /// written already stays; it can be deleted in the history.
+    func taskReopened(_ id: TaskID) {
+        guard let prompt = contactPrompt, prompt.taskKey == id.key else { return }
+        contactPrompt = nil
+        store.setTaskKey(id.key, for: prompt.friendID)
+    }
+
+    /// "Abbrechen" or a swipe away: nothing is written.
+    func dismissContactPrompt() {
+        contactPrompt = nil
+    }
+
+    /// "Sichern" of the question: writes the entry with the source "task". `false` when nothing was written.
+    @discardableResult
+    func saveContactPrompt(_ draft: FriendContactDraft) -> Bool {
+        guard let prompt = contactPrompt else { return false }
+        guard save(draft, for: prompt.friendID, source: .task) else { return false }
+        contactPrompt = nil
+        return true
     }
 }

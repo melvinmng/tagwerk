@@ -11,6 +11,8 @@ struct RootView: View {
     @State private var shareOffer: Task<Void, Never>?
     /// "Abschließen" of the session capsule asks "Bis wohin gelesen?" in a sheet.
     @State private var endingBibleSession: BibleSessionEndModel?
+    /// The question "Kontakt festhalten?" that is open as a sheet.
+    @State private var promptTarget: FriendContactPrompt?
 
     /// K1 (the separate place of the tab bar) did not hold on iOS 27: the search tab sits inside the bar.
     /// The fallback K2 puts the button top right in every tab (`AssistantButton`).
@@ -40,8 +42,14 @@ struct RootView: View {
         Binding(get: { environment.shareInbox.current }, set: { if $0 == nil { environment.shareInbox.dismissCurrent() } })
     }
 
-    /// Any sheet over the tabs; shared items wait until none is open (no sheet over a sheet).
+    /// Any sheet over the tabs; shared items wait until none is open (no sheet over a sheet). The question after the task of a friend
+    /// was ticked off counts as long as it is waiting or open.
     private var hasOpenSheet: Bool {
+        hasOtherOpenSheet || promptTarget != nil || environment.friends.contactPrompt != nil
+    }
+
+    /// Any sheet over the tabs except the question after the task of a friend was ticked off, which waits for them.
+    private var hasOtherOpenSheet: Bool {
         editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
@@ -213,8 +221,7 @@ struct RootView: View {
                              isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
                     .modifier(UITestAppearance())
                     .undoCapsuleHost(.sheet)
-            case .start(let day): MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
-                             isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
+            case .start(let day): morningSheet(day)
             case .leftover:
                 LeftoverSheet(planning: environment.planning, taskList: environment.taskList, onFinished: { _ in })
                     .undoCapsuleHost(.sheet)
@@ -224,6 +231,7 @@ struct RootView: View {
                 AdviceSheet(model: environment.advice).modifier(UITestAppearance())
             }
         }
+        .modifier(FriendContactPromptSheet(target: $promptTarget, offer: offerContactPrompt))
         .sheet(item: $recurringEdit) { edit in
             RecurringEffortSheet(item: edit.item, day: edit.day, model: environment.planning)
         }
@@ -299,11 +307,10 @@ struct RootView: View {
     /// Opens the target of a `tagwerk://` link or shortcut once setup is done; links only navigate.
     private func openRouterTarget() {
         guard let request = environment.router.takeRequest(setupCompleted: environment.settings.setupCompleted) else { return }
-        let hadOpenSheet = editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
-            || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
-            || environment.focus.pendingStart != nil || endingBibleSession != nil
-            || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
+        let hadOpenSheet = hasOpenSheet
         environment.shareInbox.dismissCurrent()
+        promptTarget = nil
+        environment.friends.dismissContactPrompt()
         editingTask = nil
         openEvent = nil
         recurringEdit = nil
@@ -359,6 +366,29 @@ struct RootView: View {
                 if !isBlocked { return }
                 delay = 1500
             }
+        }
+    }
+
+    /// The morning start. Like the wrap-up, a sheet is a hierarchy of its own: the text size of the UI tests has to reach it.
+    private func morningSheet(_ day: PlanDay) -> some View {
+        MorningSheet(model: environment.routines, day: day, notes: environment.notes, isSignedIn: { environment.ai.isSignedIn },
+                     isConcealed: { [environment] in environment.noteLock.isConcealed($0, in: environment.notes) })
+            .modifier(UITestAppearance())
+    }
+
+    /// Tabs can dismiss their own sheets without notifying the root view. The view's task waits for the window to be clear
+    /// and is cancelled when the prompt changes or the view disappears.
+    @MainActor
+    private func offerContactPrompt(_ prompt: FriendContactPrompt) async {
+        var delay = Duration.milliseconds(350)
+        while !Task.isCancelled {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, environment.friends.contactPrompt == prompt, promptTarget != prompt else { return }
+            if scenePhase == .active, !hasOtherOpenSheet, !PresentedSheet.isShown {
+                promptTarget = prompt
+                return
+            }
+            delay = .seconds(1)
         }
     }
 

@@ -127,9 +127,27 @@ struct FriendsListPage: View {
                 }
                 .tint(.indigo)
             }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if data.canSnooze {
+                    Button { model.postpone(data.id) } label: { Label("Später", systemImage: "clock.arrow.circlepath") }
+                        .tint(.orange)
+                }
+                Button { model.setPaused(data.id, !data.isPaused) } label: {
+                    data.isPaused ? Label("Fortsetzen", systemImage: "play.circle") : Label("Pausieren", systemImage: "pause.circle")
+                }
+                .tint(.gray)
+            }
             .contextMenu {
                 Button("Heute gesehen", systemImage: "checkmark.circle") { model.markSeenToday(data.id) }
                 Button("Kontakt festhalten …", systemImage: "square.and.pencil") { contactTarget = FriendContactTarget(id: data.id) }
+                if data.canSnooze {
+                    Button("Später (1 Woche)", systemImage: "clock.arrow.circlepath") { model.postpone(data.id) }
+                }
+                if data.isPaused {
+                    Button("Fortsetzen", systemImage: "play.circle") { model.setPaused(data.id, false) }
+                } else {
+                    Button("Pausieren", systemImage: "pause.circle") { model.setPaused(data.id, true) }
+                }
             }
         }
     }
