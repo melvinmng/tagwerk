@@ -87,6 +87,8 @@ struct TaskContextMenu: View {
                 }
             }
         }
+        // The rating stays on this device, so it is offered for every task, also where the source is read-only.
+        Section { loadMenu }
         if actions.createBlock != nil || actions.unassign != nil || actions.editEffort != nil {
             Section {
                 if let createBlock = actions.createBlock {
@@ -121,6 +123,30 @@ struct TaskContextMenu: View {
                 Button(TaskListView.deleteTitle(for: item), systemImage: "trash", role: .destructive) { actions.delete() }
             }
         }
+    }
+
+    /// "Anspruch": the cognitive load of the task, kept on this device (day planner design §12). A choice is written at once.
+    private var loadMenu: some View {
+        let rated = environment.settings.dayPlannerSettings.rating(inContainer: item.container.id,
+                                                                    stored: environment.taskLoads.stored(for: item.id))
+        return Menu {
+            ForEach(TaskLoadText.choices, id: \.self) { choice in
+                Button {
+                    environment.taskLoads.setManual(choice, for: item.id)
+                    AccessibilityNotification.Announcement(TaskLoadText.announcement(for: choice)).post()
+                } label: {
+                    if rated?.level == choice {
+                        Label(TaskLoadText.choiceName(choice), systemImage: "checkmark")
+                    } else {
+                        Text(TaskLoadText.choiceName(choice))
+                    }
+                }
+            }
+        } label: {
+            Label("Anspruch", systemImage: "gauge.with.dots.needle.50percent")
+            Text(TaskLoadText.menuValue(for: rated))
+        }
+        .accessibilityIdentifier(AccessibilityID.TaskLoad.contextMenu)
     }
 
     /// Status rows the user may change: writable projects that have a Status field.

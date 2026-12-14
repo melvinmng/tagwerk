@@ -38,6 +38,7 @@ struct TagwerkApp: App {
             // The watch app talks to the phone here too; hosted tests never activate the system session.
             if !isTestHost { WatchBridge.install(environment: environment, services: services) }
             HabitEntitySource.activeHabits = { services.activeHabits() }
+            FriendEntitySource.provider = { services.friendEntities(includePaused: $0) }
             // New article names become speakable, also after a Siri add that launched the app in the background
             // (`RootView.task` does not run then). Hosted unit tests do not talk to the system.
             if !isTestHost {
@@ -105,6 +106,7 @@ struct TagwerkApp: App {
                     switch phase {
                     case .active:
                         environment.noteLock.refresh()
+                        environment.financeLock.refresh()
                         // Items shared from other apps; the root view opens their sheets once nothing else is open.
                         environment.shareInbox.appBecameActive()
                         Task {
@@ -129,6 +131,7 @@ struct TagwerkApp: App {
                         environment.notes.flushPendingEdits()
                         // Everything protected is closed again, before anything else runs.
                         environment.noteLock.appDidEnterBackground()
+                        environment.financeLock.appDidEnterBackground()
                         environment.notes.attachments?.cleanupExports()
                         // Directly, not debounced: the app may be suspended before a delayed run starts.
                         // The snapshot reads the store directly, so it is written first, before any await.

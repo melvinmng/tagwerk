@@ -19,6 +19,9 @@ final class BackupService {
         var createdAt: String
         /// Whether journal and Bible Study content is in the file.
         var includesPrivateNotes: Bool
+        /// Whether the finance data are in the file. Only an encrypted file holds them. Missing in files from before the finance
+        /// area, which reads as `false`.
+        var includesFinance: Bool?
     }
 
     struct Envelope: Codable, Equatable {
@@ -27,6 +30,7 @@ final class BackupService {
         var appVersion: String
         var createdAt: String
         var includesPrivateNotes: Bool
+        var includesFinance: Bool?
         var entities: BackupEntities
     }
 
@@ -39,6 +43,8 @@ final class BackupService {
         var habits: Int { entities.habits.count }
         var meals: Int { entities.meals.count }
         var friends: Int { entities.friends.count }
+        /// Accounts and items of the finance area in the file (no amounts).
+        var financeCount: Int { entities.financeAccounts.count + entities.financeRecurring.count + entities.financePlannedItems.count }
         /// The numbers of the comparison sheet: notes of the daily routine apart from journal and Bible Study.
         var counts: Counts {
             let privateFolders = BackupEntities.privateBackupFolderIDs(in: entities.noteFolders.map(\.info))
@@ -46,7 +52,8 @@ final class BackupService {
                 !BackupEntities.isInDefaultBackup(noteKind: NoteKind(rawValue: $0.kindRaw) ?? .free, folderID: $0.folderID,
                                                   privateFolderIDs: privateFolders)
             }.count
-            return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes)
+            return Counts(tasks: tasks, notes: notes - privateNotes, habits: habits, meals: meals, friends: friends, privateNotes: privateNotes,
+                          finance: financeCount)
         }
     }
 
@@ -60,6 +67,8 @@ final class BackupService {
         /// People of the friends list; the file always replaces them, a file written before the friends holds none.
         var friends: Int
         var privateNotes: Int
+        /// Accounts, recurring items and planned items of the finance area; a plain file holds none.
+        var finance = 0
     }
 
     enum BackupError: Error, Equatable {
@@ -141,7 +150,26 @@ final class BackupService {
         return Counts(tasks: (try? context.fetchCount(FetchDescriptor<LocalTask>())) ?? 0, notes: notes.count - privateNotes,
                       habits: (try? context.fetchCount(FetchDescriptor<HabitRecord>())) ?? 0,
                       meals: (try? context.fetchCount(FetchDescriptor<MealRecord>())) ?? 0,
-                      friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes)
+                      friends: (try? context.fetchCount(FetchDescriptor<FriendRecord>())) ?? 0, privateNotes: privateNotes,
+                      finance: financeCounts().items)
+    }
+
+    /// Accounts and items of the finance area on this device, and whether any finance record exists at all.
+    private func financeCounts() -> (items: Int, hasData: Bool) {
+        let accounts = (try? context.fetchCount(FetchDescriptor<FinanceAccountRecord>())) ?? 0
+        let recurring = (try? context.fetchCount(FetchDescriptor<FinanceRecurringRecord>())) ?? 0
+        let planned = (try? context.fetchCount(FetchDescriptor<FinancePlannedItemRecord>())) ?? 0
+        let others = ((try? context.fetchCount(FetchDescriptor<FinanceBalanceRecord>())) ?? 0)
+            + ((try? context.fetchCount(FetchDescriptor<FinanceGoalRecord>())) ?? 0)
+            + ((try? context.fetchCount(FetchDescriptor<FinanceCalculationRecord>())) ?? 0)
+        return (accounts + recurring + planned, accounts + recurring + planned + others > 0)
+    }
+
+    /// The finance data go into a file written with `key`: only encrypted (a plain file never holds them), only with the switch
+    /// "Finanzen in der Sicherung" on, and only when the area is on or holds data.
+    private func includesFinance(key: BackupCrypto.KeyMaterial?) -> Bool {
+        guard key != nil, settings.financeInBackup else { return false }
+        return settings.financeEnabled || financeCounts().hasData
     }
 
     // MARK: Writing a backup
@@ -187,18 +215,20 @@ final class BackupService {
     /// JSON or, with encryption on, the encrypted file, with the name that goes with it.
     func makeBackupFile(includePrivate: Bool? = nil) throws -> (data: Data, fileName: String) {
         let key = try writingKey()
-        let plain = try makeBackupData(includePrivate: includePrivate)
+        let plain = try makeBackupData(includePrivate: includePrivate, includeFinance: includesFinance(key: key))
         guard let key else { return (plain, BackupRules.fileName(for: now(), calendar: calendar)) }
         return (try BackupCrypto.encrypt(plain, with: key), BackupRules.fileName(for: now(), calendar: calendar, encrypted: true))
     }
 
-    /// The whole backup as JSON. `includePrivate` defaults to the setting "Tagebuch und Bible Study einschließen".
-    func makeBackupData(includePrivate: Bool? = nil) throws -> Data {
+    /// The whole backup as JSON. `includePrivate` defaults to the setting "Tagebuch und Bible Study einschließen". `includeFinance`
+    /// stays off unless the caller writes an encrypted file (`makeBackupFile`, `makeSafetyCopyData`): a plain JSON never holds finance.
+    func makeBackupData(includePrivate: Bool? = nil, includeFinance: Bool = false) throws -> Data {
         let includePrivate = includePrivate ?? settings.backupIncludesPrivateNotes
         let envelope = Envelope(format: BackupRules.format, schemaVersion: BackupRules.schemaVersion, appVersion: appVersion,
                                 createdAt: ISO8601DateFormatter().string(from: now()), includesPrivateNotes: includePrivate,
+                                includesFinance: includeFinance,
                                 entities: BackupEntities(collecting: context, settings: settings, includePrivate: includePrivate,
-                                                         attachments: attachments))
+                                                         includeFinance: includeFinance, attachments: attachments))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(envelope)
@@ -271,7 +301,7 @@ final class BackupService {
     func restore(_ inspection: Inspection, recoveringFrom safetyCopy: Data? = nil) throws {
         do {
             try inspection.entities.restore(into: context, settings: settings, replacePrivate: inspection.header.includesPrivateNotes,
-                                              attachments: attachments)
+                                            replaceFinance: inspection.header.includesFinance == true, attachments: attachments)
             // Locked notes on a device without the protection would be open until the switch is found: the safe state is on.
             if inspection.entities.notes.contains(where: { $0.isLocked == true }), canProtectNotes() {
                 settings.noteLockEnabled = true
@@ -289,7 +319,8 @@ final class BackupService {
             if let safetyCopy {
                 do {
                     let previous = try inspectFile(safetyCopy)
-                    try previous.entities.restore(into: context, settings: settings, replacePrivate: true, attachments: attachments)
+                    try previous.entities.restore(into: context, settings: settings, replacePrivate: true,
+                                                  replaceFinance: previous.header.includesFinance == true, attachments: attachments)
                 } catch {
                     context.rollback()
                     logger.error("Recovery from the safety copy failed: \(error.localizedDescription, privacy: .public)")
@@ -301,11 +332,14 @@ final class BackupService {
         }
     }
 
-    /// The whole current state for a safety copy: journal and Bible Study included, encrypted while encryption is on. Throws
-    /// `.keyMissing` when encryption is on but the key is gone: a copy is never written in plain text then.
+    /// The whole current state for a safety copy: journal and Bible Study included, encrypted while encryption is on. The finance data
+    /// are in it only when it is encrypted (A8); the switch of the finance backup does not leave them out, because the copy is what
+    /// brings the state back after a failed restore. Throws `.keyMissing` when encryption is on but the key is gone: a copy is never
+    /// written in plain text then.
     func makeSafetyCopyData() throws -> Data {
         let key = try writingKey()
-        let data = try makeBackupData(includePrivate: true)
+        let includeFinance = key != nil && (settings.financeEnabled || financeCounts().hasData)
+        let data = try makeBackupData(includePrivate: true, includeFinance: includeFinance)
         return try key.map { try BackupCrypto.encrypt(data, with: $0) } ?? data
     }
 

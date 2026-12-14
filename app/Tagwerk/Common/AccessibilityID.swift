@@ -104,6 +104,48 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventEdit {
+        /// The field "Ort" of the event form.
+        static let location = "eventEdit.location"
+        /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
+        static let checkConsequences = "eventEdit.checkConsequences"
+    }
+
+    enum EventProbe {
+        /// The "＋" menu of "Planen" and its two entries.
+        static let plusMenu = "plan.addMenu"
+        static let menuNewEvent = "plan.addMenu.newEvent"
+        static let menuProbe = "plan.addMenu.probe"
+        /// The sheet "Terminprobe": the button in the navigation bar that leaves it ("Verwerfen", "Schließen" without calendar access).
+        static let discard = "eventProbe.discard"
+        /// The input.
+        static let title = "eventProbe.title"
+        static let location = "eventProbe.location"
+        static let allDay = "eventProbe.allDay"
+        static let duration = "eventProbe.duration"
+        static let travelMinutes = "eventProbe.travelMinutes"
+        static let noTravel = "eventProbe.noTravel"
+        /// The sentence that names the result, the sections and the entries.
+        static let summary = "eventProbe.summary"
+        static let timeline = "eventProbe.timeline"
+        static let timelineEntry = "eventProbe.timelineEntry"
+        static let draftBlock = "eventProbe.draftBlock"
+        static let freeTime = "eventProbe.freeTime"
+        static let deadlines = "eventProbe.deadlines"
+        static let displaced = "eventProbe.displaced"
+        static let coverageNote = "eventProbe.coverageNote"
+        static let note = "eventProbe.note"
+        /// "Übernehmen …" in the bar at the bottom.
+        static let accept = "eventProbe.accept"
+        /// The confirmation sheet: "Termin eintragen" or "Trotzdem eintragen", and "Zurück zur Probe".
+        static let confirmWrite = "eventProbe.confirm.write"
+        static let confirmBack = "eventProbe.confirm.back"
+        static let confirmCalendar = "eventProbe.confirm.calendar"
+        static let noWritableCalendar = "eventProbe.confirm.noCalendar"
+        /// "Einstellungen öffnen" of the state without calendar access.
+        static let openSettings = "eventProbe.openSettings"
+    }
+
     enum Shopping {
         /// The entries "Erledigte entfernen (N)" and "Liste leeren (N) …" of the menu; the number in the title changes.
         static let removeCompleted = "shopping.removeCompleted"
@@ -111,6 +153,24 @@ enum AccessibilityID {
         /// The two buttons that end the recipe input: "Zutaten auf die Einkaufsliste" and "Nur als Rezept speichern".
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
+    }
+
+    enum TaskLoad {
+        /// The row "Anspruch" of the task editor and the text next to its title that says where the value comes from.
+        static let row = "taskLoad.row"
+        static let caption = "taskLoad.caption"
+        /// A choice of the row or of the menu that replaces it with large text: `none`, `low`, `medium` or `high`.
+        static func option(_ name: String) -> String { "taskLoad.option.\(name)" }
+        static let menu = "taskLoad.menu"
+        /// The submenu "Anspruch" in the context menu of a task.
+        static let contextMenu = "taskLoad.contextMenu"
+        /// The page Einstellungen › Tagesplaner.
+        static let settingsRow = "dayPlannerSettings.row"
+        static let settingsVariety = "dayPlannerSettings.variety"
+        static let settingsFocus = "dayPlannerSettings.focus"
+        static let settingsRecovery = "dayPlannerSettings.recovery"
+        /// The default rating of a list, named by the list identifier.
+        static func settingsListDefault(_ containerID: String) -> String { "dayPlannerSettings.listDefault.\(containerID)" }
     }
 
     enum Tasks {
@@ -125,6 +185,20 @@ enum AccessibilityID {
         static func repositoryHit(_ fullName: String) -> String { "search.repository.\(fullName)" }
         /// A hit among the GitHub projects in the search; the title makes it unique.
         static func projectHit(_ title: String) -> String { "search.project.\(title)" }
+    }
+
+    enum FriendsSearch {
+        /// A hit among the friends in the search; the whole name makes it unique.
+        static func hit(_ name: String) -> String { "search.friend.\(name)" }
+    }
+
+    /// The question "Wen hast du heute gesehen?" in the evening wrap-up.
+    enum FriendsEvening {
+        /// A chip, named by the given name (the whole name while two people share the given name).
+        static func chip(_ name: String) -> String { "friendsEvening.chip.\(name)" }
+        static let chipPrefix = "friendsEvening.chip."
+        /// "Andere …": the page "Freunde".
+        static let other = "friendsEvening.other"
     }
 
     enum ProjectProgress {

@@ -8,7 +8,7 @@ public enum SearchField: String, Sendable, Hashable, CaseIterable {
     case scan
 }
 
-/// Searchable fields of one entry (event, task, note or shopping item).
+/// Searchable fields of one entry (event, task, note, friend or shopping item).
 public struct SearchDocument: Sendable {
     struct Entry: Sendable {
         let field: SearchField
@@ -54,6 +54,11 @@ public struct SearchDocument: Sendable {
         let title = lines.first.map(String.init) ?? ""
         let rest = lines.count > 1 ? String(lines[1]).trimmingCharacters(in: .whitespacesAndNewlines) : nil
         self.init(title: title, issueNumber: nil, fields: [(.notes, rest), (.kind, kindLabel), (.scan, scanText)])
+    }
+
+    /// A friend: the name is the only text. Notes and history of a friend are never searched.
+    public init(friendName: String) {
+        self.init(title: friendName, issueNumber: nil, fields: [])
     }
 
     public init(shoppingName: String, quantity: String?) {
