@@ -1,5 +1,6 @@
 import SwiftUI
 import TagwerkCore
+import UIKit
 
 /// "Freunde": everybody who was taken over, in the sections of the lamp ("Jetzt melden" with at most three people, "Bald", "Alles
 /// gut", "Noch offen", "Pausiert"). A swipe or the button "Heute gesehen" writes a meeting for today and offers "Rückgängig".
@@ -133,10 +134,7 @@ struct FriendsListPage: View {
                         calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
                     }
                 }
-                Text("Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.")
-                    .font(.body)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier(AccessibilityID.Friends.calendarExplanation)
+                FriendCalendarExplanation()
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } header: {
@@ -314,5 +312,36 @@ struct FriendsListPage: View {
         notice.showsAction = false
         notice.announcement = title
         environment.undo.show(notice)
+    }
+}
+
+/// Exposes the wrapping text as a label with its own Dynamic Type traits inside the SwiftUI list row.
+private struct FriendCalendarExplanation: UIViewRepresentable {
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        label.lineBreakMode = .byWordWrapping
+        label.textColor = UIColor(named: "TextSecondary") ?? .secondaryLabel
+        label.accessibilityIdentifier = AccessibilityID.Friends.calendarExplanation
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.text = String(localized: "Tagwerk gleicht die Namen deiner Freunde auf diesem Gerät mit Terminen der letzten 14 Tage ab.",
+                            locale: context.environment.locale)
+        // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system's size directly.
+        if let size = UITestMode.dynamicTypeSize {
+            let category = UIContentSizeCategory(size)
+            label.traitOverrides.preferredContentSizeCategory = category
+            label.font = .preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        let fittingSize = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: ceil(fittingSize.height))
     }
 }

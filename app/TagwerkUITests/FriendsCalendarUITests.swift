@@ -69,11 +69,19 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
 }
 
 final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
+    override var launchesInSetUp: Bool { false }
+
     override var extraLaunchArguments: [String] {
-        super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+        super.extraLaunchArguments + ["-TagwerkUITestDark"]
     }
 
     func testAuditCalendarSuggestionLargestTextAndDark() throws {
+        launchApp()
+        openSuggestion()
+        dragUntilClearOfBars(explanation, towardsTopWhileAbsent: false, what: "The standard-size calendar explanation")
+        let standardHeight = explanation.frame.height
+
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility5"])
         openSuggestion()
         try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
         scrollTo(accept)
@@ -82,6 +90,7 @@ final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
         XCTAssertGreaterThanOrEqual(decline.frame.height, 44)
 
         dragUntilClearOfBars(explanation, towardsTopWhileAbsent: false, what: "The calendar explanation")
+        XCTAssertGreaterThan(explanation.frame.height, standardHeight, "The calendar explanation did not grow at AX5")
         try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
 
         dragUntilClearOfBars(decline, towardsTopWhileAbsent: true, what: "The decline button")
