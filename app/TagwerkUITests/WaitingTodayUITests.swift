@@ -15,10 +15,10 @@ class WaitingTodayUITestCase: WaitingUITestCase {
     }
 
     /// The header of the section "Nachfassen" on the day page (list or grid).
-    var followUpHeader: XCUIElement { app.staticTexts["plan.followUp"].firstMatch }
+    var followUpHeader: XCUIElement { app.staticTexts[AccessibilityID.PlanWaiting.followUp].firstMatch }
 
     /// The first line of the row "n wartende Aufgaben ruhen".
-    var hintLine: XCUIElement { app.staticTexts["plan.waitingHint"].firstMatch }
+    var hintLine: XCUIElement { app.staticTexts[AccessibilityID.PlanWaiting.waitingHint].firstMatch }
 
     /// A text of the screen that begins with `prefix`.
     func text(beginningWith prefix: String) -> XCUIElement {
@@ -105,7 +105,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         scrollThroughList(to: hintLine)
         XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
         XCTAssertTrue(text(beginningWith: "nächste Wiedervorlage").exists, "The second line of the hint is missing")
-        let show = app.buttons["plan.waitingHint.show"].firstMatch
+        let show = app.buttons[AccessibilityID.PlanWaiting.hintShow].firstMatch
         XCTAssertTrue(show.isHittable, "The button \"Anzeigen\" is not on screen")
         show.tap()
         XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "The tab \"Aufgaben\" did not open")
@@ -115,7 +115,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
 
     func testFollowUpRowMenuOffersWaitingActions() {
         showDayList()
-        let menu = app.buttons["plan.followUp.actions.Angebot Druckerei prüfen"].firstMatch
+        let menu = app.buttons[AccessibilityID.PlanWaiting.actions("Angebot Druckerei prüfen")].firstMatch
         scrollThroughList(to: menu)
         menu.tap()
         XCTAssertTrue(app.buttons["Nachfassen verschieben"].firstMatch.waitForExistence(timeout: Self.timeout))

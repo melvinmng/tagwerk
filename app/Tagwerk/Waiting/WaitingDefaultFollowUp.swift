@@ -33,11 +33,3 @@ extension AppSettings {
         set { waitingDefaultFollowUpDays = WaitingDefaultFollowUp.shown(for: newValue) }
     }
 }
-
-/// Identifiers of the waiting rows in the settings.
-extension AccessibilityID {
-    enum SettingsWaiting {
-        static let followUpSwitch = "settings.waitingFollowUps"
-        static let defaultFollowUp = "settings.waitingDefaultFollowUp"
-    }
-}

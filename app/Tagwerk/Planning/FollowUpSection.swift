@@ -1,18 +1,6 @@
 import SwiftUI
 import TagwerkCore
 
-/// Identifiers of the waiting places of the day page.
-extension AccessibilityID {
-    enum PlanWaiting {
-        /// The header of the section "Nachfassen" on today's page.
-        static let followUp = "plan.followUp"
-        static func actions(_ title: String) -> String { "plan.followUp.actions.\(title)" }
-        /// The first line of the row "n wartende Aufgaben ruhen"; the button beside it has `hintShow`.
-        static let waitingHint = "plan.waitingHint"
-        static let hintShow = "plan.waitingHint.show"
-    }
-}
-
 /// The section "Nachfassen" of today's day page (list mode): waiting tasks whose follow-up is due and that the page would not show
 /// otherwise. The rows are like the other open tasks of the page, with the follow-up line and the button "Heute"; a task only counts
 /// towards the load once it is planned (WA13a).

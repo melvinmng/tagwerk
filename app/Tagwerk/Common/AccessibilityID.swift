@@ -157,6 +157,20 @@ enum AccessibilityID {
         static let editorTitle = "tasks.editorTitle"
     }
 
+    enum SettingsWaiting {
+        static let followUpSwitch = "settings.waitingFollowUps"
+        static let defaultFollowUp = "settings.waitingDefaultFollowUp"
+    }
+
+    enum PlanWaiting {
+        /// The header of the section "Nachfassen" on today's page.
+        static let followUp = "plan.followUp"
+        static func actions(_ title: String) -> String { "plan.followUp.actions.\(title)" }
+        /// The first line of the row "n wartende Aufgaben ruhen"; the button beside it has `hintShow`.
+        static let waitingHint = "plan.waitingHint"
+        static let hintShow = "plan.waitingHint.show"
+    }
+
     enum Waiting {
         /// The head of the section "Warte auf" at the end of the task list: a button whose value is "eingeklappt" or "aufgeklappt".
         static let header = "tasks.waiting.header"
