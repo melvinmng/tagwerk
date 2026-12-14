@@ -1,5 +1,6 @@
 import SwiftUI
 import TagwerkCore
+import TagwerkFinance
 
 /// The pages of the finance area. All of them hang on the one case `TasksDestination.finance`, so one shell (`FinancePageView`)
 /// decides about the lock for every page.
@@ -8,6 +9,9 @@ enum FinancePage: Hashable {
     case overview
     /// The history of one account.
     case account(UUID)
+    case calculators
+    case calculator(FinanceCalculationKind, saved: UUID?)
+    case loanSchedule([LoanRow])
 }
 
 /// The shell around every page of the area: the page itself while the area is open, the lock screen while it is locked, a notice
@@ -51,6 +55,9 @@ struct FinancePageView: View {
         switch page {
         case .overview: FinanceOverviewPage()
         case .account(let id): FinanceAccountPage(accountID: id)
+        case .calculators: FinanceCalculatorsPage()
+        case .calculator(let kind, let saved): FinanceCalculatorPage(kind: kind, saved: saved)
+        case .loanSchedule(let rows): LoanScheduleView(rows: rows)
         }
     }
 }

@@ -1,0 +1,83 @@
+import XCTest
+
+@MainActor
+class FinanceCalculatorUITestCase: FinanceUITestCase {
+    func openCalculator(_ key: String) {
+        openFinance()
+        let entry = app.buttons["finance.calculators"]
+        scrollTo(entry, maxSwipes: 16)
+        entry.tap()
+        let calculator = app.buttons["financeCalculator.open.\(key)"]
+        scrollTo(calculator, maxSwipes: 16)
+        calculator.tap()
+    }
+
+    func typeValue(_ value: String, field key: String) {
+        let field = app.textFields["financeCalculator.field.\(key)"]
+        scrollTo(field, maxSwipes: 16)
+        field.tap()
+        field.typeText(value)
+    }
+
+    func amount(_ key: String, beginsWith prefix: String) {
+        let row = app.staticTexts["financeCalculator.result.\(key)"]
+        scrollTo(row, maxSwipes: 20)
+        XCTAssertTrue(row.label.hasPrefix(prefix), "Expected \(prefix) in \(key), found \(row.label)")
+    }
+}
+
+final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
+    func testSavingsPlanReferenceCase() {
+        openCalculator("savingsPlan")
+        typeValue("200", field: "monthlyRate")
+        typeValue("20", field: "years")
+        typeValue("6", field: "yearlyReturn")
+        typeValue("2", field: "inflation")
+        amount("futureValue", beginsWith: "90.687,73")
+        amount("deposits", beginsWith: "48.000,00")
+        amount("realValue", beginsWith: "61.030,24")
+        XCTAssertFalse(app.staticTexts["financeCalculator.result.tax"].exists)
+    }
+
+    func testSavedLoanReopensWithTheReferenceValues() {
+        openFinance()
+        let entry = app.buttons["finance.calculators"]
+        scrollTo(entry, maxSwipes: 16)
+        entry.tap()
+        let saved = app.buttons.containing(.staticText, identifier: "Wohnung").firstMatch
+        scrollTo(saved, maxSwipes: 16)
+        saved.tap()
+        amount("loanRate", beginsWith: "1.400,00")
+        amount("loanBalance", beginsWith: "227.907,12")
+    }
+
+    func testPurchasingPowerReferenceCase() {
+        openCalculator("purchasingPower")
+        typeValue("1000", field: "amount")
+        typeValue("2", field: "inflation")
+        typeValue("20", field: "years")
+        amount("purchasingPower", beginsWith: "672,97")
+        amount("neededAmount", beginsWith: "1.485,95")
+    }
+
+    func testPurchasingPowerAudit() throws {
+        openCalculator("purchasingPower")
+        try audit("Finanzen › Kaufkraft")
+    }
+}
+
+final class FinanceCalculatorLargeTextUITests: FinanceCalculatorUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"]
+    }
+
+    func testLoanAuditLargestTextAndDark() throws {
+        openCalculator("loan")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Darlehen", for: [.textClipped, .contrast])
+    }
+
+    func testPurchasingPowerAuditLargestTextAndDark() throws {
+        openCalculator("purchasingPower")
+        try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Kaufkraft", for: [.textClipped, .contrast])
+    }
+}

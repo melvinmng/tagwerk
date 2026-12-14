@@ -10,7 +10,6 @@ enum FinanceCalculatorField: String, Hashable {
 enum FinanceCalculatorInputIssue: Error, Equatable {
     case field(FinanceCalculatorField, FinanceInputError)
     case annualPayment(Int)
-    case calculation(FinanceInputError)
 }
 
 struct FinanceSavingsGoalInput: Codable, Equatable {

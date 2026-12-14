@@ -37,3 +37,6 @@ FriendsEveningLargeTextUITests
 
 # The AX5/dark variant of the finance screens (settings, lock page, overview, account sheet, balances sheet, history); the default-size audits stay in the pull request set.
 FinanceLargeTextUITests
+
+# Finance calculators at the largest accessibility text size and in dark mode.
+FinanceCalculatorLargeTextUITests

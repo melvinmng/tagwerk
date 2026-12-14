@@ -205,6 +205,16 @@
         }
       }
     },
+    "%@ Jahre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ years"
+          }
+        }
+      }
+    },
     "%@ Kohlenhydrate": {
       "localizations": {
         "en": {
@@ -1429,6 +1439,66 @@
         }
       }
     },
+    "%@: Gib eine ganze Zahl zwischen 1 und %lld ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a whole number between 1 and %lld."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen 0 € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between €0 and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen 0,01 € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between €0.01 and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen −100 Mio. € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between −€100 million and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Prozentsatz zwischen 0 % und 30 % ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a percentage between 0% and 30%."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Prozentsatz zwischen −10 % und 30 % ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a percentage between −10% and 30%."
+          }
+        }
+      }
+    },
     "%@: frei": {
       "localizations": {
         "en": {
@@ -2079,6 +2149,16 @@
         }
       }
     },
+    "%lld J. %lld Mon.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld yr %lld mo."
+          }
+        }
+      }
+    },
     "%lld Kalender": {
       "localizations": {
         "de": {
@@ -2301,6 +2381,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Mon.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mo."
           }
         }
       }
@@ -4694,6 +4784,26 @@
         }
       }
     },
+    "5 Rechner · %lld gespeicherte Rechnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 calculators · %lld saved calculations"
+          }
+        }
+      }
+    },
+    "5 Rechner · 1 gespeicherte Rechnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 calculators · 1 saved calculation"
+          }
+        }
+      }
+    },
     "7 Tage %lld/%lld": {
       "localizations": {
         "de": {
@@ -5557,6 +5667,16 @@
         }
       }
     },
+    "Alle Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All months"
+          }
+        }
+      }
+    },
     "Alle Notizen": {
       "localizations": {
         "en": {
@@ -6272,6 +6392,16 @@
         }
       }
     },
+    "Anfängliche Tilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial repayment"
+          }
+        }
+      }
+    },
     "Angaben unvollständig": {
       "localizations": {
         "en": {
@@ -6582,6 +6712,16 @@
         }
       }
     },
+    "Annahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assumptions"
+          }
+        }
+      }
+    },
     "Anpassen": {
       "localizations": {
         "en": {
@@ -6598,6 +6738,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Announce, voice"
+          }
+        }
+      }
+    },
+    "Anschaffung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase cost"
           }
         }
       }
@@ -7013,6 +7163,16 @@
         }
       }
     },
+    "Auf %@ Startkapital und %@ Monatsrate wirken %@ Rendite und %@ Kosten pro Jahr über %lld Monate. Der jährliche Wachstumsfaktor ist (1 + Rendite) × (1 − Kosten). Je nach Zahlungszeitpunkt wächst jede Rate ab Monatsanfang oder Monatsende. Kaufkraft = Endwert ÷ (1 + Inflation) hoch Laufzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting capital of %@ and monthly contributions of %@ accrue a %@ annual return and %@ annual fees over %lld months. The annual growth factor is (1 + return) × (1 − fees). Contributions grow from the start or end of the month, depending on payment timing. Purchasing power = final value ÷ (1 + inflation) raised to the term in years."
+          }
+        }
+      }
+    },
     "Auf %@ geändert": {
       "localizations": {
         "en": {
@@ -7069,6 +7229,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open on GitHub"
+          }
+        }
+      }
+    },
+    "Auf Startwerte zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to defaults"
           }
         }
       }
@@ -8080,6 +8250,16 @@
         }
       }
     },
+    "Bei %@ Darlehen und %@ Sollzins je Jahr gilt: Monatszins = Sollzins ÷ 12. Zinsen = Restschuld × Monatszins. Tilgung = Rate − Zinsen. Sondertilgung senkt die Restschuld zusätzlich. Tagwerk rundet den Monatszins auf Cent und passt die letzte Rate an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a loan of %@ at %@ annual interest: monthly rate = annual rate ÷ 12. Interest = remaining balance × monthly rate. Principal repaid = payment − interest. Extra repayments reduce the balance. Tagwerk rounds monthly interest to cents and adjusts the final payment."
+          }
+        }
+      }
+    },
     "Bei %@ steht heute schon ein solcher Eintrag.": {
       "localizations": {
         "en": {
@@ -8106,6 +8286,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For GitHub, all issues of the project count, not only those assigned to you."
+          }
+        }
+      }
+    },
+    "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balance remains after 600 months at the same interest rate."
           }
         }
       }
@@ -8300,6 +8490,16 @@
         }
       }
     },
+    "Berechnungsart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculation method"
+          }
+        }
+      }
+    },
     "Bereits erfasste Mahlzeiten ändern sich nicht.": {
       "localizations": {
         "en": {
@@ -8330,12 +8530,32 @@
         }
       }
     },
+    "Besser als die Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Better than the alternative at %@."
+          }
+        }
+      }
+    },
     "Bestätigen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirm"
+          }
+        }
+      }
+    },
+    "Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
           }
         }
       }
@@ -9237,6 +9457,26 @@
         }
       }
     },
+    "Darlehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan"
+          }
+        }
+      }
+    },
+    "Darlehensbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan amount"
+          }
+        }
+      }
+    },
     "Darunter sind Serientermine": {
       "localizations": {
         "en": {
@@ -9547,6 +9787,16 @@
         }
       }
     },
+    "Das Ziel wird mit diesen Annahmen innerhalb von 600 Monaten nicht erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The goal is not reached within 600 months under these assumptions."
+          }
+        }
+      }
+    },
     "Das Zielgewicht erscheint als gestrichelte Linie im Gewichtsverlauf, bei „Verlauf und Ziele“. Es ändert dein Tagesbudget nicht.": {
       "localizations": {
         "en": {
@@ -9803,6 +10053,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ask for the duration at the start"
+          }
+        }
+      }
+    },
+    "Dauer gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time to goal"
           }
         }
       }
@@ -11207,6 +11467,26 @@
         }
       }
     },
+    "Die Rate deckt die Zinsen nicht. Das Darlehen wird nie getilgt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The payment does not cover the interest. The loan is never repaid."
+          }
+        }
+      }
+    },
+    "Die Rechnung konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calculation could not be saved."
+          }
+        }
+      }
+    },
     "Die Rückfrage ist fehlgeschlagen. Versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -11898,6 +12178,16 @@
         }
       }
     },
+    "Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This saved calculation could not be loaded. A new form is open."
+          }
+        }
+      }
+    },
     "Diesen Ordner gibt es auf dieser Ebene schon.": {
       "localizations": {
         "en": {
@@ -12407,6 +12697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shower"
+          }
+        }
+      }
+    },
+    "Dynamische Amortisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discounted payback"
           }
         }
       }
@@ -13152,6 +13452,16 @@
         }
       }
     },
+    "Einzahlungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contributions"
+          }
+        }
+      }
+    },
     "Einzeln entscheiden": {
       "localizations": {
         "en": {
@@ -13229,6 +13539,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete permanently"
+          }
+        }
+      }
+    },
+    "Endwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final value"
+          }
+        }
+      }
+    },
+    "Endwert nach Steuer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final value after tax"
           }
         }
       }
@@ -13472,6 +13802,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Planning result"
+          }
+        }
+      }
+    },
+    "Erhöhung der Rate je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual contribution increase"
           }
         }
       }
@@ -14002,6 +14342,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "First balance"
+          }
+        }
+      }
+    },
+    "Ertrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gain"
           }
         }
       }
@@ -16259,6 +16609,16 @@
         }
       }
     },
+    "Gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        }
+      }
+    },
     "Gesperrt": {
       "localizations": {
         "en": {
@@ -16370,6 +16730,16 @@
         }
       }
     },
+    "Gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find"
+          }
+        }
+      }
+    },
     "Gesucht wird nur, wenn du auf „Suchen“ tippst.": {
       "localizations": {
         "en": {
@@ -16406,6 +16776,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared (%lld)"
+          }
+        }
+      }
+    },
+    "Getilgt bis dahin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repaid by then"
+          }
+        }
+      }
+    },
+    "Getilgt im Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repaid in the year"
           }
         }
       }
@@ -16664,6 +17054,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chosen voice"
+          }
+        }
+      }
+    },
+    "Geändert am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed on %@"
           }
         }
       }
@@ -17179,6 +17579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spread more evenly"
+          }
+        }
+      }
+    },
+    "Gleichwertig mit der Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equivalent to the alternative at %@."
           }
         }
       }
@@ -18453,6 +18863,16 @@
         }
       }
     },
+    "In der Laufzeit nicht erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reached within the term."
+          }
+        }
+      }
+    },
     "In die Sicherung aufnehmen": {
       "localizations": {
         "en": {
@@ -18559,6 +18979,16 @@
         }
       }
     },
+    "Inflation je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual inflation"
+          }
+        }
+      }
+    },
     "Inhalt": {
       "localizations": {
         "en": {
@@ -18585,6 +19015,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag onto the grid"
+          }
+        }
+      }
+    },
+    "Interner Zinsfuß": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internal rate of return"
+          }
+        }
+      }
+    },
+    "Interner Zinsfuß nicht eindeutig (mehrere Vorzeichenwechsel).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The internal rate of return is ambiguous because the cash flows change sign more than once."
           }
         }
       }
@@ -18619,6 +19069,16 @@
         }
       }
     },
+    "Investition": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Investment"
+          }
+        }
+      }
+    },
     "Issue #%@": {
       "localizations": {
         "en": {
@@ -18645,6 +19105,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Year"
+          }
+        }
+      }
+    },
+    "Jahr %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld"
+          }
+        }
+      }
+    },
+    "Jahr %lld: Gib einen Betrag zwischen −100 Mio. € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld: Enter an amount between −€100 million and €100 million."
+          }
+        }
+      }
+    },
+    "Jahresüberschuss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual surplus"
+          }
+        }
+      }
+    },
+    "Je Jahr eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter each year separately"
           }
         }
       }
@@ -18860,6 +19360,16 @@
         }
       }
     },
+    "Kalkulationszins": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discount rate"
+          }
+        }
+      }
+    },
     "Kalorien": {
       "localizations": {
         "en": {
@@ -18937,6 +19447,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera for reading barcodes"
+          }
+        }
+      }
+    },
+    "Kapitalwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net present value"
+          }
+        }
+      }
+    },
+    "Kapitalwert = Summe der auf heute abgezinsten Zahlungen. Bei %@ Anschaffung wird jede Zahlung über %lld Jahre durch (1 + %@) hoch Zahlungsjahr geteilt. Der interne Zinsfuß setzt den Kapitalwert auf null. Die Amortisation misst, wann die Summe erstmals null erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net present value is the sum of discounted cash flows. With a purchase cost of %@ over %lld years, each payment is divided by (1 + %@) raised to the year of payment. The internal rate of return sets net present value to zero. Payback is when the cumulative cash flow first reaches zero."
           }
         }
       }
@@ -19052,6 +19582,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage Categories"
+          }
+        }
+      }
+    },
+    "Kaufkraft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power"
+          }
+        }
+      }
+    },
+    "Kaufkraft = %@ ÷ (1 + %@) hoch %lld. Für den nötigen künftigen Betrag multipliziert Tagwerk mit demselben Faktor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power = %@ ÷ (1 + %@) raised to %lld. Tagwerk multiplies by the same factor to calculate the required future amount."
+          }
+        }
+      }
+    },
+    "Kaufkraft in heutigen Euro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power in today's euros"
+          }
+        }
+      }
+    },
+    "Kaufkraft von heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's purchasing power"
           }
         }
       }
@@ -19292,6 +19862,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not a valid percentage"
+          }
+        }
+      }
+    },
+    "Kein interner Zinsfuß im berechneten Bereich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No internal rate of return in the calculated range."
           }
         }
       }
@@ -20473,6 +21053,46 @@
         }
       }
     },
+    "Laufende Kosten je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual fees"
+          }
+        }
+      }
+    },
+    "Laufzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term"
+          }
+        }
+      }
+    },
+    "Laufzeit in Jahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term in years"
+          }
+        }
+      }
+    },
+    "Laufzeit in Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term in months"
+          }
+        }
+      }
+    },
     "Lebensmittel": {
       "localizations": {
         "en": {
@@ -20529,6 +21149,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
+          }
+        }
+      }
+    },
+    "Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blank fields use the annual surplus and add the residual value in the final year."
           }
         }
       }
@@ -22293,6 +22923,26 @@
         }
       }
     },
+    "Monat %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month %lld"
+          }
+        }
+      }
+    },
+    "Monat der Sondertilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month of extra repayment"
+          }
+        }
+      }
+    },
     "Monat planen": {
       "localizations": {
         "en": {
@@ -22323,12 +22973,42 @@
         }
       }
     },
+    "Monatsanfang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of the month"
+          }
+        }
+      }
+    },
     "Monatsansicht ›": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Month view ›"
+          }
+        }
+      }
+    },
+    "Monatsende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of the month"
+          }
+        }
+      }
+    },
+    "Monatsrate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly payment"
           }
         }
       }
@@ -23454,6 +24134,16 @@
         }
       }
     },
+    "Noch keine gespeicherten Rechnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved calculations yet"
+          }
+        }
+      }
+    },
     "Noch leer": {
       "localizations": {
         "en": {
@@ -24183,6 +24873,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nutrients"
+          }
+        }
+      }
+    },
+    "Nötige Dauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time required"
+          }
+        }
+      }
+    },
+    "Nötige Monatsrate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required monthly payment"
+          }
+        }
+      }
+    },
+    "Nötiger Betrag in der Zukunft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount needed in the future"
           }
         }
       }
@@ -25529,6 +26249,16 @@
         }
       }
     },
+    "Prüfe die Beträge, Prozentsätze und die Laufzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the amounts, percentages, and term."
+          }
+        }
+      }
+    },
     "Prüfe …": {
       "shouldTranslate": false
     },
@@ -25759,12 +26489,72 @@
         }
       }
     },
+    "Rate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment"
+          }
+        }
+      }
+    },
+    "Rate gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly payment"
+          }
+        }
+      }
+    },
+    "Reale Rendite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real return"
+          }
+        }
+      }
+    },
     "Reasoning, Geschwindigkeit, Gründlichkeit": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning, speed, thoroughness"
+          }
+        }
+      }
+    },
+    "Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Illustrative calculation based on your assumptions. It is not investment, tax, or legal advice."
+          }
+        }
+      }
+    },
+    "Rechner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculators"
+          }
+        }
+      }
+    },
+    "Rechnung sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save calculation"
           }
         }
       }
@@ -25795,6 +26585,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rule"
+          }
+        }
+      }
+    },
+    "Rendite je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual return"
           }
         }
       }
@@ -25915,6 +26715,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ left"
+          }
+        }
+      }
+    },
+    "Restschuld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining balance"
+          }
+        }
+      }
+    },
+    "Restschuld nach der Zinsbindung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance after the fixed-rate period"
+          }
+        }
+      }
+    },
+    "Restwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Residual value"
           }
         }
       }
@@ -26425,6 +27255,16 @@
         }
       }
     },
+    "Schlechter als die Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worse than the alternative at %@."
+          }
+        }
+      }
+    },
     "Schließen": {
       "localizations": {
         "en": {
@@ -26624,6 +27464,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Debts"
+          }
+        }
+      }
+    },
+    "Schuldenfrei bei gleichem Zins nach %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid off after %@ at the same interest rate."
           }
         }
       }
@@ -27402,6 +28252,16 @@
         }
       }
     },
+    "So wird gerechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it is calculated"
+          }
+        }
+      }
+    },
     "Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden, ohne eingerichtete Ruhezeit nach 8 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.": {
       "extractionState": "stale",
       "localizations": {
@@ -27419,6 +28279,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "While the Focus is running, Tagwerk holds back notifications for tasks and deadline events. They arrive as soon as the Focus ends. If iOS does not report the end, they arrive after 4 hours at the latest. If that moment falls into the quiet hours, they arrive at the end of them. Nothing is dropped."
+          }
+        }
+      }
+    },
+    "Sollzins je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual interest rate"
+          }
+        }
+      }
+    },
+    "Sondertilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra repayment"
+          }
+        }
+      }
+    },
+    "Sondertilgung je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual extra repayment"
           }
         }
       }
@@ -27550,6 +28440,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Range of the estimate"
+          }
+        }
+      }
+    },
+    "Sparer-Pauschbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saver's allowance"
+          }
+        }
+      }
+    },
+    "Sparplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings plan"
+          }
+        }
+      }
+    },
+    "Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings goal"
           }
         }
       }
@@ -28034,6 +28954,36 @@
         }
       }
     },
+    "Startkapital": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting capital"
+          }
+        }
+      }
+    },
+    "Startwerte, Rechtsstand 2026": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default values as of 2026"
+          }
+        }
+      }
+    },
+    "Statische Amortisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple payback"
+          }
+        }
+      }
+    },
     "Stattdessen Etikett fotografieren": {
       "localizations": {
         "en": {
@@ -28201,6 +29151,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the old names"
+          }
+        }
+      }
+    },
+    "Steuer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax"
+          }
+        }
+      }
+    },
+    "Steuer (vereinfacht)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax (simplified)"
+          }
+        }
+      }
+    },
+    "Steuer beim Verkauf am Ende abziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deduct tax on sale at the end"
+          }
+        }
+      }
+    },
+    "Steuersatz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax rate"
           }
         }
       }
@@ -29177,6 +30167,16 @@
         }
       }
     },
+    "Teilfreistellung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial exemption"
+          }
+        }
+      }
+    },
     "Telefonat mit %@ für heute festgehalten.": {
       "localizations": {
         "en": {
@@ -29518,6 +30518,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text revised"
+          }
+        }
+      }
+    },
+    "Tilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repayment"
+          }
+        }
+      }
+    },
+    "Tilgungsplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repayment schedule"
           }
         }
       }
@@ -30167,6 +31187,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Days left: %lld"
+          }
+        }
+      }
+    },
+    "Vereinfachte Näherung: ohne Vorabpauschale, Kirchensteuer, Günstigerprüfung und Verlustverrechnung. Kann nach oben oder unten abweichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simplified estimate. It excludes Germany's advance lump-sum tax, church tax, lower-rate assessments, and loss offsets. Actual tax can be higher or lower."
           }
         }
       }
@@ -31964,6 +32994,16 @@
         }
       }
     },
+    "Werte: %@, Pauschbetrag %@, Teilfreistellung %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values: %@, allowance %@, partial exemption %@ · %@"
+          }
+        }
+      }
+    },
     "Widerrufen": {
       "localizations": {
         "en": {
@@ -32667,6 +33707,16 @@
         }
       }
     },
+    "Zahlungszeitpunkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment timing"
+          }
+        }
+      }
+    },
     "Zeichnung": {
       "localizations": {
         "en": {
@@ -33021,6 +34071,16 @@
         }
       }
     },
+    "Ziel %@, Startkapital %@, Rendite %@, Kosten %@ je Jahr. Tagwerk verzinst Startkapital und Monatsraten nach Kosten. Es löst nach der Rate oder nach der Zahl voller Monate bis zum Ziel auf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target %@, starting capital %@, annual return %@, annual fees %@. Tagwerk applies interest after fees to the starting capital and monthly contributions. It solves for the contribution or the number of whole months to reach the goal."
+          }
+        }
+      }
+    },
     "Ziel an %lld von %lld Tagen · Ø %@": {
       "localizations": {
         "de": {
@@ -33033,6 +34093,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal met on %1$lld of %2$lld days · avg. %3$@"
+          }
+        }
+      }
+    },
+    "Ziel ohne weitere Raten erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal reached without further payments."
           }
         }
       }
@@ -33063,6 +34133,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Target: %@"
+          }
+        }
+      }
+    },
+    "Zielbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target amount"
           }
         }
       }
@@ -33163,6 +34243,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal plans"
+          }
+        }
+      }
+    },
+    "Zinsbindung in Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed-rate period in months"
+          }
+        }
+      }
+    },
+    "Zinsen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest"
+          }
+        }
+      }
+    },
+    "Zinsen bis dahin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest paid by then"
+          }
+        }
+      }
+    },
+    "Zinsen im Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest for the year"
+          }
+        }
+      }
+    },
+    "Zinsen insgesamt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total interest"
           }
         }
       }
@@ -36196,6 +37326,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "female"
+          }
+        }
+      }
+    },
+    "wie angenommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use assumption"
           }
         }
       }
