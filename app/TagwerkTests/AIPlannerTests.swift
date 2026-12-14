@@ -959,6 +959,23 @@ extension AIPlannerTests {
         #expect(text.contains("days[0]"))
     }
 
+    @Test func instructions_dayPlanIncludeConfiguredVarietyWithoutMakingItAHardRule() {
+        let rules = DayPlannerRules(variety: .strong, focusMinutes: 75, recoveryMinutes: 20)
+        let day = AIPlanner.instructions(.day, language: .german, dayRules: rules)
+        #expect(day.contains("Zeiten und Fristen gehen vor"))
+        #expect(day.contains("Fokuslänge beträgt 75 Minuten"))
+        #expect(day.contains("6 umgekehrt angeordnete Aufgabenpaare"))
+        #expect(day.contains("20 Minuten zur Erholung"))
+        #expect(day.contains("Zwei Aufgaben mit hohem Anspruch dürfen"))
+
+        let withoutVariety = AIPlanner.instructions(.day, language: .german, dayRules: DayPlannerRules(variety: .off))
+        #expect(withoutVariety.contains("Zeiten und Fristen gehen vor"))
+        #expect(!withoutVariety.contains("Abwechslung:"))
+
+        let week = AIPlanner.instructions(.week, language: .german, dayRules: rules)
+        #expect(!week.contains("Abwechslung:"))
+    }
+
     // MARK: Side findings (plan-tomorrow, step 6)
 
     /// A day batch with a block for Fahrrad today and a week batch with a work day for Abgabe on Thursday.

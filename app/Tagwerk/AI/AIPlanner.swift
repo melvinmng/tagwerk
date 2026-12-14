@@ -593,7 +593,8 @@ final class AIPlanner {
         var text = ""
         var completed = false
         let instructions = Self.instructions(scope, longerDays: longerDays(), language: language(),
-                                             usesExpectedMinutes: usesExpectedMinutes) + Self.preferenceText(preferences())
+                                             usesExpectedMinutes: usesExpectedMinutes, dayRules: planning.settings.dayPlannerRules)
+            + Self.preferenceText(preferences())
         for try await event in responder.respond(model: model, instructions: instructions, input: input,
                                                   tools: [], jsonSchema: schema) {
             switch event {
@@ -613,7 +614,7 @@ final class AIPlanner {
     }
 
     static func instructions(_ scope: PlanScope, longerDays: LongerDays = .forDeadlines, language: VoiceLanguage,
-                             usesExpectedMinutes: Bool = false) -> String {
+                             usesExpectedMinutes: Bool = false, dayRules: DayPlannerRules = .standard) -> String {
         // Only when a task carries the field, so the text of a plan without measurements stays as it was.
         let expected = usesExpectedMinutes ? """
              expectedMinutes: erwarteter Aufwand aus bisherigen Messungen der Person; plane Blöcke mit diesem Wert \
@@ -658,8 +659,8 @@ final class AIPlanner {
             Nutze nur freeSlots des Tages; rechne keine eigenen Lücken. Zuerst Blöcke für Aufgaben, die \
             schon auf dem Tag liegen (plannedDay), dann die übrigen in Listenreihenfolge. Jeder P1, der in eine freie \
             Lücke passt, bekommt einen Block; passt keiner, steht er mit Grund in unscheduled. Ist Luft, ziehe \
-            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves.
-            """
+            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves. Zeiten und Fristen gehen vor.
+            """ + Self.varietyInstructions(dayRules)
         case .week, .month:
             return common + """
 
@@ -668,6 +669,21 @@ final class AIPlanner {
             Tagen; sie darfst du nur per moves auf andere Tage verschieben.
             """
         }
+    }
+
+    private static func varietyInstructions(_ rules: DayPlannerRules) -> String {
+        guard rules.variety != .off else { return "" }
+        let pause = rules.recoveryMinutes > 0
+            ? "Wenn es passt, lass nach einem Fokusabschnitt \(rules.recoveryMinutes) Minuten zur Erholung frei."
+            : "Mindestens \(DayPlannerConstants.defaultSeparationMinutes) freie Minuten gelten als Erholung."
+        return """
+
+        Abwechslung: load ist der Anspruch einer Aufgabe (low, medium, high). Hoher Anspruch zählt voll,
+        mittlerer zur Hälfte. Niedriger Anspruch unterbricht einen Fokusabschnitt. Fehlt load, ist die Aufgabe neutral.
+        Die Fokuslänge beträgt \(rules.focusMinutes) Minuten. Vermeide längere Folgen, soweit Zeiten und Fristen das zulassen.
+        Jede angefangene Viertelstunde über der Fokuslänge wiegt so viel wie \(rules.variety.weight) umgekehrt angeordnete Aufgabenpaare.
+        Zwei Aufgaben mit hohem Anspruch dürfen aufeinander folgen. \(pause)
+        """
     }
 
     /// The user's standing preferences as a paragraph of the instructions; empty without any.
