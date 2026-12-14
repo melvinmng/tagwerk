@@ -500,6 +500,14 @@ enum AuditAllowlist {
             "The button \"1 weitere zeigen\" under \"Jetzt melden\" (plain `Text` in a `Button` in a list row, text style `.body`): \"partially "
             + "unsupported\" in 4 of 4 repetitions at the default size (collect run 48947105098); the same finding as for the button rows and "
             + "section headers of the picker sheets above, and the AX5 run of the list checks that the text grows and wraps."),
+        Entry(auditType: .dynamicType, labels: [NSRegularExpression.escapedPattern(for: AccessibilityID.Friends.calendarExplanation)],
+              screens: ["Freunde"], reason:
+            "The calendar explanation is multiline body text. The default-size audit reported partial Dynamic Type support in CI run "
+            + "49244808819. The same run passed the AX5 test with the entire explanation between the bars and audited for clipping and contrast."),
+        Entry(auditType: .textClipped, labels: [NSRegularExpression.escapedPattern(for: AccessibilityID.Friends.calendarExplanation)],
+              screens: ["Freunde"], reason:
+            "The default-size audit in CI run 49244808819 warned that the calendar explanation might clip at a larger size. "
+            + "The separate AX5 test in that run showed the full row and passed the clipping audit."),
         Entry(auditType: .textClipped, labels: ["Jonas Weber", "Neue Person", "\\d+ Personen? übernehmen"], screens: friendSheetScreens, reason:
             "The title of the navigation bar of the three sheets (a `UILabel` of the system): \"may be clipped\" in 4 of 4 repetitions at the "
             + "default size (collect run 48947105098), the same finding as for the title of the start sheet of the reading plan above. The "

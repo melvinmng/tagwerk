@@ -7,6 +7,7 @@ class FriendsCalendarUITestCase: FriendsUITestCase {
     var question: XCUIElement { app.staticTexts[AccessibilityID.Friends.calendarQuestion].firstMatch }
     var accept: XCUIElement { app.buttons[AccessibilityID.Friends.calendarAccept].firstMatch }
     var decline: XCUIElement { app.buttons[AccessibilityID.Friends.calendarDecline].firstMatch }
+    var explanation: XCUIElement { app.staticTexts[AccessibilityID.Friends.calendarExplanation].firstMatch }
 
     func openSuggestion() {
         openFriends()
@@ -56,6 +57,8 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
 
     func testAuditCalendarSuggestion() throws {
         openSuggestion()
+        scrollPageClearOfBarEdges()
+        XCTAssertTrue(isClearOfBars(explanation), "The calendar explanation is outside the visible list")
         try AuditAllowlist.audit(app, screen: "Freunde", for: .all)
     }
 }
@@ -73,7 +76,6 @@ final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
         scrollTo(decline)
         XCTAssertGreaterThanOrEqual(decline.frame.height, 44)
 
-        let explanation = app.staticTexts[AccessibilityID.Friends.calendarExplanation].firstMatch
         dragUntilClearOfBars(explanation, towardsTopWhileAbsent: false, what: "The calendar explanation")
         try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
 
