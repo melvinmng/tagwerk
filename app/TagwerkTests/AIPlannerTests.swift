@@ -173,6 +173,33 @@ struct AIPlannerTests {
         #expect(text.contains("\"id\":\"local:Abgabe\""))
     }
 
+    @Test func planDay_inputIncludesOnlyEffectiveLoadRatings() async throws {
+        let (planner, planning) = await make()
+        settings.setLoadDefault(.low, forContainer: TaskSource.local.rawValue)
+        planning.taskLoads.setManual(.high, for: TaskID(source: .local, rawValue: "Fahrrad"))
+        planning.taskLoads.setEstimate(.medium, for: TaskID(source: .github, rawValue: "Login"))
+        responder.enqueue(Self.dayAnswer(""))
+        await planner.plan(scope: .day, anchor: today)
+
+        guard case .user(let text) = try #require(responder.calls.first?.input.first) else {
+            Issue.record("Expected the plan input as a user message")
+            return
+        }
+        let object = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        let input = try #require(object as? [String: Any])
+        let tasks = try #require(input["tasks"] as? [[String: Any]])
+        let manual = try #require(tasks.first { $0["id"] as? String == "local:Fahrrad" })
+        let listDefault = try #require(tasks.first { $0["id"] as? String == "local:Abgabe" })
+        let estimated = try #require(tasks.first { $0["id"] as? String == "github:Login" })
+        #expect(manual["load"] as? String == "high")
+        #expect(listDefault["load"] as? String == "low")
+        #expect(estimated["load"] == nil)
+
+        settings.aiLoadRatingEnabled = true
+        let optedIn = planner.makeInput(scope: .day, only: nil)
+        #expect(optedIn.tasks.first { $0.id == "github:Login" }?.ratedLoad == RatedLoad(level: .medium, source: .ai))
+    }
+
     @Test func planDay_violations_retriedOnce_thenUnscheduled() async throws {
         calendarStore.storedEvents = [event("Meeting", 18, 14, 15)]
         responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00") + "," + Self.block("github:Login", "16:00")))
@@ -486,6 +513,24 @@ struct AIPlannerTests {
         #expect(added.reason == AIPlanner.addedLocallyReason)
         #expect(added.minutes == 15)
         #expect(added.startMinutes == 600)
+    }
+
+    @Test func omittedP1_isNotAddedAfterItsDeadline() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 18, hour: 11)
+        var urgent = makeTask("Wichtig", source: .local, due: due)
+        urgent.priority = .p1
+        urgent.estimateMinutes = 30
+        local.tasks.append(urgent)
+        calendarStore.storedEvents = [event("Besprechung", 18, 10, 11)]
+        responder.enqueue(Self.dayAnswer(Self.block("github:Login", "14:00")))
+        let (planner, planning) = await make()
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.map(\.taskKey) == ["github:Login"])
+        #expect(batch.unscheduled.first { $0.taskKey == urgent.id.key }?.reason == PlanViolation.Reason.afterDue.text)
+        #expect(responder.calls.count == 1)
     }
 
     @Test func overdueRecurringP1_isPlannedWithItsEffort() async throws {
@@ -984,6 +1029,23 @@ extension AIPlannerTests {
     @Test func instructions_dayPlan_explainPlannedDay() {
         let text = AIPlanner.instructions(.day, language: .app)
         #expect(text.contains("days[0]"))
+    }
+
+    @Test func instructions_dayPlanIncludeConfiguredVarietyWithoutMakingItAHardRule() {
+        let rules = DayPlannerRules(variety: .strong, focusMinutes: 75, recoveryMinutes: 20)
+        let day = AIPlanner.instructions(.day, language: .german, dayRules: rules)
+        #expect(day.contains("Zeiten und Fristen gehen vor"))
+        #expect(day.contains("Fokuslänge beträgt 75 Minuten"))
+        #expect(day.contains("6 umgekehrt angeordnete Aufgabenpaare"))
+        #expect(day.contains("20 Minuten zur Erholung"))
+        #expect(day.contains("Zwei Aufgaben mit hohem Anspruch dürfen"))
+
+        let withoutVariety = AIPlanner.instructions(.day, language: .german, dayRules: DayPlannerRules(variety: .off))
+        #expect(withoutVariety.contains("Zeiten und Fristen gehen vor"))
+        #expect(!withoutVariety.contains("Abwechslung:"))
+
+        let week = AIPlanner.instructions(.week, language: .german, dayRules: rules)
+        #expect(!week.contains("Abwechslung:"))
     }
 
     // MARK: Side findings (plan-tomorrow, step 6)

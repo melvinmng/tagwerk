@@ -80,7 +80,8 @@ extension AIPlanner {
             let model = try await model()
             let request = try await revisionRequest(batch: batch, about: suggestion, comment: comment, refs: refs)
             let usesExpected = makeInput(scope: batch.scope, only: Set(batch.suggestions.compactMap(\.taskID))).tasks.contains { $0.expectedMinutes != nil }
-            let instructions = Self.instructions(batch.scope, longerDays: longerDays(), language: language(), usesExpectedMinutes: usesExpected)
+            let instructions = Self.instructions(batch.scope, longerDays: longerDays(), language: language(),
+                                                 usesExpectedMinutes: usesExpected, dayRules: planning.settings.dayPlannerRules)
                 + Self.preferenceText(preferences())
                 + "\n" + Self.revisionInstructions(language: language())
             var text = ""

@@ -201,8 +201,20 @@ final class AIPlanner {
             let length = max(15, min(task.sessionMinutes ?? .max, task.remainingMinutes ?? input.defaultTaskMinutes))
             guard let slot = nextFreeSlot(day, after: day.elapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: from),
                   slot.count >= length else { continue }
-            plan.blocks.append(PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)), minutes: length,
-                                         reason: Self.addedLocallyReason))
+            let block = PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)),
+                                  minutes: length, reason: Self.addedLocallyReason)
+            var candidate = plan
+            candidate.blocks.append(block)
+            let checked = validate(.day(candidate), input: input)
+            plan.unscheduled.removeAll { $0.taskId == task.id }
+            // Validate alongside the accepted blocks, so a local addition cannot displace a valid suggestion.
+            guard case .day(let accepted) = checked.accepted, accepted.blocks.contains(block),
+                  accepted.blocks.count == candidate.blocks.count else {
+                let reason = checked.violations.first { $0.taskId == task.id }?.reason ?? .overCapacity
+                plan.unscheduled.append(PlanUnscheduled(taskId: task.id, reason: reason.text))
+                continue
+            }
+            plan.blocks.append(block)
             day.blocks.append(slot.lowerBound..<(slot.lowerBound + length))
         }
         return .day(plan)
@@ -593,7 +605,8 @@ final class AIPlanner {
         var text = ""
         var completed = false
         let instructions = Self.instructions(scope, longerDays: longerDays(), language: language(),
-                                             usesExpectedMinutes: usesExpectedMinutes) + Self.preferenceText(preferences())
+                                             usesExpectedMinutes: usesExpectedMinutes, dayRules: planning.settings.dayPlannerRules)
+            + Self.preferenceText(preferences())
         for try await event in responder.respond(model: model, instructions: instructions, input: input,
                                                   tools: [], jsonSchema: schema) {
             switch event {
@@ -613,7 +626,7 @@ final class AIPlanner {
     }
 
     static func instructions(_ scope: PlanScope, longerDays: LongerDays = .forDeadlines, language: VoiceLanguage,
-                             usesExpectedMinutes: Bool = false) -> String {
+                             usesExpectedMinutes: Bool = false, dayRules: DayPlannerRules = .standard) -> String {
         // Only when a task carries the field, so the text of a plan without measurements stays as it was.
         let expected = usesExpectedMinutes ? """
              expectedMinutes: erwarteter Aufwand aus bisherigen Messungen der Person; plane Blöcke mit diesem Wert \
@@ -658,8 +671,8 @@ final class AIPlanner {
             Nutze nur freeSlots des Tages; rechne keine eigenen Lücken. Zuerst Blöcke für Aufgaben, die \
             schon auf dem Tag liegen (plannedDay), dann die übrigen in Listenreihenfolge. Jeder P1, der in eine freie \
             Lücke passt, bekommt einen Block; passt keiner, steht er mit Grund in unscheduled. Ist Luft, ziehe \
-            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves.
-            """
+            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves. Zeiten und Fristen gehen vor.
+            """ + Self.varietyInstructions(dayRules)
         case .week, .month:
             return common + """
 
@@ -668,6 +681,21 @@ final class AIPlanner {
             Tagen; sie darfst du nur per moves auf andere Tage verschieben.
             """
         }
+    }
+
+    private static func varietyInstructions(_ rules: DayPlannerRules) -> String {
+        guard rules.variety != .off else { return "" }
+        let pause = rules.recoveryMinutes > 0
+            ? "Wenn es passt, lass nach einem Fokusabschnitt \(rules.recoveryMinutes) Minuten zur Erholung frei."
+            : "Mindestens \(DayPlannerConstants.defaultSeparationMinutes) freie Minuten gelten als Erholung."
+        return """
+
+        Abwechslung: load ist der Anspruch einer Aufgabe (low, medium, high). Hoher Anspruch zählt voll,
+        mittlerer zur Hälfte. Niedriger Anspruch unterbricht einen Fokusabschnitt. Fehlt load, ist die Aufgabe neutral.
+        Die Fokuslänge beträgt \(rules.focusMinutes) Minuten. Vermeide längere Folgen, soweit Zeiten und Fristen das zulassen.
+        Jede angefangene Viertelstunde über der Fokuslänge wiegt so viel wie \(rules.variety.weight) umgekehrt angeordnete Aufgabenpaare.
+        Zwei Aufgaben mit hohem Anspruch dürfen aufeinander folgen. \(pause)
+        """
     }
 
     /// The user's standing preferences as a paragraph of the instructions; empty without any.
@@ -734,7 +762,7 @@ final class AIPlanner {
             copy.estimateMinutes = recurring.minutes
             return copy
         }
-        return makePlanInput(
+        var input = makePlanInput(
             scope: scope, days: days, tasks: tasks,
             assignments: planning.planStore.assignments(in: everything), anchors: deadlineAnchors(),
             today: today, nowMinutes: Int(now.timeIntervalSince(dayStart) / 60),
@@ -750,6 +778,16 @@ final class AIPlanner {
             expectedMinutes: expectedMinutes(tasks),
             calendar: planning.calendar
         )
+        if scope == .day {
+            let ratings = planning.settings.dayPlannerSettings
+            let stored = planning.taskLoads.all()
+            let tasksByKey = Dictionary(tasks.map { ($0.id.key, $0) }, uniquingKeysWith: { first, _ in first })
+            for index in input.tasks.indices {
+                guard let task = tasksByKey[input.tasks[index].id] else { continue }
+                input.tasks[index].ratedLoad = ratings.rating(inContainer: task.container.id, stored: stored[task.id])
+            }
+        }
+        return input
     }
 
     /// Deadline events (deadline calendars and marked events) linked to a task are that task's anchor (§11.7).

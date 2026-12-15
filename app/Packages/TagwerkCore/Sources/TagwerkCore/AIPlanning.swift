@@ -191,6 +191,8 @@ public struct PlanInputTask: Sendable, Hashable {
     /// Expected effort from the person's earlier measurements (plan P3, #162); `nil` without enough measurements.
     /// Only this number leaves the device, never the measurements themselves.
     public var expectedMinutes: Int?
+    /// Effective cognitive demand of a task on the day plan. Unrated tasks have no value.
+    public var ratedLoad: RatedLoad?
 
     public init(id: String, source: TaskSource, title: String, due: DueDate?, priority: Priority?, minutes: Int?,
                 important: Bool, plannedDay: PlanDay?, anchor: DueDate?) {
@@ -984,6 +986,7 @@ extension PlanInput {
             let id: String; let source: String; let title: String; let due: String?; let priority: String?
             let minutes: Int?; let remainingMinutes: Int?; let sessionMinutes: Int?; let latestStart: String?
             let expectedMinutes: Int?
+            let load: CognitiveLoad?
             let important: Bool; let plannedDay: String?; let deadline: String?
         }
         struct Limits: Encodable {
@@ -1043,6 +1046,7 @@ extension PlanInput {
                      sessionMinutes: task.sessionMinutes, latestStart: task.latestStart.map(dayString),
                      // Only when it differs from the estimate; then the model plans with it.
                      expectedMinutes: task.expectedMinutes == task.minutes ? nil : task.expectedMinutes,
+                     load: isDayPlan ? task.ratedLoad?.level : nil,
                      important: task.important, plannedDay: task.plannedDay.map(dayString), deadline: task.anchor.map(dueString))
             },
             omittedCount: omittedCount
