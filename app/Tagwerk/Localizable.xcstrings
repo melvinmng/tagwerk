@@ -1609,22 +1609,22 @@
         }
       }
     },
-    "%@: Gib einen Prozentsatz zwischen 0 % und 30 % ein.": {
+    "%@: Gib einen Prozentsatz zwischen 0 %% und 30 %% ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Enter a percentage between 0% and 30%."
+            "value": "%@: Enter a percentage between 0%% and 30%%."
           }
         }
       }
     },
-    "%@: Gib einen Prozentsatz zwischen −10 % und 30 % ein.": {
+    "%@: Gib einen Prozentsatz zwischen −10 %% und 30 %% ein.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Enter a percentage between −10% and 30%."
+            "value": "%@: Enter a percentage between −10%% and 30%%."
           }
         }
       }
@@ -8643,6 +8643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Expense"
+          }
+        }
+      }
+    },
+    "Ausgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expenses"
           }
         }
       }
@@ -39527,7 +39537,6 @@
       }
     },
     "automatisch": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
