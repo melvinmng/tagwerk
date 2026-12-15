@@ -54,8 +54,8 @@ struct PriorityMark: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .foregroundStyle(mark.urgency == .none ? Color.primary : Color.white)
-            .background(mark.urgency == .none ? Color.secondary.opacity(0.2) : mark.urgency.color, in: Capsule())
+            .foregroundStyle(.primary)
+            .background(mark.urgency.color.opacity(0.18), in: Capsule())
             .fixedSize()
     }
 }
@@ -403,8 +403,13 @@ struct SuggestionDetail: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(SuggestionText.title(current, calendar: planning.calendar)).font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
-                    Label(SuggestionText.sheetWhen(current, calendar: planning.calendar), systemImage: SuggestionText.symbol(current))
-                        .font(.subheadline).foregroundStyle(.purpleText)
+                    let when = SuggestionText.sheetWhen(current, calendar: planning.calendar)
+                    if typeSize.isAccessibilitySize {
+                        WrappingTextLabel(text: when, style: .subheadline)
+                    } else {
+                        Label(when, systemImage: SuggestionText.symbol(current))
+                            .font(.subheadline).foregroundStyle(.purpleText)
+                    }
                     SuggestionStateLabel(suggestion: current)
                 }
             }

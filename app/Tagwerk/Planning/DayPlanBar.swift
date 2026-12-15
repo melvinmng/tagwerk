@@ -220,11 +220,15 @@ struct DayPlanBar: View {
             : AnyLayout(HStackLayout(spacing: 8))
         return VStack(alignment: .leading, spacing: 6) {
             layout {
-                Label(DayPlanText.appliedTitle(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total),
-                      systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                let title = DayPlanText.appliedTitle(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total)
+                if typeSize.isAccessibilitySize {
+                    WrappingTextLabel(text: title, identifier: AccessibilityID.DayPlanner.applied)
+                } else {
+                    Label(title, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
+                    Spacer(minLength: 0)
+                }
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
@@ -319,7 +323,7 @@ struct DayPlanLeftOutSheet: View {
             }
             .navigationTitle("Nicht eingeplant")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } } }
             .onChange(of: entries.isEmpty) { _, empty in if empty { dismiss() } }
         }
         .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOutSheet)
