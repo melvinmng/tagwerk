@@ -16,12 +16,22 @@ struct ProbeResult: Equatable {
     var isEntirelyInThePast = false
 }
 
-/// The alternatives of a probe; they are searched from strand S4 on.
+/// The alternatives of a probe. They are searched when the draft has consequences (never otherwise, design TP-E5a), after the
+/// consequences are shown.
 enum ProbeAlternativesState: Equatable {
     case notSearched
     case searching
+    /// One or two better places; `rejected` are the nearest places that were checked and only fail at a deadline.
     case found([ProbeAlternative], rejected: [ProbeAlternative], canExtend: Bool)
     case none(rejected: [ProbeAlternative], canExtend: Bool)
+
+    /// "Suche auf 14 Tage erweitern" has something more to search.
+    var canExtend: Bool {
+        switch self {
+        case .found(_, _, let canExtend), .none(_, let canExtend): canExtend
+        case .notSearched, .searching: false
+        }
+    }
 }
 
 struct ProbeAlternative: Equatable, Identifiable {
@@ -65,6 +75,37 @@ final class EventProbeModel {
         case none
     }
 
+    /// The run a shown result comes from: everything the search for alternatives needs.
+    private struct SearchBasis {
+        var days: ProbeDays
+        var draft: EventDraft
+        var impact: ProbeImpact
+    }
+
+    private struct SearchProgress {
+        var generation: Int
+        var basis: SearchBasis
+        var checked: [CheckedProbeCandidate]
+        var horizon: Int
+    }
+
+    /// A day and a start, to tell candidates apart that two searches found by different rules.
+    private struct CandidateSlot: Hashable {
+        var day: PlanDay
+        var start: Int
+
+        init(_ candidate: ProbeCandidate) {
+            day = candidate.day
+            start = candidate.startWallMinutes
+        }
+    }
+
+    /// The search looks this many days after the day of the draft; "Suche auf 14 Tage erweitern" looks 13.
+    private static let defaultHorizon = 7
+    private static let extendedHorizon = 13
+    /// At most this many candidates are run through the pipeline in one search.
+    private static let candidateLimit = 6
+
     /// The draft; this is what gets written. Call `inputChanged()` after every change.
     var draft: EventDraft
     var travel: TravelInput = .known
@@ -76,6 +117,8 @@ final class EventProbeModel {
     private(set) var undoFailure: String?
     /// How often the pipeline ran, for the tests.
     private(set) var computationCount = 0
+    /// How many candidates of the search for alternatives were run through the pipeline, for the tests.
+    private(set) var checkedCandidateCount = 0
 
     /// The ID of the event in memory; created once per sheet.
     @ObservationIgnored private let logger = Logger(subsystem: "local.tagwerk", category: "probe")
@@ -86,6 +129,9 @@ final class EventProbeModel {
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let pause: @MainActor (Duration) async throws -> Void
     @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var searchTask: Task<Void, Never>?
+    /// What the search for alternatives of the shown result works from, and what it has checked so far.
+    @ObservationIgnored private var searchProgress: SearchProgress?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var lastAllDay: Bool
     @ObservationIgnored private var lastSeenDays: [DayPlan]
@@ -105,6 +151,10 @@ final class EventProbeModel {
         var draft = draft
         // A new event always carries Tagwerk's list, also an empty one, so the default alert of iOS is removed (#358).
         if draft.alarms == nil { draft.alarms = planning.defaultEventReminders(isAllDay: draft.isAllDay) }
+        // Without a plan calendar the draft starts without a target; the first writable calendar takes its place, so the
+        // confirmation step has a valid selection. The computation itself needs no calendar.
+        let writable = planning.writableCalendars.map(\.id)
+        if !writable.contains(draft.calendarID), let first = writable.first { draft.calendarID = first }
         self.planning = planning
         self.draft = draft
         self.calendarAccess = calendarAccess
@@ -128,6 +178,7 @@ final class EventProbeModel {
         generation += 1
         let current = generation
         pending?.cancel()
+        cancelSearch()
         pending = Task { [weak self] in
             guard let self else { return }
             do { try await pause(debounce) } catch { return }
@@ -142,12 +193,14 @@ final class EventProbeModel {
         let current = generation
         pending?.cancel()
         pending = nil
+        cancelSearch()
         await run(current)
     }
 
-    /// Returns when the computation that is pending has finished.
+    /// Returns when the computation that is pending and the search for alternatives have finished.
     func settle() async {
         await pending?.value
+        await searchTask?.value
     }
 
     /// Switching "Ganztägig" switches the default reminders with it, unless the list was changed (A5).
@@ -172,7 +225,9 @@ final class EventProbeModel {
         let access = calendarAccess()
         guard access == .fullAccess else { return .unavailable(.noCalendarAccess(access)) }
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, !draft.calendarID.isEmpty, draft.hasValidRange, draft.isAllDay || draft.end > draft.start else {
+        // The probe only reads: a missing target calendar does not stop the computation (design section 10, "Kein
+        // beschreibbarer Kalender"); the confirmation step says that nothing can be written.
+        guard !title.isEmpty, draft.hasValidRange, draft.isAllDay || draft.end > draft.start else {
             return .editing
         }
         let lastDay = PlanDay(date: max(draft.start, draft.end.addingTimeInterval(-1)), calendar: planning.calendar)
@@ -184,10 +239,10 @@ final class EventProbeModel {
                                    computedAt: planning.now(), isEntirelyInThePast: true))
     }
 
-    /// The days the draft touches.
-    private var draftDays: ClosedRange<PlanDay> {
-        let first = PlanDay(date: draft.start, calendar: planning.calendar)
-        let last = PlanDay(date: max(draft.start, draft.end.addingTimeInterval(-1)), calendar: planning.calendar)
+    /// The days a draft touches.
+    private static func days(of draft: EventDraft, calendar: Calendar) -> ClosedRange<PlanDay> {
+        let first = PlanDay(date: draft.start, calendar: calendar)
+        let last = PlanDay(date: max(draft.start, draft.end.addingTimeInterval(-1)), calendar: calendar)
         return first...max(first, last)
     }
 
@@ -201,22 +256,34 @@ final class EventProbeModel {
 
     /// Runs the pipeline for the draft as it is now. With `fresh` the plans without the draft are computed again.
     func compute(fresh: Bool = false) async -> ProbeResult {
+        await computeRun(fresh: fresh).result
+    }
+
+    /// The result of one run of the pipeline and the days it was made of, which the search for alternatives starts from.
+    private func computeRun(fresh: Bool) async -> (result: ProbeResult, basis: SearchBasis) {
         computationCount += 1
         let started = ContinuousClock.now
-        let coverage = planning.probeCoverage(for: draft)
-        let event = planning.probeEvent(for: draft, id: probeID)
+        // The input as it is when the run starts; a later input starts a run of its own.
+        let input = draft
+        let override = travelOverride
+        let coverage = planning.probeCoverage(for: input)
+        let event = planning.probeEvent(for: input, id: probeID)
         let seen = planning.days
         let reusable = fresh ? nil : cache.flatMap { $0.days == seen ? $0.plans : nil }
-        let days = await planning.probeDays(coverage: coverage, adding: event, travelOverride: travelOverride, reusing: reusable)
+        let days = await planning.probeDays(coverage: coverage, adding: event, travelOverride: override, reusing: reusable)
         cache = (seen, days.beforePlans)
         let impact = probeImpact(before: days.before, after: days.after, context: days.context)
-        let touched = draftDays
+        let touched = Self.days(of: input, calendar: planning.calendar)
         // Duration and number of days only: no title, place or time of the draft or of the calendar.
-        let elapsed = started.duration(to: .now)
-        let milliseconds = Int(elapsed.components.seconds) * 1000 + Int(elapsed.components.attoseconds / 1_000_000_000_000_000)
+        let milliseconds = Self.milliseconds(of: started.duration(to: .now))
         logger.info("probe computed in \(milliseconds, privacy: .public) ms over \(days.afterPlans.count, privacy: .public) days")
-        return ProbeResult(impact: impact, draftDays: days.afterPlans.filter { touched.contains($0.day) }, travel: days.travel,
-                           alternatives: .notSearched, computedAt: planning.now())
+        let result = ProbeResult(impact: impact, draftDays: days.afterPlans.filter { touched.contains($0.day) }, travel: days.travel,
+                                 alternatives: .notSearched, computedAt: planning.now())
+        return (result, SearchBasis(days: days, draft: input, impact: impact))
+    }
+
+    private static func milliseconds(of duration: Duration) -> Int {
+        Int(duration.components.seconds) * 1000 + Int(duration.components.attoseconds / 1_000_000_000_000_000)
     }
 
     /// One computation of generation `current`. With `previous` (a recomputation after a calendar change) the old result
@@ -235,8 +302,9 @@ final class EventProbeModel {
             return
         }
         if previous == nil { phase = .computing }
-        let result = await compute()
+        let finished = await computeRun(fresh: false)
         guard current == generation else { return }
+        let result = withSearch(finished.result, basis: finished.basis, generation: current)
         if let previous, previous.impact != result.impact {
             calendarChangedNotice = true
             phase = .preview(result)
@@ -276,6 +344,7 @@ final class EventProbeModel {
         generation += 1
         let current = generation
         pending?.cancel()
+        cancelSearch()
         pending = Task { [weak self] in
             await self?.run(current, previous: shown, wasConfirming: confirming)
         }
@@ -297,7 +366,7 @@ final class EventProbeModel {
     }
 
     /// `false` when no calendar accepts events: the confirmation step then shows a sentence instead of the button.
-    var canWrite: Bool { !planning.writableCalendars.isEmpty }
+    var canWrite: Bool { planning.writableCalendars.contains { $0.id == draft.calendarID } }
 
     /// The only place that writes. Loads the calendar again and computes again; when the result differs from the one
     /// shown, nothing is written and the new result is shown with the notice (design 9.2, like `AIPlanner.accept`).
@@ -315,11 +384,13 @@ final class EventProbeModel {
         let current = generation
         pending?.cancel()
         pending = nil
+        cancelSearch()
         phase = .writing
         await planning.reload()
         // Our own reload is no change by someone else.
         lastSeenDays = planning.days
         let fresh: ProbeResult
+        var basis: SearchBasis?
         switch early() {
         case .editing?:
             phase = .editing
@@ -329,7 +400,9 @@ final class EventProbeModel {
             return nil
         // A draft that lies in the past may be entered (a late entry); there is nothing to compute for it.
         case .result(let result)?: fresh = result
-        case nil: fresh = await compute(fresh: true)
+        case nil:
+            let finished = await computeRun(fresh: true)
+            (fresh, basis) = (finished.result, finished.basis)
         }
         guard current == generation else {
             // An input came in while the event was being checked; compute that input and write nothing.
@@ -339,7 +412,7 @@ final class EventProbeModel {
         }
         guard fresh.impact == shown.impact else {
             calendarChangedNotice = true
-            phase = .preview(fresh)
+            phase = .preview(basis.map { withSearch(fresh, basis: $0, generation: current) } ?? fresh)
             return nil
         }
         do {
@@ -348,9 +421,190 @@ final class EventProbeModel {
             phase = .accepted(created)
             return created
         } catch {
-            phase = .failed(message: TaskListModel.message(for: error), fresh)
+            // Confirmation cancelled the search. Restore it for the preview the person returns to.
+            let restored = basis.map { withSearch(fresh, basis: $0, generation: current) } ?? fresh
+            phase = .failed(message: TaskListModel.message(for: error), restored)
             return nil
         }
+    }
+
+    // MARK: Alternatives (strand S4)
+
+    /// Moves the draft to `alternative` and computes again; the duration stays. Stays a probe: nothing is written.
+    func choose(_ alternative: ProbeAlternative) async {
+        guard case .preview = phase else { return }
+        cancelSearch()
+        draft.moveStart(to: alternative.start)
+        calendarChangedNotice = false
+        await recompute()
+    }
+
+    /// "Suche auf 14 Tage erweitern": checks the places of the days 8 to 14 as well and shows the best two of all. Returns when
+    /// the search has finished. Does nothing when there is nothing more to search.
+    func extendSearch() async {
+        guard let progress = searchProgress, progress.generation == generation, progress.horizon < Self.extendedHorizon,
+              let shown = shownResult, shown.alternatives.canExtend else { return }
+        applyAlternatives(.searching, generation: progress.generation)
+        startSearch(basis: progress.basis, generation: progress.generation, horizon: Self.extendedHorizon, checked: progress.checked)
+        await searchTask?.value
+    }
+
+    /// What the texts of the alternatives say about the search: the stretch a place needs (the draft with its trips) and how many
+    /// days were searched (7, or 14 after the search was extended). `nil` while no search belongs to the shown result.
+    struct SearchSummary: Equatable {
+        var neededMinutes: Int
+        var days: Int
+        var travelBefore: Int
+        var travelAfter: Int
+    }
+
+    var searchSummary: SearchSummary? {
+        guard let progress = searchProgress, progress.generation == generation else { return nil }
+        let draft = progress.basis.draft
+        let trips = Self.tripLengths(in: progress.basis.days.after)
+        let minutes = Int((draft.end.timeIntervalSince(draft.start) / 60).rounded())
+        return SearchSummary(neededMinutes: trips.before + minutes + trips.after,
+                             days: progress.horizon == Self.defaultHorizon ? Self.defaultHorizon : Self.extendedHorizon + 1,
+                             travelBefore: trips.before, travelAfter: trips.after)
+    }
+
+    private var shownResult: ProbeResult? {
+        switch phase {
+        case .preview(let result), .confirming(let result), .failed(_, let result): result
+        default: nil
+        }
+    }
+
+    private func cancelSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        searchProgress = nil
+    }
+
+    /// `result` with the state "searching" when the draft has consequences to improve, and the search started. The search
+    /// begins after the caller has set the phase; it is the consequences that appear first.
+    private func withSearch(_ result: ProbeResult, basis: SearchBasis, generation current: Int) -> ProbeResult {
+        guard result.impact.hasConsequences, !result.isEntirelyInThePast, !basis.draft.isAllDay else { return result }
+        var shown = result
+        shown.alternatives = .searching
+        startSearch(basis: basis, generation: current, horizon: Self.defaultHorizon, checked: [])
+        return shown
+    }
+
+    private func startSearch(basis: SearchBasis, generation current: Int, horizon: Int, checked: [CheckedProbeCandidate]) {
+        searchTask?.cancel()
+        searchProgress = SearchProgress(generation: current, basis: basis, checked: checked, horizon: horizon)
+        searchTask = Task { [weak self] in
+            await self?.runSearch(generation: current)
+        }
+    }
+
+    /// Writes the state of the alternatives into the result that is shown, unless the input has moved on or the event is
+    /// being written.
+    private func applyAlternatives(_ state: ProbeAlternativesState, generation current: Int) {
+        guard current == generation else { return }
+        switch phase {
+        case .preview(var result):
+            result.alternatives = state
+            phase = .preview(result)
+        case .confirming(var result):
+            result.alternatives = state
+            phase = .confirming(result)
+        case .failed(let message, var result):
+            result.alternatives = state
+            phase = .failed(message: message, result)
+        default: break
+        }
+    }
+
+    /// Checks the candidates the way the draft itself was checked, each with the plans of the days it touches, and keeps the
+    /// best two. Reads only. The candidates are the places of `probeCandidates`; on an extended search the ones of an earlier
+    /// search are not checked again, and the best two come from all of them.
+    private func runSearch(generation current: Int) async {
+        guard let progress = searchProgress, progress.generation == current else { return }
+        let started = ContinuousClock.now
+        let basis = progress.basis
+        let draft = basis.draft
+        let calendar = planning.calendar
+        let original = Self.originalCandidate(of: draft, calendar: calendar)
+        let minutes = Int((draft.end.timeIntervalSince(draft.start) / 60).rounded())
+        let trips = Self.tripLengths(in: basis.days.after)
+        let known = Set(progress.checked.map { CandidateSlot($0.candidate) })
+        let found = probeCandidates(original: original, minutes: minutes, travelBefore: trips.before, travelAfter: trips.after,
+                                    days: basis.days.before, context: basis.days.context, horizonDays: progress.horizon,
+                                    limit: Self.candidateLimit + known.count, isAllDay: draft.isAllDay)
+            .filter { !known.contains(CandidateSlot($0)) }
+            .prefix(Self.candidateLimit)
+        // Each candidate is a draft at another time; it gets the period a draft there would get, so that its result is the one
+        // the sheet shows when the candidate is chosen.
+        let items = found.map { candidate -> (candidate: ProbeCandidate, draft: EventDraft, coverage: ProbeCoverage) in
+            var moved = draft
+            moved.moveStart(to: candidate.day.date(wallMinutes: candidate.startWallMinutes, calendar: calendar))
+            return (candidate, moved, planning.probeCoverage(for: moved))
+        }
+        var checked = progress.checked
+        if !items.isEmpty {
+            let lower = items.map { $0.coverage.range.lowerBound }.min() ?? basis.days.context.coverage.range.lowerBound
+            let upper = items.map { $0.coverage.range.upperBound }.max() ?? basis.days.context.coverage.range.upperBound
+            let wanted = min(lower, basis.days.beforePlans.first?.day ?? lower)...max(upper, basis.days.beforePlans.last?.day ?? upper)
+            let plans = await planning.probeWidenedPlans(basis.days.beforePlans, to: wanted)
+            let override = travelOverride
+            for item in items {
+                guard !Task.isCancelled, current == generation else { return }
+                let event = planning.probeEvent(for: item.draft, id: probeID)
+                let days = await planning.probeDays(coverage: item.coverage, adding: event, travelOverride: override, reusing: plans)
+                guard !Task.isCancelled, current == generation else { return }
+                checked.append((item.candidate, probeImpact(before: days.before, after: days.after, context: days.context)))
+                checkedCandidateCount += 1
+            }
+        }
+        guard !Task.isCancelled, current == generation else { return }
+        var finished = progress
+        finished.checked = checked
+        searchProgress = finished
+
+        let best = probeAlternatives(checked, original: (original, basis.impact))
+        let rejected = probeRejected(checked, original: (original, basis.impact))
+        func alternative(_ item: CheckedProbeCandidate) -> ProbeAlternative {
+            let start = item.candidate.day.date(wallMinutes: item.candidate.startWallMinutes, calendar: calendar)
+            return ProbeAlternative(candidate: item.candidate, impact: item.impact, start: start,
+                                    end: start.addingTimeInterval(draft.end.timeIntervalSince(draft.start)))
+        }
+        // Another search has something to add only when the period reaches days that the first one did not search.
+        let last = basis.days.context.coverage.range.upperBound
+        let reachNow = min(original.day.adding(days: progress.horizon, calendar: calendar), last)
+        let reachMore = min(original.day.adding(days: Self.extendedHorizon, calendar: calendar), last)
+        let canExtend = progress.horizon < Self.extendedHorizon && reachMore > reachNow
+        let state: ProbeAlternativesState = best.isEmpty
+            ? .none(rejected: rejected.map(alternative), canExtend: canExtend)
+            : .found(best.map(alternative), rejected: rejected.map(alternative), canExtend: canExtend)
+        applyAlternatives(state, generation: current)
+        // Counts only: no title, place or time of the draft or of the calendar.
+        let milliseconds = Self.milliseconds(of: started.duration(to: .now))
+        logger.info("probe alternatives checked in \(milliseconds, privacy: .public) ms: \(items.count, privacy: .public) candidates")
+    }
+
+    /// The place of the draft as a candidate: its day and its start on the wall clock.
+    private static func originalCandidate(of draft: EventDraft, calendar: Calendar) -> ProbeCandidate {
+        let time = calendar.dateComponents([.hour, .minute], from: draft.start)
+        return ProbeCandidate(day: PlanDay(date: draft.start, calendar: calendar),
+                              startWallMinutes: (time.hour ?? 0) * 60 + (time.minute ?? 0), rule: .sameDayNearest)
+    }
+
+    /// The trips of the draft before and after it, in minutes, as the plans with the draft have them.
+    private static func tripLengths(in days: [ProbeDay]) -> (before: Int, after: Int) {
+        var before = 0, after = 0
+        for day in days {
+            guard let placement = day.draft, let range = placement.range else { continue }
+            for trip in placement.travel {
+                if trip.upperBound <= range.lowerBound {
+                    before = max(before, trip.count)
+                } else if trip.lowerBound >= range.upperBound {
+                    after = max(after, trip.count)
+                }
+            }
+        }
+        return (before, after)
     }
 
     /// "Rückgängig" of the capsule: deletes exactly the event that was created.

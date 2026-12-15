@@ -123,6 +123,59 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventEdit {
+        /// The field "Ort" of the event form.
+        static let location = "eventEdit.location"
+        /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
+        static let checkConsequences = "eventEdit.checkConsequences"
+    }
+
+    enum EventProbe {
+        /// The "＋" menu of "Planen" and its two entries.
+        static let plusMenu = "plan.addMenu"
+        static let menuNewEvent = "plan.addMenu.newEvent"
+        static let menuProbe = "plan.addMenu.probe"
+        /// The sheet "Terminprobe": the button in the navigation bar that leaves it ("Verwerfen", "Schließen" without calendar access).
+        static let discard = "eventProbe.discard"
+        /// The input.
+        static let title = "eventProbe.title"
+        static let location = "eventProbe.location"
+        static let allDay = "eventProbe.allDay"
+        static let duration = "eventProbe.duration"
+        static let travelMinutes = "eventProbe.travelMinutes"
+        static let noTravel = "eventProbe.noTravel"
+        /// The sentence that names the result, the sections and the entries.
+        static let summary = "eventProbe.summary"
+        static let timeline = "eventProbe.timeline"
+        static let timelineEntry = "eventProbe.timelineEntry"
+        static let draftBlock = "eventProbe.draftBlock"
+        static let freeTime = "eventProbe.freeTime"
+        static let deadlines = "eventProbe.deadlines"
+        static let displaced = "eventProbe.displaced"
+        static let coverageNote = "eventProbe.coverageNote"
+        static let note = "eventProbe.note"
+        /// "Übernehmen …" in the bar at the bottom.
+        static let accept = "eventProbe.accept"
+        /// The confirmation sheet: "Termin eintragen" or "Trotzdem eintragen", and "Zurück zur Probe".
+        static let confirmWrite = "eventProbe.confirm.write"
+        static let confirmBack = "eventProbe.confirm.back"
+        static let confirmCalendar = "eventProbe.confirm.calendar"
+        static let noWritableCalendar = "eventProbe.confirm.noCalendar"
+        /// "Einstellungen öffnen" of the state without calendar access.
+        static let openSettings = "eventProbe.openSettings"
+
+        enum Alternatives {
+            static let searching = "probe.alternatives.searching"
+            static let row = "probe.alternatives.row"
+            static let choose = "probe.alternatives.choose"
+            static let compare = "probe.alternatives.compare"
+            static let none = "probe.alternatives.none"
+            static let extend = "probe.alternatives.extend"
+            static let changeInput = "probe.alternatives.changeInput"
+            static let rejected = "probe.alternatives.rejected"
+        }
+    }
+
     enum Shopping {
         /// The entries "Erledigte entfernen (N)" and "Liste leeren (N) …" of the menu; the number in the title changes.
         static let removeCompleted = "shopping.removeCompleted"

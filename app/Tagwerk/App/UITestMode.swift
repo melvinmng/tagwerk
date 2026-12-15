@@ -56,6 +56,9 @@ enum UITestMode {
     static let friendsArgument = "-TagwerkUITestFriends"
     /// Adds the past meeting for the calendar suggestion tests.
     static let friendsCalendarArgument = "-TagwerkUITestFriendsCalendar"
+    /// `-TagwerkUITestProbe <name>`: "Planen" opens the sheet "Terminprobe" at launch with the draft or the state that the name stands
+    /// for (see `EventProbeScenario`).
+    static let probeArgument = "-TagwerkUITestProbe"
     /// `-TagwerkUITestWaiting`: the demo data holds six local tasks with a waiting mark and two marks whose task is gone (one of them
     /// only shows with `-TagwerkUITestGitHubTasks`). Without it there are no marks, so every list looks like it did before "Warte auf"
     /// and the other UI tests keep their rows.
@@ -78,6 +81,13 @@ enum UITestMode {
     /// Whether the demo data holds friends and the contact picker is replaced (`-TagwerkUITestFriends`).
     static var isFriendsRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(friendsArgument) }
     static var isFriendsCalendarRequested: Bool { isFriendsRequested && ProcessInfo.processInfo.arguments.contains(friendsCalendarArgument) }
+
+    /// The name of the scenario of `-TagwerkUITestProbe`, `nil` without the argument.
+    static var probeScenario: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isActive, let index = arguments.firstIndex(of: probeArgument), index + 1 < arguments.count else { return nil }
+        return arguments[index + 1]
+    }
 
     /// Whether the demo data holds waiting marks (`-TagwerkUITestWaiting`).
     static var isWaitingRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(waitingArgument) }
