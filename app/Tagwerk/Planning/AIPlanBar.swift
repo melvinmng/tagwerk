@@ -23,6 +23,7 @@ struct AIPlanBar: View {
     private var suggestions: [PlanSuggestion] { batches.flatMap(\.suggestions) }
     private var unscheduledCount: Int { batches.reduce(0) { $0 + $1.unscheduled.count } }
     private var riskCount: Int { batches.reduce(0) { $0 + $1.risks.count } }
+    private var warnings: [DayPlanWarning] { batches.flatMap(\.warnings) }
 
     /// Hidden when the whole period lies in the past.
     var isVisible: Bool { pageExtras != nil || planning.days.contains { !$0.isPast } }
@@ -61,7 +62,7 @@ struct AIPlanBar: View {
             if let notice = planner.notice {
                 Text(notice).foregroundStyle(.secondaryText)
             }
-            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 {
+            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 && warnings.isEmpty {
                 actions(retry: isFailed)
             } else {
                 summary
@@ -80,6 +81,10 @@ struct AIPlanBar: View {
     private var summary: some View {
         if let text = batches.compactMap(\.summary).last {
             Label(text, systemImage: "sparkles").font(.subheadline).foregroundStyle(.primary)
+        }
+        ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+            let text = DayPlanText.warning(warning) { key in suggestions.first { $0.taskKey == key }?.title ?? key }
+            Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
         }
         // In the day, longer hours and moves are rows of the bar (mockup AO1); the grid shows the blocks.
         if scope == .day {

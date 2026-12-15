@@ -105,6 +105,47 @@ struct AIPlannerTests {
         #expect(calendarStore.storedEvents.isEmpty)
     }
 
+    @Test func demandingDayReportsASoftWarningWithoutRetrying() async throws {
+        let (planner, planning) = await make()
+        for id in ["local:Fahrrad", "github:Login"] {
+            let task = try #require(TaskID(key: id))
+            planning.taskLoads.setManual(.high, for: task)
+        }
+        responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00") + "," + Self.block("github:Login", "15:00")))
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.count == 2)
+        #expect(batch.warnings.contains { if case .strainStretch = $0 { true } else { false } })
+        #expect(responder.calls.count == 1)
+    }
+
+    @Test func dayRetryWithEqualViolationsKeepsTheLessDemandingSequence() async throws {
+        let (planner, planning) = await make()
+        settings.dayPlannerRules = DayPlannerRules(variety: .strong, focusMinutes: 45)
+        for id in ["local:Fahrrad", "github:Login"] {
+            let task = try #require(TaskID(key: id))
+            planning.taskLoads.setManual(.high, for: task)
+        }
+        let unknown = Self.block("local:unknown", "16:30")
+        let first = [Self.block("local:Fahrrad", "14:00"), Self.block("github:Login", "15:30"), unknown]
+        let second = [Self.block("local:Fahrrad", "14:00"), Self.block("github:Login", "15:00"), unknown]
+        responder.enqueue(Self.dayAnswer(first.joined(separator: ",")))
+        responder.enqueue(Self.dayAnswer(second.joined(separator: ",")))
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.first { $0.taskKey == "github:Login" }?.startMinutes == 15 * 60 + 30)
+        #expect(responder.calls.count == 2)
+        guard case .user(let retry) = try #require(responder.calls.last?.input.last) else {
+            Issue.record("Expected a retry message")
+            return
+        }
+        #expect(retry.contains("Optionale Hinweise zur Abwechslung"))
+    }
+
     @Test func planDay_inputContainsSelectedTasksAsJSON() async throws {
         responder.enqueue(Self.dayAnswer(""))
         let (planner, _) = await make()
@@ -144,6 +185,53 @@ struct AIPlannerTests {
         settings.aiLoadRatingEnabled = true
         let optedIn = planner.makeInput(scope: .day, only: nil)
         #expect(optedIn.tasks.first { $0.id == "github:Login" }?.ratedLoad == RatedLoad(level: .medium, source: .ai))
+    }
+
+    @Test func explicitLoadEstimateRequiresOptInAndNetwork_andWritesOnlyMissingValues() async throws {
+        let (planner, planning) = await make()
+        let known = TaskID(source: .local, rawValue: "Fahrrad")
+        let missing = TaskID(source: .github, rawValue: "Login")
+        settings.setLoadDefault(.low, forContainer: TaskSource.local.rawValue)
+        planning.taskLoads.setManual(.high, for: known)
+
+        await planner.estimateTaskLoads(isOnline: true)
+        settings.aiLoadRatingEnabled = true
+        await planner.estimateTaskLoads(isOnline: false)
+        #expect(responder.calls.isEmpty)
+        #expect(planning.taskLoads.stored(for: missing) == nil)
+
+        responder.enqueue(#"{"loads":[{"taskId":"github:Login","level":"medium"},{"taskId":"local:Fahrrad","level":"low"},{"taskId":"local:Abgabe","level":"high"}]}"#)
+        await planner.estimateTaskLoads(isOnline: true)
+        let request = try #require(responder.calls.first)
+        #expect(request.schema == "task_loads")
+        guard case .user(let input) = try #require(request.input.first) else {
+            Issue.record("Expected an estimation request")
+            return
+        }
+        #expect(input.contains("github:Login"))
+        #expect(!input.contains("local:Fahrrad"))
+        #expect(!input.contains("local:Abgabe"))
+        #expect(planning.taskLoads.stored(for: missing)?.source == .ai)
+        #expect(planning.taskLoads.stored(for: missing)?.level == .medium)
+        #expect(planning.taskLoads.stored(for: known)?.level == .high)
+        #expect(planning.suggestionBatches.isEmpty)
+    }
+
+    @Test func dayPlanningOffersTheEstimateSchemaOnlyWithOptIn() async throws {
+        let (planner, planning) = await make()
+        let missing = TaskID(source: .github, rawValue: "Login")
+        let response = #"{"blocks":[],"loads":[{"taskId":"github:Login","level":"medium"}]}"#
+        responder.enqueue(response)
+        await planner.plan(scope: .day, anchor: today)
+        #expect(!String(decoding: responder.schemas[0], as: UTF8.self).contains(#""loads""#))
+        #expect(planning.taskLoads.stored(for: missing) == nil)
+
+        settings.aiLoadRatingEnabled = true
+        responder.enqueue(response)
+        await planner.plan(scope: .day, anchor: today)
+        #expect(String(decoding: responder.schemas[1], as: UTF8.self).contains(#""loads""#))
+        #expect(planning.taskLoads.stored(for: missing)?.source == .ai)
+        #expect(planning.taskLoads.stored(for: missing)?.level == .medium)
     }
 
     @Test func planDay_violations_retriedOnce_thenUnscheduled() async throws {

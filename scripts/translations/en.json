@@ -3786,5 +3786,12 @@
   "Finanzen (verschlüsselt)": "Finance (encrypted)",
   "Finanzen: nur in einer verschlüsselten Sicherung": "Finance: only in an encrypted backup",
   "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.": "The finance data on this iPhone will be replaced. The safety copy does not contain them because backup encryption is off.",
-  "Warte-Vermerke mit Person und Notiz": "Waiting marks with person and note"
+  "Warte-Vermerke mit Person und Notiz": "Waiting marks with person and note",
+  "Anspruch schätzen": "Estimate task demand",
+  "Anspruchsschätzung abgeschlossen.": "Task demand estimation complete.",
+  "Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.": "When you select Estimate task demand, ChatGPT receives the identifier, title, duration, priority and due date of open, unrated tasks. When you choose to plan with AI, it can also estimate demand for the tasks you send.",
+  "Fehlenden Anspruch von der KI schätzen lassen": "Let AI estimate missing task demand",
+  "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.": "All open tasks already have a demand rating.",
+  "Für die KI-Schätzung bei ChatGPT anmelden.": "Sign in to ChatGPT to estimate task demand.",
+  "Ohne Internetverbindung ist keine KI-Schätzung möglich.": "An internet connection is required to estimate task demand with AI."
 }

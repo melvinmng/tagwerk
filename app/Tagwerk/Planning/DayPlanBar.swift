@@ -133,6 +133,9 @@ struct DayPlanBar: View {
                 .font(.caption).foregroundStyle(.secondaryText)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.outdated)
         }
+        if environment.settings.aiLoadRatingEnabled {
+            TaskLoadEstimateButton(taskKeys: Set(batch.taskKeys))
+        }
         if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty {
             failureLines(outcome)
         }
