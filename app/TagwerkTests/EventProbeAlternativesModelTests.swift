@@ -204,12 +204,16 @@ struct EventProbeAlternativesModelTests {
         }
         #expect(rejected.isEmpty)
         #expect(canExtend)
+        #expect(model.searchSummary?.days == 7)
+        #expect(model.searchSummary?.extensionDays == 14)
         await model.extendSearch()
         let result = try found(model)
         // The 30th is 11 days after the draft.
         #expect(result.places.first?.start == harness.at(30, 14))
         #expect(result.places.allSatisfy { $0.impact.score < first.impact.score })
         #expect(!result.canExtend)
+        #expect(model.searchSummary?.days == 14)
+        #expect(model.searchSummary?.isExtended == true)
         #expect(harness.calendarStore.writes == writes)
         // Nothing more to extend: a second call changes nothing.
         let count = model.checkedCandidateCount
@@ -220,18 +224,56 @@ struct EventProbeAlternativesModelTests {
     @Test func canExtend_isFalseAtTheEndOfTheCoverage() async throws {
         let harness = try ProbeHarness()
         // Monday 7 December is 19 days from today: the period ends on 8 December, the day after the draft.
-        harness.store("Seminar", from: harness.date(12, 7, 14))
+        harness.store("Morning conference", from: harness.date(12, 7, 9), minutes: 180)
+        harness.store("Afternoon conference", from: harness.date(12, 7, 14), minutes: 240)
+        harness.store("All-day conference", from: harness.date(12, 8, 9), minutes: 540)
         let planning = await harness.makeModel()
         let model = make(planning, harness.draft("Zahnarzt", from: harness.date(12, 7, 14)))
         await model.recompute()
         await model.settle()
         let result = try found(model)
+        #expect(result.places.count == 1)
         #expect(!result.canExtend)
+        #expect(model.searchSummary?.days == 1)
+        #expect(model.searchSummary?.extensionDays == nil)
         let coverage = try #require(preview(model)).impact.coverage
         #expect(coverage.kind == .capped)
         #expect(result.places.allSatisfy { PlanDay(date: $0.start, calendar: harness.calendar) <= coverage.range.upperBound })
         // The nearest free hour of the day of the draft, before the seminar.
         #expect(result.places.first?.start == harness.date(12, 7, 13))
+    }
+
+    @Test func extend_isClippedToTheCoverage() async throws {
+        let harness = try ProbeHarness()
+        harness.store("Seminar", from: harness.at(30, 14))
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.at(30, 14)))
+        await model.recompute()
+        await model.settle()
+
+        #expect(try found(model).canExtend)
+        #expect(model.searchSummary?.days == 7)
+        // The coverage ends on December 8: eight following days plus the draft day.
+        #expect(model.searchSummary?.extensionDays == 9)
+
+        await model.extendSearch()
+        #expect(try found(model).canExtend == false)
+        #expect(model.searchSummary?.days == 9)
+        #expect(model.searchSummary?.isExtended == true)
+        #expect(model.searchSummary?.extensionDays == nil)
+    }
+
+    @Test func lastCoveredDay_reportsSameDayOnly() async throws {
+        let harness = try ProbeHarness()
+        harness.store("Konferenz", from: harness.date(12, 8, 9), minutes: 540)
+        let planning = await harness.makeModel()
+        let model = make(planning, harness.draft("Zahnarzt", from: harness.date(12, 8, 14)))
+        await model.recompute()
+        await model.settle()
+
+        #expect(preview(model)?.alternatives == .none(rejected: [], canExtend: false))
+        #expect(model.searchSummary?.days == 0)
+        #expect(model.searchSummary?.extensionDays == nil)
     }
 
     @Test func extending_withNothingToExtend_doesNothing() async throws {

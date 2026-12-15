@@ -80,6 +80,12 @@ final class EventProbeModel {
         var days: ProbeDays
         var draft: EventDraft
         var impact: ProbeImpact
+
+        var availableFollowUpDays: Int {
+            let context = days.context
+            let draftDay = PlanDay(date: draft.start, calendar: context.calendar)
+            return draftDay.days(to: context.coverage.range.upperBound, calendar: context.calendar)
+        }
     }
 
     private struct SearchProgress {
@@ -87,6 +93,13 @@ final class EventProbeModel {
         var basis: SearchBasis
         var checked: [CheckedProbeCandidate]
         var horizon: Int
+
+        var searchedFollowUpDays: Int { min(horizon, basis.availableFollowUpDays) }
+
+        func extensionDays(upTo horizon: Int) -> Int? {
+            let extendedFollowUpDays = min(horizon, basis.availableFollowUpDays)
+            return extendedFollowUpDays > searchedFollowUpDays ? extendedFollowUpDays + 1 : nil
+        }
     }
 
     /// A day and a start, to tell candidates apart that two searches found by different rules.
@@ -449,11 +462,13 @@ final class EventProbeModel {
         await searchTask?.value
     }
 
-    /// What the texts of the alternatives say about the search: the stretch a place needs (the draft with its trips) and how many
-    /// days were searched (7, or 14 after the search was extended). `nil` while no search belongs to the shown result.
+    /// The required stretch and the days within coverage. The extended search counts the draft day as part of its period.
+    /// `nil` while no search belongs to the shown result.
     struct SearchSummary: Equatable {
         var neededMinutes: Int
         var days: Int
+        var isExtended: Bool
+        var extensionDays: Int?
         var travelBefore: Int
         var travelAfter: Int
     }
@@ -463,8 +478,10 @@ final class EventProbeModel {
         let draft = progress.basis.draft
         let trips = Self.tripLengths(in: progress.basis.days.after)
         let minutes = Int((draft.end.timeIntervalSince(draft.start) / 60).rounded())
+        let isExtended = progress.horizon == Self.extendedHorizon
         return SearchSummary(neededMinutes: trips.before + minutes + trips.after,
-                             days: progress.horizon == Self.defaultHorizon ? Self.defaultHorizon : Self.extendedHorizon + 1,
+                             days: max(0, progress.searchedFollowUpDays + (isExtended ? 1 : 0)),
+                             isExtended: isExtended, extensionDays: progress.extensionDays(upTo: Self.extendedHorizon),
                              travelBefore: trips.before, travelAfter: trips.after)
     }
 
@@ -531,7 +548,7 @@ final class EventProbeModel {
         let trips = Self.tripLengths(in: basis.days.after)
         let known = Set(progress.checked.map { CandidateSlot($0.candidate) })
         let found = probeCandidates(original: original, minutes: minutes, travelBefore: trips.before, travelAfter: trips.after,
-                                    days: basis.days.before, context: basis.days.context, horizonDays: progress.horizon,
+                                    days: basis.days.before, context: basis.days.context, horizonDays: progress.searchedFollowUpDays,
                                     limit: Self.candidateLimit + known.count, isAllDay: draft.isAllDay)
             .filter { !known.contains(CandidateSlot($0)) }
             .prefix(Self.candidateLimit)
@@ -571,10 +588,7 @@ final class EventProbeModel {
                                     end: start.addingTimeInterval(draft.end.timeIntervalSince(draft.start)))
         }
         // Another search has something to add only when the period reaches days that the first one did not search.
-        let last = basis.days.context.coverage.range.upperBound
-        let reachNow = min(original.day.adding(days: progress.horizon, calendar: calendar), last)
-        let reachMore = min(original.day.adding(days: Self.extendedHorizon, calendar: calendar), last)
-        let canExtend = progress.horizon < Self.extendedHorizon && reachMore > reachNow
+        let canExtend = progress.extensionDays(upTo: Self.extendedHorizon) != nil
         let state: ProbeAlternativesState = best.isEmpty
             ? .none(rejected: rejected.map(alternative), canExtend: canExtend)
             : .found(best.map(alternative), rejected: rejected.map(alternative), canExtend: canExtend)

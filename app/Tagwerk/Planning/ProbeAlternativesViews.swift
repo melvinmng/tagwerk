@@ -36,12 +36,14 @@ struct ProbeAlternativesSection: View {
                     }
                 }
                 if places.count == 1, let summary = model.searchSummary {
-                    Text(text.onlyOne(neededMinutes: summary.neededMinutes, days: summary.days))
+                    Text(text.onlyOne(neededMinutes: summary.neededMinutes, days: summary.days, isExtended: summary.isExtended))
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
                 Button(text.compareButton, systemImage: "rectangle.split.2x1") { comparing = true }
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.compare)
-                if canExtend { extendButton }
+                if canExtend, let days = model.searchSummary?.extensionDays {
+                    extendButton(toDays: days)
+                }
                 if let footnote = text.rejectedFootnote(rejected) {
                     Text(footnote).font(.footnote).foregroundStyle(.secondaryText)
                         .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.rejected)
@@ -64,8 +66,8 @@ struct ProbeAlternativesSection: View {
         }
     }
 
-    private var extendButton: some View {
-        Button(text.extend(toDays: 14), systemImage: "calendar.badge.plus") { Task { await model.extendSearch() } }
+    private func extendButton(toDays days: Int) -> some View {
+        Button(text.extend(toDays: days), systemImage: "calendar.badge.plus") { Task { await model.extendSearch() } }
             .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
     }
 }
@@ -105,11 +107,11 @@ struct ProbeNoAlternativeView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text.noneTitle).font(.headline)
             if let summary {
-                Text(text.noneDetail(neededMinutes: summary.neededMinutes, days: summary.days))
+                Text(text.noneDetail(neededMinutes: summary.neededMinutes, days: summary.days, isExtended: summary.isExtended))
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
-            if canExtend {
-                Button(text.extend(toDays: 14), systemImage: "calendar.badge.plus", action: extend)
+            if canExtend, let days = summary?.extensionDays {
+                Button(text.extend(toDays: days), systemImage: "calendar.badge.plus", action: extend)
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
             }
             if let changeInput {

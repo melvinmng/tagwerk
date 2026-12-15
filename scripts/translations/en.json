@@ -4331,5 +4331,11 @@
   "Monatliche Aufgabe angelegt": "Monthly task created",
   "Monatlich an die Stände erinnern": "Remind me monthly to enter balances",
   "Kündigungsfristen als Aufgabe anbieten": "Offer a task for cancellation deadlines",
-  "Kontostände eintragen als Aufgabe anbieten": "Offer a task to record account balances"
+  "Kontostände eintragen als Aufgabe anbieten": "Offer a task to record account balances",
+  "Am Tag des Entwurfs ist keine Strecke von %@ frei, die keine Frist gefährdet.": "On the draft day, there is no free stretch of %@ that does not put a deadline at risk.",
+  "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": "Through the next day, there is no free stretch of %@ that does not put a deadline at risk.",
+  "Im Suchzeitraum von %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": "In the %1$lld-day search period, there is no free stretch of %2$@ that does not put a deadline at risk.",
+  "Am Tag des Entwurfs ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "On the draft day, there is no other free stretch of %@ that does not put a deadline at risk.",
+  "Bis zum nächsten Tag ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "Through the next day, there is no other free stretch of %@ that does not put a deadline at risk.",
+  "Im Suchzeitraum von %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "In the %1$lld-day search period, there is no other free stretch of %2$@ that does not put a deadline at risk."
 }

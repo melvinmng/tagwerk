@@ -60,8 +60,19 @@ struct EventProbeAlternativesText {
     }
 
     /// "In den nächsten 7 Tagen ist sonst keine Strecke von 1 h 40 frei, die keine Frist gefährdet."
-    func onlyOne(neededMinutes: Int, days: Int) -> String {
-        String(localized: "In den nächsten \(days) Tagen ist sonst keine Strecke von \(CapacityText.duration(neededMinutes)) frei, die keine Frist gefährdet.")
+    func onlyOne(neededMinutes: Int, days: Int, isExtended: Bool = false) -> String {
+        let duration = CapacityText.duration(neededMinutes)
+        if isExtended {
+            return String(localized: "Im Suchzeitraum von \(days) Tagen ist sonst keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        }
+        switch days {
+        case 0:
+            return String(localized: "Am Tag des Entwurfs ist sonst keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        case 1:
+            return String(localized: "Bis zum nächsten Tag ist sonst keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        default:
+            return String(localized: "In den nächsten \(days) Tagen ist sonst keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        }
     }
 
     /// "Setzt den Entwurf auf diese Zeit. Trägt nichts ein." (hint of the button).
@@ -124,8 +135,19 @@ struct EventProbeAlternativesText {
     var noneTitle: String { String(localized: "Keine Alternative gefunden") }
 
     /// "In den nächsten 7 Tagen ist keine Strecke von 8 h frei, die keine Frist gefährdet."
-    func noneDetail(neededMinutes: Int, days: Int) -> String {
-        String(localized: "In den nächsten \(days) Tagen ist keine Strecke von \(CapacityText.duration(neededMinutes)) frei, die keine Frist gefährdet.")
+    func noneDetail(neededMinutes: Int, days: Int, isExtended: Bool = false) -> String {
+        let duration = CapacityText.duration(neededMinutes)
+        if isExtended {
+            return String(localized: "Im Suchzeitraum von \(days) Tagen ist keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        }
+        switch days {
+        case 0:
+            return String(localized: "Am Tag des Entwurfs ist keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        case 1:
+            return String(localized: "Bis zum nächsten Tag ist keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        default:
+            return String(localized: "In den nächsten \(days) Tagen ist keine Strecke von \(duration) frei, die keine Frist gefährdet.")
+        }
     }
 
     /// "Suche auf 14 Tage erweitern".

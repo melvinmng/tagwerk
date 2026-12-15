@@ -6745,6 +6745,26 @@
         }
       }
     },
+    "Am Tag des Entwurfs ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the draft day, there is no free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Am Tag des Entwurfs ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the draft day, there is no other free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
     "An %lld von %lld Sitzungen am Wochenende der letzten %lld Wochen hast du zwischen %@ und %@ begonnen.": {
       "localizations": {
         "de": {
@@ -9693,6 +9713,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "How far did you read?"
+          }
+        }
+      }
+    },
+    "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through the next day, there is no free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Bis zum nächsten Tag ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through the next day, there is no other free stretch of %@ that does not put a deadline at risk."
           }
         }
       }
@@ -20477,6 +20517,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "In scan"
+          }
+        }
+      }
+    },
+    "Im Suchzeitraum von %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Im Suchzeitraum von %1$lld Tagen ist keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the %1$lld-day search period, there is no free stretch of %2$@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Im Suchzeitraum von %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Im Suchzeitraum von %1$lld Tagen ist sonst keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the %1$lld-day search period, there is no other free stretch of %2$@ that does not put a deadline at risk."
           }
         }
       }

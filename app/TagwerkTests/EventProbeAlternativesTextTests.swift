@@ -120,6 +120,16 @@ struct EventProbeAlternativesTextTests {
         #expect(text.extend(toDays: 14) == "Suche auf 14 Tage erweitern")
     }
 
+    @Test func shortSearch_textsForOneOrNoAlternatives() {
+        #expect(text.onlyOne(neededMinutes: 60, days: 0).hasPrefix("Am Tag des Entwurfs ist sonst keine Strecke von 1 h frei,"))
+        #expect(text.noneDetail(neededMinutes: 60, days: 0).hasPrefix("Am Tag des Entwurfs ist keine Strecke von 1 h frei,"))
+        #expect(text.onlyOne(neededMinutes: 60, days: 1).hasPrefix("Bis zum nächsten Tag ist sonst keine Strecke von 1 h frei,"))
+        #expect(text.noneDetail(neededMinutes: 60, days: 1).hasPrefix("Bis zum nächsten Tag ist keine Strecke von 1 h frei,"))
+        #expect(text.onlyOne(neededMinutes: 60, days: 9, isExtended: true).hasPrefix("Im Suchzeitraum von 9 Tagen ist sonst keine Strecke"))
+        #expect(text.noneDetail(neededMinutes: 60, days: 9, isExtended: true).hasPrefix("Im Suchzeitraum von 9 Tagen ist keine Strecke"))
+        #expect(text.extend(toDays: 9) == "Suche auf 9 Tage erweitern")
+    }
+
     // MARK: Rejected
 
     @Test func rejected_footnote() {
