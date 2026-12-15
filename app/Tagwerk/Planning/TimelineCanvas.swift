@@ -229,8 +229,8 @@ struct TimelineCanvas: View {
                     SuggestionBlock(suggestion: suggestion, timeText: timeText(range),
                                     acceptEnabled: !SuggestionText.isWaiting(suggestion, planning: model),
                                     onOpen: { if !environment.voiceMode.isRunning { openSuggestion = suggestion } },
-                                    onAccept: { Task { await environment.planner.accept(suggestion) } },
-                                    onDismiss: { Task { await environment.planner.dismiss(suggestion) } },
+                                    onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
+                                    onDismiss: { Task { await environment.dismissSuggestion(suggestion) } },
                                     onOpenTask: model.taskList.items.first { $0.id.key == suggestion.taskKey }.map { task in
                                         { editingTask = task }
                                     })
@@ -655,6 +655,7 @@ struct EntryStyle {
             if isFree { parts.append(String(localized: "Frei")) }
             if !event.isEditable { parts.append("🔒") } else if event.isInvitation { parts.append(String(localized: "Einladung")) }
             if event.isRecurring { parts.append("↻") }
+            if let taskID, isBlock, model.isChangedByHand(event, taskID: taskID) { parts.append(DayPlanText.manualMark) }
             if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
             suffix = parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
             reminderMark = model.reminderMark(for: event, taskID: taskID)

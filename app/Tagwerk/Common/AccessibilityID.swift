@@ -319,6 +319,39 @@ enum AccessibilityID {
         static let checkboxTaskButton = "noteEditor.checkboxTask"
     }
 
+    enum DayPlanner {
+        /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.
+        static let plan = "dayPlanner.plan"
+        /// The line "Geplant wird nur, wenn du tippst …" under it.
+        static let note = "dayPlanner.note"
+        /// The head of the preview ("Vorschlag für heute · nach Regeln · ohne KI").
+        static let preview = "dayPlanner.preview"
+        /// "Anwenden (n)", "Verwerfen" and "Neu berechnen" of the preview.
+        static let apply = "dayPlanner.apply"
+        static let discard = "dayPlanner.discard"
+        static let recompute = "dayPlanner.recompute"
+        /// The hint that the data changed since the proposal.
+        static let outdated = "dayPlanner.outdated"
+        /// A warning line of the preview.
+        static let warning = "dayPlanner.warning"
+        /// The line of left-out tasks, and the sheet it opens.
+        static let leftOut = "dayPlanner.leftOut"
+        static let leftOutSheet = "dayPlanner.leftOutSheet"
+        /// "Auf morgen legen" of a left-out task.
+        static let postpone = "dayPlanner.postpone"
+        /// The line of the applied plan and its "Rückgängig".
+        static let applied = "dayPlanner.applied"
+        static let undo = "dayPlanner.undo"
+        /// The line that names blocks the person changed by hand, and the notice after "Rückgängig".
+        static let changedByHand = "dayPlanner.changedByHand"
+        static let undoneNotice = "dayPlanner.undoneNotice"
+        /// A rule-based block in the grid and a row of the list; the suffix is the task key.
+        static func block(_ taskKey: String) -> String { "dayPlanner.block.\(taskKey)" }
+        /// "Ablehnen" and "Übernehmen" of the detail sheet of a placement.
+        static let detailReject = "dayPlanner.detail.reject"
+        static let detailAccept = "dayPlanner.detail.accept"
+    }
+
     enum Common {
         /// The symbol button above the keyboard that closes it.
         static let hideKeyboard = "common.hideKeyboard"

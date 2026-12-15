@@ -1,8 +1,7 @@
 import XCTest
 
-/// Accessibility audit of the page Einstellungen › Tagesplaner (day planner S2), default size and light. The AX5/dark variant is in
-/// `AccessibilityAuditTaskLoadLargeTextUITests`. The task editor as a whole is not audited yet: its fields outside the rating show findings
-/// that no entry of `AuditAllowlist` covers (run 49025211331), so the editor audit belongs to the strand that audits that screen.
+/// Accessibility audit of the page Einstellungen › Tagesplaner (day planner S2) and of the task editor with the rating "Anspruch" (S3),
+/// default size and light. The AX5/dark variant is in `AccessibilityAuditTaskLoadLargeTextUITests`.
 class TaskLoadAuditCase: TaskLoadUITestCase {
     override var extraLaunchArguments: [String] { AuditAllowlist.fixedClockArguments }
 
@@ -10,6 +9,12 @@ class TaskLoadAuditCase: TaskLoadUITestCase {
         openDayPlannerSettings()
         waitUntilScreenIsStable()
         try audit("Einstellungen › Tagesplaner")
+    }
+
+    func auditEditor(_ audit: (String) throws -> Void) throws {
+        openEditorOfNewLocalTask()
+        waitUntilScreenIsStable()
+        try audit("Aufgaben › Editor")
     }
 }
 
@@ -19,6 +24,7 @@ final class AccessibilityAuditTaskLoadUITests: TaskLoadAuditCase {
     }
 
     func testAuditDayPlannerSettings() throws { try auditSettingsPage(audit) }
+    func testAuditTaskEditor() throws { try auditEditor(audit) }
 }
 
 /// AX5 and dark mode: clipped text and contrast (the Dynamic Type check belongs to the default-size run). With these text sizes the
@@ -33,4 +39,5 @@ final class AccessibilityAuditTaskLoadLargeTextUITests: TaskLoadAuditCase {
     }
 
     func testAuditDayPlannerSettingsLargestTextAndDark() throws { try auditSettingsPage(audit) }
+    func testAuditTaskEditorLargestTextAndDark() throws { try auditEditor(audit) }
 }

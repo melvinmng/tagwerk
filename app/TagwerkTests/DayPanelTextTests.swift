@@ -33,11 +33,11 @@ struct DayPanelTextTests {
     }
 
     @Test func planTitle_tomorrowSaysMorgenPlanen() {
-        #expect(DayPanelText.planTitle(scope: .day, day: today, today: today, leftCount: 0, calendar: calendar) == "Tag planen")
+        #expect(DayPanelText.planTitle(scope: .day, day: today, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
         #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Morgen planen")
         #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 2, calendar: calendar)
                 == "Morgen planen mit 2 von heute")
-        #expect(DayPanelText.planTitle(scope: .day, day: friday, today: today, leftCount: 0, calendar: calendar) == "Tag planen")
+        #expect(DayPanelText.planTitle(scope: .day, day: friday, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
         #expect(DayPanelText.planTitle(scope: .week, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Woche planen")
     }
 
