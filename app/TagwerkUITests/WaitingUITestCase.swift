@@ -85,12 +85,23 @@ class WaitingUITestCase: UITestCase {
         waitUntilScreenIsStable(file: file, line: line)
         guard isClearOfBars(toggle) else { return }
         let control = toggle.descendants(matching: .switch).firstMatch
-        if control.exists && control.isHittable {
-            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        } else {
-            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // The switch's off thumb is on the leading side of the control. On a busy runner
+        // a tap just after scrolling can be lost, so retry once only if the value stays off.
+        for attempt in 1...2 where (toggle.value as? String) == "0" {
+            if control.exists && control.isHittable {
+                control.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+            } else {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+            }
+            let switchedOn = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
+            if XCTWaiter.wait(for: [switchedOn], timeout: attempt == 1 ? 3 : Self.timeout) == .completed { break }
+            print("The tap on the waiting switch changed nothing (attempt \(attempt) of 2)")
+            waitUntilScreenIsStable(file: file, line: line)
         }
-        eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
+        guard (toggle.value as? String) == "1" else {
+            XCTFail("The switch did not turn on", file: file, line: line)
+            return
+        }
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
         scrollTo(person, maxSwipes: 6, file: file, line: line)
     }
