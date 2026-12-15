@@ -4320,5 +4320,16 @@
   "Fehlenden Anspruch von der KI schätzen lassen": "Let AI estimate missing task demand",
   "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.": "All open tasks already have a demand rating.",
   "Für die KI-Schätzung bei ChatGPT anmelden.": "Sign in to ChatGPT to estimate task demand.",
-  "Ohne Internetverbindung ist keine KI-Schätzung möglich.": "An internet connection is required to estimate task demand with AI."
+  "Ohne Internetverbindung ist keine KI-Schätzung möglich.": "An internet connection is required to estimate task demand with AI.",
+  "Aus Finanzen": "From Finance",
+  "%@ kündigen": "Cancel %@",
+  "Vertrag kündigen": "Cancel contract",
+  "Kontostände eintragen": "Record account balances",
+  "Kündigungsaufgabe angelegt": "Cancellation task created",
+  "Die Aufgabe konnte nicht angelegt werden.": "The task could not be created.",
+  "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": "The task contains no amount. If AI planning is on, it is included like any other task.",
+  "Monatliche Aufgabe angelegt": "Monthly task created",
+  "Monatlich an die Stände erinnern": "Remind me monthly to enter balances",
+  "Kündigungsfristen als Aufgabe anbieten": "Offer a task for cancellation deadlines",
+  "Kontostände eintragen als Aufgabe anbieten": "Offer a task to record account balances"
 }

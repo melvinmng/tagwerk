@@ -96,6 +96,9 @@ struct FinanceRecurringSheet: View {
                     Toggle("Pausieren", isOn: $paused)
                     TextField("Notiz", text: $draft.note, axis: .vertical)
                 }
+                if let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
+                    FinanceCancellationTaskAction(record: record)
+                }
             }
             .environment(\.calendar, model.calendar)
             .scrollDismissesKeyboard(.interactively)

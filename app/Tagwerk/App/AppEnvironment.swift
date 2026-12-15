@@ -39,6 +39,7 @@ final class AppEnvironment {
     /// The lock session of the finance area; separate from the one of the notes.
     let financeLock: FinanceLock
     let taskList: TaskListModel
+    let financeTasks: FinanceTasks
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
     let planning: PlanningModel
@@ -266,7 +267,8 @@ final class AppEnvironment {
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
-        self.financeLock = FinanceLock(settings: settings, authenticator: authenticator)
+        let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
+        self.financeLock = financeLock
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
@@ -450,7 +452,10 @@ final class AppEnvironment {
                                    showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
                                    tasks: .live(taskList: taskList))
         self.friends = friends
-        self.financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.financeStore = financeStore
+        let financeTasks = FinanceTasks(store: financeStore, settings: settings, lock: financeLock, taskList: taskList)
+        self.financeTasks = financeTasks
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.waitingStore = waitingStore
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
@@ -567,6 +572,7 @@ final class AppEnvironment {
             if await effort.didComplete(item, at: date) { await planning.reload() }
             // The task "Bei … melden" of a friend: the question "Kontakt festhalten?" follows.
             await MainActor.run { friends.taskCompleted(item.id) }
+            financeTasks.taskCompleted(item.id)
         }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
         taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
@@ -598,6 +604,7 @@ final class AppEnvironment {
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
         taskList.onCompletionChanged = { id, isCompleted in
+            if !isCompleted { financeTasks.balanceTaskReopened(id) }
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
             if !isCompleted, await effort.didReopen(id) { await planning.reload() }
             await planning.didChangeCompletion(id, isCompleted: isCompleted)

@@ -104,3 +104,4 @@ FinanceCalculatorUITests 450
 FinanceCalculatorLargeTextUITests 300
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
+FinanceTasksUITests 150
