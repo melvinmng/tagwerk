@@ -303,7 +303,7 @@ enum SuggestionText {
         switch suggestion.kind {
         case .dayChange: "clock.badge"
         case .move: "arrow.uturn.right"
-        case .block, .assignment: suggestion.isRuleBased ? "list.bullet.indent" : "sparkles"
+        case .block, .assignment: suggestion.isMovement ? "figure.walk" : (suggestion.isRuleBased ? "list.bullet.indent" : "sparkles")
         }
     }
 

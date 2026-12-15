@@ -97,13 +97,15 @@ final class DayPlanner {
         guard var request = makeRequest(plan: plan, keys: keys, pinned: pinned) else { return }
         // A task whose blocks already hold its whole effort has nothing left to plan.
         request.input.tasks.removeAll { $0.remainingMinutes == 0 }
+        if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         runCount += 1
         let work = request
         let proposal = await Task.detached(priority: .userInitiated) { planDay(work) }.value
 
-        let titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        var titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard let inputDay = request.input.days.first else { return }
+        titles[MovementRule.key(for: day)] = DayPlanText.movement
         var suggestions = pinned.map { suggestion -> PlanSuggestion in
             var kept = suggestion
             kept.dependsOn = nil
@@ -116,7 +118,8 @@ final class DayPlanner {
                 startMinutes: inputDay.wallMinutes(forElapsed: placement.start), minutes: placement.minutes,
                 reason: DayPlanText.reason(for: placement, endMinutes: inputDay.wallMinutes(forElapsed: placement.end),
                                            deadlineMinutes: tasks[placement.taskKey].flatMap(Self.deadlineMinutes),
-                                           recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar),
+                                           recoveryMinutes: request.rules.recoveryMinutes, calendar: planning.calendar,
+                                           movement: request.rules.movement),
                 reasonCode: placement.reason.rawValue, load: placement.load))
         }
         suggestions.sort { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
@@ -198,12 +201,16 @@ final class DayPlanner {
     /// The warnings of the batch as it stands now. Where a warning matches one the planner gave, its cause is kept.
     private func warnings(of batch: SuggestionBatch, request: DayPlanRequest, inheriting known: [DayPlanWarning]) -> [DayPlanWarning] {
         let output = DayPlanOutput(
-            blocks: batch.suggestions.filter { $0.kind == .block }.map {
+            blocks: batch.suggestions.filter { $0.kind == .block && !$0.isMovement }.map {
                 PlanBlock(taskId: $0.taskKey, start: AIPlanner.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0,
                           reason: $0.reasonCode ?? "")
             }, unscheduled: [], risks: [], estimates: [])
         let assessed = PlanValidator.assess(output, input: request.input, loads: request.loads, rules: request.rules)
-        return assessed.warnings.map { warning in
+        var warnings = assessed.warnings
+        if batch.unscheduled.contains(where: { $0.code == LeftOverReason.recoveryNotPlaced.code }) {
+            warnings.append(.recoveryNotPlaced)
+        }
+        return warnings.map { warning in
             guard case .strainStretch(let keys, let start, let end, let load, let focus, nil) = warning else { return warning }
             for case .strainStretch(let oldKeys, _, _, _, _, let cause?) in known + batch.warnings where Set(oldKeys) == Set(keys) {
                 return .strainStretch(taskKeys: keys, startMinute: start, endMinute: end, loadMinutes: load, focusMinutes: focus,
@@ -242,6 +249,8 @@ final class DayPlanner {
         }
         parts.append("tasks:" + tasks.joined(separator: ","))
         let rules = request.rules
+        let movement = rules.movement
+        parts.append("movement:\(movement.isEnabled)/\(movement.durationMinutes)/\(movement.windowStartMinutes)/\(movement.windowEndMinutes)/\(movement.weekdays.sorted())/\(day.hasMovement)")
         parts.append("rules:\(rules.variety.rawValue)/\(rules.focusMinutes)/\(rules.recoveryMinutes)")
         return parts.joined(separator: "|")
     }
@@ -385,7 +394,7 @@ final class DayPlanner {
     private func finishApply(day: PlanDay, batch: SuggestionBatch, attempted: [PlanSuggestion], created: [CalendarEvent],
                              before: [AppliedDayPlan.Assignment]) async -> ApplyOutcome {
         let current = store.batches().first { $0.id == batch.id }
-        let createdKeys = Set(created.compactMap { $0.url.flatMap(TaskLinkURL.parse)?.key })
+        let createdKeys = Set(created.compactMap { appliedKey(for: $0) })
         var failed: [UnscheduledTask] = []
         for suggestion in attempted where !createdKeys.contains(suggestion.taskKey) {
             // A write error leaves the suggestion in the batch for another try; a failed check moved it to "nicht eingeplant".
@@ -399,7 +408,7 @@ final class DayPlanner {
             var plan = planning.appliedPlans.plan(on: day).flatMap { $0.batchID == batch.id ? $0 : nil }
                 ?? AppliedDayPlan(day: day, appliedAt: planning.now(), batchID: batch.id, blocks: [], previousAssignments: [])
             for event in created {
-                guard let key = event.url.flatMap(TaskLinkURL.parse)?.key else { continue }
+                guard let key = appliedKey(for: event) else { continue }
                 plan.blocks.append(AppliedDayPlan.Block(taskKey: key, eventID: event.id, start: event.start,
                                                         minutes: Int(event.end.timeIntervalSince(event.start) / 60)))
             }
@@ -445,9 +454,15 @@ final class DayPlanner {
         case gone
     }
 
+    private func appliedKey(for event: CalendarEvent) -> String? {
+        if MovementRule.isMovementURL(event.url) { return event.url?.absoluteString }
+        return event.url.flatMap(TaskLinkURL.parse)?.key
+    }
+
     private func state(of block: AppliedDayPlan.Block, in plan: DayPlan) -> BlockState {
-        let mine = plan.blocks.filter { event in
-            (plan.links[event.id]?.key ?? event.url.flatMap(TaskLinkURL.parse)?.key) == block.taskKey
+        let events = block.taskKey == MovementRule.key(for: plan.day) ? plan.events : plan.blocks
+        let mine = events.filter { event in
+            (plan.links[event.id]?.key ?? appliedKey(for: event)) == block.taskKey
         }
         func matchesTime(_ event: CalendarEvent) -> Bool {
             abs(event.start.timeIntervalSince(block.start)) < 1 && abs(event.end.timeIntervalSince(block.end)) < 1

@@ -35,6 +35,7 @@ public struct PlanInputEvent: Sendable, Hashable {
 /// and `elapsedLunch`, like `CapacityInput` does.
 public struct PlanInputDay: Sendable, Hashable {
     public var day: PlanDay
+    public var hasMovement: Bool
     /// `nil` on a day off. Wall-clock minutes.
     public var hours: WorkHours?
     /// Lunch of this day in wall-clock minutes since midnight.
@@ -119,6 +120,9 @@ public struct PlanInputDay: Sendable, Hashable {
         let dayStart = day.startDate(in: calendar)
         let dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
         let dayLength = Int(dayEnd.timeIntervalSince(dayStart) / 60)
+        hasMovement = events.contains {
+            $0.end > dayStart && $0.start < dayEnd && MovementRule.isMovementURL($0.url)
+        }
         var listed = events
             .filter { $0.end > dayStart && $0.start < dayEnd }
             .sorted { $0.start < $1.start }

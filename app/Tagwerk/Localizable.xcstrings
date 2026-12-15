@@ -9536,6 +9536,46 @@
         }
       }
     },
+    "Bewegung nach deiner Regel (%@–%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise according to your rule (%@–%@)."
+          }
+        }
+      }
+    },
+    "Bewegung passt heute nicht in dein Zeitfenster.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise does not fit in your time window today."
+          }
+        }
+      }
+    },
+    "Bewegung, Sport, Zeitfenster, Wochentage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise, Sports, Time window, Weekdays"
+          }
+        }
+      }
+    },
+    "Bewegungsblock": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise block"
+          }
+        }
+      }
+    },
     "Bezug entfernen": {
       "localizations": {
         "en": {
@@ -10833,6 +10873,16 @@
         }
       }
     },
+    "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time window is too short for the selected duration."
+          }
+        }
+      }
+    },
     "Das Ziel jedes Tages ist sein Grundziel plus die angerechnete Aktivität; die Striche zeigen es je Tag.": {
       "localizations": {
         "en": {
@@ -11720,6 +11770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The day planner only calculates when you tap “Plan day”. It needs neither network nor AI."
+          }
+        }
+      }
+    },
+    "Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day planner suggests exercise if there is time left after scheduling tasks."
           }
         }
       }
@@ -17249,6 +17309,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Earlier in the day"
+          }
+        }
+      }
+    },
+    "Frühester Beginn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earliest start"
           }
         }
       }
@@ -26427,6 +26497,16 @@
         }
       }
     },
+    "Nicht eingeplant: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not scheduled: %@"
+          }
+        }
+      }
+    },
     "Nicht erlaubt · Health öffnen": {
       "localizations": {
         "en": {
@@ -31977,6 +32057,16 @@
         }
       }
     },
+    "Spätestes Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest end"
+          }
+        }
+      }
+    },
     "Stand %@": {
       "localizations": {
         "en": {
@@ -35919,6 +36009,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Proposal: %@, %@, %@. Reason: %@"
+          }
+        }
+      }
+    },
+    "Vorschlag: %@, %@. Grund: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion: %@, %@. Reason: %@"
           }
         }
       }

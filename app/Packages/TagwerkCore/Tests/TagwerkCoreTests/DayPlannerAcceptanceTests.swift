@@ -3,8 +3,7 @@ import Testing
 @testable import TagwerkCore
 
 /// The acceptance tests AT-01 to AT-12 of the implementation plan, in the pure function. The expected values come from the
-/// tables of the plan (computed with its reference prototype), not from this code. AT-10 (movement block) belongs to the
-/// strand that adds the movement block.
+/// tables of the plan (computed with its reference prototype), not from this code.
 struct DayPlannerAcceptanceTests {
     private func expect(_ proposal: DayPlanProposal, blocks: [String], leftOver: [String] = [],
                         excess: Int, inversions: Int, cost: Int,
@@ -128,6 +127,41 @@ struct DayPlannerAcceptanceTests {
                blocks: ["09:00-10:00 local:a", "10:00-10:30 local:e", "10:30-11:15 local:b", "11:15-11:45 local:c",
                         "13:00-13:30 local:d"],
                excess: 0, inversions: 3, cost: 3)
+    }
+
+    @Test func at10_movementUsesTheFirstRemainingGapAfterAllTasks() {
+        var scenario = DayScenario(tasks: [
+            AcceptanceScenarios.task("a", 90, .high, .p2), AcceptanceScenarios.task("b", 60, .high, .p2),
+            AcceptanceScenarios.task("c", 60, .medium, .p3),
+        ])
+        scenario.rules.movement.isEnabled = true
+        let proposal = plan(scenario)
+        expect(proposal, blocks: ["09:00-10:30 local:a", "13:00-14:00 local:b", "14:00-15:00 local:c",
+                                  "15:00-15:30 tagwerk://recovery/2026-11-18"], excess: 0, inversions: 0, cost: 0)
+        #expect(proposal.placements.map(\.reason) == [.firstFit, .alternation, .alternation, .recovery])
+        #expect(proposal.warnings.isEmpty)
+    }
+
+    @Test func at10b_movementNeverDisplacesTasks() {
+        var scenario = AcceptanceScenarios.at04()
+        let original = plan(scenario)
+        scenario.rules.movement = MovementRule(isEnabled: true, windowEndMinutes: 1080)
+        let proposal = plan(scenario)
+        #expect(proposal.placements == original.placements)
+        #expect(proposal.cost == original.cost)
+        #expect(proposal.leftOver == original.leftOver + [DayLeftOver(taskKey: "tagwerk://recovery/2026-11-18",
+                                                                     minutes: 30, reason: .recoveryNotPlaced)])
+        #expect(proposal.warnings == original.warnings + [.recoveryNotPlaced])
+    }
+
+    @Test func movementRespectsWeekdaysGridBufferAndExactWindowEnd() {
+        var scenario = DayScenario(events: [900..<932])
+        scenario.rules.movement = MovementRule(isEnabled: true, windowEndMinutes: 975, weekdays: [4])
+        #expect(describe(plan(scenario)) == ["15:45-16:15 tagwerk://recovery/2026-11-18"])
+        scenario.rules.movement.windowEndMinutes -= 1
+        #expect(plan(scenario).warnings == [.recoveryNotPlaced])
+        scenario.rules.movement.weekdays = [3]
+        #expect(plan(scenario) == plan(DayScenario(events: scenario.events)))
     }
 
     @Test func at12_tenTasks_improvementSearch() {

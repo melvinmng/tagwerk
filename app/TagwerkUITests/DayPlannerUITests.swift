@@ -54,6 +54,39 @@ class DayPlannerUITestCase: UITestCase {
 /// Behaviour of the rule-based day planner: nothing happens without a tap, the preview names reasons, warnings and left-out tasks,
 /// applying writes the blocks and undoing takes them back, a rejected placement is dropped alone, a block moved by hand is left alone.
 final class DayPlannerUITests: DayPlannerUITestCase {
+    func testMovementSettingsAndRejection() {
+        tab("Einstellungen")
+        openSettingsRow("Tagesplaner", fromTop: false)
+        let toggle = app.switches["dayPlanner.movement"].firstMatch
+        scrollTo(toggle)
+        toggle.tap()
+        let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
+        scrollTo(duration)
+        XCTAssertTrue(duration.label.contains("30 min"))
+        duration.tap()
+        onScreen(label: "15 min").tap()
+        eventually("Movement duration did not change") { duration.label.contains("15 min") }
+        scrollTo(element("dayPlanner.movement.start"))
+        scrollTo(element("dayPlanner.movement.end"))
+        // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.
+        for weekday in [7, 1] {
+            let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
+            scrollTo(option)
+            option.tap()
+        }
+        openPlannerDay()
+        planTheDay()
+        let movement = placement("Bewegung")
+        scrollTo(movement)
+        XCTAssertTrue(movement.label.contains("Bewegung nach deiner Regel"))
+        movement.tap()
+        let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
+        XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout))
+        reject.tap()
+        waitUntilGone(reject)
+        eventually("Movement is still in the preview") { !movement.exists }
+    }
+
     /// AT-14: opening the plan, switching tabs and waiting plan nothing. Only "Tag planen" does.
     func testNothingIsPlannedWithoutTap() {
         openPlannerDay()

@@ -6,6 +6,7 @@ import TagwerkCore
 extension PlanSuggestion {
     /// The mark of a suggestion in the grid and in lists: the sparkle belongs to the AI; a placement by rules has its own mark.
     var originSymbol: String {
+        if isMovement { return "figure.walk" }
         if isRuleBased { return isMovedByUser ? "pencil" : "list.bullet.indent" }
         return isMovedByUser ? "pencil" : "sparkles"
     }
@@ -165,6 +166,9 @@ struct SuggestionBlock: View {
     private func accessibilityText(_ facts: SuggestionFacts) -> String {
         guard suggestion.isRuleBased else {
             return SuggestionText.accessibility(suggestion, facts: facts, time: timeText)
+        }
+        if suggestion.isMovement {
+            return String(localized: "Vorschlag: \(suggestion.title), \(timeText). Grund: \(suggestion.reason)")
         }
         var text = DayPlanText.blockAccessibility(title: suggestion.title, time: timeText, load: suggestion.load,
                                                   reason: suggestion.reason)
@@ -445,8 +449,8 @@ struct SuggestionDetail: View {
     /// "Warum hier?" of a placement by rules (mockup b): the demand, the reason and the warning that names the task.
     @ViewBuilder
     private func rulesReason(_ current: PlanSuggestion) -> some View {
-        Section("Anspruch") {
-            Text(DayPlanText.loadWord(current.load))
+        if !current.isMovement {
+            Section("Anspruch") { Text(DayPlanText.loadWord(current.load)) }
         }
         Section("Warum hier?") {
             Label(current.reason, systemImage: "questionmark.circle").foregroundStyle(.purpleText)
@@ -520,12 +524,16 @@ struct SuggestionMoveSection: View {
 
     var body: some View {
         Section {
-            DatePicker("Tag", selection: dayBinding, in: environment.planning.today.startDate(in: calendar)..., displayedComponents: .date)
+            if !suggestion.isMovement {
+                DatePicker("Tag", selection: dayBinding, in: environment.planning.today.startDate(in: calendar)..., displayedComponents: .date)
+            }
             if suggestion.kind == .block, let start = suggestion.startMinutes, let minutes = suggestion.minutes {
                 DatePicker("Beginn", selection: startBinding(start), displayedComponents: .hourAndMinute)
                 // Moving the suggestion plans again, so the typed value is applied when the field closes.
-                ValueStepper("Dauer", value: durationBinding(minutes), in: 15...(6 * 60), step: 15, kind: .durationMinutes,
-                             unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
+                if !suggestion.isMovement {
+                    ValueStepper("Dauer", value: durationBinding(minutes), in: 15...(6 * 60), step: 15, kind: .durationMinutes,
+                                 unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
+                }
             }
             if let ai = suggestion.aiPosition {
                 Button {
@@ -546,7 +554,7 @@ struct SuggestionMoveSection: View {
         } header: {
             Text("Von Hand ändern")
         } footer: {
-            Text(suggestion.kind == .block || suggestion.kind == .move
+            Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
                  ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
                  : "Es bleibt ein Vorschlag, bis du ihn übernimmst.")
         }
