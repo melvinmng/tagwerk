@@ -381,17 +381,31 @@ if [[ -n "${TAGWERK_UI_ONLY:-}" ]]; then
   TAGWERK_ONLY_UI_TESTS=1
 fi
 
+# Restrict retries to transient SwiftPM diagnostics during scheme discovery, before any tests run.
+transient_package_resolution_error() {
+  grep -Fq 'Could not resolve package dependencies' "$1" &&
+    grep -Eiq 'cannot change to .*Library/Caches/org[.]swift[.]swiftpm/repositories/.*: No such file or directory|Could not resolve host:|Temporary failure in name resolution|Connection timed out|Connection reset by peer|The network connection was lost' "$1"
+}
+
 # Resolves the scheme to test: "<Pkg>" if the package exposes a single product, else "<Pkg>-Package".
 resolve_package_scheme() {
   local package_name="$1"
   local schemes_json list_errors
   list_errors=$(mktemp)
-  if ! schemes_json=$(xcodebuild -list -json 2> "$list_errors"); then
+  local -a delays=(5 15)
+  local attempt=1
+  until schemes_json=$(xcodebuild -list -json 2> "$list_errors"); do
     echo "xcodebuild -list -json failed in $PWD while resolving the scheme of package $package_name:" >&2
     cat "$list_errors" >&2
-    rm -f "$list_errors"
-    return 1
-  fi
+    if [[ "${GITHUB_ACTIONS:-}" != true ]] || (( attempt > ${#delays} )) ||
+        ! transient_package_resolution_error "$list_errors"; then
+      rm -f "$list_errors"
+      return 1
+    fi
+    echo "Retrying package resolution for $package_name in ${delays[attempt]} s (retry $attempt of ${#delays})." >&2
+    sleep "${delays[attempt]}"
+    (( ++attempt ))
+  done
   rm -f "$list_errors"
   print -r -- "$schemes_json" | /usr/bin/python3 -c '
 import json, sys
