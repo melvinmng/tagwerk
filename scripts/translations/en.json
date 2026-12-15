@@ -4337,5 +4337,15 @@
   "Im Suchzeitraum von %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": "In the %1$lld-day search period, there is no free stretch of %2$@ that does not put a deadline at risk.",
   "Am Tag des Entwurfs ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "On the draft day, there is no other free stretch of %@ that does not put a deadline at risk.",
   "Bis zum nächsten Tag ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "Through the next day, there is no other free stretch of %@ that does not put a deadline at risk.",
-  "Im Suchzeitraum von %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "In the %1$lld-day search period, there is no other free stretch of %2$@ that does not put a deadline at risk."
+  "Im Suchzeitraum von %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": "In the %1$lld-day search period, there is no other free stretch of %2$@ that does not put a deadline at risk.",
+  "Bewegung nach deiner Regel (%@–%@).": "Exercise according to your rule (%@–%@).",
+  "Bewegung passt heute nicht in dein Zeitfenster.": "Exercise does not fit in your time window today.",
+  "Bewegung, Sport, Zeitfenster, Wochentage": "Exercise, Sports, Time window, Weekdays",
+  "Bewegungsblock": "Exercise block",
+  "Das Zeitfenster ist zu kurz für die gewählte Dauer.": "The time window is too short for the selected duration.",
+  "Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.": "The day planner suggests exercise if there is time left after scheduling tasks.",
+  "Frühester Beginn": "Earliest start",
+  "Nicht eingeplant: %@": "Not scheduled: %@",
+  "Spätestes Ende": "Latest end",
+  "Vorschlag: %@, %@. Grund: %@": "Suggestion: %@, %@. Reason: %@"
 }
