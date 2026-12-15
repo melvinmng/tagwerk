@@ -46,7 +46,8 @@ struct AIPlanBar: View {
         if !environment.ai.isSignedIn {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                Text("Mit ChatGPT planen: in Einstellungen › KI anmelden").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Mit ChatGPT planen: in Einstellungen › KI anmelden"),
+                                  style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
             }
         } else if planner.isPlanning {
             HStack(spacing: 8) {
@@ -284,12 +285,12 @@ struct UnscheduledRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text(entry.title).lineLimit(2)
+                    Text(entry.title).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     if let priority = facts.priority { PriorityMark(mark: priority) }
                 }
                 SuggestionCapsules(facts: facts)
-                Text(entry.reason).font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: entry.reason, style: .caption1, color: UIColor(named: "TextSecondary") ?? .label)
             }
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
         }

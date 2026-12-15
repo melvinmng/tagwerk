@@ -373,8 +373,11 @@ struct CapacityCard: View {
                     let suggested = CapacityText.duration(suggestedMinutes)
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(
                         free: plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes, suggestions: plan.suggestions))
-                    Label(String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"), systemImage: "sparkles")
-                        .font(.caption).foregroundStyle(.purpleText)
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "sparkles").font(.caption).foregroundStyle(.purpleText).accessibilityHidden(true)
+                        WrappingTextLabel(text: String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"),
+                                          style: .caption1, color: UIColor(named: "TextPurple") ?? .label)
+                    }
                 }
             }
             .contentShape(Rectangle())

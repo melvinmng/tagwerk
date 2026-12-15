@@ -22,6 +22,7 @@ struct DayPlanBar: View {
     /// Set in the preview of a neighbour page: that page only shows, it does not plan.
     @Environment(\.dayPageExtras) private var pageExtras
     let plan: DayPlan
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsLeftOut = false
 
     private var dayPlanner: DayPlanner { environment.dayPlanner }
@@ -40,7 +41,9 @@ struct DayPlanBar: View {
             }
             .font(.subheadline)
             .sheet(isPresented: $showsLeftOut) {
-                if let batch { DayPlanLeftOutSheet(day: plan.day, batchID: batch.id) }
+                if let batch {
+                    DayPlanLeftOutSheet(day: plan.day, batchID: batch.id).modifier(UITestAppearance())
+                }
             }
         }
     }
@@ -212,13 +215,16 @@ struct DayPlanBar: View {
     // MARK: After applying
 
     private func applied(_ status: DayPlanner.AppliedStatus) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 8) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return VStack(alignment: .leading, spacing: 6) {
+            layout {
                 Label(DayPlanText.appliedTitle(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total),
                       systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
@@ -297,6 +303,8 @@ struct DayPlanLeftOutSheet: View {
                                     Task { await environment.dayPlanner.postpone(entry, from: day) }
                                 }
                                 .buttonStyle(.bordered)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(minHeight: 44)
                                 .accessibilityIdentifier(AccessibilityID.DayPlanner.postpone)
                             }
@@ -304,7 +312,8 @@ struct DayPlanLeftOutSheet: View {
                     }
                 } footer: {
                     if !entries.contains(where: { $0.taskKey == MovementRule.key(for: day) }) {
-                        Text("Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.")
+                        WrappingTextLabel(text: String(localized: "Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht."),
+                                          style: .footnote, color: UIColor(named: "TextSecondary") ?? .label)
                     }
                 }
             }

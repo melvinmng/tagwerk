@@ -132,7 +132,7 @@ struct TimelineCanvas: View {
                     }
                 }
             }
-            .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion) }
+            .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion).modifier(UITestAppearance()) }
             .sheet(item: $editingTask) { TaskEditorSheet(task: $0) }
             // Scrolling stops as soon as an entry is held, not only once it moves (SR1).
             .onChange(of: hold.blocksScroll || session != nil) { _, dragging in isDragging = dragging }

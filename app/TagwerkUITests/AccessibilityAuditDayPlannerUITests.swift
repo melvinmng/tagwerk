@@ -33,8 +33,8 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// The audited screens, one closure per screen; `audit` names the screen.
     func auditSteps(_ audit: (String) throws -> Void) throws {
         openPlannerDay()
-        try audit("Planen › Tag, vor dem Planen")
         guard revealForTap(planButton) else { return }
+        try audit("Planen › Tag, vor dem Planen")
         planTheDay()
         try audit("Planen › Tag, Vorschlag")
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
@@ -55,6 +55,8 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         waitUntilGone(app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch)
         guard revealForTap(applyButton) else { return }
         applyThePlan()
+        // Applying collapses the long preview. Return to the confirmation and its undo action.
+        guard revealForTap(undoButton) else { return }
         try audit("Planen › Tag, angewendet")
     }
 }

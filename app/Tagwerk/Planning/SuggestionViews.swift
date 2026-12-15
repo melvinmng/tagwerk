@@ -54,7 +54,7 @@ struct PriorityMark: View {
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .foregroundStyle(mark.urgency == .none ? Color.secondaryText : Color.white)
+            .foregroundStyle(mark.urgency == .none ? Color.primary : Color.white)
             .background(mark.urgency == .none ? Color.secondary.opacity(0.2) : mark.urgency.color, in: Capsule())
             .fixedSize()
     }
@@ -308,7 +308,7 @@ struct SuggestionRow: View {
                            onOpenTask: task.map { task in { editing = task } },
                            onDismiss: { Task { await environment.dismissSuggestion(suggestion) } })
         }
-        .sheet(isPresented: $showsSheet) { SuggestionSheet(suggestion: suggestion) }
+        .sheet(isPresented: $showsSheet) { SuggestionSheet(suggestion: suggestion).modifier(UITestAppearance()) }
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
     }
 
@@ -361,6 +361,7 @@ struct MoveGhostRow: View {
 /// The sheet of one suggestion: when, the task as a card (priority, due date, source, effort bar),
 /// the full reason and the decision. The calendar stays visible behind the half-height sheet.
 struct SuggestionSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     let suggestion: PlanSuggestion
 
@@ -369,7 +370,7 @@ struct SuggestionSheet: View {
             SuggestionDetail(suggestion: suggestion, onDone: { dismiss() })
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .presentationDetents([.fraction(0.3), .medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.3), .medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
 }
@@ -377,6 +378,7 @@ struct SuggestionSheet: View {
 /// Content of the suggestion sheet; also a page of the result sheet (mockup VE1). Below the task: moving by
 /// hand (mockup VM1) and the conversation about the planning (mockups VK1, VA1).
 struct SuggestionDetail: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let suggestion: PlanSuggestion
     let onDone: () -> Void
@@ -400,6 +402,7 @@ struct SuggestionDetail: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(SuggestionText.title(current, calendar: planning.calendar)).font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
                     Label(SuggestionText.sheetWhen(current, calendar: planning.calendar), systemImage: SuggestionText.symbol(current))
                         .font(.subheadline).foregroundStyle(.purpleText)
                     SuggestionStateLabel(suggestion: current)
@@ -461,25 +464,29 @@ struct SuggestionDetail: View {
     }
 
     private func decision(_ current: PlanSuggestion, isWaiting: Bool) -> some View {
-            HStack(spacing: 10) {
-                Button(role: .destructive) {
-                    Task { await environment.dismissSuggestion(current); onDone() }
-                } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
-                Button {
-                    Task { await environment.acceptSuggestion(current); onDone() }
-                } label: {
-                    Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles").frame(maxWidth: .infinity, minHeight: 44)
-                }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.purple)
-                    .disabled(isWaiting)
-                    .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            Button(role: .destructive) {
+                Task { await environment.dismissSuggestion(current); onDone() }
+            } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(.bordered)
+                .foregroundStyle(.redText)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
+            Button {
+                Task { await environment.acceptSuggestion(current); onDone() }
+            } label: {
+                Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
+                .buttonStyle(.borderedProminent)
+                .tint(.purple)
+                .disabled(isWaiting)
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(Color(.systemBackground))
     }
 }
 
