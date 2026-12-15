@@ -49,6 +49,16 @@ final class BlockPlanner {
         return block
     }
 
+    func createMovement(on day: PlanDay, start: Date, minutes: Int) throws -> CalendarEvent {
+        guard let calendarID = store.planCalendar(id: settings.planCalendarID)?.id else {
+            throw TaskWriteError.failed(String(localized: "Kein Plan-Kalender"))
+        }
+        let draft = EventDraft(title: DayPlanText.movement, start: start,
+                               end: start.addingTimeInterval(TimeInterval(minutes * 60)), isAllDay: false,
+                               calendarID: calendarID, notes: nil, location: nil, url: URL(string: MovementRule.key(for: day)))
+        return try store.createEvent(draft)
+    }
+
     /// Blocks of `taskID` in the plan calendar that start at or after `date`.
     func futureBlocks(for taskID: TaskID, after date: Date) -> [CalendarEvent] {
         guard let calendarID = settings.planCalendarID else { return [] }

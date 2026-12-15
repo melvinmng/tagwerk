@@ -30,6 +30,8 @@ struct DayPlannerSettingsTests {
         rules.variety = .strong
         rules.focusMinutes = 120
         rules.recoveryMinutes = 15
+        rules.movement = MovementRule(isEnabled: true, durationMinutes: 45, windowStartMinutes: 720,
+                                      windowEndMinutes: 840, weekdays: [1, 4, 7])
         settings.dayPlannerRules = rules
         #expect(settings.dayPlannerSettingsData != nil)
         #expect(settings.dayPlannerRules == rules)

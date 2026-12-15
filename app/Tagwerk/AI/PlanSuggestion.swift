@@ -31,6 +31,10 @@ struct PlanSuggestion: Codable, Hashable, Identifiable {
     /// Rule-based plans: the demand of the task when the block was planned; `nil` when it was not rated.
     var load: CognitiveLoad?
 
+    var isMovement: Bool {
+        kind == .block && reasonCode == PlacementReason.recovery.rawValue && taskKey == MovementRule.key(for: day)
+    }
+
     var taskID: TaskID? { TaskID(key: taskKey) }
     var isMovedByUser: Bool { aiPosition != nil }
     var position: SuggestionPosition {

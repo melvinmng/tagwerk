@@ -27,12 +27,19 @@ enum DayPlanText {
         }
     }
 
+    static var movement: String { String(localized: "Bewegung") }
+    static var movementUnavailable: String { String(localized: "Bewegung passt heute nicht in dein Zeitfenster.") }
+
     // MARK: Reasons
 
     /// The reason of one placement. `deadlineMinutes` is the wall-clock time of the deadline of a task with `deadline`.
     static func reason(for placement: DayPlacement, endMinutes: Int, deadlineMinutes: Int?, recoveryMinutes: Int,
-                       calendar: Calendar) -> String {
+                       calendar: Calendar, movement: MovementRule = MovementRule()) -> String {
         switch placement.reason {
+        case .recovery:
+            let from = DateText.time(minutes: movement.windowStartMinutes, calendar: calendar)
+            let to = DateText.time(minutes: movement.windowEndMinutes, calendar: calendar)
+            return String(localized: "Bewegung nach deiner Regel (\(from)–\(to)).")
         case .deadline:
             if let deadlineMinutes {
                 let deadline = DateText.time(minutes: deadlineMinutes, calendar: calendar)
@@ -64,6 +71,7 @@ enum DayPlanText {
             return String(localized: "Braucht \(CapacityText.duration(needed)) am Stück. Die längste freie Lücke hat \(CapacityText.duration(longest)).")
         case .takenByHigherRank(let needed, let longest):
             return String(localized: "Braucht \(CapacityText.duration(needed)) am Stück. Nach den ranghöheren Aufgaben ist die längste freie Lücke \(CapacityText.duration(longest)).")
+        case .recoveryNotPlaced: return movementUnavailable
         case .validationFailed:
             return String(localized: "Die Prüfung hat diese Platzierung nicht zugelassen.")
         }
@@ -90,6 +98,7 @@ enum DayPlanText {
             }
         case .longBlock(let key, let loadMinutes, let focusMinutes):
             return String(localized: "„\(title(key))“ allein verlangt \(loadMinutes) min bei einer Fokuslänge von \(focusMinutes) min.")
+        case .recoveryNotPlaced: return movementUnavailable
         case .unratedShare(let unrated, let total):
             return String(localized: "\(unrated) von \(total) Aufgaben haben keinen Anspruch; die Abwechslung wirkt nur teilweise.")
         }

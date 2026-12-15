@@ -182,6 +182,9 @@ struct DayPlanBar: View {
 
     private func leftOutText(_ batch: SuggestionBatch) -> String {
         let entries = batch.unscheduled
+        if entries.contains(where: { $0.taskKey == MovementRule.key(for: plan.day) }) {
+            return String(localized: "Nicht eingeplant: \(entries.map(\.title).joined(separator: ", "))")
+        }
         let minutes = entries.compactMap { entry in
             environment.planning.taskList.items.first { $0.id.key == entry.taskKey }
                 .map { $0.estimateMinutes ?? environment.planning.defaultTaskMinutes }
@@ -281,11 +284,15 @@ struct DayPlanLeftOutSheet: View {
                 Section {
                     ForEach(entries, id: \.taskKey) { entry in
                         VStack(alignment: .leading, spacing: 6) {
-                            Button { editing = environment.planning.taskList.items.first { $0.id.key == entry.taskKey } } label: {
+                            if entry.taskKey == MovementRule.key(for: day) {
                                 UnscheduledRow(entry: entry)
+                            } else {
+                                Button { editing = environment.planning.taskList.items.first { $0.id.key == entry.taskKey } } label: {
+                                    UnscheduledRow(entry: entry)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
-                            if entry.code != UnscheduledCode.rejectedByUser {
+                            if entry.taskKey != MovementRule.key(for: day), entry.code != UnscheduledCode.rejectedByUser {
                                 Button("Auf morgen legen") {
                                     Task { await environment.dayPlanner.postpone(entry, from: day) }
                                 }
@@ -296,7 +303,9 @@ struct DayPlanLeftOutSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.")
+                    if !entries.contains(where: { $0.taskKey == MovementRule.key(for: day) }) {
+                        Text("Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.")
+                    }
                 }
             }
             .navigationTitle("Nicht eingeplant")

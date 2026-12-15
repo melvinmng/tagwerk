@@ -231,6 +231,7 @@ enum SettingsSearchIndex {
         .init("dayPlanner.variety", "Abwechslung", on: .dayPlanner, keywords: "Anspruch, Aufgaben abwechseln, leicht, stark, Tag planen"),
         .init("dayPlanner.focus", "Fokuslänge", on: .dayPlanner, keywords: "Konzentration, am Stück, anspruchsvolle Aufgaben, Minuten"),
         .init("dayPlanner.recovery", "Pause nach einer Fokusstrecke", on: .dayPlanner, keywords: "Erholung, Pause, freie Zeit"),
+        .init("dayPlanner.movement", "Bewegungsblock", on: .dayPlanner, keywords: "Bewegung, Sport, Zeitfenster, Wochentage"),
         .init("dayPlanner.listDefaults", "Standard-Anspruch je Liste", on: .dayPlanner, keywords: "Anspruch, Listen, niedrig, mittel, hoch"),
         // Finanzen
         .init("finance.enabled", "Finanzen verwenden", on: .finance, keywords: "Modul, Geld, Konten"),

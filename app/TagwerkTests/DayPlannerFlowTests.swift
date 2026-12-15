@@ -218,6 +218,83 @@ struct DayPlannerFlowTests {
         #expect(dayPlanner.runCount == 1)
     }
 
+    private func movementPreview() async throws -> PlanSuggestion {
+        settings.dayPlannerRules.movement = MovementRule(isEnabled: true, durationMinutes: 15)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        return try #require(store.batches().first?.suggestions.first(where: \.isMovement))
+    }
+
+    @Test func movementIsAnUnlinkedBusyEventAndUndoRestoresCapacity() async throws {
+        let before = try #require(planning.days.first?.capacity.availableMinutes)
+        let suggestion = try await movementPreview()
+        #expect(suggestion.taskID == nil)
+        #expect(suggestion.originSymbol == "figure.walk")
+        #expect(calendarStore.writes.isEmpty)
+        let result = await dayPlanner.accept(suggestion)
+        #expect(result?.applied == 1)
+        #expect(result?.failed.isEmpty == true)
+        let event = try #require(calendarStore.storedEvents.first { $0.calendarID == "plan" })
+        #expect(event.url?.absoluteString == "tagwerk://recovery/2026-11-18")
+        #expect(event.url.flatMap(TaskLinkURL.parse) == nil)
+        #expect(event.start == at(15, 30))
+        #expect(event.end == at(15, 45))
+        let sameTitle = Self.item(7, event.title, minutes: 15, priority: .p2)
+        #expect(resolveLinks(events: [event], tasks: [sameTitle], manual: [:]).isEmpty)
+        let day = try #require(planning.days.first)
+        #expect(day.events.contains { $0.id == event.id })
+        #expect(day.links[event.id] == nil)
+        // The last five buffered minutes overlap the dentist's buffer starting at 15:50.
+        #expect(day.capacity.availableMinutes == before - 30)
+        #expect(planning.canDrag(event))
+        #expect(dayPlanner.status(on: today, in: day)?.unchanged == 1)
+        await dayPlanner.undo(day: today)
+        #expect(calendarStore.event(id: event.id) == nil)
+        #expect(planning.days.first?.capacity.availableMinutes == before)
+    }
+
+    @Test func movementInBatchCanBeMovedAndIsKeptByUndo() async throws {
+        _ = try await movementPreview()
+        let result = await dayPlanner.apply(day: today)
+        #expect(result?.applied == 6)
+        let event = try #require(calendarStore.storedEvents.first { MovementRule.isMovementURL($0.url) })
+        await planning.setTime(of: event, startMinutes: 1050, endMinutes: 1065, span: .thisEvent)
+        let day = try #require(planning.days.first)
+        #expect(dayPlanner.status(on: today, in: day)?.changed == 1)
+        await dayPlanner.undo(day: today)
+        #expect(calendarStore.event(id: event.id)?.start == at(17, 30))
+        #expect(written().isEmpty)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        #expect(store.batches().first?.suggestions.contains(where: \.isMovement) == false)
+    }
+
+    @Test func movementIsRecheckedForNewEventsDuplicatesAndRuleChanges() async throws {
+        for change in 0..<3 {
+            let suggestion = try await movementPreview()
+            var event = CalendarEvent(id: "new", externalID: nil, calendarID: "plan", title: "New",
+                                      start: at(15, 30), end: at(15, 45), isAllDay: false, url: nil, isBusy: true, version: "1")
+            if change == 1 {
+                event.start = at(11, 0)
+                event.end = at(11, 15)
+                event.url = URL(string: "tagwerk://recovery/2026-11-17")
+            }
+            if change == 2 { settings.dayPlannerRules.movement.isEnabled = false }
+            else { calendarStore.storedEvents.append(event) }
+            let result = await dayPlanner.accept(suggestion)
+            #expect(result?.applied == 0)
+            #expect(result?.failed.first?.code == UnscheduledCode.failedOnApply)
+            #expect(calendarStore.writes.isEmpty)
+            calendarStore.storedEvents.removeAll { $0.id == event.id }
+        }
+    }
+
+    @Test func rejectedMovementStaysOutWhenRecomputed() async throws {
+        let suggestion = try await movementPreview()
+        await dayPlanner.reject(suggestion)
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        #expect(plan() == expectedPlan)
+        #expect(store.batches().first?.unscheduled.first { $0.taskKey == suggestion.taskKey }?.code == UnscheduledCode.rejectedByUser)
+    }
+
     // MARK: AT-16 apply and undo
 
     @Test func applyThenUndo_restoresTheDay() async throws {

@@ -554,7 +554,7 @@ final class AIPlanner {
         input.days = days
         var invalid: [UUID: UnscheduledTask] = [:]
         let output: PlanOutput = scope == .day
-            ? .day(DayPlanOutput(blocks: suggestions.map {
+            ? .day(DayPlanOutput(blocks: suggestions.filter { !$0.isMovement }.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))
             : .period(PeriodPlanOutput(assignments: suggestions.map {
@@ -566,7 +566,28 @@ final class AIPlanner {
             invalid[suggestion.id] = UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
                                                      reason: violation.reason.text)
         }
+        let validBlocks = suggestions.filter { $0.kind == .block && !$0.isMovement && invalid[$0.id] == nil }
+        for suggestion in suggestions where suggestion.isMovement {
+            guard permitsMovement(suggestion, input: input, blocks: validBlocks) else {
+                invalid[suggestion.id] = UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
+                                                        reason: DayPlanText.movementUnavailable)
+                continue
+            }
+            input.days[0].hasMovement = true
+        }
         return (suggestions.filter { invalid[$0.id] == nil }, invalid)
+    }
+
+    func permitsMovement(_ movement: PlanSuggestion, input: PlanInput, blocks: [PlanSuggestion]) -> Bool {
+        guard let day = input.days.first, day.day == movement.day,
+              let start = movement.startMinutes, let duration = movement.minutes else { return false }
+        let occupied = blocks.compactMap { block -> Range<Int>? in
+            guard let wall = block.startMinutes, let minutes = block.minutes, (1...1440).contains(minutes) else { return nil }
+            let elapsed = day.elapsedMinutes(forWall: wall)
+            return elapsed..<(elapsed + minutes)
+        }
+        return planning.settings.dayPlannerRules.movement.permits(startMinutes: start, minutes: duration,
+                                                                  input: input, siblings: occupied)
     }
 
     struct ApplyError: Error {
@@ -574,7 +595,7 @@ final class AIPlanner {
     }
 
     private func applyBlock(_ suggestion: PlanSuggestion) -> Result<CalendarEvent, ApplyError> {
-        guard let task = task(for: suggestion), let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
+        guard let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
             return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
         }
         // Built from calendar fields, so days with a clock change keep the suggested time.
@@ -583,6 +604,12 @@ final class AIPlanner {
         components.minute = startMinutes % 60
         guard let start = planning.calendar.date(from: components) else { return .failure(ApplyError(message: String(localized: "Die Uhrzeit ist ungültig."))) }
         do {
+            if suggestion.isMovement {
+                return .success(try planning.blocks.createMovement(on: suggestion.day, start: start, minutes: minutes))
+            }
+            guard let task = task(for: suggestion) else {
+                return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+            }
             return .success(try planning.blocks.createBlock(for: task, start: start, minutes: minutes))
         } catch {
             return .failure(ApplyError(message: TaskListModel.message(for: error)))
