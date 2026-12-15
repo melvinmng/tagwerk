@@ -152,6 +152,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 
 on:
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened]
   schedule:
     # Nightly, 02:17 UTC (an odd minute avoids the busy start of the hour).
