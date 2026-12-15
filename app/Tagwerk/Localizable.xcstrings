@@ -5907,6 +5907,26 @@
         }
       }
     },
+    "Alle Finanzdaten löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data"
+          }
+        }
+      }
+    },
+    "Alle Finanzdaten löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data?"
+          }
+        }
+      }
+    },
     "Alle Freunde löschen": {
       "localizations": {
         "en": {
@@ -7469,6 +7489,16 @@
         }
       }
     },
+    "Archivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {
@@ -7555,6 +7585,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assistant"
+          }
+        }
+      }
+    },
+    "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant, planning, search, widgets and Siri do not see any finance data."
           }
         }
       }
@@ -8559,6 +8599,16 @@
         }
       }
     },
+    "Bargeld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash"
+          }
+        }
+      }
+    },
     "Bearbeiten": {
       "localizations": {
         "en": {
@@ -9364,12 +9414,32 @@
         }
       }
     },
+    "Bleibt auf diesem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on this iPhone"
+          }
+        }
+      }
+    },
     "Bleibt auf diesem iPhone, geht nie an ChatGPT.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Stays on this iPhone and never goes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Bleibt offen, bis du Tagwerk verlässt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays open until you leave Tagwerk."
           }
         }
       }
@@ -10123,6 +10193,26 @@
         }
       }
     },
+    "Das Konto gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account no longer exists."
+          }
+        }
+      }
+    },
+    "Das Konto und alle seine Stände werden gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account and all its balances will be deleted."
+          }
+        }
+      }
+    },
     "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.": {
       "localizations": {
         "en": {
@@ -10716,6 +10806,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning effort"
+          }
+        }
+      }
+    },
+    "Depot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities account"
           }
         }
       }
@@ -11621,6 +11721,16 @@
         }
       }
     },
+    "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The data live only in Tagwerk. A backup holds them only encrypted."
+          }
+        }
+      }
+    },
     "Die Daten stammen von Freiwilligen und können fehlen oder falsch sein.": {
       "localizations": {
         "en": {
@@ -12252,6 +12362,16 @@
         }
       }
     },
+    "Die Stände sind über einen Monat alt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balances are over a month old."
+          }
+        }
+      }
+    },
     "Die Suche braucht mindestens 2 Zeichen.": {
       "localizations": {
         "en": {
@@ -12359,6 +12479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Werte sind Schätzungen. Der Mindestpuffer ist das Geld, das du nicht ausgeben willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The values are estimates. The minimum buffer is the money you do not want to spend."
           }
         }
       }
@@ -13168,6 +13298,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can also enter the number under the barcode by hand."
+          }
+        }
+      }
+    },
+    "Du kannst sie in den Einstellungen einschalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can switch it on in the settings."
           }
         }
       }
@@ -14285,12 +14425,62 @@
         }
       }
     },
+    "Entsperre mit Face ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Face ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Optic ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Optic ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Touch ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Touch ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with your passcode."
+          }
+        }
+      }
+    },
     "Entsperren": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Unlock"
+          }
+        }
+      }
+    },
+    "Entsperren, um die Werte zu sehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock to see the values"
           }
         }
       }
@@ -14938,6 +15128,16 @@
         }
       }
     },
+    "Erster Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First balance"
+          }
+        }
+      }
+    },
     "Erweitert": {
       "localizations": {
         "en": {
@@ -15357,6 +15557,26 @@
         }
       }
     },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Die Verschlüsselung ist gerade aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. Encryption is currently off."
+          }
+        }
+      }
+    },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Solange die Verschlüsselung aus ist, fehlen sie in der Datei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. While encryption is off, they are missing from the file."
+          }
+        }
+      }
+    },
     "Finanzen": {
       "localizations": {
         "en": {
@@ -15373,6 +15593,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finance (encrypted)"
+          }
+        }
+      }
+    },
+    "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance stays on this iPhone. The AI features, widgets and search do not see it."
+          }
+        }
+      }
+    },
+    "Finanzen mit Face ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Face ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Gerätecode schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with the device passcode"
+          }
+        }
+      }
+    },
+    "Finanzen mit Optic ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Optic ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Touch ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Touch ID"
+          }
+        }
+      }
+    },
+    "Finanzen sind ausgeschaltet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is switched off"
+          }
+        }
+      }
+    },
+    "Finanzen sind gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is locked"
+          }
+        }
+      }
+    },
+    "Finanzen verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Finance"
           }
         }
       }
@@ -16428,6 +16728,16 @@
         }
       }
     },
+    "Für die KI unsichtbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invisible to the AI"
+          }
+        }
+      }
+    },
     "Für die Online-Suche fehlt deine Kontaktadresse.": {
       "extractionState": "stale",
       "localizations": {
@@ -16905,6 +17215,16 @@
         }
       }
     },
+    "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money, Account, Accounts, Net worth, Forecast, Calculator, Loan, Savings plan, Savings goal"
+          }
+        }
+      }
+    },
     "Gelesen: %@": {
       "localizations": {
         "en": {
@@ -17335,6 +17655,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimated effort in hours"
+          }
+        }
+      }
+    },
+    "Geschützt mit Face ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Face ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Optic ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Optic ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Touch ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Touch ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit dem Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with the device passcode"
           }
         }
       }
@@ -18089,6 +18449,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies in Tagwerk only. The calendar “%@” stays unchanged."
+          }
+        }
+      }
+    },
+    "Girokonto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current account"
           }
         }
       }
@@ -19725,6 +20095,16 @@
         }
       }
     },
+    "In die Sicherung aufnehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include in the backup"
+          }
+        }
+      }
+    },
     "In diesem Projekt gibt es noch nichts.": {
       "localizations": {
         "en": {
@@ -20608,6 +20988,26 @@
         }
       }
     },
+    "Kein gültiger Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid amount"
+          }
+        }
+      }
+    },
+    "Kein gültiger Prozentsatz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid percentage"
+          }
+        }
+      }
+    },
     "Keine": {
       "localizations": {
         "en": {
@@ -21370,6 +21770,36 @@
         }
       }
     },
+    "Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts"
+          }
+        }
+      }
+    },
+    "Konten anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add accounts"
+          }
+        }
+      }
+    },
+    "Konten, Stände, Posten, Sparziele und Rechnungen werden gelöscht. Die Schalter bleiben, wie sie sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts, balances, items, savings goals and calculations will be deleted. The switches stay as they are."
+          }
+        }
+      }
+    },
     "Kontext: %@": {
       "localizations": {
         "en": {
@@ -21494,6 +21924,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account"
+          }
+        }
+      }
+    },
+    "Konto hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add account"
+          }
+        }
+      }
+    },
+    "Konto löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account"
+          }
+        }
+      }
+    },
+    "Konto löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account?"
+          }
+        }
+      }
+    },
+    "Konto ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit account"
           }
         }
       }
@@ -21821,6 +22291,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a food"
+          }
+        }
+      }
+    },
+    "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
           }
         }
       }
@@ -22163,6 +22643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Left"
+          }
+        }
+      }
+    },
+    "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid accounts hold the money you can spend soon, such as a current account and a savings account with instant access."
           }
         }
       }
@@ -23068,6 +23558,16 @@
         }
       }
     },
+    "Mindestpuffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum buffer"
+          }
+        }
+      }
+    },
     "Minimal": {
       "localizations": {
         "en": {
@@ -23651,6 +24151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading models …"
+          }
+        }
+      }
+    },
+    "Modul, Geld, Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, Money, Accounts"
           }
         }
       }
@@ -24375,6 +24885,16 @@
         }
       }
     },
+    "Neues Konto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New account"
+          }
+        }
+      }
+    },
     "Neues Lebensmittel": {
       "localizations": {
         "en": {
@@ -24853,6 +25373,16 @@
         }
       }
     },
+    "Noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balance yet"
+          }
+        }
+      }
+    },
     "Noch keine": {
       "localizations": {
         "en": {
@@ -24879,6 +25409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No friends yet"
+          }
+        }
+      }
+    },
+    "Noch keine Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No accounts yet"
           }
         }
       }
@@ -25899,12 +26439,32 @@
         }
       }
     },
+    "Ohne Gerätecode lässt sich nichts sperren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a device passcode nothing can be locked."
+          }
+        }
+      }
+    },
     "Ohne Gewürze": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Without spices"
+          }
+        }
+      }
+    },
+    "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No IBAN and no bank name: Tagwerk needs neither."
           }
         }
       }
@@ -26229,6 +26789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Food Facts requires every app to name a contact address in each request, so the operator can reach out if there are problems. The operator sees this address with every request. Tagwerk does not enter an address itself and takes none from the device or an account; you can choose an address of your own for this purpose."
+          }
+        }
+      }
+    },
+    "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. The balance is for today; enter debts as a negative amount."
           }
         }
       }
@@ -27115,6 +27685,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Product"
+          }
+        }
+      }
+    },
+    "Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast"
           }
         }
       }
@@ -28330,6 +28910,26 @@
         }
       }
     },
+    "Schulden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debts"
+          }
+        }
+      }
+    },
+    "Schutz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
+          }
+        }
+      }
+    },
     "Schwimmen": {
       "localizations": {
         "en": {
@@ -28874,6 +29474,16 @@
         }
       }
     },
+    "Sicherung verschlüsseln?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypt the backup?"
+          }
+        }
+      }
+    },
     "Sicherung vom %@": {
       "localizations": {
         "en": {
@@ -29256,6 +29866,16 @@
         }
       }
     },
+    "Spanne der Schätzung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range of the estimate"
+          }
+        }
+      }
+    },
     "Sperre": {
       "localizations": {
         "en": {
@@ -29272,6 +29892,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove lock"
+          }
+        }
+      }
+    },
+    "Sperre, Gerätecode, Entsperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock, Passcode, Unlock"
           }
         }
       }
@@ -29561,6 +30191,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "As of the hand-over"
+          }
+        }
+      }
+    },
+    "Stand vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance of %@"
           }
         }
       }
@@ -30137,6 +30777,26 @@
         }
       }
     },
+    "Stände eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter balances"
+          }
+        }
+      }
+    },
+    "Stände vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances of %@"
+          }
+        }
+      }
+    },
     "Suche auf %lld Tage erweitern": {
       "localizations": {
         "en": {
@@ -30474,6 +31134,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Day wrap-up, evening"
+          }
+        }
+      }
+    },
+    "Tagesgeld oder Sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings"
           }
         }
       }
@@ -31464,6 +32134,16 @@
         }
       }
     },
+    "Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your accounts with their balances and Tagwerk shows your net worth."
+          }
+        }
+      }
+    },
     "Training": {
       "localizations": {
         "en": {
@@ -31741,6 +32421,16 @@
         }
       }
     },
+    "Trägt den Stand wieder ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enters the balance again"
+          }
+        }
+      }
+    },
     "Trägt ein Treffen ein": {
       "localizations": {
         "en": {
@@ -31999,6 +32689,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore original reminders?"
+          }
+        }
+      }
+    },
+    "Variable Ausgaben je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable spending per month"
           }
         }
       }
@@ -32303,6 +33003,16 @@
         }
       }
     },
+    "Vermögen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net worth"
+          }
+        }
+      }
+    },
     "Vers": {
       "localizations": {
         "en": {
@@ -32409,6 +33119,26 @@
         }
       }
     },
+    "Verschlüsselung der Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup encryption"
+          }
+        }
+      }
+    },
+    "Verschlüsselung einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up encryption"
+          }
+        }
+      }
+    },
     "Verschlüsselung einschalten": {
       "localizations": {
         "en": {
@@ -32475,6 +33205,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verses"
+          }
+        }
+      }
+    },
+    "Verstanden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
           }
         }
       }
@@ -33271,6 +34011,16 @@
         }
       },
       "shouldTranslate": false
+    },
+    "Vorzeichen wechseln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch sign"
+          }
+        }
+      }
     },
     "Vorzeitig beendet, Stufe %lld": {
       "extractionState": "stale",
@@ -34415,6 +35165,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe an entry left to delete it."
+          }
+        }
+      }
+    },
+    "Wische über einen Stand, um ihn zu löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe a balance to delete it."
           }
         }
       }
@@ -36246,6 +37006,16 @@
         }
       }
     },
+    "Zählt als liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts as liquid"
+          }
+        }
+      }
+    },
     "Zählt erst zur Auslastung, wenn du es einplanst.": {
       "localizations": {
         "en": {
@@ -37639,6 +38409,16 @@
         }
       }
     },
+    "minus %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minus %@"
+          }
+        }
+      }
+    },
     "mit Bus und Bahn": {
       "localizations": {
         "en": {
@@ -37892,6 +38672,16 @@
         }
       }
     },
+    "nicht liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not liquid"
+          }
+        }
+      }
+    },
     "nicht verfügbar": {
       "localizations": {
         "en": {
@@ -37958,6 +38748,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 day left"
+          }
+        }
+      }
+    },
+    "noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no balance yet"
           }
         }
       }
@@ -38414,6 +39214,16 @@
         }
       }
     },
+    "unverändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unchanged"
+          }
+        }
+      }
+    },
     "verbunden": {
       "localizations": {
         "en": {
@@ -38771,6 +39581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "last %@"
+          }
+        }
+      }
+    },
+    "zuletzt %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "last %@ on %@"
           }
         }
       }

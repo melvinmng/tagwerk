@@ -105,6 +105,8 @@ final class AppEnvironment {
     /// The waiting marks ("Warte auf"): Tagwerk only, never written to a source. Person and note stay on this device (not in the
     /// AI planning, the assistant's tools, the widget or the watch).
     let waitingStore: WaitingStore
+    /// The finance data as the views read them: the switch of the module and the figures of the overview. Created at first use.
+    @ObservationIgnored private(set) lazy var finance = FinanceModel(store: financeStore, lock: financeLock, settings: settings)
     /// The actions on waiting marks and the sheet and questions they bring up. Created at first use.
     @ObservationIgnored private(set) lazy var waiting = WaitingModel(
         store: waitingStore, taskList: taskList, planning: planning, undo: undo,

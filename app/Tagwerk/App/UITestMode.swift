@@ -59,6 +59,15 @@ enum UITestMode {
     /// `-TagwerkUITestProbe <name>`: "Planen" opens the sheet "Terminprobe" at launch with the draft or the state that the name stands
     /// for (see `EventProbeScenario`).
     static let probeArgument = "-TagwerkUITestProbe"
+    /// `-TagwerkUITestFinance`: the demo data holds four invented accounts with balances, the module is switched on and its lock is
+    /// off (the simulator has no Face ID prompt; `-TagwerkUITestLockAuthentication` turns the lock on with fixed answers). Without it
+    /// the module is off and has no data, so the rows of "Aufgaben" and the settings stay as the other tests expect them.
+    static let financeArgument = "-TagwerkUITestFinance"
+    /// `-TagwerkUITestFinanceOff`: with `-TagwerkUITestFinance` the data exist but the module stays switched off (data present, module
+    /// off: nothing of it may show).
+    static let financeOffArgument = "-TagwerkUITestFinanceOff"
+    /// `-TagwerkUITestFinanceStale`: the balances of the demo accounts date from 40 days ago (the notice about old balances).
+    static let financeStaleArgument = "-TagwerkUITestFinanceStale"
     /// `-TagwerkUITestWaiting`: the demo data holds six local tasks with a waiting mark and two marks whose task is gone (one of them
     /// only shows with `-TagwerkUITestGitHubTasks`). Without it there are no marks, so every list looks like it did before "Warte auf"
     /// and the other UI tests keep their rows.
@@ -88,6 +97,15 @@ enum UITestMode {
         guard isActive, let index = arguments.firstIndex(of: probeArgument), index + 1 < arguments.count else { return nil }
         return arguments[index + 1]
     }
+
+    /// Whether the demo data holds finance accounts (`-TagwerkUITestFinance`).
+    static var isFinanceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(financeArgument) }
+
+    /// Whether the finance module stays switched off although it has data (`-TagwerkUITestFinanceOff`).
+    static var isFinanceOffRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(financeOffArgument) }
+
+    /// Whether the balances of the finance demo data are old (`-TagwerkUITestFinanceStale`).
+    static var isFinanceStaleRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(financeStaleArgument) }
 
     /// Whether the demo data holds waiting marks (`-TagwerkUITestWaiting`).
     static var isWaitingRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(waitingArgument) }
@@ -192,6 +210,9 @@ enum UITestMode {
     static var isReadingPlanRequested: Bool { false }
     static var isFriendsRequested: Bool { false }
     static var isFriendsCalendarRequested: Bool { false }
+    static var isFinanceRequested: Bool { false }
+    static var isFinanceOffRequested: Bool { false }
+    static var isFinanceStaleRequested: Bool { false }
     static var isWaitingRequested: Bool { false }
     static var isPlannerDayRequested: Bool { false }
     static var isGitHubTasksRequested: Bool { false }

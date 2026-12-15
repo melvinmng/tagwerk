@@ -94,6 +94,9 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsDestination.notes) {
                         LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
                     }
+                    NavigationLink(value: SettingsDestination.finance) {
+                        LabeledContent("Finanzen", value: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+                    }
                     NavigationLink(value: SettingsDestination.backup) {
                         LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
                     }
@@ -243,6 +246,7 @@ struct SettingsView: View {
         case .quietHours: QuietHoursSettingsView()
         case .friends: FriendsSettingsView()
         case .dayPlanner: DayPlannerSettingsView()
+        case .finance: FinanceSettingsView()
         }
     }
 

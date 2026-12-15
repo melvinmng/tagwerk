@@ -1,0 +1,96 @@
+import SwiftUI
+import TagwerkCore
+
+/// "Finanzen": the page that the row in "Aufgaben" opens. The head names the net worth with the day of the balances; the section
+/// "Konten" lists the accounts. The lock button in the bar closes the area at once.
+struct FinanceOverviewPage: View {
+    @Environment(AppEnvironment.self) private var environment
+    @State private var sheet: Sheet?
+
+    private enum Sheet: Identifiable {
+        case newAccount, balances
+        var id: Self { self }
+    }
+
+    var body: some View {
+        let model = environment.finance
+        let lines = model.accountLines
+        List {
+            if model.hasBalances { head(model) }
+
+            Section {
+                if lines.isEmpty {
+                    emptyState
+                } else {
+                    Button { sheet = .balances } label: { Label {
+                            Text("Stände eintragen").fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "square.and.pencil")
+                        } }
+                        .accessibilityIdentifier(AccessibilityID.Finance.balances)
+                    ForEach(lines) { line in
+                        FinanceAccountRow(line: line, calendar: model.calendar) {
+                            environment.tasksPath.append(.finance(.account(line.id)))
+                        }
+                    }
+                    Button { sheet = .newAccount } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
+                        .accessibilityIdentifier(AccessibilityID.Finance.addAccount)
+                }
+            } header: {
+                Text("Konten").foregroundStyle(.secondaryText)
+            }
+        }
+        .navigationTitle("Finanzen")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .newAccount: FinanceAccountSheet(accountID: nil)
+            case .balances: FinanceBalancesSheet()
+            }
+        }
+    }
+
+    /// "Vermögen", the amount and the day of the balances; from `staleAfterDays` on a notice with text and symbol.
+    private func head(_ model: FinanceModel) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Vermögen").font(.subheadline).foregroundStyle(.secondaryText)
+                Text(FinanceText.amount(model.netWorthCents))
+                    .font(.largeTitle.bold().monospacedDigit())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(FinanceText.spokenAmount(model.netWorthCents))
+                    .accessibilityIdentifier(AccessibilityID.Finance.netWorth)
+                if let day = model.balancesDay {
+                    Text("Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
+                if model.hasStaleBalances {
+                    Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
+                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "banknote").font(.largeTitle).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            Text("Noch keine Konten").font(.headline).accessibilityIdentifier(AccessibilityID.Finance.emptyState)
+            Text("Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.")
+                .font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.center)
+            Button { sheet = .newAccount } label: { Text("Konto hinzufügen") }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier(AccessibilityID.Finance.emptyAddAccount)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}

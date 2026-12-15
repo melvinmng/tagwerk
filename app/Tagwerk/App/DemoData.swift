@@ -70,6 +70,7 @@ enum DemoData {
             seedCompletedTasks(environment)
             seedNotes(environment)
             if UITestMode.isFriendsRequested { seedFriends(environment) }
+            if UITestMode.isFinanceRequested { seedFinance(environment) }
             if UITestMode.isWaitingRequested { await seedWaiting(environment) }
             // Phase 4: the widget reads the demo plan right away.
             environment.writeSnapshot()
@@ -184,6 +185,35 @@ enum DemoData {
                               ingredients: ["250 g rote Linsen", "1 Zwiebel", "2 Karotten", "1 l Gemüsebrühe", "Salz"],
                               steps: ["Zwiebel und Karotten würfeln und andünsten.", "Linsen und Brühe zugeben und 20 Minuten köcheln."])
         RecipeNoteWriter.save(soup, language: .german, store: notes)
+    }
+
+    /// Four invented accounts for the UI tests (`-TagwerkUITestFinance`); every day is counted back from today. The module is on (off with
+    /// `-TagwerkUITestFinanceOff`), the sheets of the first run are marked as shown and the lock is on only when the test brings fixed
+    /// answers for the device check (`-TagwerkUITestLockAuthentication`). Net worth 21.850,18 €, liquid 10.840,18 €, the oldest of the
+    /// latest balances is 11 days old (40 with `-TagwerkUITestFinanceStale`).
+    private static func seedFinance(_ environment: AppEnvironment) {
+        let store = environment.financeStore
+        let settings = environment.settings
+        let today = store.today
+        let stale = UITestMode.isFinanceStaleRequested
+        func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: store.calendar) }
+        settings.financeEnabled = !UITestMode.isFinanceOffRequested
+        settings.financeIntroShown = true
+        settings.financeEncryptionPromptShown = true
+        settings.financeLockEnabled = UITestMode.lockAuthentication != nil
+        settings.financeVariableSpendingCents = 65_000
+        settings.financeVariableMarginPercent = 15
+        settings.financeBufferCents = 850_000
+        let accounts: [(name: String, kind: FinanceAccountKind, cents: Int, daysAgo: Int)] = [
+            ("Girokonto", .checking, 234_018, 2),
+            ("Tagesgeld", .savings, 850_000, 2),
+            ("Depot", .securities, 1_421_000, 11),
+            ("Studienkredit", .liability, -320_000, 2),
+        ]
+        for entry in accounts {
+            guard let account = store.addAccount(name: entry.name, kind: entry.kind) else { continue }
+            store.setBalance(accountID: account.id, day: ago(stale ? 40 : entry.daysAgo), cents: entry.cents)
+        }
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.

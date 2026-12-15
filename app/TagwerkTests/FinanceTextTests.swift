@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// The texts of the finance area that format a figure or a date. All names and amounts are invented.
+struct FinanceTextTests {
+    let calendar = testCalendar()
+    let german = Locale(identifier: "de_DE")
+
+    // MARK: Entry row
+
+    @Test func entrySubtitle_neverShowsAnAmount() {
+        let day = PlanDay(year: 2026, month: 12, day: 10)
+        let concealed = FinanceText.entrySubtitle(isConcealed: true, hasAccounts: true, balancesDay: day, calendar: calendar, locale: german)
+        let noAccounts = FinanceText.entrySubtitle(isConcealed: false, hasAccounts: false, balancesDay: nil, calendar: calendar, locale: german)
+        let withBalances = FinanceText.entrySubtitle(isConcealed: false, hasAccounts: true, balancesDay: day, calendar: calendar, locale: german)
+        #expect(concealed == "Gesperrt")
+        #expect(noAccounts == "Konten anlegen")
+        #expect(withBalances.hasPrefix("Stände vom 10."))
+        for text in [concealed, noAccounts, withBalances] {
+            #expect(!text.contains("€") && !text.contains("EUR"), "\(text) names a currency")
+        }
+    }
+
+    @Test func entrySubtitle_accountsWithoutABalance_askForBalances() {
+        let text = FinanceText.entrySubtitle(isConcealed: false, hasAccounts: true, balancesDay: nil, calendar: calendar, locale: german)
+        #expect(text == "Stände eintragen")
+    }
+
+    @Test func dates_areShortAndLong() {
+        let day = PlanDay(year: 2026, month: 12, day: 10)
+        #expect(FinanceText.shortDate(day, calendar: calendar, locale: german) == "10. Dez.")
+        #expect(FinanceText.longDate(day, calendar: calendar, locale: german) == "10. Dezember")
+    }
+
+    // MARK: Amounts
+
+    /// The text of an amount without the no-break spaces of the locale, so the digits and the sign are compared on their own.
+    private func plain(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+    }
+
+    @Test func amount_formatsWithTwoDigits_andWholeEurosForEstimates() {
+        let exact = plain(FinanceText.amount(2_185_018, locale: german))
+        #expect(exact.hasPrefix("21.850,18") && exact.hasSuffix("€"))
+        let whole = plain(FinanceText.amount(2_185_018, wholeEuros: true, locale: german))
+        #expect(whole.hasPrefix("21.850") && !whole.contains(",") && whole.hasSuffix("€"))
+        // Whole euros round half away from zero.
+        #expect(plain(FinanceText.amount(2_308_474, wholeEuros: true, locale: german)).hasPrefix("23.085"))
+        #expect(plain(FinanceText.amount(0, locale: german)).hasPrefix("0,00"))
+    }
+
+    @Test func amount_ofADebt_hasAMinusInFront() {
+        let debt = plain(FinanceText.amount(-320_000, locale: german))
+        #expect(debt.hasPrefix("\u{2212}3.200,00"))
+        // The sign of a negative amount appears once.
+        #expect(!debt.dropFirst().contains("\u{2212}") && !debt.contains("-"))
+    }
+
+    @Test func liability_isSpokenAsDebt() {
+        let day = PlanDay(year: 2026, month: 12, day: 10)
+        let spoken = FinanceText.accountSpoken(name: "Studienkredit", kind: .liability, balance: -320_000, balanceDay: day,
+                                               calendar: calendar, locale: german)
+        #expect(spoken.hasPrefix("Studienkredit, Schulden, minus 3.200,00"))
+        #expect(spoken.contains("Euro") && spoken.hasSuffix("Stand vom 10. Dezember"))
+        let checking = FinanceText.accountSpoken(name: "Girokonto", kind: .checking, balance: 234_018, balanceDay: day,
+                                                 calendar: calendar, locale: german)
+        #expect(checking == "Girokonto, 2.340,18 Euro, Stand vom 10. Dezember")
+        let empty = FinanceText.accountSpoken(name: "Bausparer", kind: .savings, balance: nil, balanceDay: nil, calendar: calendar,
+                                              locale: german)
+        #expect(empty == "Bausparer, Noch kein Stand")
+    }
+
+    @Test func accountDetail_namesNonLiquidAndDate() {
+        let day = PlanDay(year: 2026, month: 12, day: 1)
+        #expect(FinanceText.accountDetail(kind: .securities, countsAsLiquid: false, balanceDay: day, calendar: calendar, locale: german)
+                == "nicht liquide · Stand vom 1. Dez.")
+        #expect(FinanceText.accountDetail(kind: .checking, countsAsLiquid: true, balanceDay: day, calendar: calendar, locale: german)
+                == "Stand vom 1. Dez.")
+        #expect(FinanceText.accountDetail(kind: .liability, countsAsLiquid: false, balanceDay: day, calendar: calendar, locale: german)
+                == "Schulden · Stand vom 1. Dez.")
+        #expect(FinanceText.accountDetail(kind: .cash, countsAsLiquid: true, balanceDay: nil, calendar: calendar, locale: german)
+                == "Noch kein Stand")
+    }
+
+    @Test func fieldText_isReadBackUnchanged() {
+        for cents in [0, 5, 123_456, -320_000, 100_000_000] {
+            let text = FinanceText.fieldText(cents, locale: german)
+            #expect(MoneyField.cents(from: text, allowsNegative: true, locale: german) == cents, "\(text)")
+        }
+        #expect(FinanceText.fieldText(123_456, locale: german) == "1234,56")
+    }
+
+    @Test func moneyField_rejectsWhatIsNotAnAmount() {
+        #expect(MoneyField.isInvalid("12,345", allowsNegative: true, locale: german))
+        #expect(MoneyField.isInvalid("abc", allowsNegative: true, locale: german))
+        #expect(MoneyField.isInvalid("-5", allowsNegative: false, locale: german))
+        #expect(!MoneyField.isInvalid("", allowsNegative: true, locale: german))
+        #expect(MoneyField.isInvalid("\u{2212}", allowsNegative: true, locale: german))
+        #expect(MoneyField.isInvalid("-", allowsNegative: true, locale: german))
+        #expect(!MoneyField.isInvalid("\u{2212}12,50", allowsNegative: true, locale: german))
+        #expect(!MoneyField.isInvalid("1.234,56", allowsNegative: true, locale: german))
+        #expect(MoneyField.cents(from: "1.234,56", allowsNegative: true, locale: german) == 123_456)
+        #expect(MoneyField.cents(from: "\u{2212}3.200", allowsNegative: true, locale: german) == -320_000)
+    }
+
+    @Test func percentField_readsAPercentage() {
+        #expect(PercentField.fraction(from: "3,6", locale: german) == Decimal(string: "0.036"))
+        #expect(PercentField.isInvalid("x", locale: german))
+        #expect(!PercentField.isInvalid("", locale: german))
+    }
+}

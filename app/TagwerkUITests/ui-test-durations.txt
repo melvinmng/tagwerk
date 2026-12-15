@@ -95,3 +95,8 @@ WaitingManageUITests 740
 WaitingLargeTextUITests 420
 WaitingTodayUITests 1050
 WaitingTodayLargeTextUITests 230
+FinanceUITests 200
+FinanceLockUITests 250
+FinanceAccountsUITests 700
+FinanceSettingsLockUITests 150
+FinanceLargeTextUITests 250

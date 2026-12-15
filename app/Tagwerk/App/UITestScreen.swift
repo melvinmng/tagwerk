@@ -11,6 +11,7 @@ enum UITestScreen: String, CaseIterable {
     case settingsCapture = "settings.capture"
     case settingsShopping = "settings.shopping"
     case settingsSiri = "settings.siri"
+    case settingsFinance = "settings.finance"
     case githubRepositoryPicker = "github.repositoryPicker"
     case githubProjectPicker = "github.projectPicker"
 
@@ -29,6 +30,7 @@ enum UITestScreen: String, CaseIterable {
         case .settingsCapture: [.capture]
         case .settingsShopping: [.shopping]
         case .settingsSiri: [.siri]
+        case .settingsFinance: [.finance]
         case .githubRepositoryPicker, .githubProjectPicker: []
         }
     }
