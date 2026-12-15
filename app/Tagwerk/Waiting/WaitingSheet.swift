@@ -91,6 +91,7 @@ struct WaitingFormSections: View {
     @State private var showsDatePicker: Bool
     @State private var pickedDate: Date
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: WaitingSheetModel) {
         self.model = model
@@ -176,14 +177,20 @@ struct WaitingFormSections: View {
     private func chip(_ text: String, isSelected: Bool) -> some View {
         HStack(spacing: 4) {
             if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
-            Text(text)
+            if typeSize.isAccessibilitySize {
+                WrappingTextLabel(text: text, style: .subheadline)
+            } else {
+                Text(text).font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .font(.subheadline)
         .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(minHeight: 44)
         .background(Capsule().fill(isSelected ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill)))
         .overlay(Capsule().strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
         .contentShape(Capsule())
+        .accessibilityLabel(Text(text))
     }
 }
 

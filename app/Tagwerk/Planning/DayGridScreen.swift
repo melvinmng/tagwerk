@@ -467,12 +467,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 if let progress = model.sessionProgress[task.id], toScheduleIDs.contains(task.id) {
                     Text("noch \(CapacityText.duration(progress.remaining))").font(.caption.weight(.semibold)).foregroundStyle(.greenText)
                 }
-                if let priority = task.priority {
-                    Text(priority.label).font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(priority == .p1 ? Color.red.opacity(0.25) : Color.secondary.opacity(0.2), in: Capsule())
-                        .fixedSize()
-                }
             }
             .contentShape(Rectangle())
             .onTapGesture { onPlanTask(task) }
@@ -498,7 +492,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .opacity(taskDrag?.task.id == task.id ? 0.4 : 1)
     }
 
-    /// Effort (or reserved recurring effort) · due · ↻ · source.
+    /// Effort (or reserved recurring effort) · due · priority · source.
     private func rowDetails(_ task: TaskItem, isOverdue: Bool) -> String {
         var parts: [String] = []
         if let progress = model.sessionProgress[task.id] {
@@ -513,6 +507,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             parts.append(String(localized: "fällig \(DueText.text(due, now: model.now(), calendar: model.calendar))"))
         } else if isOverdue, let planned = model.planStore.assignment(for: task.id) {
             parts.append(String(localized: "geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))"))
+        }
+        if let priority = task.priority {
+            parts.append(String(localized: "Priorität \(priority.rawValue)"))
         }
         parts.append(task.container.name)
         // A waiting task that stays on the page carries its badge; a due follow-up leads with its line.
