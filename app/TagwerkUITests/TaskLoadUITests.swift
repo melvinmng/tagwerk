@@ -30,7 +30,9 @@ class TaskLoadUITestCase: UITestCase {
     /// The editor of the task that `createLocalTask` created, from the list.
     func openEditor() {
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(taskTitle)]
-        scrollClearOfTabBar(row).tap()
+        // At AX5 the list spans seven pages. Eight fixed drags only reached 59% in both attempts.
+        // Leave room for the last, undated row to be built and clear the floating tab bar.
+        scrollClearOfTabBar(row, maxSwipes: 24).tap()
         waitForEditorRow()
     }
 

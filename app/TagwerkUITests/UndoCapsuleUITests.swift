@@ -28,11 +28,14 @@ final class UndoCapsuleUITests: UITestCase {
 
     /// Scrolls the day list until the row with this title is on screen; tasks without a time sit below the timeline.
     private func scrollToRow(_ title: String, message: String, file: StaticString = #filePath, line: UInt = #line) {
-        var drags = 0
-        while hittableRow(title) == nil, drags < 8 {
-            if app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch.waitForExistence(timeout: 1) { break }
-            dragPage(towardsTop: false)
-            drags += 1
+        let row = app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        // The list preloads off-screen rows. Both runs found the title at y=877 on an 874 pt screen.
+        // Allow a restored row to reappear, then scroll until its title can actually be pressed.
+        for _ in 0..<8 {
+            if hittableRow(title) != nil { return }
+            if row.waitForExistence(timeout: 1), hittableRow(title) != nil { return }
+            let towardsTop = row.exists && row.frame.midY < app.frame.midY
+            dragPage(towardsTop: towardsTop)
         }
         eventually(message, file: file, line: line) { self.hittableRow(title) != nil }
     }
