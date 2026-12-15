@@ -13,9 +13,9 @@ extension FinanceItemDirection {
 }
 
 extension FinanceRecurringRecord {
-    var forecastItem: RecurringItem? {
+    var forecastItem: TagwerkFinance.RecurringItem? {
         guard let anchor = FinanceDay(key: anchorDayKey) else { return nil }
-        return RecurringItem(id: id, direction: direction.forecastDirection, amount: Money(cents: Int64(amountCents)),
+        return TagwerkFinance.RecurringItem(id: id, direction: direction.forecastDirection, amount: Money(cents: Int64(amountCents)),
                              intervalMonths: intervalMonths, anchor: anchor, end: endDayKey.flatMap(FinanceDay.init(key:)),
                              adjustBasisPointsPerYear: adjustBasisPointsPerYear, isPaused: isPaused)
     }
