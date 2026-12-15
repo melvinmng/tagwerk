@@ -225,9 +225,14 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         showDayList()
         let footer = app.staticTexts["Zählt erst zur Auslastung, wenn du es einplanst."].firstMatch
         dragUntilClearOfBars(footer, towardsTopWhileAbsent: false, what: "The follow-up footer")
+        scrollPageClearOfBarEdges()
         XCTAssertTrue(isClearOfBars(followUpHeader), "The follow-up header must be visible for the audit")
+        XCTAssertTrue(isClearOfBars(footer), "The follow-up footer must be visible for the audit")
         waitUntilScreenIsStable()
-        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
+        // Check clipping while the list still has the geometry of the original text size. The Dynamic Type
+        // pass resizes and repositions lazy rows, so combining it with clipping can lose their element frames.
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .textClipped)
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: XCUIAccessibilityAuditType.all.subtracting(.textClipped))
     }
 
     func testDayGridPanelAudit() throws {

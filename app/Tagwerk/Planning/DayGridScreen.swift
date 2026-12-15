@@ -358,21 +358,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
         let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(ProjectBoardFlowLayout(spacing: 6))
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
             HStack(spacing: 6) {
-                ViewThatFits(in: .horizontal) {
-                    if !typeSize.isAccessibilitySize {
-                        HStack(spacing: 6) {
-                            panelHeaderLabels(count: planned.count, minutes: minutes)
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                    }
-                    VStack(alignment: .leading, spacing: 4) {
-                        panelHeaderLabels(count: planned.count, minutes: minutes)
-                    }
+                layout {
+                    panelHeaderLabels(count: planned.count, minutes: minutes)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
             }
@@ -462,7 +458,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         return layout {
             // Mockup 6A: the title area opens the task and its menu; the grip beside it only drags. The grip is not
             // inside the menu's region, so a drag cannot also count as the long press that opens the menu (#304).
-            HStack(spacing: 8) {
+            layout {
                 VStack(alignment: .leading, spacing: 2) {
                     WrappingTextLabel(text: task.title, style: .subheadline)
                     WrappingTextLabel(text: rowDetails(task, isOverdue: isOverdue), style: .caption1,
@@ -472,10 +468,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     Text("noch \(CapacityText.duration(progress.remaining))").font(.caption.weight(.semibold)).foregroundStyle(.greenText)
                 }
                 if let priority = task.priority {
-                    WrappingTextLabel(text: priority.label, style: .caption2)
-                        .fixedSize(horizontal: true, vertical: false)
+                    Text(priority.label).font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(priority == .p1 ? Color.red.opacity(0.25) : Color.secondary.opacity(0.2), in: Capsule())
+                        .fixedSize()
                 }
             }
             .contentShape(Rectangle())
