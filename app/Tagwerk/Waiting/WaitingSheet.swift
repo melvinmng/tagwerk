@@ -60,6 +60,7 @@ struct WaitingSheet: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
         .presentationDetents([.large])
     }
 }
@@ -112,6 +113,7 @@ struct WaitingFormSections: View {
                     ForEach(suggestions, id: \.self) { suggestion in
                         Button { model.pick(suggestion) } label: { chip(suggestion.name, isSelected: false) }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(suggestion.name)
                             .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.name))
                     }
                 }
@@ -126,6 +128,7 @@ struct WaitingFormSections: View {
                     let isSelected = model.isSelected(quick)
                     Button { select(quick) } label: { chip(quick.title, isSelected: isSelected) }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(quick.title)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .accessibilityIdentifier(AccessibilityID.Waiting.followUpChoice(quick.key))
                 }
@@ -176,7 +179,7 @@ struct WaitingFormSections: View {
 
     private func chip(_ text: String, isSelected: Bool) -> some View {
         HStack(spacing: 4) {
-            if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+            if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
             if typeSize.isAccessibilitySize {
                 WrappingTextLabel(text: text, style: .subheadline)
             } else {
@@ -190,7 +193,6 @@ struct WaitingFormSections: View {
         .background(Capsule().fill(isSelected ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill)))
         .overlay(Capsule().strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
         .contentShape(Capsule())
-        .accessibilityLabel(Text(text))
     }
 }
 

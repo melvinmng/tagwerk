@@ -237,10 +237,29 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(isClearOfBars(followUpHeader), "The follow-up header must be visible for the audit")
         XCTAssertTrue(isClearOfBars(footer), "The follow-up footer must be visible for the audit")
         waitUntilScreenIsStable()
-        // Check clipping while the list still has the geometry of the original text size. The Dynamic Type
-        // pass resizes and repositions lazy rows, so combining it with clipping can lose their element frames.
+        // The system Dynamic Type pass moved this scrolled list and repeatedly reported zero-sized,
+        // unnamed elements. Compare the rendered follow-up texts in separate launches instead.
+        let standardHeights = followUpTextHeights()
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .textClipped)
-        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: XCUIAccessibilityAuditType.all.subtracting(.textClipped))
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: XCUIAccessibilityAuditType.all.subtracting([.textClipped, .dynamicType]))
+
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility5"])
+        showDayList()
+        let enlargedHeights = followUpTextHeights()
+        for (text, standardHeight) in standardHeights {
+            XCTAssertGreaterThan(enlargedHeights[text] ?? 0, standardHeight, "\(text) did not grow at AX5")
+        }
+    }
+
+    private func followUpTextHeights() -> [String: CGFloat] {
+        let labels = ["Angebot Druckerei prüfen", "Anna Weber · Nachfassen", "Zählt erst zur Auslastung"]
+        return Dictionary(uniqueKeysWithValues: labels.map { label in
+            let element = text(beginningWith: label)
+            dragUntilClearOfBars(element, towardsTopWhileAbsent: false, what: label)
+            waitUntilScreenIsStable()
+            XCTAssertTrue(isClearOfBars(element), "\(label) must be visible when measured")
+            return (label, element.frame.height)
+        })
     }
 
     func testDayGridPanelAudit() throws {
@@ -252,7 +271,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     }
 }
 
-/// AX5 and dark mode of the day page with follow-ups: clipped text and contrast (the Dynamic Type check belongs to the default-size run).
+/// AX5 and dark mode of the day page with follow-ups: clipped text and contrast. The standard test also measures text growth at AX5.
 final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
     override var extraLaunchArguments: [String] {
         ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + super.extraLaunchArguments

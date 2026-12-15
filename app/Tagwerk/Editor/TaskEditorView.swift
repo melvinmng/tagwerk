@@ -319,6 +319,7 @@ struct TaskEditorView: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
     }
 
     @ViewBuilder private var dueFields: some View {

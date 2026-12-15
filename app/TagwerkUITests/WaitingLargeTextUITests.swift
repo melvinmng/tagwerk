@@ -57,7 +57,10 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         openTasks()
         taskOnScreen("Bericht überarbeiten").tap()
         turnWaitingSwitchOn()
-        positionWaitingEditorForAudit()
+        let choice = app.buttons[AccessibilityID.Waiting.followUpChoice("3")].firstMatch
+        dragUntilClearOfBars(choice, towardsTopWhileAbsent: false, what: "The follow-up date choice")
+        waitUntilScreenIsStable()
+        XCTAssertGreaterThan(choice.frame.height, 44, "The follow-up choice did not grow at AX5")
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 }
