@@ -60,6 +60,11 @@ enum UITestMode {
     /// only shows with `-TagwerkUITestGitHubTasks`). Without it there are no marks, so every list looks like it did before "Warte auf"
     /// and the other UI tests keep their rows.
     static let waitingArgument = "-TagwerkUITestWaiting"
+    /// `-TagwerkUITestPlannerDay`: today holds the day of the day planner mockups and nothing else: six open tasks planned for today
+    /// (the demo events and reminders of today are left out) and two appointments, "Team-Jour-fixe" 10:00 to 10:30 in the calendar
+    /// "Demo Gesperrt" (pass that title with `-TagwerkUITestReadOnlyCalendar`, so the appointment counts as locked) and "Zahnarzt" 16:00
+    /// to 17:00. Use it with `-TagwerkUITestNow 08:30`. Without it the demo data stays as it is, so the other tests keep their screens.
+    static let plannerDayArgument = "-TagwerkUITestPlannerDay"
 
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
@@ -76,6 +81,8 @@ enum UITestMode {
 
     /// Whether the demo data holds waiting marks (`-TagwerkUITestWaiting`).
     static var isWaitingRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(waitingArgument) }
+    /// Whether today holds the day of the day planner mockups (`-TagwerkUITestPlannerDay`).
+    static var isPlannerDayRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(plannerDayArgument) }
 
     /// Whether this UI test run has the in-memory GitHub task source (`-TagwerkUITestGitHubTasks`).
     static var isGitHubTasksRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(githubTasksArgument) }
@@ -176,6 +183,7 @@ enum UITestMode {
     static var isFriendsRequested: Bool { false }
     static var isFriendsCalendarRequested: Bool { false }
     static var isWaitingRequested: Bool { false }
+    static var isPlannerDayRequested: Bool { false }
     static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }

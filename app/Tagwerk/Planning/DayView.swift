@@ -275,6 +275,8 @@ struct CapacityCard: View {
             details
             if !plan.isPast && !plan.capacity.isDayOff {
                 Divider()
+                DayPlanBar(plan: plan)
+                Divider()
                 AIPlanBar(scope: .day)
             }
             if plan.day == model.today, let entry = model.eveningEntry {

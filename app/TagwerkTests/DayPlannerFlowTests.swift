@@ -1,0 +1,431 @@
+import Foundation
+import RemindersKit
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+/// The day planner in the app: acceptance tests AT-14 to AT-21 and the evidence for A10 (plan 2026-12-12, "Abnahmetests").
+/// The day is the one of the mockups: Wednesday 18.11.2026, now 08:30, work 09:00–18:00, lunch 12:00–13:00, buffer 10 minutes,
+/// a locked appointment 10:00–10:30 and the dentist 16:00–17:00, six open tasks planned for the day.
+@MainActor
+struct DayPlannerFlowTests {
+    let container: ModelContainer
+    let settings: AppSettings
+    let calendarStore = FakeCalendarStore()
+    let local: FakeTaskProvider
+    let taskList: TaskListModel
+    let planStore: PlanStore
+    let blocks: BlockPlanner
+    let store: SuggestionStore
+    let responder = FakePlanResponder()
+    let calendar = testCalendar()
+    let today = PlanDay(year: 2026, month: 11, day: 18)
+    let planning: PlanningModel
+    let planner: AIPlanner
+    let dayPlanner: DayPlanner
+
+    static func taskID(_ number: Int) -> TaskID { TaskID(source: .local, rawValue: "\(number)") }
+
+    private static func item(_ number: Int, _ title: String, minutes: Int, priority: Priority, due: DueDate? = nil) -> TaskItem {
+        TaskItem(id: taskID(number), title: title, notes: nil, due: due, priority: priority, estimateMinutes: minutes,
+                        isCompleted: false, container: TaskContainer(id: "local", name: "local", colorHex: nil), url: nil,
+                        version: "1", editableFields: [.title, .notes, .due, .priority])
+    }
+
+    init() async throws {
+        container = try ModelContainerFactory.make(inMemory: true)
+        settings = try AppSettings.current(in: container.mainContext)
+        settings.planCalendarID = "plan"
+        settings.bufferMinutes = 10
+        let calendar = testCalendar()
+        let noon = DueDate(year: 2026, month: 11, day: 18, hour: 12, minute: 0)
+        local = FakeTaskProvider(source: .local, tasks: [
+            Self.item(1, "Angebot Müller prüfen", minutes: 60, priority: .p1, due: noon),
+            Self.item(2, "Konzept Onboarding", minutes: 90, priority: .p2),
+            Self.item(3, "Code-Review PR 412", minutes: 60, priority: .p2),
+            Self.item(4, "E-Mails beantworten", minutes: 30, priority: .p3),
+            Self.item(5, "Quartalsbericht lesen", minutes: 120, priority: .p3),
+            Self.item(6, "Reisekosten einreichen", minutes: 30, priority: .p3),
+        ])
+        taskList = TaskListModel(providers: [local], now: { calendar.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: 8, minute: 30))! },
+                                 calendar: calendar)
+        planStore = PlanStore(context: container.mainContext)
+        blocks = BlockPlanner(store: calendarStore, planStore: planStore, links: EventLinkStore(context: container.mainContext),
+                              settings: settings, calendar: calendar)
+        store = SuggestionStore(context: container.mainContext)
+        let now = { calendar.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: 8, minute: 30))! }
+        planning = PlanningModel(taskList: taskList, calendarStore: calendarStore, reminderStore: FakeAccessStore(),
+                                 planStore: planStore, efforts: RecurringEffortStore(context: container.mainContext),
+                                 blocks: blocks, settings: settings, marks: EventMarkStore(context: container.mainContext),
+                                 suggestions: store, now: now, calendar: calendar)
+        planner = AIPlanner(responder: responder, model: { "gpt-test" }, planning: planning, store: store)
+        dayPlanner = DayPlanner(planning: planning, planner: planner, store: store)
+
+        var locked = CalendarEvent(id: "locked", externalID: nil, calendarID: "locked", title: "Team-Jour-fixe", start: at(10, 0),
+                                   end: at(10, 30), isAllDay: false, url: nil, isBusy: true, version: "1")
+        locked.isEditable = false
+        let dentist = CalendarEvent(id: "dentist", externalID: nil, calendarID: "work", title: "Zahnarzt", start: at(16, 0),
+                                    end: at(17, 0), isAllDay: false, url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents = [locked, dentist]
+        await taskList.reload()
+        for number in 1...6 { planStore.assign(Self.taskID(number), to: today) }
+        let high: [Int] = [1, 2, 3, 5]
+        for number in high { planning.taskLoads.setManual(.high, for: Self.taskID(number)) }
+        planning.taskLoads.setManual(.low, for: Self.taskID(4))
+        planning.scope = .day
+        planning.anchor = today
+        await planning.reload()
+    }
+
+    private func at(_ hour: Int, _ minute: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: hour, minute: minute))!
+    }
+
+    /// "09:00" style text of a suggestion's start.
+    private func clock(_ minutes: Int?) -> String { String(format: "%02d:%02d", (minutes ?? 0) / 60, (minutes ?? 0) % 60) }
+
+    private func plan() -> [String: String] {
+        let batch = store.batches().first { $0.origin == .rules }
+        return Dictionary(uniqueKeysWithValues: (batch?.suggestions ?? []).map { ($0.taskKey, "\(clock($0.startMinutes))+\($0.minutes ?? 0)") })
+    }
+
+    /// The blocks of the plan calendar by task key: "09:00+30".
+    private func written() -> [String: String] {
+        var result: [String: String] = [:]
+        for event in calendarStore.storedEvents {
+            guard let id = event.url.flatMap(TaskLinkURL.parse) else { continue }
+            let start = calendar.dateComponents([.hour, .minute], from: event.start)
+            result[id.key] = String(format: "%02d:%02d+%d", start.hour ?? 0, start.minute ?? 0, Int(event.end.timeIntervalSince(event.start) / 60))
+        }
+        return result
+    }
+
+    private let expectedPlan = [
+        "local:4": "09:00+30", "local:1": "10:40+60", "local:2": "13:00+90", "local:3": "14:30+60", "local:6": "17:10+30",
+    ]
+
+    // MARK: A10, plan Task 3.0
+
+    @Test func acceptAll_ofAHandBuiltBatch_needsNoAI() async throws {
+        let suggestion = PlanSuggestion(id: UUID(), kind: .block, taskKey: "local:4", title: "E-Mails beantworten", day: today,
+                                        startMinutes: 9 * 60, minutes: 30, reason: "von Hand gebaut")
+        store.replace(with: SuggestionBatch(id: UUID(), scope: .day, days: [today], createdAt: .now, suggestions: [suggestion],
+                                            unscheduled: [], risks: [], estimates: [:]))
+        await planning.reload()
+        await planner.acceptAll(scope: .day)
+        #expect(written() == ["local:4": "09:00+30"])
+        #expect(responder.calls.isEmpty)
+        #expect(store.batches().allSatisfy { $0.suggestions.isEmpty })
+    }
+
+    // MARK: AT-14 only on a tap
+
+    @Test func nothingIsPlannedWithoutATap() async throws {
+        let events = calendarStore.storedEvents
+        func expectQuiet() {
+            #expect(dayPlanner.runCount == 0)
+            #expect(!store.batches().contains { $0.origin == .rules })
+            #expect(calendarStore.storedEvents == events)
+        }
+        await planning.reload()
+        expectQuiet()
+        // The app becoming active reloads the lists and the plan (TagwerkApp, scene phase .active).
+        await taskList.reload()
+        await planning.reload()
+        expectQuiet()
+        // A task is created, changed and completed.
+        local.tasks.append(Self.item(7, "Neu", minutes: 15, priority: .p4))
+        await taskList.reload()
+        await planning.reload()
+        expectQuiet()
+        local.tasks[local.tasks.count - 1].estimateMinutes = 45
+        await taskList.reload()
+        await planning.reload()
+        expectQuiet()
+        local.tasks[local.tasks.count - 1].isCompleted = true
+        await taskList.reload()
+        await planning.reload()
+        expectQuiet()
+        // An appointment is added.
+        let extra = CalendarEvent(id: "extra", externalID: nil, calendarID: "work", title: "Anruf", start: at(14, 0), end: at(14, 30),
+                                  isAllDay: false, url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents.append(extra)
+        let eventsWithExtra = calendarStore.storedEvents
+        await planning.reload()
+        #expect(dayPlanner.runCount == 0)
+        #expect(calendarStore.storedEvents == eventsWithExtra)
+        // The settings and the rating of a task change.
+        settings.dayPlannerRules = DayPlannerRules(variety: .strong, focusMinutes: 60, recoveryMinutes: 15)
+        planning.taskLoads.setManual(.low, for: Self.taskID(2))
+        await planning.reload()
+        #expect(dayPlanner.runCount == 0)
+        #expect(!store.batches().contains { $0.origin == .rules })
+        // Only the tap plans.
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        #expect(dayPlanner.runCount == 1)
+        #expect(store.batches().contains { $0.origin == .rules })
+    }
+
+    // MARK: AT-15 the preview writes nothing
+
+    @Test func preview_writesNothing() async throws {
+        let events = calendarStore.storedEvents
+        let assignments = planStore.assignments(in: PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31))
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let rules = store.batches().filter { $0.origin == .rules }
+        #expect(rules.count == 1)
+        let batch = try #require(rules.first)
+        #expect(batch.suggestions.count == 5)
+        #expect(batch.unscheduled.count == 1)
+        #expect(batch.unscheduled.first?.taskKey == "local:5")
+        #expect(batch.unscheduled.first?.code == "takenByHigherRank")
+        #expect(batch.warnings.count == 1)
+        #expect(plan() == expectedPlan)
+        #expect(calendarStore.storedEvents == events)
+        #expect(planStore.assignments(in: PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)) == assignments)
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+        await dayPlanner.discard(day: today)
+        #expect(store.batches().isEmpty)
+        #expect(calendarStore.storedEvents == events)
+    }
+
+    @Test func suggestionsCarryTheirReasonAndDemand() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let suggestions = try #require(store.batches().first?.suggestions)
+        let byKey = Dictionary(uniqueKeysWithValues: suggestions.map { ($0.taskKey, $0) })
+        #expect(byKey["local:1"]?.reasonCode == "deadline")
+        #expect(byKey["local:4"]?.reasonCode == "firstFit")
+        #expect(byKey["local:1"]?.load == .high)
+        #expect(byKey["local:4"]?.load == .low)
+        #expect(byKey["local:6"]?.load == nil)
+        #expect(byKey["local:1"]?.reason.contains("12:00") == true)
+        #expect(suggestions.allSatisfy(\.isRuleBased))
+    }
+
+    @Test func aTaskWithAPartialBlockDoesNotReceiveAnotherBlockThatDay() async throws {
+        let task = Self.taskID(2)
+        let partial = CalendarEvent(id: "partial", externalID: nil, calendarID: "plan", title: "Konzept Onboarding",
+                                    start: at(13, 0), end: at(13, 30), isAllDay: false,
+                                    url: TaskLinkURL.make(task), isBusy: true, version: "1")
+        calendarStore.storedEvents.append(partial)
+
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+
+        let batch = try #require(store.batches().first)
+        #expect(!batch.taskKeys.contains(task.key))
+        #expect(calendarStore.storedEvents.contains(partial))
+        #expect(dayPlanner.runCount == 1)
+    }
+
+    // MARK: AT-16 apply and undo
+
+    @Test func applyThenUndo_restoresTheDay() async throws {
+        let events = calendarStore.storedEvents
+        let assignments = planStore.assignments(in: PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31))
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let outcome = await dayPlanner.apply(day: today)
+        #expect(outcome?.applied == 5)
+        #expect(outcome?.failed.isEmpty == true)
+        #expect(written() == expectedPlan)
+        #expect(Set(calendarStore.storedEvents.map(\.id)).isSuperset(of: ["locked", "dentist"]))
+        #expect(calendarStore.storedEvents.filter { ["locked", "dentist"].contains($0.id) } == events)
+        #expect(store.batches().isEmpty)
+        #expect(planning.appliedPlans.plan(on: today)?.blocks.count == 5)
+        let day = try #require(planning.days.first)
+        let status = try #require(dayPlanner.status(on: today, in: day))
+        #expect(status.total == 5 && status.unchanged == 5 && status.changed == 0)
+
+        await dayPlanner.undo(day: today)
+        #expect(written().isEmpty)
+        #expect(calendarStore.storedEvents == events)
+        #expect(planStore.assignments(in: PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)) == assignments)
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+        #expect(dayPlanner.runCount == 1)
+    }
+
+    @Test func undoKeepsTheRecordForABlockTheCalendarCouldNotDelete() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        _ = await dayPlanner.apply(day: today)
+        let task = Self.taskID(6)
+        let index = try #require(calendarStore.storedEvents.firstIndex { $0.url.flatMap(TaskLinkURL.parse) == task })
+        let eventID = calendarStore.storedEvents[index].id
+        calendarStore.storedEvents[index].isEditable = false
+
+        await dayPlanner.undo(day: today)
+        #expect(written() == [task.key: "17:10+30"])
+        #expect(planning.appliedPlans.plan(on: today)?.blocks.map(\.eventID) == [eventID])
+        #expect(dayPlanner.lastUndoNotice == nil)
+        #expect(dayPlanner.notice != nil)
+
+        let remainingIndex = try #require(calendarStore.storedEvents.firstIndex { $0.id == eventID })
+        calendarStore.storedEvents[remainingIndex].isEditable = true
+        await dayPlanner.undo(day: today)
+        #expect(written().isEmpty)
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+        #expect(dayPlanner.notice == nil)
+    }
+
+    // MARK: AT-17 and AT-18 hand changes
+
+    @Test func manualMove_doesNotPlanAgain_andUndoKeepsTheChangedBlock() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        _ = await dayPlanner.apply(day: today)
+        let travel = try #require(calendarStore.storedEvents.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:6" })
+        await planning.moveBlock(travel, toStartMinutes: 9 * 60 + 30, on: today)
+        #expect(dayPlanner.runCount == 1)
+        var expected = expectedPlan
+        expected["local:6"] = "09:30+30"
+        #expect(written() == expected)
+        #expect(store.batches().isEmpty)
+        let day = try #require(planning.days.first)
+        let status = try #require(dayPlanner.status(on: today, in: day))
+        #expect(status.changed == 1 && status.unchanged == 4)
+        #expect(status.changedTaskKeys == ["local:6"])
+        #expect(DayPlanText.changedByHand(status.changed).contains("1 Block von Hand geändert"))
+        let movedBlock = try #require(day.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:6" })
+        let keptBlock = try #require(day.blocks.first { $0.url.flatMap(TaskLinkURL.parse)?.key == "local:4" })
+        #expect(planning.isChangedByHand(movedBlock, taskID: Self.taskID(6)))
+        #expect(!planning.isChangedByHand(keptBlock, taskID: Self.taskID(4)))
+
+        await dayPlanner.undo(day: today)
+        #expect(written() == ["local:6": "09:30+30"])
+        #expect(planStore.assignment(for: Self.taskID(6)) == today)
+        #expect(dayPlanner.lastUndoNotice == DayPlanText.undoneNotice(kept: 1))
+        #expect(dayPlanner.lastUndoNotice?.contains("1 geänderter Block bleibt") == true)
+        #expect(planning.appliedPlans.plan(on: today) == nil)
+        #expect(dayPlanner.runCount == 1)
+    }
+
+    // MARK: AT-19 offline, without AI
+
+    @Test func previewApplyAndUndo_callNoAI() async throws {
+        planning.taskLoads.setEstimate(.high, for: Self.taskID(6))
+        var rating = settings.dayPlannerSettings
+        rating.aiRatingEnabled = false
+        settings.dayPlannerSettings = rating
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        // A stored AI estimate is not used while the setting is off.
+        let suggestion = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" })
+        #expect(suggestion.load == nil)
+        #expect(plan() == expectedPlan)
+        _ = await dayPlanner.apply(day: today)
+        #expect(written() == expectedPlan)
+        await dayPlanner.undo(day: today)
+        #expect(written().isEmpty)
+        #expect(responder.calls.isEmpty)
+    }
+
+    @Test func aiRating_isUsedOnlyWhileSwitchedOn() async throws {
+        planning.taskLoads.setEstimate(.high, for: Self.taskID(6))
+        var rating = settings.dayPlannerSettings
+        rating.aiRatingEnabled = true
+        settings.dayPlannerSettings = rating
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let suggestion = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:6" })
+        #expect(suggestion.load == .high)
+    }
+
+    // MARK: AT-20 a stale preview
+
+    @Test func movingOnlyTheDeadline_marksPreviewStaleWithoutReplanning() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let before = try #require(store.batches().first)
+        #expect(!dayPlanner.isOutdated(before))
+
+        let index = try #require(local.tasks.firstIndex { $0.id == Self.taskID(1) })
+        local.tasks[index].due = DueDate(year: 2026, month: 11, day: 18, hour: 11)
+        await taskList.reload()
+        await planning.reload()
+
+        let after = try #require(store.batches().first)
+        #expect(after.suggestions == before.suggestions)
+        #expect(dayPlanner.isOutdated(after))
+        #expect(dayPlanner.offersRecompute(after))
+        #expect(dayPlanner.runCount == 1)
+        #expect(written().isEmpty)
+    }
+
+    @Test func stalePreview_staysAsItIs_andAppliesWhatStillFits() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let before = try #require(store.batches().first)
+        #expect(!dayPlanner.isOutdated(before))
+        let extra = CalendarEvent(id: "extra", externalID: nil, calendarID: "work", title: "Anruf", start: at(13, 0), end: at(13, 30),
+                                  isAllDay: false, url: nil, isBusy: true, version: "1")
+        calendarStore.storedEvents.append(extra)
+        await planning.reload()
+        #expect(dayPlanner.runCount == 1)
+        let after = try #require(store.batches().first)
+        #expect(after.suggestions == before.suggestions)
+        #expect(dayPlanner.isOutdated(after))
+        #expect(dayPlanner.offersRecompute(after))
+
+        let outcome = try #require(await dayPlanner.apply(day: today))
+        #expect(outcome.applied == 4 && outcome.total == 5)
+        #expect(outcome.failed.map(\.taskKey) == ["local:2"])
+        #expect(outcome.failed.first?.code == "failedOnApply")
+        var expected = expectedPlan
+        expected["local:2"] = nil
+        #expect(written() == expected)
+        #expect(calendarStore.storedEvents.contains(extra))
+    }
+
+    // MARK: AT-21 rejecting one placement
+
+    @Test func rejectingOnePlacement_keepsTheOthers_andRecomputeUsesTheRest() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let review = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:3" })
+        await dayPlanner.reject(review)
+        var batch = try #require(store.batches().first)
+        #expect(Dictionary(uniqueKeysWithValues: batch.suggestions.map { ($0.taskKey, clock($0.startMinutes)) })
+                == ["local:4": "09:00", "local:1": "10:40", "local:2": "13:00", "local:6": "17:10"])
+        #expect(Set(batch.unscheduled.map(\.taskKey)) == ["local:5", "local:3"])
+        #expect(batch.unscheduled.first { $0.taskKey == "local:3" }?.code == "rejectedByUser")
+        #expect(!batch.warnings.contains { if case .strainStretch = $0 { true } else { false } })
+        #expect(dayPlanner.runCount == 1)
+        #expect(dayPlanner.offersRecompute(batch))
+
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        #expect(dayPlanner.runCount == 2)
+        batch = try #require(store.batches().first)
+        #expect(Dictionary(uniqueKeysWithValues: batch.suggestions.map { ($0.taskKey, clock($0.startMinutes)) })
+                == ["local:4": "09:00", "local:1": "10:40", "local:2": "13:00", "local:6": "14:30"])
+        #expect(Set(batch.unscheduled.map(\.taskKey)) == ["local:5", "local:3"])
+        #expect(batch.unscheduled.first { $0.taskKey == "local:3" }?.code == "rejectedByUser")
+    }
+
+    @Test func aSuggestionMovedByHand_staysWhereItIs_whenRecomputing() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let mails = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:4" })
+        #expect(await planner.moveSuggestion(mails, day: today, start: 14 * 60 + 30, minutes: nil) == nil)
+        await dayPlanner.reassess(batchContaining: mails.id)
+        let moved = try #require(store.batches().first)
+        #expect(dayPlanner.offersRecompute(moved))
+        await dayPlanner.recompute(day: today, trigger: .simulatedForTests)
+        let batch = try #require(store.batches().first)
+        let kept = try #require(batch.suggestions.first { $0.taskKey == "local:4" })
+        #expect(clock(kept.startMinutes) == "14:30")
+        #expect(kept.isMovedByUser)
+        // The planner leaves the time of the fixed suggestion alone and plans the others around it.
+        let others = batch.suggestions.filter { $0.taskKey != "local:4" }
+        for other in others {
+            let start = other.startMinutes ?? 0, end = start + (other.minutes ?? 0)
+            #expect(end <= 14 * 60 + 30 || start >= 15 * 60)
+        }
+    }
+
+    @Test func singleAccept_addsToTheUndoState() async throws {
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let mails = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:4" })
+        let review = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:3" })
+        _ = await dayPlanner.accept(mails)
+        _ = await dayPlanner.accept(review)
+        #expect(written() == ["local:4": "09:00+30", "local:3": "14:30+60"])
+        #expect(planning.appliedPlans.plan(on: today)?.blocks.count == 2)
+        #expect(store.batches().first?.suggestions.count == 3)
+        await dayPlanner.undo(day: today)
+        #expect(written().isEmpty)
+        // The rest of the preview is still there.
+        #expect(store.batches().first?.suggestions.count == 3)
+    }
+}
