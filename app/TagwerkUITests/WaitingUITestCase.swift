@@ -108,8 +108,14 @@ class WaitingUITestCase: UITestCase {
 
     func positionWaitingEditorForAudit() {
         let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        // A short editor can reach the end of the form before the switch gets to the navigation bar.
+        // Move the switch higher only when the name field needs the extra room.
+        if !isClearOfBars(person) {
+            dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
+        }
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(toggle), "The waiting switch must be visible for the audit")
         XCTAssertTrue(isClearOfBars(person), "The waiting fields must be visible for the audit")
     }
 }

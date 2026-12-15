@@ -168,7 +168,7 @@ struct TaskEditorView: View {
                         Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
                     }
                 } else if let planning, plannedEdit != nil {
-                    PlannedSection(edit: plannedBinding, calendar: calendar,
+                    PlannedSection(edit: plannedBinding, calendar: calendar, today: planning.today,
                                    isRecurring: isRecurringItem,
                                    onShowDay: onShowDay.map { show in { day in
                                        dismiss()

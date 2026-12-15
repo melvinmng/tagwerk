@@ -275,7 +275,7 @@ final class AppEnvironment {
         let demoGitHubIssues = UITestMode.isGitHubTasksRequested ? DemoGitHubIssues(now: { UITestMode.now() }) : nil
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
         if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
-        let taskList = TaskListModel(providers: taskProviders)
+        let taskList = TaskListModel(providers: taskProviders, now: { UITestMode.now() })
         self.taskList = taskList
         let planStore = PlanStore(context: context)
         let suggestionStore = SuggestionStore(context: context)

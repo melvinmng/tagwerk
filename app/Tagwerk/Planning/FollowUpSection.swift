@@ -18,7 +18,8 @@ struct FollowUpSection: View {
                 Text(DayWaitingText.followUpTitle).foregroundStyle(.secondaryText)
                     .accessibilityIdentifier(AccessibilityID.PlanWaiting.followUp)
             } footer: {
-                Text(DayWaitingText.followUpFooter).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: DayWaitingText.followUpFooter, style: .footnote,
+                                  color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
             }
         }
     }
@@ -67,18 +68,21 @@ struct FollowUpActionsMenu: View {
 struct FollowUpTexts: View {
     let model: PlanningModel
     let task: TaskItem
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let isLarge = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: 2) {
-            Text(task.title).lineLimit(isLarge ? nil : 2)
+            WrappingTextLabel(text: task.title)
             if let info = model.taskList.waitingMarks[task.id.key] {
                 let overdue = info.followUp.map { $0 < model.today } ?? false
-                Label(DayWaitingText.followUpLine(info, today: model.today, calendar: model.calendar), systemImage: "hourglass")
-                    .font(.caption)
-                    .foregroundStyle(overdue ? Color.orangeText : Color.secondaryText)
-                    .lineLimit(isLarge ? nil : 2)
+                HStack(alignment: .top, spacing: 4) {
+                    Image(systemName: "hourglass")
+                        .font(.caption)
+                        .foregroundStyle(overdue ? Color.orangeText : Color.secondaryText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: DayWaitingText.followUpLine(info, today: model.today, calendar: model.calendar),
+                                      style: .caption1,
+                                      color: UIColor(named: overdue ? "TextOrange" : "TextSecondary") ?? .secondaryLabel)
+                }
             }
         }
     }

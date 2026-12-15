@@ -361,32 +361,19 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
-            // With accessibility text sizes the parts stack, so no text is cut off.
-            let stacked = typeSize.isAccessibilitySize
-            (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))) {
-                if !toSchedule.isEmpty {
-                    let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
-                    Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
+            HStack(spacing: 6) {
+                ViewThatFits(in: .horizontal) {
+                    if !typeSize.isAccessibilitySize {
+                        HStack(spacing: 6) {
+                            panelHeaderLabels(count: planned.count, minutes: minutes)
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        panelHeaderLabels(count: planned.count, minutes: minutes)
+                    }
                 }
-                Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
-                Text(toSchedule.isEmpty ? "\(planned.count) · \(CapacityText.duration(minutes))" : "\(planned.count)")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                if !openToday.isEmpty {
-                    Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
-                }
-                if !followUps.isEmpty {
-                    Text(DayWaitingText.panelSummary(count: followUps.count))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.orangeText)
-                        .fixedSize(horizontal: !stacked, vertical: true)
-                }
-                if !leftovers.isEmpty {
-                    Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
-                }
-                if !overdueToday.isEmpty {
-                    Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-                }
-                if !stacked { Spacer() }
+                Spacer(minLength: 0)
                 Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
             }
             .padding(.horizontal, 14)
@@ -395,6 +382,29 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
+    }
+
+    @ViewBuilder
+    private func panelHeaderLabels(count: Int, minutes: Int) -> some View {
+        if !toSchedule.isEmpty {
+            let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
+            Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
+        }
+        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+        Text(toSchedule.isEmpty ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
+            .font(.subheadline).foregroundStyle(.secondaryText)
+        if !openToday.isEmpty {
+            Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
+        }
+        if !followUps.isEmpty {
+            Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+        }
+        if !leftovers.isEmpty {
+            Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+        }
+        if !overdueToday.isEmpty {
+            Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+        }
     }
 
     /// What the row button does: commit the task to the shown day, or move it there with its blocks (leftovers).
@@ -462,7 +472,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     Text("noch \(CapacityText.duration(progress.remaining))").font(.caption.weight(.semibold)).foregroundStyle(.greenText)
                 }
                 if let priority = task.priority {
-                    Text(priority.label).font(.caption2.weight(.semibold))
+                    WrappingTextLabel(text: priority.label, style: .caption2)
+                        .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(priority == .p1 ? Color.red.opacity(0.25) : Color.secondary.opacity(0.2), in: Capsule())
                 }

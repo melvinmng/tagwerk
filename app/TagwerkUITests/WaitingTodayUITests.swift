@@ -223,7 +223,9 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
 
     func testDayPageFollowUpAudit() throws {
         showDayList()
-        dragUntilClearOfBars(followUpHeader, towardsTopWhileAbsent: false, what: "The follow-up section")
+        let footer = app.staticTexts["Zählt erst zur Auslastung, wenn du es einplanst."].firstMatch
+        dragUntilClearOfBars(footer, towardsTopWhileAbsent: false, what: "The follow-up footer")
+        XCTAssertTrue(isClearOfBars(followUpHeader), "The follow-up header must be visible for the audit")
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }

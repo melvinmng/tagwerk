@@ -6,6 +6,7 @@ import TagwerkCore
 struct PlannedSection: View {
     @Binding var edit: PlannedEdit
     let calendar: Calendar
+    let today: PlanDay
     let isRecurring: Bool
     let onShowDay: ((PlanDay) -> Void)?
     /// Start for a new block on a day: next full hour within working hours (design §13).
@@ -41,7 +42,7 @@ struct PlannedSection: View {
                                  display: CapacityText.duration)
             }
             Button("Zeitblock hinzufügen") {
-                let day = edit.day ?? PlanDay(date: .now, calendar: calendar)
+                let day = edit.day ?? today
                 edit.newBlocks.append(PlannedEdit.NewBlock(start: suggestedStart(day), minutes: suggestedMinutes))
             }
         } header: {
@@ -53,11 +54,11 @@ struct PlannedSection: View {
 
     private var hasDay: Binding<Bool> {
         Binding(get: { edit.day != nil },
-                set: { edit.day = $0 ? (edit.originalDay ?? PlanDay(date: .now, calendar: calendar)) : nil })
+                set: { edit.day = $0 ? (edit.originalDay ?? today) : nil })
     }
 
     private var dayDate: Binding<Date> {
-        Binding(get: { (edit.day ?? PlanDay(date: .now, calendar: calendar)).startDate(in: calendar) },
+        Binding(get: { (edit.day ?? today).startDate(in: calendar) },
                 set: { edit.day = PlanDay(date: $0, calendar: calendar) })
     }
 }
