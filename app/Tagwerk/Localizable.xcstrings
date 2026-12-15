@@ -48,6 +48,16 @@
         }
       }
     },
+    "%@ %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ on %@"
+          }
+        }
+      }
+    },
     "%@ %@ bis %@ arbeiten": {
       "localizations": {
         "de": {
@@ -255,6 +265,16 @@
         }
       }
     },
+    "%@ T€": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "€%@k"
+          }
+        }
+      }
+    },
     "%@ an %@": {
       "localizations": {
         "de": {
@@ -309,6 +329,16 @@
         }
       }
     },
+    "%@ bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ to %@"
+          }
+        }
+      }
+    },
     "%@ bis %@ · ganztägig": {
       "localizations": {
         "de": {
@@ -321,6 +351,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ to %2$@ · all day"
+          }
+        }
+      }
+    },
+    "%@ bisher gespart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ saved so far"
           }
         }
       }
@@ -527,6 +567,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ is finished (%2$@ on %3$@). Choose another book or start %4$@ again."
+          }
+        }
+      }
+    },
+    "%@ je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per year"
+          }
+        }
+      }
+    },
+    "%@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per month"
+          }
+        }
+      }
+    },
+    "%@ je Monat nötig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per month needed"
           }
         }
       }
@@ -1449,6 +1519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "%@: %@ je Monat nötig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@ per month needed"
           }
         }
       }
@@ -2571,6 +2651,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add %lld people"
+          }
+        }
+      }
+    },
+    "%lld Posten · %@ Fixkosten je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items · %@ monthly fixed costs"
           }
         }
       }
@@ -4914,6 +5004,16 @@
         }
       }
     },
+    "1 Posten · %@ Fixkosten je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 item · %@ monthly fixed costs"
+          }
+        }
+      }
+    },
     "1 Seite": {
       "localizations": {
         "en": {
@@ -5457,6 +5557,16 @@
         }
       }
     },
+    "Abonnement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription"
+          }
+        }
+      }
+    },
     "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.": {
       "localizations": {
         "en": {
@@ -5976,6 +6086,26 @@
         }
       }
     },
+    "Alle 3 Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every 3 months"
+          }
+        }
+      }
+    },
+    "Alle 6 Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every 6 months"
+          }
+        }
+      }
+    },
     "Alle Artikel sind schon auf Deutsch.": {
       "localizations": {
         "en": {
@@ -6479,6 +6609,16 @@
         }
       }
     },
+    "Als Tabelle zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show as table"
+          }
+        }
+      }
+    },
     "Als Treffen übernehmen": {
       "localizations": {
         "en": {
@@ -6794,6 +6934,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan for another day"
+          }
+        }
+      }
+    },
+    "Anderer Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other frequency"
           }
         }
       }
@@ -7174,6 +7324,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adjust"
+          }
+        }
+      }
+    },
+    "Anpassung je Jahr in %": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual adjustment in %"
           }
         }
       }
@@ -8417,6 +8577,16 @@
         }
       }
     },
+    "Ausgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expense"
+          }
+        }
+      }
+    },
     "Ausplanen": {
       "localizations": {
         "en": {
@@ -9513,6 +9683,16 @@
         }
       }
     },
+    "Bisher gespart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved so far"
+          }
+        }
+      }
+    },
     "Bisher: %@": {
       "localizations": {
         "en": {
@@ -10279,6 +10459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The date %@ is invalid."
+          }
+        }
+      }
+    },
+    "Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end date must be on or after the first due date."
           }
         }
       }
@@ -12228,6 +12418,16 @@
         }
       }
     },
+    "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The line follows your scheduled items. The band is an estimate, not a statistical measure. It widens each month because estimation errors accumulate."
+          }
+        }
+      }
+    },
     "Die Liste ist leer. Füge unten Artikel hinzu.": {
       "localizations": {
         "en": {
@@ -12678,6 +12878,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search is not available."
+          }
+        }
+      }
+    },
+    "Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The monthly total prorates less frequent items. The forecast counts them in the month they are due."
           }
         }
       }
@@ -14264,6 +14474,56 @@
         }
       }
     },
+    "Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-off items"
+          }
+        }
+      }
+    },
+    "Einmalposten hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one-off item"
+          }
+        }
+      }
+    },
+    "Einmalposten ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit one-off item"
+          }
+        }
+      }
+    },
+    "Einnahme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Income"
+          }
+        }
+      }
+    },
+    "Einnahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Income"
+          }
+        }
+      }
+    },
     "Einplanen": {
       "localizations": {
         "en": {
@@ -14575,6 +14835,16 @@
         }
       }
     },
+    "Enddatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End date"
+          }
+        }
+      }
+    },
     "Ende": {
       "localizations": {
         "en": {
@@ -14601,6 +14871,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change end"
+          }
+        }
+      }
+    },
+    "Endet am": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends on"
           }
         }
       }
@@ -14871,6 +15151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use past effort in planning"
+          }
+        }
+      }
+    },
+    "Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a balance for a liquid account to see a forecast."
           }
         }
       }
@@ -15408,6 +15698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nutrition goals"
+          }
+        }
+      }
+    },
+    "Erreicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reached"
           }
         }
       }
@@ -16037,6 +16337,16 @@
         }
       }
     },
+    "Fixkosten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed costs"
+          }
+        }
+      }
+    },
     "Fokus": {
       "localizations": {
         "en": {
@@ -16543,6 +16853,16 @@
         }
       }
     },
+    "Frei bis Monatsende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available until month-end"
+          }
+        }
+      }
+    },
     "Frei starten": {
       "localizations": {
         "en": {
@@ -16886,6 +17206,16 @@
         }
       }
     },
+    "Fälligkeit fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing due date"
+          }
+        }
+      }
+    },
     "Fälligkeit verschieben": {
       "localizations": {
         "en": {
@@ -17014,6 +17344,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimates need your consent."
+          }
+        }
+      }
+    },
+    "Für Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For savings goal"
           }
         }
       }
@@ -17807,6 +18147,16 @@
         }
       }
     },
+    "Geplante Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned one-off items"
+          }
+        }
+      }
+    },
     "Geplante Tage ab heute werden entfernt": {
       "localizations": {
         "en": {
@@ -17839,6 +18189,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checked and rejected: %@. A deadline would stay at risk in each case."
+          }
+        }
+      }
+    },
+    "Gerechnet aus Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on scheduled items"
           }
         }
       }
@@ -18575,6 +18935,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter this code on GitHub:"
+          }
+        }
+      }
+    },
+    "Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an adjustment from −100% to 100% with up to two decimal places."
           }
         }
       }
@@ -19901,6 +20271,16 @@
         }
       }
     },
+    "Im %@ kann der Puffer unterschritten werden (≈ geschätzt).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance may fall below the buffer in %@ (≈ estimated)."
+          }
+        }
+      }
+    },
     "Im Chat startet der Knopf rechts neben dem leeren Feld den Sprechmodus. Tagwerk sendet nach der Pause, liest die Antwort vor und hört danach wieder zu. Änderungen führt es erst aus, wenn du sie bestätigst. „Änderungen ansagen“ gilt auch hier.": {
       "localizations": {
         "en": {
@@ -19947,6 +20327,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "There’s no note in the “Recipes” folder yet."
+          }
+        }
+      }
+    },
+    "Im Plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On track"
           }
         }
       }
@@ -20269,6 +20659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "In 1 week · %@"
+          }
+        }
+      }
+    },
+    "In 12 Monaten etwa %@ ≈ geschätzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 12 months, about %@ ≈ estimated"
           }
         }
       }
@@ -21478,6 +21878,16 @@
         }
       }
     },
+    "Kein Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No savings goal"
+          }
+        }
+      }
+    },
     "Kein Wasser erfasst": {
       "localizations": {
         "en": {
@@ -21774,6 +22184,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No break"
+          }
+        }
+      }
+    },
+    "Keine Posten in dieser Gruppe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items in this group"
           }
         }
       }
@@ -22508,6 +22928,16 @@
         }
       }
     },
+    "Konto auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an account"
+          }
+        }
+      }
+    },
     "Konto hinzufügen": {
       "localizations": {
         "en": {
@@ -22724,6 +23154,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Body fat percentage"
+          }
+        }
+      }
+    },
+    "Kündbar bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can cancel by"
+          }
+        }
+      }
+    },
+    "Kündigungsfrist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation deadline"
           }
         }
       }
@@ -23563,6 +24013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Lücke von %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortfall of %@ per month"
           }
         }
       }
@@ -24609,6 +25069,16 @@
         }
       }
     },
+    "Mitrechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include"
+          }
+        }
+      }
+    },
     "Mitschnitt teilen": {
       "shouldTranslate": false
     },
@@ -24628,6 +25098,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lunch break %@"
+          }
+        }
+      }
+    },
+    "Mitte (≈ geschätzt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Central estimate (≈ estimated)"
           }
         }
       }
@@ -24761,6 +25241,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move too"
+          }
+        }
+      }
+    },
+    "Mobilität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transport"
           }
         }
       }
@@ -25505,6 +25995,16 @@
         }
       }
     },
+    "Neuer Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New one-off item"
+          }
+        }
+      }
+    },
     "Neuer Name": {
       "localizations": {
         "en": {
@@ -25521,6 +26021,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New folder"
+          }
+        }
+      }
+    },
+    "Neuer Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New item"
           }
         }
       }
@@ -25601,6 +26111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New recipe"
+          }
+        }
+      }
+    },
+    "Neues Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New savings goal"
           }
         }
       }
@@ -26043,6 +26563,16 @@
         }
       }
     },
+    "Noch erwartet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still expected: %@"
+          }
+        }
+      }
+    },
     "Noch kein Datum": {
       "localizations": {
         "en": {
@@ -26059,6 +26589,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No balance yet"
+          }
+        }
+      }
+    },
+    "Noch kein liquider Kontostand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No liquid account balance yet"
           }
         }
       }
@@ -26152,6 +26692,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No safety copies yet."
+          }
+        }
+      }
+    },
+    "Noch keine Sparziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No savings goals yet"
           }
         }
       }
@@ -26995,6 +27545,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Obergrenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upper estimate"
           }
         }
       }
@@ -28270,6 +28830,16 @@
         }
       }
     },
+    "Posten ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit item"
+          }
+        }
+      }
+    },
     "Premium": {
       "localizations": {
         "en": {
@@ -28550,6 +29120,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buffer"
+          }
+        }
+      }
+    },
+    "Puffer hält in allen 12 Monaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The buffer holds for all 12 months."
           }
         }
       }
@@ -29178,6 +29758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recipe text"
+          }
+        }
+      }
+    },
+    "Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frequency"
           }
         }
       }
@@ -30766,6 +31356,26 @@
         }
       }
     },
+    "Spanne der Schätzung (±%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate range (±%@)"
+          }
+        }
+      }
+    },
+    "Sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings"
+          }
+        }
+      }
+    },
     "Sparer-Pauschbetrag": {
       "localizations": {
         "en": {
@@ -30792,6 +31402,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit savings goal"
+          }
+        }
+      }
+    },
+    "Sparziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings goals"
           }
         }
       }
@@ -31115,6 +31755,16 @@
         }
       }
     },
+    "Stand eines Kontos zählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use an account balance"
+          }
+        }
+      }
+    },
     "Stand vom %@": {
       "localizations": {
         "en": {
@@ -31292,6 +31942,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start"
+          }
+        }
+      }
+    },
+    "Start %@. Ende etwa %@. Tiefster Monat %@ mit etwa %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %@. End about %@. The lowest month is %@ at about %@. %@"
           }
         }
       }
@@ -33683,6 +34343,16 @@
         }
       }
     },
+    "Untergrenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lower estimate"
+          }
+        }
+      }
+    },
     "Unverändert": {
       "localizations": {
         "en": {
@@ -33709,6 +34379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore original reminders?"
+          }
+        }
+      }
+    },
+    "Variable Ausgaben (≈ geschätzt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable expenses (≈ estimated)"
           }
         }
       }
@@ -34235,6 +34915,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verses"
+          }
+        }
+      }
+    },
+    "Versicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insurance"
           }
         }
       }
@@ -36047,6 +36737,16 @@
         }
       }
     },
+    "Wiederkehrend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring"
+          }
+        }
+      }
+    },
     "Wiedervorlagen": {
       "localizations": {
         "en": {
@@ -36404,6 +37104,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weekday and day of the month come from the due date."
+          }
+        }
+      }
+    },
+    "Wohnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Housing"
           }
         }
       }
@@ -37135,6 +37845,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal plans"
+          }
+        }
+      }
+    },
+    "Zieltag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target date"
           }
         }
       }
@@ -38224,6 +38944,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "finished"
+          }
+        }
+      }
+    },
+    "alle %lld Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld months"
           }
         }
       }
@@ -39429,6 +40159,16 @@
         }
       }
     },
+    "kündbar bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "can cancel by %@"
+          }
+        }
+      }
+    },
     "l": {
       "localizations": {
         "en": {
@@ -39629,6 +40369,16 @@
         }
       }
     },
+    "monatlich am %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "monthly on day %lld"
+          }
+        }
+      }
+    },
     "morgen": {
       "localizations": {
         "en": {
@@ -39675,6 +40425,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "by rules · no AI"
+          }
+        }
+      }
+    },
+    "nach fälligen Posten (%@) und Puffer (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after due items (%@) and the buffer (%@)"
           }
         }
       }
@@ -39928,6 +40688,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "gratitude only"
+          }
+        }
+      }
+    },
+    "nächste Fälligkeit: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next due: %@"
           }
         }
       }
@@ -41889,6 +42659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "− Eaten"
+          }
+        }
+      }
+    },
+    "≈ Aus deinen Ständen: etwa %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ Based on your balances: about %@ per month"
           }
         }
       }

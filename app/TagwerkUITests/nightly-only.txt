@@ -53,3 +53,5 @@ FinanceLargeTextUITests
 
 # Finance calculators at the largest accessibility text size and in dark mode.
 FinanceCalculatorLargeTextUITests
+# Finance forecasts and saving goals at the largest accessibility text size and in dark mode.
+FinanceForecastLargeTextUITests

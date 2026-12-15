@@ -194,6 +194,20 @@ final class FinanceStore {
         save()
     }
 
+    func restoreRecurring(_ draft: FinanceRecurringDraft, id: UUID, date: Date, paused: Bool, cancelTaskKey: String?) {
+        guard recurringRecord(id) == nil else { return }
+        let record = FinanceRecurringRecord(title: "", direction: draft.direction, amountCents: 0, createdAt: date)
+        apply(draft, to: record)
+        if let goalID = record.goalID, !goalRecords().contains(where: { $0.id == goalID }) {
+            record.goalID = nil
+        }
+        record.id = id
+        record.isPaused = paused
+        record.cancelTaskKey = cancelTaskKey
+        context.insert(record)
+        save()
+    }
+
     func setPaused(_ id: UUID, _ paused: Bool) {
         guard let record = recurringRecord(id) else { return }
         record.isPaused = paused

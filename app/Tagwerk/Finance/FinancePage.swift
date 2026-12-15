@@ -12,6 +12,9 @@ enum FinancePage: Hashable {
     case calculators
     case calculator(FinanceCalculationKind, saved: UUID?)
     case loanSchedule([LoanRow])
+    case recurring
+    case forecast
+    case goals
 }
 
 /// The shell around every page of the area: the page itself while the area is open, the lock screen while it is locked, a notice
@@ -58,6 +61,9 @@ struct FinancePageView: View {
         case .calculators: FinanceCalculatorsPage()
         case .calculator(let kind, let saved): FinanceCalculatorPage(kind: kind, saved: saved)
         case .loanSchedule(let rows): LoanScheduleView(rows: rows)
+        case .recurring: FinanceRecurringPage()
+        case .forecast: FinanceForecastPage()
+        case .goals: FinanceGoalsPage()
         }
     }
 }
