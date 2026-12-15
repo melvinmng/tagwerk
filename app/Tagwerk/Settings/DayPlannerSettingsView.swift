@@ -58,6 +58,15 @@ struct DayPlannerSettingsView: View {
             } footer: {
                 Text("Die Pause bleibt als freie Zeit stehen.").foregroundStyle(.secondaryText)
             }
+            if environment.ai.isSignedIn {
+                Section {
+                    Toggle("Fehlenden Anspruch von der KI schätzen lassen", isOn: aiLoadRating)
+                    if environment.settings.aiLoadRatingEnabled { TaskLoadEstimateButton() }
+                } footer: {
+                    Text("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
             Section {
                 ForEach(lists, id: \.id) { list in
                     Picker(list.name, selection: loadDefault(of: list.id)) {
@@ -107,6 +116,10 @@ struct DayPlannerSettingsView: View {
     private var variety: Binding<Variety> { rulesBinding(\.variety) }
     private var focusMinutes: Binding<Int> { rulesBinding(\.focusMinutes) }
     private var recoveryMinutes: Binding<Int> { rulesBinding(\.recoveryMinutes) }
+    private var aiLoadRating: Binding<Bool> {
+        Binding(get: { environment.settings.aiLoadRatingEnabled },
+                set: { environment.settings.aiLoadRatingEnabled = $0 })
+    }
 
     private func rulesBinding<Value>(_ keyPath: WritableKeyPath<DayPlannerRules, Value>) -> Binding<Value> {
         Binding(
@@ -134,5 +147,30 @@ struct DayPlannerSettingsView: View {
     private func loadReminderLists() {
         guard environment.reminderStore.accessState == .fullAccess else { reminderLists = []; return }
         reminderLists = environment.reminderStore.lists().map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+    }
+}
+
+/// The explicit action shared by settings and an open day preview.
+struct TaskLoadEstimateButton: View {
+    @Environment(AppEnvironment.self) private var environment
+    var taskKeys: Set<String>? = nil
+
+    var body: some View {
+        let planner = environment.planner
+        let online = environment.connectivity.isOnline
+        let signedIn = environment.ai.isSignedIn
+        Button("Anspruch schätzen") {
+            Task { await planner.estimateTaskLoads(only: taskKeys, isOnline: environment.connectivity.isOnline) }
+        }
+        .disabled(!signedIn || !online || planner.isEstimatingTaskLoads)
+        if !signedIn {
+            Text("Für die KI-Schätzung bei ChatGPT anmelden.").font(.caption).foregroundStyle(.secondaryText)
+        } else if !online {
+            Text("Ohne Internetverbindung ist keine KI-Schätzung möglich.").font(.caption).foregroundStyle(.secondaryText)
+        } else if planner.isEstimatingTaskLoads {
+            ProgressView()
+        } else if let notice = planner.taskLoadNotice {
+            Text(notice).font(.caption).foregroundStyle(.secondaryText)
+        }
     }
 }

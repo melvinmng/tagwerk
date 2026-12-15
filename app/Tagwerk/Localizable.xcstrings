@@ -7458,6 +7458,16 @@
         }
       }
     },
+    "Anspruch schätzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate task demand"
+          }
+        }
+      }
+    },
     "Anspruch, Aufgaben abwechseln, leicht, stark, Tag planen": {
       "localizations": {
         "en": {
@@ -7474,6 +7484,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demand, Lists, low, medium, high"
+          }
+        }
+      }
+    },
+    "Anspruchsschätzung abgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task demand estimation complete."
           }
         }
       }
@@ -9172,6 +9192,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not all items of “%@” were loaded."
+          }
+        }
+      }
+    },
+    "Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you select Estimate task demand, ChatGPT receives the identifier, title, duration, priority and due date of open, unrated tasks. When you choose to plan with AI, it can also estimate demand for the tasks you send."
           }
         }
       }
@@ -16127,6 +16157,16 @@
         }
       }
     },
+    "Fehlenden Anspruch von der KI schätzen lassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let AI estimate missing task demand"
+          }
+        }
+      }
+    },
     "Fehlt etwas?": {
       "localizations": {
         "en": {
@@ -17408,6 +17448,16 @@
         }
       }
     },
+    "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All open tasks already have a demand rating."
+          }
+        }
+      }
+    },
     "Für den Verlauf zählt die früheste Messung des Tages. Weitere Messungen am selben Tag bleiben in der Liste.": {
       "localizations": {
         "en": {
@@ -17424,6 +17474,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invisible to the AI"
+          }
+        }
+      }
+    },
+    "Für die KI-Schätzung bei ChatGPT anmelden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to ChatGPT to estimate task demand."
           }
         }
       }
@@ -27745,6 +27805,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No IBAN and no bank name: Tagwerk needs neither."
+          }
+        }
+      }
+    },
+    "Ohne Internetverbindung ist keine KI-Schätzung möglich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An internet connection is required to estimate task demand with AI."
           }
         }
       }

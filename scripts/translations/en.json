@@ -4313,5 +4313,12 @@
   "%lld Posten · %@ Fixkosten je Monat": "%lld items · %@ monthly fixed costs",
   "Noch kein liquider Kontostand": "No liquid account balance yet",
   "%@: %@ je Monat nötig": "%@: %@ per month needed",
-  "≈ Aus deinen Ständen: etwa %@ je Monat": "≈ Based on your balances: about %@ per month"
+  "≈ Aus deinen Ständen: etwa %@ je Monat": "≈ Based on your balances: about %@ per month",
+  "Anspruch schätzen": "Estimate task demand",
+  "Anspruchsschätzung abgeschlossen.": "Task demand estimation complete.",
+  "Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.": "When you select Estimate task demand, ChatGPT receives the identifier, title, duration, priority and due date of open, unrated tasks. When you choose to plan with AI, it can also estimate demand for the tasks you send.",
+  "Fehlenden Anspruch von der KI schätzen lassen": "Let AI estimate missing task demand",
+  "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.": "All open tasks already have a demand rating.",
+  "Für die KI-Schätzung bei ChatGPT anmelden.": "Sign in to ChatGPT to estimate task demand.",
+  "Ohne Internetverbindung ist keine KI-Schätzung möglich.": "An internet connection is required to estimate task demand with AI."
 }
