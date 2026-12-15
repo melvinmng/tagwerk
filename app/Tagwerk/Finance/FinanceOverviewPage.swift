@@ -39,6 +39,22 @@ struct FinanceOverviewPage: View {
             } header: {
                 Text("Konten").foregroundStyle(.secondaryText)
             }
+
+            Section {
+                Button {
+                    environment.tasksPath.append(.finance(.calculators))
+                } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Rechner")
+                            let savedCount = model.store.calculations().count
+                            Text(savedCount == 1 ? "5 Rechner · 1 gespeicherte Rechnung" : "5 Rechner · \(savedCount) gespeicherte Rechnungen")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                    } icon: { Image(systemName: "plus.forwardslash.minus") }
+                }
+                .accessibilityIdentifier("finance.calculators")
+            }
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)

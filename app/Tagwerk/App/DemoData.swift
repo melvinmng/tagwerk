@@ -214,6 +214,18 @@ enum DemoData {
             guard let account = store.addAccount(name: entry.name, kind: entry.kind) else { continue }
             store.setBalance(accountID: account.id, day: ago(stale ? 40 : entry.daysAgo), cents: entry.cents)
         }
+
+        var savings = FinanceCalculatorDraft(kind: .savingsPlan)
+        savings.fields = [.start: "0", .monthlyRate: "200", .years: "20", .yearlyReturn: "6", .inflation: "2"]
+        var loan = FinanceCalculatorDraft(kind: .loan)
+        loan.usesInitialRepayment = true
+        loan.fields = [.principal: "300000", .yearlyRate: "3.6", .initialRepayment: "2", .horizon: "120"]
+        let locale = Locale(identifier: "en_US_POSIX")
+        for (title, draft) in [("ETF 200 €", savings), ("Wohnung", loan)] {
+            if let parameters = try? draft.parameters(locale: locale), let data = try? JSONEncoder().encode(parameters) {
+                store.saveCalculation(kind: draft.kind, title: title, parameters: data, version: FinanceCalculatorParameters.version)
+            }
+        }
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.

@@ -100,3 +100,5 @@ FinanceLockUITests 250
 FinanceAccountsUITests 700
 FinanceSettingsLockUITests 150
 FinanceLargeTextUITests 250
+FinanceCalculatorUITests 450
+FinanceCalculatorLargeTextUITests 300

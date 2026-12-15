@@ -8,6 +8,7 @@ struct PercentField: View {
     @Binding var text: String
     var identifier: String
     var locale: Locale = .current
+    var allowsNegative = false
 
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -38,11 +39,27 @@ struct PercentField: View {
                     field
                 }
             }
-            if Self.isInvalid(text, locale: locale) {
+            if Self.isInvalid(text, locale: locale) || (!allowsNegative && (Self.fraction(from: text, locale: locale) ?? 0) < 0) {
                 Label("Kein gültiger Prozentsatz", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(.redText)
                     .accessibilityIdentifier(identifier + ".error")
+            }
+        }
+        .toolbar {
+            if isFocused, allowsNegative {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Button {
+                        let amount = text.trimmingCharacters(in: .whitespaces)
+                        if amount.hasPrefix("−") || amount.hasPrefix("-") {
+                            text = String(amount.dropFirst())
+                        } else {
+                            text = "−" + amount
+                        }
+                    } label: { Text(verbatim: "±").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel("Vorzeichen wechseln")
+                    Spacer()
+                }
             }
         }
     }

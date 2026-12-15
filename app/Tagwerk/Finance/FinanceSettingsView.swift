@@ -80,7 +80,10 @@ struct FinanceSettingsView: View {
                 }
             }
 
-            if settings.financeEnabled { FinanceForecastSettingsSection() }
+            if settings.financeEnabled {
+                FinanceForecastSettingsSection()
+                FinanceTaxSettingsSection()
+            }
 
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
