@@ -4,7 +4,9 @@ final class PlanUITests: UITestCase {
     // A new time block starts at the next full hour of "now", and the hour grid scrolls to "now". A fixed morning time keeps the
     // test independent of the hour of the run; the late-evening rounding is covered by `BlockStartTests`.
     override var extraLaunchArguments: [String] {
-        Self.morningClockArguments + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
+        // The month test selects the 15th. Pin today to the 14th so that the tap selects a different day.
+        let clock = name.contains("MonthPagesBySwiping") ? ["-TagwerkUITestNow", "2026-12-14T09:30"] : Self.morningClockArguments
+        return clock + (name.contains("TravelMenu") ? ["-TagwerkDemoTravel"] : [])
             // The route `plan/unplanned` of the widget "Ungeplant", handled once at launch (see `UITestMode.route`).
             + (name.contains("UnplannedRequest") ? ["-TagwerkUITestRoute", "plan/unplanned"] : [])
     }
@@ -106,12 +108,15 @@ final class PlanUITests: UITestCase {
         app.swipeRight()
         XCTAssertTrue(dayTitle(startingWith: "Dieser Monat").waitForExistence(timeout: Self.timeout), "The swipe did not return")
         // A tap on a day still works inside the container, and scrolling up and down starts no page change.
-        let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " 15. ")).firstMatch
+        let cell = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "15. Dezember 2026")).firstMatch
         XCTAssertTrue(cell.waitForExistence(timeout: Self.timeout), "The 15th is not in the month grid")
         cell.tap()
+        let detail = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "15. Dezember")).firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: Self.timeout), "Tapping the 15th did not select the day in the month")
         app.swipeUp()
         app.swipeDown()
-        XCTAssertTrue(dayTitle(startingWith: "Dieser Monat").exists, "A vertical drag changed the month")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(current.exists, "A vertical drag changed the month")
     }
 
     /// The travel block opens a menu with three actions (PL11b); "Fahrzeit ändern …" opens the page of the event as a sheet.

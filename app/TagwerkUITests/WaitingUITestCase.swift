@@ -81,20 +81,9 @@ class WaitingUITestCase: UITestCase {
     /// the trailing control is still below the visible edge.
     func turnWaitingSwitchOn(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        func isReachable() -> Bool {
-            guard toggle.exists, toggle.isHittable else { return false }
-            return toggle.frame.midY < app.frame.maxY - 80
-        }
-        for _ in 0..<16 {
-            if isReachable() { break }
-            dragPage(towardsTop: false)
-        }
-        guard isReachable() else {
-            XCTFail("The switch \"Wartet\" is not reachable", file: file, line: line)
-            return
-        }
-        dragPage(toPlace: toggle, atTopBelowNavigationBar: 48, file: file, line: line)
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "The waiting switch", file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)
+        guard isClearOfBars(toggle) else { return }
         let control = toggle.descendants(matching: .switch).firstMatch
         if control.exists && control.isHittable {
             control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
