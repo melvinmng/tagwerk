@@ -200,7 +200,8 @@ struct DayPlannerFlowTests {
         #expect(byKey["local:4"]?.load == .low)
         #expect(byKey["local:6"]?.load == nil)
         #expect(byKey["local:1"]?.reason.contains("12:00") == true)
-        #expect(suggestions.allSatisfy(\.isRuleBased))
+        let allRuleBased = suggestions.allSatisfy(\.isRuleBased)
+        #expect(allRuleBased)
     }
 
     @Test func aTaskWithAPartialBlockDoesNotReceiveAnotherBlockThatDay() async throws {
@@ -221,7 +222,8 @@ struct DayPlannerFlowTests {
     private func movementPreview() async throws -> PlanSuggestion {
         settings.dayPlannerRules.movement = MovementRule(isEnabled: true, durationMinutes: 15)
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
-        return try #require(store.batches().first?.suggestions.first(where: \.isMovement))
+        let movement = store.batches().first?.suggestions.first(where: \.isMovement)
+        return try #require(movement)
     }
 
     @Test func movementIsAnUnlinkedBusyEventAndUndoRestoresCapacity() async throws {

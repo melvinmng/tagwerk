@@ -44,7 +44,8 @@ struct FinanceTasksTests {
         #expect(draft.due == DueDate(year: 2027, month: 1, day: 31))
         #expect(draft.recurrence == nil)
         #expect(item.cancelTaskKey == provider.tasks.first?.id.key)
-        #expect(!draft.title.contains(where: \.isNumber))
+        let titleContainsNumber = draft.title.contains(where: \.isNumber)
+        #expect(!titleContainsNumber)
         #expect(draft.notes?.contains(where: \.isNumber) == false)
     }
 
