@@ -476,7 +476,14 @@ struct DayPlannerFlowTests {
     @Test func aSuggestionMovedByHand_staysWhereItIs_whenRecomputing() async throws {
         await dayPlanner.propose(day: today, trigger: .simulatedForTests)
         let mails = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:4" })
-        #expect(await planner.moveSuggestion(mails, day: today, start: 14 * 60 + 30, minutes: nil) == nil)
+        // The review occupies 14:30–15:30. A manual move must not displace another suggestion.
+        let review = try #require(store.batches().first?.suggestions.first { $0.taskKey == "local:3" })
+        let conflict = await planner.moveSuggestion(mails, day: today, start: 14 * 60 + 30, minutes: nil)
+        #expect(conflict == PlanViolation.Reason.overlapsBlock.text)
+        #expect(plan() == expectedPlan)
+        await dayPlanner.reject(review)
+        let moveError = await planner.moveSuggestion(mails, day: today, start: 14 * 60 + 30, minutes: nil)
+        try #require(moveError == nil)
         await dayPlanner.reassess(batchContaining: mails.id)
         let moved = try #require(store.batches().first)
         #expect(dayPlanner.offersRecompute(moved))
