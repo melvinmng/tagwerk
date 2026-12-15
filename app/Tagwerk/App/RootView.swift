@@ -233,6 +233,21 @@ struct RootView: View {
         .onChange(of: environment.assistant.isPresented) { _, presented in if presented { environment.shareInbox.dismissCurrent() } }
         .onChange(of: environment.focus.isPresented) { _, presented in if presented { environment.shareInbox.dismissCurrent() } }
         .onAppear { offerSharedItems() }
+        .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
+        .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in
+            if !offers { environment.financeTasks.discardBalanceEntry() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { environment.financeTasks.discardBalanceEntry() }
+        }
+        .onChange(of: selectedTab) { _, tab in
+            let finance = environment.financeTasks
+            if tab != 1, finance.queuedBalanceEntry == nil { finance.discardBalanceEntry() }
+        }
+        .onChange(of: environment.tasksPath) { _, path in
+            let finance = environment.financeTasks
+            if path.last != .finance(.overview), finance.queuedBalanceEntry == nil { finance.discardBalanceEntry() }
+        }
         .fullScreenCover(isPresented: showsSetup) {
             SetupView(model: environment.makeSetupModel(), loginModel: environment.makeGitHubLoginModel(),
                       chatGPTSignIn: ChatGPTSignInModel(ai: environment.ai)) {
@@ -368,6 +383,27 @@ struct RootView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             present()
+        }
+    }
+
+    private var activeFinanceBalanceRequest: UUID? {
+        guard scenePhase == .active, environment.settings.setupCompleted else { return nil }
+        return environment.financeTasks.queuedBalanceEntry
+    }
+
+    /// Waits for sheets owned by the root and by individual tabs before changing the navigation path.
+    private func openFinanceBalanceEntry(_ request: UUID?) async {
+        guard let request else { return }
+        let finance = environment.financeTasks
+        while !Task.isCancelled, finance.queuedBalanceEntry == request {
+            if !hasOpenSheet && !PresentedSheet.isShown {
+                guard finance.beginBalanceEntry(request) else { return }
+                selectedTab = 1
+                environment.tasksPath = [.finance(.overview)]
+                return
+            }
+            do { try await Task.sleep(for: .milliseconds(250)) }
+            catch { return }
         }
     }
 

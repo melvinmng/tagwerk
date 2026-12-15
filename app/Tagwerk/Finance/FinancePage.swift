@@ -19,12 +19,17 @@ enum FinancePage: Hashable {
 struct FinancePageView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @State private var checkedOnEntry = false
     let page: FinancePage
+
+    private var balanceRequest: UUID? {
+        page == .overview ? environment.financeTasks.balanceEntryAwaitingAuthorization : nil
+    }
 
     var body: some View {
         let isOn = environment.settings.financeEnabled
         let lock = environment.financeLock
-        Group {
+        ZStack {
             if !isOn {
                 FinanceSwitchedOffView()
             } else if lock.isConcealed {
@@ -44,8 +49,15 @@ struct FinancePageView: View {
         .overlay { if isOn, lock.isActive, scenePhase != .active { LockCoverView() } }
         // A locked area asks once when it appears; a failed or cancelled check leaves the lock screen standing. Locking by hand or
         // returning from the background does not ask again: the button "Entsperren" does.
-        .task {
-            guard isOn, lock.isConcealed, scenePhase == .active else { return }
+        .task(id: balanceRequest) {
+            if let balanceRequest {
+                checkedOnEntry = true
+                await environment.financeTasks.authorizeBalanceEntry(balanceRequest)
+                return
+            }
+            guard !checkedOnEntry, scenePhase == .active else { return }
+            checkedOnEntry = true
+            guard isOn, lock.isConcealed else { return }
             _ = await lock.unlock()
         }
     }

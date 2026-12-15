@@ -83,3 +83,4 @@ FinanceSettingsLockUITests 150
 FinanceLargeTextUITests 250
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
+FinanceTasksUITests 150

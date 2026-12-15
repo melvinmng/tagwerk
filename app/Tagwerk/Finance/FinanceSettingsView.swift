@@ -82,6 +82,8 @@ struct FinanceSettingsView: View {
 
             if settings.financeEnabled { FinanceForecastSettingsSection() }
 
+            if settings.financeEnabled { FinanceTasksSettingsSection() }
+
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
                     Label("Alle Finanzdaten löschen", systemImage: "trash").foregroundStyle(.redText)

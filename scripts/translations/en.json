@@ -3860,5 +3860,16 @@
   "%lld Posten · %@ Fixkosten je Monat": "%lld items · %@ monthly fixed costs",
   "Noch kein liquider Kontostand": "No liquid account balance yet",
   "%@: %@ je Monat nötig": "%@: %@ per month needed",
-  "≈ Aus deinen Ständen: etwa %@ je Monat": "≈ Based on your balances: about %@ per month"
+  "≈ Aus deinen Ständen: etwa %@ je Monat": "≈ Based on your balances: about %@ per month",
+  "Aus Finanzen": "From Finance",
+  "%@ kündigen": "Cancel %@",
+  "Vertrag kündigen": "Cancel contract",
+  "Kontostände eintragen": "Record account balances",
+  "Kündigungsaufgabe angelegt": "Cancellation task created",
+  "Die Aufgabe konnte nicht angelegt werden.": "The task could not be created.",
+  "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": "The task contains no amount. If AI planning is on, it is included like any other task.",
+  "Monatliche Aufgabe angelegt": "Monthly task created",
+  "Monatlich an die Stände erinnern": "Remind me monthly to enter balances",
+  "Kündigungsfristen als Aufgabe anbieten": "Offer a task for cancellation deadlines",
+  "Kontostände eintragen als Aufgabe anbieten": "Offer a task to record account balances"
 }

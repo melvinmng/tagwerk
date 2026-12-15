@@ -631,6 +631,16 @@
         }
       }
     },
+    "%@ kündigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel %@"
+          }
+        }
+      }
+    },
     "%@ löschen?": {
       "localizations": {
         "en": {
@@ -7681,6 +7691,16 @@
         }
       }
     },
+    "Aus Finanzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Finance"
+          }
+        }
+      }
+    },
     "Aus Health lesen": {
       "localizations": {
         "en": {
@@ -10895,6 +10915,16 @@
         }
       }
     },
+    "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task contains no amount. If AI planning is on, it is included like any other task."
+          }
+        }
+      }
+    },
     "Die Aufgabe existiert nicht mehr.": {
       "localizations": {
         "en": {
@@ -10931,6 +10961,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The task is saved, the reminders are not: %@"
+          }
+        }
+      }
+    },
+    "Die Aufgabe konnte nicht angelegt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task could not be created."
           }
         }
       }
@@ -20636,6 +20676,26 @@
         }
       }
     },
+    "Kontostände eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record account balances"
+          }
+        }
+      }
+    },
+    "Kontostände eintragen als Aufgabe anbieten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer a task to record account balances"
+          }
+        }
+      }
+    },
     "Kopf mit Gehirn": {
       "localizations": {
         "en": {
@@ -20816,12 +20876,32 @@
         }
       }
     },
+    "Kündigungsaufgabe angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation task created"
+          }
+        }
+      }
+    },
     "Kündigungsfrist": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Cancellation deadline"
+          }
+        }
+      }
+    },
+    "Kündigungsfristen als Aufgabe anbieten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer a task for cancellation deadlines"
           }
         }
       }
@@ -22809,6 +22889,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Monthly"
+          }
+        }
+      }
+    },
+    "Monatlich an die Stände erinnern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me monthly to enter balances"
+          }
+        }
+      }
+    },
+    "Monatliche Aufgabe angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly task created"
           }
         }
       }
@@ -31263,6 +31363,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Understood, encrypt"
+          }
+        }
+      }
+    },
+    "Vertrag kündigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel contract"
           }
         }
       }

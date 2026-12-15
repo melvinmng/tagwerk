@@ -6,6 +6,12 @@ import TagwerkCore
 struct FinanceOverviewPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private var readyBalanceEntry: UUID? {
+        guard scenePhase == .active, sheet == nil else { return nil }
+        return environment.financeTasks.balanceEntryReady
+    }
 
     private enum Sheet: Identifiable {
         case newAccount, balances
@@ -55,6 +61,10 @@ struct FinanceOverviewPage: View {
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: readyBalanceEntry, initial: true) { _, request in
+            guard let request, environment.financeTasks.takeBalanceEntry(request) else { return }
+            sheet = .balances
+        }
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .newAccount: FinanceAccountSheet(accountID: nil)
@@ -86,6 +96,7 @@ struct FinanceOverviewPage: View {
                         .buttonStyle(.bordered)
                         .foregroundStyle(.orangeText)
                         .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
+                    FinanceBalanceTaskAction()
                 }
             }
             .padding(.vertical, 4)
