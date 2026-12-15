@@ -48,7 +48,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         let toggle = app.switches[AccessibilityID.Friends.settingsCalendar].firstMatch
         scrollTo(toggle)
         XCTAssertEqual(toggle.value as? String, "1")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        tapSettingsSwitch(toggle)
         eventually("Calendar suggestions did not switch off") { (toggle.value as? String) == "0" }
         openFriends()
         XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))

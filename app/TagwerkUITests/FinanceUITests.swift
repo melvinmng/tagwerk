@@ -78,7 +78,7 @@ class FinanceUITestCase: UITestCase {
 
     /// Switches the module on through the sheet of the first run and answers the question about the encryption with `answer`.
     func enableThroughTheIntro(answer: String?, file: StaticString = #filePath, line: UInt = #line) {
-        flip(enabledSwitch, file: file, line: line)
+        tapSettingsSwitch(enabledSwitch, file: file, line: line)
         let done = app.buttons[AccessibilityID.Finance.introDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "The sheet of the first run did not show", file: file, line: line)
         done.tap()
@@ -119,9 +119,9 @@ final class FinanceUITests: FinanceUITestCase {
         enableThroughTheIntro(answer: "Nicht jetzt")
         eventually("The switch stays off after \"Verstanden\"") { self.enabledSwitch.value as? String == "1" }
         // Off and on again: the sheet and the question do not come a second time.
-        flip(enabledSwitch)
+        tapSettingsSwitch(enabledSwitch)
         eventually("The switch stays on after it was turned off") { self.enabledSwitch.value as? String == "0" }
-        flip(enabledSwitch)
+        tapSettingsSwitch(enabledSwitch)
         eventually("The switch does not come back on") { self.enabledSwitch.value as? String == "1" }
         XCTAssertFalse(app.buttons[AccessibilityID.Finance.introDone].exists, "The sheet of the first run showed a second time")
         XCTAssertFalse(app.alerts["Sicherung verschlüsseln?"].waitForExistence(timeout: 2), "The question showed a second time")
@@ -133,7 +133,7 @@ final class FinanceUITests: FinanceUITestCase {
     }
 
     func testIntroCancelLeavesTheModuleOffInEnablingFlow() {
-        flip(enabledSwitch)
+        tapSettingsSwitch(enabledSwitch)
         let done = app.buttons[AccessibilityID.Finance.introDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "The sheet of the first run did not show")
         app.buttons["Abbrechen"].firstMatch.tap()

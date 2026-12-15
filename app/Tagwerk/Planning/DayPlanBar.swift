@@ -323,7 +323,18 @@ struct DayPlanLeftOutSheet: View {
             }
             .navigationTitle("Nicht eingeplant")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fertig") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                Button { dismiss() } label: {
+                    Text("Fertig")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .foregroundStyle(.primary)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(Color(.systemBackground))
+            }
             .onChange(of: entries.isEmpty) { _, empty in if empty { dismiss() } }
         }
         .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOutSheet)
