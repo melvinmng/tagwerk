@@ -279,11 +279,25 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
 
     func testAuditDayListFollowUpLargestTextAndDark() throws {
         showDayList()
+        let nextDay = app.buttons["Nächster Tag"].firstMatch
+        let scopes = app.segmentedControls.firstMatch
+        let controlRowBottom = max(nextDay.frame.maxY, scopes.frame.maxY)
+        let tallestElement = app.windows.firstMatch.frame.height / 2
         scrollThroughList(to: followUpHeader)
-        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
+        scrollPageClearOfBarEdges(tallestElement: tallestElement, topOverlayBottom: controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
         scrollToEndOfList()
-        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
+        let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
+        dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: true, what: "The waiting badge")
+        let gap = waitingBadge.frame.minY - controlRowBottom
+        if gap < 30 {
+            dragPageSlowly(by: 60 - gap)
+            waitUntilScreenIsStable()
+        }
+        // The scope control and arrows cover another row of the list below the navigation bar.
+        scrollPageClearOfBarEdges(tallestElement: tallestElement, topOverlayBottom: controlRowBottom)
+        XCTAssertTrue(isClearOfBars(waitingBadge) && waitingBadge.frame.minY >= controlRowBottom,
+                      "The waiting badge must be visible below the control row")
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 
