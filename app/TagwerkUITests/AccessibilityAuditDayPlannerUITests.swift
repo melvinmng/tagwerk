@@ -7,17 +7,28 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     /// At AX5 the plan button can be hittable with its centre under the fixed day controls.
     /// Keep the entire target between those controls and the floating task panel before tapping.
     private func revealForTap(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        guard target.waitForExistence(timeout: Self.timeout) else {
-            XCTFail("Missing day planner control: \(target)", file: file, line: line)
-            return false
-        }
         let nextDay = app.buttons["Nächster Tag"].firstMatch
         let scopes = app.segmentedControls.firstMatch
         let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
         let tabBar = app.tabBars.firstMatch
+        return reveal(target, file: file, line: line) {
+            let top = max(nextDay.frame.maxY, scopes.frame.maxY)
+            let bottom = min(tabBar.frame.minY, panel.exists ? panel.frame.minY : tabBar.frame.minY)
+            return (top, bottom)
+        }
+    }
+
+    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
+    private func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
+                        bounds: () -> (CGFloat, CGFloat)) -> Bool {
+        guard target.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing day planner control: \(target)", file: file, line: line)
+            return false
+        }
         for step in 0...16 {
-            let top = max(nextDay.frame.maxY, scopes.frame.maxY) + 8
-            let bottom = min(tabBar.frame.minY, panel.exists ? panel.frame.minY : tabBar.frame.minY) - 8
+            let (upperEdge, lowerEdge) = bounds()
+            let top = upperEdge + 8
+            let bottom = lowerEdge - 8
             let frame = target.frame
             if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
             guard step < 16 else {
@@ -42,6 +53,15 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         leftOut.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.leftOutSheet).waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
+        let navigation = app.navigationBars["Nicht eingeplant"].firstMatch
+        let done = app.buttons["Fertig"].firstMatch
+        let postpone = app.buttons[AccessibilityID.DayPlanner.postpone].firstMatch
+        guard navigation.waitForExistence(timeout: Self.timeout), done.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing navigation or dismissal control in the left-out tasks sheet")
+            return
+        }
+        guard reveal(postpone, bounds: { (navigation.frame.maxY, done.frame.minY) }) else { return }
+        XCTAssertTrue(done.isHittable)
         try audit("Planen › Tag, nicht eingeplant")
         tapButton("Fertig")
         waitUntilGone(element(AccessibilityID.DayPlanner.leftOutSheet))
