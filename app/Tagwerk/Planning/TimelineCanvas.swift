@@ -59,10 +59,11 @@ struct TimelineCanvas: View {
     @Binding var isDragging: Bool
     var clearToken: Int = 0
 
-    static let hourHeight: CGFloat = 64
+    static let hourHeight = TimelineGridMetrics.hourHeight
     static let lineInset: CGFloat = 8
     /// Width of the hour label column; grows with the text size (capped), so "08:00" is not squeezed at large sizes.
     @ScaledMetric(relativeTo: .caption2) private var scaledLabelWidth: CGFloat = TimelineGridMetrics.hourLabelWidth
+    @ScaledMetric(relativeTo: .caption2) private var hourFontSize: CGFloat = 11
     private var labelWidth: CGFloat { min(scaledLabelWidth, TimelineGridMetrics.hourLabelWidthLimit) }
 
     /// Narrowest a column of overlapping entries may get before the group becomes one block (about six characters of
@@ -583,10 +584,11 @@ struct TimelineCanvas: View {
         return VStack(spacing: 0) {
             ForEach(dates, id: \.self) { hourDate in
                 HStack(alignment: .top, spacing: 6) {
-                    Text(DateText.time(hourDate, calendar: calendar))
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.primary)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .fixedSize(horizontal: false, vertical: true)
+                    let time = DateText.time(hourDate, calendar: calendar)
+                    let font = TimelineGridMetrics.timeFont(time, preferredSize: hourFontSize, width: labelWidth, marker: false)
+                    Text(verbatim: time)
+                        .font(Font(font)).foregroundStyle(.primary)
+                        .fixedSize()
                         .frame(width: labelWidth, height: 2 * Self.lineInset, alignment: .leading)
                     Rectangle().fill(.quaternary).frame(height: 0.5).padding(.top, Self.lineInset)
                 }
@@ -671,6 +673,25 @@ struct EntryStyle {
 /// base values of the scaled metrics of `TimelineCanvas` (scaled with the text size there), kept in one place so a test can ask the
 /// decision for a window width and a text size without an app launch (`GridCollapseLayoutTests`).
 enum TimelineGridMetrics {
+    static let hourHeight: CGFloat = 64
+
+    /// A marker at half past the hour shares the vertical space with the two
+    /// adjacent ticks. Fit both labels to the same grid, leaving four points
+    /// for the capsule padding and a point of clearance on either side.
+    static func timeFont(_ time: String, preferredSize: CGFloat, width: CGFloat, marker: Bool) -> UIFont {
+        let lineHeight = (hourHeight - 4 - 2) / 2
+        let weight: UIFont.Weight = marker ? .bold : .regular
+        var size = preferredSize
+        while size > 8 {
+            let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+            let measured = (time as NSString).size(withAttributes: [.font: font]).width
+            if ceil(measured) + 1 <= width, ceil(font.lineHeight) <= lineHeight { return font }
+            let scale = min(width / max(measured, 1), lineHeight / font.lineHeight)
+            size -= max(0.5, size * (1 - scale))
+        }
+        return UIFont.monospacedDigitSystemFont(ofSize: min(preferredSize, 8), weight: weight)
+    }
+
     /// Width of the hour label column at the default text size; grows with the text size up to `hourLabelWidthLimit`.
     static let hourLabelWidth: CGFloat = 44
     static let hourLabelWidthLimit: CGFloat = 76
