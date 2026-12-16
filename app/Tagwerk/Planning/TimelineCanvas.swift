@@ -540,8 +540,9 @@ struct TimelineCanvas: View {
             NowTimeCapsule(time: clock(minutes), width: labelWidth + NowTimeCapsule.columnOverhang)
             Rectangle().fill(.nowMarkerFill).frame(height: 1.5)
         }
-        .frame(width: width)
-        .offset(y: y(minutes, shown) - 7)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: width, height: 2 * Self.lineInset)
+        .offset(y: y(minutes, shown) - Self.lineInset)
         .allowsHitTesting(false)
     }
 
@@ -585,7 +586,8 @@ struct TimelineCanvas: View {
                     Text(DateText.time(hourDate, calendar: calendar))
                         .font(.caption2.monospacedDigit()).foregroundStyle(.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(width: labelWidth, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: labelWidth, height: 2 * Self.lineInset, alignment: .leading)
                     Rectangle().fill(.quaternary).frame(height: 0.5).padding(.top, Self.lineInset)
                 }
                 .frame(height: Self.hourHeight, alignment: .top)

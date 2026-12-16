@@ -15,6 +15,9 @@ struct MarkerRenderContrastTests {
         let measured = (time as NSString).size(withAttributes: [.font: font]).width
         #expect(ceil(measured) < available)
         #expect(font.pointSize > 12)
+        let hour = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        let capsuleHeight = ceil(font.lineHeight) + 4
+        #expect(capsuleHeight + ceil(hour.lineHeight) <= TimelineCanvas.hourHeight)
     }
 
     @Test(arguments: ["08:30", "10:30 AM"])

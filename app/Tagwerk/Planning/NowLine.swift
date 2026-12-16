@@ -54,12 +54,18 @@ struct NowTimeCapsule: View {
     /// Measure the actual localized time. The grid stops widening at large sizes, while
     /// Dynamic Type continues growing. Reserve one point for fractional glyph advances.
     static func fittedFont(time: String, preferredSize: CGFloat, availableWidth: CGFloat) -> UIFont {
+        // Leave room for an adjacent hour label at AX5, four points of capsule
+        // padding and two points of clearance when the marker is halfway between hours.
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let hour = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        let maxLineHeight = TimelineCanvas.hourHeight - ceil(hour.lineHeight) - 4 - 2
         var size = preferredSize
         while size > 8 {
             let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
             let measured = (time as NSString).size(withAttributes: [.font: font]).width
-            if ceil(measured) + 1 <= availableWidth { return font }
-            size -= max(0.5, size * (1 - availableWidth / max(measured, 1)))
+            if ceil(measured) + 1 <= availableWidth, ceil(font.lineHeight) <= maxLineHeight { return font }
+            let scale = min(availableWidth / max(measured, 1), maxLineHeight / font.lineHeight)
+            size -= max(0.5, size * (1 - scale))
         }
         return UIFont.monospacedDigitSystemFont(ofSize: min(preferredSize, 8), weight: .bold)
     }
@@ -110,8 +116,9 @@ struct NowLine: View {
                             .background(.background)
                         Rectangle().fill(.nowMarkerFill).frame(height: 2)
                     }
-                    .frame(width: width)
-                    .offset(y: TimelineCanvas.y(position, shown) - 7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: width, height: 2 * TimelineCanvas.lineInset)
+                    .offset(y: TimelineCanvas.y(position, shown) - TimelineCanvas.lineInset)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(NowText.accessibilityLabel(time: time))
                     // A marker without an action: the audit must not measure it as a control.
