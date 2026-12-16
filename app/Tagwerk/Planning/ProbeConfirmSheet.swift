@@ -23,12 +23,24 @@ struct ProbeConfirmSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                eventSection
-                calendarSection
-                if hasConsequences, let result {
-                    consequencesSection(result.impact)
+                if case .failed(let message, _) = model.phase {
+                    Section {
+                        WrappingTextLabel(text: String(localized: "Termin nicht gesichert"), style: .headline)
+                            .accessibilityAddTraits(.isHeader)
+                        WrappingTextLabel(text: message)
+                        Button("OK", action: onBack)
+                    }
+                    .onAppear {
+                        AccessibilityNotification.Announcement(String(localized: "Termin nicht gesichert") + ". " + message).post()
+                    }
+                } else {
+                    eventSection
+                    calendarSection
+                    if hasConsequences, let result {
+                        consequencesSection(result.impact)
+                    }
+                    actionSection
                 }
-                actionSection
             }
             .navigationTitle("Termin eintragen?")
             .navigationBarTitleDisplayMode(.inline)
@@ -96,12 +108,16 @@ struct ProbeConfirmSheet: View {
         Section {
             if model.canWrite {
                 Button(action: onWrite) {
-                    Text(hasConsequences ? "Trotzdem eintragen" : "Termin eintragen").frame(maxWidth: .infinity, minHeight: 44)
+                    WrappingTextLabel(text: hasConsequences ? String(localized: "Trotzdem eintragen") : String(localized: "Termin eintragen"),
+                                      style: .headline, color: .systemBackground)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.primary)
                 .foregroundStyle(Color(.systemBackground))
                 .disabled(!canWrite)
+                .accessibilityLabel(hasConsequences ? "Trotzdem eintragen" : "Termin eintragen")
                 .accessibilityIdentifier(AccessibilityID.EventProbe.confirmWrite)
             } else {
                 WrappingTextLabel(text: String(localized: "Es gibt keinen Kalender, in den Tagwerk eintragen darf."),

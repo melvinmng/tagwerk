@@ -41,10 +41,27 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         return false
     }
 
+    /// The floating task panel covers the grid below the card. Bring any obscured hour
+    /// above the panel before measuring its contrast, keeping the planner action in view.
+    private func clearHourLabel(_ time: String, keeping action: XCUIElement) {
+        let hour = app.staticTexts.matching(NSPredicate(format: "label == %@", time)).firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        guard hour.exists, panel.exists else { return }
+        let edge = panel.frame.minY
+        let frame = hour.frame
+        guard frame.maxY > edge, frame.minY < panel.frame.maxY else { return }
+        let delta = edge - frame.maxY - 8
+        guard action.frame.minY + delta > app.buttons["Nächster Tag"].firstMatch.frame.maxY + 8 else { return }
+        dragPageSlowly(by: delta)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(action.isHittable, "The planner action is no longer visible")
+    }
+
     /// The audited screens, one closure per screen; `audit` names the screen.
     func auditSteps(_ audit: (String) throws -> Void) throws {
         openPlannerDay()
         guard revealForTap(planButton) else { return }
+        clearHourLabel("10:00", keeping: planButton)
         try audit("Planen › Tag, vor dem Planen")
         planTheDay()
         try audit("Planen › Tag, Vorschlag")
@@ -77,6 +94,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         applyThePlan()
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
+        clearHourLabel("09:00", keeping: undoButton)
         try audit("Planen › Tag, angewendet")
     }
 }

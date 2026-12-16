@@ -145,11 +145,10 @@ struct EventEditSheet: View {
             DatePicker(title, selection: selection, in: earliest..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
                 .datePickerStyle(.graphical)
         } label: {
-            LabeledContent {
-                Text(selection.wrappedValue.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } label: { Text(title) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline)
+                WrappingTextLabel(text: selection.wrappedValue.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
+            }
         }
     }
 

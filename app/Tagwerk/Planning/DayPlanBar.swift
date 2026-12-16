@@ -156,10 +156,10 @@ struct DayPlanBar: View {
                 Text("Der Tag wird neu berechnet …").foregroundStyle(.secondaryText)
             }
         } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { previewButtons(batch, blocks: blocks.count) }
-                VStack(alignment: .leading, spacing: 8) { previewButtons(batch, blocks: blocks.count) }
-            }
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(ProjectBoardFlowLayout(spacing: 10))
+            layout { previewButtons(batch, blocks: blocks.count) }
         }
     }
 

@@ -96,11 +96,6 @@ struct EventProbeSheet: View {
         .sheet(isPresented: confirmBinding) {
             ProbeConfirmSheet(model: model, result: result, calendar: calendar, onBack: leaveConfirmation, onWrite: write)
         }
-        .alert("Termin nicht gesichert", isPresented: failureBinding) {
-            Button("OK", role: .cancel) { model.cancelAccept() }
-        } message: {
-            Text(failureMessage)
-        }
     }
 
     // MARK: Sections
@@ -304,21 +299,9 @@ struct EventProbeSheet: View {
                 announced = resultToAnnounce
                 AccessibilityNotification.Announcement(EventProbeText.spokenSummary(result.impact)).post()
             }
-        case .failed:
-            confirming = false
         default:
             break
         }
-    }
-
-    private var failureMessage: String {
-        if case .failed(let message, _) = model.phase { return message }
-        return ""
-    }
-
-    private var failureBinding: Binding<Bool> {
-        Binding(get: { if case .failed = model.phase { true } else { false } },
-                set: { if !$0, case .failed = model.phase { model.cancelAccept() } })
     }
 
     // MARK: Input bindings

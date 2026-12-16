@@ -54,6 +54,15 @@ class EventProbeUITestCase: UITestCase {
     var acceptButton: XCUIElement { app.buttons[AccessibilityID.EventProbe.accept] }
     var discardButton: XCUIElement { app.buttons[AccessibilityID.EventProbe.discard] }
 
+    func waitForWriteFailure(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.staticTexts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout),
+                      "The failure is not announced", file: file, line: line)
+        XCTAssertTrue(app.staticTexts["Der Kalender hat den Termin abgelehnt."].exists,
+                      "The calendar failure reason is missing", file: file, line: line)
+        XCTAssertFalse(app.buttons[AccessibilityID.EventProbe.confirmWrite].exists,
+                       "The failed write can be repeated without a new confirmation", file: file, line: line)
+    }
+
     func waitForProbe(file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(sheetBar.waitForExistence(timeout: Self.timeout), "The sheet Terminprobe did not open", file: file, line: line)
     }
@@ -265,8 +274,9 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         openConfirmation()
         tapButton("Trotzdem eintragen")
-        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
-        app.alerts["Termin nicht gesichert"].buttons["OK"].tap()
+        waitForWriteFailure()
+        tapButton("OK")
+        waitUntilGone(app.navigationBars["Termin eintragen?"])
         XCTAssertTrue(sheetBar.exists, "The probe closed after the failure")
         XCTAssertEqual(titleField.value as? String, "Zahnarzt", "The input was lost after the failure")
     }
@@ -351,7 +361,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         openConfirmation()
         tapButton("Trotzdem eintragen")
-        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
+        waitForWriteFailure()
         try AuditAllowlist.audit(app, screen: "Terminprobe › Schreibfehler", for: .all)
     }
 
@@ -367,6 +377,13 @@ final class EventProbeUITests: EventProbeUITestCase {
         if app.keyboards.firstMatch.exists {
             app.typeText("\n")
             waitUntilGone(app.keyboards.firstMatch)
+        }
+        waitUntilScreenIsStable()
+        // A reminder row can have only its top two points visible at the bottom of the sheet.
+        let reminder = app.buttons["15 Minuten vorher"].firstMatch
+        if reminder.exists, reminder.frame.minY < app.frame.maxY, reminder.frame.maxY > app.frame.maxY {
+            dragPageSlowly(by: app.frame.maxY - reminder.frame.maxY - 44)
+            waitUntilScreenIsStable()
         }
         try AuditAllowlist.audit(app, screen: "Neuer Termin › mit Ort", for: .all)
     }
@@ -443,7 +460,7 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
         waitForResult()
         openConfirmation()
         tapButton("Trotzdem eintragen")
-        XCTAssertTrue(app.alerts["Termin nicht gesichert"].waitForExistence(timeout: Self.timeout), "The failure is not announced")
+        waitForWriteFailure()
         try audit("Terminprobe › Schreibfehler")
     }
 }

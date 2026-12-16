@@ -398,6 +398,17 @@ struct SuggestionDetail: View {
         let current = live ?? suggestion
         let facts = planning.facts(for: current)
         let isWaiting = SuggestionText.isWaiting(current, planning: planning)
+        VStack(spacing: 0) {
+            detailList(current, facts: facts, isWaiting: isWaiting)
+            if !isTyping && !isRecordingVoice { decision(current, isWaiting: isWaiting) }
+        }
+        .navigationTitle("Vorschlag")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editing) { TaskEditorSheet(task: $0) }
+        .onChange(of: live == nil) { _, gone in if gone { onDone() } }
+    }
+
+    private func detailList(_ current: PlanSuggestion, facts: SuggestionFacts, isWaiting: Bool) -> some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -444,28 +455,29 @@ struct SuggestionDetail: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Vorschlag")
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
-            if !isTyping && !isRecordingVoice { decision(current, isWaiting: isWaiting) }
-        }
-        .sheet(item: $editing) { TaskEditorSheet(task: $0) }
-        .onChange(of: live == nil) { _, gone in if gone { onDone() } }
     }
 
     /// "Warum hier?" of a placement by rules (mockup b): the demand, the reason and the warning that names the task.
     @ViewBuilder
     private func rulesReason(_ current: PlanSuggestion) -> some View {
         if !current.isMovement {
-            Section { Text(DayPlanText.loadWord(current.load)) } header: { Text("Anspruch").foregroundStyle(.primary) }
+            Section {
+                WrappingTextLabel(text: DayPlanText.loadWord(current.load))
+            } header: {
+                Text("Anspruch").foregroundStyle(Color.primary)
+            }
         }
         Section {
-            Label(current.reason, systemImage: "questionmark.circle").foregroundStyle(.purpleText)
+            Label {
+                WrappingTextLabel(text: current.reason, color: UIColor(Color.purpleText))
+            } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.purpleText) }
             if let warning = environment.dayPlanner.warningText(for: current) {
-                Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+                Label {
+                    WrappingTextLabel(text: warning, color: UIColor(Color.orangeText))
+                } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orangeText) }
             }
         } header: {
-            Text("Warum hier?").foregroundStyle(.primary)
+            Text("Warum hier?").foregroundStyle(Color.primary)
         }
     }
 
@@ -487,7 +499,8 @@ struct SuggestionDetail: View {
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
             }
                 .buttonStyle(.borderedProminent)
-                .tint(.purple)
+                .tint(Color.primary)
+                .foregroundStyle(Color(.systemBackground))
                 .disabled(isWaiting)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
         }
@@ -566,7 +579,7 @@ struct SuggestionMoveSection: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
             }
         } header: {
-            Text("Von Hand ändern").foregroundStyle(.primary)
+            Text("Von Hand ändern").foregroundStyle(Color.primary)
         } footer: {
             Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
                  ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
@@ -765,10 +778,10 @@ struct EffortBar: View {
                 .clipShape(Capsule())
             }
             .frame(height: 6)
-            Text([bar.planned > 0 ? String(localized: "\(CapacityText.duration(bar.planned)) eingeplant") : nil,
+            WrappingTextLabel(text: [bar.planned > 0 ? String(localized: "\(CapacityText.duration(bar.planned)) eingeplant") : nil,
                   String(localized: "+\(CapacityText.duration(bar.suggested)) dieser Vorschlag"),
-                  bar.open > 0 ? String(localized: "\(CapacityText.duration(bar.open)) offen") : nil].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption2).foregroundStyle(.secondaryText)
+                  bar.open > 0 ? String(localized: "\(CapacityText.duration(bar.open)) offen") : nil].compactMap { $0 }.joined(separator: " · "),
+                              style: .caption2, color: UIColor(Color.secondaryText))
         }
     }
 }
