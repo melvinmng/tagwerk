@@ -15,10 +15,10 @@ class FinanceUITestCase: UITestCase {
     var auditLaunchArguments: [String] { name.contains("Audit") ? AuditAllowlist.fixedClockArguments : [] }
 
     /// The accounts of the demo data. A test of the first run ("Enabling", "EncryptionPrompt") starts without data and with the module off;
-    /// a test with "Off" in its name has the data and the module off.
+    /// the visibility test has the data and the module off.
     var financeArguments: [String] {
         if name.contains("Enabling") || name.contains("EncryptionPrompt") { return [] }
-        if name.contains("Off") { return ["-TagwerkUITestFinance", "-TagwerkUITestFinanceOff"] }
+        if name.contains("testModuleIsInvisibleWhenOff") { return ["-TagwerkUITestFinance", "-TagwerkUITestFinanceOff"] }
         // Every balance is 40 days old.
         return name.contains("Stale") ? ["-TagwerkUITestFinance", "-TagwerkUITestFinanceStale"] : ["-TagwerkUITestFinance"]
     }

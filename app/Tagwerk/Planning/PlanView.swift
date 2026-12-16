@@ -153,10 +153,10 @@ struct PlanView: View {
                 model.runsBackgroundLoads = true
                 await model.reload()
             }
-            .task {
-                guard let name = UITestMode.probeScenario, !openedProbeScenario else { return }
+            // The seeded calendar and its task blocks are installed after the first appearance of the tab.
+            .task(id: environment.isDemoDataReady) {
+                guard environment.isDemoDataReady, let name = UITestMode.probeScenario, !openedProbeScenario else { return }
                 openedProbeScenario = true
-                await model.reload()
                 probe = EventProbeScenario.launch(named: name, planning: model)
             }
             .refreshable { await model.taskList.reload(); await model.reload() }

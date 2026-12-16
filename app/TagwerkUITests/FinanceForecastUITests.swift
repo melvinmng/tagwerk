@@ -78,7 +78,9 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         app.buttons["financeRecurring.save"].tap()
 
         let saved = app.buttons["financeRecurring.item.Versicherung"]
-        scrollTo(saved, maxSwipes: 16)
+        waitUntilGone(title)
+        // The add button is below all groups. The new row is above it, possibly outside the loaded cells.
+        dragUntilClearOfBars(saved, towardsTopWhileAbsent: true, what: "Saved recurring item")
         XCTAssertTrue(saved.exists)
     }
 

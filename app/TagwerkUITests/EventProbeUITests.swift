@@ -191,7 +191,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         let before = summary.label
         let toggle = app.switches[AccessibilityID.EventProbe.allDay]
         XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
-        toggle.tap()
+        tapSettingsSwitch(toggle)
         eventually("The result did not change after the input changed") { summary.exists && summary.label != before }
     }
 
@@ -313,7 +313,7 @@ final class EventProbeUITests: EventProbeUITestCase {
     func testAllDayHidesDurationAndTravel() {
         waitForResult()
         XCTAssertTrue(app.steppers[AccessibilityID.EventProbe.duration].exists, "The duration is missing for a timed draft")
-        app.switches[AccessibilityID.EventProbe.allDay].tap()
+        tapSettingsSwitch(app.switches[AccessibilityID.EventProbe.allDay])
         waitUntilGone(app.steppers[AccessibilityID.EventProbe.duration])
         XCTAssertFalse(app.switches[AccessibilityID.EventProbe.noTravel].exists, "The travel time stays for an all-day draft")
     }
