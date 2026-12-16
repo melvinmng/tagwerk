@@ -7,6 +7,8 @@ struct WrappingTextLabel: UIViewRepresentable {
     var style: UIFont.TextStyle = .body
     var color: UIColor = .label
     var identifier: String? = nil
+    /// Compact labels share a row with other controls. Wrap at the proposed width without filling unused space.
+    var compact = false
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
@@ -33,6 +35,6 @@ struct WrappingTextLabel: UIViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite else { return nil }
         let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: ceil(fitted.height))
+        return CGSize(width: compact ? min(width, ceil(fitted.width)) : width, height: ceil(fitted.height))
     }
 }

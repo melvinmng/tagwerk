@@ -104,7 +104,11 @@ struct NowRow: View {
     var body: some View {
         let time = NowText.time(minutes: minutes, calendar: calendar)
         HStack(spacing: 8) {
-            NowTimeCapsule(time: NowText.rowTitle(time: time))
+            WrappingTextLabel(text: NowText.rowTitle(time: time), style: .caption2,
+                              color: UIColor(Color.onNowMarker), compact: true)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(.nowMarkerFill, in: Capsule())
+                .layoutPriority(1)
             Rectangle().fill(.nowMarkerFill).frame(height: 2)
         }
         .frame(minHeight: 20)

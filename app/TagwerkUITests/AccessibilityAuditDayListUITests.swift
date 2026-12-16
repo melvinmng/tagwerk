@@ -65,8 +65,9 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         let scopes = app.segmentedControls.firstMatch
         let navigationBottom = app.navigationBars.firstMatch.frame.maxY
         let headerBottom = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, scopes.frame.maxY)
-        // Put the header edge in the gap above the card (12 pt inset, then the section spacing).
-        dragPage(toPlace: capacity, atTopBelowNavigationBar: headerBottom - navigationBottom + 16)
+        // Leave the card inset and a full caption line below the controls. With only 16 pt
+        // the preceding deadline caption ended exactly at y=0 in both passes of run 49780195627.
+        dragPage(toPlace: capacity, atTopBelowNavigationBar: headerBottom - navigationBottom + 28)
         XCTAssertTrue(isClearOfBars(capacity), "The capacity card moved behind a bar after scrolling")
         XCTAssertGreaterThanOrEqual(capacity.frame.minY, headerBottom, "The scope control covers the capacity card")
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)

@@ -126,11 +126,12 @@ struct DayView: View {
         if !model.allDayEvents(for: plan).isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    Text("Ganztägig").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Ganztägig"), style: .caption1,
+                                      color: UIColor(Color.secondaryText), compact: true)
                     ForEach(model.allDayEvents(for: plan)) { event in
                         Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
                             HStack(spacing: 4) {
-                                Text(event.title).lineLimit(1)
+                                WrappingTextLabel(text: event.title, style: .subheadline, compact: true)
                                 if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                                     EventReminderMarkView(mark: mark)
                                 }
@@ -153,9 +154,9 @@ struct DayView: View {
 
     private var timelineHeader: some View {
         HStack {
-            // A colour, not the hierarchical `.primary`: in the list the header style of the section otherwise draws the text in the
-            // system grey (3.3:1 on the grouped background, reported as "nearly passed").
-            Text("Ablauf").font(.headline).foregroundStyle(Color.primary)
+            // Use the system label color to retain contrast in a grouped list header.
+            WrappingTextLabel(text: String(localized: "Ablauf"), style: .headline, compact: true)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Button {
                 showsGrid.toggle()

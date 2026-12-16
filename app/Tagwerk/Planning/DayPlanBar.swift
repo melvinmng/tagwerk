@@ -89,12 +89,13 @@ struct DayPlanBar: View {
                 Task { await propose() }
             } label: {
                 Label {
-                    Text("Tag planen").fixedSize(horizontal: false, vertical: true)
+                    WrappingTextLabel(text: String(localized: "Tag planen"), compact: true)
                 } icon: { Image(systemName: "slider.horizontal.3") }
                 .frame(minHeight: 44)
             }
             .buttonStyle(.bordered)
             .disabled(dayPlanner.isUndoing)
+            .accessibilityLabel("Tag planen")
             .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
         }
     }
