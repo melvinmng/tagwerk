@@ -56,6 +56,12 @@ class DayListAuditCase: UITestCase {
 final class AccessibilityAuditDayListUITests: DayListAuditCase {
     func testAuditDayList() throws {
         showDayList()
+        // Switching from the grid can leave the capacity detail entirely above the viewport.
+        // Audit the whole button, including the remaining-hours line, between the bars.
+        let capacity = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ab jetzt ·")).firstMatch
+        dragUntilClearOfBars(capacity, towardsTopWhileAbsent: true, what: "Day capacity")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(capacity), "The capacity card moved behind a bar after scrolling")
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 
