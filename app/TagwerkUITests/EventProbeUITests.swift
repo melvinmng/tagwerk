@@ -205,8 +205,7 @@ final class EventProbeUITests: EventProbeUITestCase {
         let before = summary.label
         let toggle = app.switches[AccessibilityID.EventProbe.allDay]
         XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
-        toggle.descendants(matching: .switch).firstMatch.tap()
-        eventually("All-day mode did not activate") { toggle.value as? String == "1" }
+        enableSwitchByDragging(toggle)
         eventually("The result did not change after the input changed") { summary.exists && summary.label != before }
     }
 

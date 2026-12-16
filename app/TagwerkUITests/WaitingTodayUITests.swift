@@ -121,7 +121,11 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.buttons["Nachfassen verschieben"].firstMatch.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Zurück in den Ablauf"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Vermerk bearbeiten …"].firstMatch.exists)
-        app.buttons["Antwort erhalten"].firstMatch.tap()
+        let answer = app.buttons["Antwort erhalten"].firstMatch
+        waitUntilScreenIsStable()
+        XCTAssertTrue(answer.isHittable)
+        answer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        waitUntilGone(answer)
         XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The day page did not ask how to continue")
         app.buttons["Ohne Einplanung"].firstMatch.tap()

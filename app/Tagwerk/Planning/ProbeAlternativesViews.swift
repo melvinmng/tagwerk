@@ -39,9 +39,8 @@ struct ProbeAlternativesSection: View {
                     Text(text.onlyOne(neededMinutes: summary.neededMinutes, days: summary.days, isExtended: summary.isExtended))
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
-                Button(text.compareButton, systemImage: "rectangle.split.2x1") { comparing = true }
-                    .tint(Color.primary)
-                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.compare)
+                alternativeAction(text.compareButton, icon: "rectangle.split.2x1",
+                                  identifier: AccessibilityID.EventProbe.Alternatives.compare) { comparing = true }
                 if canExtend, let days = model.searchSummary?.extensionDays {
                     extendButton(toDays: days)
                 }
@@ -65,9 +64,15 @@ struct ProbeAlternativesSection: View {
     }
 
     private func extendButton(toDays days: Int) -> some View {
-        Button(text.extend(toDays: days), systemImage: "calendar.badge.plus") { Task { await model.extendSearch() } }
-            .tint(Color.primary)
-            .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
+        alternativeAction(text.extend(toDays: days), icon: "calendar.badge.plus",
+                          identifier: AccessibilityID.EventProbe.Alternatives.extend) { Task { await model.extendSearch() } }
+    }
+
+    private func alternativeAction(_ title: String, icon: String, identifier: String, action: @escaping () -> Void) -> some View {
+        HStack {
+            Image(systemName: icon).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            WrappingActionButton(title: title, identifier: identifier, titleColor: .label, action: action)
+        }
     }
 }
 
@@ -227,12 +232,11 @@ private struct ProbeCompareCard: View {
             if let freeChange { WrappingTextLabel(text: freeChange, style: .footnote) }
             if let travel { WrappingTextLabel(text: travel, style: .footnote) }
             if let action {
-                Button(action.label, action: action.run)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Color.primary)
-                    .foregroundStyle(Color(.systemBackground))
+                WrappingActionButton(title: action.label, identifier: AccessibilityID.EventProbe.Alternatives.comparisonChoice,
+                                     titleColor: .systemBackground, action: action.run)
                     .accessibilityHint(action.hint)
-                    .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.comparisonChoice)
+                    .padding(.horizontal, 10)
+                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 10))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

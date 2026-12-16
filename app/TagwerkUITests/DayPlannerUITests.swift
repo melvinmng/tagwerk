@@ -63,12 +63,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         openSettingsRow("Tagesplaner", fromTop: false)
         let toggle = app.switches["dayPlanner.movement"].firstMatch
         scrollTo(toggle)
-        // Target the embedded switch using its accessibility hit point, independent of the thumb position.
-        let control = toggle.descendants(matching: .switch).firstMatch
-        XCTAssertTrue(control.waitForExistence(timeout: Self.timeout))
-        XCTAssertEqual(toggle.value as? String, "0")
-        control.tap()
-        eventually("Movement is still disabled") { toggle.value as? String == "1" }
+        enableSwitchByDragging(toggle)
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
         XCTAssertTrue(duration.label.contains("30 min"))
