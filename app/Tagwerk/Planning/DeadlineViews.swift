@@ -106,12 +106,12 @@ struct DeadlineRowLabel: View {
                     Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
                 }
                 if showsDistance && distanceBelow {
-                    Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.redText)
+                    Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
                 }
             }
             Spacer()
             if showsDistance && !distanceBelow {
-                Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.redText)
+                Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
             }
         }
         .accessibilityElement(children: .ignore)

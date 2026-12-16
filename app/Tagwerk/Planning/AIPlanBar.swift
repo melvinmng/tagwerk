@@ -284,12 +284,11 @@ struct UnscheduledRow: View {
         let facts = environment.planning.facts(for: entry)
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text(entry.title).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    if let priority = facts.priority { PriorityMark(mark: priority) }
+                WrappingTextLabel(text: entry.title, style: .headline)
+                let details = [facts.priority?.text, facts.moveTarget?.text, facts.due?.text, facts.effort].compactMap { $0 }
+                if !details.isEmpty {
+                    WrappingTextLabel(text: details.joined(separator: " · "), style: .caption1)
                 }
-                SuggestionCapsules(facts: facts)
                 WrappingTextLabel(text: entry.reason, style: .caption1, color: UIColor(named: "TextSecondary") ?? .label)
             }
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)

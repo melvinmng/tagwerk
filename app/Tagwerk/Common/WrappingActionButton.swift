@@ -19,6 +19,7 @@ struct WrappingActionButton: UIViewRepresentable {
     }
 
     func updateUIView(_ button: UIButton, context: Context) {
+        button.isEnabled = context.environment.isEnabled
         button.setTitle(title, for: .normal)
         button.accessibilityIdentifier = identifier
         if let size = UITestMode.dynamicTypeSize {

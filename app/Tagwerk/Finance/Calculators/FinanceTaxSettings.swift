@@ -44,7 +44,7 @@ struct FinanceTaxSettingsSection: View {
 
     var body: some View {
         let lock = environment.financeLock
-        Section("Steuer") {
+        Section {
             if lock.isConcealed {
                 Button { Task { _ = await lock.unlock() } } label: {
                     Label("Entsperren, um die Werte zu sehen", systemImage: "lock")
@@ -53,6 +53,8 @@ struct FinanceTaxSettingsSection: View {
                 FinanceTaxSettingsFields()
                     .overlay { if lock.isActive, scenePhase != .active { LockCoverView() } }
             }
+        } header: {
+            WrappingTextLabel(text: String(localized: "Steuer"), style: .headline).accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -69,14 +71,16 @@ private struct FinanceTaxSettingsFields: View {
             .onChange(of: rate) { apply() }
         MoneyField(title: Text("Sparer-Pauschbetrag"), text: $allowance, identifier: "financeTax.allowance")
             .onChange(of: allowance) { apply() }
-        Picker("Teilfreistellung", selection: $exemption) {
+        Picker(selection: $exemption) {
             ForEach([0, 15, 30], id: \.self) { percent in
                 Text(verbatim: FinanceText.ratePercent(Decimal(percent) / 100)).tag(percent)
             }
+        } label: {
+            WrappingTextLabel(text: String(localized: "Teilfreistellung"))
         }
         .onChange(of: exemption) { apply() }
-        Text(verbatim: model.taxValuesDate).foregroundStyle(.secondaryText)
-        Button("Auf Startwerte zurücksetzen") {
+        WrappingTextLabel(text: model.taxValuesDate, style: .subheadline)
+        WrappingActionButton(title: String(localized: "Auf Startwerte zurücksetzen")) {
             model.resetCapitalGainsTax()
             load()
         }

@@ -49,15 +49,18 @@ struct EventEditSheet: View {
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
                     DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                        .accessibilityValue(draft.start.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
                     DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                        .accessibilityValue(draft.end.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
                     if existing == nil {
-                        Button("Folgen prüfen") { checkConsequences() }
-                            .disabled(!canCheckConsequences)
-                            .accessibilityIdentifier(AccessibilityID.EventEdit.checkConsequences)
+                        WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
+                            checkConsequences()
+                        }
+                        .disabled(!canCheckConsequences)
                     }
                 } footer: {
                     if !draft.isAllDay {
-                        Text(model.fitText(start: draft.start, end: draft.end, excluding: existing?.id))
+                        WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
                     }
                 }
                 Section {
@@ -65,16 +68,18 @@ struct EventEditSheet: View {
                         ForEach(model.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
                     }
                 } footer: {
-                    Text("Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.")
+                    WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
                 }
-                Section("Notiz") {
+                Section {
                     TextField("Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
+                } header: {
+                    WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
                 Section {
                     ReminderSelectionRows(model: reminderList, subject: .event, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
                                           calendar: model.calendar, calendarAlarmStart: draft.start)
                 } header: {
-                    Text("Hinweise im Kalender")
+                    WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
                 }
@@ -89,11 +94,14 @@ struct EventEditSheet: View {
             .navigationTitle(existing == nil ? "Neuer Termin" : "Termin bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button("Sichern", systemImage: "checkmark") {
                         if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
                     }
+                    .labelStyle(.iconOnly)
                     .disabled(!canSave)
                 }
             }

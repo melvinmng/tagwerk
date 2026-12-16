@@ -368,9 +368,9 @@ struct SuggestionSheet: View {
     var body: some View {
         NavigationStack {
             SuggestionDetail(suggestion: suggestion, onDone: { dismiss() })
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly) } }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.fraction(0.3), .medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize || suggestion.isRuleBased ? [.large] : [.fraction(0.3), .medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
 }
@@ -401,8 +401,7 @@ struct SuggestionDetail: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(SuggestionText.title(current, calendar: planning.calendar)).font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
+                    WrappingTextLabel(text: SuggestionText.title(current, calendar: planning.calendar), style: .headline)
                     let when = SuggestionText.sheetWhen(current, calendar: planning.calendar)
                     if typeSize.isAccessibilitySize {
                         WrappingTextLabel(text: when, style: .subheadline)
@@ -475,14 +474,15 @@ struct SuggestionDetail: View {
         return layout {
             Button(role: .destructive) {
                 Task { await environment.dismissSuggestion(current); onDone() }
-            } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").frame(maxWidth: .infinity, minHeight: 44) }
+            } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44) }
                 .buttonStyle(.bordered)
                 .foregroundStyle(.redText)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
             Button {
                 Task { await environment.acceptSuggestion(current); onDone() }
             } label: {
-                Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+                Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles")
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
             }
                 .buttonStyle(.borderedProminent)
                 .tint(.purple)

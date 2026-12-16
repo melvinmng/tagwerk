@@ -164,7 +164,7 @@ struct DayPlanBar: View {
         Button {
             Task { await apply() }
         } label: {
-            Text("Anwenden (\(blocks))").frame(minHeight: 44)
+            Text("Anwenden (\(blocks))").font(.body).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
         }
         .buttonStyle(.borderedProminent)
         .disabled(blocks == 0)
@@ -172,7 +172,7 @@ struct DayPlanBar: View {
         Button {
             Task { await dayPlanner.discard(day: plan.day) }
         } label: {
-            Text("Verwerfen").frame(minHeight: 44)
+            Text("Verwerfen").font(.body).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)

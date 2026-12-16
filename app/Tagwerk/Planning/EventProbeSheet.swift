@@ -70,10 +70,9 @@ struct EventProbeSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
-                        Text(isUnavailable ? "Schließen" : "Verwerfen")
-                            .foregroundStyle(.primary)
+                        Label(isUnavailable ? "Schließen" : "Verwerfen", systemImage: "xmark")
+                            .labelStyle(.iconOnly)
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier(AccessibilityID.EventProbe.discard)
                 }
             }
@@ -117,13 +116,10 @@ struct EventProbeSheet: View {
             if !model.draft.isAllDay {
                 DatePicker("Beginn", selection: start, displayedComponents: .hourAndMinute)
                 Stepper(value: duration, in: 15...(24 * 60), step: 15) {
-                    HStack {
-                        Text("Dauer")
-                        Spacer(minLength: 8)
-                        Text(CapacityText.duration(model.durationMinutes)).foregroundStyle(.secondaryText)
-                    }
-                    .accessibilityElement(children: .combine)
+                    WrappingTextLabel(text: String(localized: "Dauer") + " · " + CapacityText.duration(model.durationMinutes))
                 }
+                .accessibilityLabel("Dauer")
+                .accessibilityValue(CapacityText.duration(model.durationMinutes))
                 .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
             TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)

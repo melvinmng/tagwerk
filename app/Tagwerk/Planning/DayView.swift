@@ -363,8 +363,8 @@ struct CapacityCard: View {
                     Text(explanation).font(.caption).foregroundStyle(.secondaryText)
                 }
                 if !plan.isPast, let hint = CapacityText.untimedHint(plan.capacity) {
-                    Text(hint).font(.caption)
-                        .foregroundStyle(plan.capacity.untimedOverflowMinutes > 0 ? Color.redText : Color.secondaryText)
+                    WrappingTextLabel(text: hint, style: .caption1,
+                                      color: UIColor(plan.capacity.untimedOverflowMinutes > 0 ? Color.redText : Color.secondaryText))
                     if let note = CapacityText.estimateNote(plan.capacity) {
                         Text(note).font(.caption).foregroundStyle(.secondaryText)
                     }

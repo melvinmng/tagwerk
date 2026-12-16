@@ -89,9 +89,8 @@ struct ProbeConfirmSheet: View {
                 .disabled(!canWrite)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.confirmWrite)
             } else {
-                Text("Es gibt keinen Kalender, in den Tagwerk eintragen darf.")
-                    .font(.subheadline).foregroundStyle(Color.redText)
-                    .accessibilityIdentifier(AccessibilityID.EventProbe.noWritableCalendar)
+                WrappingTextLabel(text: String(localized: "Es gibt keinen Kalender, in den Tagwerk eintragen darf."),
+                                  style: .subheadline, identifier: AccessibilityID.EventProbe.noWritableCalendar)
             }
             Button(action: onBack) {
                 Text("Zurück zur Probe").frame(maxWidth: .infinity, minHeight: 44)
@@ -100,7 +99,7 @@ struct ProbeConfirmSheet: View {
             .disabled(model.phase == .writing)
             .accessibilityIdentifier(AccessibilityID.EventProbe.confirmBack)
         } footer: {
-            Text("Danach kannst du den Termin mit „Rückgängig“ wieder entfernen.")
+            WrappingTextLabel(text: String(localized: "Danach kannst du den Termin mit „Rückgängig“ wieder entfernen."), style: .footnote)
         }
     }
 

@@ -22,6 +22,10 @@ enum AuditAllowlist {
         let reason: String
     }
 
+    /// The planner changes the capacity card, but keeps the same date header and fixed time scale.
+    /// Match only the header and hour ticks here. Cards, appointments and planner controls remain under audit.
+    private static let plannerGridStates = ["Planen › Tag, vor dem Planen", "Planen › Tag, Vorschlag", "Planen › Tag, angewendet"]
+
     /// The screens that show the hour grid of "Planen": default size and AX5 in dark mode, in the morning run and in the evening run.
     /// "Planen (Tag, Erinnerung)" and its AX5 name are the same grid with the bell on the appointment "Sprechstunde" (`EventReminderMarkUITests`):
     /// the same screen in another state, so the findings that are justified for the grid apply to it as well. The bell has no entry of its own.
@@ -330,6 +334,11 @@ enum AuditAllowlist {
             + "default size (6 findings before, 4 after, three repetitions each). Contrast on tint is a design question (#188)."),
 
         // MARK: Dynamic Type
+        Entry(auditType: .dynamicType, labels: [
+            #"\d\d:00"#, #"HEUTE · KW \d+"#, #"[A-Z][a-zäöü]+, \d+\. [A-Z][a-zä]+\.?"#,
+        ], screens: plannerGridStates, reason:
+            "Same time-proportional hour ticks and width-fitted date title as Planen (Tag) below (#188, PL16b). "
+            + "Run 49708935747 identified these labels in the three states of the same day. The AX5 audit stays separate."),
         Entry(auditType: .dynamicType, labels: ["\\d\\d:\\d\\d"] + gridCellLabels, screens: ["Planen (Tag)", "Planen (Abend)", "Planen (Tag, Erinnerung)"], reason:
             "Hour labels and entries of the hour grid of \"Planen\": the grid is time-proportional (fixed height per hour), so its texts are "
             + "text styles but cannot grow with the size; the audit reports the partial support. Plan g3-uitests-a11y: the grid stays "

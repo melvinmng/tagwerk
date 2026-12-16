@@ -549,7 +549,8 @@ run_tests() {
   if (( watchdog_status != 0 )); then
     FAILED_PHASE="test"
     (( watchdog_status != 124 )) || FAILED_PHASE="hang"
-    grep -E "error:|✘|failed" "$log" | tail -n 30 >&2 || true
+    # Late debugger lookup warnings can otherwise displace every actual XCTest failure from the job log.
+    grep -E "error:|✘|failed" "$log" | grep -vF 'IDELaunchParametersSnapshot: debugger version lookup failed' | tail -n 60 >&2 || true
     echo "Full log: $log" >&2
     return 1
   fi
