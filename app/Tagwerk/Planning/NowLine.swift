@@ -34,7 +34,12 @@ enum NowText {
 struct NowTimeCapsule: View {
     let time: String
     /// The width of the capsule, the label column plus `columnOverhang` in the grid. Nil: as wide as the text (list row).
-    var width: CGFloat?
+    let width: CGFloat?
+
+    init(time: String, width: CGFloat? = nil) {
+        self.time = time
+        self.width = width
+    }
 
     /// The capsule reaches this far beyond the label column into the gap to the line, so the time keeps room at both ends
     /// of the rounded shape even when it is scaled down (English "10:30 AM").
@@ -44,21 +49,34 @@ struct NowTimeCapsule: View {
 
     private var horizontalPadding: CGFloat { width == nil ? 8 : 4 }
 
+    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12
+
+    /// Measure the actual localized time. The grid stops widening at large sizes, while
+    /// Dynamic Type continues growing. Reserve one point for fractional glyph advances.
+    static func fittedFont(time: String, preferredSize: CGFloat, availableWidth: CGFloat) -> UIFont {
+        var size = preferredSize
+        while size > 8 {
+            let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .bold)
+            let measured = (time as NSString).size(withAttributes: [.font: font]).width
+            if ceil(measured) + 1 <= availableWidth { return font }
+            size -= max(0.5, size * (1 - availableWidth / max(measured, 1)))
+        }
+        return UIFont.monospacedDigitSystemFont(ofSize: min(preferredSize, 8), weight: .bold)
+    }
+
     var body: some View {
         Group {
             if let width {
-                // Keep the full Dynamic Type glyphs whenever they fit. Only longer localized
-                // times such as "10:30 AM" need to scale down inside the fixed grid column.
-                ViewThatFits(in: .horizontal) {
-                    Text(time).fixedSize()
-                    Text(time).lineLimit(1).minimumScaleFactor(0.6)
-                }
-                .frame(width: max(0, width - 2 * horizontalPadding))
+                let available = width - 2 * horizontalPadding
+                let font = Self.fittedFont(time: time, preferredSize: captionSize, availableWidth: available)
+                Text(verbatim: time)
+                    .font(Font(font))
+                    .fixedSize()
+                    .frame(width: available)
             } else {
-                Text(time)
+                Text(time).font(.caption.weight(.bold).monospacedDigit())
             }
         }
-        .font(.caption.weight(.bold).monospacedDigit())
         .foregroundStyle(.onNowMarker)
         .padding(.horizontal, horizontalPadding).padding(.vertical, 2)
         .background(.nowMarkerFill, in: Capsule())

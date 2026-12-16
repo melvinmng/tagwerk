@@ -7,7 +7,7 @@ import XCTest
 /// The day has no reminder here: the bell is covered by the name checks of `EventReminderMarkUITests`, and setting an alert first would add a
 /// sheet round trip to every launch of an audit that is slow already.
 ///
-/// One launch per audited part of the list (the upper part and the task sections below it at the default size; AX5 and dark mode in
+/// One launch per audited part of the list (the capacity card, schedule and task sections at the default size; AX5 and dark mode in
 /// the other class), as the other audits of this target, so no launch runs long enough to hit the audit timeout of the CI runners and
 /// an audit that ran out of time in one part cannot slow down the audit of the next (see `testAuditDayListBelow`).
 class DayListAuditCase: UITestCase {
@@ -65,13 +65,21 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         let scopes = app.segmentedControls.firstMatch
         let navigationBottom = app.navigationBars.firstMatch.frame.maxY
         let headerBottom = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, scopes.frame.maxY)
-        // At a 28 pt inset the second seminar caption straddled the floating tab bar
-        // (782–796 pt, bar at 791). Put the bar between rows while keeping the first caption visible.
+        // Put the tab bar between the current time and the first seminar. The schedule
+        // has a separate audit because the capacity card and the seminar do not fit together.
         dragPage(toPlace: capacity, atTopBelowNavigationBar: headerBottom - navigationBottom + 76)
-        let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
-        XCTAssertTrue(captions.contains { isClearOfBars($0) }, "Missing visible seminar end time")
         XCTAssertTrue(isClearOfBars(capacity), "The capacity card moved behind a bar after scrolling")
         XCTAssertGreaterThanOrEqual(capacity.frame.minY, headerBottom, "The scope control covers the capacity card")
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
+    }
+
+    func testAuditDayListSchedule() throws {
+        showDayList()
+        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Seminar")).firstMatch
+        dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row")
+        waitUntilScreenIsStable()
+        let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
+        XCTAssertTrue(captions.contains { isClearOfBars($0) }, "Missing visible seminar end time")
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 

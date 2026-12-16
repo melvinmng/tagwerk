@@ -6,6 +6,17 @@ import Testing
 /// values of `MarkerColorsTests` and the accessibility audit (PL1b).
 @MainActor
 struct MarkerRenderContrastTests {
+    @Test(arguments: ["09:30", "10:30 AM"])
+    func nowCapsule_largestTextFitsWithinGrid(time: String) {
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let preferred = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits).pointSize
+        let available = TimelineGridMetrics.hourLabelWidthLimit + NowTimeCapsule.columnOverhang - 8
+        let font = NowTimeCapsule.fittedFont(time: time, preferredSize: preferred, availableWidth: available)
+        let measured = (time as NSString).size(withAttributes: [.font: font]).width
+        #expect(ceil(measured) < available)
+        #expect(font.pointSize > 12)
+    }
+
     @Test(arguments: ["08:30", "10:30 AM"])
     func nowCapsule_gridWidthRendersTime(time: String) throws {
         let width = TimelineGridMetrics.hourLabelWidth + NowTimeCapsule.columnOverhang
