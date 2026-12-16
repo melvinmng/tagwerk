@@ -58,10 +58,17 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         showDayList()
         // Switching from the grid can leave the capacity detail entirely above the viewport.
         // Audit the whole button, including the remaining-hours line, between the bars.
-        let capacity = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "ab jetzt ·")).firstMatch
+        let capacity = app.buttons[AccessibilityID.DayPlanner.capacity].firstMatch
         dragUntilClearOfBars(capacity, towardsTopWhileAbsent: true, what: "Day capacity")
         waitUntilScreenIsStable()
+        // The day/week/month control extends below the navigation bar and can cover a deadline row.
+        let scopes = app.segmentedControls.firstMatch
+        let navigationBottom = app.navigationBars.firstMatch.frame.maxY
+        let headerBottom = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, scopes.frame.maxY)
+        // Put the header edge in the gap above the card (12 pt inset, then the section spacing).
+        dragPage(toPlace: capacity, atTopBelowNavigationBar: headerBottom - navigationBottom + 16)
         XCTAssertTrue(isClearOfBars(capacity), "The capacity card moved behind a bar after scrolling")
+        XCTAssertGreaterThanOrEqual(capacity.frame.minY, headerBottom, "The scope control covers the capacity card")
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 

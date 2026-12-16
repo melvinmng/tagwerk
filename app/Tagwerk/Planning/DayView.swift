@@ -356,17 +356,17 @@ struct CapacityCard: View {
                     Image(systemName: "slider.horizontal.3").foregroundStyle(.secondaryText)
                 }
                 if plan.capacity.remainingMinutes != nil, let hours = model.workHours(on: plan.day) {
-                    Text(remainingDetail(hours)).font(.caption).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: remainingDetail(hours), style: .caption1, color: UIColor(Color.secondaryText))
                 }
                 CapacityBar(capacity: plan.capacity)
                 if !plan.isPast, let explanation = CapacityText.explanation(plan.capacity, hours: model.workHours(on: plan.day), clock: clock) {
-                    Text(explanation).font(.caption).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: explanation, style: .caption1, color: UIColor(Color.secondaryText))
                 }
                 if !plan.isPast, let hint = CapacityText.untimedHint(plan.capacity) {
                     WrappingTextLabel(text: hint, style: .caption1,
                                       color: UIColor(plan.capacity.untimedOverflowMinutes > 0 ? Color.redText : Color.secondaryText))
                     if let note = CapacityText.estimateNote(plan.capacity) {
-                        Text(note).font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
                 if suggestedMinutes > 0 {
@@ -383,6 +383,7 @@ struct CapacityCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.capacity)
         .accessibilityHint("Arbeitszeit an diesem Tag ändern")
     }
 

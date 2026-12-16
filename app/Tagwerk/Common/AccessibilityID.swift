@@ -426,6 +426,7 @@ enum AccessibilityID {
     }
 
     enum DayPlanner {
+        static let capacity = "dayPlanner.capacity"
         /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.
         static let plan = "dayPlanner.plan"
         /// The line "Geplant wird nur, wenn du tippst …" under it.

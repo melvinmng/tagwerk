@@ -70,9 +70,10 @@ struct DayPlanBar: View {
             }
             planControl
             if !dayPlanner.isPlanning {
-                Text("Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.")
-                    .font(.caption).foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier(AccessibilityID.DayPlanner.note)
+                WrappingTextLabel(
+                    text: String(localized: "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest."),
+                    style: .caption1, color: UIColor(Color.secondaryText), identifier: AccessibilityID.DayPlanner.note
+                )
             }
         }
     }
@@ -87,7 +88,10 @@ struct DayPlanBar: View {
             Button {
                 Task { await propose() }
             } label: {
-                Label("Tag planen", systemImage: "slider.horizontal.3").frame(minHeight: 44)
+                Label {
+                    Text("Tag planen").fixedSize(horizontal: false, vertical: true)
+                } icon: { Image(systemName: "slider.horizontal.3") }
+                .frame(minHeight: 44)
             }
             .buttonStyle(.bordered)
             .disabled(dayPlanner.isUndoing)
