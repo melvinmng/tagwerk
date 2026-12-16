@@ -128,10 +128,19 @@ final class EventProbeUITests: EventProbeUITestCase {
         XCTAssertFalse(acceptButton.isEnabled, "A probe without a title can be accepted")
     }
 
+    private func enterProbeTitleAndWaitForResult() {
+        type("Zahnarzt", into: titleField)
+        // The form creates the summary row only when it enters the viewport.
+        if app.keyboards.firstMatch.exists {
+            app.typeText("\n")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
+        waitForResult()
+    }
+
     func testDiscardClosesWithoutAskingAndLeavesNoEvent() {
         openProbeFromTheMenu()
-        type("Zahnarzt", into: titleField)
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result")
+        enterProbeTitleAndWaitForResult()
         discardButton.tap()
         waitUntilGone(sheetBar)
         XCTAssertFalse(app.alerts.firstMatch.exists, "Verwerfen asked a question")
@@ -144,12 +153,7 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testSwipeDownDiscards() {
         openProbeFromTheMenu()
-        type("Zahnarzt", into: titleField)
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result")
-        if app.keyboards.firstMatch.exists {
-            app.typeText("\n")
-            waitUntilGone(app.keyboards.firstMatch)
-        }
+        enterProbeTitleAndWaitForResult()
         let start = sheetBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 600)))
         waitUntilGone(sheetBar)
@@ -161,8 +165,9 @@ final class EventProbeUITests: EventProbeUITestCase {
         waitForResult()
         let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Verdrängt")).firstMatch
         scrollTo(header)
-        let block = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Pretest vorbereiten")).firstMatch
+        let block = app.staticTexts[AccessibilityID.EventProbe.displacedBlock].firstMatch
         scrollTo(block)
+        XCTAssertEqual(block.label, "Pretest vorbereiten")
         XCTAssertGreaterThan(block.frame.minY, header.frame.minY, "The block is not listed under Verdrängt")
     }
 
@@ -200,7 +205,8 @@ final class EventProbeUITests: EventProbeUITestCase {
         let before = summary.label
         let toggle = app.switches[AccessibilityID.EventProbe.allDay]
         XCTAssertTrue(toggle.waitForExistence(timeout: Self.timeout), "The switch Ganztägig is missing")
-        tapSettingsSwitch(toggle)
+        toggle.descendants(matching: .switch).firstMatch.tap()
+        eventually("All-day mode did not activate") { toggle.value as? String == "1" }
         eventually("The result did not change after the input changed") { summary.exists && summary.label != before }
     }
 
@@ -252,9 +258,12 @@ final class EventProbeUITests: EventProbeUITestCase {
         type("Zahnarzt", into: app.textFields["Titel"])
         type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
         tapButton(AccessibilityID.EventEdit.checkConsequences)
-        waitForResult()
+        waitForProbe()
         XCTAssertEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber",
                        "The location of the form is not in the probe")
+        // The additional travel controls push the result below the fixed confirmation bar.
+        scrollTo(summary)
+        waitForResult()
         openConfirmation()
         XCTAssertTrue(element(containing: "Praxis Weber").exists, "The confirmation does not name the place")
     }

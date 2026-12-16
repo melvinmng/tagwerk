@@ -29,7 +29,7 @@ enum NowText {
     }
 }
 
-/// The time of the "now" marker: white on `nowMarkerFill`, bold caption2 with monospaced digits (PL1b). The fill is
+/// The time of the "now" marker: white on `nowMarkerFill`, bold caption with monospaced digits (PL1b). The fill is
 /// a capsule, not a text colour: the text keeps 4.5:1 in both appearances, which a red text on the background would not.
 struct NowTimeCapsule: View {
     let time: String
@@ -46,7 +46,7 @@ struct NowTimeCapsule: View {
 
     var body: some View {
         Text(time)
-            .font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.onNowMarker)
+            .font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.onNowMarker)
             // "2:32 PM" in English is wider than "14:32"; in the fixed column it shrinks instead of being cut off.
             .lineLimit(width == nil ? nil : 1).minimumScaleFactor(width == nil ? 1 : 0.6)
             // The text keeps the whole inner width, like the label it replaces (the audit reports a text that has no room).

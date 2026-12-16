@@ -95,6 +95,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
         clearHourLabel("09:00", keeping: undoButton)
+        clearHourLabel("10:00", keeping: undoButton)
         try audit("Planen › Tag, angewendet")
     }
 }

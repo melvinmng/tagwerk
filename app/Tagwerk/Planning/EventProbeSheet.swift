@@ -116,7 +116,10 @@ struct EventProbeSheet: View {
             Toggle("Ganztägig", isOn: allDay).accessibilityIdentifier(AccessibilityID.EventProbe.allDay)
             DatePicker("Tag", selection: day, displayedComponents: .date)
             if !model.draft.isAllDay {
-                DatePicker("Beginn", selection: start, displayedComponents: .hourAndMinute)
+                DatePicker(selection: start, displayedComponents: .hourAndMinute) {
+                    WrappingTextLabel(text: String(localized: "Beginn"), compact: true)
+                }
+                .accessibilityLabel("Beginn")
                 Stepper(value: duration, in: 15...(24 * 60), step: 15) {
                     WrappingTextLabel(text: String(localized: "Dauer") + " · " + CapacityText.duration(model.durationMinutes))
                 }

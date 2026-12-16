@@ -152,6 +152,7 @@ enum AccessibilityID {
         static let freeTime = "eventProbe.freeTime"
         static let deadlines = "eventProbe.deadlines"
         static let displaced = "eventProbe.displaced"
+        static let displacedBlock = "eventProbe.displacedBlock"
         static let coverageNote = "eventProbe.coverageNote"
         static let note = "eventProbe.note"
         /// "Übernehmen …" in the bar at the bottom.

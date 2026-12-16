@@ -50,8 +50,7 @@ struct PriorityMark: View {
     let mark: SuggestionFacts.Mark
 
     var body: some View {
-        Text(mark.text)
-            .font(.caption2.weight(.bold))
+        WrappingTextLabel(text: mark.text, style: .caption1, compact: true, bold: true)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .foregroundStyle(.primary)
@@ -781,7 +780,7 @@ struct EffortBar: View {
             WrappingTextLabel(text: [bar.planned > 0 ? String(localized: "\(CapacityText.duration(bar.planned)) eingeplant") : nil,
                   String(localized: "+\(CapacityText.duration(bar.suggested)) dieser Vorschlag"),
                   bar.open > 0 ? String(localized: "\(CapacityText.duration(bar.open)) offen") : nil].compactMap { $0 }.joined(separator: " · "),
-                              style: .caption2, color: UIColor(Color.secondaryText))
+                              style: .footnote, color: UIColor(Color.secondaryText))
         }
     }
 }

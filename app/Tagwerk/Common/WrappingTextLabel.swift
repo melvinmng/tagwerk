@@ -9,16 +9,18 @@ struct WrappingTextLabel: UIViewRepresentable {
     var identifier: String? = nil
     /// Compact labels share a row with other controls. Wrap at the proposed width without filling unused space.
     var compact = false
+    var bold = false
+    var lineLimit = 0
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
         label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        label.lineBreakMode = .byWordWrapping
         return label
     }
 
     func updateUIView(_ label: UILabel, context: Context) {
+        label.numberOfLines = lineLimit
+        label.lineBreakMode = lineLimit == 0 ? .byWordWrapping : .byTruncatingTail
         label.text = text
         label.textColor = color
         label.accessibilityIdentifier = identifier
@@ -29,6 +31,9 @@ struct WrappingTextLabel: UIViewRepresentable {
             label.font = .preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
         } else {
             label.font = .preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
+        }
+        if bold, let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) {
+            label.font = UIFont(descriptor: descriptor, size: 0)
         }
     }
 

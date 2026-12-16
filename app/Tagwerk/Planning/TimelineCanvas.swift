@@ -369,7 +369,8 @@ struct TimelineCanvas: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if isPicked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                    Text((trimmed != nil ? "✓ " : "") + style.title).font(.caption.weight(.semibold)).lineLimit(2)
+                    WrappingTextLabel(text: (trimmed != nil ? "✓ " : "") + style.title, style: .caption1,
+                                      compact: true, bold: true, lineLimit: 2)
                     // In the colour of the title: the grey of the time line was once reported on the translucent fill of a block. The
                     // bell keeps its width and is laid out before the title, so in a narrow column the title is cut, never the bell
                     // (a bell at the end of the time line was cut with it, and one that was left out of narrow columns went missing).

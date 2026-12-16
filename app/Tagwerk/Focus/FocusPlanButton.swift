@@ -43,7 +43,7 @@ struct FocusPlanButton: View {
         } else {
             HStack(spacing: 3) {
                 Image(systemName: "play.fill").foregroundStyle(Color.accentColor)
-                Text("Fokus").foregroundStyle(.primary)
+                WrappingTextLabel(text: String(localized: "Fokus"), style: .caption1, compact: true, bold: true)
             }
             .font(.caption2.weight(.bold))
             .padding(.horizontal, 8).padding(.vertical, 3)

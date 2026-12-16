@@ -41,11 +41,16 @@ struct FinanceBalanceTaskAction: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityIdentifier("financeTasks.balanceCreated")
                 } else {
-                    Button {
-                        Task { showsError = !(await tasks.createBalanceTask()) }
-                    } label: { Label("Monatlich an die Stände erinnern", systemImage: "calendar.badge.plus") }
-                        .disabled(tasks.creatingBalanceTask)
-                        .accessibilityIdentifier("financeTasks.createBalance")
+                    HStack {
+                        Image(systemName: "calendar.badge.plus")
+                            .foregroundStyle(Color.accentColor)
+                            .accessibilityHidden(true)
+                        WrappingActionButton(title: String(localized: "Monatlich an die Stände erinnern"),
+                                             identifier: "financeTasks.createBalance", titleColor: .label) {
+                            Task { showsError = !(await tasks.createBalanceTask()) }
+                        }
+                    }
+                    .disabled(tasks.creatingBalanceTask)
                 }
                 if showsError { Text("Die Aufgabe konnte nicht angelegt werden.").foregroundStyle(.redText) }
             }

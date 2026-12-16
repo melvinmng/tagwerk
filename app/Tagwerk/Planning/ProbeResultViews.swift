@@ -228,7 +228,8 @@ struct ProbeDisplacedSection: View {
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, entry in
                     VStack(alignment: .leading, spacing: 3) {
                         Label {
-                            WrappingTextLabel(text: entry.block.block.title, style: .headline)
+                            WrappingTextLabel(text: entry.block.block.title, style: .headline,
+                                              identifier: AccessibilityID.EventProbe.displacedBlock)
                         } icon: {
                             Image(systemName: "rectangle.stack.fill").foregroundStyle(Color.secondaryText)
                         }
