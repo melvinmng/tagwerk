@@ -429,10 +429,12 @@ struct PriorityPicker: View {
     var choices: [Priority?] = [nil] + Priority.allCases.map { $0 }
 
     var body: some View {
-        Picker("Priorität", selection: $priority) {
+        Picker(selection: $priority) {
             ForEach(choices, id: \.self) { value in
                 Text(value?.label ?? "Keine").tag(value)
             }
+        } label: {
+            Text("Priorität").fixedSize(horizontal: false, vertical: true)
         }
     }
 }

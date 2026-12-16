@@ -17,6 +17,11 @@ class FinanceCalculatorUITestCase: FinanceUITestCase {
         scrollTo(field, maxSwipes: 16)
         field.tap()
         field.typeText(value)
+        // The next drag must start in the form, not on the number pad.
+        if app.keyboards.firstMatch.exists {
+            tapButton("Tastatur ausblenden")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
     }
 
     func amount(_ key: String, beginsWith prefix: String) {

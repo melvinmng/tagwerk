@@ -98,7 +98,7 @@ struct ProbeFreeTimeSection: View {
                 FreeTimeRow(day: day, calendar: calendar, showsDay: days.count > 1)
             }
         } header: {
-            Text("Freie Zeit")
+            Text("Freie Zeit").foregroundStyle(.primary)
         }
     }
 }
@@ -132,9 +132,9 @@ private struct FreeTimeRow: View {
 
     private func column(_ caption: String, _ capacity: DayCapacity) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(caption).font(.caption).foregroundStyle(.secondaryText)
-            Text(EventProbeText.freeTime(capacity)).font(.subheadline.weight(.semibold))
-                .foregroundStyle(capacity.isOverbooked ? Color.redText : Color.primary)
+            WrappingTextLabel(text: caption, style: .caption1)
+            WrappingTextLabel(text: EventProbeText.freeTime(capacity), style: .subheadline,
+                              color: capacity.isOverbooked ? UIColor(Color.redText) : .label)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -265,13 +265,13 @@ struct ProbeDisplacedSection: View {
             Section {
                 ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                     Label {
-                        Text(event.title).font(.subheadline)
+                        WrappingTextLabel(text: event.title, style: .subheadline)
                     } icon: {
                         Image(systemName: "calendar").foregroundStyle(Color.secondaryText)
                     }
                 }
             } header: {
-                Text("Überschneidet · \(events.count)")
+                Text("Überschneidet · \(events.count)").foregroundStyle(.primary)
             }
         }
     }

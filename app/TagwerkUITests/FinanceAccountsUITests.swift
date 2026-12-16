@@ -17,7 +17,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     private func openAccountSheet() {
         let add = app.buttons[AccessibilityID.Finance.addAccount]
-        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout), "The button \"Konto hinzufügen\" is missing")
+        scrollTo(add, maxSwipes: 16)
         add.tap()
         XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout), "The sheet of the account did not open")
     }
@@ -181,7 +181,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
     func testDeleteAllFinanceData() {
         openFinanceSettings()
         let delete = app.buttons[AccessibilityID.Finance.settingsDeleteAll]
-        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "\"Alle Finanzdaten löschen\" is missing")
+        scrollTo(delete, maxSwipes: 16)
         delete.tap()
         let confirm = app.buttons[AccessibilityID.Finance.settingsDeleteAllConfirm].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")

@@ -111,11 +111,19 @@ struct ProbeNoAlternativeView: View {
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
             if canExtend, let days = summary?.extensionDays {
-                Button(text.extend(toDays: days), systemImage: "calendar.badge.plus", action: extend)
+                Button(action: extend) {
+                    Label(text.extend(toDays: days), systemImage: "calendar.badge.plus")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.extend)
             }
             if let changeInput {
-                Button(text.changeInput, systemImage: "slider.horizontal.3", action: changeInput)
+                Button(action: changeInput) {
+                    Label(text.changeInput, systemImage: "slider.horizontal.3")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.changeInput)
             }
             if let footnote = text.rejectedFootnote(rejected) {
@@ -123,6 +131,8 @@ struct ProbeNoAlternativeView: View {
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.rejected)
             }
         }
+        // In a Form, automatic buttons in the same row otherwise trigger both actions.
+        .buttonStyle(.borderless)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.none)
     }
@@ -220,6 +230,8 @@ private struct ProbeCompareCard: View {
             if let action {
                 Button(action.label, action: action.run)
                     .buttonStyle(.borderedProminent)
+                    .tint(Color.primary)
+                    .foregroundStyle(Color(.systemBackground))
                     .accessibilityHint(action.hint)
                     .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.choose)
             }

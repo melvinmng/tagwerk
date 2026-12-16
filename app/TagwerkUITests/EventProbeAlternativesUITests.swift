@@ -96,6 +96,9 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
 
     private func auditEmptySearch() throws {
         showNoProbeAlternative()
+        // The title alone can be visible while the actions still sit under the fixed footer.
+        scrollTo(app.buttons[AlternativeID.changeInput])
+        waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "Terminprobe › Keine Alternative gefunden", for: .all)
     }
 

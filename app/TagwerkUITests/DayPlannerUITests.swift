@@ -23,7 +23,9 @@ class DayPlannerUITestCase: UITestCase {
 
     /// The blocks the calendar holds (an applied block is a button "Title, 14:30–15:30").
     func block(_ title: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title), ")).firstMatch
+        // A deadline button starts with the same title but has no time range immediately after it.
+        let escaped = NSRegularExpression.escapedPattern(for: title)
+        return app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\(escaped), [0-9]{1,2}:[0-9]{2}–[0-9]{1,2}:[0-9]{2}.*")).firstMatch
     }
 
     // MARK: Steps
@@ -38,6 +40,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Tag planen" and waits for the preview.
     func planTheDay() {
+        dragUntilClearOfBars(planButton, towardsTopWhileAbsent: true, what: "Plan the day")
         planButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).waitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
@@ -45,6 +48,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Anwenden" and waits for the line of the applied plan.
     func applyThePlan() {
+        dragUntilClearOfBars(applyButton, towardsTopWhileAbsent: true, what: "Apply plan")
         applyButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).waitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()
@@ -59,7 +63,8 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         openSettingsRow("Tagesplaner", fromTop: false)
         let toggle = app.switches["dayPlanner.movement"].firstMatch
         scrollTo(toggle)
-        toggle.tap()
+        tapSettingsSwitch(toggle)
+        eventually("Movement is still disabled") { toggle.value as? String == "1" }
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
         XCTAssertTrue(duration.label.contains("30 min"))
@@ -72,7 +77,8 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         for weekday in [7, 1] {
             let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
             scrollTo(option)
-            option.tap()
+            if option.value as? String != "1" { tapSettingsSwitch(option) }
+            eventually("Movement weekday is disabled") { option.value as? String == "1" }
         }
         openPlannerDay()
         planTheDay()

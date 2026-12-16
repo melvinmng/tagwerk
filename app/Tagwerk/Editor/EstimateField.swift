@@ -8,7 +8,7 @@ struct EstimateField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Geschätzt") {
+            LabeledContent {
                 HStack(spacing: 2) {
                     stepButton("minus", direction: -1, label: String(localized: "Weniger"))
                         .disabled(input.minutes == nil)
@@ -24,6 +24,8 @@ struct EstimateField: View {
                 }
                 .padding(.horizontal, 4)
                 .background(.quaternary, in: Capsule())
+            } label: {
+                Text("Geschätzt").fixedSize(horizontal: false, vertical: true)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {

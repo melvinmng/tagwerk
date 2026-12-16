@@ -1,6 +1,7 @@
 #if DEBUG && targetEnvironment(simulator)
 import EventKit
 import Foundation
+import RemindersKit
 import SwiftData
 import TagwerkCore
 import TagwerkFinance
@@ -463,7 +464,7 @@ enum DemoData {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
             await planning.createBlock(for: pretest, start: start, minutes: 60)
         }
@@ -624,7 +625,8 @@ enum DemoData {
         sport.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil))
         try store.save(sport, span: .futureEvents, commit: false)
 
-        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws {
+        @discardableResult
+        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws -> EKReminder {
             let item = EKReminder(eventStore: store)
             item.calendar = list
             item.title = title
@@ -632,6 +634,7 @@ enum DemoData {
             item.dueDateComponents = due.map(dayComponents)
             if let recurrence { item.addRecurrenceRule(recurrence) }
             try store.save(item, commit: false)
+            return item
         }
         try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
@@ -648,13 +651,25 @@ enum DemoData {
             daysOfTheMonth: weekdayOfMonth == nil ? [NSNumber(value: dayOfMonth)] : nil, monthsOfTheYear: nil,
             weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: EKRecurrenceEnd(occurrenceCount: 12)))
         try reminder("Versicherung prüfen", due: 5, recurrence: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
-        try reminder("Pretest vorbereiten", due: 1, priority: 1)
+        let pretest = try reminder("Pretest vorbereiten", due: 1, priority: 1)
         if !plannerDay {
             try reminder("Bericht überarbeiten", due: -2, priority: 5)
             try reminder("Literatur sichten", due: 0)
         }
         try reminder("Einkaufen", due: nil)
         try store.commit()
+        if UITestMode.probeScenario != nil {
+            // Use the committed reminder ID before the first provider reload. A concurrent reload
+            // can otherwise leave the reminder out of the initial task list used by planSamples.
+            let block = EKEvent(eventStore: store)
+            block.calendar = plan
+            block.title = pretest.title
+            block.startDate = at(1, 14)
+            block.endDate = at(1, 15)
+            block.url = TaskLinkURL.make(TaskID(source: .reminders, rawValue: pretest.calendarItemIdentifier))
+            block.notes = CalendarBlockRules.blockNotes
+            try store.save(block, span: .thisEvent, commit: true)
+        }
         return SeededIDs(reminderList: list.calendarIdentifier, planCalendar: plan.calendarIdentifier,
                          deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier)
     }

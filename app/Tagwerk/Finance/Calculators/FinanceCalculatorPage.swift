@@ -31,14 +31,14 @@ struct FinanceCalculatorPage: View {
                 Label("Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.",
                       systemImage: "exclamationmark.triangle")
             }
-            Section("Annahmen") { inputFields }
-            Section("Ergebnis") { results(current) }
+            Section { inputFields } header: { Text("Annahmen").foregroundStyle(.primary) }
+            Section { results(current) } header: { Text("Ergebnis").foregroundStyle(.primary) }
             if case .success(let parameters) = current {
                 Section { FinanceFormulaSection(parameters: parameters) }
             }
             Section {
-                Text("Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung."),
+                                  style: .footnote)
             }
         }
         .navigationTitle(kind.title)
@@ -124,9 +124,7 @@ struct FinanceCalculatorPage: View {
     @ViewBuilder private func results(_ result: Result<FinanceCalculatorParameters, FinanceCalculatorInputIssue>) -> some View {
         switch result {
         case .failure(let issue):
-            Text(verbatim: FinanceText.calculatorIssue(issue, kind: kind))
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("financeCalculator.inputIssue")
+            WrappingTextLabel(text: FinanceText.calculatorIssue(issue, kind: kind), identifier: "financeCalculator.inputIssue")
         case .success(let parameters):
             if let calculated = try? parameters.calculate() {
                 resultValues(calculated, parameters: parameters)
@@ -239,9 +237,15 @@ struct FinanceCalculatorPage: View {
     }
 
     private func integer(_ field: FinanceCalculatorField) -> some View {
-        TextField(field.title, text: binding(field))
-            .keyboardType(.numberPad)
-            .accessibilityIdentifier("financeCalculator.field.\(field.rawValue)")
+        VStack(alignment: .leading, spacing: 4) {
+            WrappingTextLabel(text: field.title, style: .subheadline)
+                .accessibilityHidden(true)
+            TextField("", text: binding(field))
+                .keyboardType(.numberPad)
+                .keyboardDoneButton()
+                .accessibilityLabel(field.title)
+                .accessibilityIdentifier("financeCalculator.field.\(field.rawValue)")
+        }
     }
 
     private func binding(_ field: FinanceCalculatorField) -> Binding<String> {

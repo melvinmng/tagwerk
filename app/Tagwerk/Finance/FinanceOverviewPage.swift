@@ -40,7 +40,7 @@ struct FinanceOverviewPage: View {
                     emptyState
                 } else {
                     Button { sheet = .balances } label: { Label {
-                            Text("Stände eintragen").fixedSize(horizontal: false, vertical: true)
+                            WrappingTextLabel(text: String(localized: "Stände eintragen"))
                         } icon: {
                             Image(systemName: "square.and.pencil")
                         } }
@@ -54,7 +54,7 @@ struct FinanceOverviewPage: View {
                         .accessibilityIdentifier(AccessibilityID.Finance.addAccount)
                 }
             } header: {
-                Text("Konten").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Konten"), style: .headline)
             }
 
             Section {
@@ -92,15 +92,15 @@ struct FinanceOverviewPage: View {
     private func head(_ model: FinanceModel) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Vermögen").font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Vermögen"), style: .subheadline)
                 Text(FinanceText.amount(model.netWorthCents))
                     .font(.largeTitle.bold().monospacedDigit())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel(FinanceText.spokenAmount(model.netWorthCents))
                     .accessibilityIdentifier(AccessibilityID.Finance.netWorth)
                 if let day = model.balancesDay {
-                    Text("Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))")
-                        .font(.footnote).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))"),
+                                      style: .footnote)
                 }
                 if model.hasStaleBalances {
                     Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")

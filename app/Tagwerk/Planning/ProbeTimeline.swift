@@ -142,9 +142,10 @@ struct ProbeTimeline: View {
                 let y = CGFloat(minute - window.lowerBound) / 60 * Self.hourHeight
                 HStack(spacing: 6) {
                     Text(EventProbeText.clock(minutes: minute, on: plan.day, calendar: calendar))
-                        .font(.caption2).foregroundStyle(.secondaryText)
+                        .font(.caption2).foregroundStyle(.primary)
                         .frame(width: Self.hourLabelWidth, alignment: .trailing)
                     Rectangle().fill(Color.secondary.opacity(0.25)).frame(height: 0.5)
+                        .accessibilityHidden(true)
                 }
                 .offset(y: y - 6)
                 .accessibilityHidden(true)

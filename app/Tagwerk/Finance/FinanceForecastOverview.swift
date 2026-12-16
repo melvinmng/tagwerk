@@ -13,6 +13,7 @@ struct FinanceForecastOverviewHead: View {
             Text(verbatim: FinanceText.forecastAmount(free.free))
                 .font(.largeTitle.bold().monospacedDigit())
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(FinanceText.spokenAmount(Int(free.free.cents)))
                 .accessibilityIdentifier("financeForecast.freeUntilMonthEnd")
             Text("nach fälligen Posten (\(FinanceText.forecastAmount(free.due))) und Puffer (\(FinanceText.forecastAmount(free.buffer)))")
                 .font(.footnote).foregroundStyle(.secondaryText)

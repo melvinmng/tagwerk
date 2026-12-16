@@ -250,6 +250,8 @@ struct EventProbeSheet: View {
                 Text("Übernehmen …").frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Color.primary)
+            .foregroundStyle(Color(.systemBackground))
             .disabled(!canAccept)
             .accessibilityHint("Fragt vor dem Eintragen nach.")
             .accessibilityIdentifier(AccessibilityID.EventProbe.accept)
