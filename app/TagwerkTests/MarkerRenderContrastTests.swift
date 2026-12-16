@@ -6,6 +6,16 @@ import Testing
 /// values of `MarkerColorsTests` and the accessibility audit (PL1b).
 @MainActor
 struct MarkerRenderContrastTests {
+    @Test(arguments: ["08:30", "10:30 AM"])
+    func nowCapsule_gridWidthRendersTime(time: String) throws {
+        let width = TimelineGridMetrics.hourLabelWidth + NowTimeCapsule.columnOverhang
+        let capsule = NowTimeCapsule(time: time, width: width)
+        let image = try #require(ImageRenderer(content: capsule).uiImage)
+        #expect(abs(image.size.width - width) < 1)
+        let ratio = try #require(ContrastMath.renderedRatio(of: capsule, colorScheme: .light))
+        #expect(ratio >= 4.5)
+    }
+
     @Test(arguments: [ColorScheme.light, .dark])
     func nowCapsule_renderedContrast(scheme: ColorScheme) throws {
         let ratio = try #require(ContrastMath.renderedRatio(of: NowTimeCapsule(time: "14:32"), colorScheme: scheme))

@@ -45,14 +45,23 @@ struct NowTimeCapsule: View {
     private var horizontalPadding: CGFloat { width == nil ? 8 : 4 }
 
     var body: some View {
-        Text(time)
-            .font(.caption.weight(.bold).monospacedDigit()).foregroundStyle(.onNowMarker)
-            // "2:32 PM" in English is wider than "14:32"; in the fixed column it shrinks instead of being cut off.
-            .lineLimit(width == nil ? nil : 1).minimumScaleFactor(width == nil ? 1 : 0.6)
-            // The text keeps the whole inner width, like the label it replaces (the audit reports a text that has no room).
-            .frame(width: width.map { max(0, $0 - 2 * horizontalPadding) })
-            .padding(.horizontal, horizontalPadding).padding(.vertical, 2)
-            .background(.nowMarkerFill, in: Capsule())
+        Group {
+            if let width {
+                // Keep the full Dynamic Type glyphs whenever they fit. Only longer localized
+                // times such as "10:30 AM" need to scale down inside the fixed grid column.
+                ViewThatFits(in: .horizontal) {
+                    Text(time).fixedSize()
+                    Text(time).lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .frame(width: max(0, width - 2 * horizontalPadding))
+            } else {
+                Text(time)
+            }
+        }
+        .font(.caption.weight(.bold).monospacedDigit())
+        .foregroundStyle(.onNowMarker)
+        .padding(.horizontal, horizontalPadding).padding(.vertical, 2)
+        .background(.nowMarkerFill, in: Capsule())
     }
 }
 
