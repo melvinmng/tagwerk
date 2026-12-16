@@ -27,12 +27,10 @@ struct ProbeSummarySection: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.greenText).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(headline)
-                        .font(.headline)
+                    WrappingTextLabel(text: headline, style: .headline, identifier: AccessibilityID.EventProbe.summary)
                         .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier(AccessibilityID.EventProbe.summary)
                     if let detail {
-                        Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: detail, style: .subheadline)
                     }
                 }
             }

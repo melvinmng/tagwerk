@@ -57,8 +57,21 @@ struct ProbeConfirmSheet: View {
 
     private var calendarSection: some View {
         Section {
-            Picker("Kalender", selection: Bindable(model).draft.calendarID) {
-                ForEach(model.planning.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
+            let calendars = model.planning.writableCalendars
+            Menu {
+                Picker("Kalender", selection: Bindable(model).draft.calendarID) {
+                    ForEach(calendars) { calendar in Text(calendar.title).tag(calendar.id) }
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Kalender").font(.subheadline)
+                    if let selected = calendars.first(where: { $0.id == draft.calendarID }) {
+                        Label {
+                            WrappingTextLabel(text: selected.title)
+                        } icon: { Image(systemName: "chevron.up.chevron.down") }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .accessibilityIdentifier(AccessibilityID.EventProbe.confirmCalendar)
         } footer: {
@@ -71,7 +84,7 @@ struct ProbeConfirmSheet: View {
     private func consequencesSection(_ impact: ProbeImpact) -> some View {
         Section {
             ForEach(Array(EventProbeText.consequenceLines(impact, calendar: calendar).enumerated()), id: \.offset) { _, line in
-                Text(line).font(.subheadline)
+                WrappingTextLabel(text: line, style: .subheadline)
             }
         } header: {
             Label("Das nimmst du in Kauf", systemImage: "exclamationmark.triangle.fill")
@@ -86,6 +99,8 @@ struct ProbeConfirmSheet: View {
                     Text(hasConsequences ? "Trotzdem eintragen" : "Termin eintragen").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.primary)
+                .foregroundStyle(Color(.systemBackground))
                 .disabled(!canWrite)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.confirmWrite)
             } else {

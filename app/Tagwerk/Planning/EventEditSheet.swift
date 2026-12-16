@@ -48,10 +48,8 @@ struct EventEditSheet: View {
                     TextField("Titel", text: $draft.title)
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
-                    DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
-                        .accessibilityValue(draft.start.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
-                    DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
-                        .accessibilityValue(draft.end.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
+                    eventDate("Beginn", selection: start)
+                    eventDate("Ende", selection: $draft.end, earliest: draft.start)
                     if existing == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
@@ -138,6 +136,21 @@ struct EventEditSheet: View {
         var probeDraft = draft
         probeDraft.alarms = alarmsToWrite()
         probe = EventProbeLaunch(draft: probeDraft)
+    }
+
+    /// A compact system picker exposes a separate numeric date label even with a spoken value.
+    /// Keep a localized date in the row and show the calendar inline when editing.
+    private func eventDate(_ title: LocalizedStringKey, selection: Binding<Date>, earliest: Date = .distantPast) -> some View {
+        DisclosureGroup {
+            DatePicker(title, selection: selection, in: earliest..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                .datePickerStyle(.graphical)
+        } label: {
+            LabeledContent {
+                Text(selection.wrappedValue.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } label: { Text(title) }
+        }
     }
 
     /// Moving the start moves the end with it, so the duration stays and the range cannot invert.

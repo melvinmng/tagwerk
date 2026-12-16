@@ -457,13 +457,15 @@ struct SuggestionDetail: View {
     @ViewBuilder
     private func rulesReason(_ current: PlanSuggestion) -> some View {
         if !current.isMovement {
-            Section("Anspruch") { Text(DayPlanText.loadWord(current.load)) }
+            Section { Text(DayPlanText.loadWord(current.load)) } header: { Text("Anspruch").foregroundStyle(.primary) }
         }
-        Section("Warum hier?") {
+        Section {
             Label(current.reason, systemImage: "questionmark.circle").foregroundStyle(.purpleText)
             if let warning = environment.dayPlanner.warningText(for: current) {
                 Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
             }
+        } header: {
+            Text("Warum hier?").foregroundStyle(.primary)
         }
     }
 
@@ -564,7 +566,7 @@ struct SuggestionMoveSection: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
             }
         } header: {
-            Text("Von Hand ändern")
+            Text("Von Hand ändern").foregroundStyle(.primary)
         } footer: {
             Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
                  ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
