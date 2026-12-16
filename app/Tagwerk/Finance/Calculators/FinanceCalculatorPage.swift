@@ -31,8 +31,8 @@ struct FinanceCalculatorPage: View {
                 Label("Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.",
                       systemImage: "exclamationmark.triangle")
             }
-            Section { inputFields } header: { Text("Annahmen").foregroundStyle(.primary) }
-            Section { results(current) } header: { Text("Ergebnis").foregroundStyle(.primary) }
+            Section { inputFields } header: { Text("Annahmen").foregroundStyle(Color.primary) }
+            Section { results(current) } header: { Text("Ergebnis").foregroundStyle(Color.primary) }
             if case .success(let parameters) = current {
                 Section { FinanceFormulaSection(parameters: parameters) }
             }

@@ -434,7 +434,7 @@ struct PriorityPicker: View {
                 Text(value?.label ?? "Keine").tag(value)
             }
         } label: {
-            Text("Priorität").fixedSize(horizontal: false, vertical: true)
+            WrappingTextLabel(text: String(localized: "Priorität")).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

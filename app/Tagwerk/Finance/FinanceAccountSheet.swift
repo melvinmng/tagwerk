@@ -37,8 +37,7 @@ struct FinanceAccountSheet: View {
                     Toggle("Zählt als liquide", isOn: Binding(get: { countsAsLiquid }, set: { countsAsLiquid = $0; liquidTouched = true }))
                         .accessibilityIdentifier(AccessibilityID.Finance.accountLiquid)
                 } footer: {
-                    Text("Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld."), style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
                 Section {
@@ -46,7 +45,7 @@ struct FinanceAccountSheet: View {
                         .lineLimit(1...4)
                         .accessibilityIdentifier(AccessibilityID.Finance.accountNote)
                 } footer: {
-                    Text("Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht.").foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht."), style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
                 if accountID == nil {
@@ -54,9 +53,7 @@ struct FinanceAccountSheet: View {
                         MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
                                    identifier: AccessibilityID.Finance.accountFirstBalance)
                     } footer: {
-                        Text("Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.")
-                            .foregroundStyle(.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
+                        WrappingTextLabel(text: String(localized: "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein."), style: .footnote, color: UIColor(Color.secondaryText))
                     }
                 }
             }

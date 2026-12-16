@@ -187,6 +187,8 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question did not show")
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: Self.timeout), "The question did not close")
+        // Deleting all data leaves the settings list at its bottom. Rebuild the first row before reading it.
+        dragUntilClearOfBars(enabledSwitch, towardsTopWhileAbsent: true, what: "Finance module switch")
         XCTAssertEqual(enabledSwitch.value as? String, "1", "Deleting the data switched the module off")
         openFinance()
         XCTAssertTrue(element(AccessibilityID.Finance.emptyState).waitForExistence(timeout: Self.timeout), "The overview is not empty after deleting everything")

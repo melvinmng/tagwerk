@@ -9,7 +9,7 @@ struct ProbeAlternativesSection: View {
     let result: ProbeResult
     /// "Dauer oder Fahrzeit ändern": brings the person to the input of the sheet.
     var changeInput: (() -> Void)?
-    @State private var comparing = false
+    @Binding var comparing: Bool
 
     private var text: EventProbeAlternativesText { EventProbeAlternativesText(calendar: model.planning.calendar) }
 
@@ -53,9 +53,6 @@ struct ProbeAlternativesSection: View {
             } footer: {
                 Text(text.footnoteNothingIsWritten).foregroundStyle(.secondaryText)
             }
-            .sheet(isPresented: $comparing) {
-                ProbeCompareSheet(model: model, result: result, places: places)
-            }
         case .none(let rejected, let canExtend):
             Section {
                 ProbeNoAlternativeView(text: text, summary: model.searchSummary, rejected: rejected, canExtend: canExtend,
@@ -81,9 +78,11 @@ struct ProbeAlternativeRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(text.when(place)).font(.headline)
-            Text(text.reason(place, original: original)).font(.subheadline).foregroundStyle(.secondaryText)
-            Button(text.chooseButton, action: choose)
+            WrappingTextLabel(text: text.when(place), style: .headline)
+            WrappingTextLabel(text: text.reason(place, original: original), style: .subheadline)
+            Button(action: choose) {
+                Text(text.chooseButton).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            }
                 .buttonStyle(.bordered)
                 .accessibilityHint(text.chooseHint)
                 .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.choose)
@@ -105,10 +104,10 @@ struct ProbeNoAlternativeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(text.noneTitle).font(.headline)
+            WrappingTextLabel(text: text.noneTitle, style: .headline)
             if let summary {
-                Text(text.noneDetail(neededMinutes: summary.neededMinutes, days: summary.days, isExtended: summary.isExtended))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: text.noneDetail(neededMinutes: summary.neededMinutes, days: summary.days,
+                                                        isExtended: summary.isExtended), style: .subheadline)
             }
             if canExtend, let days = summary?.extensionDays {
                 Button(action: extend) {

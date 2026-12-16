@@ -23,6 +23,7 @@ struct EventProbeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirming = false
+    @State private var comparing = false
     @State private var announced: ProbeResult?
 
     init(launch: EventProbeLaunch, planning: PlanningModel, calendarAccess: @escaping @MainActor () -> AccessState,
@@ -55,15 +56,18 @@ struct EventProbeSheet: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                Form {
-                    draftMark
-                    inputSections
-                    resultSections {
-                        proxy.scrollTo(AccessibilityID.EventProbe.title, anchor: .top)
+            VStack(spacing: 0) {
+                ScrollViewReader { proxy in
+                    Form {
+                        draftMark
+                        inputSections
+                        resultSections {
+                            proxy.scrollTo(AccessibilityID.EventProbe.title, anchor: .top)
+                        }
                     }
+                    .scrollDismissesKeyboard(.interactively)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                if !isUnavailable { acceptBar }
             }
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
@@ -76,9 +80,6 @@ struct EventProbeSheet: View {
                     .accessibilityIdentifier(AccessibilityID.EventProbe.discard)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                if !isUnavailable { acceptBar }
-            }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.phase)
         }
         .interactiveDismissDisabled(model.phase == .writing)
@@ -86,6 +87,12 @@ struct EventProbeSheet: View {
         .onChange(of: model.draft) { _, _ in model.inputChanged() }
         .onChange(of: model.travel) { _, _ in model.inputChanged() }
         .onChange(of: model.phase) { _, phase in handle(phase) }
+        // Present from the stable sheet root. Form sections can be recycled while scrolling.
+        .sheet(isPresented: $comparing) {
+            if let result, case .found(let places, _, _) = result.alternatives {
+                ProbeCompareSheet(model: model, result: result, places: places)
+            }
+        }
         .sheet(isPresented: confirmBinding) {
             ProbeConfirmSheet(model: model, result: result, calendar: calendar, onBack: leaveConfirmation, onWrite: write)
         }
@@ -213,7 +220,7 @@ struct EventProbeSheet: View {
             ProbeDeadlinesSection(impact: result.impact, calendar: calendar)
             ProbeDisplacedSection(days: result.impact.days.filter { !$0.displacedBlocks.isEmpty || !$0.newlyUnfitting.isEmpty || !$0.overlappedEvents.isEmpty },
                                   calendar: calendar)
-            ProbeAlternativesSection(model: model, result: result, changeInput: changeInput)
+            ProbeAlternativesSection(model: model, result: result, changeInput: changeInput, comparing: $comparing)
         }
     }
 
@@ -242,7 +249,8 @@ struct EventProbeSheet: View {
 
     private var acceptBar: some View {
         VStack(spacing: 6) {
-            WrappingTextLabel(text: String(localized: "Trägt erst nach deiner Bestätigung ein"), style: .caption1)
+            WrappingTextLabel(text: String(localized: "Trägt erst nach deiner Bestätigung ein"), style: .caption1,
+                              identifier: AccessibilityID.EventProbe.acceptNote)
             Button {
                 model.requestAccept()
                 confirming = true

@@ -156,6 +156,7 @@ enum AccessibilityID {
         static let note = "eventProbe.note"
         /// "Übernehmen …" in the bar at the bottom.
         static let accept = "eventProbe.accept"
+        static let acceptNote = "eventProbe.acceptNote"
         /// The confirmation sheet: "Termin eintragen" or "Trotzdem eintragen", and "Zurück zur Probe".
         static let confirmWrite = "eventProbe.confirm.write"
         static let confirmBack = "eventProbe.confirm.back"

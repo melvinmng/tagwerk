@@ -96,7 +96,7 @@ struct ProbeFreeTimeSection: View {
                 FreeTimeRow(day: day, calendar: calendar, showsDay: days.count > 1)
             }
         } header: {
-            Text("Freie Zeit").foregroundStyle(.primary)
+            Text("Freie Zeit").foregroundStyle(Color.primary)
         }
     }
 }
@@ -120,7 +120,7 @@ private struct FreeTimeRow: View {
                 column(String(localized: "Mit Entwurf"), day.after)
             }
             if let needed = EventProbeText.neededForDisplacedBlocks(day) {
-                Text(needed).font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: needed, style: .caption1, color: UIColor(Color.secondaryText))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -153,6 +153,7 @@ struct ProbeDeadlinesSection: View {
                 Text(EventProbeText.deadlineHelp).font(.footnote).foregroundStyle(.secondaryText)
             } header: {
                 Text("Gefährdete Fristen · \(impact.deadlineRisks.count)")
+                    .foregroundStyle(Color.primary)
                     .accessibilityIdentifier(AccessibilityID.EventProbe.deadlines)
             }
         }
@@ -196,7 +197,7 @@ private struct RiskRow: View {
                 Text(EventProbeText.reason(reason)).font(.subheadline).foregroundStyle(Color.redText)
             }
             if let needed = EventProbeText.neededLine(risk) {
-                Text(needed).font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: needed, style: .caption1, color: UIColor(Color.secondaryText))
             }
         }
         .accessibilityElement(children: .combine)
@@ -227,15 +228,15 @@ struct ProbeDisplacedSection: View {
                 ForEach(Array(blocks.enumerated()), id: \.offset) { _, entry in
                     VStack(alignment: .leading, spacing: 3) {
                         Label {
-                            Text(entry.block.block.title).font(.subheadline.weight(.semibold))
+                            WrappingTextLabel(text: entry.block.block.title, style: .headline)
                         } icon: {
                             Image(systemName: "rectangle.stack.fill").foregroundStyle(Color.secondaryText)
                         }
-                        Text(EventProbeText.blockTime(entry.block.block, on: entry.day, calendar: calendar))
-                            .font(.caption).foregroundStyle(.secondaryText)
-                        Text(EventProbeText.overlap(entry.block)).font(.subheadline)
-                        Text(EventProbeText.replacement(entry.block.replacement, calendar: calendar))
-                            .font(.footnote).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: EventProbeText.blockTime(entry.block.block, on: entry.day, calendar: calendar),
+                                          style: .caption1, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: EventProbeText.overlap(entry.block), style: .subheadline)
+                        WrappingTextLabel(text: EventProbeText.replacement(entry.block.replacement, calendar: calendar),
+                                          style: .footnote, color: UIColor(Color.secondaryText))
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -256,6 +257,7 @@ struct ProbeDisplacedSection: View {
                 }
             } header: {
                 Text("Verdrängt · \(blocks.count + untimed.count)")
+                    .foregroundStyle(Color.primary)
                     .accessibilityIdentifier(AccessibilityID.EventProbe.displaced)
             }
         }
@@ -269,7 +271,7 @@ struct ProbeDisplacedSection: View {
                     }
                 }
             } header: {
-                Text("Überschneidet · \(events.count)").foregroundStyle(.primary)
+                Text("Überschneidet · \(events.count)").foregroundStyle(Color.primary)
             }
         }
     }

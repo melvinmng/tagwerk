@@ -552,7 +552,7 @@ struct TaskEditorView: View {
                     .fixedSize(horizontal: false, vertical: true)
             } label: {
                 Label {
-                    Text("Wiederholen").fixedSize(horizontal: false, vertical: true)
+                    WrappingTextLabel(text: String(localized: "Wiederholen")).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "repeat") }
             }
         }
