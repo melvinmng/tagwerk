@@ -76,10 +76,10 @@ struct ProbeNotesSection: View {
         if !lines.isEmpty {
             Section {
                 ForEach(lines, id: \.self) { line in
-                    Label { Text(line).font(.subheadline) } icon: {
-                        Image(systemName: "info.circle").foregroundStyle(Color.secondaryText)
+                    HStack(alignment: .top) {
+                        Image(systemName: "info.circle").accessibilityHidden(true)
+                        WrappingTextLabel(text: line, style: .subheadline, identifier: AccessibilityID.EventProbe.note)
                     }
-                    .accessibilityIdentifier(AccessibilityID.EventProbe.note)
                 }
             }
         }

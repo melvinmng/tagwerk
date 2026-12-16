@@ -69,8 +69,12 @@ struct EventProbeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isUnavailable ? "Schließen" : "Verwerfen") { dismiss() }
-                        .accessibilityIdentifier(AccessibilityID.EventProbe.discard)
+                    Button { dismiss() } label: {
+                        Text(isUnavailable ? "Schließen" : "Verwerfen")
+                            .foregroundStyle(.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.discard)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -118,6 +122,7 @@ struct EventProbeSheet: View {
                         Spacer(minLength: 8)
                         Text(CapacityText.duration(model.durationMinutes)).foregroundStyle(.secondaryText)
                     }
+                    .accessibilityElement(children: .combine)
                 }
                 .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
@@ -184,8 +189,7 @@ struct EventProbeSheet: View {
         let touched = touchedDays(of: result)
         if model.calendarChangedNotice {
             Section {
-                Label("Der Kalender hat sich geändert. Die Probe wurde neu gerechnet.", systemImage: "arrow.triangle.2.circlepath")
-                    .font(.subheadline)
+                WrappingTextLabel(text: String(localized: "Der Kalender hat sich geändert. Die Probe wurde neu gerechnet."), style: .subheadline)
             }
         }
         if result.isEntirelyInThePast {
@@ -227,17 +231,14 @@ struct EventProbeSheet: View {
     private var unavailableSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Kein Zugriff auf den Kalender", systemImage: "nosign").font(.headline)
-                Text("Ohne Zugriff auf den Kalender kann Tagwerk die Folgen nicht rechnen. Die Probe liest deine Termine und ändert nichts.")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Kein Zugriff auf den Kalender"), style: .headline)
+                WrappingTextLabel(text: String(localized: "Ohne Zugriff auf den Kalender kann Tagwerk die Folgen nicht rechnen. Die Probe liest deine Termine und ändert nichts."), style: .subheadline)
             }
-            Button("Einstellungen öffnen") {
+            WrappingActionButton(title: String(localized: "Einstellungen öffnen"), identifier: AccessibilityID.EventProbe.openSettings) {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
-            .frame(minHeight: 44)
-            .accessibilityIdentifier(AccessibilityID.EventProbe.openSettings)
         } footer: {
-            Text("Gilt auch, wenn nur „Termine hinzufügen“ erlaubt ist.")
+            WrappingTextLabel(text: String(localized: "Gilt auch, wenn nur „Termine hinzufügen“ erlaubt ist."), style: .footnote)
         }
     }
 
@@ -245,7 +246,7 @@ struct EventProbeSheet: View {
 
     private var acceptBar: some View {
         VStack(spacing: 6) {
-            Text("Trägt erst nach deiner Bestätigung ein").font(.caption).foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: String(localized: "Trägt erst nach deiner Bestätigung ein"), style: .caption1)
             Button {
                 model.requestAccept()
                 confirming = true
@@ -260,7 +261,7 @@ struct EventProbeSheet: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .background(Color(.systemBackground))
     }
 
     // MARK: Actions
@@ -433,6 +434,7 @@ private struct EventProbePresentation: ViewModifier {
                                 EventProbeAcceptance.accepted(event, planning: planning, undo: environment.undo)
                                 onAccepted(event)
                             })
+                .modifier(UITestAppearance())
         }
     }
 }

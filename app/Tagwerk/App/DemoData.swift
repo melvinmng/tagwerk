@@ -56,6 +56,13 @@ enum DemoData {
                 for (day, value) in uiTestWorkdayOverrides(today: today, calendar: planning.calendar) {
                     planning.planStore.setOverride(value, on: day)
                 }
+                // The weekday argument changes the weekly review, not the calendar date. Keep the exam
+                // on a working day and the day-off probe on a separate date without a demo appointment.
+                if UITestMode.probeScenario != nil {
+                    planning.planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1080)),
+                                                   on: today.adding(days: 3, calendar: planning.calendar))
+                    planning.planStore.setOverride(.off, on: today.adding(days: 6, calendar: planning.calendar))
+                }
                 // The card "Wochenplanung" shows on the planning weekday (Sunday by default); the tests keep it hidden, so the screens
                 // do not depend on the weekday of the run. The rules of the card are covered by unit tests.
                 settings.weekPlanningCardDismissedDayKey = today.dayKey

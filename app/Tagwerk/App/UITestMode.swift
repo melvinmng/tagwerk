@@ -215,6 +215,7 @@ enum UITestMode {
     static var isFinanceStaleRequested: Bool { false }
     static var isWaitingRequested: Bool { false }
     static var isPlannerDayRequested: Bool { false }
+    static var probeScenario: String? { nil }
     static var isGitHubTasksRequested: Bool { false }
     static var adviceCardOverride: Int? { nil }
     static func now() -> Date { Date() }

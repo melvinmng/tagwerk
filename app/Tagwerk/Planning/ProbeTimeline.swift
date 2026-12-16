@@ -39,6 +39,12 @@ struct ProbeTimeline: View {
 
     private func minutes(_ date: Date) -> Int { Int(date.timeIntervalSince(dayStart) / 60) }
 
+    /// Intersect before constructing a range. A day can contain events entirely outside the zoomed window.
+    nonisolated static func visibleMinutes(_ range: Range<Int>, in window: Range<Int>) -> Range<Int>? {
+        let visible = range.clamped(to: window)
+        return visible.isEmpty ? nil : visible
+    }
+
     private func clipped(_ start: Date, _ end: Date) -> Range<Int>? {
         let lower = max(0, minutes(start)), upper = max(lower, min(24 * 60, minutes(end)))
         return lower < upper ? lower..<upper : nil
@@ -59,8 +65,7 @@ struct ProbeTimeline: View {
             }
         }
         for segment in plan.travel where segment.eventID == probeID {
-            let range = max(0, segment.range.lowerBound)..<min(24 * 60, segment.range.upperBound)
-            guard range.lowerBound < range.upperBound else { continue }
+            guard let range = Self.visibleMinutes(segment.range, in: 0..<(24 * 60)) else { continue }
             let title = segment.direction == .returnHome ? String(localized: "Rückweg \(segment.minutes) min")
                 : String(localized: "Fahrzeit \(segment.minutes) min")
             result.append(ProbeTimelineEntry(id: segment.id, title: title, range: range, kind: .draftTravel, timeText: timeText(range)))
@@ -147,8 +152,7 @@ struct ProbeTimeline: View {
             GeometryReader { proxy in
                 let width = proxy.size.width - Self.hourLabelWidth - 6
                 ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                    let visible = max(window.lowerBound, entry.range.lowerBound)..<min(window.upperBound, entry.range.upperBound)
-                    if visible.lowerBound < visible.upperBound {
+                    if let visible = Self.visibleMinutes(entry.range, in: window) {
                         let columnWidth = width / CGFloat(columnCount)
                         let frame = CGRect(x: Self.hourLabelWidth + 6 + columnWidth * CGFloat(columns[index]),
                                            y: CGFloat(visible.lowerBound - window.lowerBound) / 60 * Self.hourHeight,

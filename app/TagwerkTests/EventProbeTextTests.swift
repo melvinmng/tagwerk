@@ -33,6 +33,16 @@ struct EventProbeTextTests {
         return ProbeImpact.DeadlineRisk(deadline: deadline, reasons: [.collides], neededMinutes: 0, freeMinutesBefore: 0, freeMinutesAfter: 0)
     }
 
+    @Test func timelineClipsOnlyOverlappingMinutes() {
+        let window = 780..<960
+        #expect(ProbeTimeline.visibleMinutes(570..<660, in: window) == nil)
+        #expect(ProbeTimeline.visibleMinutes(1020..<1080, in: window) == nil)
+        #expect(ProbeTimeline.visibleMinutes(960..<980, in: window) == nil)
+        #expect(ProbeTimeline.visibleMinutes(720..<840, in: window) == (780..<840))
+        #expect(ProbeTimeline.visibleMinutes(900..<990, in: window) == (900..<960))
+        #expect(ProbeTimeline.visibleMinutes(0..<1440, in: window) == window)
+    }
+
     // MARK: Summary
 
     @Test func summary_withoutConsequences_saysItFits() {

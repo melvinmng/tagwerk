@@ -137,7 +137,10 @@ final class EventProbeUITests: EventProbeUITestCase {
         openProbeFromTheMenu()
         type("Zahnarzt", into: titleField)
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result")
-        app.keyboards.buttons["return"].firstMatch.tap()
+        if app.keyboards.firstMatch.exists {
+            app.typeText("\n")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
         let start = sheetBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 600)))
         waitUntilGone(sheetBar)
@@ -361,7 +364,10 @@ final class EventProbeUITests: EventProbeUITestCase {
         openNewEventForm()
         type("Zahnarzt", into: app.textFields["Titel"])
         type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
-        app.keyboards.buttons["return"].firstMatch.tap()
+        if app.keyboards.firstMatch.exists {
+            app.typeText("\n")
+            waitUntilGone(app.keyboards.firstMatch)
+        }
         try AuditAllowlist.audit(app, screen: "Neuer Termin › mit Ort", for: .all)
     }
 
@@ -379,7 +385,9 @@ final class EventProbeUITests: EventProbeUITestCase {
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The new event is not in the day")
         entry.tap()
-        tapButton("Bearbeiten …")
+        let edit = app.buttons["Bearbeiten …"].firstMatch
+        scrollTo(edit)
+        edit.tap()
         let field = app.textFields[AccessibilityID.EventEdit.location]
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The field Ort is missing in the form of the saved event")
         XCTAssertEqual(field.value as? String, location, "The location was not kept")
