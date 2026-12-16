@@ -114,14 +114,17 @@ struct DayPlanBar: View {
             Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.purpleText)
         }
         ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, warning in
-            Label(DayPlanText.warning(warning) { title(of: $0, in: batch) }, systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orangeText)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.warning)
+            HStack(alignment: .top) {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(.orangeText).accessibilityHidden(true)
+                WrappingTextLabel(text: DayPlanText.warning(warning) { title(of: $0, in: batch) },
+                                  style: .subheadline, identifier: AccessibilityID.DayPlanner.warning)
+            }
         }
         if !batch.unscheduled.isEmpty {
             Button { showsLeftOut = true } label: {
                 HStack {
-                    Label(leftOutText(batch), systemImage: "tray.full").foregroundStyle(.orangeText)
+                    Image(systemName: "tray.full").foregroundStyle(.orangeText).accessibilityHidden(true)
+                    WrappingTextLabel(text: leftOutText(batch), style: .subheadline)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
                 }
@@ -129,6 +132,7 @@ struct DayPlanBar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(leftOutText(batch))
             .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOut)
         }
         if dayPlanner.isOutdated(batch) {

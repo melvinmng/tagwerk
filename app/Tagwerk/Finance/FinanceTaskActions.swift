@@ -21,7 +21,7 @@ struct FinanceCancellationTaskAction: View {
                 }
                 if showsError { Text("Die Aufgabe konnte nicht angelegt werden.").foregroundStyle(.redText) }
             } footer: {
-                Text("Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.")
+                WrappingTextLabel(text: String(localized: "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant."), style: .footnote)
             }
             .task(id: record.cancelTaskKey) { await tasks.refreshCancellationTask(for: record.id) }
         }
@@ -60,15 +60,21 @@ struct FinanceTasksSettingsSection: View {
     var body: some View {
         @Bindable var settings = environment.settings
         Section {
-            Toggle("Kündigungsfristen als Aufgabe anbieten", isOn: $settings.financeCancelTaskOffered)
-                .accessibilityIdentifier("financeTasks.offerCancellation")
-            Toggle("Kontostände eintragen als Aufgabe anbieten", isOn: $settings.financeBalanceTaskOffered)
-                .accessibilityIdentifier("financeTasks.offerBalance")
+            Toggle(isOn: $settings.financeCancelTaskOffered) {
+                WrappingTextLabel(text: String(localized: "Kündigungsfristen als Aufgabe anbieten"))
+            }
+            .accessibilityLabel("Kündigungsfristen als Aufgabe anbieten")
+            .accessibilityIdentifier("financeTasks.offerCancellation")
+            Toggle(isOn: $settings.financeBalanceTaskOffered) {
+                WrappingTextLabel(text: String(localized: "Kontostände eintragen als Aufgabe anbieten"))
+            }
+            .accessibilityLabel("Kontostände eintragen als Aufgabe anbieten")
+            .accessibilityIdentifier("financeTasks.offerBalance")
             FinanceBalanceTaskAction()
         } header: {
-            Text("Aufgaben")
+            WrappingTextLabel(text: String(localized: "Aufgaben"), style: .headline).accessibilityAddTraits(.isHeader)
         } footer: {
-            Text("Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.")
+            WrappingTextLabel(text: String(localized: "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant."), style: .footnote)
         }
     }
 }

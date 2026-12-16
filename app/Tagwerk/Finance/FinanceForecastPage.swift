@@ -16,13 +16,13 @@ struct FinanceForecastPage: View {
         List {
             if let snapshot = model.forecastSnapshot {
                 Section {
-                    Label {
-                        Text(verbatim: FinanceText.forecastStatus(snapshot.forecast, calendar: model.calendar))
-                    } icon: {
+                    HStack(alignment: .top) {
                         Image(systemName: snapshot.forecast.warningMonth == nil ? "checkmark.circle" : "exclamationmark.triangle")
+                            .foregroundStyle(snapshot.forecast.warningMonth == nil ? .greenText : .orangeText)
+                            .accessibilityHidden(true)
+                        WrappingTextLabel(text: FinanceText.forecastStatus(snapshot.forecast, calendar: model.calendar),
+                                          identifier: "financeForecast.status")
                     }
-                    .foregroundStyle(snapshot.forecast.warningMonth == nil ? .greenText : .orangeText)
-                    .accessibilityIdentifier("financeForecast.status")
 
                     Toggle("Als Tabelle zeigen", isOn: $showTable)
                         .accessibilityIdentifier("financeForecast.showTable")
@@ -31,7 +31,7 @@ struct FinanceForecastPage: View {
                         legend(margin: snapshot.input.marginPercent)
                     }
                 } footer: {
-                    Text("Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.")
+                    WrappingTextLabel(text: String(localized: "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert."), style: .footnote)
                 }
 
                 if showTable { FinanceForecastTable(months: snapshot.forecast.months, calendar: model.calendar) }
@@ -40,12 +40,15 @@ struct FinanceForecastPage: View {
                     .foregroundStyle(.secondaryText)
             }
 
-            Section("Geplante Einmalposten") {
+            Section {
                 ForEach(model.store.plannedItems(), id: \.id) { record in
                     plannedRow(record, model: model)
                 }
                 Button { sheet = PlannedSheet(recordID: nil) } label: { Label("Einmalposten hinzufügen", systemImage: "plus.circle") }
                     .accessibilityIdentifier("financeForecast.addItem")
+            } header: {
+                WrappingTextLabel(text: String(localized: "Geplante Einmalposten"), style: .headline)
+                    .accessibilityAddTraits(.isHeader)
             }
 
             FinanceForecastSettingsSection(title: "Annahmen")
@@ -81,13 +84,20 @@ struct FinanceForecastPage: View {
 
     private func legend(margin: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Gerechnet aus Posten", systemImage: "line.diagonal")
-            Label("Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))", systemImage: "rectangle.fill")
-            Label("Einmalposten", systemImage: "diamond.fill")
-            Label("Puffer", systemImage: "minus")
+            legendItem(String(localized: "Gerechnet aus Posten"), symbol: "line.diagonal")
+            legendItem(String(localized: "Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))"), symbol: "rectangle.fill")
+            legendItem(String(localized: "Einmalposten"), symbol: "diamond.fill")
+            legendItem(String(localized: "Puffer"), symbol: "minus")
         }
         .font(.footnote)
         .foregroundStyle(.secondaryText)
+    }
+
+    private func legendItem(_ text: String, symbol: String) -> some View {
+        HStack(alignment: .top) {
+            Image(systemName: symbol).accessibilityHidden(true)
+            WrappingTextLabel(text: text, style: .footnote)
+        }
     }
 }
 

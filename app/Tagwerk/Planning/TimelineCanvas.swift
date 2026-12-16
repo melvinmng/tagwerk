@@ -582,7 +582,7 @@ struct TimelineCanvas: View {
             ForEach(dates, id: \.self) { hourDate in
                 HStack(alignment: .top, spacing: 6) {
                     Text(DateText.time(hourDate, calendar: calendar))
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondaryText)
+                        .font(.caption2.monospacedDigit()).foregroundStyle(.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(width: labelWidth, alignment: .leading)
                     Rectangle().fill(.quaternary).frame(height: 0.5).padding(.top, Self.lineInset)

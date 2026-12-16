@@ -101,7 +101,7 @@ struct DeadlineRowLabel: View {
                     Text(deadline.title).font(.subheadline.weight(.semibold)).lineLimit(distanceBelow ? nil : 2)
                     if let badge = text.badge(deadline) { DeadlineBadge(text: badge) }
                 }
-                Text(text.detail(deadline, calendarName: calendarName)).font(.caption).foregroundStyle(.secondaryText)
+                Text(text.detail(deadline, calendarName: calendarName)).font(.caption).foregroundStyle(.primary)
                 if let line = text.preparation(preparation) {
                     Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
                 }

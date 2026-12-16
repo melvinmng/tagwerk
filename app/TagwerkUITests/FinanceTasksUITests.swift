@@ -2,7 +2,7 @@ import XCTest
 
 final class FinanceTasksUITests: FinanceUITestCase {
     override var screenArguments: [String] {
-        name.contains("BalanceTask") || name.contains("Settings")
+        name.contains("BalanceTask") || name.contains("Settings") || name.contains("DisablingTheCancellationOffer")
             ? ["-TagwerkUITestScreen", "settings.finance"] : []
     }
 
@@ -49,10 +49,10 @@ final class FinanceTasksUITests: FinanceUITestCase {
     }
 
     func testDisablingTheCancellationOfferHidesTheButton() {
-        openFinanceSettings()
         let setting = app.switches["financeTasks.offerCancellation"]
-        scrollTo(setting, maxSwipes: 20)
-        flip(setting)
+        dragUntilClearOfBars(setting, towardsTopWhileAbsent: false, what: "Cancellation task switch")
+        tapSettingsSwitch(setting)
+        eventually("The cancellation offer stayed on") { setting.value as? String == "0" }
         openRecurringItem()
         XCTAssertTrue(app.textFields["financeRecurring.title"].waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["financeRecurring.cancelTask"].exists)
