@@ -352,8 +352,8 @@ struct CapacityCard: View {
         Button(action: onEdit) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text(plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity)).font(.headline)
-                    Spacer()
+                    WrappingTextLabel(text: plan.isPast ? String(localized: "Vergangen") : CapacityText.remaining(plan.capacity),
+                                      style: .headline)
                     Image(systemName: "slider.horizontal.3").foregroundStyle(.secondaryText)
                 }
                 if plan.capacity.remainingMinutes != nil, let hours = model.workHours(on: plan.day) {
