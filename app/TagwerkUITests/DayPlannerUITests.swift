@@ -28,6 +28,43 @@ class DayPlannerUITestCase: UITestCase {
         return app.buttons.matching(NSPredicate(format: "label MATCHES %@", "\(escaped), [0-9]{1,2}:[0-9]{2}–[0-9]{1,2}:[0-9]{2}.*")).firstMatch
     }
 
+    /// At AX5 the plan button can be hittable with its centre under the fixed day controls.
+    /// Keep the entire target between those controls and the floating task panel before tapping.
+    func revealForTap(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let nextDay = app.buttons["Nächster Tag"].firstMatch
+        let scopes = app.segmentedControls.firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let tabBar = app.tabBars.firstMatch
+        return reveal(target, file: file, line: line) {
+            let top = max(nextDay.frame.maxY, scopes.frame.maxY)
+            let bottom = min(tabBar.frame.minY, panel.exists ? panel.frame.minY : tabBar.frame.minY)
+            return (top, bottom)
+        }
+    }
+
+    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
+    func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
+                        bounds: () -> (CGFloat, CGFloat)) -> Bool {
+        guard target.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing day planner control: \(target)", file: file, line: line)
+            return false
+        }
+        for step in 0...16 {
+            let (upperEdge, lowerEdge) = bounds()
+            let top = upperEdge + 8
+            let bottom = lowerEdge - 8
+            let frame = target.frame
+            if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
+            guard step < 16 else {
+                XCTFail("Planner control \(frame) not reachable between \(top) and \(bottom)", file: file, line: line)
+                return false
+            }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        return false
+    }
+
     // MARK: Steps
 
     /// The plan of today with the card of the day on screen.
@@ -146,6 +183,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Team-Jour-fixe")).firstMatch.exists,
                       "The locked appointment is gone")
 
+        guard revealForTap(undoButton) else { return }
         undoButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).waitForExistence(timeout: Self.timeout), "No notice after \"Rückgängig\"")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).label.contains("Plan zurückgenommen"))
@@ -184,24 +222,30 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         openPlannerDay()
         planTheDay()
         applyThePlan()
-        let window = app.windows.firstMatch.frame
-        func onScreen(_ label: String) -> [XCUIElement] {
-            app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
-                .filter { $0.exists && $0.isHittable && window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        // A 09:00 block and the 18:30 drop point span more than the usable grid.
+        // Move the afternoon review instead, keeping the source and destination on screen together.
+        let title = "Code-Review PR 412"
+        let entry = block(title)
+        let hour = app.staticTexts["18:00"].firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let bottom = panel.exists ? panel.frame.minY : app.tabBars.firstMatch.frame.minY
+        for _ in 0..<12 {
+            if hour.exists, hour.frame.midY + 32 < bottom - 8, hour.isHittable { break }
+            dragPage(towardsTop: false, inUpperHalf: true)
         }
-        for _ in 0..<12 where onScreen("18:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
         waitUntilScreenIsStable()
-        let hourLine = onScreen("18:00").first?.frame.midY ?? 0
-        let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reisekosten einreichen, ")).allElementsBoundByIndex
-            .first { $0.exists && $0.isHittable && window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-        guard let entry else { return XCTFail("\"Reisekosten einreichen\" is not in sight at the end of the grid") }
+        guard hour.exists, hour.isHittable, hour.frame.midY + 32 < bottom - 8,
+              entry.exists, entry.isHittable, entry.frame.minY > app.buttons["Nächster Tag"].firstMatch.frame.maxY else {
+            return XCTFail("The review block and the 18:30 drop point must both be visible")
+        }
+        let hourLine = hour.frame.midY
         let before = entry.label
         let start = entry.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: entry.frame.midX, dy: hourLine + 32))
         start.press(forDuration: 1.0, thenDragTo: target, withVelocity: .slow, thenHoldForDuration: 1.0)
         waitUntilScreenIsStable()
 
-        XCTAssertNotEqual(block("Reisekosten einreichen").label, before, "The block did not move")
+        XCTAssertNotEqual(block(title).label, before, "The block did not move")
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists, "A moved block planned the day again")
         eventually("The line does not say that a block was changed by hand") {
             self.element(AccessibilityID.DayPlanner.changedByHand).exists

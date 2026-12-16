@@ -45,13 +45,14 @@ struct ProbeAlternativesSection: View {
                     extendButton(toDays: days)
                 }
                 if let footnote = text.rejectedFootnote(rejected) {
-                    Text(footnote).font(.footnote).foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.rejected)
+                    WrappingTextLabel(text: footnote, style: .footnote,
+                                      identifier: AccessibilityID.EventProbe.Alternatives.rejected)
                 }
             } header: {
-                Text(text.sectionTitle(count: places.count)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: text.sectionTitle(count: places.count), style: .headline)
+                    .accessibilityAddTraits(.isHeader)
             } footer: {
-                Text(text.footnoteNothingIsWritten).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: text.footnoteNothingIsWritten, style: .footnote)
             }
         case .none(let rejected, let canExtend):
             Section {

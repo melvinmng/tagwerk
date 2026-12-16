@@ -109,10 +109,18 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
 
     private func auditAlternatives() throws {
         waitForResult()
-        let first = app.buttons.matching(identifier: AlternativeID.choose).firstMatch
-        guard revealProbeAction(first), revealProbeAction(app.buttons[AlternativeID.extend]) else { return }
-        XCTAssertTrue(first.isHittable, "The first choice scrolled out of the audit area")
-        try AuditAllowlist.audit(app, screen: "Terminprobe › Alternativen", for: .all)
+        // Changing the font size can move the form back to its summary. Restore the
+        // alternatives before each independent check so all passes inspect the same rows.
+        let passes: [XCUIAccessibilityAuditType] = [
+            .all.subtracting([.dynamicType, .textClipped, .elementDetection]),
+            .textClipped, .elementDetection, .dynamicType
+        ]
+        for pass in passes {
+            let first = app.buttons.matching(identifier: AlternativeID.choose).firstMatch
+            guard revealProbeAction(first), revealProbeAction(app.buttons[AlternativeID.extend]) else { return }
+            XCTAssertTrue(first.isHittable, "The first choice scrolled out of the audit area")
+            try AuditAllowlist.audit(app, screen: "Terminprobe › Alternativen", for: pass)
+        }
     }
 
     private func auditComparison() throws {
