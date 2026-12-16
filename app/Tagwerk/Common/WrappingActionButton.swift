@@ -5,6 +5,7 @@ import UIKit
 struct WrappingActionButton: UIViewRepresentable {
     let title: String
     var identifier: String? = nil
+    var titleColor: UIColor? = nil
     let action: () -> Void
 
     private static let tap = UIAction.Identifier("wrappingAction.tap")
@@ -21,6 +22,7 @@ struct WrappingActionButton: UIViewRepresentable {
     func updateUIView(_ button: UIButton, context: Context) {
         button.isEnabled = context.environment.isEnabled
         button.setTitle(title, for: .normal)
+        button.setTitleColor(titleColor, for: .normal)
         button.accessibilityIdentifier = identifier
         if let size = UITestMode.dynamicTypeSize {
             let category = UIContentSizeCategory(size)

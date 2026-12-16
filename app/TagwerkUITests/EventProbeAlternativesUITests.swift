@@ -79,7 +79,7 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
         openProbeAlternativesComparison()
         XCTAssertTrue(app.staticTexts["Dein Entwurf"].exists)
         XCTAssertTrue(app.staticTexts["Zwei Zeitpunkte mit weniger Folgen"].exists)
-        XCTAssertEqual(app.buttons.matching(identifier: AlternativeID.choose).count, 2)
+        XCTAssertEqual(app.buttons.matching(identifier: AlternativeID.comparisonChoice).count, 2)
     }
 
     func testNoAlternativeOffersToExtendTheSearch() {
@@ -109,7 +109,9 @@ final class EventProbeAlternativesUITests: EventProbeUITestCase {
 
     private func auditAlternatives() throws {
         waitForResult()
-        guard revealProbeAction(app.buttons.matching(identifier: AlternativeID.choose).firstMatch) else { return }
+        let first = app.buttons.matching(identifier: AlternativeID.choose).firstMatch
+        guard revealProbeAction(first), revealProbeAction(app.buttons[AlternativeID.extend]) else { return }
+        XCTAssertTrue(first.isHittable, "The first choice scrolled out of the audit area")
         try AuditAllowlist.audit(app, screen: "Terminprobe › Alternativen", for: .all)
     }
 

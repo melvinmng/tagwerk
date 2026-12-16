@@ -170,6 +170,7 @@ enum AccessibilityID {
             static let row = "probe.alternatives.row"
             static let choose = "probe.alternatives.choose"
             static let compare = "probe.alternatives.compare"
+            static let comparisonChoice = "probe.alternatives.comparisonChoice"
             static let none = "probe.alternatives.none"
             static let extend = "probe.alternatives.extend"
             static let changeInput = "probe.alternatives.changeInput"
