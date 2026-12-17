@@ -21,7 +21,7 @@ struct UITestModeTests {
 
     @Test func screenArgument_namesTheKnownScreens() {
         let names = ["settings.languages", "settings.ai.voice", "settings.capture", "settings.shopping", "settings.siri",
-                     "github.repositoryPicker", "github.projectPicker"]
+                     "settings.finance", "github.repositoryPicker", "github.projectPicker"]
         #expect(UITestScreen.allCases.map(\.rawValue) == names)
         for name in names {
             let screen = UITestScreen.named(in: ["-TagwerkUITest", UITestMode.screenArgument, name])
@@ -55,6 +55,7 @@ struct UITestModeTests {
         #expect(UITestScreen.settingsCapture.settingsPath == [.capture])
         #expect(UITestScreen.settingsShopping.settingsPath == [.shopping])
         #expect(UITestScreen.settingsSiri.settingsPath == [.siri])
+        #expect(UITestScreen.settingsFinance.settingsPath == [.finance])
     }
 
     // MARK: Pinned clock (-TagwerkUITestNow)

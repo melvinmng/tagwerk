@@ -127,8 +127,14 @@ def partition(weights, shard_count):
 
 def build_plan(tests_dir, durations_file, nightly_file, test_set, shard_count):
     tests_dir = Path(tests_dir)
-    classes = selected_classes(read_classes(tests_dir), test_set, read_entries(nightly_file))
+    full = read_classes(tests_dir)
+    classes = selected_classes(full, test_set, read_entries(nightly_file))
     weights, unlisted = weights_for(sorted(classes), read_durations(durations_file))
+    # Durations are per class. Estimate mixed classes by their retained method count
+    # until per-method measurements are available. Never change full-run weights.
+    for name, methods in classes.items():
+        if len(methods) < len(full[name]):
+            weights[name] *= len(methods) / len(full[name])
     return partition(weights, shard_count), weights, unlisted
 
 

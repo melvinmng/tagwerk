@@ -49,12 +49,20 @@ enum WaitingText {
 
     // MARK: Row badge
 
+    static func waitingLabel(person: String) -> String {
+        person.isEmpty ? String(localized: "wartet") : String(localized: "wartet auf \(person)")
+    }
+
+    static func followUpLabel(person: String, when: String) -> String {
+        person.isEmpty ? when : "\(person) · \(when)"
+    }
+
     /// The badge of a task with a mark; `nil` without one. `due` is the task's own due date.
     static func badge(info: WaitingInfo?, state: WaitingState, due: DueDate?, today: PlanDay, calendar: Calendar,
                       locale: Locale = .current) -> WaitingBadge? {
         guard let info, state != .none else { return nil }
-        let person = info.personName
-        let waitsFor: String = person.isEmpty ? String(localized: "wartet") : String(localized: "wartet auf \(person)")
+        let person = info.personName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let waitsFor = waitingLabel(person: person)
         switch state {
         case .none:
             return nil
@@ -73,7 +81,7 @@ enum WaitingText {
                 when = String(localized: "Nachfassen heute")
                 spokenWhen = String(localized: "nachfassen heute")
             }
-            let text = person.isEmpty ? when : "\(person) · \(when)"
+            let text = followUpLabel(person: person, when: when)
             return WaitingBadge(text: text, spoken: "\(waitsFor), \(spokenWhen)", isDue: true)
         case .dormant:
             var parts = [person.isEmpty ? String(localized: "ohne Person") : person]

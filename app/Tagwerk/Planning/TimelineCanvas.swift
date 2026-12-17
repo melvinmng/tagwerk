@@ -59,10 +59,11 @@ struct TimelineCanvas: View {
     @Binding var isDragging: Bool
     var clearToken: Int = 0
 
-    static let hourHeight: CGFloat = 64
+    static let hourHeight = TimelineGridMetrics.hourHeight
     static let lineInset: CGFloat = 8
     /// Width of the hour label column; grows with the text size (capped), so "08:00" is not squeezed at large sizes.
     @ScaledMetric(relativeTo: .caption2) private var scaledLabelWidth: CGFloat = TimelineGridMetrics.hourLabelWidth
+    @ScaledMetric(relativeTo: .caption2) private var hourFontSize: CGFloat = 11
     private var labelWidth: CGFloat { min(scaledLabelWidth, TimelineGridMetrics.hourLabelWidthLimit) }
 
     /// Narrowest a column of overlapping entries may get before the group becomes one block (about six characters of
@@ -132,7 +133,7 @@ struct TimelineCanvas: View {
                     }
                 }
             }
-            .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion) }
+            .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion).modifier(UITestAppearance()) }
             .sheet(item: $editingTask) { TaskEditorSheet(task: $0) }
             // Scrolling stops as soon as an entry is held, not only once it moves (SR1).
             .onChange(of: hold.blocksScroll || session != nil) { _, dragging in isDragging = dragging }
@@ -229,8 +230,8 @@ struct TimelineCanvas: View {
                     SuggestionBlock(suggestion: suggestion, timeText: timeText(range),
                                     acceptEnabled: !SuggestionText.isWaiting(suggestion, planning: model),
                                     onOpen: { if !environment.voiceMode.isRunning { openSuggestion = suggestion } },
-                                    onAccept: { Task { await environment.planner.accept(suggestion) } },
-                                    onDismiss: { Task { await environment.planner.dismiss(suggestion) } },
+                                    onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
+                                    onDismiss: { Task { await environment.dismissSuggestion(suggestion) } },
                                     onOpenTask: model.taskList.items.first { $0.id.key == suggestion.taskKey }.map { task in
                                         { editingTask = task }
                                     })
@@ -369,7 +370,8 @@ struct TimelineCanvas: View {
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if isPicked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                    Text((trimmed != nil ? "✓ " : "") + style.title).font(.caption.weight(.semibold)).lineLimit(2)
+                    WrappingTextLabel(text: (trimmed != nil ? "✓ " : "") + style.title, style: .caption1,
+                                      compact: true, bold: true, lineLimit: 2)
                     // In the colour of the title: the grey of the time line was once reported on the translucent fill of a block. The
                     // bell keeps its width and is laid out before the title, so in a narrow column the title is cut, never the bell
                     // (a bell at the end of the time line was cut with it, and one that was left out of narrow columns went missing).
@@ -539,8 +541,9 @@ struct TimelineCanvas: View {
             NowTimeCapsule(time: clock(minutes), width: labelWidth + NowTimeCapsule.columnOverhang)
             Rectangle().fill(.nowMarkerFill).frame(height: 1.5)
         }
-        .frame(width: width)
-        .offset(y: y(minutes, shown) - 7)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: width, height: 2 * Self.lineInset)
+        .offset(y: y(minutes, shown) - Self.lineInset)
         .allowsHitTesting(false)
     }
 
@@ -581,10 +584,12 @@ struct TimelineCanvas: View {
         return VStack(spacing: 0) {
             ForEach(dates, id: \.self) { hourDate in
                 HStack(alignment: .top, spacing: 6) {
-                    Text(DateText.time(hourDate, calendar: calendar))
-                        .font(.caption2.monospacedDigit()).foregroundStyle(.secondaryText)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(width: labelWidth, alignment: .leading)
+                    let time = DateText.time(hourDate, calendar: calendar)
+                    let font = TimelineGridMetrics.timeFont(time, preferredSize: hourFontSize, width: labelWidth, marker: false)
+                    Text(verbatim: time)
+                        .font(Font(font)).foregroundStyle(.primary)
+                        .fixedSize()
+                        .frame(width: labelWidth, height: 2 * Self.lineInset, alignment: .leading)
                     Rectangle().fill(.quaternary).frame(height: 0.5).padding(.top, Self.lineInset)
                 }
                 .frame(height: Self.hourHeight, alignment: .top)
@@ -655,6 +660,7 @@ struct EntryStyle {
             if isFree { parts.append(String(localized: "Frei")) }
             if !event.isEditable { parts.append("🔒") } else if event.isInvitation { parts.append(String(localized: "Einladung")) }
             if event.isRecurring { parts.append("↻") }
+            if let taskID, isBlock, model.isChangedByHand(event, taskID: taskID) { parts.append(DayPlanText.manualMark) }
             if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
             suffix = parts.isEmpty ? "" : " · " + parts.joined(separator: " · ")
             reminderMark = model.reminderMark(for: event, taskID: taskID)
@@ -667,6 +673,25 @@ struct EntryStyle {
 /// base values of the scaled metrics of `TimelineCanvas` (scaled with the text size there), kept in one place so a test can ask the
 /// decision for a window width and a text size without an app launch (`GridCollapseLayoutTests`).
 enum TimelineGridMetrics {
+    static let hourHeight: CGFloat = 64
+
+    /// A marker at half past the hour shares the vertical space with the two
+    /// adjacent ticks. Fit both labels to the same grid, leaving four points
+    /// for the capsule padding and a point of clearance on either side.
+    static func timeFont(_ time: String, preferredSize: CGFloat, width: CGFloat, marker: Bool) -> UIFont {
+        let lineHeight = (hourHeight - 4 - 2) / 2
+        let weight: UIFont.Weight = marker ? .bold : .regular
+        var size = preferredSize
+        while size > 8 {
+            let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+            let measured = (time as NSString).size(withAttributes: [.font: font]).width
+            if ceil(measured) + 1 <= width, ceil(font.lineHeight) <= lineHeight { return font }
+            let scale = min(width / max(measured, 1), lineHeight / font.lineHeight)
+            size -= max(0.5, size * (1 - scale))
+        }
+        return UIFont.monospacedDigitSystemFont(ofSize: min(preferredSize, 8), weight: weight)
+    }
+
     /// Width of the hour label column at the default text size; grows with the text size up to `hourLabelWidthLimit`.
     static let hourLabelWidth: CGFloat = 44
     static let hourLabelWidthLimit: CGFloat = 76

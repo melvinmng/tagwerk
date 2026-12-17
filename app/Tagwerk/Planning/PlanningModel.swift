@@ -163,6 +163,12 @@ final class PlanningModel {
     /// Open tasks planned before today or due before today without a planned day; not counted as load until
     /// they are moved to a day (design §13.9).
     private(set) var overdue: [TaskItem] = []
+    /// Due follow-ups of waiting tasks that would not stand on today's page otherwise (no due day up to today, not planned from
+    /// today on, no time block today); section "Nachfassen" of the day page. They count towards the load only once committed.
+    private(set) var followUps: [TaskItem] = []
+    /// Number of resting waiting tasks ("n wartende Aufgaben ruhen") and the nearest follow-up day among them.
+    private(set) var dormantCount = 0
+    private(set) var nextFollowUpDay: PlanDay?
     /// Important deadlines from the anchor day over the next 14 days (deadline card of the day view).
     private(set) var upcomingDeadlines: [ImportantDeadline] = []
     /// Tasks with a repetition: reminders with a rule and local tasks (for "Aufwand ändern …" and ↻).
@@ -217,6 +223,8 @@ final class PlanningModel {
     let deadlineMarks: DeadlineMarkStore
     /// Local ratings of the cognitive load of tasks (day planner); cleaned together with the planned days.
     let taskLoads: TaskLoadStore
+    /// The blocks the day planner wrote for a day, kept for "Rückgängig"; cleaned up when the day is over.
+    let appliedPlans: AppliedDayPlanStore
     /// Events of the shown range that are deadlines: from a deadline calendar or marked.
     private(set) var deadlineEventIDs: Set<String> = []
     /// Marks whose event could not be found again; shown in the deadline card, never deleted silently.
@@ -250,6 +258,7 @@ final class PlanningModel {
         self.travelTimes = travelTimes
         self.deadlineMarks = deadlineMarks ?? DeadlineMarkStore(context: marks.modelContext)
         self.taskLoads = TaskLoadStore(context: marks.modelContext)
+        self.appliedPlans = AppliedDayPlanStore(context: marks.modelContext)
         self.suggestionStore = suggestions
         self.marks = marks
         self.taskList = taskList
@@ -329,7 +338,12 @@ final class PlanningModel {
     func reload() async {
         let range = self.range
         let open = taskList.items.filter { !$0.isCompleted }
+        // The places of "today" read the active view: resting tasks (waiting marks) are left out there. Everything that must keep
+        // knowing every open task (links, blocks, deadlines, assignments) reads `open`.
+        let active = taskList.activeItems.filter { !$0.isCompleted }
         pruneAssignments(open: open)
+        // The undo state of the day planner ends with its day. Housekeeping only; it plans nothing.
+        appliedPlans.prune(before: today)
 
         let series = await recurringSeries(open: open)
         // A page change while the reminders were read: the reload of the new range shows the new page. Everything from
@@ -381,7 +395,7 @@ final class PlanningModel {
         while day <= range.upperBound {
             var plan = dayPlan(day, events: events, links: links, deadlines: deadlines, assignments: assignments,
                                overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
-                               recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
+                               recurringIDs: recurringIDs, open: active, allAssignments: allAssignments,
                                deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
                                occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
                                includeTravel: true)
@@ -393,20 +407,39 @@ final class PlanningModel {
         pendingClearToken &+= 1
 
         // Left over from a past day ("liegen geblieben") counts as unplanned again, also in week and month.
-        unplanned = open.filter { task in UnplannedRule.isUnplanned(assignedDay: allAssignments[task.id], today: self.today) }
+        unplanned = active.filter { task in UnplannedRule.isUnplanned(assignedDay: allAssignments[task.id], today: self.today) }
         upcomingDeadlines = loadUpcomingDeadlines(open: open)
         let today = self.today
         // Overdue: due before today, or planned for an earlier day and not due today or later ("liegen geblieben").
         // Planned for today or later, or due today, is not overdue.
-        overdue = sortedTasks(open.filter { task in
+        overdue = sortedTasks(active.filter { task in
             let due = task.due.map(PlanDay.init)
             if let planned = allAssignments[task.id], planned >= today { return false }
             if let due, due >= today { return false }
             if let due { return due < today }
             return allAssignments[task.id].map { $0 < today } ?? false
         }, calendar: calendar)
-        await updateEvening(open: open, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series)
+        updateWaiting(recurringIDs: recurringIDs, allAssignments: allAssignments)
+        await updateEvening(open: active, allAssignments: allAssignments, recurringIDs: recurringIDs, series: series)
         scheduleBackgroundLoads()
+    }
+
+    /// Derives `followUps`, `dormantCount` and `nextFollowUpDay` from the waiting marks; the clock decides what is due.
+    private func updateWaiting(recurringIDs: Set<TaskID>, allAssignments: [TaskID: PlanDay]) {
+        let today = self.today
+        let dormant = taskList.dormantItems.filter { !$0.isCompleted }
+        dormantCount = dormant.count
+        nextFollowUpDay = dormant.compactMap { taskList.waitingMarks[$0.id.key]?.followUp }.min()
+        let inOverdue = Set(overdue.map(\.id))
+        let blockedToday = taskIDsWithBlocks(on: today)
+        let due = taskList.items.filter { task in
+            guard !task.isCompleted, !recurringIDs.contains(task.id), taskList.waitingState(of: task) == .followUpDue else { return false }
+            // A due day up to today keeps the task in "Heute offen" or "Überfällig", where it carries the waiting badge.
+            if let dueDate = task.due, PlanDay(dueDate) <= today { return false }
+            if let planned = allAssignments[task.id], planned >= today { return false }
+            return !inOverdue.contains(task.id) && !blockedToday.contains(task.id)
+        }
+        followUps = WaitingRule.followUpOrder(sortedTasks(due, calendar: calendar)) { taskList.waitingMarks[$0.id.key]?.followUp }
     }
 
     /// Open tasks with a time block (own or linked event) on `day`, read without changing what is shown.
@@ -423,6 +456,7 @@ final class PlanningModel {
     func planInputs(in range: ClosedRange<PlanDay>, preloadedSeries: [RecurringSeries]? = nil,
                     preloadedAssignments: [TaskID: PlanDay]? = nil) async -> [PlanInputDay] {
         let open = taskList.items.filter { !$0.isCompleted }
+        let active = taskList.activeItems.filter { !$0.isCompleted }
         let series: [RecurringSeries]
         if let preloadedSeries { series = preloadedSeries } else { series = await recurringSeries(open: open) }
         let recurringIDs = Set(series.map(\.id))
@@ -449,7 +483,7 @@ final class PlanningModel {
         while day <= range.upperBound {
             let plan = dayPlan(day, events: events, links: links, deadlines: [], assignments: assignments,
                                overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
-                               recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
+                               recurringIDs: recurringIDs, open: active, allAssignments: allAssignments,
                                deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
                                occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides, includeTravel: true)
             if let input = plan.planInput { result.append(input) }
@@ -479,6 +513,7 @@ final class PlanningModel {
         -> (plans: [DayPlan], mergeSuggestions: [MergeSuggestion], deadlineEventIDs: Set<String>,
             preparationTargets: [String: PreparationTarget], trimmedBlocks: [String: TrimmedBlock], links: [String: TaskID]) {
         let open = taskList.items.filter { !$0.isCompleted }
+        let active = taskList.activeItems.filter { !$0.isCompleted }
         let series = await recurringSeries(open: open)
         let recurringIDs = Set(series.map(\.id))
         let interval = DateInterval(start: range.lowerBound.startDate(in: calendar),
@@ -510,7 +545,7 @@ final class PlanningModel {
         while day <= range.upperBound {
             result.append(dayPlan(day, events: events, links: links, deadlines: deadlines, assignments: assignments,
                                   overrides: overrides, lunches: lunches, tasksByID: tasksByID, series: series,
-                                  recurringIDs: recurringIDs, open: open, allAssignments: allAssignments,
+                                  recurringIDs: recurringIDs, open: active, allAssignments: allAssignments,
                                   deadlineIDs: deadlineIDs, effortSnapshot: effortSnapshot,
                                   occurrencesByTask: occurrencesByTask, travelOverrides: travelOverrides,
                                   includeTravel: true))
@@ -611,7 +646,7 @@ final class PlanningModel {
     /// The unplanned tasks for the widget snapshot: the number and the first titles, by the same rule as the drawer
     /// "Ungeplant" (`UnplannedRule`). Read-only like `snapshotInput`; `unplanned` and `days` stay as they are.
     func snapshotUnplanned(today: PlanDay) -> SnapshotUnplanned {
-        let open = taskList.items.filter { !$0.isCompleted }
+        let open = taskList.activeItems.filter { !$0.isCompleted }
         let everything = PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31)
         return SnapshotUnplanned.make(open: open, assignments: planStore.assignments(in: everything), today: today, calendar: calendar)
     }
@@ -1991,13 +2026,18 @@ final class PlanningModel {
     }
 
     /// Deletes a block; the task keeps its planned day.
-    func deleteBlock(_ block: CalendarEvent) async {
+    @discardableResult
+    func deleteBlock(_ block: CalendarEvent) async -> Bool {
+        let deleted: Bool
         do {
             try calendarStore.deleteBlock(id: block.id, expectedVersion: block.version)
+            deleted = true
         } catch {
             lastError = TaskListModel.message(for: error)
+            deleted = false
         }
         await reload()
+        return deleted
     }
 
     /// Free stretches of the day for dropping tasks (today from now on), around events, blocks, lunch and buffer.

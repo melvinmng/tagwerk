@@ -16,4 +16,6 @@ extension ShapeStyle where Self == Color {
     static var purpleText: Color { Color("TextPurple") }
     /// Green text (done, free).
     static var greenText: Color { Color("TextGreen") }
+    /// Blue-green text of the event probe (the draft event): it is neither the system accent nor the purple of the AI suggestions.
+    static var probeText: Color { Color("TextProbe") }
 }

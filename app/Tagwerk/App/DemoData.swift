@@ -1,8 +1,10 @@
 #if DEBUG && targetEnvironment(simulator)
 import EventKit
 import Foundation
+import RemindersKit
 import SwiftData
 import TagwerkCore
+import TagwerkFinance
 import UIKit
 
 /// Simulator-only sample data for manual checks, enabled with the launch argument `-TagwerkDemoData`.
@@ -55,6 +57,13 @@ enum DemoData {
                 for (day, value) in uiTestWorkdayOverrides(today: today, calendar: planning.calendar) {
                     planning.planStore.setOverride(value, on: day)
                 }
+                // The weekday argument changes the weekly review, not the calendar date. Keep the exam
+                // on a working day and the day-off probe on a separate date without a demo appointment.
+                if UITestMode.probeScenario != nil {
+                    planning.planStore.setOverride(.hours(WorkHours(startMinutes: 540, endMinutes: 1080)),
+                                                   on: today.adding(days: 3, calendar: planning.calendar))
+                    planning.planStore.setOverride(.off, on: today.adding(days: 6, calendar: planning.calendar))
+                }
                 // The card "Wochenplanung" shows on the planning weekday (Sunday by default); the tests keep it hidden, so the screens
                 // do not depend on the weekday of the run. The rules of the card are covered by unit tests.
                 settings.weekPlanningCardDismissedDayKey = today.dayKey
@@ -62,6 +71,7 @@ enum DemoData {
                 settings.adviceEnabled = UITestMode.isAdviceRequested
             }
             await environment.taskList.reload()
+            if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
             await environment.planning.reload()
             try seedIntake(environment)
@@ -69,6 +79,10 @@ enum DemoData {
             seedCompletedTasks(environment)
             seedNotes(environment)
             if UITestMode.isFriendsRequested { seedFriends(environment) }
+            if UITestMode.isFinanceRequested {
+                seedFinance(environment)
+                seedFinanceForecast(environment)
+            }
             if UITestMode.isWaitingRequested { await seedWaiting(environment) }
             // Phase 4: the widget reads the demo plan right away.
             environment.writeSnapshot()
@@ -183,6 +197,79 @@ enum DemoData {
                               ingredients: ["250 g rote Linsen", "1 Zwiebel", "2 Karotten", "1 l Gemüsebrühe", "Salz"],
                               steps: ["Zwiebel und Karotten würfeln und andünsten.", "Linsen und Brühe zugeben und 20 Minuten köcheln."])
         RecipeNoteWriter.save(soup, language: .german, store: notes)
+    }
+
+    /// Four invented accounts for the UI tests (`-TagwerkUITestFinance`); every day is counted back from today. The module is on (off with
+    /// `-TagwerkUITestFinanceOff`), the sheets of the first run are marked as shown and the lock is on only when the test brings fixed
+    /// answers for the device check (`-TagwerkUITestLockAuthentication`). Net worth 21.850,18 €, liquid 10.840,18 €, the oldest of the
+    /// latest balances is 11 days old (40 with `-TagwerkUITestFinanceStale`).
+    private static func seedFinance(_ environment: AppEnvironment) {
+        let store = environment.financeStore
+        let settings = environment.settings
+        let today = store.today
+        let stale = UITestMode.isFinanceStaleRequested
+        func ago(_ days: Int) -> PlanDay { today.adding(days: -days, calendar: store.calendar) }
+        settings.financeEnabled = !UITestMode.isFinanceOffRequested
+        settings.financeIntroShown = true
+        settings.financeEncryptionPromptShown = true
+        settings.financeLockEnabled = UITestMode.lockAuthentication != nil
+        settings.financeVariableSpendingCents = 65_000
+        settings.financeVariableMarginPercent = 15
+        settings.financeBufferCents = 850_000
+        let accounts: [(name: String, kind: FinanceAccountKind, cents: Int, daysAgo: Int)] = [
+            ("Girokonto", .checking, 234_018, 2),
+            ("Tagesgeld", .savings, 850_000, 2),
+            ("Depot", .securities, 1_421_000, 11),
+            ("Studienkredit", .liability, -320_000, 2),
+        ]
+        for entry in accounts {
+            guard let account = store.addAccount(name: entry.name, kind: entry.kind) else { continue }
+            store.setBalance(accountID: account.id, day: ago(stale ? 40 : entry.daysAgo), cents: entry.cents)
+        }
+
+        var savings = FinanceCalculatorDraft(kind: .savingsPlan)
+        savings.fields = [.start: "0", .monthlyRate: "200", .years: "20", .yearlyReturn: "6", .inflation: "2"]
+        var loan = FinanceCalculatorDraft(kind: .loan)
+        loan.usesInitialRepayment = true
+        loan.fields = [.principal: "300000", .yearlyRate: "3.6", .initialRepayment: "2", .horizon: "120"]
+        let locale = Locale(identifier: "en_US_POSIX")
+        for (title, draft) in [("ETF 200 €", savings), ("Wohnung", loan)] {
+            if let parameters = try? draft.parameters(locale: locale), let data = try? JSONEncoder().encode(parameters) {
+                store.saveCalculation(kind: draft.kind, title: title, parameters: data, version: FinanceCalculatorParameters.version)
+            }
+        }
+    }
+
+    /// Finance forecast fixtures stay in the shared finance UI-test mode and use its pinned day.
+    private static func seedFinanceForecast(_ environment: AppEnvironment) {
+        let store = environment.financeStore
+        let today = store.today
+        let month = FinanceMonth(year: today.year, month: today.month)
+        func dayKey(_ number: Int, in month: FinanceMonth) -> String {
+            FinanceDay(year: month.year, month: month.month, day: min(number, month.numberOfDays)).key
+        }
+        let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 120_000,
+                                                  targetDayKey: dayKey(today.day, in: month.adding(months: 7))))
+        let drafts: [FinanceRecurringDraft] = [
+            .init(title: "Gehalt", direction: .income, amountCents: 245_000, anchorDayKey: dayKey(30, in: month), category: .income),
+            .init(title: "Miete", amountCents: 78_000, anchorDayKey: dayKey(1, in: month), adjustBasisPointsPerYear: 200, category: .housing),
+            .init(title: "Strom", amountCents: 6_200, anchorDayKey: dayKey(5, in: month), category: .housing),
+            .init(title: "Deutschlandticket", amountCents: 6_300, anchorDayKey: dayKey(1, in: month), category: .mobility),
+            .init(title: "Fitnessstudio", amountCents: 2_990, anchorDayKey: dayKey(20, in: month), category: .subscription,
+                  cancelByDayKey: month.adding(months: 2).lastDay.key),
+            .init(title: "Rundfunkbeitrag", amountCents: 5_508, intervalMonths: 3, anchorDayKey: dayKey(15, in: month)),
+            .init(title: "Internet", amountCents: 3_999, anchorDayKey: dayKey(3, in: month), category: .subscription),
+            .init(title: "Handy", amountCents: 1_999, anchorDayKey: dayKey(10, in: month), category: .subscription),
+            .init(title: "Streaming", amountCents: 1_099, anchorDayKey: dayKey(28, in: month), category: .subscription),
+            .init(title: "ETF-Sparplan", direction: .saving, amountCents: 30_000, anchorDayKey: dayKey(15, in: month), category: .saving),
+            .init(title: "Urlaubskasse", direction: .saving, amountCents: 15_000, anchorDayKey: dayKey(15, in: month),
+                  category: .saving, goalID: goal.id),
+        ]
+        for draft in drafts { store.addRecurring(draft) }
+        store.addPlannedItem(FinancePlannedItemDraft(title: "Laptop", amountCents: 140_000,
+                                                    dayKey: dayKey(15, in: month.adding(months: 3))))
+        store.addPlannedItem(FinancePlannedItemDraft(title: "Urlaub", amountCents: 120_000,
+                                                    dayKey: dayKey(15, in: month.adding(months: 7))))
     }
 
     /// Ten invented friends with a contact history for the UI tests (`-TagwerkUITestFriends`); every day is counted back from today.
@@ -301,6 +388,49 @@ enum DemoData {
         ])
     }
 
+    /// The tasks of the day planner day (`-TagwerkUITestPlannerDay`, design §5.11): six open tasks, planned for today, with the demand the
+    /// mockups show. Local tasks are not wiped, so the tasks of an earlier run are removed first.
+    private static func seedPlannerDay(_ environment: AppEnvironment) async {
+        let context = environment.modelContainer.mainContext
+        let titles = ["Angebot Müller prüfen", "Konzept Onboarding schreiben", "Code-Review PR 412", "E-Mails beantworten",
+                      "Quartalsbericht lesen", "Reisekosten einreichen"]
+        for old in (try? context.fetch(FetchDescriptor<LocalTask>())) ?? [] where titles.contains(old.title) { context.delete(old) }
+        let planning = environment.planning
+        let today = planning.today
+        struct Sample {
+            let title: String
+            let minutes: Int
+            let priority: Int
+            let load: CognitiveLoad?
+            let deadline: (hour: Int, minute: Int)?
+        }
+        let samples = [
+            Sample(title: titles[0], minutes: 60, priority: 1, load: .high, deadline: (12, 0)),
+            Sample(title: titles[1], minutes: 90, priority: 2, load: .high, deadline: nil),
+            Sample(title: titles[2], minutes: 60, priority: 2, load: .high, deadline: nil),
+            Sample(title: titles[3], minutes: 30, priority: 3, load: .low, deadline: nil),
+            Sample(title: titles[4], minutes: 120, priority: 3, load: .high, deadline: nil),
+            Sample(title: titles[5], minutes: 30, priority: 3, load: nil, deadline: nil),
+        ]
+        var ids: [(TaskID, CognitiveLoad?)] = []
+        for (index, sample) in samples.enumerated() {
+            let task = LocalTask(title: sample.title, createdAt: Date.now.addingTimeInterval(TimeInterval(index)))
+            task.estimateMinutes = sample.minutes
+            task.priorityRaw = sample.priority
+            if let deadline = sample.deadline {
+                task.due = DueDate(year: today.year, month: today.month, day: today.day, hour: deadline.hour, minute: deadline.minute)
+            }
+            context.insert(task)
+            ids.append((TaskID(source: .local, rawValue: task.id.uuidString), sample.load))
+        }
+        try? context.save()
+        await environment.taskList.reload()
+        for (id, load) in ids {
+            planning.planStore.assign(id, to: today)
+            if let load { planning.taskLoads.setManual(load, for: id) }
+        }
+    }
+
     /// A local task repeating every three days from today, to try ticking off and "Rückgängig" (plan 2026-11-18,
     /// stage 2). Local tasks are not wiped, so it is created only once.
     private static func seedRecurringLocalTask(_ environment: AppEnvironment) {
@@ -334,7 +464,7 @@ enum DemoData {
         let planning = environment.planning
         let tomorrow = planning.today.adding(days: 1, calendar: planning.calendar)
         let items = environment.taskList.items
-        if let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
+        if UITestMode.probeScenario == nil, let pretest = items.first(where: { $0.title == "Pretest vorbereiten" }) {
             let start = tomorrow.startDate(in: planning.calendar).addingTimeInterval(14 * 3600)
             await planning.createBlock(for: pretest, start: start, minutes: 60)
         }
@@ -449,10 +579,20 @@ enum DemoData {
             item.isAllDay = allDay
             try store.save(item, span: .thisEvent, commit: false)
         }
+        let plannerDay = UITestMode.isPlannerDayRequested
+        if plannerDay {
+            // The day of the day planner mockups: a locked appointment (its calendar is named with `-TagwerkUITestReadOnlyCalendar`)
+            // and an own one; the demo events of today are left out below.
+            let locked = try makeCalendar("Demo Gesperrt", for: .event, color: CGColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1))
+            try event("Team-Jour-fixe", locked, at(0, 10), at(0, 10, 30))
+            try event("Zahnarzt", work, at(0, 16), at(0, 17))
+        }
         // The same meeting in two calendars reproduces duplicate rows.
-        try event("Seminar", work, at(0, 10), at(0, 12, 30), location: "Universität, Unter den Linden 6, Berlin")
-        try event("Seminar", copy, at(0, 10), at(0, 12, 30))
-        try event("Sprechstunde", work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
+        if !plannerDay {
+            try event("Seminar", work, at(0, 10), at(0, 12, 30), location: "Universität, Unter den Linden 6, Berlin")
+            try event("Seminar", copy, at(0, 10), at(0, 12, 30))
+            try event("Sprechstunde", work, at(0, 15), at(0, 16), location: "Praxis Dr. Muster, Hauptstraße 5, Berlin")
+        }
         if UITestMode.isFriendsCalendarRequested {
             try event("Bouldern mit Tim", work, at(-7, 15), at(-7, 17))
         }
@@ -466,15 +606,17 @@ enum DemoData {
                 try event(title, work, at(0, 13, 30), at(0, 14, 30))
             }
         }
-        try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
-        try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        if !plannerDay {
+            try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
+            try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        }
         try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
         try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)
         try event("Teamtreffen", work, at(1, 9, 30), at(1, 11), location: "Zoom")
         // A deadline whose notification fires about two minutes after the start (checks banner and tap).
         let soon = UITestMode.now().addingTimeInterval(TimeInterval((leadTimeMinutes + 3) * 60))
         let soonStart = calendar.date(bySetting: .second, value: 0, of: soon) ?? soon
-        try event("Abgabe Kurzbericht", uni, soonStart, soonStart.addingTimeInterval(30 * 60))
+        if !plannerDay { try event("Abgabe Kurzbericht", uni, soonStart, soonStart.addingTimeInterval(30 * 60)) }
         let sport = EKEvent(eventStore: store)
         sport.calendar = work
         sport.title = "Sport"
@@ -483,7 +625,8 @@ enum DemoData {
         sport.addRecurrenceRule(EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil))
         try store.save(sport, span: .futureEvents, commit: false)
 
-        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws {
+        @discardableResult
+        func reminder(_ title: String, due: Int?, priority: Int = 0, recurrence: EKRecurrenceRule? = nil) throws -> EKReminder {
             let item = EKReminder(eventStore: store)
             item.calendar = list
             item.title = title
@@ -491,6 +634,7 @@ enum DemoData {
             item.dueDateComponents = due.map(dayComponents)
             if let recurrence { item.addRecurrenceRule(recurrence) }
             try store.save(item, commit: false)
+            return item
         }
         try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
         try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
@@ -507,11 +651,25 @@ enum DemoData {
             daysOfTheMonth: weekdayOfMonth == nil ? [NSNumber(value: dayOfMonth)] : nil, monthsOfTheYear: nil,
             weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: EKRecurrenceEnd(occurrenceCount: 12)))
         try reminder("Versicherung prüfen", due: 5, recurrence: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil))
-        try reminder("Pretest vorbereiten", due: 1, priority: 1)
-        try reminder("Bericht überarbeiten", due: -2, priority: 5)
-        try reminder("Literatur sichten", due: 0)
+        let pretest = try reminder("Pretest vorbereiten", due: 1, priority: 1)
+        if !plannerDay {
+            try reminder("Bericht überarbeiten", due: -2, priority: 5)
+            try reminder("Literatur sichten", due: 0)
+        }
         try reminder("Einkaufen", due: nil)
         try store.commit()
+        if UITestMode.probeScenario != nil {
+            // Use the committed reminder ID before the first provider reload. A concurrent reload
+            // can otherwise leave the reminder out of the initial task list used by planSamples.
+            let block = EKEvent(eventStore: store)
+            block.calendar = plan
+            block.title = pretest.title
+            block.startDate = at(1, 14)
+            block.endDate = at(1, 15)
+            block.url = TaskLinkURL.make(TaskID(source: .reminders, rawValue: pretest.calendarItemIdentifier))
+            block.notes = CalendarBlockRules.blockNotes
+            try store.save(block, span: .thisEvent, commit: true)
+        }
         return SeededIDs(reminderList: list.calendarIdentifier, planCalendar: plan.calendarIdentifier,
                          deadlineCalendar: uni.calendarIdentifier, shoppingList: shoppingList?.calendarIdentifier)
     }

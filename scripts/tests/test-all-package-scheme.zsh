@@ -33,5 +33,35 @@ check "invalid JSON stops with a clear message" "|rc=1|xcodebuild -list -json re
 check "JSON without a workspace stops with a clear message" "|rc=1|xcodebuild -list -json returned no usable scheme list for package Kit (KeyError: 'workspace')" \
   "$(run_resolve 'print -r -- "{\"project\":{}}"')"
 
+# Exercise the CI retry policy without a network connection or real delays.
+retry_case() (
+  export TAGWERK_SOURCE_ONLY=1 GITHUB_ACTIONS="${3:-true}"
+  source "$ROOT/app/test-all.sh"
+  local diagnostic="$1" failures_left="$2" work output rc=0
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  sleep() { print "$1" >> "$work/delays" }
+  xcodebuild() {
+    print call >> "$work/calls"
+    if (( $(grep -c call "$work/calls") <= failures_left )); then
+      print -r -- "xcodebuild: error: Could not resolve package dependencies:" >&2
+      print -r -- "$diagnostic" >&2
+      return 74
+    fi
+    print -r -- '{"workspace":{"schemes":["Kit"]}}'
+  }
+  : > "$work/delays"
+  output=$(resolve_package_scheme Kit 2> "$work/errors") || rc=$?
+  print -r -- "$output|$rc|$(grep -c call "$work/calls")|$(paste -sd, "$work/delays")"
+)
+
+missing_cache="fatal: cannot change to '/Users/runner/Library/Caches/org.swift.swiftpm/repositories/swift-markdown-123': No such file or directory"
+check "a missing SwiftPM checkout recovers in the same job" "Kit|0|2|5" "$(retry_case "$missing_cache" 1)"
+check "DNS failures back off before recovery" "Kit|0|3|5,15" "$(retry_case 'Could not resolve host: github.com' 2)"
+check "persistent network failures remain red" "|1|3|5,15" "$(retry_case 'Connection timed out' 4)"
+check "missing local paths fail immediately" "|1|1|" "$(retry_case "fatal: cannot change to '/tmp/project': No such file or directory" 1)"
+check "conflicting versions fail immediately" "|1|1|" "$(retry_case 'incompatible versions' 1)"
+check "local runs fail immediately" "|1|1|" "$(retry_case "$missing_cache" 1 false)"
+
 if (( failures > 0 )); then print "$failures check(s) failed"; exit 1; fi
 print "all checks passed"

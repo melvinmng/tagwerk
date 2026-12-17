@@ -153,15 +153,17 @@ extension UITestCase {
     /// at AX5 passes half the screen height, as its rows reach about 400 pt there ("Literatur sichten": 125 pt, run 48381120357). The project
     /// page keeps 120 pt: with half the screen its large rows at AX5 counted as well, and in both attempts of UI shard 2 of run 48524299425
     /// the status history could no longer be reached by scrolling afterwards.
-    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120) {
+    /// Pass the lower edge of any controls below the navigation bar when they also cover the scrolling content.
+    func scrollPageClearOfBarEdges(tallestElement: CGFloat = 120, topOverlayBottom: CGFloat? = nil) {
         let screen = app.windows.firstMatch.frame
-        let navigationBar = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: app.navigationBars.firstMatch.frame.maxY)
+        let top = max(app.navigationBars.firstMatch.frame.maxY, topOverlayBottom ?? screen.minY)
+        let topOverlay = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: top - screen.minY)
         let tabBar = app.tabBars.firstMatch.frame
         var towardsEnd = true
         var previous: CGRect?
         for _ in 0..<16 {
             guard let snapshot = try? app.snapshot(),
-                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [navigationBar, tabBar], screen: screen, tallestElement: tallestElement)
+                  let covered = Self.partlyCoveredFrame(in: snapshot, bars: [topOverlay, tabBar], screen: screen, tallestElement: tallestElement)
             else { return }
             // The same element at the same place after a step: the list did not follow, so it stands at its end.
             if let previous, abs(previous.minY - covered.minY) < 1, abs(previous.height - covered.height) < 1 { towardsEnd.toggle() }

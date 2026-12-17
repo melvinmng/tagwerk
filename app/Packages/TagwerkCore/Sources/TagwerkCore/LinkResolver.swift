@@ -33,6 +33,7 @@ public func resolveLinks(events: [CalendarEvent], tasks: [TaskItem], manual: [St
         }
     }
     return events.compactMap { event in
+        guard !MovementRule.isMovementURL(event.url) else { return nil }
         if let url = event.url, let id = TaskLinkURL.parse(url) {
             return ResolvedLink(eventID: event.id, taskID: id, origin: .url)
         }

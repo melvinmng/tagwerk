@@ -63,9 +63,14 @@ extension PlanningModel {
                    reusing before: [DayPlan]? = nil) async -> ProbeDays {
         let range = coverage.range
         let dayList = probeDayList(range)
+        var reused: [DayPlan] = []
+        if let before {
+            // Plans of an earlier run over other days are cut to these days; days they lack are computed.
+            reused = await probeWidenedPlans(before, to: range).filter { range.contains($0.day) }
+        }
         let beforePlans: [DayPlan]
-        if let before, before.map(\.day) == dayList {
-            beforePlans = before
+        if reused.map(\.day) == dayList {
+            beforePlans = reused
         } else {
             beforePlans = await dayPlans(in: range)
         }
@@ -106,6 +111,23 @@ extension PlanningModel {
                          before: beforePlans.compactMap { probeDay($0, draft: nil, limits: limits) },
                          after: afterPlans.compactMap { probeDay($0, draft: event, limits: limits) },
                          context: context, travel: travel)
+    }
+
+    /// `plans` (consecutive days without the draft) widened to cover `range`: the days before and after them that `range` needs
+    /// are computed, the plans of the given days stay as they are (assumption A11: a day's plan does not depend on the range it
+    /// was computed in). Used when the plans of one run are reused for another period, as the search for alternatives does.
+    func probeWidenedPlans(_ plans: [DayPlan], to range: ClosedRange<PlanDay>) async -> [DayPlan] {
+        guard let first = plans.first?.day, let last = plans.last?.day else { return await dayPlans(in: range) }
+        var result = plans
+        if range.lowerBound < first {
+            let dayBefore = first.adding(days: -1, calendar: calendar)
+            result = await dayPlans(in: range.lowerBound...dayBefore) + result
+        }
+        if range.upperBound > last {
+            let dayAfter = last.adding(days: 1, calendar: calendar)
+            result += await dayPlans(in: dayAfter...range.upperBound)
+        }
+        return result
     }
 
     // MARK: Days

@@ -107,11 +107,41 @@ class RepositoryTests(unittest.TestCase):
     def test_theShardsTogetherAreTheWholeSet_withoutOverlap(self):
         for test_set in ("pr", "full"):
             classes = shards.selected_classes(shards.read_classes(TESTS_DIR), test_set, shards.read_entries(TESTS_DIR / "nightly-only.txt"))
-            for count in (1, 2, 3):
+            for count in (1, 2, 3, 4):
                 with self.subTest(test_set=test_set, count=count):
                     result, _, _ = self.plan(count, test_set)
                     self.assertEqual(sorted(name for shard in result for name in shard), sorted(classes))
                     self.assertTrue(all(shard for shard in result))
+
+    def test_nightlyEntriesExistAndCoreFlowsRemainInPullRequests(self):
+        full = shards.read_classes(TESTS_DIR)
+        entries = shards.read_entries(TESTS_DIR / "nightly-only.txt")
+        for entry in entries:
+            name, _, method = entry.partition("/")
+            self.assertIn(name, full)
+            if method:
+                self.assertIn(method, full[name])
+        pr = shards.selected_classes(full, "pr", entries)
+        for name, method in [
+            ("AccessibilityAuditUITests", "testAuditDefaultSizeCoreTabs"),
+            ("BackupUITests", "testBackupPagesAudit"),
+            ("TaskFlowUITests", "testCreateEditCompleteUndo"),
+            ("DayPlannerUITests", "testApplyThenUndoRestoresDay"),
+            ("EventProbeUITests", "testInputChangeRecomputes"),
+            ("WaitingTodayUITests", "testFollowUpRowMenuOffersWaitingActions"),
+            ("FinanceTasksUITests", "testBalanceTaskWithLockStaysOnTheLockScreenAfterDenial"),
+        ]:
+            self.assertIn(method, pr[name])
+
+    def test_mixedClassWeightsReflectRemainingMethodsOnlyInPullRequests(self):
+        name = "EventProbeAlternativesUITests"
+        _, full, _ = self.plan(4, "full")
+        _, pr, _ = self.plan(4, "pr")
+        classes = shards.read_classes(TESTS_DIR)
+        selected = shards.selected_classes(classes, "pr", shards.read_entries(TESTS_DIR / "nightly-only.txt"))
+        self.assertEqual(full[name], shards.read_durations(TESTS_DIR / "ui-test-durations.txt")[name])
+        self.assertLess(pr[name], full[name])
+        self.assertAlmostEqual(pr[name], full[name] * len(selected[name]) / len(classes[name]))
 
     def test_twoShardsOfThePullRequestSet_areBalanced(self):
         result, weights, _ = self.plan(2, "pr")

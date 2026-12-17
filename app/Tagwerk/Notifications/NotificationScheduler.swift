@@ -41,6 +41,9 @@ final class NotificationScheduler {
     /// Events of all calendars in the interval; `nil` without calendar access. Only read while a list for an event exists.
     @ObservationIgnored private let eventsWithReminders: (DateInterval) -> [CalendarEvent]?
     @ObservationIgnored private let settings: AppSettings
+    /// The follow-up days of the waiting marks of the sources that are shown (plan waiting-for S3). Only read while the switch
+    /// "Wiedervorlagen" is on.
+    @ObservationIgnored private let followUps: @MainActor () -> [FollowUpReminder]
     /// Per-entry reminder lists (plan P4); `nil` plans every entry with the defaults.
     @ObservationIgnored private let reminderOverrides: ReminderOverrideStore?
     @ObservationIgnored private let now: () -> Date
@@ -58,7 +61,9 @@ final class NotificationScheduler {
          markedDeadlines: MarkedDeadlineSource = .none,
          settings: AppSettings, now: @escaping () -> Date = Date.init, calendar: Calendar = .tagwerk,
          locale: @escaping () -> Locale = { .current }, reminderOverrides: ReminderOverrideStore? = nil,
-         eventsWithReminders: @escaping (DateInterval) -> [CalendarEvent]? = { _ in [] }) {
+         eventsWithReminders: @escaping (DateInterval) -> [CalendarEvent]? = { _ in [] },
+         followUps: @escaping @MainActor () -> [FollowUpReminder] = { [] }) {
+        self.followUps = followUps
         self.reminderOverrides = reminderOverrides
         self.eventsWithReminders = eventsWithReminders
         self.center = center
@@ -120,21 +125,27 @@ final class NotificationScheduler {
         // prefixes, schedulers and places in the budget and are left alone.
         let ours = await center.pendingRequests().filter { PlannedNotification.isBudgeted($0.id) }
 
-        // Sources that are not loaded right now keep their notifications (a background launch before
-        // GitHub is registered, a failing source, missing access). A sign-out or a switched-off source clears them.
-        let enabled = settings.notifiedTaskSources
-        let replaceable = Set(TaskSource.allCases.filter { source in
-            guard enabled.contains(source) else { return true }
+        // A temporary source failure leaves the existing requests in place. Sign-out makes them replaceable.
+        let knownSources = Set(TaskSource.allCases.filter { source in
             switch taskList.sourceStates[source] {
             case .loaded, .offline, .signedOut: return true
             default: return false
             }
         })
+        // The per-source switches apply to due-date requests. Follow-ups have their own switch.
+        let enabled = settings.notifiedTaskSources
+        let replaceable = knownSources.union(Set(TaskSource.allCases).subtracting(enabled))
         let storedLists = reminderOverrides?.overrides() ?? [:]
         let events = currentDeadlineEvents(now: current)
         let listedEvents = currentEventsWithLists(lists: storedLists, now: current)
+        // The switch "Wiedervorlagen" is independent of the source switches (plan A4): switched off, every follow-up request goes,
+        // even one of a source that is not loaded right now.
+        let followUpsOn = settings.waitingFollowUpNotifications
         let kept = ours.filter { request in
             guard let fireDate = request.fireDate, fireDate > current else { return false }
+            if PlannedNotification.isFollowUp(request.id) {
+                return followUpsOn && !knownSources.contains { request.id.hasPrefix(PlannedNotification.identifierPrefix(for: $0)) }
+            }
             // Without calendar access the events are unknown: pending event notifications stay as they are.
             if request.id.hasPrefix(PlannedNotification.eventIdentifierPrefix) { return events == nil || listedEvents == nil }
             return !replaceable.contains { request.id.hasPrefix(PlannedNotification.identifierPrefix(for: $0)) }
@@ -160,8 +171,10 @@ final class NotificationScheduler {
                                       seriesKey: seriesKey)
         let tasks = taskList.items.filter { replaceable.contains($0.id.source) }
         let locale = locale()
+        // Only the marks of sources that are replaceable now: the others keep their pending requests until they load again (A6).
+        let dueFollowUps = followUpsOn ? followUps().filter { knownSources.contains($0.taskID.source) } : []
         let result = notificationPlanResult(tasks: tasks, deadlineEvents: events ?? [], eventReminders: listedEvents ?? [],
-                                            rules: rules, now: current, calendar: calendar, locale: locale)
+                                            followUps: dueFollowUps, rules: rules, now: current, calendar: calendar, locale: locale)
         let wanted = result.notifications
         // More wanted than the budget holds: the later ones follow when earlier ones have fired (rolling plan).
         if result.omittedCount > 0, let lastFire = wanted.last?.fireDate ?? kept.compactMap(\.fireDate).max() {

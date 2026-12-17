@@ -183,6 +183,7 @@ struct TaskListView: View {
                 case .readingPlan: BibleReadingPlanPage()
                 case .friends: FriendsListPage()
                 case .friend(let id): FriendDetailPage(friendID: id)
+                case .finance(let page): FinancePageView(page: page)
                 }
             }
             .toolbar {

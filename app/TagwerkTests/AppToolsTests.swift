@@ -492,6 +492,71 @@ struct AppToolsTests {
         #expect((result["tasks"] as? [[String: Any]])?.map { $0["title"] as? String } == ["Fahrrad"])
     }
 
+    // MARK: Waiting marks
+
+    /// Marks "Abgabe" (due Friday) as waiting for `followUp`, with a person and a note that must never leave the device.
+    private func markAbgabeWaiting(followUp: PlanDay) {
+        let waiting = WaitingStore(context: container.mainContext, now: testNow, calendar: calendar)
+        WaitingWiring.connect(store: waiting, taskList: taskList)
+        waiting.set(WaitingDraft(personName: "Anna Weber", note: "Korrigiertes Angebot mit Staffelpreisen", followUp: followUp),
+                    for: local.tasks[1])
+    }
+
+    @Test func listTasks_unplanned_skipsDormant() async throws {
+        let (control, _) = await make()
+        let all = await run(control, "list_tasks", #"{"filter":"unplanned"}"#)
+        #expect((all["tasks"] as? [[String: Any]])?.count == 2)
+
+        markAbgabeWaiting(followUp: today.adding(days: 5, calendar: calendar))
+        let (tools, _) = await make()
+        let unplanned = await run(tools, "list_tasks", #"{"filter":"unplanned"}"#)
+        #expect((unplanned["tasks"] as? [[String: Any]])?.map { $0["id"] as? String } == ["local:Fahrrad"])
+        #expect(unplanned["count"] as? Int == 1)
+    }
+
+    @Test func listTasks_all_marksWaitingWithFollowUp() async throws {
+        markAbgabeWaiting(followUp: PlanDay(year: 2026, month: 11, day: 23))
+        let (tools, _) = await make()
+        let result = await run(tools, "list_tasks", #"{"filter":"all"}"#)
+        let tasks = try #require(result["tasks"] as? [[String: Any]])
+        let waiting = try #require(tasks.first { $0["id"] as? String == "local:Abgabe" })
+        #expect(waiting["waiting"] as? Bool == true)
+        #expect(waiting["followUp"] as? String == "2026-11-23")
+        let plain = try #require(tasks.first { $0["id"] as? String == "local:Fahrrad" })
+        #expect(plain["waiting"] == nil && plain["followUp"] == nil)
+        // A resting task is still listed under "upcoming".
+        let upcoming = await run(tools, "list_tasks", #"{"filter":"upcoming"}"#)
+        #expect((upcoming["tasks"] as? [[String: Any]])?.map { $0["id"] as? String } == ["local:Abgabe"])
+    }
+
+    @Test func listTasks_neverContainsPersonOrNote() async throws {
+        markAbgabeWaiting(followUp: PlanDay(year: 2026, month: 11, day: 23))
+        let (tools, _) = await make()
+        for filter in ["all", "today", "overdue", "upcoming", "unplanned"] {
+            let output = await tools.run(ToolCall(id: "c", name: "list_tasks", arguments: Data(#"{"filter":"\#(filter)"}"#.utf8)))
+            #expect(!output.contains("Anna Weber") && !output.contains("Staffelpreisen"), "filter \(filter)")
+        }
+    }
+
+    @Test func getTask_marksWaiting_withoutPersonOrNote() async throws {
+        markAbgabeWaiting(followUp: PlanDay(year: 2026, month: 11, day: 23))
+        let (tools, _) = await make()
+        let output = await tools.run(ToolCall(id: "c", name: "get_task", arguments: Data(#"{"id":"local:Abgabe"}"#.utf8)))
+        let result = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
+        let detail = try #require(result["task"] as? [String: Any])
+        #expect(detail["waiting"] as? Bool == true && detail["followUp"] as? String == "2026-11-23")
+        #expect(!output.contains("Anna Weber") && !output.contains("Staffelpreisen"))
+    }
+
+    @Test func search_ofTheAssistant_findsDormantTaskByTitleOnly() async throws {
+        markAbgabeWaiting(followUp: PlanDay(year: 2026, month: 11, day: 23))
+        let tools = await makeSearch()
+        let output = await tools.run(ToolCall(id: "c", name: "search", arguments: Data(searchArguments("abgabe", kind: "tasks").utf8)))
+        let result = try #require(try JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: Any])
+        #expect((result["tasks"] as? [[String: Any]])?.first?["id"] as? String == "local:Abgabe")
+        #expect(!output.contains("Anna Weber") && !output.contains("Staffelpreisen"))
+    }
+
     @Test func createTask_isWriteKind_andCreatesLocalTask() async throws {
         let (tools, _) = await make()
         #expect(tools.kind(of: "create_task") == .write)

@@ -157,7 +157,8 @@ final class RoutinesModel {
     func tasks(of day: PlanDay) -> [TaskItem] {
         let planned = Set(planning.planStore.assignments(in: day...day).filter { $0.value == day }.keys)
         let recurring = Set(taskList.items.filter(isRecurring).map(\.id))
-        return FocusRules.candidates(taskList.items, plannedToday: planned, blockedToday: planning.taskIDsWithBlocks(on: day),
+        // Resting waiting tasks are no focus candidates and no part of the overview or the review.
+        return FocusRules.candidates(taskList.activeItems, plannedToday: planned, blockedToday: planning.taskIDsWithBlocks(on: day),
                                      recurring: recurring, today: day, calendar: calendar)
     }
 

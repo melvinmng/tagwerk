@@ -22,6 +22,10 @@ enum AuditAllowlist {
         let reason: String
     }
 
+    /// The planner changes the capacity card, but keeps the same date header and fixed time scale.
+    /// Match only the header and hour ticks here. Cards, appointments and planner controls remain under audit.
+    private static let plannerGridStates = ["Planen › Tag, vor dem Planen", "Planen › Tag, Vorschlag", "Planen › Tag, angewendet"]
+
     /// The screens that show the hour grid of "Planen": default size and AX5 in dark mode, in the morning run and in the evening run.
     /// "Planen (Tag, Erinnerung)" and its AX5 name are the same grid with the bell on the appointment "Sprechstunde" (`EventReminderMarkUITests`):
     /// the same screen in another state, so the findings that are justified for the grid apply to it as well. The bell has no entry of its own.
@@ -91,6 +95,11 @@ enum AuditAllowlist {
 
     /// The sheets of the friends (#427): "Kontakt festhalten", "Neue Person" and the sheet that takes people over, in the default size and in AX5/dark.
     private static let friendSheetScreens = withLargeText(["Kontakt festhalten", "Neue Person", "Personen übernehmen"])
+
+    /// The sheets of the finance area (S2b): "Konto-Blatt" and "Stände eintragen"; with the overview and the history they are the screens
+    /// measured with `--collect-all` (run 49066158536 of 2026-12-13, 4 iterations at the default size).
+    private static let financeSheetScreens = ["Finanzen › Konto-Blatt", "Finanzen › Stände eintragen"]
+    private static let financeScreens = financeSheetScreens + ["Finanzen › Übersicht", "Finanzen › Verlauf"]
 
     /// The start sheet with the reading plan card and the setup sheet of a plan (#239), in the default size and in AX5/dark.
     private static let readingPlanSheetScreens = withLargeText(["Bible Study › Leseplan anlegen", "Bible Study starten (Leseplan)"])
@@ -325,6 +334,11 @@ enum AuditAllowlist {
             + "default size (6 findings before, 4 after, three repetitions each). Contrast on tint is a design question (#188)."),
 
         // MARK: Dynamic Type
+        Entry(auditType: .dynamicType, labels: [
+            #"\d\d:00"#, #"HEUTE · KW \d+"#, #"[A-Z][a-zäöü]+, \d+\. [A-Z][a-zä]+\.?"#,
+        ], screens: plannerGridStates, reason:
+            "Same time-proportional hour ticks and width-fitted date title as Planen (Tag) below (#188, PL16b). "
+            + "Run 49708935747 identified these labels in the three states of the same day. The AX5 audit stays separate."),
         Entry(auditType: .dynamicType, labels: ["\\d\\d:\\d\\d"] + gridCellLabels, screens: ["Planen (Tag)", "Planen (Abend)", "Planen (Tag, Erinnerung)"], reason:
             "Hour labels and entries of the hour grid of \"Planen\": the grid is time-proportional (fixed height per hour), so its texts are "
             + "text styles but cannot grow with the size; the audit reports the partial support. Plan g3-uitests-a11y: the grid stays "
@@ -535,6 +549,44 @@ enum AuditAllowlist {
             "The value of the three circle pickers (the selected period, a `UILabel` the system draws for the menu style of `Picker`): \"may be "
             + "clipped\" in 4 of 4 repetitions at the default size (collect run 48947105098) and at AX5/dark (collect run 48949330838), also with "
             + "the label of the row on one line. The value is a single line the system lays out next to the label."),
+        // MARK: Finance (S2b)
+        Entry(auditType: .contrast, labels: ["Abbrechen", "Sichern"], screens: financeSheetScreens, reason:
+            "The buttons of the navigation bar of the two finance sheets (account sheet, \"Stände eintragen\"): \"Contrast failed\" in 4 of 4 "
+            + "repetitions at the default size (collect run 49066158536 of 2026-12-13, 4 iterations). The same `Button` in a `ToolbarItem` as on "
+            + "the friends sheets, the sheets of the reading plan and the picker sheets above: text the system draws on the glass of the bar, no "
+            + "colour of our own to change (#188, \"Schrift auf Liquid Glass\"). The sheets have no other finding of this type."),
+        Entry(auditType: .dynamicType, labels: ["Abbrechen", "Sichern", "", "-"], screens: financeSheetScreens, reason:
+            "The buttons of the navigation bar of the two finance sheets: \"partially unsupported\" in 4 of 4 repetitions (collect run "
+            + "49066158536); the same `Button` in a `ToolbarItem` as on the friends sheets (see the entries above), its text grows in the AX5 "
+            + "run. The unnamed elements (\"\" and \"-\", each in 1 of 4 repetitions, never both) are the generic one-per-run finding without an "
+            + "element that the entries above record for the other sheets."),
+        Entry(auditType: .textClipped, labels: ["Neues Konto", "Stände eintragen"], screens: financeScreens, reason:
+            "The title of the navigation bar of the two sheets (a `UILabel` of the system, \"Neues Konto\", \"Stände eintragen\"): \"may be "
+            + "clipped\" in 4 of 4 repetitions at the default size (collect run 49066158536), like the titles of the friends sheets above. On "
+            + "\"Übersicht\" the same text is the row \"Stände eintragen\" (a `Label` in a `Button` in a list row, a single line of 167 pt "
+            + "on a 402 pt screen, text style `.body`): reported in 4 of 4 repetitions although nothing cuts it off; at AX5 the row wraps."),
+        Entry(auditType: .dynamicType, labels: [
+            "Konto hinzufügen", "Spanne der Schätzung", "Verschlüsselung der Sicherung",
+        ], screens: ["Finanzen › Übersicht", "Einstellungen › Finanzen"], reason:
+            "The button row \"Konto hinzufügen\" of the overview (a `Label` in a `Button` in a list row) and the two labelled rows of the settings "
+            + "page (\"Spanne der Schätzung\": a `LabeledContent` in a `Stepper`; \"Verschlüsselung der Sicherung\": a `LabeledContent` in a "
+            + "`NavigationLink`): \"partially unsupported\" in 4 of 4 repetitions at the default size (collect run 49066158536). All three use "
+            + "text styles; same finding as for the button rows and the labelled rows of the friends and backup pages above."),
+        Entry(auditType: .dynamicType, labels: [
+            "Art", "Girokonto", "Zählt als liquide", "Datum", "Verlauf", "Wische über einen Stand, um ihn zu löschen\\.",
+            "\\d+\\. [A-Za-zäöü]+ \\d{4}", "[\\d.]+,\\d\\d.€", "Stand vom .*",
+            "(?s)Optional\\. Der Stand gilt für heute; .*", "(?s)Leere Felder bleiben beim letzten Stand\\. .*",
+        ], screens: financeSheetScreens + ["Finanzen › Verlauf"], reason:
+            "The labelled rows, footers and history rows of the two sheets and the history (picker \"Art\" with its value, the switch, the date "
+            + "picker, the section header and footer, a row with its date and amount): \"partially unsupported\" for one to five of them per "
+            + "run, in 1 of 4 repetitions each, except the footers (\"Leere Felder …\" 4 of 4, \"Optional. …\" 3 of 4); never the same one in "
+            + "every repetition (collect run 49066158536). The generic finding of the labelled rows and footers above; every text uses a text "
+            + "style and grows in the AX5 run."),
+        Entry(auditType: .textClipped, labels: ["(?s)Optional\\. Der Stand gilt für heute; .*"], screens: ["Finanzen › Konto-Blatt"], reason:
+            "The footer of the first balance on the account sheet: a plain `Text` in a `Section` footer without a line limit, in a form that "
+            + "grows with the text size; \"may be clipped\" in 3 of 4 repetitions at the default size (collect run 49066158536), the same "
+            + "finding as for the footers of the backup and friends pages above. The footer wraps and no frame of the app cuts it off."),
+
         // MARK: Recipe screens and settings (G1, G2)
         Entry(auditType: .contrast, labels: [
             "Das Rezept wird als Notiz im Ordner „Rezepte“ gespeichert\\. .*",
@@ -807,7 +859,7 @@ enum AuditAllowlist {
                         abandoned = true
                         throw ConfirmationAborted()
                     }
-                    return Set(try rejectedFindings(app, screen: screen, pass: pass).map(\.key))
+                    return try rejectedFindings(app, screen: screen, pass: pass)
                 }
             } catch is ConfirmationAborted {
                 for finding in rejected {
@@ -892,10 +944,15 @@ enum AuditAllowlist {
         stats.findings += findings.count
         return findings.filter { !isAccepted($0.issue, element: $0.element) }.map { finding in
             let element = finding.element
+            let frame = element?.frame
             let message = "\(screen): \(finding.issue.compactDescription) | \(finding.issue.detailedDescription) | "
-                + "label=\(element?.label ?? "-") id=\(element?.identifier ?? "-") frame=\(element?.frame ?? .zero)"
+                + "label=\(element?.label ?? "-") id=\(element?.identifier ?? "-") frame=\(frame ?? .zero)"
+            let clipping = finding.issue.auditType == .textClipped
+                ? AuditFinding.ClippingEvidence(description: "\(finding.issue.compactDescription)|\(finding.issue.detailedDescription)",
+                                                 frame: frame.flatMap { $0.isEmpty ? nil : $0 })
+                : nil
             return AuditFinding(key: "\(finding.issue.auditType.rawValue)|\(finding.issue.compactDescription)|\(element?.label ?? "-")",
-                                message: message, isDynamicType: finding.issue.auditType == .dynamicType)
+                                message: message, isDynamicType: finding.issue.auditType == .dynamicType, clippingEvidence: clipping)
         }
     }
 

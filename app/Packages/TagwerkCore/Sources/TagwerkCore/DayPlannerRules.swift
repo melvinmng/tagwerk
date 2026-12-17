@@ -17,7 +17,7 @@ public enum Variety: String, Sendable, Codable, CaseIterable, Hashable {
     }
 }
 
-/// The optional movement block (design §11). The planner of the first stage does not place it yet.
+/// The optional movement block (design §11).
 public struct MovementRule: Sendable, Hashable, Codable {
     public var isEnabled: Bool
     public var durationMinutes: Int
@@ -87,4 +87,48 @@ public enum DayPlannerConstants {
     public static let exhaustiveLimit = 7
     /// Free time of at least this length between two blocks counts as relief when no recovery length is set.
     public static let defaultSeparationMinutes = 15
+}
+
+extension MovementRule {
+    /// A calendar identity outside the task key namespace, also used in persisted previews and undo.
+    public static func key(for day: PlanDay) -> String {
+        String(format: "tagwerk://recovery/%04d-%02d-%02d", day.year, day.month, day.day)
+    }
+
+    public static func isMovementURL(_ url: URL?) -> Bool {
+        url?.scheme == "tagwerk" && url?.host() == "recovery" && (url?.pathComponents.count ?? 0) > 1
+    }
+
+    func applies(to day: PlanInputDay, input: PlanInput) -> Bool {
+        isEnabled && input.scope == .day && day.day >= input.today && day.hours != nil && !day.hasMovement
+            && weekdays.contains(day.day.weekday(in: day.calendar)) && (15...90).contains(durationMinutes)
+            && (0..<1440).contains(windowStartMinutes) && (1...1440).contains(windowEndMinutes)
+    }
+
+    func firstStart(on day: PlanInputDay, gaps: [DayGap]) -> Int? {
+        let earliest = day.elapsedMinutes(forWall: windowStartMinutes)
+        let latest = day.elapsedMinutes(forWall: windowEndMinutes)
+        for gap in gaps {
+            let start = DayPlanSolver.roundedUp(max(earliest, gap.start))
+            if start + durationMinutes <= min(latest, gap.end),
+               day.elapsedMinutes(forWall: day.wallMinutes(forElapsed: start)) == start {
+                return start
+            }
+        }
+        return nil
+    }
+
+    /// Recheck the exact preview time. Existing events and blocks have buffers, siblings of this
+    /// proposal only exclude their own intervals, just as in the task decoder.
+    public func permits(startMinutes: Int, minutes: Int, input: PlanInput, siblings: [Range<Int>]) -> Bool {
+        guard let day = input.days.first, applies(to: day, input: input), minutes == durationMinutes,
+              (0..<1440).contains(startMinutes) else { return false }
+        let start = day.elapsedMinutes(forWall: startMinutes)
+        let range = start..<(start + minutes)
+        guard day.wallMinutes(forElapsed: start) == startMinutes,
+              !siblings.contains(where: { $0.overlaps(range) }) else { return false }
+        let from = day.day == input.today ? input.nowMinutes : nil
+        let gaps = freeGaps(day, fromMinutes: from).map { DayGap(start: max(start, $0.lowerBound), end: $0.upperBound) }
+        return firstStart(on: day, gaps: gaps) == start
+    }
 }

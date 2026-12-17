@@ -9,6 +9,7 @@ enum SettingsAnchor: String, CaseIterable {
     case buffer
     case github
     case notifications
+    case waitingFollowUp
     case access
     case setup
 
@@ -19,6 +20,7 @@ enum SettingsAnchor: String, CaseIterable {
         case .buffer: "Puffer"
         case .github: "GitHub"
         case .notifications: "Benachrichtigungen"
+        case .waitingFollowUp: "Nachfassen vorausgewählt"
         case .access: "Zugriff"
         case .setup: "Einrichtung erneut starten"
         }
@@ -158,6 +160,7 @@ enum SettingsSearchIndex {
         .init(page: .quietHours, keywords: "Nicht stören, Stille, Nacht, Fokus-Filter, Benachrichtigungen"),
         .init(page: .friends, keywords: "Kontakte, Melden, Ampel, Rhythmus, Kreise, Besuch, Treffen, Telefonat"),
         .init(page: .dayPlanner, keywords: "Tag planen, Anspruch, Abwechslung, Fokuslänge, Pause, Erholung, Aufgaben abwechseln, Regeln"),
+        .init(page: .finance, keywords: "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel"),
     ]
 
     // MARK: Single settings
@@ -228,11 +231,20 @@ enum SettingsSearchIndex {
         .init("dayPlanner.variety", "Abwechslung", on: .dayPlanner, keywords: "Anspruch, Aufgaben abwechseln, leicht, stark, Tag planen"),
         .init("dayPlanner.focus", "Fokuslänge", on: .dayPlanner, keywords: "Konzentration, am Stück, anspruchsvolle Aufgaben, Minuten"),
         .init("dayPlanner.recovery", "Pause nach einer Fokusstrecke", on: .dayPlanner, keywords: "Erholung, Pause, freie Zeit"),
+        .init("dayPlanner.movement", "Bewegungsblock", on: .dayPlanner, keywords: "Bewegung, Sport, Zeitfenster, Wochentage"),
         .init("dayPlanner.listDefaults", "Standard-Anspruch je Liste", on: .dayPlanner, keywords: "Anspruch, Listen, niedrig, mittel, hoch"),
+        // Finanzen
+        .init("finance.enabled", "Finanzen verwenden", on: .finance, keywords: "Modul, Geld, Konten"),
+        .init("finance.lock", "Finanzen mit Face ID schützen", on: .finance, keywords: "Sperre, Gerätecode, Entsperren"),
+        .init("finance.deleteAll", "Alle Finanzdaten löschen", on: .finance, keywords: "Entfernen, Zurücksetzen"),
         .init("notifications.github", "GitHub-Issues", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben, Fristen"),
         .init("notifications.reminders", "Erinnerungen", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.local", "Lokale Aufgaben", anchor: .notifications, keywords: "Benachrichtigungen, Aufgaben"),
         .init("notifications.deadlines", "Deadline-Termine", anchor: .notifications, keywords: "Benachrichtigungen, Fristen, Klausuren"),
+        .init("notifications.waitingFollowUps", "Wiedervorlagen", anchor: .notifications,
+              keywords: "Warte auf, Nachfassen, Wiedervorlage, Benachrichtigungen, Aufgaben"),
+        .init("waiting.defaultFollowUp", "Nachfassen vorausgewählt", anchor: .waitingFollowUp,
+              keywords: "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche"),
         .init("access.permissions", "Zugriff", anchor: .access, keywords: "Health, Kalender, Erinnerungen, Benachrichtigungen, Berechtigungen, Erlauben"),
         .init("github.account", "GitHub", anchor: .github, keywords: "Anmelden, Abmelden, Konto, Issues, Login"),
         .init("setup.restart", "Einrichtung erneut starten", anchor: .setup, keywords: "Einrichtung, Willkommen, Neu starten"),

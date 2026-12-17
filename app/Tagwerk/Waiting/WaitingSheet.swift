@@ -60,6 +60,7 @@ struct WaitingSheet: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
         .presentationDetents([.large])
     }
 }
@@ -91,6 +92,7 @@ struct WaitingFormSections: View {
     @State private var showsDatePicker: Bool
     @State private var pickedDate: Date
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(model: WaitingSheetModel) {
         self.model = model
@@ -111,6 +113,7 @@ struct WaitingFormSections: View {
                     ForEach(suggestions, id: \.self) { suggestion in
                         Button { model.pick(suggestion) } label: { chip(suggestion.name, isSelected: false) }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(suggestion.name)
                             .accessibilityIdentifier(AccessibilityID.Waiting.suggestion(suggestion.name))
                     }
                 }
@@ -125,6 +128,7 @@ struct WaitingFormSections: View {
                     let isSelected = model.isSelected(quick)
                     Button { select(quick) } label: { chip(quick.title, isSelected: isSelected) }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(quick.title)
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .accessibilityIdentifier(AccessibilityID.Waiting.followUpChoice(quick.key))
                 }
@@ -175,11 +179,16 @@ struct WaitingFormSections: View {
 
     private func chip(_ text: String, isSelected: Bool) -> some View {
         HStack(spacing: 4) {
-            if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
-            Text(text)
+            if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
+            if typeSize.isAccessibilitySize {
+                WrappingTextLabel(text: text, style: .subheadline)
+            } else {
+                Text(text).font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .font(.subheadline)
         .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .frame(minHeight: 44)
         .background(Capsule().fill(isSelected ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill)))
         .overlay(Capsule().strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))

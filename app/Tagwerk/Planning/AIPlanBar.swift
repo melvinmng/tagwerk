@@ -17,11 +17,13 @@ struct AIPlanBar: View {
     private var planning: PlanningModel { environment.planning }
     /// Only the results of this kind of plan: the day shows the day plan, week and month the period plan.
     private var batches: [SuggestionBatch] {
-        (pageExtras?.suggestionBatches ?? planning.suggestionBatches).filter { ($0.scope == .day) == (scope == .day) }
+        (pageExtras?.suggestionBatches ?? planning.suggestionBatches)
+            .filter { ($0.scope == .day) == (scope == .day) && $0.origin == .ai }
     }
     private var suggestions: [PlanSuggestion] { batches.flatMap(\.suggestions) }
     private var unscheduledCount: Int { batches.reduce(0) { $0 + $1.unscheduled.count } }
     private var riskCount: Int { batches.reduce(0) { $0 + $1.risks.count } }
+    private var warnings: [DayPlanWarning] { batches.flatMap(\.warnings) }
 
     /// Hidden when the whole period lies in the past.
     var isVisible: Bool { pageExtras != nil || planning.days.contains { !$0.isPast } }
@@ -44,7 +46,8 @@ struct AIPlanBar: View {
         if !environment.ai.isSignedIn {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
-                Text("Mit ChatGPT planen: in Einstellungen › KI anmelden").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Mit ChatGPT planen: in Einstellungen › KI anmelden"),
+                                  style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
             }
         } else if planner.isPlanning {
             HStack(spacing: 8) {
@@ -60,7 +63,7 @@ struct AIPlanBar: View {
             if let notice = planner.notice {
                 Text(notice).foregroundStyle(.secondaryText)
             }
-            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 {
+            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 && warnings.isEmpty {
                 actions(retry: isFailed)
             } else {
                 summary
@@ -79,6 +82,10 @@ struct AIPlanBar: View {
     private var summary: some View {
         if let text = batches.compactMap(\.summary).last {
             Label(text, systemImage: "sparkles").font(.subheadline).foregroundStyle(.primary)
+        }
+        ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+            let text = DayPlanText.warning(warning) { key in suggestions.first { $0.taskKey == key }?.title ?? key }
+            Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
         }
         // In the day, longer hours and moves are rows of the bar (mockup AO1); the grid shows the blocks.
         if scope == .day {
@@ -193,7 +200,7 @@ struct AIPlanBar: View {
     /// The button that starts planning: a whole sentence per scope, so that translations can inflect it.
     static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
-        case .day: String(localized: "Tag planen")
+        case .day: String(localized: "Mit KI planen")
         case .week: String(localized: "Woche planen")
         case .month: String(localized: "Monat planen")
         }
@@ -218,7 +225,7 @@ struct PlanResultSheet: View {
     @State private var editing: TaskItem?
 
     private var batches: [SuggestionBatch] {
-        environment.planning.suggestionBatches.filter { ($0.scope == .day) == (scope == .day) }
+        environment.planning.suggestionBatches.filter { ($0.scope == .day) == (scope == .day) && $0.origin == .ai }
     }
 
     var body: some View {
@@ -277,13 +284,12 @@ struct UnscheduledRow: View {
         let facts = environment.planning.facts(for: entry)
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text(entry.title).lineLimit(2)
-                    Spacer(minLength: 0)
-                    if let priority = facts.priority { PriorityMark(mark: priority) }
+                WrappingTextLabel(text: entry.title, style: .headline)
+                let details = [facts.priority?.text, facts.moveTarget?.text, facts.due?.text, facts.effort].compactMap { $0 }
+                if !details.isEmpty {
+                    WrappingTextLabel(text: details.joined(separator: " · "), style: .caption1)
                 }
-                SuggestionCapsules(facts: facts)
-                Text(entry.reason).font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: entry.reason, style: .caption1, color: UIColor(named: "TextSecondary") ?? .label)
             }
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
         }
@@ -297,7 +303,7 @@ enum SuggestionText {
         switch suggestion.kind {
         case .dayChange: "clock.badge"
         case .move: "arrow.uturn.right"
-        case .block, .assignment: "sparkles"
+        case .block, .assignment: suggestion.isMovement ? "figure.walk" : (suggestion.isRuleBased ? "list.bullet.indent" : "sparkles")
         }
     }
 

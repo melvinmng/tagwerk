@@ -24,7 +24,8 @@ struct WaitingEditorSection: View {
             WaitingFormSections(model: entry)
             WaitingPlanningSection(model: entry)
             Section {
-                Text(entry.footer).font(.footnote).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: entry.footer, style: .footnote,
+                                  color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
             }
         }
     }

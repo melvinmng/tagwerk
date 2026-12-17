@@ -13,6 +13,7 @@ enum BackupCoverage {
         "PendingHealthDeletion": "Open deletions in Health; tied to this device's Health store.",
         "ChatThreadRecord": "The chat history with the assistant; not part of the backup by design (open question in the plan).",
         "FriendSuggestionDismissal": "Calendar suggestions the user declined; keyed by calendar event identifiers of this device, so they mean nothing on another one.",
+        "AppliedDayPlanRecord": "The blocks the day planner wrote for today, kept for \"Rückgängig\"; keyed by calendar event identifiers of this device and ends with the day, so it means nothing on another device.",
         "CalendarAlarmRecord": "Which calendar events got the default alarms and what they carried before; keyed by calendar identifiers of this device, so it means nothing on another one.",
     ]
 }

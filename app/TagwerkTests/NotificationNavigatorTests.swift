@@ -45,6 +45,25 @@ struct NotificationNavigatorTests {
         #expect(navigator.takeRoute(taskList: list) == .tasksTab)
     }
 
+    @Test func tapOnFollowUpOfAVanishedTask_opensTasksTab() async throws {
+        // The follow-up notification carries the same target as a due notification; a task that is gone leads to the tab.
+        let list = TaskListModel(providers: [local])
+        await list.reload()
+        let id = TaskID(source: .local, rawValue: "weg")
+        let calendar = testCalendar()
+        let now = testNow()
+        let today = PlanDay(date: now, calendar: calendar)
+        let followUp = FollowUpReminder(taskID: id, title: "Weg", day: today.adding(days: 1, calendar: calendar),
+                                        since: today, personName: "")
+        let rules = NotificationRules(leadTimeMinutes: 120, includesDeadlineCalendars: false)
+        let planned = try #require(notificationPlan(tasks: [], deadlineEvents: [], followUps: [followUp],
+                                                    rules: rules, now: now, calendar: calendar).first)
+        #expect(planned.id == PlannedNotification.identifier(forFollowUpOf: id))
+        let navigator = NotificationNavigator()
+        navigator.receive(NotificationPayload.userInfo(for: planned.target))
+        #expect(navigator.takeRoute(taskList: list) == .tasksTab)
+    }
+
     @Test func targetBeforeLoad_appliedAfterLoad() async {
         github.tasks = [makeTask("Issue", source: .github, due: nil)]
         let list = TaskListModel(providers: [github])

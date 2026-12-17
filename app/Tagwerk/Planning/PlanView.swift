@@ -12,6 +12,10 @@ struct PlanView: View {
     @State private var planningDateFor: TaskItem?
     @State private var dueDateFor: TaskItem?
     @State private var creatingEvent = false
+    /// The event probe opened from the "＋" menu (or by the UI test argument).
+    @State private var probe: EventProbeLaunch?
+    /// The scenario of `-TagwerkUITestProbe` opens once per launch, not at every return to the tab.
+    @State private var openedProbeScenario = false
     @State private var preparingDeadline: ImportantDeadline?
     /// Width of the window; the date title takes the longest form that fits next to the bar buttons (PL16b).
     @State private var windowWidth: CGFloat = 0
@@ -132,7 +136,15 @@ struct PlanView: View {
                 // Search and ＋ share one glass area; the assistant stays apart on the outside.
                 ToolbarItem(placement: .topBarTrailing) { SearchButton() }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { creatingEvent = true } label: { Label("Neuer Termin", systemImage: "plus") }
+                    Menu {
+                        Button { creatingEvent = true } label: { Label("Neuer Termin", systemImage: "calendar.badge.plus") }
+                            .accessibilityIdentifier(AccessibilityID.EventProbe.menuNewEvent)
+                        Button { probe = EventProbeLaunch(draft: model.newEventDraft(on: model.anchor)) } label: {
+                            Label("Termin probieren …", systemImage: "scope")
+                        }
+                        .accessibilityIdentifier(AccessibilityID.EventProbe.menuProbe)
+                    } label: { Label("Hinzufügen", systemImage: "plus") }
+                        .accessibilityIdentifier(AccessibilityID.EventProbe.plusMenu)
                 }
                 AssistantToolbarItems { .planning(scope: model.scope, anchor: model.anchor) }
             }
@@ -141,8 +153,16 @@ struct PlanView: View {
                 model.runsBackgroundLoads = true
                 await model.reload()
             }
+            // The seeded calendar and its task blocks are installed after the first appearance of the tab.
+            .task(id: environment.isDemoDataReady) {
+                guard environment.isDemoDataReady, let name = UITestMode.probeScenario, !openedProbeScenario else { return }
+                openedProbeScenario = true
+                probe = EventProbeScenario.launch(named: name, planning: model)
+            }
             .refreshable { await model.taskList.reload(); await model.reload() }
             .onChange(of: model.taskList.items) { _, _ in Task { await model.reload() } }
+            // A new, changed or ended waiting mark changes what rests and what is due, without a change of the listed tasks.
+            .onChange(of: model.taskList.waitingMarks) { _, _ in Task { await model.reload() } }
             .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingDecision, titleVisibility: .visible) {
                 Button("Mitverschieben") { Task { await model.resolveBlocks(move: true) } }
                 Button("Blöcke löschen", role: .destructive) { Task { await model.resolveBlocks(move: false) } }
@@ -167,6 +187,7 @@ struct PlanView: View {
                 }
             }
             .sheet(isPresented: $creatingEvent) { EventEditSheet(model: model, existing: nil, day: model.anchor) }
+            .eventProbeSheet(planning: model, launch: $probe)
             .sheet(item: $preparingDeadline) { deadline in
                 PreparationSheet(deadline: deadline, model: model)
             }

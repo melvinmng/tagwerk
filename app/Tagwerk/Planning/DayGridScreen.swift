@@ -24,6 +24,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @Environment(\.dayPageExtras) private var pageExtras
     @Environment(\.isPagePreview) private var isPreview
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(AppEnvironment.self) private var environment
     @State private var isDragging = false
     @State private var canvasFrame: CGRect = .zero
     /// The task dragged from the panel. A gesture state: the system resets it when the drag ends or is cancelled (for
@@ -294,6 +295,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         model.showsOverdue(on: plan.day) ? model.overdue.filter { !toScheduleIDs.contains($0.id) } : []
     }
     private var openToday: [TaskItem] { plan.openToday.filter { !toScheduleIDs.contains($0.id) } }
+    /// Due follow-ups of waiting tasks and the hint for the resting ones: today's page only (the rule always reads today).
+    private var followUps: [TaskItem] { plan.day == model.today ? model.followUps.filter { !toScheduleIDs.contains($0.id) } : [] }
+    private var showsDormantHint: Bool { plan.day == model.today && model.dormantCount > 0 }
     /// "Von heute übrig" on the next planning day once today is over (MP2).
     private var leftovers: [TaskItem] { model.leftovers(on: plan.day).filter { !toScheduleIDs.contains($0.id) } }
     private var commitTitle: String { DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar) }
@@ -303,7 +307,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @ViewBuilder
     private var dayPanel: some View {
         let planned = model.timelessTasks(for: plan).filter { !toScheduleIDs.contains($0.id) }
-        if !(planned.isEmpty && openToday.isEmpty && overdueToday.isEmpty && toSchedule.isEmpty && leftovers.isEmpty) {
+        if !(planned.isEmpty && openToday.isEmpty && overdueToday.isEmpty && toSchedule.isEmpty && leftovers.isEmpty
+               && followUps.isEmpty && !showsDormantHint) {
             let dragging = taskDrag != nil
             VStack(spacing: 0) {
                 panelHeader(planned)
@@ -313,9 +318,17 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             panelSection(String(localized: "Noch einzuplanen"), toSchedule, commit: nil)
                             panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
+                            panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
+                                         identifier: AccessibilityID.PlanWaiting.followUp, showsFollowUpMenu: true)
                             panelSection(DayPanelText.dueSectionTitle(day: plan.day, today: model.today, calendar: model.calendar),
                                          openToday, commit: .assign)
                             panelSection(String(localized: "Überfällig"), overdueToday, commit: .assign, isOverdue: true)
+                            if showsDormantHint {
+                                DormantHintRow(count: model.dormantCount, nextFollowUp: model.nextFollowUpDay, calendar: model.calendar) {
+                                    environment.showWaiting()
+                                }
+                                .padding(.top, 8)
+                            }
                         }
                         .padding(.horizontal, 10)
                         .padding(.bottom, 8)
@@ -345,29 +358,18 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
         let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(ProjectBoardFlowLayout(spacing: 6))
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
-            // With accessibility text sizes the parts stack, so no text is cut off.
-            let stacked = typeSize.isAccessibilitySize
-            (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))) {
-                if !toSchedule.isEmpty {
-                    let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
-                    Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
+            HStack(spacing: 6) {
+                layout {
+                    panelHeaderLabels(count: planned.count, minutes: minutes)
                 }
-                Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
-                Text(toSchedule.isEmpty ? "\(planned.count) · \(CapacityText.duration(minutes))" : "\(planned.count)")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
-                if !openToday.isEmpty {
-                    Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
-                }
-                if !leftovers.isEmpty {
-                    Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
-                }
-                if !overdueToday.isEmpty {
-                    Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-                }
-                if !stacked { Spacer() }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
                 Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
             }
             .padding(.horizontal, 14)
@@ -378,15 +380,42 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
     }
 
+    @ViewBuilder
+    private func panelHeaderLabels(count: Int, minutes: Int) -> some View {
+        if !toSchedule.isEmpty {
+            let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
+            Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
+        }
+        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+        Text(toSchedule.isEmpty ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
+            .font(.subheadline).foregroundStyle(.secondaryText)
+        if !openToday.isEmpty {
+            Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
+        }
+        if !followUps.isEmpty {
+            Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+        }
+        if !leftovers.isEmpty {
+            Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+        }
+        if !overdueToday.isEmpty {
+            Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+        }
+    }
+
     /// What the row button does: commit the task to the shown day, or move it there with its blocks (leftovers).
     private enum Commit { case assign, move }
 
     @ViewBuilder
-    private func panelSection(_ title: String, _ tasks: [TaskItem], commit: Commit?, isOverdue: Bool = false) -> some View {
+    private func panelSection(_ title: String, _ tasks: [TaskItem], commit: Commit?, isOverdue: Bool = false,
+                              identifier: String? = nil, showsFollowUpMenu: Bool = false) -> some View {
         if !tasks.isEmpty {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(isOverdue ? Color.orangeText : Color.secondaryText)
+            let header = Text(title).font(.caption.weight(.semibold)).foregroundStyle(isOverdue ? Color.orangeText : Color.secondaryText)
                 .padding(.top, 8).padding(.bottom, 2)
-            ForEach(tasks) { task in panelRow(task, commit: commit, isOverdue: isOverdue) }
+            if let identifier { header.accessibilityIdentifier(identifier) } else { header }
+            ForEach(tasks) { task in
+                panelRow(task, commit: commit, isOverdue: isOverdue, showsFollowUpMenu: showsFollowUpMenu)
+            }
         }
     }
 
@@ -415,55 +444,55 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     @ViewBuilder
-    private func panelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool) -> some View {
+    private func panelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool, showsFollowUpMenu: Bool = false) -> some View {
         if let move = moveSuggestions[task.id.key] {
             MoveSuggestionRow(suggestion: move)
         } else {
-            plainPanelRow(task, commit: commit, isOverdue: isOverdue)
+            plainPanelRow(task, commit: commit, isOverdue: isOverdue, showsFollowUpMenu: showsFollowUpMenu)
         }
     }
 
-    private func plainPanelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool) -> some View {
-        HStack(spacing: 8) {
+    private func plainPanelRow(_ task: TaskItem, commit: Commit?, isOverdue: Bool, showsFollowUpMenu: Bool) -> some View {
+        let largeText = typeSize.isAccessibilitySize
+        let layout = largeText ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             // Mockup 6A: the title area opens the task and its menu; the grip beside it only drags. The grip is not
             // inside the menu's region, so a drag cannot also count as the long press that opens the menu (#304).
-            HStack(spacing: 8) {
+            layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(task.title).font(.subheadline).lineLimit(2)
-                    Text(rowDetails(task, isOverdue: isOverdue)).font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                    WrappingTextLabel(text: task.title, style: .subheadline)
+                    WrappingTextLabel(text: rowDetails(task, isOverdue: isOverdue), style: .caption1,
+                                      color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                 }
-                Spacer(minLength: 4)
                 if let progress = model.sessionProgress[task.id], toScheduleIDs.contains(task.id) {
                     Text("noch \(CapacityText.duration(progress.remaining))").font(.caption.weight(.semibold)).foregroundStyle(.greenText)
-                }
-                if let priority = task.priority {
-                    Text(priority.label).font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(priority == .p1 ? Color.red.opacity(0.25) : Color.secondary.opacity(0.2), in: Capsule())
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { onPlanTask(task) }
             .contextMenu { TaskContextMenu(item: task, actions: menuActions(task)) }
-            if let commit {
-                Button(commitTitle) {
-                    let day = plan.day
-                    Task {
-                        switch commit {
-                        case .assign: await model.commitToShownDay(task.id)
-                        case .move: await model.moveTask(task.id, to: day)
+            HStack(spacing: 8) {
+                if let commit {
+                    Button(commitTitle) {
+                        let day = plan.day
+                        Task {
+                            switch commit {
+                            case .assign: await model.commitToShownDay(task.id)
+                            case .move: await model.moveTask(task.id, to: day)
+                            }
                         }
                     }
+                    .buttonStyle(.bordered).controlSize(largeText ? .regular : .small)
                 }
-                .buttonStyle(.bordered).controlSize(.small)
+                if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
+                grip(task)
             }
-            grip(task)
         }
         .padding(.leading, 4)
         .opacity(taskDrag?.task.id == task.id ? 0.4 : 1)
     }
 
-    /// Effort (or reserved recurring effort) · due · ↻ · source.
+    /// Effort (or reserved recurring effort) · due · priority · source.
     private func rowDetails(_ task: TaskItem, isOverdue: Bool) -> String {
         var parts: [String] = []
         if let progress = model.sessionProgress[task.id] {
@@ -479,7 +508,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         } else if isOverdue, let planned = model.planStore.assignment(for: task.id) {
             parts.append(String(localized: "geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))"))
         }
+        if let priority = task.priority {
+            parts.append(String(localized: "Priorität \(priority.rawValue)"))
+        }
         parts.append(task.container.name)
+        // A waiting task that stays on the page carries its badge; a due follow-up leads with its line.
+        if let note = DayWaitingText.rowNote(state: model.taskList.waitingState(of: task), info: model.taskList.waitingMarks[task.id.key],
+                                              today: model.today, calendar: model.calendar) {
+            parts.insert(note, at: 0)
+        }
         return parts.joined(separator: " · ")
     }
 

@@ -39,6 +39,7 @@ final class AppEnvironment {
     /// The lock session of the finance area; separate from the one of the notes.
     let financeLock: FinanceLock
     let taskList: TaskListModel
+    let financeTasks: FinanceTasks
     /// The one confirmation capsule ("Erledigt", "Vergeben", the plan's "Verschoben" …) with its timer; drawn by `undoCapsuleHost`.
     let undo = UndoCenter()
     let planning: PlanningModel
@@ -55,6 +56,8 @@ final class AppEnvironment {
     let ai: AIEnvironment
     /// "Tag/Woche/Monat planen" with ChatGPT; calls only on the user's tap.
     let planner: AIPlanner
+    /// "Tag planen" by rules, without AI and without the network; computes only on the user's tap (day planner design §6).
+    let dayPlanner: DayPlanner
     /// The assistant chat (design §8.3); sends only what the user writes.
     let assistant: AssistantModel
     /// Reads answers aloud (plan voice-chat).
@@ -103,6 +106,8 @@ final class AppEnvironment {
     /// The waiting marks ("Warte auf"): Tagwerk only, never written to a source. Person and note stay on this device (not in the
     /// AI planning, the assistant's tools, the widget or the watch).
     let waitingStore: WaitingStore
+    /// The finance data as the views read them: the switch of the module and the figures of the overview. Created at first use.
+    @ObservationIgnored private(set) lazy var finance = FinanceModel(store: financeStore, lock: financeLock, settings: settings)
     /// The actions on waiting marks and the sheet and questions they bring up. Created at first use.
     @ObservationIgnored private(set) lazy var waiting = WaitingModel(
         store: waitingStore, taskList: taskList, planning: planning, undo: undo,
@@ -262,7 +267,8 @@ final class AppEnvironment {
         self.notes = noteStore
         let authenticator: any DeviceOwnerAuthenticating = deviceOwnerAuthenticator ?? Self.makeDeviceOwnerAuthenticator()
         self.noteLock = NoteLock(settings: settings, authenticator: authenticator)
-        self.financeLock = FinanceLock(settings: settings, authenticator: authenticator)
+        let financeLock = FinanceLock(settings: settings, authenticator: authenticator)
+        self.financeLock = financeLock
         self.backup = BackupService(context: context, settings: settings, attachments: attachments,
                                     canProtectNotes: { authenticator.canAuthenticate() }, afterRestore: { [noteStore] in
             noteStore.ensureDefaultFolders()
@@ -275,7 +281,7 @@ final class AppEnvironment {
         let demoGitHubIssues = UITestMode.isGitHubTasksRequested ? DemoGitHubIssues(now: { UITestMode.now() }) : nil
         var taskProviders: [any TaskProvider] = [reminders, LocalTaskProvider(context: context)]
         if let demoGitHubIssues { taskProviders.append(DemoGitHubTaskProvider(issues: demoGitHubIssues)) }
-        let taskList = TaskListModel(providers: taskProviders)
+        let taskList = TaskListModel(providers: taskProviders, now: { UITestMode.now() })
         self.taskList = taskList
         let planStore = PlanStore(context: context)
         let suggestionStore = SuggestionStore(context: context)
@@ -317,6 +323,7 @@ final class AppEnvironment {
                                      defer { ai.modelFallbackNotice = false }
                                      return ai.modelFallbackNotice
                                  })
+        self.dayPlanner = DayPlanner(planning: planning, planner: planner, store: suggestionStore)
         planner.workAhead = { settings.aiWorkAhead }
         planner.longerDays = { AIPlanner.LongerDays(rawValue: settings.aiLongerDays) ?? .forDeadlines }
         planner.preferences = { settings.aiPlanningRules }
@@ -402,7 +409,8 @@ final class AppEnvironment {
             // The calendars Tagwerk shows: the default list reaches the events of those, not of calendars the user hid.
             eventsWithReminders: { [planning = self.planning] interval in
                 gateway.calendarAccessState == .fullAccess ? gateway.events(in: interval, calendarIDs: planning.readableCalendarIDs()) : nil
-            })
+            },
+            followUps: { [taskList] in taskList.followUpReminders })
         let healthStore = health ?? HealthKitStore()
         let intake = IntakeStore(context: context)
         let mirror = HealthMirror(store: intake, health: healthStore)
@@ -444,7 +452,10 @@ final class AppEnvironment {
                                    showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
                                    tasks: .live(taskList: taskList))
         self.friends = friends
-        self.financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        let financeStore = FinanceStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
+        self.financeStore = financeStore
+        let financeTasks = FinanceTasks(store: financeStore, settings: settings, lock: financeLock, taskList: taskList)
+        self.financeTasks = financeTasks
         let waitingStore = WaitingStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.waitingStore = waitingStore
         // The habit sources of the routines read the evening wrap-ups, the journal and the Bible Study sessions.
@@ -561,6 +572,7 @@ final class AppEnvironment {
             if await effort.didComplete(item, at: date) { await planning.reload() }
             // The task "Bei … melden" of a friend: the question "Kontakt festhalten?" follows.
             await MainActor.run { friends.taskCompleted(item.id) }
+            financeTasks.taskCompleted(item.id)
         }
         taskList.onHandedOver = { id in await planning.didHandOver(id) }
         taskList.onCompletionFailed = { id in await planning.didFailCompletion(id) }
@@ -592,6 +604,7 @@ final class AppEnvironment {
             now: { UITestMode.now() })
         self.projectProgress = projectProgress
         taskList.onCompletionChanged = { id, isCompleted in
+            if !isCompleted { financeTasks.balanceTaskReopened(id) }
             // "Rückgängig": the sample goes and a block that was cut gets its end back, before the plan reads again.
             if !isCompleted, await effort.didReopen(id) { await planning.reload() }
             await planning.didChangeCompletion(id, isCompleted: isCompleted)
@@ -1401,6 +1414,10 @@ final class AppEnvironment {
             hasher.combine(settings.deadlineCalendarNotifications)
             hasher.combine(settings.notifiedTaskSources)
             hasher.combine(settings.deadlineCalendarIDs)
+            // Follow-up days of the waiting marks and their switch (plan waiting-for S3).
+            hasher.combine(taskList.waitingMarks)
+            hasher.combine(taskList.detachedWaitingMarks)
+            hasher.combine(settings.waitingFollowUpNotifications)
             // Quiet hours; the bedtime counts while the window starts at it.
             hasher.combine(settings.quietHoursEnabled)
             hasher.combine(settings.quietHoursStartsAtBedtime)
@@ -1580,6 +1597,8 @@ final class AppEnvironment {
                 hasher.combine(day.deadlines)
             }
             hasher.combine(taskList.items)
+            // A waiting mark makes a task rest or return, which changes the counts of the widgets and the watch.
+            hasher.combine(taskList.waitingMarks)
             // Planning, moving back to the drawer or leaving a task on a past day changes the widget "Ungeplant"
             // without touching the events above.
             hasher.combine(planning.unplanned.map(\.id))

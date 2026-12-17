@@ -23,4 +23,6 @@ enum TasksDestination: Hashable {
     case friends
     /// The page of one friend.
     case friend(UUID)
+    /// A page of the finance area (the overview, later its other pages); the shell of `FinancePageView` guards all of them with the lock.
+    case finance(FinancePage)
 }

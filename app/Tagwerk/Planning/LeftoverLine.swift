@@ -11,9 +11,7 @@ struct LeftoverLine: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrowshape.turn.up.right").foregroundStyle(Color.accentColor)
                 // Wraps instead of being cut at accessibility text sizes.
-                Text(LeftoverSheetText.lineTitle(count: count)).font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: LeftoverSheetText.lineTitle(count: count), style: .subheadline)
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
             }
@@ -22,6 +20,7 @@ struct LeftoverLine: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(LeftoverSheetText.lineTitle(count: count))
         .accessibilityHint("Öffnet die Auswahl, wohin das Unerledigte soll")
     }
 }

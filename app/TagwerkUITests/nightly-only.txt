@@ -1,43 +1,106 @@
-# UI tests that run only in the nightly and manual full runs, not in the pull request set.
-# One test class (or Class/testMethod) per line; empty lines and lines starting with # are ignored.
-# app/test-all.sh turns every entry into -skip-testing:TagwerkUITests/<entry> when TAGWERK_UI_TEST_SET=pr.
-# Rationale: AX5/dark variants of the recipe and settings screens mostly check clipped text and contrast, which
-# change rarely; the AX5/dark variant of the four core screens (AccessibilityAuditLargeTextUITests) stays in the
-# pull request set. Re-evaluate with the data from the nightly runs.
+# Nightly and manual full runs include every test. PRs skip these exact classes or Class/testMethod entries.
+# Keep the core tabs at default size, backup coverage and functional workflows in PRs.
+# Explicit selections still run any of the following tests on a pushed commit.
 
-AccessibilityAuditRecipesLargeTextUITests
-
-# The evening variant of the AX5 audit is a nightly-only check as well (introduced with the evening audit work).
-AccessibilityAuditEveningLargeTextUITests
-
-# The AX5/dark variant of the default reminders pages (introduced with the time block default).
-ReminderDefaultsLargeTextUITests
-
-# The title of the plan header next to the bar buttons: the pull request set checks the rule with PlanHeaderLayoutTests (a render
-# test, no app launch); this test measures the real navigation bar and keeps the numbers of that render test honest.
-PlanHeaderLayoutUITests
-
-# Placement of the travel capsule in the grid needs the real layout; its contrast is checked by the render test (MarkerRenderContrastTests).
-TravelContrastUITests/testAttachmentSitsAboveItsEventInTheGrid
-
-# The collapse of overlapping entries needs the real grid; the decision by text size and width is checked by GridCollapseLayoutTests.
-PlanOverlapUITests/testOverlappingEntriesCollapseAtLargeText
-
-# The AX5/dark variant of the daily advice screens (introduced with the advice in the app).
+# Large text variants and layout checks covered by render and model tests in PRs.
 AccessibilityAuditAdviceLargeTextUITests
-
-# The AX5/dark variant of the reading plan screens (introduced with the reading plan, #239); the default-size audits stay in the pull request set.
+AccessibilityAuditEveningLargeTextUITests
+AccessibilityAuditRecipesLargeTextUITests
 BibleReadingPlanLargeTextUITests
-
-# The AX5/dark variant of the friends screens (list, page, contact sheet, import and add sheets, settings); the default-size audits stay in the pull request set.
-FriendsLargeTextUITests
-
-# The AX5/dark variant of the morning start with the friend suggestion and of the question after ticking off a friend's task; the default-size audit stays in the pull request set.
-FriendsMorningLargeTextUITests
-
-# The AX5/dark variant of the evening question about the friends; the default-size audit stays in the pull request set.
-FriendsEveningLargeTextUITests
+EventProbeLargeTextUITests
+FinanceCalculatorLargeTextUITests
+FinanceForecastLargeTextUITests
+FinanceLargeTextUITests
 FriendsCalendarLargeTextUITests
-
-# AX5/dark audits of "Warte auf" (#453): clipped text and contrast only; the default-size audits stay in the pull request set.
+FriendsEveningLargeTextUITests
+FriendsLargeTextUITests
+FriendsMorningLargeTextUITests
+PlanHeaderLayoutUITests
+PlanOverlapUITests/testOverlappingEntriesCollapseAtLargeText
+ReminderDefaultsLargeTextUITests
+TravelContrastUITests/testAttachmentSitsAboveItsEventInTheGrid
 WaitingLargeTextUITests
+WaitingTodayLargeTextUITests
+
+# Screen-specific accessibility sweeps. List methods so new tests in these classes still run on PRs.
+AccessibilityAuditAdviceUITests/testAuditAdviceCard
+AccessibilityAuditAdviceUITests/testAuditAdviceList
+AccessibilityAuditDayListLargeTextUITests/testAuditDayListLargestTextAndDark
+AccessibilityAuditDayListUITests/testAuditDayList
+AccessibilityAuditDayListUITests/testAuditDayListBelow
+AccessibilityAuditDayListUITests/testAuditDayListSchedule
+AccessibilityAuditDayPlannerLargeTextUITests/testAuditDayPlannerLargestTextAndDark
+AccessibilityAuditDayPlannerUITests/testAuditDayPlanner
+AccessibilityAuditEveningUITests/testAuditLeftoversInTheEvening
+AccessibilityAuditEveningUITests/testAuditWrapUpInTheEvening
+AccessibilityAuditLargeTextUITests/testAuditLargestTextAndDark
+AccessibilityAuditRecipesUITests/testAuditCreateRecipe
+AccessibilityAuditRecipesUITests/testAuditRecipeFolderAndNote
+AccessibilityAuditRecipesUITests/testAuditSettingsCapture
+AccessibilityAuditRecipesUITests/testAuditSettingsLanguages
+AccessibilityAuditRecipesUITests/testAuditSettingsProjectPicker
+AccessibilityAuditRecipesUITests/testAuditSettingsRepositoryPicker
+AccessibilityAuditRecipesUITests/testAuditSettingsSearch
+AccessibilityAuditRecipesUITests/testAuditSettingsShopping
+AccessibilityAuditRecipesUITests/testAuditSettingsSiri
+AccessibilityAuditRecipesUITests/testAuditSettingsVoice
+AccessibilityAuditRecipesUITests/testAuditShoppingRecipeEntry
+AccessibilityAuditRecipesUITests/testAuditShoppingTranslate
+AccessibilityAuditTaskLoadLargeTextUITests/testAuditDayPlannerSettingsLargestTextAndDark
+AccessibilityAuditTaskLoadLargeTextUITests/testAuditTaskEditorLargestTextAndDark
+AccessibilityAuditTaskLoadUITests/testAuditDayPlannerSettings
+AccessibilityAuditTaskLoadUITests/testAuditTaskEditor
+AccessibilityAuditUITests/testAuditBarcodeScan
+AccessibilityAuditUITests/testAuditLists
+AccessibilityAuditUITests/testAuditProjectProgress
+AccessibilityAuditUITests/testAuditSearch
+BibleReadingPlanProgressUITests/testOverviewAudit
+BibleReadingPlanProgressUITests/testStartSheetWithPlanAudit
+BibleReadingPlanUITests/testCreatePlanAudit
+EventProbeAlternativesUITests/testAlternativesAudit
+EventProbeAlternativesUITests/testAlternativesAuditInDarkMode
+EventProbeAlternativesUITests/testCompareAudit
+EventProbeAlternativesUITests/testCompareAuditInDarkMode
+EventProbeAlternativesUITests/testNoAlternativeAudit
+EventProbeAlternativesUITests/testNoAlternativeAuditInDarkMode
+EventProbeUITests/testEventFormWithLocationAudit
+EventProbeUITests/testProbeConfirmAudit
+EventProbeUITests/testProbeDayOffAudit
+EventProbeUITests/testProbeDeadlineAudit
+EventProbeUITests/testProbeFitsAudit
+EventProbeUITests/testProbePreviewAudit
+EventProbeUITests/testProbeUnavailableAudit
+EventProbeUITests/testProbeWriteFailureAudit
+EventReminderMarkUITests/testAuditDayGridWithTheBell
+EventReminderMarkUITests/testAuditDayGridWithTheBellLargestTextAndDark
+EventReminderUITests/testAuditDeadlineReminderPage
+EventReminderUITests/testAuditDeadlineReminderPageLargestTextAndDark
+EventReminderUITests/testAuditEventReminderPage
+EventReminderUITests/testAuditEventReminderPageLargestTextAndDark
+EventReminderUITests/testAuditReadOnlyEventReminderPage
+EventReminderUITests/testAuditReadOnlyEventReminderPageLargestTextAndDark
+FinanceAccountsUITests/testAccountHistoryAudit
+FinanceAccountsUITests/testAccountSheetAudit
+FinanceAccountsUITests/testBalancesSheetAudit
+FinanceAccountsUITests/testOverviewAudit
+FinanceCalculatorUITests/testPurchasingPowerAudit
+FinanceForecastUITests/testForecastAudit
+FinanceTasksUITests/testFinanceTasksSettingsAudit
+FinanceUITests/testFinanceSettingsAudit
+FriendsCalendarUITests/testAuditCalendarSuggestion
+FriendsEveningUITests/testEveningSectionAudit
+FriendsManageUITests/testAddSheetAudit
+FriendsManageUITests/testDetailAudit
+FriendsManageUITests/testFriendsSettingsAudit
+FriendsManageUITests/testImportSheetAudit
+FriendsMorningUITests/testMorningSectionAudit
+FriendsUITests/testContactSheetAudit
+FriendsUITests/testFriendsListAudit
+ReminderDefaultsUITests/testAuditReminderDefaults
+WaitingListUITests/testAnswerDialogAudit
+WaitingListUITests/testWaitingListAudit
+WaitingListUITests/testWaitingSheetAudit
+WaitingManageUITests/testDetachedRowsAudit
+WaitingManageUITests/testEditorWaitingSectionAudit
+WaitingTodayUITests/testDayGridPanelAudit
+WaitingTodayUITests/testDayPageFollowUpAudit

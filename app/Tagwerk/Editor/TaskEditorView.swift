@@ -150,8 +150,8 @@ struct TaskEditorView: View {
                     Section {
                         TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
                     } header: {
-                        Text(model.original.id.source == .github ? "Beschreibung (Markdown)" : "Notiz")
-                            .foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: model.original.id.source == .github
+                            ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
                     }
                 }
 
@@ -168,7 +168,7 @@ struct TaskEditorView: View {
                         Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
                     }
                 } else if let planning, plannedEdit != nil {
-                    PlannedSection(edit: plannedBinding, calendar: calendar,
+                    PlannedSection(edit: plannedBinding, calendar: calendar, today: planning.today,
                                    isRecurring: isRecurringItem,
                                    onShowDay: onShowDay.map { show in { day in
                                        dismiss()
@@ -319,6 +319,7 @@ struct TaskEditorView: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
     }
 
     @ViewBuilder private var dueFields: some View {
@@ -547,8 +548,12 @@ struct TaskEditorView: View {
         } label: {
             LabeledContent {
                 Text(model.draft.recurrence.map { RecurrenceText.summary($0, calendar: calendar) } ?? String(localized: "Nie"))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             } label: {
-                Label("Wiederholen", systemImage: "repeat")
+                Label {
+                    WrappingTextLabel(text: String(localized: "Wiederholen")).fixedSize(horizontal: false, vertical: true)
+                } icon: { Image(systemName: "repeat") }
             }
         }
     }
