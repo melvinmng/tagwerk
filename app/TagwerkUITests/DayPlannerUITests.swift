@@ -184,6 +184,12 @@ final class DayPlannerUITests: DayPlannerUITestCase {
                       "The locked appointment is gone")
 
         guard revealForTap(undoButton) else { return }
+        for button in [planButton, undoButton] {
+            // XCUI derives the height from fractional screen coordinates.
+            let height = button.frame.height
+            XCTAssertGreaterThanOrEqual(height, 44 - 0.001)
+            XCTAssertLessThanOrEqual(height, 48 + 0.001)
+        }
         undoButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).waitForExistence(timeout: Self.timeout), "No notice after \"Rückgängig\"")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).label.contains("Plan zurückgenommen"))

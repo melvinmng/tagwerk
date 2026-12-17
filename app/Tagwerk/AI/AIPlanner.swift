@@ -921,7 +921,7 @@ final class AIPlanner {
         let tasks = planning.taskList.activeItems.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
             var copy = task
-            copy.estimateMinutes = recurring.minutes
+            copy.estimateMinutes = recurring.minutes > 0 ? recurring.minutes : task.estimateMinutes
             return copy
         }
         var input = makePlanInput(

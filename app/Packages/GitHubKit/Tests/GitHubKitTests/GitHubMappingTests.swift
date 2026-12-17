@@ -116,3 +116,18 @@ struct GitHubMappingTests {
         #expect(GitHubMapping.defaultSelectedProjectIDs(projects: [used, template], visibleIssues: visible) == ["PVT_1"])
     }
 }
+
+@Test func blockingAssigneesComeOnlyFromOpenDependencies() throws {
+    let json = """
+    {"number":1,"id":"I","state":"OPEN","title":"Issue","repository":{"nameWithOwner":"org/repo"},
+     "updatedAt":0,"url":"https://github.com/org/repo/issues/1","assignees":{"nodes":[{"login":"owner"}]},
+     "blockedBy":{"nodes":[
+       {"state":"OPEN","assignees":{"nodes":[{"login":"Sam"},{"login":"alex"}]}},
+       {"state":"CLOSED","assignees":{"nodes":[{"login":"closed"}]}},
+       {"state":"OPEN","assignees":{"nodes":[{"login":"sam"}]}}
+     ]}}
+    """
+    let content = try JSONDecoder().decode(ProjectsQuery.IssueContent.self, from: Data(json.utf8))
+    let record = try #require(content.record(placements: []))
+    #expect(GitHubMapping.taskItem(record).blockerLogins == ["alex", "Sam"])
+}

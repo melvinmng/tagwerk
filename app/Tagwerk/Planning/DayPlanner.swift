@@ -144,11 +144,13 @@ final class DayPlanner {
 
     /// Once a task has a block on this day, the rule-based planner keeps it as fixed work.
     private func candidateKeys(in plan: DayPlan) -> Set<String> {
-        guard let input = plan.planInput else { return [] }
+        // Capacity accounting omits repeats and overdue work. Select from the visible queues instead.
+        var candidates = plan.assigned + plan.openToday
+        if plan.day == planning.today { candidates += planning.overdue }
         let planned = plan.blocks.compactMap { event in
             (plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse))?.key
         }
-        return Set(input.countedTaskMinutes.keys).subtracting(planned)
+        return Set(candidates.map { $0.id.key }).subtracting(planned)
     }
 
     /// The request for `plan`'s day with the tasks `keys` as candidates. `pinned` suggestions count as existing blocks.

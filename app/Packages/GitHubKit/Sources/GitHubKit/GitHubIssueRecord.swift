@@ -149,6 +149,8 @@ public struct GitHubIssueRecord: Codable, Sendable, Equatable {
     public let url: URL
     public let updatedAt: Date
     public var labels: [String]
+    /// Nil for no open dependency, empty for an open dependency without a visible assignee.
+    public var blockerLogins: [String]?
     public var assignees: [String]
     public var placements: [ProjectPlacement]
     /// Parent issue (sub-issues); `nil` for caches written before parents were read.
@@ -156,7 +158,8 @@ public struct GitHubIssueRecord: Codable, Sendable, Equatable {
 
     public init(issueID: String, number: Int, repository: String, title: String, body: String?, isOpen: Bool,
                 url: URL, updatedAt: Date, labels: [String], assignees: [String], placements: [ProjectPlacement],
-                parent: ParentIssue? = nil) {
+                parent: ParentIssue? = nil, blockerLogins: [String]? = nil) {
+        self.blockerLogins = blockerLogins
         self.parent = parent
         self.issueID = issueID
         self.number = number

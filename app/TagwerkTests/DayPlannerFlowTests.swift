@@ -78,6 +78,26 @@ struct DayPlannerFlowTests {
         await planning.reload()
     }
 
+    @Test func visibleRepeatsAndOverdueWorkParticipateWithoutCapacityEntries() async throws {
+        local.tasks = (7...10).map { number in
+            let day = number < 9 ? 18 : 17
+            var item = Self.item(number, "Repeat", minutes: 15, priority: .p2,
+                                 due: DueDate(year: 2026, month: 11, day: day))
+            item.estimateMinutes = nil
+            item.recurrence = Recurrence(rule: .daily(interval: 1), start: today, end: nil, count: nil)
+            return item
+        }
+        await taskList.reload()
+        await planning.setRecurringEffort(30, task: Self.taskID(7), day: today, forAll: true)
+        await planning.reload()
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let batch = try #require(store.batches().first { $0.origin == .rules })
+        let keys = Set(batch.suggestions.map(\.taskKey) + batch.unscheduled.map(\.taskKey))
+        #expect(keys == Set(local.tasks.map { $0.id.key }))
+        #expect(batch.suggestions.first { $0.taskKey == Self.taskID(7).key }?.minutes == 30)
+        #expect(batch.suggestions.first { $0.taskKey == Self.taskID(8).key }?.minutes == planning.defaultTaskMinutes)
+    }
+
     private func at(_ hour: Int, _ minute: Int) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: hour, minute: minute))!
     }

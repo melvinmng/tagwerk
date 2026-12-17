@@ -1,3 +1,4 @@
+import Foundation
 import GitHubKit
 import RemindersKit
 import SwiftUI
@@ -15,6 +16,7 @@ struct GitHubSettingsSection: View {
                 NavigationLink(value: SettingsDestination.githubProjects) {
                     LabeledContent("Projekte", value: projectSummary)
                 }
+                NavigationLink("GitHub-Kontakte") { GitHubContactLinksPage() }
                 Button("Abmelden", role: .destructive) {
                     Task { await (loginModel ?? environment.makeGitHubLoginModel()).signOut() }
                 }
@@ -56,5 +58,135 @@ struct GitHubProjectsPage: View {
 
     private var projectItems: [ListInfo] {
         environment.gitHub.projects.map { ListInfo(id: $0.id, title: $0.title, colorHex: nil, kind: .other) }
+    }
+}
+
+/// Address book links are snapshots and never participate in friend reminders.
+enum GitHubContactLink: Codable, Equatable {
+    case friend(UUID)
+    case addressBook(identifier: String, name: String)
+
+    @MainActor
+    func resolve(in store: FriendsStore) -> (id: String, name: String)? {
+        switch self {
+        case .friend(let id):
+            guard let friend = store.friend(id) else { return nil }
+            return (friend.contactIdentifier.map { "contact:" + $0 } ?? "friend:" + id.uuidString, friend.displayName)
+        case .addressBook(let identifier, let name):
+            return ("contact:" + identifier, name)
+        }
+    }
+}
+
+extension AppSettings {
+    var gitHubContactLinks: [String: GitHubContactLink] {
+        get {
+            guard let data = gitHubContactLinksData else { return [:] }
+            let decoder = JSONDecoder()
+            if let links = try? decoder.decode([String: GitHubContactLink].self, from: data) { return links }
+            let previous = try? decoder.decode([String: UUID].self, from: data)
+            return previous?.mapValues { .friend($0) } ?? [:]
+        }
+        set { gitHubContactLinksData = try? JSONEncoder().encode(newValue) }
+    }
+}
+
+private struct GitHubContactLinksPage: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let links = environment.settings.gitHubContactLinks
+        let logins = environment.taskList.items.flatMap { $0.blockerLogins ?? [] }
+        let handles = Set(logins.map { $0.lowercased() }).union(links.keys)
+        Form {
+            Section {
+                if handles.isEmpty {
+                    Text("Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.")
+                }
+                ForEach(handles.sorted(), id: \.self) { handle in
+                    NavigationLink {
+                        GitHubContactLinkPage(handle: handle)
+                    } label: {
+                        LabeledContent {
+                            if let contact = links[handle]?.resolve(in: environment.friendsStore) {
+                                Text(contact.name)
+                            } else {
+                                Text("Kontakt wählen")
+                            }
+                        } label: { Text(verbatim: "@" + handle) }
+                    }
+                }
+            } footer: {
+                Text("Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        .navigationTitle("GitHub-Kontakte")
+    }
+}
+
+private struct GitHubContactLinkPage: View {
+    let handle: String
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var showsPicker = false
+    @State private var missingName = false
+
+    var body: some View {
+        let current = environment.settings.gitHubContactLinks[handle]
+        let people = environment.friendsStore.friends().sorted {
+            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+        Form {
+            Section {
+                if let resolved = current?.resolve(in: environment.friendsStore) {
+                    Text(resolved.name)
+                }
+                Button("Aus Kontakten auswählen …") {
+                    missingName = false
+                    showsPicker = true
+                }
+                if missingName {
+                    Text("Dieser Kontakt hat keinen Namen. Wähle einen anderen Kontakt.")
+                }
+                if current != nil {
+                    Button("GitHub-Namen anzeigen") { select(nil) }
+                }
+            } footer: {
+                Text("Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.")
+                    .foregroundStyle(.secondaryText)
+            }
+            if !people.isEmpty {
+                Section {
+                    ForEach(people, id: \.id) { person in
+                        Button { select(.friend(person.id)) } label: {
+                            HStack {
+                                Text(person.displayName)
+                                if current == .friend(person.id) {
+                                    Spacer()
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Freunde").foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .navigationTitle("@" + handle)
+        .sheet(isPresented: $showsPicker) {
+            GitHubContactPicker { link in
+                showsPicker = false
+                guard let link else { missingName = true; return }
+                environment.settings.gitHubContactLinks[handle] = link
+            } onCancel: { showsPicker = false }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func select(_ link: GitHubContactLink?) {
+        environment.settings.gitHubContactLinks[handle] = link
+        dismiss()
     }
 }

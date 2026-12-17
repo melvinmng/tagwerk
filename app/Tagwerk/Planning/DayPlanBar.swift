@@ -89,11 +89,10 @@ struct DayPlanBar: View {
                 Task { await propose() }
             } label: {
                 Label {
-                    WrappingTextLabel(text: String(localized: "Tag planen"), compact: true)
+                    WrappingTextLabel(text: String(localized: "Tag planen"), style: .subheadline, color: .tintColor, compact: true)
                 } icon: { Image(systemName: "slider.horizontal.3") }
-                .frame(minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(PlanActionStyle())
             .disabled(dayPlanner.isUndoing)
             .accessibilityLabel("Tag planen")
             .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
@@ -169,25 +168,25 @@ struct DayPlanBar: View {
         Button {
             Task { await apply() }
         } label: {
-            Text("Anwenden (\(blocks))").font(.body).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            Text("Anwenden (\(blocks))").fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(PlanActionStyle(prominent: true))
         .disabled(blocks == 0)
         .accessibilityIdentifier(AccessibilityID.DayPlanner.apply)
         Button {
             Task { await dayPlanner.discard(day: plan.day) }
         } label: {
-            Text("Verwerfen").font(.body).fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            Text("Verwerfen").fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(PlanActionStyle())
         .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)
         if dayPlanner.offersRecompute(batch) {
             Button {
                 Task { await recompute() }
             } label: {
-                Text("Neu berechnen").frame(minHeight: 44)
+                Text("Neu berechnen")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(PlanActionStyle())
             .accessibilityIdentifier(AccessibilityID.DayPlanner.recompute)
         }
     }
@@ -241,9 +240,9 @@ struct DayPlanBar: View {
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
-                    Text("Rückgängig").frame(minWidth: 44, minHeight: 44)
+                    Text("Rückgängig")
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(PlanActionStyle())
                 .disabled(dayPlanner.isUndoing || dayPlanner.isPlanning)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.undo)
             }
@@ -348,5 +347,23 @@ struct DayPlanLeftOutSheet: View {
         }
         .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOutSheet)
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
+    }
+}
+
+/// Keep the hit area outside the visible capsule, including at the default text size.
+private struct PlanActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline)
+            .foregroundStyle(prominent ? Color.white : Color.accentColor)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(prominent ? Color.accentColor : Color.secondary.opacity(0.18), in: Capsule())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
     }
 }

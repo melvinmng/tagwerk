@@ -84,6 +84,7 @@ final class TaskListModel {
     /// Marks whose task is not listed (gone from its source or handed over), of the sources that are shown (loaded or offline).
     private(set) var detachedWaitingMarks: [WaitingMarkValue] = []
     /// The stored marks the derived values are computed from; set by the app environment. Without it nothing waits.
+    @ObservationIgnored var blockerContact: (String) -> (id: String, name: String)? = { _ in nil }
     @ObservationIgnored var waitingInputs: (() -> [WaitingMarkValue])?
     private(set) var sourceStates: [TaskSource: SourceState] = [:]
     private(set) var lastCompleted: TaskItem?
