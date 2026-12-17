@@ -171,10 +171,17 @@ final class WaitingModel {
         }
     }
 
+    /// Keep a relative choice attached to the deadline across future source updates.
+    func moveFollowUp(_ item: TaskItem, beforeDue days: Int) async {
+        guard let due = item.due, days > 0 else { return }
+        let date = WaitingDefaultFollowUp.date(days: days, due: due, since: planning.today, calendar: planning.calendar)
+        await moveFollowUp(item, to: date, leadDays: days)
+    }
+
     /// "Nachfassen verschieben": a new follow-up day (`nil` = none). A task that rests afterwards loses its planned day from today on.
-    func moveFollowUp(_ item: TaskItem, to day: PlanDay?) async {
+    func moveFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async {
         guard let old = store.mark(for: item.id) else { return }
-        store.setFollowUp(day, for: item.id)
+        store.setFollowUp(day, for: item.id, leadDays: leadDays)
         var removed: [TaskID: PlanDay] = [:]
         if !old.isGitHubFollowUp && WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
             removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)

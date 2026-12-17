@@ -84,10 +84,7 @@ struct WaitingMenuSection: View {
                         }
                     case .moveFollowUp:
                         Menu {
-                            Button("Morgen") { Task { await waiting.moveFollowUp(item, inDays: 1) } }
-                            Button("In 3 Tagen") { Task { await waiting.moveFollowUp(item, inDays: 3) } }
-                            Button("In 1 Woche") { Task { await waiting.moveFollowUp(item, inDays: 7) } }
-                            Button("Datum wählen …") { waiting.askMoveDate(item) }
+                            WaitingMoveButtons(item: item)
                         } label: {
                             Label("Nachfassen verschieben", systemImage: "calendar.badge.clock")
                         }
@@ -131,5 +128,26 @@ extension WaitingModel {
     /// "Antwort zu „Angebot“ erhalten. Wie geht es weiter?"
     static func answerQuestion(for task: TaskItem) -> String {
         String(localized: "Antwort zu „\(task.title)“ erhalten. Wie geht es weiter?")
+    }
+}
+
+/// Shared by the task row's swipe dialog and the waiting context menu.
+struct WaitingMoveButtons: View {
+    let item: TaskItem
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let waiting = environment.waiting
+        if item.due != nil {
+            ForEach(WaitingRule.quickFollowUpDays, id: \.self) { days in
+                Button(WaitingDefaultFollowUp.title(days: days)) {
+                    Task { await waiting.moveFollowUp(item, beforeDue: days) }
+                }
+            }
+        }
+        Button("Morgen") { Task { await waiting.moveFollowUp(item, inDays: 1) } }
+        Button("In 3 Tagen") { Task { await waiting.moveFollowUp(item, inDays: 3) } }
+        Button("In 1 Woche") { Task { await waiting.moveFollowUp(item, inDays: 7) } }
+        Button("Datum wählen …") { waiting.askMoveDate(item) }
     }
 }

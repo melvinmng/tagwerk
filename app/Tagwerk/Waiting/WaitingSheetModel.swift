@@ -139,7 +139,7 @@ final class WaitingSheetModel {
 
     // MARK: Follow-up choices
 
-    /// "Morgen · Di.", "In 3 Tagen · Do.", "In 1 Woche · Mo.", "In 2 Wochen · Mo.", "Datum …", "Ohne".
+    /// Offer deadline offsets first. Explicit offsets from today always remain available.
     var quickChoices: [QuickChoice] {
         var result = WaitingRule.quickFollowUpDays.map { count -> QuickChoice in
             let weekday = DateText.shortWeekday(today.adding(days: count, calendar: calendar), calendar: calendar, locale: locale)
@@ -151,10 +151,16 @@ final class WaitingSheetModel {
             }
             return QuickChoice(choice: .days(count), title: title, key: "\(count)")
         }
-        let lead = existing?.leadDays.flatMap { $0 > 0 ? $0 : nil } ?? defaultDays
-        if lead > 0 && (tasks.count == 1 ? editorDue != nil : tasks.contains { $0.due != nil }) {
-            result.insert(QuickChoice(choice: .beforeDue(lead), title: WaitingDefaultFollowUp.title(days: lead),
-                                      key: "before-\(lead)"), at: 0)
+        let hasDeadline = tasks.count == 1 ? editorDue != nil : tasks.contains { $0.due != nil }
+        if hasDeadline {
+            var offsets = WaitingRule.quickFollowUpDays
+            for days in [defaultDays, existing?.leadDays ?? 0] where days > 0 && !offsets.contains(days) {
+                offsets.append(days)
+            }
+            let before = offsets.sorted().map { days in
+                QuickChoice(choice: .beforeDue(days), title: WaitingDefaultFollowUp.title(days: days), key: "before-\(days)")
+            }
+            result.insert(contentsOf: before, at: 0)
         }
         result.append(QuickChoice(choice: .date(pickedDate), title: String(localized: "Datum …"), key: "date"))
         result.append(QuickChoice(choice: .none, title: String(localized: "Ohne"), key: "none"))

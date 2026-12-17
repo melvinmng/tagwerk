@@ -85,9 +85,9 @@ final class WaitingStore {
     }
 
     /// Moves the follow-up day ("Nachfassen verschieben"); `nil` removes the date.
-    func setFollowUp(_ day: PlanDay?, for id: TaskID) {
+    func setFollowUp(_ day: PlanDay?, for id: TaskID, leadDays: Int? = nil) {
         guard let mark = record(for: id.key) else { return }
-        mark.leadDays = mark.isGitHubFollowUp ? 0 : nil
+        mark.leadDays = leadDays ?? (mark.isGitHubFollowUp ? 0 : nil)
         mark.followUp = day
         mark.updatedAt = now()
         save()

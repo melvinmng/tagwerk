@@ -42,6 +42,10 @@ final class WaitingManageUITests: WaitingUITestCase {
         scrollTo(standard)
         XCTAssertTrue(standard.isSelected)
         XCTAssertEqual(standard.label, "3 Tage vorher")
+        let before = app.buttons[AccessibilityID.Waiting.followUpChoice("before-1")].firstMatch
+        scrollTo(before)
+        before.tap()
+        XCTAssertTrue(before.isSelected)
         let week = app.buttons[AccessibilityID.Waiting.followUpChoice("7")].firstMatch
         scrollTo(week)
         week.tap()
