@@ -36,7 +36,7 @@ struct TaskListModelWaitingTests {
         item.assignees = ["owner"]
         item.blockerLogins = ["alex", "other", "sam"]
         let model = makeModel([])
-        let id = UUID()
+        let id = UUID().uuidString
         model.blockerContact = { $0 == "sam" ? nil : (id, "Alex Weber") }
         let badge = try #require(model.waitingBadge(for: item))
         #expect(badge.text == WaitingText.waitingLabel(person: "Alex Weber, @sam"))

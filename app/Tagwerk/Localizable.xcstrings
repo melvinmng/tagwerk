@@ -12321,6 +12321,16 @@
         }
       }
     },
+    "Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the name and contact identifier are saved. Selecting a contact does not add a friend or enable reminders."
+          }
+        }
+      }
+    },
     "Die Datei ist größer als %lld MB und lässt sich nicht anhängen.": {
       "localizations": {
         "en": {
@@ -13646,6 +13656,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This calendar is read-only."
+          }
+        }
+      }
+    },
+    "Dieser Kontakt hat keinen Namen. Wähle einen anderen Kontakt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This contact has no name. Choose another contact."
           }
         }
       }
@@ -22991,6 +23011,16 @@
         }
       }
     },
+    "Kontakt wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose contact"
+          }
+        }
+      }
+    },
     "Kontaktadresse": {
       "localizations": {
         "en": {
@@ -28421,16 +28451,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional. The balance is for today; enter debts as a negative amount."
-          }
-        }
-      }
-    },
-    "Ordne GitHub-Namen unter „Warte auf“ einem Kontakt aus „Freunde“ zu. Die Zuordnung bleibt auf diesem Gerät.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link GitHub usernames shown under “Waiting for” to a contact in Friends. Links stay on this device."
           }
         }
       }
@@ -37577,6 +37597,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a folder, for example in iCloud Drive. When the app moves to the background, Tagwerk backs up if the last backup is older than 24 hours. The last %lld files are kept; older ones named “Tagwerk-Sicherung-…” are deleted. Tagwerk doesn’t touch other files in the folder."
+          }
+        }
+      }
+    },
+    "Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For “Waiting for”, choose someone from Friends or Contacts. Links stay on this device."
           }
         }
       }

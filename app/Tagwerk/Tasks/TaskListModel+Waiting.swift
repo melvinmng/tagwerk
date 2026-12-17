@@ -49,7 +49,7 @@ extension TaskListModel {
             ["blocked", "blockiert"].contains(status.current?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "")
         }
         guard item.blockerLogins != nil || blocked else { return manual }
-        var contacts = Set<UUID>()
+        var contacts = Set<String>()
         let people = (item.blockerLogins ?? []).compactMap { login -> String? in
             guard let contact = blockerContact(login) else { return "@" + login }
             return contacts.insert(contact.id).inserted ? contact.name : nil

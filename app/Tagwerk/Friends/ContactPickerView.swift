@@ -12,6 +12,12 @@ enum PickedContactMapper {
 
     /// `nil` for a contact without any name (neither a given or family name nor an organization).
     static func map(_ contact: CNContact) -> PickedContact? {
+        guard let name = nameParts(contact) else { return nil }
+        return PickedContact(identifier: contact.identifier, givenName: name.given, familyName: name.family,
+                             thumbnail: pictureData(of: contact).flatMap { scaledJPEG($0) }, birthday: birthday(of: contact))
+    }
+
+    static func nameParts(_ contact: CNContact) -> (given: String, family: String)? {
         var given = trimmed(contact.isKeyAvailable(CNContactGivenNameKey) ? contact.givenName : "")
         let family = trimmed(contact.isKeyAvailable(CNContactFamilyNameKey) ? contact.familyName : "")
         if given.isEmpty && family.isEmpty && contact.isKeyAvailable(CNContactOrganizationNameKey) {
@@ -19,8 +25,7 @@ enum PickedContactMapper {
             given = trimmed(contact.organizationName)
         }
         guard !given.isEmpty || !family.isEmpty else { return nil }
-        return PickedContact(identifier: contact.identifier, givenName: given, familyName: family,
-                             thumbnail: pictureData(of: contact).flatMap { scaledJPEG($0) }, birthday: birthday(of: contact))
+        return (given, family)
     }
 
     /// Month and day of the birthday; the year is dropped. `nil` without a birthday or with an impossible date.
@@ -91,5 +96,38 @@ struct ContactPickerView: UIViewControllerRepresentable {
         }
 
         func contactPickerDidCancel(_ picker: CNContactPickerViewController) { onFinish(nil) }
+    }
+}
+
+/// Single selection reads only the name and local identifier. It never imports a friend.
+struct GitHubContactPicker: UIViewControllerRepresentable {
+    let onSelect: (GitHubContactLink?) -> Void
+    let onCancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> CNContactPickerViewController {
+        let picker = CNContactPickerViewController()
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, CNContactPickerDelegate {
+        let owner: GitHubContactPicker
+
+        init(_ owner: GitHubContactPicker) { self.owner = owner }
+
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
+            guard let name = PickedContactMapper.nameParts(contact) else {
+                owner.onSelect(nil)
+                return
+            }
+            let displayName = [name.given, name.family].filter { !$0.isEmpty }.joined(separator: " ")
+            owner.onSelect(.addressBook(identifier: contact.identifier, name: displayName))
+        }
+
+        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { owner.onCancel() }
     }
 }

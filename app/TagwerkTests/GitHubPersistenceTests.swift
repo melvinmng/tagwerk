@@ -30,11 +30,19 @@ struct SwiftDataGitHubCacheTests {
     @Test func contactLinksSurviveReloadAndCanBeRemoved() throws {
         let settings = try AppSettings.current(in: container.mainContext)
         let id = UUID()
-        settings.gitHubContactLinks["alex"] = id
+        settings.gitHubContactLinksData = try JSONEncoder().encode(["alex": id])
+        #expect(settings.gitHubContactLinks["alex"] == .friend(id))
+        settings.gitHubContactLinks["sam"] = .addressBook(identifier: "123", name: "Sam Lee")
         try container.mainContext.save()
         let context = ModelContext(container)
         let reloaded = try AppSettings.current(in: context)
-        #expect(reloaded.gitHubContactLinks["alex"] == id)
+        #expect(reloaded.gitHubContactLinks["alex"] == .friend(id))
+        let friends = FriendsStore(context: context)
+        let contact = try #require(reloaded.gitHubContactLinks["sam"]?.resolve(in: friends))
+        #expect(contact.name == "Sam Lee")
+        #expect(contact.id == "contact:123")
+        #expect(friends.friends().isEmpty)
+        reloaded.gitHubContactLinks["sam"] = nil
         reloaded.gitHubContactLinks["alex"] = nil
         #expect(reloaded.gitHubContactLinks.isEmpty)
     }

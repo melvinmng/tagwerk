@@ -61,12 +61,31 @@ struct GitHubProjectsPage: View {
     }
 }
 
-/// Store only local IDs. Renames are reflected immediately and deleting a contact restores the login.
+/// Address book links are snapshots and never participate in friend reminders.
+enum GitHubContactLink: Codable, Equatable {
+    case friend(UUID)
+    case addressBook(identifier: String, name: String)
+
+    @MainActor
+    func resolve(in store: FriendsStore) -> (id: String, name: String)? {
+        switch self {
+        case .friend(let id):
+            guard let friend = store.friend(id) else { return nil }
+            return (friend.contactIdentifier.map { "contact:" + $0 } ?? "friend:" + id.uuidString, friend.displayName)
+        case .addressBook(let identifier, let name):
+            return ("contact:" + identifier, name)
+        }
+    }
+}
+
 extension AppSettings {
-    var gitHubContactLinks: [String: UUID] {
+    var gitHubContactLinks: [String: GitHubContactLink] {
         get {
             guard let data = gitHubContactLinksData else { return [:] }
-            return (try? JSONDecoder().decode([String: UUID].self, from: data)) ?? [:]
+            let decoder = JSONDecoder()
+            if let links = try? decoder.decode([String: GitHubContactLink].self, from: data) { return links }
+            let previous = try? decoder.decode([String: UUID].self, from: data)
+            return previous?.mapValues { .friend($0) } ?? [:]
         }
         set { gitHubContactLinksData = try? JSONEncoder().encode(newValue) }
     }
@@ -76,36 +95,98 @@ private struct GitHubContactLinksPage: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        let settings = environment.settings
-        let people = environment.friendsStore.friends().sorted {
-            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-        }
+        let links = environment.settings.gitHubContactLinks
         let logins = environment.taskList.items.flatMap { $0.blockerLogins ?? [] }
-        let handles = Set(logins.map { $0.lowercased() }).union(settings.gitHubContactLinks.keys)
+        let handles = Set(logins.map { $0.lowercased() }).union(links.keys)
         Form {
             Section {
                 if handles.isEmpty {
                     Text("Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.")
                 }
                 ForEach(handles.sorted(), id: \.self) { handle in
-                    Picker(selection: Binding<UUID?>(get: {
-                        let linked = settings.gitHubContactLinks[handle]
-                        return people.first { $0.id == linked }?.id
-                    }, set: { settings.gitHubContactLinks[handle] = $0 })) {
-                        Text("GitHub-Namen anzeigen").tag(nil as UUID?)
-                        ForEach(people, id: \.id) { person in
-                            Text(person.displayName).tag(Optional(person.id))
-                        }
+                    NavigationLink {
+                        GitHubContactLinkPage(handle: handle)
                     } label: {
-                        Text(verbatim: "@" + handle)
+                        LabeledContent {
+                            if let contact = links[handle]?.resolve(in: environment.friendsStore) {
+                                Text(contact.name)
+                            } else {
+                                Text("Kontakt wählen")
+                            }
+                        } label: { Text(verbatim: "@" + handle) }
                     }
-                    .pickerStyle(.navigationLink)
                 }
             } footer: {
-                Text("Ordne GitHub-Namen unter „Warte auf“ einem Kontakt aus „Freunde“ zu. Die Zuordnung bleibt auf diesem Gerät.")
+                Text("Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.")
                     .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("GitHub-Kontakte")
+    }
+}
+
+private struct GitHubContactLinkPage: View {
+    let handle: String
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var showsPicker = false
+    @State private var missingName = false
+
+    var body: some View {
+        let current = environment.settings.gitHubContactLinks[handle]
+        let people = environment.friendsStore.friends().sorted {
+            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+        Form {
+            Section {
+                if let resolved = current?.resolve(in: environment.friendsStore) {
+                    Text(resolved.name)
+                }
+                Button("Aus Kontakten auswählen …") {
+                    missingName = false
+                    showsPicker = true
+                }
+                if missingName {
+                    Text("Dieser Kontakt hat keinen Namen. Wähle einen anderen Kontakt.")
+                }
+                if current != nil {
+                    Button("GitHub-Namen anzeigen") { select(nil) }
+                }
+            } footer: {
+                Text("Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.")
+                    .foregroundStyle(.secondaryText)
+            }
+            if !people.isEmpty {
+                Section {
+                    ForEach(people, id: \.id) { person in
+                        Button { select(.friend(person.id)) } label: {
+                            HStack {
+                                Text(person.displayName)
+                                if current == .friend(person.id) {
+                                    Spacer()
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Freunde").foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .navigationTitle("@" + handle)
+        .sheet(isPresented: $showsPicker) {
+            GitHubContactPicker { link in
+                showsPicker = false
+                guard let link else { missingName = true; return }
+                environment.settings.gitHubContactLinks[handle] = link
+            } onCancel: { showsPicker = false }
+            .ignoresSafeArea()
+        }
+    }
+
+    private func select(_ link: GitHubContactLink?) {
+        environment.settings.gitHubContactLinks[handle] = link
+        dismiss()
     }
 }
