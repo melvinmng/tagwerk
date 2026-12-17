@@ -30,10 +30,10 @@ final class WaitingManageUITests: WaitingUITestCase {
     func testGitHubContactAndDefaultFollowUpInEditor() {
         openTasks()
         let title = "Sprachmodell wechseln"
-        let issue = scrollClearOfTabBar(row(title))
-        XCTAssertTrue(issue.label.contains("Alex Weber"))
+        _ = scrollClearOfTabBar(row(title))
+        XCTAssertTrue(label(of: title).contains("Alex Weber"))
         openEditor(of: title)
-        scrollTo(waitingToggle)
+        XCTAssertTrue(waitingToggle.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(waitingToggle.value as? String, "1")
         let person = app.staticTexts[AccessibilityID.Waiting.sheetPerson].firstMatch
         scrollTo(person)
