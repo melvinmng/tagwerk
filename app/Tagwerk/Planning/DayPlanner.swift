@@ -99,9 +99,32 @@ final class DayPlanner {
         request.input.tasks.removeAll { $0.remainingMinutes == 0 }
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
         let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
+        let extras = waiting.isEmpty ? Set<String>() : addUnassigned(to: &request, plan: plan, excluding: keys.union(excluded))
         runCount += 1
         let work = request
-        let proposal = await Task.detached(priority: .userInitiated) { planDay(work) }.value
+        let free = plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes
+        let proposal = await Task.detached(priority: .userInitiated) {
+            var primary = work
+            primary.input.tasks.removeAll { extras.contains($0.id) }
+            var result = planDay(primary)
+            guard !extras.isEmpty else { return result }
+
+            // Fill only the remaining gaps. Even a high-priority extra cannot displace the day's work.
+            var fill = work
+            fill.input.tasks.removeAll { !extras.contains($0.id) }
+            fill.rules.movement.isEnabled = false
+            for placement in result.placements {
+                let range = placement.start..<placement.end
+                fill.input.days[0].blocks.append(range)
+                fill.loads.fixedBlocks.append(FixedBlock(range: range, load: placement.load))
+            }
+            let count = result.placements.filter { $0.reason != .recovery }.count
+            let limit = max(0, SuggestionBatch.alternativeLimit(freeMinutes: free) - count)
+            if limit > 0 {
+                result.placements += planDay(fill).placements.prefix(limit)
+            }
+            return result
+        }.value
 
         var titles = Dictionary(request.input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let tasks = Dictionary(request.input.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -131,7 +154,7 @@ final class DayPlanner {
         var batch = SuggestionBatch(id: UUID(), scope: .day, days: [day], createdAt: planning.now(), suggestions: suggestions,
                                     unscheduled: rejected + leftOver, risks: [], estimates: [:], origin: .rules,
                                     warnings: proposal.warnings)
-        if !pinned.isEmpty, let all = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) {
+        if !pinned.isEmpty || !extras.isEmpty, let all = makeRequest(plan: plan, keys: Set(batch.taskKeys), pinned: []) {
             // With fixed suggestions the stretches cross them: the warnings come from the check of the whole batch.
             batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
         }
@@ -153,6 +176,23 @@ final class DayPlanner {
             (plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse))?.key
         }
         return Set(candidates.map { $0.id.key }).subtracting(planned)
+    }
+
+    /// Reuse the bounded candidate selection, with no lookahead or access to tasks assigned elsewhere.
+    private func addUnassigned(to request: inout DayPlanRequest, plan: DayPlan, excluding keys: Set<String>) -> Set<String> {
+        let elsewhere = Set(planning.suggestionBatches.filter { !$0.days.contains(plan.day) || $0.scope != .day }
+            .flatMap(\.suggestions).map(\.taskKey))
+        let available = Set(planning.unplanned.filter {
+            $0.recurrence == nil && !planning.taskList.waitsForDayPlan($0) &&
+            (planning.blockedMinutesByTask[$0.id] ?? 0) == 0
+        }.map { $0.id.key }).subtracting(keys).subtracting(elsewhere)
+        guard !available.isEmpty else { return [] }
+        let excluded = Set(planning.taskList.items.filter { !available.contains($0.id.key) }.map(\.id))
+        let input = planner.makeInput(scope: .day, only: nil, excluding: excluded)
+        let extras = input.tasks.filter { available.contains($0.id) && $0.plannedDay == nil && $0.remainingMinutes != 0 }
+        request.input.tasks += extras
+        for task in extras { request.loads.taskLoads[task.id] = task.ratedLoad?.level }
+        return Set(extras.map(\.id))
     }
 
     /// The request for `plan`'s day with the tasks `keys` as candidates. `pinned` suggestions count as existing blocks.
@@ -274,7 +314,10 @@ final class DayPlanner {
         let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
                            + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
         request.input.tasks.removeAll { excluded.contains($0.id) }
-        _ = planning.taskList.separateWaitingTasks(from: &request.input)
+        let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
+        if !waiting.isEmpty {
+            _ = addUnassigned(to: &request, plan: plan, excluding: candidateKeys(in: plan).union(excluded))
+        }
         return signature(of: plan, request: request)
     }
 

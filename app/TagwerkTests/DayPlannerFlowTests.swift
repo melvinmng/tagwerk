@@ -123,6 +123,20 @@ struct DayPlannerFlowTests {
         #expect(taskList.items.first { $0.id == task.id }?.due == task.due)
     }
 
+    @Test func spaciousDayFillsGapsFromUnassignedTasksOnly() async throws {
+        local.tasks = Array(local.tasks.prefix(1))
+        local.tasks[0].blockerLogins = []
+        local.tasks += (7...11).map { Self.item($0, "Extra \($0)", minutes: 20, priority: .p2) }
+        planStore.assign(Self.taskID(11), to: today.adding(days: 1, calendar: calendar))
+        await taskList.reload()
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let batch = try #require(store.batches().first)
+        #expect(Set(batch.suggestions.map(\.taskKey)) == Set((7...10).map { Self.taskID($0).key }))
+        #expect(!dayPlanner.isOutdated(batch))
+        #expect(written().isEmpty)
+        #expect(planStore.assignments(in: today...today).keys.allSatisfy { !batch.taskKeys.contains($0.key) })
+    }
+
     @Test func onlyBlockedTaskRemainsVisibleUntilDependencyCloses() async throws {
         local.tasks = Array(local.tasks.prefix(1))
         local.tasks[0].blockerLogins = []

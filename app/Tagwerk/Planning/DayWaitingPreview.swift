@@ -2,6 +2,10 @@ import SwiftUI
 import TagwerkCore
 
 extension SuggestionBatch {
+    nonisolated static func alternativeLimit(freeMinutes: Int) -> Int {
+        freeMinutes >= 4 * 60 ? Int.max : 2
+    }
+
     /// Only point to validated placements already in this proposal. Never allocate a second time slot.
     func alternatives(on day: PlanDay, freeMinutes: Int, eligible: Set<String>) -> [PlanSuggestion] {
         let blocks = suggestions.filter {
@@ -10,7 +14,7 @@ extension SuggestionBatch {
         }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
         var seen = Set<String>()
         let distinct = blocks.filter { seen.insert($0.taskKey).inserted }
-        return freeMinutes >= 4 * 60 ? distinct : Array(distinct.prefix(2))
+        return Array(distinct.prefix(Self.alternativeLimit(freeMinutes: freeMinutes)))
     }
 }
 
