@@ -63,7 +63,7 @@ struct AIPlanBar: View {
             if let notice = planner.notice {
                 Text(notice).foregroundStyle(.secondaryText)
             }
-            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 && warnings.isEmpty {
+            if suggestions.isEmpty && unscheduledCount == 0 && riskCount == 0 && warnings.isEmpty && !batches.contains(where: { !($0.waitingKeys ?? []).isEmpty }) {
                 actions(retry: isFailed)
             } else {
                 summary
@@ -89,6 +89,11 @@ struct AIPlanBar: View {
         }
         // In the day, longer hours and moves are rows of the bar (mockup AO1); the grid shows the blocks.
         if scope == .day {
+            if let plan = planning.days.first(where: { $0.day == planning.anchor }) {
+                ForEach(batches.filter { $0.days.contains(plan.day) }) { batch in
+                    DayWaitingPreview(batch: batch, plan: plan)
+                }
+            }
             ForEach(suggestions.filter { $0.kind == .dayChange }) { suggestion in
                 SuggestionRow(suggestion: suggestion)
             }

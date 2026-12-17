@@ -28,6 +28,7 @@ AccessibilityAuditUITests 765
 AdviceLawUITests 61
 AdviceUITests 280
 DayPlannerUITests 300
+DayWaitingPreviewUITests 45
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75

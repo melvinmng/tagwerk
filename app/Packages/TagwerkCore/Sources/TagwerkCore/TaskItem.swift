@@ -94,16 +94,18 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     public var statuses: [SubContainerStatus]
     /// Direct open dependencies only. An empty list means no visible assignee.
     public var blockerLogins: [String]?
+    public var openBlockerReferences: [String]?
 
     public init(
         id: TaskID, title: String, notes: String?, due: DueDate?, priority: Priority?,
         estimateMinutes: Int?, isCompleted: Bool, container: TaskContainer, url: URL?,
         version: String, editableFields: Set<TaskField>,
         subContainers: [TaskContainer] = [], labels: [String]? = nil, epic: EpicInfo? = nil, isEpic: Bool = false,
-        recurrence: Recurrence? = nil, assignees: [String]? = nil, statuses: [SubContainerStatus] = [], blockerLogins: [String]? = nil
+        recurrence: Recurrence? = nil, assignees: [String]? = nil, statuses: [SubContainerStatus] = [], blockerLogins: [String]? = nil, openBlockerReferences: [String]? = nil
     ) {
         self.statuses = statuses
         self.blockerLogins = blockerLogins
+        self.openBlockerReferences = openBlockerReferences
         self.recurrence = recurrence
         self.assignees = assignees
         self.epic = epic

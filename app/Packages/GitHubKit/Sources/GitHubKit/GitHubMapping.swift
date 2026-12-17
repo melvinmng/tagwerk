@@ -160,7 +160,7 @@ public enum GitHubMapping {
                                    current: placement.status, options: statusOptions(in: placement.project),
                                    isWritable: placement.project.canWrite)
             },
-            blockerLogins: record.blockerLogins
+            blockerLogins: record.blockerLogins, openBlockerReferences: record.openBlockerReferences
         )
     }
 

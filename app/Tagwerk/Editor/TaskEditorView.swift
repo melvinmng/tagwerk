@@ -418,7 +418,7 @@ struct TaskEditorView: View {
         waitingEntry = environment.waiting.makeSheetModel(
             for: WaitingModel.SheetRequest(tasks: [model.original], skippedRecurring: 0, existing: existing))
         waitingEntry?.updateEditorDue(model.draft.due)
-        waitingOn = existing != nil
+        waitingOn = existing != nil || waitingEntry?.isGitHubFollowUp == true
     }
 
     private func applyPendingWaiting() {

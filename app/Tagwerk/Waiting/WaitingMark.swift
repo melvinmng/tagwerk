@@ -10,6 +10,7 @@ final class WaitingMark {
     @Attribute(.unique) var taskKey: String
     /// Display name of the person; empty when nobody is named.
     var personName: String = ""
+    var isGitHubFollowUp: Bool = false
     /// `FriendRecord.id` when the person was picked from "Freunde"; the name stays when the friend is deleted.
     var friendID: UUID?
     /// What the user is waiting for.
@@ -74,6 +75,7 @@ struct WaitingMarkValue: Sendable, Hashable {
     var detachedDetail: String
     /// The day the mark was set, in the calendar of the store that built this value.
     var since: PlanDay
+    var isGitHubFollowUp = false
 
     var isDetached: Bool { detachedSince != nil }
 
@@ -82,6 +84,6 @@ struct WaitingMarkValue: Sendable, Hashable {
     var url: URL? { urlString.flatMap(URL.init(string:)) }
 
     var info: WaitingInfo {
-        WaitingInfo(personName: personName, note: note, followUp: followUp, since: since)
+        WaitingInfo(personName: personName, note: note, followUp: followUp, since: since, isGitHubFollowUp: isGitHubFollowUp)
     }
 }

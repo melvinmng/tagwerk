@@ -448,6 +448,9 @@ final class AppEnvironment {
         self.routineStore = RoutineStore(context: context)
         let friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.friendsStore = friendsStore
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
+            settings.gitHubContactLinks["alex"] = .addressBook(identifier: "demo-alex", name: "Alex Weber")
+        }
         taskList.blockerContact = { [settings, friendsStore] login in
             settings.gitHubContactLinks[login.lowercased()]?.resolve(in: friendsStore)
         }
@@ -622,7 +625,7 @@ final class AppEnvironment {
         }
         // The waiting marks follow the task list (completing, deleting, handing over, complete loads). After the hooks above, so the
         // mark of a reopened task is back before the plan reads again.
-        WaitingWiring.connect(store: waitingStore, taskList: taskList)
+        WaitingWiring.connect(store: waitingStore, taskList: taskList, defaultDays: { [settings] in settings.waitingDefaultDays })
         // An ended GitHub sign-in (expired or revoked) forgets the cached issues of that account.
         taskList.onSignedOut = { source in
             if source == .github {

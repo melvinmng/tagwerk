@@ -6,7 +6,8 @@ import XCTest
 final class WaitingManageUITests: WaitingUITestCase {
     /// The hint row of a handed-over issue only shows while the in-memory GitHub source is registered.
     override var waitingArguments: [String] {
-        super.waitingArguments + (name.contains("HandedOver") ? ["-TagwerkUITestGitHubTasks"] : [])
+        if name.contains("GitHubContact") { return ["-TagwerkUITestGitHubTasks", "-TagwerkUITestGitHubWaiting"] }
+        return super.waitingArguments + (name.contains("HandedOver") ? ["-TagwerkUITestGitHubTasks"] : [])
     }
 
     private func audit(_ screen: String) throws {
@@ -24,6 +25,31 @@ final class WaitingManageUITests: WaitingUITestCase {
         scrollClearOfTabBar(row(title)).tap()
         XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The editor of \(title) did not open")
+    }
+
+    func testGitHubContactAndDefaultFollowUpInEditor() {
+        openTasks()
+        let title = "Sprachmodell wechseln"
+        _ = scrollClearOfTabBar(row(title))
+        XCTAssertTrue(label(of: title).contains("Alex Weber"))
+        openEditor(of: title)
+        XCTAssertTrue(waitingToggle.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(waitingToggle.value as? String, "1")
+        let person = app.staticTexts[AccessibilityID.Waiting.sheetPerson].firstMatch
+        scrollTo(person)
+        XCTAssertEqual(person.label, "Alex Weber")
+        let standard = app.buttons[AccessibilityID.Waiting.followUpChoice("3")].firstMatch
+        scrollTo(standard)
+        XCTAssertTrue(standard.isSelected)
+        let week = app.buttons[AccessibilityID.Waiting.followUpChoice("7")].firstMatch
+        scrollTo(week)
+        week.tap()
+        XCTAssertTrue(week.isSelected)
+        tapButton("Sichern")
+        waitUntilGone(waitingToggle)
+        openEditor(of: title)
+        scrollTo(week)
+        XCTAssertTrue(week.isSelected)
     }
 
     func testEditorSetsMarkOnlyOnSave() {

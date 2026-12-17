@@ -62,7 +62,7 @@ final class WaitingStore {
 
     /// Creates the mark of `task` or changes the existing one (at most one mark per task). Refreshes the snapshot of the task.
     @discardableResult
-    func set(_ draft: WaitingDraft, for task: TaskItem) -> WaitingMarkValue {
+    func set(_ draft: WaitingDraft, for task: TaskItem, isGitHubFollowUp: Bool = false) -> WaitingMarkValue {
         let key = task.id.key
         let mark: WaitingMark
         if let existing = record(for: key) {
@@ -71,6 +71,7 @@ final class WaitingStore {
             mark = WaitingMark(taskKey: key, createdAt: now())
             context.insert(mark)
         }
+        mark.isGitHubFollowUp = isGitHubFollowUp
         mark.personName = draft.personName.trimmingCharacters(in: .whitespacesAndNewlines)
         mark.friendID = draft.friendID
         mark.note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -109,6 +110,7 @@ final class WaitingStore {
             mark = WaitingMark(taskKey: value.taskKey, createdAt: value.createdAt)
             context.insert(mark)
         }
+        mark.isGitHubFollowUp = value.isGitHubFollowUp
         mark.personName = value.personName
         mark.friendID = value.friendID
         mark.note = value.note
@@ -204,6 +206,40 @@ final class WaitingStore {
         if changed { save() }
     }
 
+    /// Seed once per open dependency. A refresh never advances a date or overwrites a manual mark.
+    func syncGitHubFollowUps(_ items: [TaskItem], defaultDays: Int, people: (TaskItem) -> String) {
+        let stored = Dictionary(records().map { ($0.taskKey, $0) }, uniquingKeysWith: { first, _ in first })
+        var changed = false
+        for item in items where item.id.source == .github {
+            let previous = stored[item.id.key]
+            guard previous?.isGitHubFollowUp != false else { continue }
+            guard !item.isCompleted, item.recurrence == nil, item.blockerLogins != nil else {
+                if let previous {
+                    if previous.note.isEmpty { context.delete(previous) }
+                    else { previous.isGitHubFollowUp = false }
+                    changed = true
+                }
+                continue
+            }
+            let name = people(item)
+            if let previous {
+                if previous.personName != name {
+                    previous.personName = name
+                    changed = true
+                }
+            } else if !name.isEmpty {
+                let mark = WaitingMark(taskKey: item.id.key, createdAt: now())
+                mark.isGitHubFollowUp = true
+                mark.personName = name
+                mark.followUp = defaultDays > 0 ? today.adding(days: defaultDays, calendar: calendar) : nil
+                takeSnapshot(of: item, into: mark)
+                context.insert(mark)
+                changed = true
+            }
+        }
+        if changed { save() }
+    }
+
     // MARK: Private
 
     private func records() -> [WaitingMark] {
@@ -220,7 +256,8 @@ final class WaitingStore {
             createdAt: mark.createdAt, updatedAt: mark.updatedAt, title: mark.title, containerName: mark.containerName,
             urlString: mark.urlString, detachedSince: mark.detachedSince,
             detachedReason: mark.detachedReasonRaw.flatMap(WaitingDetachedReason.init(rawValue:)),
-            detachedDetail: mark.detachedDetail, since: PlanDay(date: mark.createdAt, calendar: calendar)
+            detachedDetail: mark.detachedDetail, since: PlanDay(date: mark.createdAt, calendar: calendar),
+            isGitHubFollowUp: mark.isGitHubFollowUp
         )
     }
 

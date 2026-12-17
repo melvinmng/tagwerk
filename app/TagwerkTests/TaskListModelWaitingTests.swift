@@ -47,6 +47,11 @@ struct TaskListModelWaitingTests {
         #expect(model.waitingBadge(for: item)?.text == WaitingText.waitingLabel(person: ""))
         item.blockerLogins = nil
         #expect(model.waitingBadge(for: item) == nil)
+        #expect(!model.waitsForDayPlan(item))
+        item.statuses = [SubContainerStatus(subContainerID: "board", subContainerName: "Board", current: "Blocked",
+                                            options: ["Blocked"], isWritable: false)]
+        #expect(model.waitsForDayPlan(item))
+        #expect(item.hasBlockedProjectStatus && item.blockerLogins == nil)
         #expect(model.waitingMarks.isEmpty)
     }
 

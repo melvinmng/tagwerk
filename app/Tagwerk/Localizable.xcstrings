@@ -6689,6 +6689,16 @@
         }
       }
     },
+    "Alternativen bitte neu berechnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please recalculate alternatives."
+          }
+        }
+      }
+    },
     "Alternativen · %lld": {
       "localizations": {
         "en": {
@@ -12221,6 +12231,16 @@
         }
       }
     },
+    "Die Aufgabe bleibt sichtbar und kann manuell geplant werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task stays visible and can be scheduled manually."
+          }
+        }
+      }
+    },
     "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": {
       "localizations": {
         "en": {
@@ -12317,16 +12337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording failed. You can keep typing."
-          }
-        }
-      }
-    },
-    "Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the name and contact identifier are saved. Selecting a contact does not add a friend or enable reminders."
           }
         }
       }
@@ -13250,6 +13260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You set the target bedtime under Routines."
+          }
+        }
+      }
+    },
+    "Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link is local to Tagwerk. Open dependencies use your default follow-up interval."
           }
         }
       }
@@ -17289,6 +17309,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change due date"
+          }
+        }
+      }
+    },
+    "Frist: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline: %@"
+          }
+        }
+      }
+    },
+    "Frist: %@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline: %@, %@"
           }
         }
       }
@@ -22790,6 +22830,16 @@
         }
       }
     },
+    "Keine passende Alternative im Vorschlag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
     "Keine weiteren Treffer auf GitHub.": {
       "localizations": {
         "en": {
@@ -24475,6 +24525,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Summarize mails with ChatGPT"
+          }
+        }
+      }
+    },
+    "Manuell · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual · %@"
           }
         }
       }
@@ -27951,6 +28011,16 @@
         }
       }
     },
+    "Offene GitHub-Abhängigkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open GitHub dependency"
+          }
+        }
+      }
+    },
     "Offene Schätzungen": {
       "localizations": {
         "en": {
@@ -29449,6 +29519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Project progress"
+          }
+        }
+      }
+    },
+    "Projektstatus „Blockiert“ · keine offene Abhängigkeit bekannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project status “Blocked” · no known open dependency"
           }
         }
       }
@@ -32414,6 +32494,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Photograph the label instead"
+          }
+        }
+      }
+    },
+    "Stattdessen im Vorschlag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested instead"
           }
         }
       }
@@ -36281,6 +36371,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting marks with person and note"
+          }
+        }
+      }
+    },
+    "Wartestatus geändert. Bitte neu planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting status changed. Please plan again."
           }
         }
       }

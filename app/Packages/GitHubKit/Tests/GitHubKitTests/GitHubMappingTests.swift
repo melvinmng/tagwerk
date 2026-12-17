@@ -122,12 +122,18 @@ struct GitHubMappingTests {
     {"number":1,"id":"I","state":"OPEN","title":"Issue","repository":{"nameWithOwner":"org/repo"},
      "updatedAt":0,"url":"https://github.com/org/repo/issues/1","assignees":{"nodes":[{"login":"owner"}]},
      "blockedBy":{"nodes":[
-       {"state":"OPEN","assignees":{"nodes":[{"login":"Sam"},{"login":"alex"}]}},
-       {"state":"CLOSED","assignees":{"nodes":[{"login":"closed"}]}},
+       {"state":"OPEN","number":42,"title":"Reference run","repository":{"nameWithOwner":"org/repo"},"assignees":{"nodes":[{"login":"Sam"},{"login":"alex"}]}},
+       {"state":"CLOSED","number":43,"title":"Done","assignees":{"nodes":[{"login":"closed"}]}},
        {"state":"OPEN","assignees":{"nodes":[{"login":"sam"}]}}
      ]}}
     """
     let content = try JSONDecoder().decode(ProjectsQuery.IssueContent.self, from: Data(json.utf8))
     let record = try #require(content.record(placements: []))
+    #expect(GitHubMapping.taskItem(record).openBlockerReferences == ["org/repo#42 · Reference run"])
+    let closed = json.replacingOccurrences(of: #""state":"OPEN","number":42"#, with: #""state":"CLOSED","number":42"#)
+        .replacingOccurrences(of: #""state":"OPEN","assignees""#, with: #""state":"CLOSED","assignees""#)
+    let finished = try JSONDecoder().decode(ProjectsQuery.IssueContent.self, from: Data(closed.utf8))
+    #expect(finished.blockerLogins == nil)
+    #expect(finished.openBlockerReferences == nil)
     #expect(GitHubMapping.taskItem(record).blockerLogins == ["alex", "Sam"])
 }

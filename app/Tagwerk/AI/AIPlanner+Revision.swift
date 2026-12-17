@@ -264,6 +264,7 @@ extension AIPlanner {
             let blocks = suggestions.filter { $0.kind == .block && !$0.isMovement }
             guard let day = inputs.first else { return [] }
             var input = makeInput(scope: .day, only: ids)
+            _ = planning.taskList.separateWaitingTasks(from: &input)
             input.days = [day]
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
