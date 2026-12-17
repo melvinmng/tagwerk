@@ -1,8 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// One card of the daily advice with a front and a back (WR2b). Front: part, position, title, the question and "Antwort zeigen".
-/// Back: the motto, then "Kernidee", "Warum es wirkt" and "Heute ausprobieren", and "Frage zeigen" to turn it back.
+/// The first section opens the card. The reverse shows the remaining sections in the order of its format.
 ///
 /// The view has no scroll view of its own, so it fits into a form row (morning sheet) as well as into a screen of its own, which
 /// wraps it in a `ScrollView`. The card texts come from the deck and are passed on as plain strings, never as keys of the catalog.
@@ -14,7 +13,7 @@ struct AdviceCardView: View {
     var onShowAnswer: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AccessibilityFocusState private var isMottoFocused: Bool
+    @AccessibilityFocusState private var isHeadlineFocused: Bool
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -40,10 +39,14 @@ struct AdviceCardView: View {
             Text(card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 10)
-            Text(card.question).font(.body).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
+            if !card.isCarnegie {
+                Text(card.source).font(.subheadline).foregroundStyle(.secondaryText)
+                heading(card.front)
+            }
+            Text(card.front.text).font(.body).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
             Button { flip(toBack: true) } label: {
-                Text("Antwort zeigen").frame(maxWidth: .infinity, minHeight: 32)
+                (card.isCarnegie ? Text("Antwort zeigen") : Text("Mehr dazu")).frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.borderedProminent)
             .padding(.top, 10)
@@ -53,20 +56,20 @@ struct AdviceCardView: View {
 
     private var back: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(card.motto).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+            Text(card.headline).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityFocused($isMottoFocused)
-                .accessibilityIdentifier(AccessibilityID.Advice.motto)
-            heading("Kernidee", identifier: AccessibilityID.Advice.sectionIdea)
-            Text(card.idea).font(.body).fixedSize(horizontal: false, vertical: true)
-            heading("Warum es wirkt", identifier: AccessibilityID.Advice.sectionReason)
-            Text(card.reason).font(.body).fixedSize(horizontal: false, vertical: true)
-            heading("Heute ausprobieren", identifier: AccessibilityID.Advice.sectionPractice)
-            Text(card.practice).font(.body).fixedSize(horizontal: false, vertical: true)
+                .accessibilityFocused($isHeadlineFocused)
+                .accessibilityIdentifier(card.isCarnegie ? AccessibilityID.Advice.motto : "advice.headline")
+            ForEach(card.back) { section in
+                if section.id != "motto" {
+                    heading(section)
+                    Text(section.text).font(.body).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Button { flip(toBack: false) } label: {
-                Text("Frage zeigen").frame(maxWidth: .infinity, minHeight: 32)
+                (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück")).frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.bordered)
             .padding(.top, 14)
@@ -74,10 +77,10 @@ struct AdviceCardView: View {
         }
     }
 
-    private func heading(_ title: LocalizedStringKey, identifier: String) -> some View {
-        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondaryText)
+    private func heading(_ section: AdviceSection) -> some View {
+        Text(section.heading).font(.subheadline.weight(.semibold)).foregroundStyle(.secondaryText)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(identifier)
+            .accessibilityIdentifier("advice.section.\(section.id)")
             .padding(.top, 10)
     }
 
@@ -86,11 +89,11 @@ struct AdviceCardView: View {
     private func flip(toBack: Bool) {
         if toBack { onShowAnswer() }
         withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .easeInOut(duration: 0.45)) { isFlipped = toBack }
-        // The focus follows the new face only after the old one is gone; the motto is what a VoiceOver user wants to hear first.
+        // The focus follows the new face only after the old one is gone; the headline is what a VoiceOver user wants to hear first.
         guard toBack else { return }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300))
-            isMottoFocused = true
+            isHeadlineFocused = true
         }
     }
 

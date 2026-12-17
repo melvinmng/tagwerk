@@ -192,10 +192,10 @@ struct RoutineSettingsView: View {
         }
     }
 
-    /// "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck
+    /// "Jeden Tag eine Karte von Carnegie, Clear oder Greene in fester Reihenfolge. Heute: Karte 7 von 30."; without a card (the deck
     /// could not be loaded) only the first sentence.
     static func adviceFooter(number: Int?, count: Int) -> String {
-        let intro = String(localized: "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge.")
+        let intro = String(localized: "Jeden Tag eine Karte von Carnegie, Clear oder Greene in fester Reihenfolge.")
         guard let number else { return intro }
         return intro + " " + String(localized: "Heute: Karte \(number) von \(count).")
     }
