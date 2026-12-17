@@ -129,6 +129,23 @@ check "uses the local signing team"       DEVELOPMENT_TEAM=ABCDE12345 "${BUILD_S
 check "uses the local bundle ID"          TAGWERK_BUNDLE_ID=org.example.tagwerk "${BUILD_SETTINGS[2]}"
 check "uses the local GitHub client ID"   GITHUB_CLIENT_ID=example-client "${BUILD_SETTINGS[3]}"
 
+# Use synthetic IORegistry snapshots, including the absent lock flag on an unlocked Mac.
+session_allowed() {
+  local user_id="$1" on_console="$2" lock_flag="$3"
+  local snapshot="<plist version='1.0'><dict><key>IOConsoleUsers</key><array><dict>
+    <key>kCGSSessionUserIDKey</key><integer>$user_id</integer>
+    <key>kCGSSessionOnConsoleKey</key><$on_console/>
+    <key>kCGSessionLoginDoneKey</key><true/>
+    $lock_flag</dict></array></dict></plist>"
+  if print -r -- "$snapshot" | console_session_unlocked; then print yes; else print no; fi
+}
+check "unlocked console" yes "$(session_allowed "$UID" true "")"
+check "locked console" no "$(session_allowed "$UID" true '<key>CGSSessionScreenIsLocked</key><true/>')"
+check "unlocked again" yes "$(session_allowed "$UID" true '<key>CGSSessionScreenIsLocked</key><false/>')"
+check "another console user" no "$(session_allowed "$((UID + 1))" true "")"
+check "inactive session" no "$(session_allowed "$UID" false "")"
+check "missing session data" no "$(console_session_unlocked </dev/null && print yes || print no)"
+
 # Signing errors of the widget extension count as signing failures, compile errors do not.
 sign_log="$test_home/build.log"
 print -r -- 'error: Signing for "TagwerkWidget" requires a development team.' > "$sign_log"

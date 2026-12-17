@@ -82,3 +82,32 @@ if [[ -n "$WATCH_DEVICE_ID" && ! "$WATCH_DEVICE_ID" =~ '^[A-Za-z0-9-]+$' ]]; the
 fi
 # Read by xcodegen (project.yml, "include ... enable"); an inherited value must not turn the watch on behind the config's back.
 if [[ "$WATCH_ENABLED" == "1" ]]; then export TAGWERK_WATCH=1; else unset TAGWERK_WATCH; fi
+
+# Xcode can discard the account when the protected keychain is inaccessible.
+# A logged-in, unlocked console normally omits CGSSessionScreenIsLocked.
+console_session_unlocked() {
+  /usr/bin/python3 -c '
+import os, plistlib, sys
+
+try:
+    registry = plistlib.loads(sys.stdin.buffer.read())
+    if isinstance(registry, list):
+        registry = registry[0]
+    sessions = registry["IOConsoleUsers"]
+    active = [s for s in sessions if s.get("kCGSSessionOnConsoleKey") is True]
+    unlocked = (
+        len(active) == 1
+        and active[0].get("kCGSSessionUserIDKey") == os.getuid()
+        and active[0].get("kCGSessionLoginDoneKey") is True
+        and active[0].get("CGSSessionScreenIsLocked", False) is False
+    )
+except (ValueError, KeyError, TypeError, IndexError, AttributeError, plistlib.InvalidFileException):
+    unlocked = False
+sys.exit(0 if unlocked else 1)
+'
+}
+
+can_update_provisioning() {
+  setopt localoptions pipefail
+  /usr/sbin/ioreg -a -n Root -d1 | console_session_unlocked
+}
