@@ -35,7 +35,7 @@ enum ProjectsQuery {
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
     issueDependenciesSummary { blockedBy }
-    blockedBy(first: 100) { nodes { state assignees(first: 10) { nodes { login } } } }
+    blockedBy(first: 100) { nodes { state number title repository { nameWithOwner } assignees(first: 10) { nodes { login } } } }
     labels(first: 20) { nodes { name } }
     parent { id number title labels(first: 20) { nodes { name } }
       projectItems(first: 5) { nodes { fieldValues(first: 20) { nodes {
@@ -158,10 +158,14 @@ enum ProjectsQuery {
         struct Repository: Decodable { let nameWithOwner: String }
         struct Dependencies: Decodable { let blockedBy: Int? }
         struct Blocker: Decodable {
+            let number: Int?
+            let title: String?
+            let repository: Repository?
             let state: String
             let assignees: Nodes<Login>?
         }
         let blockerLogins: [String]?
+        let openBlockerReferences: [String]?
         struct Login: Decodable { let login: String }
         struct Label: Decodable { let name: String }
         let __typename: String
@@ -204,6 +208,11 @@ enum ProjectsQuery {
             let summary = try container.decodeIfPresent(Dependencies.self, forKey: .issueDependenciesSummary)
             let blockers = try container.decodeIfPresent(Nodes<Blocker?>.self, forKey: .blockedBy)
             let open = blockers?.nodes.compactMap { $0 }.filter { $0.state == "OPEN" } ?? []
+            let references = open.compactMap { blocker -> String? in
+                guard let number = blocker.number, let title = blocker.title else { return nil }
+                return "\(blocker.repository?.nameWithOwner ?? "")#\(number) · \(title)"
+            }
+            openBlockerReferences = references.isEmpty ? nil : references
             var seen = Set<String>()
             let logins = open.flatMap { $0.assignees?.nodes.map(\.login) ?? [] }
             blockerLogins = open.isEmpty && (summary?.blockedBy ?? 0) == 0 ? nil
@@ -230,7 +239,7 @@ enum ProjectsQuery {
                 issueID: id, number: number, repository: repository.nameWithOwner, title: title,
                 body: body.flatMap { $0.isEmpty ? nil : $0 }, isOpen: state == "OPEN", url: url, updatedAt: updatedAt,
                 labels: labels?.nodes.map(\.name) ?? [], assignees: assignees?.nodes.map(\.login) ?? [],
-                placements: placements, parent: parent?.parent, blockerLogins: blockerLogins
+                placements: placements, parent: parent?.parent, blockerLogins: blockerLogins, openBlockerReferences: openBlockerReferences
             )
         }
     }

@@ -112,9 +112,10 @@ struct DayPlanBar: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(AccessibilityID.DayPlanner.preview)
-        if blocks.isEmpty {
+        DayWaitingPreview(batch: batch, plan: plan)
+        if blocks.isEmpty && (batch.waitingKeys ?? []).isEmpty {
             Text(batch.unscheduled.isEmpty ? DayPlanText.noBlocksHint : DayPlanText.nothingFitsHint).foregroundStyle(.secondaryText)
-        } else {
+        } else if !blocks.isEmpty {
             Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.purpleText)
         }
         ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, warning in

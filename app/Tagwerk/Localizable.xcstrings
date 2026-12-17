@@ -2,6 +2,96 @@
   "sourceLanguage": "de",
   "strings": {
     "": {},
+    "Stattdessen im Vorschlag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested instead"
+          }
+        }
+      }
+    },
+    "Keine passende Alternative im Vorschlag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Alternativen bitte neu berechnen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please recalculate alternatives."
+          }
+        }
+      }
+    },
+    "Frist: %@, %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline: %@, %@"
+          }
+        }
+      }
+    },
+    "Frist: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline: %@"
+          }
+        }
+      }
+    },
+    "Wartestatus geändert. Bitte neu planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting status changed. Please plan again."
+          }
+        }
+      }
+    },
+    "Manuell · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manual · %@"
+          }
+        }
+      }
+    },
+    "Projektstatus „Blockiert“ · keine offene Abhängigkeit bekannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Project status “Blocked” · no known open dependency"
+          }
+        }
+      }
+    },
+    "Offene GitHub-Abhängigkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open GitHub dependency"
+          }
+        }
+      }
+    },
     "#%lld angelegt, aber %@ konnte nicht zugewiesen werden.": {
       "localizations": {
         "de": {

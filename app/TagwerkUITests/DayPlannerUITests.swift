@@ -94,6 +94,23 @@ class DayPlannerUITestCase: UITestCase {
 
 /// Behaviour of the rule-based day planner: nothing happens without a tap, the preview names reasons, warnings and left-out tasks,
 /// applying writes the blocks and undoing takes them back, a rejected placement is dropped alone, a block moved by hand is left alone.
+final class DayWaitingPreviewUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] { Self.plannerDayArguments + ["-TagwerkUITestPlannerWaiting"] }
+
+    func testWaitingDeadlineAndAlternativesAfterTap() {
+        openPlannerDay()
+        let alternatives = app.staticTexts["Stattdessen im Vorschlag"].firstMatch
+        XCTAssertFalse(alternatives.exists)
+        planTheDay()
+        let reason = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                                 "Angebot Müller prüfen", "Anna", "12:00")
+        XCTAssertTrue(app.descendants(matching: .any).matching(reason).firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(alternatives.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(placement("Angebot Müller prüfen").exists)
+        XCTAssertFalse(block("Angebot Müller prüfen").exists)
+    }
+}
+
 final class DayPlannerUITests: DayPlannerUITestCase {
     func testMovementSettingsAndRejection() {
         tab("Einstellungen")

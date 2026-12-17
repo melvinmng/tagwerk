@@ -121,8 +121,9 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
     /// Rule-based plans: what the proposal was computed from (a text, see `DayPlanner`), to tell a stale preview from a current
     /// one. `nil` for the AI and for older data.
     var basis: String?
+    var waitingKeys: [String]?
 
-    var isEmpty: Bool { suggestions.isEmpty && unscheduled.isEmpty && risks.isEmpty }
+    var isEmpty: Bool { suggestions.isEmpty && unscheduled.isEmpty && risks.isEmpty && (waitingKeys ?? []).isEmpty }
 
     init(id: UUID, scope: PlanScope, days: [PlanDay], createdAt: Date, suggestions: [PlanSuggestion],
          unscheduled: [UnscheduledTask], risks: [String], estimates: [String: Int], summary: String? = nil,
@@ -146,7 +147,7 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, scope, days, createdAt, suggestions, unscheduled, risks, estimates, summary, conversation, revisionUndo,
-             origin, warnings, basis
+             origin, warnings, basis, waitingKeys
     }
 
     /// Fields added later are optional in the stored JSON, so batches written by an earlier version still load.
@@ -165,6 +166,7 @@ struct SuggestionBatch: Codable, Hashable, Identifiable {
         revisionUndo = try container.decodeIfPresent([PlanSuggestion].self, forKey: .revisionUndo)
         origin = try container.decodeIfPresent(SuggestionOrigin.self, forKey: .origin) ?? .ai
         warnings = try container.decodeIfPresent([DayPlanWarning].self, forKey: .warnings) ?? []
+        waitingKeys = try container.decodeIfPresent([String].self, forKey: .waitingKeys)
         basis = try container.decodeIfPresent(String.self, forKey: .basis)
     }
 }

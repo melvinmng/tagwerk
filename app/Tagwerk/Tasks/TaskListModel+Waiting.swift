@@ -45,10 +45,7 @@ extension TaskListModel {
         let manual = WaitingText.badge(info: waitingMarks[item.id.key], state: waitingState(of: item), due: item.due, today: waitingToday,
                           calendar: calendar, locale: locale)
         guard item.id.source == .github, !item.isCompleted else { return manual }
-        let blocked = item.statuses.contains { status in
-            ["blocked", "blockiert"].contains(status.current?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "")
-        }
-        guard item.blockerLogins != nil || blocked else { return manual }
+        guard item.blockerLogins != nil || item.hasBlockedProjectStatus else { return manual }
         var contacts = Set<String>()
         let people = (item.blockerLogins ?? []).compactMap { login -> String? in
             guard let contact = blockerContact(login) else { return "@" + login }
@@ -69,4 +66,26 @@ extension TaskListModel {
 private extension PlanDay {
     /// A day after every real one: a mark without a follow-up day never counts as reached.
     static let distantFuture = PlanDay(year: 9999, month: 12, day: 31)
+}
+
+extension TaskItem {
+    var hasBlockedProjectStatus: Bool {
+        id.source == .github && statuses.contains { status in
+            ["blocked", "blockiert"].contains(status.current?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "")
+        }
+    }
+}
+
+extension TaskListModel {
+    func waitsForDayPlan(_ item: TaskItem) -> Bool {
+        !item.isCompleted && (item.blockerLogins != nil || item.hasBlockedProjectStatus || waitingState(of: item) != .none)
+    }
+
+    /// Keep private waiting details out of the planning input and the saved preview.
+    func separateWaitingTasks(from input: inout PlanInput) -> [String] {
+        let waiting = Set(items.filter { waitsForDayPlan($0) }.map { $0.id.key })
+        let keys = input.tasks.map(\.id).filter { waiting.contains($0) }
+        input.tasks.removeAll { waiting.contains($0.id) }
+        return keys
+    }
 }

@@ -98,6 +98,52 @@ struct DayPlannerFlowTests {
         #expect(batch.suggestions.first { $0.taskKey == Self.taskID(8).key }?.minutes == planning.defaultTaskMinutes)
     }
 
+    @Test func waitingPreviewUsesRealPlacementsAndPreservesManualBlock() async throws {
+        let task = local.tasks[0]
+        let mark = WaitingMarkValue(taskKey: task.id.key, personName: "Anna", friendID: nil, note: "Private", followUp: today,
+                                    createdAt: testNow(), updatedAt: testNow(), title: task.title, containerName: "Local",
+                                    urlString: nil, detachedSince: nil, detachedReason: nil, detachedDetail: "", since: today)
+        taskList.waitingInputs = { [mark] }
+        await taskList.reload()
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let batch = try #require(store.batches().first)
+        #expect(batch.waitingKeys == [task.id.key])
+        #expect(!batch.suggestions.contains { $0.taskKey == task.id.key })
+        let eligible = Set(local.tasks.dropFirst().map { $0.id.key })
+        let short = batch.alternatives(on: today, freeMinutes: 239, eligible: eligible)
+        let long = batch.alternatives(on: today, freeMinutes: 240, eligible: eligible)
+        #expect(short.count == 2 && long.count > 2)
+        #expect(long.allSatisfy { batch.suggestions.contains($0) && eligible.contains($0.taskKey) })
+        #expect(!dayPlanner.isOutdated(batch))
+        #expect(written().isEmpty)
+        await planning.createBlock(for: task, start: at(9, 0), minutes: 30)
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        #expect(written()[task.id.key] == "09:00+30")
+        #expect(taskList.waitingMarks[task.id.key]?.followUp == today)
+        #expect(taskList.items.first { $0.id == task.id }?.due == task.due)
+    }
+
+    @Test func onlyBlockedTaskRemainsVisibleUntilDependencyCloses() async throws {
+        local.tasks = Array(local.tasks.prefix(1))
+        local.tasks[0].blockerLogins = []
+        local.tasks[0].openBlockerReferences = ["demo/test#42 · Reference run"]
+        await taskList.reload()
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        let batch = try #require(store.batches().first)
+        #expect(batch.waitingKeys == ["local:1"])
+        #expect(batch.suggestions.isEmpty && !batch.isEmpty)
+        await planner.plan(scope: .day, anchor: today)
+        let ai = try #require(store.batches().first { $0.origin == .ai })
+        #expect(ai.waitingKeys == batch.waitingKeys && ai.suggestions.isEmpty)
+        #expect(responder.calls.isEmpty)
+        local.tasks[0].blockerLogins = nil
+        local.tasks[0].openBlockerReferences = nil
+        await taskList.reload()
+        await dayPlanner.propose(day: today, trigger: .simulatedForTests)
+        #expect(plan()["local:1"] != nil)
+        #expect(written().isEmpty)
+    }
+
     private func at(_ hour: Int, _ minute: Int) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: 18, hour: hour, minute: minute))!
     }

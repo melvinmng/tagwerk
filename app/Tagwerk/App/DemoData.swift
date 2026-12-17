@@ -425,6 +425,13 @@ enum DemoData {
         }
         try? context.save()
         await environment.taskList.reload()
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestPlannerWaiting"), let first = ids.first {
+            environment.waitingStore.restore(WaitingMarkValue(
+                taskKey: first.0.key, personName: "Anna", friendID: nil, note: "", followUp: today,
+                createdAt: planning.now(), updatedAt: planning.now(), title: titles[0], containerName: "Local",
+                urlString: nil, detachedSince: nil, detachedReason: nil, detachedDetail: "", since: today))
+            environment.taskList.refreshWaitingMarks()
+        }
         for (id, load) in ids {
             planning.planStore.assign(id, to: today)
             if let load { planning.taskLoads.setManual(load, for: id) }

@@ -103,6 +103,7 @@ final class AIPlanner {
         let elsewhere = scope == .day && taskID == nil ? suggestedElsewhere(than: anchor) : []
         var input = makeInput(scope: scope, only: taskID.map { [$0] }, lookahead: Set(targets.map(\.day)),
                               excluding: Set(pinned.compactMap(\.taskID)).union(elsewhere))
+        let waiting = scope == .day ? planning.taskList.separateWaitingTasks(from: &input) : []
         input.laterDays = targets
         for suggestion in pinned where suggestion.kind == .block {
             guard let start = suggestion.startMinutes, let minutes = suggestion.minutes,
@@ -113,6 +114,14 @@ final class AIPlanner {
         }
         guard !input.tasks.isEmpty, !input.days.isEmpty else {
             state = .idle
+            if !waiting.isEmpty && !input.days.isEmpty {
+                var batch = SuggestionBatch(id: UUID(), scope: .day, days: [anchor], createdAt: planning.now(),
+                                            suggestions: pinned, unscheduled: [], risks: [], estimates: [:])
+                batch.waitingKeys = waiting
+                store.replace(with: batch)
+                await planning.reload()
+                return
+            }
             notice = Self.nothingToPlanMessage
             return
         }
@@ -166,6 +175,7 @@ final class AIPlanner {
                 retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
                 violations: firstViolations + violations)
             var batch = makeBatch(scope: scope, input: input, output: accepted, violations: violations)
+            batch.waitingKeys = waiting.isEmpty ? nil : waiting
             batch.warnings = dayAssessment(accepted, input: input, loads: loads, rules: rules)?.warnings ?? []
             batch.suggestions += pinned.map { var kept = $0; kept.dependsOn = nil; kept.previousPosition = nil; return kept }
             guard !Task.isCancelled, activeRunToken == token else {
@@ -551,6 +561,7 @@ final class AIPlanner {
         let ids = Set(suggestions.compactMap(\.taskID))
         let days = planning.days.compactMap(\.planInput).filter { scope == .day ? $0.day == day : true }
         var input = makeInput(scope: scope, only: ids)
+        if scope == .day { _ = planning.taskList.separateWaitingTasks(from: &input) }
         input.days = days
         var invalid: [UUID: UnscheduledTask] = [:]
         let output: PlanOutput = scope == .day

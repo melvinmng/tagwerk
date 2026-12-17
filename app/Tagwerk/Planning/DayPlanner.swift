@@ -98,6 +98,7 @@ final class DayPlanner {
         // A task whose blocks already hold its whole effort has nothing left to plan.
         request.input.tasks.removeAll { $0.remainingMinutes == 0 }
         if excluded.contains(MovementRule.key(for: day)) { request.input.days[0].hasMovement = true }
+        let waiting = planning.taskList.separateWaitingTasks(from: &request.input)
         runCount += 1
         let work = request
         let proposal = await Task.detached(priority: .userInitiated) { planDay(work) }.value
@@ -134,10 +135,11 @@ final class DayPlanner {
             // With fixed suggestions the stretches cross them: the warnings come from the check of the whole batch.
             batch.warnings = warnings(of: batch, request: all, inheriting: proposal.warnings)
         }
+        batch.waitingKeys = waiting
         batch.basis = signature(of: plan, request: request)
         store.replace(with: batch)
         await planning.reload()
-        if batch.suggestions.isEmpty && batch.unscheduled.isEmpty { notice = DayPlanText.noBlocksHint }
+        if batch.isEmpty { notice = DayPlanText.noBlocksHint }
     }
 
     // MARK: The request
@@ -272,6 +274,7 @@ final class DayPlanner {
         let excluded = Set(batch.suggestions.filter(\.isMovedByUser).map(\.taskKey)
                            + batch.unscheduled.filter { $0.code == UnscheduledCode.rejectedByUser }.map(\.taskKey))
         request.input.tasks.removeAll { excluded.contains($0.id) }
+        _ = planning.taskList.separateWaitingTasks(from: &request.input)
         return signature(of: plan, request: request)
     }
 
