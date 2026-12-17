@@ -27,6 +27,18 @@ struct SwiftDataGitHubCacheTests {
         )
     }
 
+    @Test func contactLinksSurviveReloadAndCanBeRemoved() throws {
+        let settings = try AppSettings.current(in: container.mainContext)
+        let id = UUID()
+        settings.gitHubContactLinks["alex"] = id
+        try container.mainContext.save()
+        let context = ModelContext(container)
+        let reloaded = try AppSettings.current(in: context)
+        #expect(reloaded.gitHubContactLinks["alex"] == id)
+        reloaded.gitHubContactLinks["alex"] = nil
+        #expect(reloaded.gitHubContactLinks.isEmpty)
+    }
+
     @Test func cache_emptyInitially() {
         #expect(cache.load() == nil)
     }

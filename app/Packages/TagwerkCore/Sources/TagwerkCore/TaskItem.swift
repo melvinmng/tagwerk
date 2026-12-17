@@ -92,15 +92,18 @@ public struct TaskItem: Identifiable, Sendable, Hashable {
     /// Status per sub-container (GitHub Projects), one entry per placement; empty for other sources and
     /// for issues without a Project.
     public var statuses: [SubContainerStatus]
+    /// Direct open dependencies only. An empty list means no visible assignee.
+    public var blockerLogins: [String]?
 
     public init(
         id: TaskID, title: String, notes: String?, due: DueDate?, priority: Priority?,
         estimateMinutes: Int?, isCompleted: Bool, container: TaskContainer, url: URL?,
         version: String, editableFields: Set<TaskField>,
         subContainers: [TaskContainer] = [], labels: [String]? = nil, epic: EpicInfo? = nil, isEpic: Bool = false,
-        recurrence: Recurrence? = nil, assignees: [String]? = nil, statuses: [SubContainerStatus] = []
+        recurrence: Recurrence? = nil, assignees: [String]? = nil, statuses: [SubContainerStatus] = [], blockerLogins: [String]? = nil
     ) {
         self.statuses = statuses
+        self.blockerLogins = blockerLogins
         self.recurrence = recurrence
         self.assignees = assignees
         self.epic = epic

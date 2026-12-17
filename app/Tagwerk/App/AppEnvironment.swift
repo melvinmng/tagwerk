@@ -448,6 +448,11 @@ final class AppEnvironment {
         self.routineStore = RoutineStore(context: context)
         let friendsStore = FriendsStore(context: context, now: { UITestMode.now() }, calendar: .tagwerk)
         self.friendsStore = friendsStore
+        taskList.blockerContact = { [settings, friendsStore] login in
+            guard let id = settings.gitHubContactLinks[login.lowercased()],
+                  let friend = friendsStore.friend(id) else { return nil }
+            return (id, friend.displayName)
+        }
         let friends = FriendsModel(store: friendsStore, rhythm: { [settings] in settings.friendRhythm },
                                    showNotice: { [undo = self.undo] in undo.show($0) }, settings: settings,
                                    tasks: .live(taskList: taskList))

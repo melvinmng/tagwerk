@@ -1,3 +1,4 @@
+import Foundation
 import GitHubKit
 import RemindersKit
 import SwiftUI
@@ -15,6 +16,7 @@ struct GitHubSettingsSection: View {
                 NavigationLink(value: SettingsDestination.githubProjects) {
                     LabeledContent("Projekte", value: projectSummary)
                 }
+                NavigationLink("GitHub-Kontakte") { GitHubContactLinksPage() }
                 Button("Abmelden", role: .destructive) {
                     Task { await (loginModel ?? environment.makeGitHubLoginModel()).signOut() }
                 }
@@ -56,5 +58,53 @@ struct GitHubProjectsPage: View {
 
     private var projectItems: [ListInfo] {
         environment.gitHub.projects.map { ListInfo(id: $0.id, title: $0.title, colorHex: nil, kind: .other) }
+    }
+}
+
+/// Store only local IDs. Renames are reflected immediately and deleting a contact restores the login.
+extension AppSettings {
+    var gitHubContactLinks: [String: UUID] {
+        get {
+            guard let data = gitHubContactLinksData else { return [:] }
+            return (try? JSONDecoder().decode([String: UUID].self, from: data)) ?? [:]
+        }
+        set { gitHubContactLinksData = try? JSONEncoder().encode(newValue) }
+    }
+}
+
+private struct GitHubContactLinksPage: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let settings = environment.settings
+        let people = environment.friendsStore.friends().sorted {
+            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+        let logins = environment.taskList.items.flatMap { $0.blockerLogins ?? [] }
+        let handles = Set(logins.map { $0.lowercased() }).union(settings.gitHubContactLinks.keys)
+        Form {
+            Section {
+                if handles.isEmpty {
+                    Text("Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.")
+                }
+                ForEach(handles.sorted(), id: \.self) { handle in
+                    Picker(selection: Binding<UUID?>(get: {
+                        let linked = settings.gitHubContactLinks[handle]
+                        return people.first { $0.id == linked }?.id
+                    }, set: { settings.gitHubContactLinks[handle] = $0 })) {
+                        Text("GitHub-Namen anzeigen").tag(nil as UUID?)
+                        ForEach(people, id: \.id) { person in
+                            Text(person.displayName).tag(Optional(person.id))
+                        }
+                    } label: {
+                        Text(verbatim: "@" + handle)
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+            } footer: {
+                Text("Ordne GitHub-Namen unter „Warte auf“ einem Kontakt aus „Freunde“ zu. Die Zuordnung bleibt auf diesem Gerät.")
+            }
+        }
+        .navigationTitle("GitHub-Kontakte")
     }
 }

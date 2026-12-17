@@ -184,6 +184,10 @@ final class DayPlannerUITests: DayPlannerUITestCase {
                       "The locked appointment is gone")
 
         guard revealForTap(undoButton) else { return }
+        for button in [planButton, undoButton] {
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            XCTAssertLessThanOrEqual(button.frame.height, 48)
+        }
         undoButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).waitForExistence(timeout: Self.timeout), "No notice after \"Rückgängig\"")
         XCTAssertTrue(element(AccessibilityID.DayPlanner.undoneNotice).label.contains("Plan zurückgenommen"))

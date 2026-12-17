@@ -19623,6 +19623,26 @@
         }
       }
     },
+    "GitHub-Kontakte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub contacts"
+          }
+        }
+      }
+    },
+    "GitHub-Namen anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show GitHub username"
+          }
+        }
+      }
+    },
     "GitHub-Projekt": {
       "localizations": {
         "en": {
@@ -22777,6 +22797,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No assigned issues in open projects"
+          }
+        }
+      }
+    },
+    "Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No assignees found for open blocking issues."
           }
         }
       }
@@ -28391,6 +28421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Optional. The balance is for today; enter debts as a negative amount."
+          }
+        }
+      }
+    },
+    "Ordne GitHub-Namen unter „Warte auf“ einem Kontakt aus „Freunde“ zu. Die Zuordnung bleibt auf diesem Gerät.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link GitHub usernames shown under “Waiting for” to a contact in Friends. Links stay on this device."
           }
         }
       }

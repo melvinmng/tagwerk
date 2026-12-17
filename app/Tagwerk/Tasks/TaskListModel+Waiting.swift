@@ -42,8 +42,23 @@ extension TaskListModel {
 
     /// The badge of a task row; `nil` without a mark.
     func waitingBadge(for item: TaskItem, locale: Locale = .current) -> WaitingBadge? {
-        WaitingText.badge(info: waitingMarks[item.id.key], state: waitingState(of: item), due: item.due, today: waitingToday,
+        let manual = WaitingText.badge(info: waitingMarks[item.id.key], state: waitingState(of: item), due: item.due, today: waitingToday,
                           calendar: calendar, locale: locale)
+        guard item.id.source == .github, !item.isCompleted else { return manual }
+        let blocked = item.statuses.contains { status in
+            ["blocked", "blockiert"].contains(status.current?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? "")
+        }
+        guard item.blockerLogins != nil || blocked else { return manual }
+        var contacts = Set<UUID>()
+        let people = (item.blockerLogins ?? []).compactMap { login -> String? in
+            guard let contact = blockerContact(login) else { return "@" + login }
+            return contacts.insert(contact.id).inserted ? contact.name : nil
+        }
+        if people.isEmpty, let manual { return manual }
+        let summary = WaitingText.waitingLabel(person: people.joined(separator: ", "))
+        return WaitingBadge(text: [manual?.text, summary].compactMap { $0 }.joined(separator: " · "),
+                            spoken: [manual?.spoken, summary].compactMap { $0 }.joined(separator: ", "),
+                            isDue: manual?.isDue ?? false)
     }
 
     private var shownDetachedMarks: [WaitingMarkValue] {

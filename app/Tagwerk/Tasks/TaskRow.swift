@@ -24,6 +24,8 @@ struct TaskRow: View {
     let onComplete: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var separateBadge: Bool { typeSize.isAccessibilitySize || item.id.source == .github }
+
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Button(action: onComplete) {
@@ -38,11 +40,11 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 titleLine
                 // Large type: the badge gets its own line without a limit, so nothing is cut off.
-                if let waiting, typeSize.isAccessibilitySize {
+                if let waiting, separateBadge {
                     WaitingBadgeLabel(badge: waiting).font(.caption)
                 }
                 HStack(spacing: 6) {
-                    if let waiting, waitingLeads, !typeSize.isAccessibilitySize {
+                    if let waiting, waitingLeads, !separateBadge {
                         WaitingBadgeLabel(badge: waiting)
                         Text(verbatim: "·").accessibilityHidden(true)
                     }
@@ -72,7 +74,7 @@ struct TaskRow: View {
                             Image(systemName: "bell.slash").imageScale(.small)
                         }
                     }
-                    if let waiting, !waitingLeads, !typeSize.isAccessibilitySize {
+                    if let waiting, !waitingLeads, !separateBadge {
                         Text(verbatim: "·").accessibilityHidden(true)
                         WaitingBadgeLabel(badge: waiting)
                     }

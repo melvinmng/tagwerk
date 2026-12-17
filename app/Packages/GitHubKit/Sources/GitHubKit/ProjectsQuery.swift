@@ -34,6 +34,8 @@ enum ProjectsQuery {
     id number title body state updatedAt url
     repository { nameWithOwner }
     assignees(first: 10) { nodes { login } }
+    issueDependenciesSummary { blockedBy }
+    blockedBy(first: 100) { nodes { state assignees(first: 10) { nodes { login } } } }
     labels(first: 20) { nodes { name } }
     parent { id number title labels(first: 20) { nodes { name } }
       projectItems(first: 5) { nodes { fieldValues(first: 20) { nodes {
@@ -154,6 +156,12 @@ enum ProjectsQuery {
 
     struct IssueContent: Decodable {
         struct Repository: Decodable { let nameWithOwner: String }
+        struct Dependencies: Decodable { let blockedBy: Int? }
+        struct Blocker: Decodable {
+            let state: String
+            let assignees: Nodes<Login>?
+        }
+        let blockerLogins: [String]?
         struct Login: Decodable { let login: String }
         struct Label: Decodable { let name: String }
         let __typename: String
@@ -176,7 +184,7 @@ enum ProjectsQuery {
         }
 
         enum CodingKeys: String, CodingKey {
-            case __typename, id, number, title, body, state, updatedAt, url, repository, assignees, labels, parent
+            case __typename, id, number, title, body, state, updatedAt, url, repository, assignees, labels, parent, blockedBy, issueDependenciesSummary
         }
 
         init(from decoder: Decoder) throws {
@@ -193,6 +201,13 @@ enum ProjectsQuery {
             url = try container.decodeIfPresent(URL.self, forKey: .url)
             repository = try container.decodeIfPresent(Repository.self, forKey: .repository)
             assignees = try container.decodeIfPresent(Nodes<Login>.self, forKey: .assignees)
+            let summary = try container.decodeIfPresent(Dependencies.self, forKey: .issueDependenciesSummary)
+            let blockers = try container.decodeIfPresent(Nodes<Blocker?>.self, forKey: .blockedBy)
+            let open = blockers?.nodes.compactMap { $0 }.filter { $0.state == "OPEN" } ?? []
+            var seen = Set<String>()
+            let logins = open.flatMap { $0.assignees?.nodes.map(\.login) ?? [] }
+            blockerLogins = open.isEmpty && (summary?.blockedBy ?? 0) == 0 ? nil
+                : logins.filter { seen.insert($0.lowercased()).inserted }.sorted { $0.lowercased() < $1.lowercased() }
             labels = try container.decodeIfPresent(Nodes<Label>.self, forKey: .labels)
             parent = try container.decodeIfPresent(ParentNode.self, forKey: .parent)
         }
@@ -215,7 +230,7 @@ enum ProjectsQuery {
                 issueID: id, number: number, repository: repository.nameWithOwner, title: title,
                 body: body.flatMap { $0.isEmpty ? nil : $0 }, isOpen: state == "OPEN", url: url, updatedAt: updatedAt,
                 labels: labels?.nodes.map(\.name) ?? [], assignees: assignees?.nodes.map(\.login) ?? [],
-                placements: placements, parent: parent?.parent
+                placements: placements, parent: parent?.parent, blockerLogins: blockerLogins
             )
         }
     }

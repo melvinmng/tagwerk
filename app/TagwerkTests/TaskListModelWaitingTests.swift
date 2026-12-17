@@ -31,6 +31,25 @@ struct TaskListModelWaitingTests {
         return TaskListModel(providers: providers, now: { clock.now }, calendar: testCalendar())
     }
 
+    @Test func githubWaitingBadgeUsesOnlyBlockersAndFollowsLocalLinks() throws {
+        var item = makeTask("A", source: .github)
+        item.assignees = ["owner"]
+        item.blockerLogins = ["alex", "other", "sam"]
+        let model = makeModel([])
+        let id = UUID()
+        model.blockerContact = { $0 == "sam" ? nil : (id, "Alex Weber") }
+        let badge = try #require(model.waitingBadge(for: item))
+        #expect(badge.text == WaitingText.waitingLabel(person: "Alex Weber, @sam"))
+        #expect(badge.spoken == badge.text)
+        model.blockerContact = { _ in nil }
+        #expect(model.waitingBadge(for: item)?.text.contains("@alex") == true)
+        item.blockerLogins = []
+        #expect(model.waitingBadge(for: item)?.text == WaitingText.waitingLabel(person: ""))
+        item.blockerLogins = nil
+        #expect(model.waitingBadge(for: item) == nil)
+        #expect(model.waitingMarks.isEmpty)
+    }
+
     // MARK: Active items
 
     @Test func activeItems_withoutInputs_equalsItems() async {
