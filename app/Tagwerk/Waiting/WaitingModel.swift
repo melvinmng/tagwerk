@@ -89,10 +89,14 @@ final class WaitingModel {
     }
 
     func makeSheetModel(for request: SheetRequest) -> WaitingSheetModel {
-        WaitingSheetModel(tasks: request.tasks, skippedRecurring: request.skippedRecurring, existing: request.existing,
+        let entry = WaitingSheetModel(tasks: request.tasks, skippedRecurring: request.skippedRecurring, existing: request.existing,
                           defaultDays: defaultDays(), today: planning.today, calendar: planning.calendar,
                           plannedDayOf: { [planning] in planning.plannedDay(of: $0) },
                           blockCountOf: { [planning] in planning.futureBlockCount(for: $0) })
+        if entry.isGitHubFollowUp, let item = request.tasks.first {
+            entry.personName = taskList.blockerPeople(for: item)
+        }
+        return entry
     }
 
     func askAnswer(_ item: TaskItem, surface: AnswerSurface) {
@@ -111,6 +115,11 @@ final class WaitingModel {
         sheet = nil
         let eligible = tasks.filter(canWait)
         guard !eligible.isEmpty else { return }
+        if eligible.count == 1, let task = eligible.first, task.id.source == .github,
+           task.blockerLogins != nil, store.mark(for: task.id)?.isGitHubFollowUp != false {
+            store.set(draft, for: task, isGitHubFollowUp: true)
+            return
+        }
         var previous: [WaitingMarkValue] = []
         var created: [TaskID] = []
         for task in eligible {
@@ -147,6 +156,12 @@ final class WaitingModel {
                 }
                 return
             }
+            if entry.isGitHubFollowUp {
+                guard let current = taskList.items.first(where: { $0.id == task.id }), current.blockerLogins != nil,
+                      store.mark(for: current.id)?.isGitHubFollowUp != false else { return }
+                store.set(draft, for: current, isGitHubFollowUp: true)
+                return
+            }
             await save(draft, for: [task], deleteFutureBlocks: entry.deletesBlocks)
         } else if entry.existing != nil {
             await backToFlow(task)
@@ -158,7 +173,7 @@ final class WaitingModel {
         guard let old = store.mark(for: item.id) else { return }
         store.setFollowUp(day, for: item.id)
         var removed: [TaskID: PlanDay] = [:]
-        if WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
+        if !old.isGitHubFollowUp && WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
             removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)
         }
         let caption: LocalizedStringResource
@@ -181,6 +196,10 @@ final class WaitingModel {
 
     /// "Zurück in den Ablauf": the mark ends at once, without a question.
     func backToFlow(_ item: TaskItem) async {
+        if store.mark(for: item.id)?.isGitHubFollowUp == true {
+            await moveFollowUp(item, to: nil)
+            return
+        }
         guard let removed = store.remove(item.id) else { return }
         show(caption: "Zurück im Ablauf", title: item.title, hint: "Stellt den Vermerk wieder her") { [self] in
             store.restore(removed)
@@ -198,7 +217,9 @@ final class WaitingModel {
         case .unplanned:
             await backToFlow(item)
         case .planToday, .planTomorrow:
-            guard let removed = store.remove(item.id) else { return }
+            guard let removed = store.mark(for: item.id) else { return }
+            if removed.isGitHubFollowUp { store.setFollowUp(nil, for: item.id) }
+            else { store.remove(item.id) }
             let previousDay = planning.plannedDay(of: item.id)
             let day = next == .planToday ? planning.today : planning.planDay(for: .tomorrow)
             await planning.plan([item.id], to: day)

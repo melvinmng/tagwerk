@@ -12231,6 +12231,16 @@
         }
       }
     },
+    "Die Aufgabe bleibt sichtbar und kann manuell geplant werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task stays visible and can be scheduled manually."
+          }
+        }
+      }
+    },
     "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": {
       "localizations": {
         "en": {
@@ -12327,16 +12337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recording failed. You can keep typing."
-          }
-        }
-      }
-    },
-    "Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only the name and contact identifier are saved. Selecting a contact does not add a friend or enable reminders."
           }
         }
       }
@@ -13260,6 +13260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You set the target bedtime under Routines."
+          }
+        }
+      }
+    },
+    "Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The link is local to Tagwerk. Open dependencies use your default follow-up interval."
           }
         }
       }

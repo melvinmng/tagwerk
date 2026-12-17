@@ -153,7 +153,7 @@ private struct GitHubContactLinkPage: View {
                     Button("GitHub-Namen anzeigen") { select(nil) }
                 }
             } footer: {
-                Text("Die Auswahl speichert nur den Namen und die Kontaktkennung. Sie legt keine Freundschaft an und aktiviert keine Erinnerungen.")
+                Text("Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.")
                     .foregroundStyle(.secondaryText)
             }
             if !people.isEmpty {

@@ -39,10 +39,14 @@ final class DemoGitHubIssues {
             guard let repository = fact.repository, let number = fact.number,
                   let url = URL(string: "https://github.com/\(repository)/issues/\(number)") else { continue }
             let id = TaskID(source: .github, rawValue: fact.id)
-            let item = TaskItem(
+            var item = TaskItem(
                 id: id, title: fact.title, notes: nil, due: fact.due, priority: nil, estimateMinutes: fact.estimateMinutes,
                 isCompleted: fact.state != .open, container: Self.container(of: repository), url: url, version: "1",
                 editableFields: [.title, .notes], labels: fact.labels, assignees: fact.assignees)
+            if fact.id == "t8", ProcessInfo.processInfo.arguments.contains("-TagwerkUITestGitHubWaiting") {
+                item.blockerLogins = ["alex"]
+                item.openBlockerReferences = ["demo/app#42 · Referenzlauf"]
+            }
             issues[fact.id] = Issue(item: item, completedAt: fact.closedAt)
             order.append(fact.id)
         }

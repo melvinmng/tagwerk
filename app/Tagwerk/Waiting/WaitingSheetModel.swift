@@ -37,6 +37,12 @@ final class WaitingSheetModel {
     private var blockCounts: [TaskID: Int] = [:]
     private var editorDue: DueDate?
 
+    /// The GitHub dependency is read-only. Only the local follow-up can be changed here.
+    var isGitHubFollowUp: Bool {
+        guard tasks.count == 1, let task = tasks.first, task.id.source == .github else { return false }
+        return existing?.isGitHubFollowUp ?? (task.blockerLogins != nil)
+    }
+
     var personName: String
     /// Set while the text equals the name of a picked friend.
     private(set) var friendID: UUID?
@@ -170,6 +176,7 @@ final class WaitingSheetModel {
         if let followUp, followUp <= today {
             return String(localized: "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.")
         }
+        if isGitHubFollowUp { return String(localized: "Die Aufgabe bleibt sichtbar und kann manuell geplant werden.") }
         if many && restingTasks.count < tasks.count {
             return String(localized: "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.")
         }
@@ -193,7 +200,7 @@ final class WaitingSheetModel {
 
     /// Whether the single task rests after saving when its due date is `due` (the editor may have changed it).
     func rests(withDue due: DueDate?) -> Bool {
-        WaitingRule.state(followUp: followUp, due: due, today: today) == .dormant
+        !isGitHubFollowUp && WaitingRule.state(followUp: followUp, due: due, today: today) == .dormant
     }
 
     /// The section "Planung": only when saving puts a task to rest that has a planned day from today on or future time blocks.

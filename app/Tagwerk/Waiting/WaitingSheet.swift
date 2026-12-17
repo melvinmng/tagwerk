@@ -104,10 +104,15 @@ struct WaitingFormSections: View {
 
     var body: some View {
         Section {
-            TextField("Name", text: $model.personName)
-                .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
-                .onChange(of: model.personName) { _, _ in model.personTextChanged() }
-            let suggestions = self.suggestions
+            if model.isGitHubFollowUp {
+                Text(model.personName.isEmpty ? String(localized: "Offene GitHub-Abhängigkeit") : model.personName)
+                    .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
+            } else {
+                TextField("Name", text: $model.personName)
+                    .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
+                    .onChange(of: model.personName) { _, _ in model.personTextChanged() }
+            }
+            let suggestions = model.isGitHubFollowUp ? [] : self.suggestions
             if !suggestions.isEmpty {
                 WaitingChips {
                     ForEach(suggestions, id: \.self) { suggestion in
@@ -119,7 +124,11 @@ struct WaitingFormSections: View {
                 }
             }
         } header: {
-            Text("Zuständig (optional)").foregroundStyle(.secondaryText)
+            if model.isGitHubFollowUp {
+                Text("GitHub").foregroundStyle(.secondaryText)
+            } else {
+                Text("Zuständig (optional)").foregroundStyle(.secondaryText)
+            }
         }
 
         Section {

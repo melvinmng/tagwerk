@@ -13,6 +13,7 @@ struct WaitingEditorSection: View {
                 WrappingTextLabel(text: String(localized: "Wartet"))
                     .accessibilityHidden(true)
                 Toggle("Wartet", isOn: $isOn)
+                    .disabled(entry.isGitHubFollowUp)
                     .labelsHidden()
                     .accessibilityLabel("Wartet")
                     .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)

@@ -46,7 +46,7 @@ struct DayWaitingPreview: View {
                         } else if item.hasBlockedProjectStatus {
                             Text("Projektstatus „Blockiert“ · keine offene Abhängigkeit bekannt")
                         }
-                        if let mark = list.waitingMarks[item.id.key] {
+                        if let mark = list.waitingMarks[item.id.key], !mark.isGitHubFollowUp {
                             Text("Manuell · \(WaitingText.waitingLabel(person: mark.personName))")
                         }
                     }

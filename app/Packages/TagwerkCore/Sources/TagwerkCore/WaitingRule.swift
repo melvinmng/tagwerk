@@ -9,8 +9,10 @@ public struct WaitingInfo: Sendable, Hashable {
     public var followUp: PlanDay?
     /// Day the mark was set.
     public var since: PlanDay
+    public var isGitHubFollowUp: Bool
 
-    public init(personName: String, note: String, followUp: PlanDay?, since: PlanDay) {
+    public init(personName: String, note: String, followUp: PlanDay?, since: PlanDay, isGitHubFollowUp: Bool = false) {
+        self.isGitHubFollowUp = isGitHubFollowUp
         self.personName = personName
         self.note = note
         self.followUp = followUp
@@ -65,7 +67,9 @@ public enum WaitingRule {
     /// State of a task with an optional mark; `.none` without a mark.
     public static func state(of info: WaitingInfo?, due: DueDate?, today: PlanDay) -> WaitingState {
         guard let info else { return .none }
-        return state(followUp: info.followUp, due: due, today: today)
+        let current = state(followUp: info.followUp, due: due, today: today)
+        // A linked contact has a reminder, but the task stays in its original queues.
+        return info.isGitHubFollowUp && current == .dormant ? .none : current
     }
 
     /// Whether a task can carry a mark: open and not repeating.

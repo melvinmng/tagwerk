@@ -79,6 +79,53 @@ struct WaitingModelTests {
 
     // MARK: Setting a mark
 
+    @Test func linkedBlockerStartsOneLocalFollowUpAndKeepsTheDay() async throws {
+        github.tasks[0].blockerLogins = ["alex", "alias"]
+        taskList.blockerContact = { _ in ("contact:1", "Alex Weber") }
+        let (waiting, planning) = await system()
+        let issue = try task("Export", .github)
+        planStore.assign(issue.id, to: today)
+        let initial = try #require(store.mark(for: issue.id))
+        #expect(initial.isGitHubFollowUp && initial.followUp == day(3))
+        #expect(initial.personName == "Alex Weber")
+        #expect(taskList.followUpReminders.map(\.day) == [day(3)])
+        #expect(taskList.waitingBadge(for: issue)?.text == WaitingText.waitingLabel(person: "Alex Weber"))
+        #expect(taskList.activeItems.contains { $0.id == issue.id })
+        waiting.requestSheet(for: issue)
+        let request = try #require(waiting.sheet)
+        let entry = waiting.makeSheetModel(for: request)
+        #expect(entry.isGitHubFollowUp && entry.choice == .days(3))
+        #expect(!entry.showsPlanning && !entry.rests(withDue: issue.due))
+        entry.choice = .days(7)
+        await waiting.applyEditorResult(entry, isOn: true, task: issue, isListed: true)
+        await taskList.reload()
+        #expect(store.mark(for: issue.id)?.followUp == day(7))
+        #expect(planning.plannedDay(of: issue.id) == today)
+        #expect(store.marks().count == 1)
+        github.tasks[0].blockerLogins = nil
+        await taskList.reload()
+        #expect(store.mark(for: issue.id) == nil)
+        let released = try task("Export", .github)
+        #expect(!taskList.waitsForDayPlan(released))
+    }
+
+    @Test func automaticFollowUpHonorsSettingsAndManualOverrides() async throws {
+        github.tasks[0].blockerLogins = ["alex"]
+        let issue = github.tasks[0]
+        WaitingWiring.connect(store: store, taskList: taskList, defaultDays: { 7 })
+        await taskList.reload()
+        #expect(store.mark(for: issue.id)?.followUp == day(7))
+        store.setFollowUp(nil, for: issue.id)
+        await taskList.reload()
+        #expect(store.mark(for: issue.id)?.followUp == nil)
+        let manual = store.set(WaitingDraft(personName: "Jo", note: "Manual", followUp: day(1)), for: issue)
+        await taskList.reload()
+        #expect(store.mark(for: issue.id) == manual)
+        github.tasks[0].blockerLogins = nil
+        await taskList.reload()
+        #expect(store.mark(for: issue.id) == manual)
+    }
+
     @Test func set_dormant_removesPlannedDayFromToday() async throws {
         let (waiting, _) = await system()
         planStore.assign(id("Fahrrad"), to: today)

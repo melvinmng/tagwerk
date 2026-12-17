@@ -42,20 +42,27 @@ extension TaskListModel {
 
     /// The badge of a task row; `nil` without a mark.
     func waitingBadge(for item: TaskItem, locale: Locale = .current) -> WaitingBadge? {
-        let manual = WaitingText.badge(info: waitingMarks[item.id.key], state: waitingState(of: item), due: item.due, today: waitingToday,
+        var info = waitingMarks[item.id.key]
+        if info?.isGitHubFollowUp == true { info?.personName = blockerPeople(for: item) }
+        let manual = WaitingText.badge(info: info, state: waitingState(of: item), due: item.due, today: waitingToday,
                           calendar: calendar, locale: locale)
         guard item.id.source == .github, !item.isCompleted else { return manual }
         guard item.blockerLogins != nil || item.hasBlockedProjectStatus else { return manual }
-        var contacts = Set<String>()
-        let people = (item.blockerLogins ?? []).compactMap { login -> String? in
-            guard let contact = blockerContact(login) else { return "@" + login }
-            return contacts.insert(contact.id).inserted ? contact.name : nil
-        }
+        let people = blockerPeople(for: item)
+        if waitingMarks[item.id.key]?.isGitHubFollowUp == true, let manual { return manual }
         if people.isEmpty, let manual { return manual }
-        let summary = WaitingText.waitingLabel(person: people.joined(separator: ", "))
+        let summary = WaitingText.waitingLabel(person: people)
         return WaitingBadge(text: [manual?.text, summary].compactMap { $0 }.joined(separator: " · "),
                             spoken: [manual?.spoken, summary].compactMap { $0 }.joined(separator: ", "),
                             isDue: manual?.isDue ?? false)
+    }
+
+    func blockerPeople(for item: TaskItem) -> String {
+        var contacts = Set<String>()
+        return (item.blockerLogins ?? []).compactMap { login -> String? in
+            guard let contact = blockerContact(login) else { return "@" + login }
+            return contacts.insert(contact.id).inserted ? contact.name : nil
+        }.joined(separator: ", ")
     }
 
     private var shownDetachedMarks: [WaitingMarkValue] {

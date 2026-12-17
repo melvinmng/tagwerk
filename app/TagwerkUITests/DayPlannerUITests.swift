@@ -77,7 +77,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Tag planen" and waits for the preview.
     func planTheDay() {
-        dragUntilClearOfBars(planButton, towardsTopWhileAbsent: true, what: "Plan the day")
+        guard revealForTap(planButton) else { return }
         planButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.preview).waitForExistence(timeout: Self.timeout), "No preview after \"Tag planen\"")
         waitUntilScreenIsStable()
