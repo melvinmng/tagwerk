@@ -56,6 +56,12 @@ Sofort neu installieren, zum Beispiel nach einer Änderung der GitHub-Client-ID 
 | `build: git update failed` | Internetverbindung und `origin` im Hintergrund-Klon prüfen. Der zu bauende Branch muss sich per Fast-forward aktualisieren lassen. |
 | LaunchAgent startet nicht | `launchctl print "gui/$(id -u)/de.tagwerk.refresh"` und `/tmp/de.tagwerk.refresh.err` prüfen. Code 64 weist auf die lokale Konfiguration hin. |
 
+## Profil bei gesperrtem Mac
+
+Vor der Profil-Erneuerung und beim erneuten Signieren nach einem fehlgeschlagenen Versuch mit gespeicherten Profilen prüft das Skript die aktive Sitzung. Ist der Mac gesperrt oder die Sitzung nicht eindeutig erkennbar, versucht der Hintergrunddienst es beim nächsten stündlichen Lauf erneut. Updates mit passenden gespeicherten Profilen sind auch bei gesperrtem Mac möglich. Bei einer fälligen Erneuerung muss der Mac während eines Laufs entsperrt und das iPhone erreichbar sein.
+
+Bei `--dry-run` zeigt `provisioning: deferred` eine gesperrte oder nicht erkennbare Sitzung an. Bei Exit-Code 75 den manuellen Aufruf von `--force` oder `install-dev.sh` nach dem Entsperren wiederholen.
+
 ## Apple-ID in Xcode überwachen
 
 Die Profil-Erneuerung braucht eine Apple-ID in **Xcode → Settings → Accounts**. Die Kontenliste in `~/Library/Preferences/com.apple.dt.Xcode.plist` war mehrmals ohne bekannte Ursache leer; die Datei sah danach aus wie nach einem Erststart von Xcode. `xcode-account-watch.sh` soll den Verursacher finden.
