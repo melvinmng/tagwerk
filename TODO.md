@@ -187,30 +187,30 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#358](https://github.com/melvinmng/tagwerk/issues/358) Eigene Erinnerungen für Kalendertermine und Zeitblöcke {status: Done; prio: P3 (Medium); fällig: 2026-12-05; start: 2026-12-03; aufwand: 16h}
 - [x] [#363](https://github.com/melvinmng/tagwerk/issues/363) Mehr Widgets mit direktem Einstieg ins Planen {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 11h}
 - [x] [#364](https://github.com/melvinmng/tagwerk/issues/364) Täglicher Rat aus den Carnegie-Lernkarten {status: Done; prio: P3 (Medium); start: 2026-12-06; aufwand: 21h}
-- [ ] [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel {status: In progress; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-12; aufwand: 36h}
+- [x] [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel {status: Done; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-12; aufwand: 36h}
 - [x] [#428](https://github.com/melvinmng/tagwerk/issues/428) Freunde S1: Ampel-Regeln, Modelle und Sicherung {status: Done; prio: P3 (Medium); fällig: 2026-12-14; start: 2026-12-12; aufwand: 6h; epic: #427}
 - [x] [#429](https://github.com/melvinmng/tagwerk/issues/429) Freunde S2: Liste, Kontaktauswahl und „Heute gesehen“ {status: Done; prio: P3 (Medium); fällig: 2026-12-16; start: 2026-12-14; aufwand: 12h; epic: #427}
 - [x] [#430](https://github.com/melvinmng/tagwerk/issues/430) Freunde S3: Vorschlag im Tagesstart und Aufgabe „Bei … melden“ {status: Done; prio: P3 (Medium); fällig: 2026-12-18; start: 2026-12-16; aufwand: 6h; epic: #427}
 - [x] [#431](https://github.com/melvinmng/tagwerk/issues/431) Freunde S4: Abendroutine, Suche und Kurzbefehle-Aktion {status: Done; prio: P3 (Medium); fällig: 2026-12-18; start: 2026-12-16; aufwand: 6h; epic: #427}
 - [x] [#432](https://github.com/melvinmng/tagwerk/issues/432) Freunde S5: Vorschläge aus vergangenen Kalenderterminen {status: Done; prio: P3 (Medium); fällig: 2026-12-19; start: 2026-12-18; aufwand: 6h; epic: #427}
-- [ ] [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ {prio: P3 (Medium); start: 2026-12-14; fällig: 2027-01-09; aufwand: 59h; status: In progress}
+- [x] [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ {prio: P3 (Medium); start: 2026-12-14; fällig: 2027-01-09; aufwand: 59h; status: Done}
 - [x] [#437](https://github.com/melvinmng/tagwerk/issues/437) Finanzen S1: Rechenkern `TagwerkFinance` {prio: P3 (Medium); start: 2026-12-14; fällig: 2026-12-17; aufwand: 8h; status: Done; epic: #436}
 - [x] [#438](https://github.com/melvinmng/tagwerk/issues/438) Finanzen S2a: Modelle, Sperre und Sicherung {prio: P3 (Medium); start: 2026-12-14; fällig: 2026-12-17; aufwand: 8h; status: Done; epic: #436}
 - [x] [#439](https://github.com/melvinmng/tagwerk/issues/439) Finanzen S2b: Schalter, Sperrseite, Konten und Stände {prio: P3 (Medium); start: 2026-12-21; fällig: 2026-12-24; aufwand: 12h; status: Done; epic: #436}
 - [x] [#440](https://github.com/melvinmng/tagwerk/issues/440) Finanzen S3: Rechner {prio: P3 (Medium); start: 2026-12-28; fällig: 2027-01-02; aufwand: 12h; status: Done; epic: #436}
 - [x] [#441](https://github.com/melvinmng/tagwerk/issues/441) Finanzen S4: Posten, Prognose und Sparziele {prio: P3 (Medium); start: 2026-12-28; fällig: 2027-01-05; aufwand: 14h; status: Done; epic: #436}
 - [x] [#442](https://github.com/melvinmng/tagwerk/issues/442) Finanzen S5: Aufgaben aus Finanzen {prio: P4 (Low); start: 2027-01-06; fällig: 2027-01-09; aufwand: 5h; status: Done; epic: #436}
-- [ ] [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI {status: In progress; prio: P3 (Medium); fällig: 2026-12-28; start: 2026-12-12; aufwand: 45h}
+- [x] [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI {status: Done; prio: P3 (Medium); fällig: 2026-12-28; start: 2026-12-12; aufwand: 45h}
 - [x] [#445](https://github.com/melvinmng/tagwerk/issues/445) Tagesplaner S1: Regeln und Prüfung {status: Done; prio: P3 (Medium); fällig: 2026-12-15; start: 2026-12-12; aufwand: 10h; epic: #444}
 - [x] [#446](https://github.com/melvinmng/tagwerk/issues/446) Tagesplaner S2: Anspruch, Speicher und Einstellungen {status: Done; prio: P3 (Medium); fällig: 2026-12-18; start: 2026-12-15; aufwand: 8h; epic: #444}
 - [x] [#447](https://github.com/melvinmng/tagwerk/issues/447) Tagesplaner S3: Planer, Vorschau, Anwenden und Rückgängig {status: Done; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 14h; epic: #444}
 - [x] [#448](https://github.com/melvinmng/tagwerk/issues/448) Tagesplaner S4: KI-Planer nach denselben Regeln {status: Done; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 8h; epic: #444}
 - [x] [#449](https://github.com/melvinmng/tagwerk/issues/449) Tagesplaner S5: Bewegungsblock {status: Done; prio: P4 (Low); fällig: 2026-12-28; start: 2026-12-23; aufwand: 5h; epic: #444}
-- [ ] [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten {status: In progress; prio: P3 (Medium); aufwand: 53h}
+- [x] [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten {status: Done; prio: P3 (Medium); aufwand: 53h}
 - [x] [#452](https://github.com/melvinmng/tagwerk/issues/452) Warte auf S1: Vermerk, Regel und Sicherung {status: Done; prio: P3 (Medium); aufwand: 12h; epic: #451}
 - [x] [#453](https://github.com/melvinmng/tagwerk/issues/453) Warte auf S2: Aufgabenliste, Sheet und Aktionen {status: Done; prio: P3 (Medium); aufwand: 24h; epic: #451}
 - [x] [#454](https://github.com/melvinmng/tagwerk/issues/454) Warte auf S3: Heute-Stellen und Wiedervorlage-Mitteilung {status: Done; prio: P3 (Medium); aufwand: 17h; epic: #451}
-- [ ] [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) {status: In progress; prio: P3 (Medium); fällig: 2027-01-08; start: 2026-12-14; aufwand: 44h}
+- [x] [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) {status: Done; prio: P3 (Medium); fällig: 2027-01-08; start: 2026-12-14; aufwand: 44h}
 - [x] [#459](https://github.com/melvinmng/tagwerk/issues/459) Terminprobe S1: Kern {status: Done; prio: P3 (Medium); fällig: 2026-12-17; start: 2026-12-14; aufwand: 9h; epic: #458}
 - [x] [#460](https://github.com/melvinmng/tagwerk/issues/460) Terminprobe S2: Modell {status: Done; prio: P3 (Medium); fällig: 2026-12-23; start: 2026-12-18; aufwand: 11h; epic: #458}
 - [x] [#461](https://github.com/melvinmng/tagwerk/issues/461) Terminprobe S3: Oberfläche {status: Done; prio: P3 (Medium); fällig: 2027-01-05; start: 2026-12-28; aufwand: 14h; epic: #458}
@@ -229,27 +229,20 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 - [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
 
-### In Arbeit (5)
-- [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel · @melvinmng · Prio P3 (Medium) · fällig 2026-12-19 · 36h
-- [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ · @melvinmng · Prio P3 (Medium) · fällig 2027-01-09 · 59h
-- [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI · @melvinmng · Prio P3 (Medium) · fällig 2026-12-28 · 45h
-- [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng · Prio P3 (Medium) · 53h
-- [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng · Prio P3 (Medium) · fällig 2027-01-08 · 44h
-
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
 
 ### Nicht zugeordnet (0)
 
 ### Zuletzt erledigt (10)
+- [#458](https://github.com/melvinmng/tagwerk/issues/458) Terminprobe (Was-wäre-wenn) · @melvinmng
+- [#451](https://github.com/melvinmng/tagwerk/issues/451) Warte auf: delegierte Aufgaben nachhalten · @melvinmng
+- [#444](https://github.com/melvinmng/tagwerk/issues/444) Tagesplaner ohne KI · @melvinmng
+- [#436](https://github.com/melvinmng/tagwerk/issues/436) Modul „Finanzen“ · @melvinmng
+- [#427](https://github.com/melvinmng/tagwerk/issues/427) Freunde und Melde-Ampel · @melvinmng
 - [#442](https://github.com/melvinmng/tagwerk/issues/442) Finanzen S5: Aufgaben aus Finanzen · @melvinmng
 - [#449](https://github.com/melvinmng/tagwerk/issues/449) Tagesplaner S5: Bewegungsblock · @melvinmng
 - [#440](https://github.com/melvinmng/tagwerk/issues/440) Finanzen S3: Rechner · @melvinmng
 - [#441](https://github.com/melvinmng/tagwerk/issues/441) Finanzen S4: Posten, Prognose und Sparziele · @melvinmng
 - [#448](https://github.com/melvinmng/tagwerk/issues/448) Tagesplaner S4: KI-Planer nach denselben Regeln · @melvinmng
-- [#439](https://github.com/melvinmng/tagwerk/issues/439) Finanzen S2b: Schalter, Sperrseite, Konten und Stände · @melvinmng
-- [#462](https://github.com/melvinmng/tagwerk/issues/462) Terminprobe S4: Alternativen · @melvinmng
-- [#461](https://github.com/melvinmng/tagwerk/issues/461) Terminprobe S3: Oberfläche · @melvinmng
-- [#476](https://github.com/melvinmng/tagwerk/issues/476) Audit: unbestätigte Befunde ohne Element werden still verworfen · @melvinmng
-- [#447](https://github.com/melvinmng/tagwerk/issues/447) Tagesplaner S3: Planer, Vorschau, Anwenden und Rückgängig · @melvinmng
 <!-- t3gh:end -->
