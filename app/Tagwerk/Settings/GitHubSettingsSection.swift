@@ -103,6 +103,7 @@ private struct GitHubContactLinksPage: View {
                 }
             } footer: {
                 Text("Ordne GitHub-Namen unter „Warte auf“ einem Kontakt aus „Freunde“ zu. Die Zuordnung bleibt auf diesem Gerät.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("GitHub-Kontakte")
