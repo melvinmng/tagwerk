@@ -22,6 +22,8 @@ AccessibilityAuditRecipesUITests 725
 AccessibilityAuditTaskLoadLargeTextUITests 200
 AccessibilityAuditTaskLoadUITests 200
 AccessibilityAuditUITests 765
+# AdviceLawUITests took 60.9 seconds in run 49939377741.
+AdviceLawUITests 61
 AdviceUITests 280
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
