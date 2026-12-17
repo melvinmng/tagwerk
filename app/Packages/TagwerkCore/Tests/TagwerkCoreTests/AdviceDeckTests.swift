@@ -42,7 +42,8 @@ struct AdviceDeckTests {
             #expect(cards.map(\.ordinal) == Array(1...count), "Missing or duplicate entry in \(format)")
             #expect(Set(cards.map(\.title)).count == count)
         }
-        #expect(deck.cards.prefix(30).allSatisfy(\.isCarnegie))
+        let carnegieNumbers = deck.cards.filter { $0.isCarnegie }.map(\.number)
+        #expect(carnegieNumbers == Array(1...30))
     }
 
     @Test(arguments: AdviceLanguage.allCases)
@@ -53,7 +54,9 @@ struct AdviceDeckTests {
             #expect(sections.map(\.id) == card.format.keys)
             #expect(!card.source.isEmpty)
             if !card.isCarnegie {
-                #expect(sections.allSatisfy { !$0.heading.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                for section in sections {
+                    #expect(!section.heading.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
                 #expect(card.headline == card.title)
                 #expect(card.subtitle == card.source)
             }
