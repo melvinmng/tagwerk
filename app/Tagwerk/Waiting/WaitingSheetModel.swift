@@ -11,6 +11,7 @@ final class WaitingSheetModel {
     enum FollowUpChoice: Hashable {
         /// A quick choice, that many days from today (`WaitingRule.quickFollowUpDays`).
         case days(Int)
+        case beforeDue(Int)
         /// A day picked with "Datum …".
         case date(PlanDay)
         /// No follow-up date.
@@ -29,6 +30,7 @@ final class WaitingSheetModel {
     /// Recurring tasks of a selection that were left out.
     let skippedRecurring: Int
     let existing: WaitingMarkValue?
+    private let defaultDays: Int
     let today: PlanDay
     let calendar: Calendar
     let locale: Locale
@@ -55,6 +57,7 @@ final class WaitingSheetModel {
     init(tasks: [TaskItem], skippedRecurring: Int = 0, existing: WaitingMarkValue? = nil, defaultDays: Int, today: PlanDay,
          calendar: Calendar, locale: Locale = .current, plannedDayOf: (TaskID) -> PlanDay? = { _ in nil },
          blockCountOf: (TaskID) -> Int = { _ in 0 }) {
+        self.defaultDays = defaultDays
         self.tasks = tasks
         self.editorDue = tasks.first?.due
         self.skippedRecurring = skippedRecurring
@@ -66,10 +69,14 @@ final class WaitingSheetModel {
         self.friendID = existing?.friendID
         self.pickedName = existing?.friendID == nil ? nil : existing?.personName
         self.note = existing?.note ?? ""
-        if let existing {
+        if let lead = existing?.leadDays, lead > 0, tasks.first?.due != nil {
+            choice = .beforeDue(lead)
+        } else if let existing {
             choice = Self.choice(for: existing.followUp, today: today, calendar: calendar)
         } else if defaultDays <= 0 {
             choice = .none
+        } else if tasks.contains(where: { $0.due != nil }) {
+            choice = .beforeDue(defaultDays)
         } else if WaitingRule.quickFollowUpDays.contains(defaultDays) {
             choice = .days(defaultDays)
         } else {
@@ -91,7 +98,13 @@ final class WaitingSheetModel {
 
     /// The day of the follow-up, `nil` for "Ohne".
     var followUp: PlanDay? {
+        followUp(for: editorDue)
+    }
+
+    private func followUp(for due: DueDate?) -> PlanDay? {
         switch choice {
+        case .beforeDue(let days):
+            WaitingDefaultFollowUp.date(days: days, due: due, since: existing?.since ?? today, calendar: calendar)
         case .days(let count): today.adding(days: count, calendar: calendar)
         case .date(let day): day
         case .none: nil
@@ -110,7 +123,15 @@ final class WaitingSheetModel {
     }
 
     var draft: WaitingDraft {
-        WaitingDraft(personName: personName, friendID: friendID, note: note, followUp: followUp)
+        let lead: Int?
+        if case .beforeDue(let days) = choice {
+            lead = days
+        } else if editorDue == nil, existing?.followUp == followUp, let days = existing?.leadDays, days > 0 {
+            lead = days
+        } else {
+            lead = nil
+        }
+        return WaitingDraft(personName: personName, friendID: friendID, note: note, followUp: followUp, leadDays: lead)
     }
 
     /// The tasks the mark is set on (a selection leaves recurring ones out before it gets here).
@@ -129,6 +150,11 @@ final class WaitingSheetModel {
             default: String(localized: "In 2 Wochen · \(weekday)")
             }
             return QuickChoice(choice: .days(count), title: title, key: "\(count)")
+        }
+        let lead = existing?.leadDays.flatMap { $0 > 0 ? $0 : nil } ?? defaultDays
+        if lead > 0 && (tasks.count == 1 ? editorDue != nil : tasks.contains { $0.due != nil }) {
+            result.insert(QuickChoice(choice: .beforeDue(lead), title: WaitingDefaultFollowUp.title(days: lead),
+                                      key: "before-\(lead)"), at: 0)
         }
         result.append(QuickChoice(choice: .date(pickedDate), title: String(localized: "Datum …"), key: "date"))
         result.append(QuickChoice(choice: .none, title: String(localized: "Ohne"), key: "none"))
@@ -153,13 +179,22 @@ final class WaitingSheetModel {
 
     /// The chosen day, spelled out ("Do., 17. Dez."); empty for "Ohne".
     var chosenDayText: String {
-        followUp.map { WaitingText.dayText($0, calendar: calendar, locale: locale) } ?? ""
+        if tasks.count > 1, case .beforeDue = choice {
+            return String(localized: "Je Aufgabe nach Fälligkeit, ohne Frist ab heute")
+        }
+        return followUp.map { WaitingText.dayText($0, calendar: calendar, locale: locale) } ?? ""
     }
 
     // MARK: Hint, planning and footer
 
     func updateEditorDue(_ due: DueDate?) {
+        let wasUndated = editorDue == nil
         editorDue = due
+        if due == nil, case .beforeDue(let days) = choice {
+            choice = .days(days)
+        } else if wasUndated, due != nil, existing == nil, defaultDays > 0, choice == .days(defaultDays) {
+            choice = .beforeDue(defaultDays)
+        }
     }
 
     private var restingTasks: [TaskItem] {
@@ -173,10 +208,16 @@ final class WaitingSheetModel {
     /// "Bis dahin ruht die Aufgabe." or, when the own due day comes first, the day the task comes back at the latest.
     var hint: String {
         let many = tasks.count > 1
-        if let followUp, followUp <= today {
+        if !many, case .beforeDue = choice, let editorDue, PlanDay(editorDue) <= today {
+            return String(localized: "Die Aufgabe ist bereits fällig und bleibt sichtbar.")
+        }
+        if !many, let followUp, followUp <= today {
             return String(localized: "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.")
         }
         if isGitHubFollowUp { return String(localized: "Die Aufgabe bleibt sichtbar und kann manuell geplant werden.") }
+        if many, case .beforeDue = choice, restingTasks.count == tasks.count {
+            return String(localized: "Bis dahin ruhen die Aufgaben.")
+        }
         if many && restingTasks.count < tasks.count {
             return String(localized: "Bereits fällige Aufgaben bleiben sichtbar. Nur die übrigen Aufgaben ruhen.")
         }
@@ -200,7 +241,7 @@ final class WaitingSheetModel {
 
     /// Whether the single task rests after saving when its due date is `due` (the editor may have changed it).
     func rests(withDue due: DueDate?) -> Bool {
-        !isGitHubFollowUp && WaitingRule.state(followUp: followUp, due: due, today: today) == .dormant
+        !isGitHubFollowUp && WaitingRule.state(followUp: followUp(for: due), due: due, today: today) == .dormant
     }
 
     /// The section "Planung": only when saving puts a task to rest that has a planned day from today on or future time blocks.

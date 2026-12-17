@@ -124,10 +124,13 @@ final class WaitingModel {
         var created: [TaskID] = []
         for task in eligible {
             if let old = store.mark(for: task.id) { previous.append(old) } else { created.append(task.id) }
-            store.set(draft, for: task)
+            var value = draft
+            if eligible.count > 1, let lead = draft.leadDays {
+                value.followUp = WaitingDefaultFollowUp.date(days: lead, due: task.due, since: planning.today, calendar: planning.calendar)
+            }
+            store.set(value, for: task)
         }
-        let today = planning.today
-        let resting = eligible.filter { WaitingRule.state(followUp: draft.followUp, due: $0.due, today: today) == .dormant }.map(\.id)
+        let resting = eligible.filter { taskList.waitingState(of: $0) == .dormant }.map(\.id)
         var removedDays: [TaskID: PlanDay] = [:]
         if !resting.isEmpty { removedDays = await planning.releaseForWaiting(resting, deleteFutureBlocks: deleteFutureBlocks) }
         let title = eligible.count == 1 ? eligible[0].title : String(localized: "\(eligible.count) Aufgaben")
@@ -149,7 +152,7 @@ final class WaitingModel {
             let draft = entry.draft
             if let existing = entry.existing,
                WaitingDraft(personName: existing.personName, friendID: existing.friendID, note: existing.note,
-                            followUp: existing.followUp) == draft {
+                            followUp: existing.followUp, leadDays: existing.leadDays.flatMap { $0 > 0 ? $0 : nil }) == draft {
                 // A deadline edit can put a task to rest without changing the waiting mark.
                 if let original = entry.tasks.first, !entry.rests(withDue: original.due), entry.rests(withDue: task.due) {
                     _ = await planning.releaseForWaiting([task.id], deleteFutureBlocks: entry.deletesBlocks)

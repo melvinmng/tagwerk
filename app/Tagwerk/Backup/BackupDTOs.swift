@@ -1012,8 +1012,10 @@ struct WaitingMarkBackup: BackupEntity {
     var detachedDetail: String
 
     var isGitHubFollowUp: Bool?
+    var leadDays: Int?
 
     init(_ record: WaitingMark) {
+        leadDays = record.leadDays
         isGitHubFollowUp = record.isGitHubFollowUp
         taskKey = record.taskKey
         personName = record.personName
@@ -1034,6 +1036,7 @@ struct WaitingMarkBackup: BackupEntity {
 
     func makeRecord() -> WaitingMark {
         let record = WaitingMark(taskKey: taskKey, createdAt: createdAt)
+        record.leadDays = leadDays
         record.isGitHubFollowUp = isGitHubFollowUp ?? false
         record.personName = personName
         record.friendID = friendID

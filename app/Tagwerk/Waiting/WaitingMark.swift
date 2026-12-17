@@ -11,6 +11,8 @@ final class WaitingMark {
     /// Display name of the person; empty when nobody is named.
     var personName: String = ""
     var isGitHubFollowUp: Bool = false
+    /// Positive values track the deadline. Zero pins a GitHub override, nil also supports legacy records.
+    var leadDays: Int?
     /// `FriendRecord.id` when the person was picked from "Freunde"; the name stays when the friend is deleted.
     var friendID: UUID?
     /// What the user is waiting for.
@@ -76,6 +78,7 @@ struct WaitingMarkValue: Sendable, Hashable {
     /// The day the mark was set, in the calendar of the store that built this value.
     var since: PlanDay
     var isGitHubFollowUp = false
+    var leadDays: Int?
 
     var isDetached: Bool { detachedSince != nil }
 

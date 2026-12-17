@@ -34,6 +34,23 @@ struct WaitingSheetModelTests {
         #expect(make([task()], defaultDays: 14).choice == .days(14))
     }
 
+    @Test func dueDateAnchorsTheDefaultUntilAnExplicitChoice() {
+        let model = make([task(due: 10)])
+        #expect(model.choice == .beforeDue(3))
+        #expect(model.followUp == day(7))
+        #expect(model.quickChoices.first?.title == "3 Tage vorher")
+        model.updateEditorDue(task(due: 5).due)
+        #expect(model.followUp == day(2))
+        model.choice = .days(3)
+        model.updateEditorDue(task(due: 15).due)
+        #expect(model.followUp == day(3))
+        #expect(model.draft.leadDays == nil)
+        #expect(make([task(due: 2)]).followUp == today)
+        #expect(make([task(due: -1)]).followUp == today)
+        #expect(make([task(due: 15)], defaultDays: 7).followUp == day(8))
+        #expect(make([task(due: 15)], defaultDays: 0).followUp == nil)
+    }
+
     @Test func existingMark_fillsTheFields() {
         let item = task()
         let mark = WaitingMarkValue(taskKey: item.id.key, personName: "Anna", friendID: UUID(), note: "Angebot", followUp: day(7),
@@ -88,7 +105,7 @@ struct WaitingSheetModelTests {
 
     @Test func planning_mixedSelectionCountsOnlyDaysAndBlocksThatCanBeRemoved() {
         let active = task("Heute", due: 0)
-        let resting = task("Später", due: 2)
+        let resting = task("Später", due: 5)
         let tasks = [active, resting]
         let model = make(tasks, planned: [active.id: today], blocks: [active.id: 3, resting.id: 1])
         #expect(model.showsPlanning && model.deletesBlocks)

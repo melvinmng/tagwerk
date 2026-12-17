@@ -75,6 +75,7 @@ final class WaitingStore {
         mark.personName = draft.personName.trimmingCharacters(in: .whitespacesAndNewlines)
         mark.friendID = draft.friendID
         mark.note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        mark.leadDays = draft.leadDays ?? (isGitHubFollowUp ? 0 : nil)
         mark.followUp = draft.followUp
         mark.updatedAt = now()
         takeSnapshot(of: task, into: mark)
@@ -86,6 +87,7 @@ final class WaitingStore {
     /// Moves the follow-up day ("Nachfassen verschieben"); `nil` removes the date.
     func setFollowUp(_ day: PlanDay?, for id: TaskID) {
         guard let mark = record(for: id.key) else { return }
+        mark.leadDays = mark.isGitHubFollowUp ? 0 : nil
         mark.followUp = day
         mark.updatedAt = now()
         save()
@@ -114,6 +116,7 @@ final class WaitingStore {
         mark.personName = value.personName
         mark.friendID = value.friendID
         mark.note = value.note
+        mark.leadDays = value.leadDays
         mark.followUp = value.followUp
         mark.createdAt = value.createdAt
         mark.updatedAt = value.updatedAt
@@ -193,6 +196,20 @@ final class WaitingStore {
         var changed = false
         for mark in records() where TaskID(key: mark.taskKey)?.source == source {
             if let item = live[mark.taskKey] {
+                let since = PlanDay(date: mark.createdAt, calendar: calendar)
+                // Before lead times were stored, only untouched automatic marks had equal timestamps.
+                if mark.isGitHubFollowUp, mark.leadDays == nil, mark.createdAt == mark.updatedAt,
+                   let date = mark.followUp, date > since {
+                    mark.leadDays = since.days(to: date, calendar: calendar)
+                    changed = true
+                }
+                if let lead = mark.leadDays, lead > 0 {
+                    let date = WaitingDefaultFollowUp.date(days: lead, due: item.due, since: since, calendar: calendar)
+                    if mark.followUp != date {
+                        mark.followUp = date
+                        changed = true
+                    }
+                }
                 changed = takeSnapshot(of: item, into: mark) || changed
                 if mark.detachedSince != nil || mark.detachedReasonRaw != nil || !mark.detachedDetail.isEmpty {
                     clearDetached(mark)
@@ -231,7 +248,8 @@ final class WaitingStore {
                 let mark = WaitingMark(taskKey: item.id.key, createdAt: now())
                 mark.isGitHubFollowUp = true
                 mark.personName = name
-                mark.followUp = defaultDays > 0 ? today.adding(days: defaultDays, calendar: calendar) : nil
+                mark.leadDays = defaultDays > 0 ? defaultDays : nil
+                mark.followUp = WaitingDefaultFollowUp.date(days: defaultDays, due: item.due, since: today, calendar: calendar)
                 takeSnapshot(of: item, into: mark)
                 context.insert(mark)
                 changed = true
@@ -257,7 +275,7 @@ final class WaitingStore {
             urlString: mark.urlString, detachedSince: mark.detachedSince,
             detachedReason: mark.detachedReasonRaw.flatMap(WaitingDetachedReason.init(rawValue:)),
             detachedDetail: mark.detachedDetail, since: PlanDay(date: mark.createdAt, calendar: calendar),
-            isGitHubFollowUp: mark.isGitHubFollowUp
+            isGitHubFollowUp: mark.isGitHubFollowUp, leadDays: mark.leadDays
         )
     }
 

@@ -2795,6 +2795,16 @@
         }
       }
     },
+    "%lld Tage vorher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld days before"
+          }
+        }
+      }
+    },
     "%lld Tagen": {
       "localizations": {
         "de": {
@@ -5070,6 +5080,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 day per week"
+          }
+        }
+      }
+    },
+    "1 Tag vorher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 day before"
           }
         }
       }
@@ -20995,16 +21015,6 @@
         }
       }
     },
-    "In 2 Wochen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In 2 weeks"
-          }
-        }
-      }
-    },
     "In 2 Wochen · %@": {
       "localizations": {
         "en": {
@@ -21519,6 +21529,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Annual surplus"
+          }
+        }
+      }
+    },
+    "Je Aufgabe nach Fälligkeit, ohne Frist ab heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on each due date, or from today if undated"
           }
         }
       }

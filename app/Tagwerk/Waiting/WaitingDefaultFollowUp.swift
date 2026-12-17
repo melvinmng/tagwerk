@@ -13,15 +13,18 @@ enum WaitingDefaultFollowUp {
         options.last { $0 <= stored } ?? 0
     }
 
-    /// The label of a value in the picker.
+    /// The creation day anchors undated tasks and prevents a late reminder from moving forward on every reload.
+    static func date(days: Int, due: DueDate?, since: PlanDay, calendar: Calendar) -> PlanDay? {
+        guard days > 0 else { return nil }
+        guard let due else { return since.adding(days: days, calendar: calendar) }
+        return max(since, PlanDay(due).adding(days: -days, calendar: calendar))
+    }
+
     static func title(days: Int) -> String {
         switch days {
         case 0: String(localized: "Ohne")
-        case 1: String(localized: "Morgen")
-        case 3: String(localized: "In 3 Tagen")
-        case 7: String(localized: "In 1 Woche")
-        case 14: String(localized: "In 2 Wochen")
-        default: String(localized: "In \(days) Tagen")
+        case 1: String(localized: "1 Tag vorher")
+        default: String(localized: "\(days) Tage vorher")
         }
     }
 }

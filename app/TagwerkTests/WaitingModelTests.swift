@@ -109,6 +109,21 @@ struct WaitingModelTests {
         #expect(!taskList.waitsForDayPlan(released))
     }
 
+    @Test func githubFollowUpTracksTheDeadlineUntilOverridden() async throws {
+        github.tasks[0].blockerLogins = ["alex"]
+        github.tasks[0].due = DueDate(year: 2026, month: 12, day: 2)
+        let (waiting, _) = await system()
+        let issue = try task("Export", .github)
+        #expect(store.mark(for: issue.id)?.followUp == day(11))
+        github.tasks[0].due = DueDate(year: 2026, month: 11, day: 26)
+        await taskList.reload()
+        #expect(taskList.followUpReminders.map(\.day) == [day(5)])
+        await waiting.moveFollowUp(issue, to: day(4))
+        github.tasks[0].due = DueDate(year: 2026, month: 11, day: 29)
+        await taskList.reload()
+        #expect(store.mark(for: issue.id)?.followUp == day(4))
+    }
+
     @Test func automaticFollowUpHonorsSettingsAndManualOverrides() async throws {
         github.tasks[0].blockerLogins = ["alex"]
         let issue = github.tasks[0]
@@ -481,8 +496,8 @@ struct WaitingModelTests {
         let sheet = waiting.makeSheetModel(for: request)
         #expect(sheet.skippedText == "1 wiederkehrende Aufgabe wird übersprungen")
         await waiting.save(sheet.draft, for: sheet.tasks, deleteFutureBlocks: false)
-        #expect(store.mark(for: id("Fahrrad")) != nil)
-        #expect(store.mark(for: id("Abgabe")) != nil)
+        #expect(store.mark(for: id("Abgabe"))?.followUp == today)
+        #expect(store.mark(for: id("Fahrrad"))?.followUp == day(3))
         #expect(store.mark(for: id("Bericht")) == nil)
     }
 
