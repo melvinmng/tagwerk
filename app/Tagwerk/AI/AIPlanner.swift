@@ -25,6 +25,9 @@ final class AIPlanner {
     /// A one-line note after planning or accepting; the view clears it when shown.
     var notice: String?
 
+    private(set) var isEstimatingTaskLoads = false
+    private(set) var taskLoadNotice: String?
+
     @ObservationIgnored let responder: ResponseStreaming
     @ObservationIgnored let model: @MainActor () async throws -> String
     @ObservationIgnored private let consumeModelFallback: @MainActor () -> Bool
@@ -123,23 +126,38 @@ final class AIPlanner {
             if consumeModelFallback() { notice = Self.modelFallbackMessage }
             let inputText = String(decoding: try input.modelJSON(), as: UTF8.self)
             let usesExpected = input.tasks.contains { $0.expectedMinutes != nil }
-            let firstText = try await answer(model: model, scope: scope, input: [.user(inputText)], usesExpectedMinutes: usesExpected)
+            let loadIDs = Set(input.tasks.filter { $0.ratedLoad == nil }.map(\.id))
+            let estimateLoads = scope == .day && planning.settings.aiLoadRatingEnabled && !loadIDs.isEmpty
+            let firstText = try await answer(model: model, scope: scope, input: [.user(inputText)], usesExpectedMinutes: usesExpected,
+                                             estimateLoads: estimateLoads)
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
-            var (accepted, violations) = validate(try decode(firstText, scope: scope), input: input)
+            let rules = planning.settings.dayPlannerRules
+            let loads = dayLoadContext(input: input, pinned: pinned)
+            let first = try decode(firstText, scope: scope)
+            var (accepted, violations) = validate(first, input: input)
             let firstViolations = violations
             if !violations.isEmpty {
-                // One follow-up with the violations; what still fails goes to "Nicht eingeplant".
+                // Soft warnings travel with the existing retry, but never start a request on their own.
+                let firstAssessment = dayAssessment(first, input: input, loads: loads, rules: rules)
+                let warnings = firstAssessment?.warnings ?? []
                 let retryText = try await answer(model: model, scope: scope, input: [
-                    .user(inputText), .assistant(firstText), .user(Self.violationMessage(violations)),
-                ], usesExpectedMinutes: usesExpected)
+                    .user(inputText), .assistant(firstText), .user(Self.violationMessage(violations, warnings: warnings)),
+                ], usesExpectedMinutes: usesExpected, estimateLoads: estimateLoads)
                 guard !Task.isCancelled, activeRunToken == token else {
                     if activeRunToken == token { state = .idle }
                     return
                 }
-                (accepted, violations) = validate(try decode(retryText, scope: scope), input: input)
+                let retry = try decode(retryText, scope: scope)
+                let checked = validate(retry, input: input)
+                let retryAssessment = dayAssessment(retry, input: input, loads: loads, rules: rules)
+                if scope != .day || checked.violations.count < violations.count
+                    || (checked.violations.count == violations.count
+                        && (retryAssessment?.cost.total ?? 0) <= (firstAssessment?.cost.total ?? 0)) {
+                    (accepted, violations) = checked
+                }
             }
             let beforeP1 = Self.blockCount(accepted)
             accepted = ensureFittingP1(accepted, input: input)
@@ -148,11 +166,13 @@ final class AIPlanner {
                 retried: !firstViolations.isEmpty, output: accepted, addedP1: Self.blockCount(accepted) - beforeP1,
                 violations: firstViolations + violations)
             var batch = makeBatch(scope: scope, input: input, output: accepted, violations: violations)
+            batch.warnings = dayAssessment(accepted, input: input, loads: loads, rules: rules)?.warnings ?? []
             batch.suggestions += pinned.map { var kept = $0; kept.dependsOn = nil; kept.previousPosition = nil; return kept }
             guard !Task.isCancelled, activeRunToken == token else {
                 if activeRunToken == token { state = .idle }
                 return
             }
+            if estimateLoads, case .day(let day) = accepted { saveTaskLoads(day.loads, allowed: loadIDs) }
             store.replace(with: batch)
             await planning.reload()
             guard !Task.isCancelled, activeRunToken == token else {
@@ -201,8 +221,20 @@ final class AIPlanner {
             let length = max(15, min(task.sessionMinutes ?? .max, task.remainingMinutes ?? input.defaultTaskMinutes))
             guard let slot = nextFreeSlot(day, after: day.elapsedHours?.startMinutes ?? 0, minutes: length, fromMinutes: from),
                   slot.count >= length else { continue }
-            plan.blocks.append(PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)), minutes: length,
-                                         reason: Self.addedLocallyReason))
+            let block = PlanBlock(taskId: task.id, start: Self.time(day.wallMinutes(forElapsed: slot.lowerBound)),
+                                  minutes: length, reason: Self.addedLocallyReason)
+            var candidate = plan
+            candidate.blocks.append(block)
+            let checked = validate(.day(candidate), input: input)
+            plan.unscheduled.removeAll { $0.taskId == task.id }
+            // Validate alongside the accepted blocks, so a local addition cannot displace a valid suggestion.
+            guard case .day(let accepted) = checked.accepted, accepted.blocks.contains(block),
+                  accepted.blocks.count == candidate.blocks.count else {
+                let reason = checked.violations.first { $0.taskId == task.id }?.reason ?? .overCapacity
+                plan.unscheduled.append(PlanUnscheduled(taskId: task.id, reason: reason.text))
+                continue
+            }
+            plan.blocks.append(block)
             day.blocks.append(slot.lowerBound..<(slot.lowerBound + length))
         }
         return .day(plan)
@@ -522,7 +554,7 @@ final class AIPlanner {
         input.days = days
         var invalid: [UUID: UnscheduledTask] = [:]
         let output: PlanOutput = scope == .day
-            ? .day(DayPlanOutput(blocks: suggestions.map {
+            ? .day(DayPlanOutput(blocks: suggestions.filter { !$0.isMovement }.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))
             : .period(PeriodPlanOutput(assignments: suggestions.map {
@@ -534,7 +566,28 @@ final class AIPlanner {
             invalid[suggestion.id] = UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
                                                      reason: violation.reason.text)
         }
+        let validBlocks = suggestions.filter { $0.kind == .block && !$0.isMovement && invalid[$0.id] == nil }
+        for suggestion in suggestions where suggestion.isMovement {
+            guard permitsMovement(suggestion, input: input, blocks: validBlocks) else {
+                invalid[suggestion.id] = UnscheduledTask(taskKey: suggestion.taskKey, title: suggestion.title,
+                                                        reason: DayPlanText.movementUnavailable)
+                continue
+            }
+            input.days[0].hasMovement = true
+        }
         return (suggestions.filter { invalid[$0.id] == nil }, invalid)
+    }
+
+    func permitsMovement(_ movement: PlanSuggestion, input: PlanInput, blocks: [PlanSuggestion]) -> Bool {
+        guard let day = input.days.first, day.day == movement.day,
+              let start = movement.startMinutes, let duration = movement.minutes else { return false }
+        let occupied = blocks.compactMap { block -> Range<Int>? in
+            guard let wall = block.startMinutes, let minutes = block.minutes, (1...1440).contains(minutes) else { return nil }
+            let elapsed = day.elapsedMinutes(forWall: wall)
+            return elapsed..<(elapsed + minutes)
+        }
+        return planning.settings.dayPlannerRules.movement.permits(startMinutes: start, minutes: duration,
+                                                                  input: input, siblings: occupied)
     }
 
     struct ApplyError: Error {
@@ -542,7 +595,7 @@ final class AIPlanner {
     }
 
     private func applyBlock(_ suggestion: PlanSuggestion) -> Result<CalendarEvent, ApplyError> {
-        guard let task = task(for: suggestion), let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
+        guard let startMinutes = suggestion.startMinutes, let minutes = suggestion.minutes else {
             return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
         }
         // Built from calendar fields, so days with a clock change keep the suggested time.
@@ -551,6 +604,12 @@ final class AIPlanner {
         components.minute = startMinutes % 60
         guard let start = planning.calendar.date(from: components) else { return .failure(ApplyError(message: String(localized: "Die Uhrzeit ist ungültig."))) }
         do {
+            if suggestion.isMovement {
+                return .success(try planning.blocks.createMovement(on: suggestion.day, start: start, minutes: minutes))
+            }
+            guard let task = task(for: suggestion) else {
+                return .failure(ApplyError(message: String(localized: "Die Aufgabe gibt es nicht mehr.")))
+            }
             return .success(try planning.blocks.createBlock(for: task, start: start, minutes: minutes))
         } catch {
             return .failure(ApplyError(message: TaskListModel.message(for: error)))
@@ -587,13 +646,21 @@ final class AIPlanner {
 
     // MARK: Model call
 
-    private func answer(model: String, scope: PlanScope, input: [InputItem], usesExpectedMinutes: Bool = false) async throws -> String {
-        let schema = scope == .day ? (name: "day_plan", schema: AIPlanSchemas.dayPlanSchema)
+    private func answer(model: String, scope: PlanScope, input: [InputItem], usesExpectedMinutes: Bool = false,
+                        estimateLoads: Bool = false) async throws -> String {
+        let schema = scope == .day ? (name: "day_plan", schema: AIPlanSchemas.dayPlanSchema(includesLoadEstimates: estimateLoads))
                                    : (name: "period_plan", schema: AIPlanSchemas.periodPlanSchema)
+        let instructions = Self.instructions(scope, longerDays: longerDays(), language: language(),
+                                             usesExpectedMinutes: usesExpectedMinutes, dayRules: planning.settings.dayPlannerRules)
+            + Self.preferenceText(preferences())
+            + (estimateLoads ? "\nSchätze den Anspruch nur für Aufgaben ohne load. Gib taskId und level in loads zurück." : "")
+        return try await responseText(model: model, instructions: instructions, input: input, schema: schema)
+    }
+
+    private func responseText(model: String, instructions: String, input: [InputItem],
+                              schema: (name: String, schema: Data)) async throws -> String {
         var text = ""
         var completed = false
-        let instructions = Self.instructions(scope, longerDays: longerDays(), language: language(),
-                                             usesExpectedMinutes: usesExpectedMinutes) + Self.preferenceText(preferences())
         for try await event in responder.respond(model: model, instructions: instructions, input: input,
                                                   tools: [], jsonSchema: schema) {
             switch event {
@@ -608,12 +675,81 @@ final class AIPlanner {
         return text
     }
 
+    /// Estimates only missing ratings after an explicit tap. There is no calendar payload or write.
+    func estimateTaskLoads(only keys: Set<String>? = nil, isOnline: Bool) async {
+        guard planning.settings.aiLoadRatingEnabled, !isEstimatingTaskLoads else { return }
+        guard isOnline else {
+            taskLoadNotice = String(localized: "Ohne Internetverbindung ist keine KI-Schätzung möglich.")
+            return
+        }
+        let ratings = planning.settings.dayPlannerSettings
+        let stored = planning.taskLoads.all()
+        let tasks = planning.taskList.items.filter { task in
+            !task.isCompleted && (keys?.contains(task.id.key) ?? true)
+                && ratings.rating(inContainer: task.container.id, stored: stored[task.id]) == nil
+        }
+        guard !tasks.isEmpty else {
+            taskLoadNotice = String(localized: "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.")
+            return
+        }
+        isEstimatingTaskLoads = true
+        taskLoadNotice = nil
+        defer { isEstimatingTaskLoads = false }
+
+        struct Input: Encodable {
+            let id: String
+            let title: String
+            let minutes: Int?
+            let priority: String?
+            let due: DueDate?
+        }
+        struct Output: Decodable { let loads: [PlanLoadEstimate] }
+        let payload = tasks.map { task in
+            Input(id: task.id.key, title: task.title, minutes: task.estimateMinutes,
+                  priority: task.priority?.label, due: task.due)
+        }
+        do {
+            let text = String(decoding: try JSONEncoder().encode(payload), as: UTF8.self)
+            let model = try await model()
+            guard planning.settings.aiLoadRatingEnabled else { return }
+            let response = try await responseText(
+                model: model,
+                instructions: "Schätze den kognitiven Anspruch der Aufgaben als low, medium oder high. Nenne nur taskId und level.",
+                input: [.user(text)], schema: ("task_loads", AIPlanSchemas.taskLoadSchema))
+            let output = try JSONDecoder().decode(Output.self, from: Data(response.utf8))
+            guard planning.settings.aiLoadRatingEnabled else { return }
+            saveTaskLoads(output.loads, allowed: Set(payload.map(\.id)))
+            taskLoadNotice = String(localized: "Anspruchsschätzung abgeschlossen.")
+            await planning.reload()
+        } catch is CancellationError {
+            return
+        } catch let error as ChatGPTError {
+            taskLoadNotice = error.userMessage
+        } catch {
+            taskLoadNotice = Self.invalidAnswerMessage
+        }
+    }
+
+    private func saveTaskLoads(_ estimates: [PlanLoadEstimate], allowed: Set<String>) {
+        let settings = planning.settings.dayPlannerSettings
+        guard settings.aiRatingEnabled else { return }
+        let stored = planning.taskLoads.all()
+        let open = Dictionary(planning.taskList.items.filter { !$0.isCompleted }.map { ($0.id.key, $0) },
+                              uniquingKeysWith: { first, _ in first })
+        var seen: Set<String> = []
+        for estimate in estimates where allowed.contains(estimate.taskId) && seen.insert(estimate.taskId).inserted {
+            guard let task = open[estimate.taskId],
+                  settings.rating(inContainer: task.container.id, stored: stored[task.id]) == nil else { continue }
+            planning.taskLoads.setEstimate(estimate.level, for: task.id)
+        }
+    }
+
     private func decode(_ text: String, scope: PlanScope) throws -> PlanOutput {
         try PlanOutput.decode(Data(text.utf8), scope: scope)
     }
 
     static func instructions(_ scope: PlanScope, longerDays: LongerDays = .forDeadlines, language: VoiceLanguage,
-                             usesExpectedMinutes: Bool = false) -> String {
+                             usesExpectedMinutes: Bool = false, dayRules: DayPlannerRules = .standard) -> String {
         // Only when a task carries the field, so the text of a plan without measurements stays as it was.
         let expected = usesExpectedMinutes ? """
              expectedMinutes: erwarteter Aufwand aus bisherigen Messungen der Person; plane Blöcke mit diesem Wert \
@@ -658,8 +794,8 @@ final class AIPlanner {
             Nutze nur freeSlots des Tages; rechne keine eigenen Lücken. Zuerst Blöcke für Aufgaben, die \
             schon auf dem Tag liegen (plannedDay), dann die übrigen in Listenreihenfolge. Jeder P1, der in eine freie \
             Lücke passt, bekommt einen Block; passt keiner, steht er mit Grund in unscheduled. Ist Luft, ziehe \
-            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves.
-            """
+            Aufgaben der nächsten Tage vor und sage das. laterDays sind nur Ziele für moves. Zeiten und Fristen gehen vor.
+            """ + Self.varietyInstructions(dayRules)
         case .week, .month:
             return common + """
 
@@ -668,6 +804,21 @@ final class AIPlanner {
             Tagen; sie darfst du nur per moves auf andere Tage verschieben.
             """
         }
+    }
+
+    private static func varietyInstructions(_ rules: DayPlannerRules) -> String {
+        guard rules.variety != .off else { return "" }
+        let pause = rules.recoveryMinutes > 0
+            ? "Wenn es passt, lass nach einem Fokusabschnitt \(rules.recoveryMinutes) Minuten zur Erholung frei."
+            : "Mindestens \(DayPlannerConstants.defaultSeparationMinutes) freie Minuten gelten als Erholung."
+        return """
+
+        Abwechslung: load ist der Anspruch einer Aufgabe (low, medium, high). Hoher Anspruch zählt voll,
+        mittlerer zur Hälfte. Niedriger Anspruch unterbricht einen Fokusabschnitt. Fehlt load, ist die Aufgabe neutral.
+        Die Fokuslänge beträgt \(rules.focusMinutes) Minuten. Vermeide längere Folgen, soweit Zeiten und Fristen das zulassen.
+        Jede angefangene Viertelstunde über der Fokuslänge wiegt so viel wie \(rules.variety.weight) umgekehrt angeordnete Aufgabenpaare.
+        Zwei Aufgaben mit hohem Anspruch dürfen aufeinander folgen. \(pause)
+        """
     }
 
     /// The user's standing preferences as a paragraph of the instructions; empty without any.
@@ -706,9 +857,48 @@ final class AIPlanner {
         }.compactMap(\.taskID))
     }
 
-    static func violationMessage(_ violations: [PlanViolation]) -> String {
+    static func violationMessage(_ violations: [PlanViolation], warnings: [DayPlanWarning] = []) -> String {
         let lines = violations.map { "- \($0.taskId): \($0.reason.text)" }.joined(separator: "\n")
-        return "Diese Vorschläge verletzen die Regeln:\n\(lines)\nKorrigiere den Plan und antworte wieder vollständig im vorgegebenen Format."
+        let advice = warnings.compactMap { warning -> String? in
+            if case .unratedShare = warning { return nil }
+            return "- " + DayPlanText.warning(warning) { $0 }
+        }.joined(separator: "\n")
+        let softRules = advice.isEmpty ? "" : "\nOptionale Hinweise zur Abwechslung (Zeiten und Fristen gehen vor):\n" + advice
+        return "Diese Vorschläge verletzen die Regeln:\n\(lines)\(softRules)\nKorrigiere den Plan und antworte wieder vollständig im vorgegebenen Format."
+    }
+
+    private func dayAssessment(_ output: PlanOutput, input: PlanInput, loads: LoadContext,
+                               rules: DayPlannerRules) -> PlanAssessment? {
+        guard case .day(let day) = output else { return nil }
+        return PlanValidator.assess(day, input: input, loads: loads, rules: rules)
+    }
+
+    private func dayLoadContext(input: PlanInput, pinned: [PlanSuggestion]) -> LoadContext {
+        guard input.scope == .day, let day = input.days.first,
+              let plan = planning.days.first(where: { $0.day == day.day }) else { return LoadContext() }
+        let ratings = planning.settings.dayPlannerSettings
+        let stored = planning.taskLoads.all()
+        let tasks = Dictionary(planning.taskList.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let start = day.day.startDate(in: planning.calendar)
+        let dayLength = day.day.dayLengthMinutes(in: planning.calendar)
+        var fixed = plan.blocks.compactMap { event -> FixedBlock? in
+            let lower = max(0, Int(event.start.timeIntervalSince(start) / 60))
+            let upper = min(dayLength, Int(event.end.timeIntervalSince(start) / 60))
+            guard lower < upper else { return nil }
+            let id = plan.links[event.id] ?? event.url.flatMap(TaskLinkURL.parse)
+            let load = id.flatMap { tasks[$0] }.flatMap { task in
+                ratings.rating(inContainer: task.container.id, stored: stored[task.id])?.level
+            }
+            return FixedBlock(range: lower..<upper, load: load)
+        }
+        for suggestion in pinned where suggestion.kind == .block && suggestion.day == day.day {
+            guard let start = suggestion.startMinutes, let minutes = suggestion.minutes, minutes > 0 else { continue }
+            let elapsed = day.elapsedMinutes(forWall: start)
+            fixed.append(FixedBlock(range: elapsed..<(elapsed + minutes), load: suggestion.load))
+        }
+        let taskLoads = Dictionary(input.tasks.compactMap { task in task.ratedLoad.map { (task.id, $0.level) } },
+                                   uniquingKeysWith: { first, _ in first })
+        return LoadContext(taskLoads: taskLoads, fixedBlocks: fixed)
     }
 
     // MARK: Input and batches
@@ -727,13 +917,14 @@ final class AIPlanner {
         let dayStart = today.startDate(in: planning.calendar)
         // Repeating tasks take part with their effort of the planned day (their time is reserved for them).
         let effortDay = scope == .day ? max(today, planning.anchor) : today
-        let tasks = planning.taskList.items.map { task -> TaskItem in
+        // Resting waiting tasks are not planned (WA10a); their person and note are not part of any TaskItem sent here.
+        let tasks = planning.taskList.activeItems.map { task -> TaskItem in
             guard let recurring = planning.recurringItem(for: task, on: effortDay) else { return task }
             var copy = task
             copy.estimateMinutes = recurring.minutes
             return copy
         }
-        return makePlanInput(
+        var input = makePlanInput(
             scope: scope, days: days, tasks: tasks,
             assignments: planning.planStore.assignments(in: everything), anchors: deadlineAnchors(),
             today: today, nowMinutes: Int(now.timeIntervalSince(dayStart) / 60),
@@ -749,6 +940,16 @@ final class AIPlanner {
             expectedMinutes: expectedMinutes(tasks),
             calendar: planning.calendar
         )
+        if scope == .day {
+            let ratings = planning.settings.dayPlannerSettings
+            let stored = planning.taskLoads.all()
+            let tasksByKey = Dictionary(tasks.map { ($0.id.key, $0) }, uniquingKeysWith: { first, _ in first })
+            for index in input.tasks.indices {
+                guard let task = tasksByKey[input.tasks[index].id] else { continue }
+                input.tasks[index].ratedLoad = ratings.rating(inContainer: task.container.id, stored: stored[task.id])
+            }
+        }
+        return input
     }
 
     /// Deadline events (deadline calendars and marked events) linked to a task are that task's anchor (§11.7).
@@ -758,6 +959,8 @@ final class AIPlanner {
 
     private func makeBatch(scope: PlanScope, input: PlanInput, output: PlanOutput, violations: [PlanViolation]) -> SuggestionBatch {
         let titles = Dictionary(input.tasks.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let loads = Dictionary(input.tasks.compactMap { task in task.ratedLoad.map { (task.id, $0.level) } },
+                               uniquingKeysWith: { first, _ in first })
         func title(_ key: String) -> String { titles[key] ?? key }
         var suggestions: [PlanSuggestion] = []
         var unscheduled: [UnscheduledTask] = []
@@ -769,7 +972,7 @@ final class AIPlanner {
             suggestions = plan.blocks.compactMap { block in
                 guard let start = Self.minutes(block.start) else { return nil }
                 return PlanSuggestion(id: UUID(), kind: .block, taskKey: block.taskId, title: title(block.taskId), day: day,
-                                      startMinutes: start, minutes: block.minutes, reason: block.reason)
+                                      startMinutes: start, minutes: block.minutes, reason: block.reason, load: loads[block.taskId])
             }
             unscheduled = plan.unscheduled.map { UnscheduledTask(taskKey: $0.taskId, title: title($0.taskId), reason: $0.reason) }
             risks = plan.risks

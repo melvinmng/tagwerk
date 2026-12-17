@@ -58,6 +58,16 @@ struct DayPlannerSettingsView: View {
             } footer: {
                 Text("Die Pause bleibt als freie Zeit stehen.").foregroundStyle(.secondaryText)
             }
+            movementSection
+            if environment.ai.isSignedIn {
+                Section {
+                    Toggle("Fehlenden Anspruch von der KI schätzen lassen", isOn: aiLoadRating)
+                    if environment.settings.aiLoadRatingEnabled { TaskLoadEstimateButton() }
+                } footer: {
+                    Text("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
+                        .foregroundStyle(.secondaryText)
+                }
+            }
             Section {
                 ForEach(lists, id: \.id) { list in
                     Picker(list.name, selection: loadDefault(of: list.id)) {
@@ -102,11 +112,63 @@ struct DayPlannerSettingsView: View {
         ForEach(Variety.allCases, id: \.self) { Text(Self.varietyName($0)).tag($0) }
     }
 
+    private var movementSection: some View {
+        let rule = environment.settings.dayPlannerRules.movement
+        let calendar = Calendar.tagwerk
+        let names = DateText.fullWeekdaySymbols(calendar: calendar)
+        return Section {
+            Toggle("Bewegungsblock", isOn: rulesBinding(\.movement.isEnabled))
+                .accessibilityIdentifier("dayPlanner.movement")
+            if rule.isEnabled {
+                Picker("Dauer", selection: rulesBinding(\.movement.durationMinutes)) {
+                    ForEach(Self.choices(Array(stride(from: 15, through: 90, by: 5)), including: rule.durationMinutes), id: \.self) {
+                        Text(Self.minutesText($0)).tag($0)
+                    }
+                }
+                .accessibilityIdentifier("dayPlanner.movement.duration")
+                DatePicker("Frühester Beginn", selection: movementTime(\.movement.windowStartMinutes), displayedComponents: .hourAndMinute)
+                    .accessibilityIdentifier("dayPlanner.movement.start")
+                DatePicker("Spätestes Ende", selection: movementTime(\.movement.windowEndMinutes), displayedComponents: .hourAndMinute)
+                    .accessibilityIdentifier("dayPlanner.movement.end")
+                if rule.windowEndMinutes - rule.windowStartMinutes < rule.durationMinutes {
+                    Text("Das Zeitfenster ist zu kurz für die gewählte Dauer.").foregroundStyle(.orangeText)
+                }
+                ForEach(names.indices, id: \.self) { index in
+                    let weekday = (calendar.firstWeekday - 1 + index) % 7 + 1
+                    Toggle(names[index], isOn: movementWeekday(weekday))
+                        .accessibilityIdentifier("dayPlanner.movement.weekday.\(weekday)")
+                }
+            }
+        } footer: {
+            Text("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.").foregroundStyle(.secondaryText)
+        }
+    }
+
+    private func movementTime(_ path: WritableKeyPath<DayPlannerRules, Int>) -> Binding<Date> {
+        let minutes = rulesBinding(path)
+        let calendar = Calendar.tagwerk
+        let reference = PlanDay(year: 2026, month: 1, day: 15)
+        return Binding(get: { reference.date(wallMinutes: minutes.wrappedValue, calendar: calendar) }, set: { date in
+            minutes.wrappedValue = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
+        })
+    }
+
+    private func movementWeekday(_ weekday: Int) -> Binding<Bool> {
+        let days = rulesBinding(\.movement.weekdays)
+        return Binding(get: { days.wrappedValue.contains(weekday) }, set: { enabled in
+            if enabled { days.wrappedValue.insert(weekday) } else { days.wrappedValue.remove(weekday) }
+        })
+    }
+
     // MARK: Bindings and data
 
     private var variety: Binding<Variety> { rulesBinding(\.variety) }
     private var focusMinutes: Binding<Int> { rulesBinding(\.focusMinutes) }
     private var recoveryMinutes: Binding<Int> { rulesBinding(\.recoveryMinutes) }
+    private var aiLoadRating: Binding<Bool> {
+        Binding(get: { environment.settings.aiLoadRatingEnabled },
+                set: { environment.settings.aiLoadRatingEnabled = $0 })
+    }
 
     private func rulesBinding<Value>(_ keyPath: WritableKeyPath<DayPlannerRules, Value>) -> Binding<Value> {
         Binding(
@@ -134,5 +196,30 @@ struct DayPlannerSettingsView: View {
     private func loadReminderLists() {
         guard environment.reminderStore.accessState == .fullAccess else { reminderLists = []; return }
         reminderLists = environment.reminderStore.lists().map { TaskContainer(id: $0.id, name: $0.title, colorHex: nil) }
+    }
+}
+
+/// The explicit action shared by settings and an open day preview.
+struct TaskLoadEstimateButton: View {
+    @Environment(AppEnvironment.self) private var environment
+    var taskKeys: Set<String>? = nil
+
+    var body: some View {
+        let planner = environment.planner
+        let online = environment.connectivity.isOnline
+        let signedIn = environment.ai.isSignedIn
+        Button("Anspruch schätzen") {
+            Task { await planner.estimateTaskLoads(only: taskKeys, isOnline: environment.connectivity.isOnline) }
+        }
+        .disabled(!signedIn || !online || planner.isEstimatingTaskLoads)
+        if !signedIn {
+            Text("Für die KI-Schätzung bei ChatGPT anmelden.").font(.caption).foregroundStyle(.secondaryText)
+        } else if !online {
+            Text("Ohne Internetverbindung ist keine KI-Schätzung möglich.").font(.caption).foregroundStyle(.secondaryText)
+        } else if planner.isEstimatingTaskLoads {
+            ProgressView()
+        } else if let notice = planner.taskLoadNotice {
+            Text(notice).font(.caption).foregroundStyle(.secondaryText)
+        }
     }
 }

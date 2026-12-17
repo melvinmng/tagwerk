@@ -1,0 +1,123 @@
+import Foundation
+import SwiftData
+import Testing
+import TagwerkCore
+@testable import Tagwerk
+
+@MainActor
+struct FinanceForecastModelTests {
+    private let container: ModelContainer
+    private let model: FinanceModel
+    private let store: FinanceStore
+    private let today = PlanDay(year: 2026, month: 12, day: 15)
+
+    init() throws {
+        let calendar = testCalendar()
+        let date = today.startDate(in: calendar)
+        container = try ModelContainerFactory.make(inMemory: true)
+        let settings = try AppSettings.current(in: container.mainContext)
+        let lock = FinanceLock(settings: settings, authenticator: FakeDeviceOwnerAuthenticator())
+        store = FinanceStore(context: container.mainContext, now: { date }, calendar: calendar)
+        model = FinanceModel(store: store, lock: lock, settings: settings, calendar: calendar)
+    }
+
+    @Test func forecastStartsOnTheStoreClockAndUsesLiquidBalances() throws {
+        #expect(model.forecastSnapshot == nil)
+        let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        let securities = try #require(store.addAccount(name: "Shares", kind: .securities))
+        let debt = try #require(store.addAccount(name: "Debt", kind: .liability))
+        store.setBalance(accountID: cash.id, day: today, cents: 100_000)
+        store.setBalance(accountID: securities.id, day: today, cents: 5_000_000)
+        store.setBalance(accountID: debt.id, day: today, cents: -800_000)
+        store.addRecurring(FinanceRecurringDraft(title: "Due today", direction: .expense, amountCents: 500,
+                                                anchorDayKey: "2026-12-15"))
+        store.addRecurring(FinanceRecurringDraft(title: "Due tomorrow", direction: .expense, amountCents: 700,
+                                                anchorDayKey: "2026-12-16"))
+        let income = store.addRecurring(FinanceRecurringDraft(title: "Salary", direction: .income, amountCents: 245_000,
+                                                             anchorDayKey: "2026-12-30"))
+        let snapshot = try #require(model.forecastSnapshot)
+        #expect(snapshot.input.today.key == "2026-12-15")
+        #expect(snapshot.input.liquidStart.cents == 100_000)
+        #expect(snapshot.forecast.months.count == 12)
+        #expect(snapshot.freeUntilMonthEnd.due.cents == 700)
+        #expect(snapshot.freeUntilMonthEnd.expectedIncome.map(\.itemID) == [income.id])
+        #expect(snapshot.forecast.months.first?.expenses.cents == 700)
+    }
+
+    @Test func monthlyGroupsProrateItemsAndOmitPausedOrUnreadableRecords() throws {
+        store.addRecurring(FinanceRecurringDraft(title: "Subscription", direction: .expense, amountCents: 5_508,
+                                                intervalMonths: 3, anchorDayKey: "2026-12-16"))
+        let paused = store.addRecurring(FinanceRecurringDraft(title: "Paused", direction: .expense, amountCents: 15_000,
+                                                             anchorDayKey: "2026-12-17"))
+        store.setPaused(paused.id, true)
+        let unreadable = store.addRecurring(FinanceRecurringDraft(title: "Unreadable", direction: .expense, amountCents: 1))
+        #expect(unreadable.forecastItem == nil)
+        let expenses = try #require(model.recurringGroups.first { $0.direction == .expense })
+        #expect(expenses.records.count == 3)
+        #expect(expenses.monthlyTotal.cents == 1_836)
+    }
+
+    @Test func savingsGoalTracksTheLinkedAccountAndAnAssignedMonthlyRate() throws {
+        let account = try #require(store.addAccount(name: "Reserve", kind: .savings))
+        store.setBalance(accountID: account.id, day: today, cents: 30_000)
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15",
+                                                  accountID: account.id))
+        store.addRecurring(FinanceRecurringDraft(title: "Reserve contribution", direction: .saving, amountCents: 15_000,
+                                                anchorDayKey: "2026-12-15", goalID: goal.id))
+        let tracked = try #require(model.trackedGoal(goal))
+        #expect(tracked.saved.cents == 30_000)
+        #expect(tracked.status.assignedPerMonth.cents == 15_000)
+        #expect(tracked.status.requiredPerMonth.cents == 12_858)
+        #expect(tracked.status.isOnTrack)
+        #expect(tracked.progress == Decimal(1) / 4)
+    }
+
+    @Test func excludingAPlannedExpenseUpdatesTheTableAndTheFollowingMonths() throws {
+        let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        store.setBalance(accountID: cash.id, day: today, cents: 500_000)
+        let item = store.addPlannedItem(FinancePlannedItemDraft(title: "Computer", amountCents: 140_000,
+                                                               dayKey: "2027-03-05"))
+        let before = try #require(model.forecastSnapshot)
+        #expect(before.forecast.months[3].plannedItemIDs == [item.id])
+        #expect(before.forecast.months[3].plannedNet.cents == -140_000)
+
+        store.setIncluded(item.id, false)
+        let after = try #require(model.forecastSnapshot)
+        #expect(after.forecast.months[3].plannedItemIDs.isEmpty)
+        #expect(after.forecast.months[3].middle.cents - before.forecast.months[3].middle.cents == 140_000)
+        #expect(after.forecast.months[4].middle.cents - before.forecast.months[4].middle.cents == 140_000)
+    }
+
+    @Test func undoRestoresTheItemWithItsOriginalIdentityAndAssignment() throws {
+        let goal = store.addGoal(FinanceGoalDraft(title: "Travel", targetCents: 120_000, targetDayKey: "2027-07-15"))
+        let draft = FinanceRecurringDraft(title: "Reserve", direction: .saving, amountCents: 15_000,
+                                          anchorDayKey: "2026-12-15", goalID: goal.id)
+        let entry = store.addRecurring(draft)
+        let id = entry.id
+        let date = entry.createdAt
+        store.deleteRecurring(id)
+        store.restoreRecurring(draft, id: id, date: date, paused: true, cancelTaskKey: "local:cancel")
+        let restored = try #require(store.recurring().first)
+        #expect(restored.id == id)
+        #expect(restored.goalID == goal.id)
+        #expect(restored.isPaused)
+        #expect(restored.cancelTaskKey == "local:cancel")
+        store.restoreRecurring(draft, id: id, date: date, paused: false, cancelTaskKey: nil)
+        #expect(store.recurring().count == 1)
+    }
+
+    @Test func suggestedSpendingRequiresTwoCompleteBalanceDaysAndExplicitAdoption() throws {
+        let cash = try #require(store.addAccount(name: "Cash", kind: .cash))
+        let checking = try #require(store.addAccount(name: "Checking", kind: .checking))
+        let earlier = today.adding(days: -30, calendar: testCalendar())
+        store.setBalance(accountID: cash.id, day: earlier, cents: 35_000)
+        store.setBalance(accountID: cash.id, day: today, cents: 20_000)
+        store.setBalance(accountID: checking.id, day: today, cents: 150_000)
+        #expect(model.variableSpendingSuggestion == nil)
+        store.setBalance(accountID: checking.id, day: earlier, cents: 195_000)
+        #expect(model.variableSpendingSuggestion?.cents == 60_000)
+        #expect(model.settings.financeVariableSpendingCents == 0)
+        model.adoptVariableSpendingSuggestion()
+        #expect(model.settings.financeVariableSpendingCents == 60_000)
+    }
+}

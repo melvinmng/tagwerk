@@ -6,6 +6,36 @@ import Testing
 /// values of `MarkerColorsTests` and the accessibility audit (PL1b).
 @MainActor
 struct MarkerRenderContrastTests {
+    @Test(arguments: ["09:30", "10:30 AM"])
+    func nowCapsule_largestTextFitsWithinGrid(time: String) {
+        let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
+        let preferred = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits).pointSize
+        let available = TimelineGridMetrics.hourLabelWidthLimit + NowTimeCapsule.columnOverhang - 8
+        let font = TimelineGridMetrics.timeFont(time, preferredSize: preferred, width: available, marker: true)
+        let measured = (time as NSString).size(withAttributes: [.font: font]).width
+        #expect(ceil(measured) < available)
+        #expect(font.pointSize > 12)
+        let hourText = time == "09:30" ? "10:00" : "11:00 AM"
+        let hourSize = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits).pointSize
+        let hour = TimelineGridMetrics.timeFont(hourText, preferredSize: hourSize,
+                                                width: TimelineGridMetrics.hourLabelWidthLimit, marker: false)
+        let hourWidth = (hourText as NSString).size(withAttributes: [.font: hour]).width
+        #expect(ceil(hourWidth) < TimelineGridMetrics.hourLabelWidthLimit)
+        #expect(hour.pointSize > 12)
+        let capsuleHeight = ceil(font.lineHeight) + 4
+        #expect(capsuleHeight + ceil(hour.lineHeight) + 2 <= TimelineCanvas.hourHeight)
+    }
+
+    @Test(arguments: ["08:30", "10:30 AM"])
+    func nowCapsule_gridWidthRendersTime(time: String) throws {
+        let width = TimelineGridMetrics.hourLabelWidth + NowTimeCapsule.columnOverhang
+        let capsule = NowTimeCapsule(time: time, width: width)
+        let image = try #require(ImageRenderer(content: capsule).uiImage)
+        #expect(abs(image.size.width - width) < 1)
+        let ratio = try #require(ContrastMath.renderedRatio(of: capsule, colorScheme: .light))
+        #expect(ratio >= 4.5)
+    }
+
     @Test(arguments: [ColorScheme.light, .dark])
     func nowCapsule_renderedContrast(scheme: ColorScheme) throws {
         let ratio = try #require(ContrastMath.renderedRatio(of: NowTimeCapsule(time: "14:32"), colorScheme: scheme))

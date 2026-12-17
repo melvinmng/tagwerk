@@ -4,8 +4,8 @@ import XCTest
 /// plan and in sheets, and undoing brings the task back to its day or its due date. The UI test mode keeps the capsule on screen
 /// (no five-second timer), so a tap does not race the time; the timer itself is covered by the unit tests of `UndoCenter`.
 final class UndoCapsuleUITests: UITestCase {
-    /// Pinned to the morning (09:30) like the other task flow tests, so the day views give the same result at every hour.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    /// Pin the date as well as the hour: a run can cross midnight between completing and restoring a reminder.
+    override var extraLaunchArguments: [String] { ["-TagwerkUITestNow", "2026-12-14T09:30"] }
 
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
 
@@ -28,11 +28,14 @@ final class UndoCapsuleUITests: UITestCase {
 
     /// Scrolls the day list until the row with this title is on screen; tasks without a time sit below the timeline.
     private func scrollToRow(_ title: String, message: String, file: StaticString = #filePath, line: UInt = #line) {
-        var drags = 0
-        while hittableRow(title) == nil, drags < 8 {
-            if app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch.waitForExistence(timeout: 1) { break }
-            dragPage(towardsTop: false)
-            drags += 1
+        let row = app.cells.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        // The list preloads off-screen rows. Both runs found the title at y=877 on an 874 pt screen.
+        // Allow a restored row to reappear, then scroll until its title can actually be pressed.
+        for _ in 0..<8 {
+            if hittableRow(title) != nil { return }
+            if row.waitForExistence(timeout: 1), hittableRow(title) != nil { return }
+            let towardsTop = row.exists && row.frame.midY < app.frame.midY
+            dragPage(towardsTop: towardsTop)
         }
         eventually(message, file: file, line: line) { self.hittableRow(title) != nil }
     }

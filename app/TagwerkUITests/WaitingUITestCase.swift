@@ -81,33 +81,41 @@ class WaitingUITestCase: UITestCase {
     /// the trailing control is still below the visible edge.
     func turnWaitingSwitchOn(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        func isReachable() -> Bool {
-            guard toggle.exists, toggle.isHittable else { return false }
-            return toggle.frame.midY < app.frame.maxY - 80
+        dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "The waiting switch", file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        guard isClearOfBars(toggle) else { return }
+        let control = toggle.descendants(matching: .switch).firstMatch
+        // The switch's off thumb is on the leading side of the control. On a busy runner
+        // a tap just after scrolling can be lost, so retry once only if the value stays off.
+        for attempt in 1...2 where (toggle.value as? String) == "0" {
+            if control.exists && control.isHittable {
+                control.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+            } else {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+            }
+            let switchedOn = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: toggle)
+            if XCTWaiter.wait(for: [switchedOn], timeout: attempt == 1 ? 3 : Self.timeout) == .completed { break }
+            print("The tap on the waiting switch changed nothing (attempt \(attempt) of 2)")
+            waitUntilScreenIsStable(file: file, line: line)
         }
-        for _ in 0..<16 {
-            if isReachable() { break }
-            dragPage(towardsTop: false)
-        }
-        guard isReachable() else {
-            XCTFail("The switch \"Wartet\" is not reachable", file: file, line: line)
+        guard (toggle.value as? String) == "1" else {
+            XCTFail("The switch did not turn on", file: file, line: line)
             return
         }
-        let control = toggle.descendants(matching: .switch).firstMatch
-        if control.exists && control.isHittable {
-            control.tap()
-        } else {
-            toggle.tap()
-        }
-        eventually("The switch did not turn on", file: file, line: line) { (toggle.value as? String) == "1" }
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
         scrollTo(person, maxSwipes: 6, file: file, line: line)
     }
 
     func positionWaitingEditorForAudit() {
         let toggle = app.switches[AccessibilityID.Waiting.editorToggle].firstMatch
-        dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
         let person = app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch
+        // A short editor can reach the end of the form before the switch gets to the navigation bar.
+        // Move the switch higher only when the name field needs the extra room.
+        if !isClearOfBars(person) {
+            dragPage(toPlace: toggle, atTopBelowNavigationBar: 16)
+        }
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(toggle), "The waiting switch must be visible for the audit")
         XCTAssertTrue(isClearOfBars(person), "The waiting fields must be visible for the audit")
     }
 }

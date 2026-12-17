@@ -267,4 +267,42 @@ struct WatchBridgeTests {
         session.onReady?()
         #expect(session.contexts.count == 1)
     }
+
+    // MARK: Waiting marks
+
+    private func dueDay(_ environment: AppEnvironment, offset: Int) -> DueDate {
+        let calendar = environment.planning.calendar
+        let day = PlanDay(date: .now, calendar: calendar).adding(days: offset, calendar: calendar)
+        return DueDate(year: day.year, month: day.month, day: day.day)
+    }
+
+    /// The tasks of the snapshot the builder makes from the real models, with the marks wired to the list.
+    private func snapshotTitles(_ environment: AppEnvironment) async throws -> [String] {
+        await environment.taskList.reload()
+        let snapshot = WatchSnapshotBuilder.build(environment: environment, appliedActionIDs: [])
+        return snapshot.tasks.map(\.title)
+    }
+
+    @Test func snapshot_neverContainsADormantTask() async throws {
+        let (environment, _) = try makeEnvironment()
+        let calendar = environment.planning.calendar
+        let today = PlanDay(date: .now, calendar: calendar)
+        let none = try #require(await environment.taskList.create(TaskDraft(title: "Ruhend ohne Frist"), in: .local))
+        let tomorrow = try #require(await environment.taskList.create(TaskDraft(title: "Ruhend bis morgen", due: dueDay(environment, offset: 1)), in: .local))
+        let open = try #require(await environment.taskList.create(TaskDraft(title: "Fällig heute", due: dueDay(environment, offset: 0)), in: .local))
+        let followUp = today.adding(days: 3, calendar: calendar)
+        environment.waitingStore.set(WaitingDraft(personName: "Anna Weber", note: "Geheime Notiz", followUp: followUp), for: none)
+        environment.waitingStore.set(WaitingDraft(personName: "Hr. Brandt", followUp: followUp), for: tomorrow)
+        #expect(try await snapshotTitles(environment) == [open.title])
+    }
+
+    @Test func snapshot_keepsWaitingTaskDueToday() async throws {
+        let (environment, _) = try makeEnvironment()
+        let calendar = environment.planning.calendar
+        let today = PlanDay(date: .now, calendar: calendar)
+        let due = try #require(await environment.taskList.create(TaskDraft(title: "Vertrag zurückschicken", due: dueDay(environment, offset: 0)), in: .local))
+        // Waiting, but due today: the task comes back with its own day, so the watch keeps it.
+        environment.waitingStore.set(WaitingDraft(personName: "Kanzlei Brandt", followUp: today.adding(days: 2, calendar: calendar)), for: due)
+        #expect(try await snapshotTitles(environment) == [due.title])
+    }
 }

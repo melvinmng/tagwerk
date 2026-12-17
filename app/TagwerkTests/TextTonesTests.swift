@@ -6,7 +6,7 @@ import UIKit
 /// Measures the text tones of strand K (plan g3-system-anbindungen) with the WCAG formula on the app's backgrounds, cards and tinted cards.
 /// The values are a calculation; the accessibility audit of the UI tests decides (see the plan, task K5).
 struct TextTonesTests {
-    private static let toneNames = ["TextSecondary", "TextGridTime", "TextRed", "TextOrange", "TextPurple", "TextGreen", "AccentColor"]
+    private static let toneNames = ["TextSecondary", "TextGridTime", "TextRed", "TextOrange", "TextPurple", "TextGreen", "TextProbe", "ProbeDraft", "AccentColor"]
     private static let appearances: [UIUserInterfaceStyle] = [.light, .dark]
 
     private static func traits(_ style: UIUserInterfaceStyle) -> UITraitCollection { UITraitCollection(userInterfaceStyle: style) }
@@ -40,6 +40,7 @@ struct TextTonesTests {
         #expect(Color.orangeText == Color("TextOrange"))
         #expect(Color.purpleText == Color("TextPurple"))
         #expect(Color.greenText == Color("TextGreen"))
+        #expect(Color.probeText == Color("TextProbe"))
     }
 
     // MARK: Secondary text (KO1a)
@@ -82,6 +83,29 @@ struct TextTonesTests {
                 #expect(ratio >= 4.5, "\(pair.tone) in style \(style.rawValue): \(ratio)")
             }
         }
+    }
+
+    // MARK: Draft of the event probe (TP-E9a)
+
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func probeText_onCardBackgroundAndTheDraftTint_isAtLeast4_5(style: UIUserInterfaceStyle) throws {
+        let card = Self.system(.secondarySystemGroupedBackground, style)
+        let background = Self.system(.systemBackground, style)
+        let grouped = Self.system(.systemGroupedBackground, style)
+        // The draft block of the timeline is drawn with the draft colour at 18 % over the card.
+        let fill = Self.over(try Self.tone("ProbeDraft", style).withAlphaComponent(0.18), card)
+        for surface in [card, background, grouped, fill] {
+            let ratio = try Self.ratio("TextProbe", over: surface, style)
+            #expect(ratio >= 4.5, "probe text in style \(style.rawValue): \(ratio)")
+        }
+    }
+
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func probeDraftStroke_againstTheCard_isAtLeast3(style: UIUserInterfaceStyle) throws {
+        // The dashed outline is a graphic, not text (3:1); the label inside the block carries the meaning as text.
+        let card = Self.system(.secondarySystemGroupedBackground, style)
+        let ratio = ContrastMath.ratio(try Self.tone("ProbeDraft", style), card)
+        #expect(ratio >= 3, "probe stroke in style \(style.rawValue): \(ratio)")
     }
 
     // MARK: Accent colour (KO4a)

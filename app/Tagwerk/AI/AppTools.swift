@@ -101,7 +101,10 @@ final class AppTools: ToolHandler {
         switch name {
         case "list_tasks": return listTasks(filter: args.string("filter") ?? "all")
         case "get_task":
-            var answer: [String: Any] = ["task": Self.detail(try task(args.require("id")))]
+            let found = try task(args.require("id"))
+            var detail = Self.detail(found)
+            detail.merge(waitingFields(for: found)) { _, new in new }
+            var answer: [String: Any] = ["task": detail]
             if let me = gitHub()?.login { answer["me"] = me }
             return Self.json(answer)
         case "list_events": return try listEvents(from: args.day("from"), to: args.day("to"))
@@ -167,7 +170,10 @@ final class AppTools: ToolHandler {
         let today = planning.today
         let assignments = planning.planStore.assignments(in: PlanDay(year: 1, month: 1, day: 1)...PlanDay(year: 9999, month: 12, day: 31))
         let open = taskList.items.filter { !$0.isCompleted }
+        // What belongs to "today" (today, overdue, unplanned) leaves out the resting waiting tasks; "all" and "upcoming" list them.
+        let resting = ["today", "overdue", "unplanned"].contains(filter) ? Set(taskList.dormantItems.map(\.id)) : []
         let filtered = open.filter { task in
+            if resting.contains(task.id) { return false }
             let due = task.due.map(PlanDay.init)
             switch filter {
             case "today": return due == today || assignments[task.id] == today
@@ -180,9 +186,19 @@ final class AppTools: ToolHandler {
         let tasks = sortedTasks(filtered, calendar: planning.calendar).prefix(Self.maxListedTasks).map { task -> [String: Any] in
             var summary = Self.summary(task)
             if let day = assignments[task.id] { summary["plannedDay"] = AIPlanner.dayString(day) }
+            summary.merge(waitingFields(for: task)) { _, new in new }
             return summary
         }
         return Self.json(["tasks": Array(tasks), "count": filtered.count])
+    }
+
+    /// Tells the assistant that a task waits and when its follow-up is due: `waiting` and `followUp`. The person and the note of the
+    /// mark stay on the device and are never part of an answer (privacy rule of "Warte auf").
+    func waitingFields(for task: TaskItem) -> [String: Any] {
+        guard let info = taskList.waitingMarks[task.id.key] else { return [:] }
+        var fields: [String: Any] = ["waiting": true]
+        if let day = info.followUp { fields["followUp"] = AIPlanner.dayString(day) }
+        return fields
     }
 
     /// One event as the assistant sees it (`list_events` and `search`).

@@ -633,6 +633,28 @@ struct AIPlanningTests {
         #expect(tasks[2]["expectedMinutes"] == nil)
     }
 
+    @Test func modelJSON_withoutLoadRetainsThePreviousPayload() throws {
+        let plan = PlanInput(scope: .day, days: [], tasks: [task("a")], today: today, nowMinutes: nowMinutes,
+                             timeZoneID: "UTC", defaultTaskMinutes: 30)
+        let json = String(decoding: try plan.modelJSON(), as: UTF8.self)
+        let previous = #"{"days":[],"defaultTaskMinutes":30,"laterDays":[],"now":"2026-11-18T10:00","omittedCount":0,"scope":"day","# +
+            #""tasks":[{"id":"local:a","important":false,"minutes":60,"source":"local","title":"a"}],"timeZone":"UTC","# +
+            #""workdayLimits":{"earliestStart":"07:00","emergencyMaximumHours":12,"latestEnd":"21:00","normalMaximumHours":10}}"#
+        #expect(json == previous)
+    }
+
+    @Test func modelJSON_includesKnownLoadOnlyForTheDayPlan() throws {
+        var known = task("known")
+        known.ratedLoad = RatedLoad(level: .high, source: .manual)
+        let tasks = [known, task("unrated")]
+        let day = String(decoding: try input(tasks: tasks).modelJSON(), as: UTF8.self)
+        let week = String(decoding: try input(scope: .week, tasks: tasks).modelJSON(), as: UTF8.self)
+        #expect(day.contains(#""id":"local:known","important":false,"load":"high""#))
+        #expect(day.contains(#""id":"local:unrated","important":false,"minutes":60"#))
+        #expect(!day.contains(#""loadSource":"#))
+        #expect(!week.contains(#""load":"#))
+    }
+
     @Test func input_withoutHistory_isUnchanged() throws {
         let tasks = [item("a", due: DueDate(year: 2026, month: 11, day: 18))]
         let without = makeInput(tasks: tasks)

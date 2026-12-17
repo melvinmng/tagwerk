@@ -13,25 +13,28 @@
 # A class without an entry is weighted with the mean of the listed ones (the script reports it), so the list may lag behind
 # new classes; refresh it from the "started"/"passed" lines of a run when the shards drift apart (compare the shard durations in the
 # job summaries).
-AccessibilityAuditDayListLargeTextUITests 130
+# WaitingToday and the changed PR weights use the measured test times from runs 49396508410 and 49396528638.
+AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 190
+AccessibilityAuditDayPlannerUITests 200
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
-AccessibilityAuditRecipesUITests 725
+AccessibilityAuditRecipesUITests 1040
 AccessibilityAuditTaskLoadLargeTextUITests 200
 AccessibilityAuditTaskLoadUITests 200
 AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
+DayPlannerUITests 300
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
 AssistantReviseAllUITests 70
 BackupUITests 125
 BibleReadingPlanLargeTextUITests 250
-BibleReadingPlanProgressUITests 630
+BibleReadingPlanProgressUITests 805
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
@@ -63,12 +66,13 @@ SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
 ShoppingUITests 210
 TaskFlowUITests 345
-TaskLoadUITests 240
+TaskLoadUITests 375
 UndoCapsuleUITests 330
 VoiceChoiceUITests 35
 EventReminderMarkUITests 330
 # nightly-only classes (full set only)
 AccessibilityAuditAdviceLargeTextUITests 240
+AccessibilityAuditDayPlannerLargeTextUITests 200
 AccessibilityAuditEveningLargeTextUITests 190
 AccessibilityAuditRecipesLargeTextUITests 715
 PlanHeaderLayoutUITests 245
@@ -81,10 +85,25 @@ FriendsManageUITests 870
 FriendsMorningUITests 450
 FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
+EventProbeUITests 600
+EventProbeLargeTextUITests 390
+EventProbeAlternativesUITests 250
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
 FriendsCalendarLargeTextUITests 75
-WaitingListUITests 480
-WaitingManageUITests 450
+WaitingListUITests 1190
+WaitingManageUITests 740
 WaitingLargeTextUITests 420
+WaitingTodayUITests 1050
+WaitingTodayLargeTextUITests 230
+FinanceUITests 200
+FinanceLockUITests 250
+FinanceAccountsUITests 700
+FinanceSettingsLockUITests 150
+FinanceLargeTextUITests 250
+FinanceCalculatorUITests 450
+FinanceCalculatorLargeTextUITests 300
+FinanceForecastUITests 400
+FinanceForecastLargeTextUITests 250
+FinanceTasksUITests 150

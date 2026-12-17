@@ -123,6 +123,62 @@ enum AccessibilityID {
         static let row = "eventReminders.row"
     }
 
+    enum EventEdit {
+        /// The field "Ort" of the event form.
+        static let location = "eventEdit.location"
+        /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
+        static let checkConsequences = "eventEdit.checkConsequences"
+    }
+
+    enum EventProbe {
+        /// The "＋" menu of "Planen" and its two entries.
+        static let plusMenu = "plan.addMenu"
+        static let menuNewEvent = "plan.addMenu.newEvent"
+        static let menuProbe = "plan.addMenu.probe"
+        /// The sheet "Terminprobe": the button in the navigation bar that leaves it ("Verwerfen", "Schließen" without calendar access).
+        static let discard = "eventProbe.discard"
+        /// The input.
+        static let title = "eventProbe.title"
+        static let location = "eventProbe.location"
+        static let allDay = "eventProbe.allDay"
+        static let duration = "eventProbe.duration"
+        static let travelMinutes = "eventProbe.travelMinutes"
+        static let noTravel = "eventProbe.noTravel"
+        /// The sentence that names the result, the sections and the entries.
+        static let summary = "eventProbe.summary"
+        static let timeline = "eventProbe.timeline"
+        static let timelineEntry = "eventProbe.timelineEntry"
+        static let draftBlock = "eventProbe.draftBlock"
+        static let freeTime = "eventProbe.freeTime"
+        static let deadlines = "eventProbe.deadlines"
+        static let displaced = "eventProbe.displaced"
+        static let displacedBlock = "eventProbe.displacedBlock"
+        static let coverageNote = "eventProbe.coverageNote"
+        static let note = "eventProbe.note"
+        /// "Übernehmen …" in the bar at the bottom.
+        static let accept = "eventProbe.accept"
+        static let acceptNote = "eventProbe.acceptNote"
+        /// The confirmation sheet: "Termin eintragen" or "Trotzdem eintragen", and "Zurück zur Probe".
+        static let confirmWrite = "eventProbe.confirm.write"
+        static let confirmBack = "eventProbe.confirm.back"
+        static let confirmCalendar = "eventProbe.confirm.calendar"
+        static let noWritableCalendar = "eventProbe.confirm.noCalendar"
+        /// "Einstellungen öffnen" of the state without calendar access.
+        static let openSettings = "eventProbe.openSettings"
+
+        enum Alternatives {
+            static let searching = "probe.alternatives.searching"
+            static let row = "probe.alternatives.row"
+            static let choose = "probe.alternatives.choose"
+            static let compare = "probe.alternatives.compare"
+            static let comparisonChoice = "probe.alternatives.comparisonChoice"
+            static let none = "probe.alternatives.none"
+            static let extend = "probe.alternatives.extend"
+            static let changeInput = "probe.alternatives.changeInput"
+            static let rejected = "probe.alternatives.rejected"
+        }
+    }
+
     enum Shopping {
         /// The entries "Erledigte entfernen (N)" and "Liste leeren (N) …" of the menu; the number in the title changes.
         static let removeCompleted = "shopping.removeCompleted"
@@ -155,6 +211,20 @@ enum AccessibilityID {
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+    }
+
+    enum SettingsWaiting {
+        static let followUpSwitch = "settings.waitingFollowUps"
+        static let defaultFollowUp = "settings.waitingDefaultFollowUp"
+    }
+
+    enum PlanWaiting {
+        /// The header of the section "Nachfassen" on today's page.
+        static let followUp = "plan.followUp"
+        static func actions(_ title: String) -> String { "plan.followUp.actions.\(title)" }
+        /// The first line of the row "n wartende Aufgaben ruhen"; the button beside it has `hintShow`.
+        static let waitingHint = "plan.waitingHint"
+        static let hintShow = "plan.waitingHint.show"
     }
 
     enum Waiting {
@@ -356,6 +426,99 @@ enum AccessibilityID {
         static let tableButton = "noteEditor.tableButton"
         /// "Als Aufgabe" of the bar above the keyboard in a Bible Study note.
         static let checkboxTaskButton = "noteEditor.checkboxTask"
+    }
+
+    enum DayPlanner {
+        static let capacity = "dayPlanner.capacity"
+        /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.
+        static let plan = "dayPlanner.plan"
+        /// The line "Geplant wird nur, wenn du tippst …" under it.
+        static let note = "dayPlanner.note"
+        /// The head of the preview ("Vorschlag für heute · nach Regeln · ohne KI").
+        static let preview = "dayPlanner.preview"
+        /// "Anwenden (n)", "Verwerfen" and "Neu berechnen" of the preview.
+        static let apply = "dayPlanner.apply"
+        static let discard = "dayPlanner.discard"
+        static let recompute = "dayPlanner.recompute"
+        /// The hint that the data changed since the proposal.
+        static let outdated = "dayPlanner.outdated"
+        /// A warning line of the preview.
+        static let warning = "dayPlanner.warning"
+        /// The line of left-out tasks, and the sheet it opens.
+        static let leftOut = "dayPlanner.leftOut"
+        static let leftOutSheet = "dayPlanner.leftOutSheet"
+        /// "Auf morgen legen" of a left-out task.
+        static let postpone = "dayPlanner.postpone"
+        /// The line of the applied plan and its "Rückgängig".
+        static let applied = "dayPlanner.applied"
+        static let undo = "dayPlanner.undo"
+        /// The line that names blocks the person changed by hand, and the notice after "Rückgängig".
+        static let changedByHand = "dayPlanner.changedByHand"
+        static let undoneNotice = "dayPlanner.undoneNotice"
+        /// A rule-based block in the grid and a row of the list; the suffix is the task key.
+        static func block(_ taskKey: String) -> String { "dayPlanner.block.\(taskKey)" }
+        /// "Ablehnen" and "Übernehmen" of the detail sheet of a placement.
+        static let detailReject = "dayPlanner.detail.reject"
+        static let detailAccept = "dayPlanner.detail.accept"
+    }
+
+    enum Finance {
+        /// The row "Finanzen" at the head of "Aufgaben".
+        static let entryRow = "tasks.finance"
+        /// The switches and rows of Einstellungen › Finanzen.
+        static let settingsEnabled = "finance.settings.enabled"
+        static let settingsLock = "finance.settings.lock"
+        static let settingsInBackup = "finance.settings.inBackup"
+        static let settingsEncryption = "finance.settings.encryption"
+        static let settingsVariableSpending = "finance.settings.variableSpending"
+        static let settingsMargin = "finance.settings.margin"
+        static let settingsBuffer = "finance.settings.buffer"
+        /// The button that asks for the check before the forecast values show.
+        static let settingsUnlockValues = "finance.settings.unlockValues"
+        static let settingsDeleteAll = "finance.settings.deleteAll"
+        static let settingsDeleteAllConfirm = "finance.settings.deleteAllConfirm"
+        /// "Verstanden" of the sheet at the first switching on.
+        static let introDone = "finance.intro.done"
+        /// The question about the backup encryption after the sheet: its two buttons.
+        static let encryptionSetUp = "finance.encryptionPrompt.setUp"
+        static let encryptionNotNow = "finance.encryptionPrompt.notNow"
+        /// The lock screen: "Entsperren"; the lock button in the bar of the pages.
+        static let unlock = "finance.unlock"
+        static let lockButton = "finance.lock"
+        /// The page of the area while it is switched off (an old path in the stack).
+        static let switchedOff = "finance.switchedOff"
+        /// The head of the overview and its notice about old balances.
+        static let netWorth = "finance.netWorth"
+        static let staleHint = "finance.staleHint"
+        static let staleHintButton = "finance.staleHint.button"
+        /// "Stände eintragen" in the section "Konten", "Konto hinzufügen" and the empty state.
+        static let balances = "finance.balances"
+        static let addAccount = "finance.addAccount"
+        static let emptyAddAccount = "finance.empty.addAccount"
+        static let emptyState = "finance.empty"
+        /// The row of an account on the overview, named by the account.
+        static func accountRow(_ name: String) -> String { "finance.account.\(name)" }
+        /// The sheet of an account.
+        static let accountName = "financeAccount.name"
+        static let accountKind = "financeAccount.kind"
+        static let accountLiquid = "financeAccount.liquid"
+        static let accountNote = "financeAccount.note"
+        static let accountFirstBalance = "financeAccount.firstBalance"
+        static let accountSave = "financeAccount.save"
+        static let accountCancel = "financeAccount.cancel"
+        /// The sheet "Stände eintragen": the date, one field per account (named by the account) and "Sichern".
+        static let balancesDate = "financeBalances.date"
+        static func balancesField(_ name: String) -> String { "financeBalances.field.\(name)" }
+        static let balancesSave = "financeBalances.save"
+        static let balancesCancel = "financeBalances.cancel"
+        /// The page of an account: archive, delete and a row of the history (named by the day key).
+        static let historyArchive = "financeHistory.archive"
+        static let historyDelete = "financeHistory.delete"
+        static let historyDeleteConfirm = "financeHistory.deleteConfirm"
+        static let historyEdit = "financeHistory.edit"
+        static func historyRow(_ dayKey: String) -> String { "financeHistory.row.\(dayKey)" }
+        /// The "±" key above the keyboard of a money field.
+        static let moneySign = "finance.money.sign"
     }
 
     enum Common {

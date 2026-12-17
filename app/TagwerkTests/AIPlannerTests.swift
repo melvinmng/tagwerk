@@ -68,6 +68,60 @@ struct AIPlannerTests {
         #"{"taskId":"\#(key)","start":"\#(start)","minutes":\#(minutes),"reason":"passt"}"#
     }
 
+    // MARK: Waiting marks (resting tasks are not planned; person and note never go to ChatGPT)
+
+    private func addTask(_ title: String) -> TaskItem {
+        let task = makeTask(title, source: .local)
+        local.tasks.append(task)
+        return task
+    }
+
+    private func wireWaiting() -> WaitingStore {
+        let store = WaitingStore(context: container.mainContext, now: testNow, calendar: calendar)
+        WaitingWiring.connect(store: store, taskList: taskList)
+        return store
+    }
+
+    @Test func planInput_hasNoDormantTask() async {
+        let task = addTask("Rückruf Steuerberater")
+        let (planner, _) = await make()
+        let control = planner.makeInput(scope: .day, only: nil)
+        #expect(control.tasks.contains { $0.id == task.id.key })
+
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Hr. Brandt", followUp: today.adding(days: 3, calendar: calendar)), for: task)
+        let (resting, _) = await make()
+        let input = resting.makeInput(scope: .day, only: nil)
+        #expect(!input.tasks.contains { $0.id == task.id.key })
+        #expect(!input.days.contains { $0.countedTaskMinutes[task.id.key] != nil })
+        // The other tasks stay.
+        #expect(input.tasks.contains { $0.id == "local:Fahrrad" })
+    }
+
+    @Test func planInput_keepsFollowUpDueTask() async {
+        let task = addTask("Rückruf Steuerberater")
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Hr. Brandt", followUp: today), for: task)
+        let (planner, _) = await make()
+        #expect(planner.makeInput(scope: .day, only: nil).tasks.contains { $0.id == task.id.key })
+    }
+
+    @Test func planInput_neverContainsPersonOrNote() async throws {
+        let waiting = addTask("Rückruf Steuerberater")
+        let due = addTask("Angebot Druckerei prüfen")
+        let store = wireWaiting()
+        store.set(WaitingDraft(personName: "Anna Weber", note: "Korrigiertes Angebot mit Staffelpreisen",
+                               followUp: today.adding(days: 3, calendar: calendar)), for: waiting)
+        store.set(WaitingDraft(personName: "Hr. Brandt", note: "Geheime Warte-Notiz", followUp: today), for: due)
+        let (planner, _) = await make(scope: .week)
+        for scope in [PlanScope.day, .week] {
+            let json = String(decoding: try planner.makeInput(scope: scope, only: nil).modelJSON(), as: UTF8.self)
+            for secret in ["Anna Weber", "Hr. Brandt", "Staffelpreisen", "Geheime Warte-Notiz"] {
+                #expect(!json.contains(secret), "\(secret) is in the request of the \(scope) plan")
+            }
+        }
+    }
+
     // MARK: Marked deadlines (plan deadline-marking, Task 9)
 
     @Test func taskLinkedToMarkedDeadlineGetsAnchor() async throws {
@@ -105,6 +159,47 @@ struct AIPlannerTests {
         #expect(calendarStore.storedEvents.isEmpty)
     }
 
+    @Test func demandingDayReportsASoftWarningWithoutRetrying() async throws {
+        let (planner, planning) = await make()
+        for id in ["local:Fahrrad", "github:Login"] {
+            let task = try #require(TaskID(key: id))
+            planning.taskLoads.setManual(.high, for: task)
+        }
+        responder.enqueue(Self.dayAnswer(Self.block("local:Fahrrad", "14:00") + "," + Self.block("github:Login", "15:00")))
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.count == 2)
+        #expect(batch.warnings.contains { if case .strainStretch = $0 { true } else { false } })
+        #expect(responder.calls.count == 1)
+    }
+
+    @Test func dayRetryWithEqualViolationsKeepsTheLessDemandingSequence() async throws {
+        let (planner, planning) = await make()
+        settings.dayPlannerRules = DayPlannerRules(variety: .strong, focusMinutes: 45)
+        for id in ["local:Fahrrad", "github:Login"] {
+            let task = try #require(TaskID(key: id))
+            planning.taskLoads.setManual(.high, for: task)
+        }
+        let unknown = Self.block("local:unknown", "16:30")
+        let first = [Self.block("local:Fahrrad", "14:00"), Self.block("github:Login", "15:30"), unknown]
+        let second = [Self.block("local:Fahrrad", "14:00"), Self.block("github:Login", "15:00"), unknown]
+        responder.enqueue(Self.dayAnswer(first.joined(separator: ",")))
+        responder.enqueue(Self.dayAnswer(second.joined(separator: ",")))
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.first { $0.taskKey == "github:Login" }?.startMinutes == 15 * 60 + 30)
+        #expect(responder.calls.count == 2)
+        guard case .user(let retry) = try #require(responder.calls.last?.input.last) else {
+            Issue.record("Expected a retry message")
+            return
+        }
+        #expect(retry.contains("Optionale Hinweise zur Abwechslung"))
+    }
+
     @Test func planDay_inputContainsSelectedTasksAsJSON() async throws {
         responder.enqueue(Self.dayAnswer(""))
         let (planner, _) = await make()
@@ -117,6 +212,80 @@ struct AIPlannerTests {
         #expect(text.contains("\"id\":\"github:Login\""))
         // Due on the 20th: inside the three-day window (proposal 2026-11-18).
         #expect(text.contains("\"id\":\"local:Abgabe\""))
+    }
+
+    @Test func planDay_inputIncludesOnlyEffectiveLoadRatings() async throws {
+        let (planner, planning) = await make()
+        settings.setLoadDefault(.low, forContainer: TaskSource.local.rawValue)
+        planning.taskLoads.setManual(.high, for: TaskID(source: .local, rawValue: "Fahrrad"))
+        planning.taskLoads.setEstimate(.medium, for: TaskID(source: .github, rawValue: "Login"))
+        responder.enqueue(Self.dayAnswer(""))
+        await planner.plan(scope: .day, anchor: today)
+
+        guard case .user(let text) = try #require(responder.calls.first?.input.first) else {
+            Issue.record("Expected the plan input as a user message")
+            return
+        }
+        let object = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        let input = try #require(object as? [String: Any])
+        let tasks = try #require(input["tasks"] as? [[String: Any]])
+        let manual = try #require(tasks.first { $0["id"] as? String == "local:Fahrrad" })
+        let listDefault = try #require(tasks.first { $0["id"] as? String == "local:Abgabe" })
+        let estimated = try #require(tasks.first { $0["id"] as? String == "github:Login" })
+        #expect(manual["load"] as? String == "high")
+        #expect(listDefault["load"] as? String == "low")
+        #expect(estimated["load"] == nil)
+
+        settings.aiLoadRatingEnabled = true
+        let optedIn = planner.makeInput(scope: .day, only: nil)
+        #expect(optedIn.tasks.first { $0.id == "github:Login" }?.ratedLoad == RatedLoad(level: .medium, source: .ai))
+    }
+
+    @Test func explicitLoadEstimateRequiresOptInAndNetwork_andWritesOnlyMissingValues() async throws {
+        let (planner, planning) = await make()
+        let known = TaskID(source: .local, rawValue: "Fahrrad")
+        let missing = TaskID(source: .github, rawValue: "Login")
+        settings.setLoadDefault(.low, forContainer: TaskSource.local.rawValue)
+        planning.taskLoads.setManual(.high, for: known)
+
+        await planner.estimateTaskLoads(isOnline: true)
+        settings.aiLoadRatingEnabled = true
+        await planner.estimateTaskLoads(isOnline: false)
+        #expect(responder.calls.isEmpty)
+        #expect(planning.taskLoads.stored(for: missing) == nil)
+
+        responder.enqueue(#"{"loads":[{"taskId":"github:Login","level":"medium"},{"taskId":"local:Fahrrad","level":"low"},{"taskId":"local:Abgabe","level":"high"}]}"#)
+        await planner.estimateTaskLoads(isOnline: true)
+        let request = try #require(responder.calls.first)
+        #expect(request.schema == "task_loads")
+        guard case .user(let input) = try #require(request.input.first) else {
+            Issue.record("Expected an estimation request")
+            return
+        }
+        #expect(input.contains("github:Login"))
+        #expect(!input.contains("local:Fahrrad"))
+        #expect(!input.contains("local:Abgabe"))
+        #expect(planning.taskLoads.stored(for: missing)?.source == .ai)
+        #expect(planning.taskLoads.stored(for: missing)?.level == .medium)
+        #expect(planning.taskLoads.stored(for: known)?.level == .high)
+        #expect(planning.suggestionBatches.isEmpty)
+    }
+
+    @Test func dayPlanningOffersTheEstimateSchemaOnlyWithOptIn() async throws {
+        let (planner, planning) = await make()
+        let missing = TaskID(source: .github, rawValue: "Login")
+        let response = #"{"blocks":[],"loads":[{"taskId":"github:Login","level":"medium"}]}"#
+        responder.enqueue(response)
+        await planner.plan(scope: .day, anchor: today)
+        #expect(!String(decoding: responder.schemas[0], as: UTF8.self).contains(#""loads""#))
+        #expect(planning.taskLoads.stored(for: missing) == nil)
+
+        settings.aiLoadRatingEnabled = true
+        responder.enqueue(response)
+        await planner.plan(scope: .day, anchor: today)
+        #expect(String(decoding: responder.schemas[1], as: UTF8.self).contains(#""loads""#))
+        #expect(planning.taskLoads.stored(for: missing)?.source == .ai)
+        #expect(planning.taskLoads.stored(for: missing)?.level == .medium)
     }
 
     @Test func planDay_violations_retriedOnce_thenUnscheduled() async throws {
@@ -432,6 +601,24 @@ struct AIPlannerTests {
         #expect(added.reason == AIPlanner.addedLocallyReason)
         #expect(added.minutes == 15)
         #expect(added.startMinutes == 600)
+    }
+
+    @Test func omittedP1_isNotAddedAfterItsDeadline() async throws {
+        let due = DueDate(year: 2026, month: 11, day: 18, hour: 11)
+        var urgent = makeTask("Wichtig", source: .local, due: due)
+        urgent.priority = .p1
+        urgent.estimateMinutes = 30
+        local.tasks.append(urgent)
+        calendarStore.storedEvents = [event("Besprechung", 18, 10, 11)]
+        responder.enqueue(Self.dayAnswer(Self.block("github:Login", "14:00")))
+        let (planner, planning) = await make()
+
+        await planner.plan(scope: .day, anchor: today)
+
+        let batch = try #require(planning.suggestionBatches.first)
+        #expect(batch.suggestions.map(\.taskKey) == ["github:Login"])
+        #expect(batch.unscheduled.first { $0.taskKey == urgent.id.key }?.reason == PlanViolation.Reason.afterDue.text)
+        #expect(responder.calls.count == 1)
     }
 
     @Test func overdueRecurringP1_isPlannedWithItsEffort() async throws {
@@ -930,6 +1117,23 @@ extension AIPlannerTests {
     @Test func instructions_dayPlan_explainPlannedDay() {
         let text = AIPlanner.instructions(.day, language: .app)
         #expect(text.contains("days[0]"))
+    }
+
+    @Test func instructions_dayPlanIncludeConfiguredVarietyWithoutMakingItAHardRule() {
+        let rules = DayPlannerRules(variety: .strong, focusMinutes: 75, recoveryMinutes: 20)
+        let day = AIPlanner.instructions(.day, language: .german, dayRules: rules)
+        #expect(day.contains("Zeiten und Fristen gehen vor"))
+        #expect(day.contains("Fokuslänge beträgt 75 Minuten"))
+        #expect(day.contains("6 umgekehrt angeordnete Aufgabenpaare"))
+        #expect(day.contains("20 Minuten zur Erholung"))
+        #expect(day.contains("Zwei Aufgaben mit hohem Anspruch dürfen"))
+
+        let withoutVariety = AIPlanner.instructions(.day, language: .german, dayRules: DayPlannerRules(variety: .off))
+        #expect(withoutVariety.contains("Zeiten und Fristen gehen vor"))
+        #expect(!withoutVariety.contains("Abwechslung:"))
+
+        let week = AIPlanner.instructions(.week, language: .german, dayRules: rules)
+        #expect(!week.contains("Abwechslung:"))
     }
 
     // MARK: Side findings (plan-tomorrow, step 6)

@@ -1,0 +1,160 @@
+import SwiftUI
+import TagwerkCore
+
+struct FinanceRecurringSheet: View {
+    let recordID: UUID?
+
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = FinanceRecurringDraft()
+    @State private var amount = ""
+    @State private var adjustment = ""
+    @State private var anchor = Date.now
+    @State private var end = Date.now
+    @State private var cancellation = Date.now
+    @State private var hasEnd = false
+    @State private var hasCancellation = false
+    @State private var paused = false
+    @State private var cadence = 1
+    @State private var loaded = false
+
+    private var validAmount: Int? {
+        guard let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 else { return nil }
+        return cents
+    }
+
+    private var adjustmentBasisPoints: Int? {
+        let text = adjustment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let fraction = PercentField.fraction(from: text), (-1...1).contains(fraction) else { return nil }
+        let scaled = NSDecimalNumber(decimal: fraction * 10_000)
+        let points = scaled.intValue
+        return scaled == NSDecimalNumber(value: points) ? points : nil
+    }
+
+    private var canSave: Bool {
+        loaded && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && validAmount != nil
+            && (!hasEnd || day(end) >= day(anchor))
+            && (adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || adjustmentBasisPoints != nil)
+    }
+
+    var body: some View {
+        let model = environment.finance
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financeRecurring.title")
+                    Picker("Art", selection: $draft.direction) {
+                        ForEach(FinanceItemDirection.allCases, id: \.self) { direction in
+                            Text(verbatim: direction.forecastTitle).tag(direction)
+                        }
+                    }
+                    MoneyField(title: Text("Betrag"), text: $amount, identifier: "financeRecurring.amount")
+                    Picker("Kategorie", selection: $draft.category) {
+                        ForEach(FinanceCategory.allCases, id: \.self) { category in
+                            Text(verbatim: category.title).tag(category)
+                        }
+                    }
+                    if draft.direction == .saving {
+                        Picker("Für Sparziel", selection: $draft.goalID) {
+                            Text("Kein Sparziel").tag(nil as UUID?)
+                            ForEach(model.store.goals(), id: \.id) { goal in Text(verbatim: goal.title).tag(Optional(goal.id)) }
+                        }
+                    }
+                }
+                Section {
+                    Picker("Rhythmus", selection: $cadence) {
+                        Text("Monatlich").tag(1)
+                        Text("Alle 3 Monate").tag(3)
+                        Text("Alle 6 Monate").tag(6)
+                        Text("Jährlich").tag(12)
+                        Text("Anderer Rhythmus").tag(0)
+                    }
+                    if cadence == 0 {
+                        Stepper("Alle \(draft.intervalMonths) Monate", value: $draft.intervalMonths, in: 1...24)
+                    }
+                    DatePicker("Fällig am", selection: $anchor, displayedComponents: .date)
+                    Toggle("Enddatum", isOn: $hasEnd)
+                    if hasEnd {
+                        DatePicker("Endet am", selection: $end, displayedComponents: .date)
+                        if day(end) < day(anchor) {
+                            Text("Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.")
+                                .foregroundStyle(.redText)
+                        }
+                    }
+                    Toggle("Kündigungsfrist", isOn: $hasCancellation)
+                    if hasCancellation {
+                        DatePicker("Kündbar bis", selection: $cancellation, displayedComponents: .date)
+                    }
+                    TextField("Anpassung je Jahr in %", text: $adjustment)
+                        .keyboardType(.numbersAndPunctuation)
+                    if !adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && adjustmentBasisPoints == nil {
+                        Text("Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.")
+                            .foregroundStyle(.redText)
+                    }
+                }
+                Section {
+                    Toggle("Pausieren", isOn: $paused)
+                    TextField("Notiz", text: $draft.note, axis: .vertical)
+                }
+                if let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
+                    FinanceCancellationTaskAction(record: record)
+                }
+            }
+            .environment(\.calendar, model.calendar)
+            .scrollDismissesKeyboard(.interactively)
+            .modifier(FinanceSheetActions(title: recordID == nil ? Text("Neuer Posten") : Text("Posten ändern"),
+                                          cancelID: "financeRecurring.cancel", saveID: "financeRecurring.save",
+                                          canSave: canSave, save: save))
+            .onAppear(perform: load)
+        }
+        .modifier(UITestAppearance())
+    }
+
+    private func day(_ date: Date) -> PlanDay { PlanDay(date: date, calendar: environment.finance.calendar) }
+
+    private func load() {
+        guard !loaded else { return }
+        loaded = true
+        let model = environment.finance
+        let today = model.store.today.startDate(in: model.calendar)
+        anchor = today
+        end = today
+        cancellation = today
+        guard let record = model.store.recurring().first(where: { $0.id == recordID }) else { return }
+        draft = record.editDraft
+        amount = FinanceText.fieldText(record.amountCents)
+        paused = record.isPaused
+        cadence = [1, 3, 6, 12].contains(record.intervalMonths) ? record.intervalMonths : 0
+        if let day = NoteDayKey.day(record.anchorDayKey) { anchor = day.startDate(in: model.calendar) }
+        if let key = record.endDayKey, let day = NoteDayKey.day(key) {
+            end = day.startDate(in: model.calendar)
+            hasEnd = true
+        }
+        if let key = record.cancelByDayKey, let day = NoteDayKey.day(key) {
+            cancellation = day.startDate(in: model.calendar)
+            hasCancellation = true
+        }
+        if let points = record.adjustBasisPointsPerYear {
+            adjustment = (Decimal(points) / 100).formatted(.number.grouping(.never).precision(.fractionLength(0...2)))
+        }
+    }
+
+    private func save() {
+        let store = environment.financeStore
+        guard canSave, let cents = validAmount else { return }
+        draft.amountCents = cents
+        if cadence != 0 { draft.intervalMonths = cadence }
+        draft.anchorDayKey = NoteDayKey.string(day(anchor))
+        draft.endDayKey = hasEnd ? NoteDayKey.string(day(end)) : nil
+        draft.cancelByDayKey = hasCancellation ? NoteDayKey.string(day(cancellation)) : nil
+        draft.adjustBasisPointsPerYear = adjustmentBasisPoints
+        if let recordID {
+            guard store.update(recurring: recordID, draft) else { return }
+            store.setPaused(recordID, paused)
+        } else {
+            let item = store.addRecurring(draft)
+            if paused { store.setPaused(item.id, true) }
+        }
+        dismiss()
+    }
+}

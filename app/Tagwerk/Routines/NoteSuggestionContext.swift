@@ -34,7 +34,7 @@ struct NoteSuggestionContext: Equatable {
 
         // The day a task is about: its planned day, else its due day.
         func keyDay(_ task: TaskItem) -> PlanDay? { planning.planStore.assignment(for: task.id) ?? task.due.map(PlanDay.init) }
-        let relevant = taskList.items.filter { task in
+        let relevant = taskList.activeItems.filter { task in
             guard !task.isCompleted else { return false }
             if blocked.contains(task.id) { return true }
             let days = [planning.planStore.assignment(for: task.id), task.due.map(PlanDay.init)].compactMap { $0 }

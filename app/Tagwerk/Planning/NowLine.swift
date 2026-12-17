@@ -29,12 +29,17 @@ enum NowText {
     }
 }
 
-/// The time of the "now" marker: white on `nowMarkerFill`, bold caption2 with monospaced digits (PL1b). The fill is
+/// The time of the "now" marker: white on `nowMarkerFill`, bold caption with monospaced digits (PL1b). The fill is
 /// a capsule, not a text colour: the text keeps 4.5:1 in both appearances, which a red text on the background would not.
 struct NowTimeCapsule: View {
     let time: String
     /// The width of the capsule, the label column plus `columnOverhang` in the grid. Nil: as wide as the text (list row).
-    var width: CGFloat?
+    let width: CGFloat?
+
+    init(time: String, width: CGFloat? = nil) {
+        self.time = time
+        self.width = width
+    }
 
     /// The capsule reaches this far beyond the label column into the gap to the line, so the time keeps room at both ends
     /// of the rounded shape even when it is scaled down (English "10:30 AM").
@@ -44,15 +49,24 @@ struct NowTimeCapsule: View {
 
     private var horizontalPadding: CGFloat { width == nil ? 8 : 4 }
 
+    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12
+
     var body: some View {
-        Text(time)
-            .font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(.onNowMarker)
-            // "2:32 PM" in English is wider than "14:32"; in the fixed column it shrinks instead of being cut off.
-            .lineLimit(width == nil ? nil : 1).minimumScaleFactor(width == nil ? 1 : 0.6)
-            // The text keeps the whole inner width, like the label it replaces (the audit reports a text that has no room).
-            .frame(width: width.map { max(0, $0 - 2 * horizontalPadding) })
-            .padding(.horizontal, horizontalPadding).padding(.vertical, 2)
-            .background(.nowMarkerFill, in: Capsule())
+        Group {
+            if let width {
+                let available = width - 2 * horizontalPadding
+                let font = TimelineGridMetrics.timeFont(time, preferredSize: captionSize, width: available, marker: true)
+                Text(verbatim: time)
+                    .font(Font(font))
+                    .fixedSize()
+                    .frame(width: available)
+            } else {
+                Text(time).font(.caption.weight(.bold).monospacedDigit())
+            }
+        }
+        .foregroundStyle(.onNowMarker)
+        .padding(.horizontal, horizontalPadding).padding(.vertical, 2)
+        .background(.nowMarkerFill, in: Capsule())
     }
 }
 
@@ -83,8 +97,9 @@ struct NowLine: View {
                             .background(.background)
                         Rectangle().fill(.nowMarkerFill).frame(height: 2)
                     }
-                    .frame(width: width)
-                    .offset(y: TimelineCanvas.y(position, shown) - 7)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: width, height: 2 * TimelineCanvas.lineInset)
+                    .offset(y: TimelineCanvas.y(position, shown) - TimelineCanvas.lineInset)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(NowText.accessibilityLabel(time: time))
                     // A marker without an action: the audit must not measure it as a control.
@@ -104,7 +119,11 @@ struct NowRow: View {
     var body: some View {
         let time = NowText.time(minutes: minutes, calendar: calendar)
         HStack(spacing: 8) {
-            NowTimeCapsule(time: NowText.rowTitle(time: time))
+            WrappingTextLabel(text: NowText.rowTitle(time: time), style: .footnote,
+                              color: UIColor(Color.onNowMarker), compact: true)
+                .padding(.horizontal, 8).padding(.vertical, 2)
+                .background(.nowMarkerFill, in: Capsule())
+                .layoutPriority(1)
             Rectangle().fill(.nowMarkerFill).frame(height: 2)
         }
         .frame(minHeight: 20)

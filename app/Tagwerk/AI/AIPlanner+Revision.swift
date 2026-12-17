@@ -19,6 +19,7 @@ extension AIPlanner {
         guard var batch = batch(containing: suggestion.id),
               let index = batch.suggestions.firstIndex(where: { $0.id == suggestion.id }) else { return Self.suggestionGoneMessage }
         let original = batch.suggestions[index]
+        if original.isMovement && day != original.day { return DayPlanText.movementUnavailable }
         let target: SuggestionPosition
         switch position(for: original, in: batch, day: day, start: start, minutes: minutes) {
         case .success(let position): target = position
@@ -80,7 +81,8 @@ extension AIPlanner {
             let model = try await model()
             let request = try await revisionRequest(batch: batch, about: suggestion, comment: comment, refs: refs)
             let usesExpected = makeInput(scope: batch.scope, only: Set(batch.suggestions.compactMap(\.taskID))).tasks.contains { $0.expectedMinutes != nil }
-            let instructions = Self.instructions(batch.scope, longerDays: longerDays(), language: language(), usesExpectedMinutes: usesExpected)
+            let instructions = Self.instructions(batch.scope, longerDays: longerDays(), language: language(),
+                                                 usesExpectedMinutes: usesExpected, dayRules: planning.settings.dayPlannerRules)
                 + Self.preferenceText(preferences())
                 + "\n" + Self.revisionInstructions(language: language())
             var text = ""
@@ -226,7 +228,7 @@ extension AIPlanner {
             // Blame a changed suggestion of the violating task, else the last change (capacity is order-dependent).
             let blamed = open.last { id in found.contains { $0.taskId == revised.first { $0.id == id }?.taskKey } } ?? open.last!
             let reason = found.first { $0.taskId == revised.first { $0.id == blamed }?.taskKey }?.reason ?? found[0].reason
-            rejected[blamed] = reason.text
+            rejected[blamed] = originals[blamed]?.isMovement == true ? DayPlanText.movementUnavailable : reason.text
             if let index = revised.firstIndex(where: { $0.id == blamed }), let original = originals[blamed] {
                 revised[index] = original
                 revised[index].previousPosition = nil
@@ -259,14 +261,20 @@ extension AIPlanner {
     private func violations(of suggestions: [PlanSuggestion], batch: SuggestionBatch, inputs: [PlanInputDay]) -> [PlanViolation] {
         let ids = Set(suggestions.compactMap(\.taskID))
         if batch.scope == .day {
-            let blocks = suggestions.filter { $0.kind == .block }
-            guard let day = inputs.first, !blocks.isEmpty else { return [] }
+            let blocks = suggestions.filter { $0.kind == .block && !$0.isMovement }
+            guard let day = inputs.first else { return [] }
             var input = makeInput(scope: .day, only: ids)
             input.days = [day]
             let output = PlanOutput.day(DayPlanOutput(blocks: blocks.map {
                 PlanBlock(taskId: $0.taskKey, start: Self.time($0.startMinutes ?? 0), minutes: $0.minutes ?? 0, reason: $0.reason)
             }, unscheduled: [], risks: [], estimates: []))
-            return validate(output, input: input).violations
+            var violations = validate(output, input: input).violations
+            for movement in suggestions where movement.isMovement {
+                if !permitsMovement(movement, input: input, blocks: blocks) {
+                    violations.append(PlanViolation(taskId: movement.taskKey, reason: .overlapsBlock))
+                }
+            }
+            return violations
         }
         let assignments = suggestions.filter { $0.kind == .assignment }
         guard !assignments.isEmpty else { return [] }

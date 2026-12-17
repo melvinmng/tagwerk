@@ -35,6 +35,7 @@ public struct PlanInputEvent: Sendable, Hashable {
 /// and `elapsedLunch`, like `CapacityInput` does.
 public struct PlanInputDay: Sendable, Hashable {
     public var day: PlanDay
+    public var hasMovement: Bool
     /// `nil` on a day off. Wall-clock minutes.
     public var hours: WorkHours?
     /// Lunch of this day in wall-clock minutes since midnight.
@@ -119,6 +120,9 @@ public struct PlanInputDay: Sendable, Hashable {
         let dayStart = day.startDate(in: calendar)
         let dayEnd = day.adding(days: 1, calendar: calendar).startDate(in: calendar)
         let dayLength = Int(dayEnd.timeIntervalSince(dayStart) / 60)
+        hasMovement = events.contains {
+            $0.end > dayStart && $0.start < dayEnd && MovementRule.isMovementURL($0.url)
+        }
         var listed = events
             .filter { $0.end > dayStart && $0.start < dayEnd }
             .sorted { $0.start < $1.start }
@@ -191,6 +195,8 @@ public struct PlanInputTask: Sendable, Hashable {
     /// Expected effort from the person's earlier measurements (plan P3, #162); `nil` without enough measurements.
     /// Only this number leaves the device, never the measurements themselves.
     public var expectedMinutes: Int?
+    /// Effective cognitive demand of a task on the day plan. Unrated tasks have no value.
+    public var ratedLoad: RatedLoad?
 
     public init(id: String, source: TaskSource, title: String, due: DueDate?, priority: Priority?, minutes: Int?,
                 important: Bool, plannedDay: PlanDay?, anchor: DueDate?) {
@@ -531,22 +537,29 @@ public enum WorkdayLimits {
     public static let emergencyMaximum = 12 * 60
 }
 
+public struct PlanLoadEstimate: Sendable, Hashable, Codable {
+    public var taskId: String
+    public var level: CognitiveLoad
+}
+
 public struct DayPlanOutput: Sendable, Hashable, Codable {
     public var blocks: [PlanBlock]
     public var unscheduled: [PlanUnscheduled]
     public var risks: [String]
     public var estimates: [PlanEstimate]
+    public var loads: [PlanLoadEstimate]
     /// One or two sentences on the period as a whole.
     public var summary: String
     public var moves: [PlanMove]
     public var dayChanges: [PlanDayChange]
 
     public init(blocks: [PlanBlock], unscheduled: [PlanUnscheduled], risks: [String], estimates: [PlanEstimate],
-                summary: String = "", moves: [PlanMove] = [], dayChanges: [PlanDayChange] = []) {
+                summary: String = "", moves: [PlanMove] = [], dayChanges: [PlanDayChange] = [], loads: [PlanLoadEstimate] = []) {
         self.blocks = blocks
         self.unscheduled = unscheduled
         self.risks = risks
         self.estimates = estimates
+        self.loads = loads
         self.summary = summary
         self.moves = moves
         self.dayChanges = dayChanges
@@ -558,6 +571,7 @@ public struct DayPlanOutput: Sendable, Hashable, Codable {
         unscheduled = try container.decodeIfPresent([PlanUnscheduled].self, forKey: .unscheduled) ?? []
         risks = try container.decodeIfPresent([String].self, forKey: .risks) ?? []
         estimates = try container.decodeIfPresent([PlanEstimate].self, forKey: .estimates) ?? []
+        loads = try container.decodeIfPresent([PlanLoadEstimate].self, forKey: .loads) ?? []
         summary = try container.decodeIfPresent(String.self, forKey: .summary) ?? ""
         moves = try container.decodeIfPresent([PlanMove].self, forKey: .moves) ?? []
         dayChanges = try container.decodeIfPresent([PlanDayChange].self, forKey: .dayChanges) ?? []
@@ -696,7 +710,7 @@ public func validate(_ output: PlanOutput, input: PlanInput) -> (accepted: PlanO
         if overbookedAfter > 0 { risks.append(String(localized: "Danach noch \(durationText(overbookedAfter)) zu viel.", bundle: .module)) }
         return (.day(DayPlanOutput(blocks: acceptedBlocks, unscheduled: knownUnscheduled(plan.unscheduled, tasks),
                                    risks: risks, estimates: estimates, summary: plan.summary,
-                                   moves: stage.moves, dayChanges: dayChanges)), violations + blockViolations)
+                                   moves: stage.moves, dayChanges: dayChanges, loads: plan.loads)), violations + blockViolations)
     case (.period(let plan), .week), (.period(let plan), .month):
         let estimates = knownEstimates(plan.estimates, tasks)
         let stage = validateChanges(dayChanges: plan.dayChanges, moves: plan.moves, input: input, tasks: tasks,
@@ -984,6 +998,7 @@ extension PlanInput {
             let id: String; let source: String; let title: String; let due: String?; let priority: String?
             let minutes: Int?; let remainingMinutes: Int?; let sessionMinutes: Int?; let latestStart: String?
             let expectedMinutes: Int?
+            let load: CognitiveLoad?
             let important: Bool; let plannedDay: String?; let deadline: String?
         }
         struct Limits: Encodable {
@@ -1043,6 +1058,7 @@ extension PlanInput {
                      sessionMinutes: task.sessionMinutes, latestStart: task.latestStart.map(dayString),
                      // Only when it differs from the estimate; then the model plans with it.
                      expectedMinutes: task.expectedMinutes == task.minutes ? nil : task.expectedMinutes,
+                     load: isDayPlan ? task.ratedLoad?.level : nil,
                      important: task.important, plannedDay: task.plannedDay.map(dayString), deadline: task.anchor.map(dueString))
             },
             omittedCount: omittedCount
@@ -1088,7 +1104,20 @@ public enum AIPlanSchemas {
         (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data()
     }
 
-    public static var dayPlanSchema: Data {
+    private static var loadEstimates: [String: Any] {
+        array(object([
+            "taskId": string,
+            "level": ["type": "string", "enum": CognitiveLoad.allCases.map(\.rawValue)],
+        ]))
+    }
+
+    public static var taskLoadSchema: Data {
+        data(object(["loads": loadEstimates]))
+    }
+
+    public static var dayPlanSchema: Data { dayPlanSchema(includesLoadEstimates: false) }
+
+    public static func dayPlanSchema(includesLoadEstimates: Bool) -> Data {
         var properties = common()
         properties["blocks"] = array(object([
             "taskId": string,
@@ -1096,6 +1125,7 @@ public enum AIPlanSchemas {
             "minutes": integer,
             "reason": string,
         ]))
+        if includesLoadEstimates { properties["loads"] = loadEstimates }
         return data(object(properties))
     }
 

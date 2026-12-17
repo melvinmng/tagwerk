@@ -8,7 +8,7 @@ struct EstimateField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Geschätzt") {
+            LabeledContent {
                 HStack(spacing: 2) {
                     stepButton("minus", direction: -1, label: String(localized: "Weniger"))
                         .disabled(input.minutes == nil)
@@ -19,11 +19,14 @@ struct EstimateField: View {
                         .keyboardDoneButton(focus: $isTyping)
                         .frame(minWidth: 44, maxWidth: 64)
                         .accessibilityLabel("Geschätzter Aufwand in Stunden")
-                    Text("h").foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "h"), color: UIColor(Color.secondaryText))
+                        .fixedSize(horizontal: true, vertical: true)
                     stepButton("plus", direction: 1, label: String(localized: "Mehr"))
                 }
                 .padding(.horizontal, 4)
                 .background(.quaternary, in: Capsule())
+            } label: {
+                WrappingTextLabel(text: String(localized: "Geschätzt")).fixedSize(horizontal: false, vertical: true)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {

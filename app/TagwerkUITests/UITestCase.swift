@@ -190,6 +190,41 @@ class UITestCase: XCTestCase {
         return row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 
+    /// Drag the thumb to the on position. Under load a tap sometimes leaves a switch unchanged.
+    func enableSwitchByDragging(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        waitUntilScreenIsStable(file: file, line: line)
+        let control = row.descendants(matching: .switch).firstMatch
+        guard control.waitForExistence(timeout: Self.timeout), control.isHittable else {
+            XCTFail("The switch thumb is not reachable", file: file, line: line)
+            return
+        }
+        XCTAssertEqual(row.value as? String, "0", file: file, line: line)
+        let start = control.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.5))
+        let end = control.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.5))
+        start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
+        eventually("The switch did not turn on", file: file, line: line) { row.value as? String == "1" }
+    }
+
+    /// SwiftUI exposes both the settings row and its smaller switch. Target the thumb after navigation settles.
+    func tapSettingsSwitch(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        guard row.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("The settings switch is missing", file: file, line: line)
+            return
+        }
+        waitUntilScreenIsStable(file: file, line: line)
+        let control = row.descendants(matching: .switch).firstMatch
+        let hasControl = control.exists
+        let target = hasControl ? control : row
+        guard target.isHittable else {
+            XCTFail("The settings switch is not hittable", file: file, line: line)
+            return
+        }
+        let isOn = (row.value as? String) == "1"
+        let thumb: CGFloat = isOn ? 0.75 : 0.25
+        let offset = hasControl || row.frame.width < 100 ? thumb : 0.86
+        target.coordinate(withNormalizedOffset: CGVector(dx: offset, dy: 0.5)).tap()
+    }
+
     /// Taps the button with this title or identifier.
     @discardableResult
     func tapButton(_ title: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {

@@ -59,6 +59,14 @@ struct SettingsSearchIndexTests {
         #expect(ids("Rat des Tages").contains("routines.advice"))
     }
 
+    @Test func hits_findTheWaitingSettings() {
+        #expect(ids("Warte auf").contains("notifications.waitingFollowUps"))
+        #expect(ids("Wiedervorlage").contains("notifications.waitingFollowUps"))
+        #expect(ids("Nachfassen").contains("waiting.defaultFollowUp"))
+        #expect(SettingsSearchIndex.entries.first { $0.id == "waiting.defaultFollowUp" }?.target.anchor == .waitingFollowUp)
+        #expect(SettingsSearchIndex.entries.first { $0.id == "notifications.waitingFollowUps" }?.target.anchor == .notifications)
+    }
+
     @Test func hits_findTheDayPlannerByItsWordsAndKeywords() {
         #expect(ids("Tagesplaner").first == "page.dayPlanner")
         #expect(ids("Fokuslänge").contains("dayPlanner.focus"))

@@ -17,6 +17,8 @@ struct EventEditSheet: View {
     @State private var saveError: String?
     @State private var isSaving = false
     @State private var systemEditor: SystemEditorRequest?
+    /// The event probe that "Folgen prüfen" opened; the form stays below it and is unchanged when the probe is discarded (A6).
+    @State private var probe: EventProbeLaunch?
     /// The alarms of the event (plan P4). A new event starts with the default for events.
     @State private var reminderList: ReminderListModel
     /// The list when the sheet opened; alarms are written only when it changed, so alarms Tagwerk cannot show stay as they are.
@@ -35,11 +37,7 @@ struct EventEditSheet: View {
             let list = ReminderListModel(list: model.defaultEventReminders(isAllDay: false), isAllDay: false)
             _reminderList = State(initialValue: list)
             _initialReminders = State(initialValue: [])
-            let start = suggestedBlockStart(on: day, hours: model.workHours(on: day), minutes: 60, now: model.now(),
-                                            calendar: model.calendar)
-            _draft = State(initialValue: EventDraft(title: "", start: start, end: start.addingTimeInterval(3600), isAllDay: false,
-                                                    calendarID: model.defaultEventCalendarID ?? "", notes: nil, location: nil,
-                                                    url: nil))
+            _draft = State(initialValue: model.newEventDraft(on: day))
         }
     }
 
@@ -48,12 +46,19 @@ struct EventEditSheet: View {
             Form {
                 Section {
                     TextField("Titel", text: $draft.title)
+                    TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
-                    DatePicker("Beginn", selection: start, displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
-                    DatePicker("Ende", selection: $draft.end, in: draft.start..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                    eventDate("Beginn", selection: start)
+                    eventDate("Ende", selection: $draft.end, earliest: draft.start)
+                    if existing == nil {
+                        WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
+                            checkConsequences()
+                        }
+                        .disabled(!canCheckConsequences)
+                    }
                 } footer: {
                     if !draft.isAllDay {
-                        Text(model.fitText(start: draft.start, end: draft.end, excluding: existing?.id))
+                        WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
                     }
                 }
                 Section {
@@ -61,16 +66,18 @@ struct EventEditSheet: View {
                         ForEach(model.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
                     }
                 } footer: {
-                    Text("Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier.")
+                    WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
                 }
-                Section("Notiz") {
+                Section {
                     TextField("Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
+                } header: {
+                    WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
                 Section {
                     ReminderSelectionRows(model: reminderList, subject: .event, defaultSwitchTitle: nil, customTitle: "Hinweis hinzufügen",
                                           calendar: model.calendar, calendarAlarmStart: draft.start)
                 } header: {
-                    Text("Hinweise im Kalender")
+                    WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
                 }
@@ -85,11 +92,14 @@ struct EventEditSheet: View {
             .navigationTitle(existing == nil ? "Neuer Termin" : "Termin bearbeiten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    Button("Sichern", systemImage: "checkmark") {
                         if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
                     }
+                    .labelStyle(.iconOnly)
                     .disabled(!canSave)
                 }
             }
@@ -112,6 +122,33 @@ struct EventEditSheet: View {
                 }
                 .ignoresSafeArea()
             }
+            // An accepted probe has written the event: the form has nothing left to save.
+            .eventProbeSheet(planning: model, launch: $probe, onAccepted: { _ in dismiss() })
+        }
+    }
+
+    private var canCheckConsequences: Bool {
+        !draft.title.trimmingCharacters(in: .whitespaces).isEmpty && !draft.calendarID.isEmpty && draft.hasValidRange
+    }
+
+    /// "Folgen prüfen": the draft goes into the probe with its calendar, place and reminders; nothing is written.
+    private func checkConsequences() {
+        var probeDraft = draft
+        probeDraft.alarms = alarmsToWrite()
+        probe = EventProbeLaunch(draft: probeDraft)
+    }
+
+    /// A compact system picker exposes a separate numeric date label even with a spoken value.
+    /// Keep a localized date in the row and show the calendar inline when editing.
+    private func eventDate(_ title: LocalizedStringKey, selection: Binding<Date>, earliest: Date = .distantPast) -> some View {
+        DisclosureGroup {
+            DatePicker(title, selection: selection, in: earliest..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
+                .datePickerStyle(.graphical)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.subheadline)
+                WrappingTextLabel(text: selection.wrappedValue.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
+            }
         }
     }
 
@@ -126,6 +163,11 @@ struct EventEditSheet: View {
 
     private var showsSaveError: Binding<Bool> {
         Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
+    }
+
+    /// An empty field means no location (`nil`), so the event does not carry an empty string.
+    private var location: Binding<String> {
+        Binding(get: { draft.location ?? "" }, set: { draft.location = $0.isEmpty ? nil : $0 })
     }
 
     private var notes: Binding<String> {

@@ -30,7 +30,10 @@ class TaskLoadUITestCase: UITestCase {
     /// The editor of the task that `createLocalTask` created, from the list.
     func openEditor() {
         let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(taskTitle)]
-        scrollClearOfTabBar(row).tap()
+        // Lazy rows change the estimated list height while scrolling. Follow the actual target
+        // in either direction and tap its centre, away from the completion control.
+        dragUntilClearOfBars(row, towardsTopWhileAbsent: false, what: taskTitle)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitForEditorRow()
     }
 

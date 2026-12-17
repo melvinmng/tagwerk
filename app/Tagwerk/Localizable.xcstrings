@@ -48,6 +48,16 @@
         }
       }
     },
+    "%@ %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ on %@"
+          }
+        }
+      }
+    },
     "%@ %@ bis %@ arbeiten": {
       "localizations": {
         "de": {
@@ -205,6 +215,16 @@
         }
       }
     },
+    "%@ Jahre": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ years"
+          }
+        }
+      }
+    },
     "%@ Kohlenhydrate": {
       "localizations": {
         "en": {
@@ -241,6 +261,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ events"
+          }
+        }
+      }
+    },
+    "%@ T€": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "€%@k"
           }
         }
       }
@@ -299,6 +329,16 @@
         }
       }
     },
+    "%@ bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ to %@"
+          }
+        }
+      }
+    },
     "%@ bis %@ · ganztägig": {
       "localizations": {
         "de": {
@@ -311,6 +351,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ to %2$@ · all day"
+          }
+        }
+      }
+    },
+    "%@ bisher gespart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ saved so far"
           }
         }
       }
@@ -521,6 +571,36 @@
         }
       }
     },
+    "%@ je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per year"
+          }
+        }
+      }
+    },
+    "%@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per month"
+          }
+        }
+      }
+    },
+    "%@ je Monat nötig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per month needed"
+          }
+        }
+      }
+    },
     "%@ jetzt erfassen": {
       "localizations": {
         "en": {
@@ -557,6 +637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ could not be assigned."
+          }
+        }
+      }
+    },
+    "%@ kündigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel %@"
           }
         }
       }
@@ -936,6 +1026,16 @@
         }
       }
     },
+    "%@ weniger frei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ less free"
+          }
+        }
+      }
+    },
     "%@ wieder geöffnet": {
       "localizations": {
         "en": {
@@ -978,6 +1078,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ over"
+          }
+        }
+      }
+    },
+    "%@ zu viel ohne Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ too much without a time"
           }
         }
       }
@@ -1063,6 +1173,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · Section %2$lld of %3$lld"
+          }
+        }
+      }
+    },
+    "%@ · Fahrzeit %lld min je Weg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · travel time %lld min each way"
           }
         }
       }
@@ -1269,6 +1389,16 @@
         }
       }
     },
+    "%@ überschneiden sich mit dem Entwurf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ overlap with the draft."
+          }
+        }
+      }
+    },
     "%@, %@": {
       "localizations": {
         "en": {
@@ -1403,6 +1533,16 @@
         }
       }
     },
+    "%@: %@ je Monat nötig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@ per month needed"
+          }
+        }
+      }
+    },
     "%@: %@. Rückgängig verfügbar.": {
       "localizations": {
         "de": {
@@ -1425,6 +1565,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: sign-in expired"
+          }
+        }
+      }
+    },
+    "%@: Gib eine ganze Zahl zwischen 1 und %lld ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a whole number between 1 and %lld."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen 0 € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between €0 and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen 0,01 € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between €0.01 and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Betrag zwischen −100 Mio. € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter an amount between −€100 million and €100 million."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Prozentsatz zwischen 0 %% und 30 %% ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a percentage between 0%% and 30%%."
+          }
+        }
+      }
+    },
+    "%@: Gib einen Prozentsatz zwischen −10 %% und 30 %% ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: Enter a percentage between −10%% and 30%%."
           }
         }
       }
@@ -1962,6 +2162,26 @@
         }
       }
     },
+    "%lld Aufgaben ohne Uhrzeit passen nicht mehr in den Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks without a time no longer fit into the day."
+          }
+        }
+      }
+    },
+    "%lld Aufgaben passen nicht (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks don’t fit (%@)"
+          }
+        }
+      }
+    },
     "%lld Aufgaben, %lld Notizen, %lld Gewohnheiten, %lld Mahlzeiten": {
       "extractionState": "stale",
       "localizations": {
@@ -2015,6 +2235,36 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Blöcke verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks displaced"
+          }
+        }
+      }
+    },
+    "%lld Blöcke von Hand geändert. Es wird nichts neu berechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks changed by hand. Nothing is recalculated."
+          }
+        }
+      }
+    },
+    "%lld Blöcke · %@ · noch nichts im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks · %@ · nothing in the calendar yet"
           }
         }
       }
@@ -2075,6 +2325,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld reminders"
+          }
+        }
+      }
+    },
+    "%lld Fristen gefährdet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld deadlines at risk"
+          }
+        }
+      }
+    },
+    "%lld J. %lld Mon.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld yr %lld mo."
           }
         }
       }
@@ -2265,6 +2535,16 @@
         }
       }
     },
+    "%lld Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld minutes"
+          }
+        }
+      }
+    },
     "%lld Minuten vor dem Ende des vorherigen Termins": {
       "localizations": {
         "de": {
@@ -2301,6 +2581,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Mon.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld mo."
           }
         }
       }
@@ -2371,6 +2661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add %lld people"
+          }
+        }
+      }
+    },
+    "%lld Posten · %@ Fixkosten je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items · %@ monthly fixed costs"
           }
         }
       }
@@ -2451,6 +2751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld statuses"
+          }
+        }
+      }
+    },
+    "%lld Stunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hours"
           }
         }
       }
@@ -2601,6 +2911,26 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Termine überschneiden sich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld events overlap"
+          }
+        }
+      }
+    },
+    "%lld Termine überschnitten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld events overlapped"
           }
         }
       }
@@ -2851,6 +3181,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Zeitblöcke verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld time blocks displaced"
           }
         }
       }
@@ -3210,6 +3550,16 @@
         }
       }
     },
+    "%lld min je Weg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min each way"
+          }
+        }
+      }
+    },
     "%lld min vorher": {
       "localizations": {
         "en": {
@@ -3262,6 +3612,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld after the due date"
+          }
+        }
+      }
+    },
+    "%lld nachfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld to follow up"
           }
         }
       }
@@ -3538,6 +3898,16 @@
         }
       }
     },
+    "%lld von %lld Aufgaben haben keinen Anspruch; die Abwechslung wirkt nur teilweise.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld tasks have no demand rating; the variety rule only works in part."
+          }
+        }
+      }
+    },
     "%lld von %lld Messungen": {
       "localizations": {
         "de": {
@@ -3550,6 +3920,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld measurements"
+          }
+        }
+      }
+    },
+    "%lld von %lld angewendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld applied"
           }
         }
       }
@@ -3622,6 +4002,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld ended early"
+          }
+        }
+      }
+    },
+    "%lld wartende Aufgaben ruhen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting tasks are resting"
           }
         }
       }
@@ -4464,6 +4854,46 @@
         }
       }
     },
+    "1 Aufgabe ohne Uhrzeit passt nicht mehr in den Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task without a time no longer fits into the day."
+          }
+        }
+      }
+    },
+    "1 Aufgabe passt nicht: %@ (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task doesn’t fit: %@ (%@)"
+          }
+        }
+      }
+    },
+    "1 Block verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block displaced"
+          }
+        }
+      }
+    },
+    "1 Block von Hand geändert. Es wird nichts neu berechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block changed by hand. Nothing is recalculated."
+          }
+        }
+      }
+    },
     "1 Eintrag importieren": {
       "localizations": {
         "en": {
@@ -4480,6 +4910,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 reminder"
+          }
+        }
+      }
+    },
+    "1 Frist gefährdet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 deadline at risk"
           }
         }
       }
@@ -4534,6 +4974,16 @@
         }
       }
     },
+    "1 Minute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 minute"
+          }
+        }
+      }
+    },
     "1 Person": {
       "localizations": {
         "en": {
@@ -4560,6 +5010,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add 1 person"
+          }
+        }
+      }
+    },
+    "1 Posten · %@ Fixkosten je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 item · %@ monthly fixed costs"
           }
         }
       }
@@ -4624,6 +5084,36 @@
         }
       }
     },
+    "1 Termin überschneidet sich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 event overlaps"
+          }
+        }
+      }
+    },
+    "1 Termin überschnitten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 event overlapped"
+          }
+        }
+      }
+    },
+    "1 Zeitblock verdrängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 time block displaced"
+          }
+        }
+      }
+    },
     "1 eigene Erinnerung": {
       "localizations": {
         "en": {
@@ -4650,6 +5140,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 no longer fits"
+          }
+        }
+      }
+    },
+    "1 wartende Aufgabe ruht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 waiting task is resting"
           }
         }
       }
@@ -4750,6 +5250,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "4 weeks"
+          }
+        }
+      }
+    },
+    "5 Rechner · %lld gespeicherte Rechnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 calculators · %lld saved calculations"
+          }
+        }
+      }
+    },
+    "5 Rechner · 1 gespeicherte Rechnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 calculators · 1 saved calculation"
           }
         }
       }
@@ -5017,12 +5537,42 @@
         }
       }
     },
+    "Ablehnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject"
+          }
+        }
+      }
+    },
+    "Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejecting only removes this proposal. The others stay as they are; it is only recalculated with “Recalculate”. Only “Accept” creates the block in the plan calendar."
+          }
+        }
+      }
+    },
     "Abmelden": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Sign out"
+          }
+        }
+      }
+    },
+    "Abonnement": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription"
           }
         }
       }
@@ -5546,6 +6096,26 @@
         }
       }
     },
+    "Alle 3 Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every 3 months"
+          }
+        }
+      }
+    },
+    "Alle 6 Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every 6 months"
+          }
+        }
+      }
+    },
     "Alle Artikel sind schon auf Deutsch.": {
       "localizations": {
         "en": {
@@ -5587,6 +6157,26 @@
         }
       }
     },
+    "Alle Finanzdaten löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data"
+          }
+        }
+      }
+    },
+    "Alle Finanzdaten löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete all finance data?"
+          }
+        }
+      }
+    },
     "Alle Freunde löschen": {
       "localizations": {
         "en": {
@@ -5603,6 +6193,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete all friends?"
+          }
+        }
+      }
+    },
+    "Alle Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All months"
           }
         }
       }
@@ -6019,6 +6619,16 @@
         }
       }
     },
+    "Als Tabelle zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show as table"
+          }
+        }
+      }
+    },
     "Als Treffen übernehmen": {
       "localizations": {
         "en": {
@@ -6069,6 +6679,26 @@
         }
       }
     },
+    "Alternativen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternatives"
+          }
+        }
+      }
+    },
+    "Alternativen · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternatives · %lld"
+          }
+        }
+      }
+    },
     "Altes Testament": {
       "localizations": {
         "en": {
@@ -6111,6 +6741,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "On day %lld of the month"
+          }
+        }
+      }
+    },
+    "Am Tag des Entwurfs ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the draft day, there is no free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Am Tag des Entwurfs ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the draft day, there is no other free stretch of %@ that does not put a deadline at risk."
           }
         }
       }
@@ -6318,6 +6968,16 @@
         }
       }
     },
+    "Anderer Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other frequency"
+          }
+        }
+      }
+    },
     "Anderer Tag": {
       "localizations": {
         "en": {
@@ -6354,6 +7014,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Commute, events, route"
+          }
+        }
+      }
+    },
+    "Anfängliche Tilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initial repayment"
           }
         }
       }
@@ -6668,6 +7338,16 @@
         }
       }
     },
+    "Annahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assumptions"
+          }
+        }
+      }
+    },
     "Anpassen": {
       "localizations": {
         "en": {
@@ -6678,12 +7358,32 @@
         }
       }
     },
+    "Anpassung je Jahr in %": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual adjustment in %"
+          }
+        }
+      }
+    },
     "Ansagen, Stimme": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Announce, voice"
+          }
+        }
+      }
+    },
+    "Anschaffung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchase cost"
           }
         }
       }
@@ -6718,12 +7418,32 @@
         }
       }
     },
+    "Anspruch hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand high"
+          }
+        }
+      }
+    },
     "Anspruch hoch gesetzt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Demand set to high"
+          }
+        }
+      }
+    },
+    "Anspruch mittel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand medium"
           }
         }
       }
@@ -6738,12 +7458,42 @@
         }
       }
     },
+    "Anspruch niedrig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand low"
+          }
+        }
+      }
+    },
     "Anspruch niedrig gesetzt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Demand set to low"
+          }
+        }
+      }
+    },
+    "Anspruch ohne Angabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demand not rated"
+          }
+        }
+      }
+    },
+    "Anspruch schätzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate task demand"
           }
         }
       }
@@ -6764,6 +7514,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Demand, Lists, low, medium, high"
+          }
+        }
+      }
+    },
+    "Anspruchsschätzung abgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task demand estimation complete."
+          }
+        }
+      }
+    },
+    "Anspruchsvolle Aufgaben hintereinander: %lld min bei einer Fokuslänge von %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demanding tasks in a row: %lld min with a focus length of %lld min."
           }
         }
       }
@@ -6858,6 +7628,16 @@
         }
       }
     },
+    "Anwenden (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply (%lld)"
+          }
+        }
+      }
+    },
     "Anzahl": {
       "localizations": {
         "en": {
@@ -6915,6 +7695,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Display"
+          }
+        }
+      }
+    },
+    "Anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
           }
         }
       }
@@ -7059,6 +7849,16 @@
         }
       }
     },
+    "Archivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        }
+      }
+    },
     "Art": {
       "localizations": {
         "en": {
@@ -7149,6 +7949,16 @@
         }
       }
     },
+    "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant, planning, search, widgets and Siri do not see any finance data."
+          }
+        }
+      }
+    },
     "Auch alle künftigen Termine dieser Serien": {
       "localizations": {
         "en": {
@@ -7165,6 +7975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also save as a recipe note"
+          }
+        }
+      }
+    },
+    "Auf %@ Startkapital und %@ Monatsrate wirken %@ Rendite und %@ Kosten pro Jahr über %lld Monate. Der jährliche Wachstumsfaktor ist (1 + Rendite) × (1 − Kosten). Je nach Zahlungszeitpunkt wächst jede Rate ab Monatsanfang oder Monatsende. Kaufkraft = Endwert ÷ (1 + Inflation) hoch Laufzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting capital of %@ and monthly contributions of %@ accrue a %@ annual return and %@ annual fees over %lld months. The annual growth factor is (1 + return) × (1 − fees). Contributions grow from the start or end of the month, depending on payment timing. Purchasing power = final value ÷ (1 + inflation) raised to the term in years."
           }
         }
       }
@@ -7225,6 +8045,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open on GitHub"
+          }
+        }
+      }
+    },
+    "Auf Startwerte zurücksetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to defaults"
           }
         }
       }
@@ -7295,6 +8125,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schedule on a day"
+          }
+        }
+      }
+    },
+    "Auf morgen legen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to tomorrow"
           }
         }
       }
@@ -7707,6 +8547,16 @@
         }
       }
     },
+    "Aus Finanzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From Finance"
+          }
+        }
+      }
+    },
     "Aus Health lesen": {
       "localizations": {
         "en": {
@@ -7787,6 +8637,26 @@
         }
       }
     },
+    "Ausgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expense"
+          }
+        }
+      }
+    },
+    "Ausgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expenses"
+          }
+        }
+      }
+    },
     "Ausplanen": {
       "localizations": {
         "en": {
@@ -7813,6 +8683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn off"
+          }
+        }
+      }
+    },
+    "Ausschnitt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excerpt"
           }
         }
       }
@@ -8129,6 +9009,16 @@
         }
       }
     },
+    "Bargeld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cash"
+          }
+        }
+      }
+    },
     "Bearbeiten": {
       "localizations": {
         "en": {
@@ -8155,6 +9045,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edited"
+          }
+        }
+      }
+    },
+    "Bedarf bis zur Frist %@ · frei %@ (vorher %@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needed until the deadline %@ · free %@ (before %@)"
           }
         }
       }
@@ -8266,6 +9166,16 @@
         }
       }
     },
+    "Bei %@ Darlehen und %@ Sollzins je Jahr gilt: Monatszins = Sollzins ÷ 12. Zinsen = Restschuld × Monatszins. Tilgung = Rate − Zinsen. Sondertilgung senkt die Restschuld zusätzlich. Tagwerk rundet den Monatszins auf Cent und passt die letzte Rate an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For a loan of %@ at %@ annual interest: monthly rate = annual rate ÷ 12. Interest = remaining balance × monthly rate. Principal repaid = payment − interest. Extra repayments reduce the balance. Tagwerk rounds monthly interest to cents and adjusts the final payment."
+          }
+        }
+      }
+    },
     "Bei %@ melden": {
       "localizations": {
         "en": {
@@ -8306,6 +9216,16 @@
         }
       }
     },
+    "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A balance remains after 600 months at the same interest rate."
+          }
+        }
+      }
+    },
     "Bei iOS-Fokus zurückhalten": {
       "localizations": {
         "en": {
@@ -8322,6 +9242,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not all items of “%@” were loaded."
+          }
+        }
+      }
+    },
+    "Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you select Estimate task demand, ChatGPT receives the identifier, title, duration, priority and due date of open, unrated tasks. When you choose to plan with AI, it can also estimate demand for the tasks you send."
           }
         }
       }
@@ -8496,6 +9426,16 @@
         }
       }
     },
+    "Berechnungsart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculation method"
+          }
+        }
+      }
+    },
     "Bereits erfasste Mahlzeiten ändern sich nicht.": {
       "localizations": {
         "en": {
@@ -8536,12 +9476,32 @@
         }
       }
     },
+    "Besser als die Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Better than the alternative at %@."
+          }
+        }
+      }
+    },
     "Bestätigen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Confirm"
+          }
+        }
+      }
+    },
+    "Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
           }
         }
       }
@@ -8582,6 +9542,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Exercise"
+          }
+        }
+      }
+    },
+    "Bewegung nach deiner Regel (%@–%@).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise according to your rule (%@–%@)."
+          }
+        }
+      }
+    },
+    "Bewegung passt heute nicht in dein Zeitfenster.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise does not fit in your time window today."
+          }
+        }
+      }
+    },
+    "Bewegung, Sport, Zeitfenster, Wochentage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise, Sports, Time window, Weekdays"
+          }
+        }
+      }
+    },
+    "Bewegungsblock": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exercise block"
           }
         }
       }
@@ -8767,6 +9767,26 @@
         }
       }
     },
+    "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through the next day, there is no free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Bis zum nächsten Tag ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Through the next day, there is no other free stretch of %@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
     "Bis zur Deadline · %@ – %@": {
       "localizations": {
         "de": {
@@ -8779,6 +9799,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Until the deadline · %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Bis zur Frist ist an diesem Tag keine Zeit frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No time is free before the deadline on this day."
+          }
+        }
+      }
+    },
+    "Bis zur Frist sind höchstens %@ am Stück frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At most %@ in a row are free before the deadline."
+          }
+        }
+      }
+    },
+    "Bisher gespart": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved so far"
           }
         }
       }
@@ -8904,12 +9954,32 @@
         }
       }
     },
+    "Bleibt auf diesem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays on this iPhone"
+          }
+        }
+      }
+    },
     "Bleibt auf diesem iPhone, geht nie an ChatGPT.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Stays on this iPhone and never goes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Bleibt offen, bis du Tagwerk verlässt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stays open until you leave Tagwerk."
           }
         }
       }
@@ -9000,6 +10070,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Brain Dump with dictation running"
+          }
+        }
+      }
+    },
+    "Braucht %@ am Stück. Die längste freie Lücke hat %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs %@ in a row. The longest free gap has %@."
+          }
+        }
+      }
+    },
+    "Braucht %@ am Stück. Nach den ranghöheren Aufgaben ist die längste freie Lücke %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs %@ in a row. After the higher-ranked tasks the longest free gap is %@."
           }
         }
       }
@@ -9403,6 +10493,16 @@
         }
       }
     },
+    "Danach kannst du den Termin mit „Rückgängig“ wieder entfernen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afterwards you can remove the event again with “Undo”."
+          }
+        }
+      }
+    },
     "Dankbar für": {
       "localizations": {
         "en": {
@@ -9443,6 +10543,26 @@
         }
       }
     },
+    "Darlehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan"
+          }
+        }
+      }
+    },
+    "Darlehensbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loan amount"
+          }
+        }
+      }
+    },
     "Darunter sind Serientermine": {
       "localizations": {
         "en": {
@@ -9479,6 +10599,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The date %@ is invalid."
+          }
+        }
+      }
+    },
+    "Das Enddatum muss am oder nach dem ersten Fälligkeitstag liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end date must be on or after the first due date."
           }
         }
       }
@@ -9633,6 +10763,26 @@
         }
       }
     },
+    "Das Konto gibt es nicht mehr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account no longer exists."
+          }
+        }
+      }
+    },
+    "Das Konto und alle seine Stände werden gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The account and all its balances will be deleted."
+          }
+        }
+      }
+    },
     "Das Nachfassdatum ist erreicht: Die Aufgabe steht unter „Nachfassen“.": {
       "localizations": {
         "en": {
@@ -9733,12 +10883,32 @@
         }
       }
     },
+    "Das Zeitfenster ist zu kurz für die gewählte Dauer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time window is too short for the selected duration."
+          }
+        }
+      }
+    },
     "Das Ziel jedes Tages ist sein Grundziel plus die angerechnete Aktivität; die Striche zeigen es je Tag.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The goal of each day is its base goal plus the credited activity; the marks show it per day."
+          }
+        }
+      }
+    },
+    "Das Ziel wird mit diesen Annahmen innerhalb von 600 Monaten nicht erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The goal is not reached within 600 months under these assumptions."
           }
         }
       }
@@ -9859,6 +11029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "That is not a valid email address. The previous address stays."
+          }
+        }
+      }
+    },
+    "Das nimmst du in Kauf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you accept"
           }
         }
       }
@@ -10003,6 +11183,26 @@
         }
       }
     },
+    "Dauer gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time to goal"
+          }
+        }
+      }
+    },
+    "Dauer oder Fahrzeit ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change duration or travel time"
+          }
+        }
+      }
+    },
     "Dauer: %@": {
       "extractionState": "stale",
       "localizations": {
@@ -10051,6 +11251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Take %@ longer than estimated on average"
+          }
+        }
+      }
+    },
+    "Davor bleiben %lld min Erholung frei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min of recovery stay free before it."
           }
         }
       }
@@ -10170,6 +11380,16 @@
     "Debug": {
       "shouldTranslate": false
     },
+    "Dein Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft"
+          }
+        }
+      }
+    },
     "Den Vorschlag gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -10186,6 +11406,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning effort"
+          }
+        }
+      }
+    },
+    "Depot": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Securities account"
           }
         }
       }
@@ -10303,12 +11533,32 @@
         }
       }
     },
+    "Der Entwurf überschneidet den Termin der Frist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The draft overlaps the event of the deadline."
+          }
+        }
+      }
+    },
     "Der Fokus läuft schon.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Focus is already running."
+          }
+        }
+      }
+    },
+    "Der Kalender hat sich geändert. Die Probe wurde neu gerechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calendar has changed. The probe was calculated again."
           }
         }
       }
@@ -10504,6 +11754,26 @@
         }
       }
     },
+    "Der Tag wird geplant …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day is being planned …"
+          }
+        }
+      }
+    },
+    "Der Tag wird neu berechnet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day is being recalculated …"
+          }
+        }
+      }
+    },
     "Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.": {
       "localizations": {
         "en": {
@@ -10514,12 +11784,42 @@
         }
       }
     },
+    "Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day planner suggests exercise if there is time left after scheduling tasks."
+          }
+        }
+      }
+    },
+    "Der Termin kostet keine Arbeitszeit. Keine Überschneidung, keine Frist betroffen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event costs no working time. No overlap, no deadline affected."
+          }
+        }
+      }
+    },
     "Der Termin wurde geändert.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The event has changed."
+          }
+        }
+      }
+    },
+    "Der Termin „%@“ überschneidet sich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event “%@” overlaps."
           }
         }
       }
@@ -10611,6 +11911,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestion no longer fits: %@"
+          }
+        }
+      }
+    },
+    "Der Zeitblock „%@“ überschneidet sich %@. Er wird nicht verschoben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The time block “%@” overlaps by %@. It is not moved."
           }
         }
       }
@@ -10911,6 +12221,16 @@
         }
       }
     },
+    "Die Aufgabe enthält keinen Betrag. Ist die KI-Planung an, wird sie wie jede Aufgabe mitgeplant.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task contains no amount. If AI planning is on, it is included like any other task."
+          }
+        }
+      }
+    },
     "Die Aufgabe existiert nicht mehr.": {
       "localizations": {
         "en": {
@@ -10957,6 +12277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The task is saved, the reminders are not: %@"
+          }
+        }
+      }
+    },
+    "Die Aufgabe konnte nicht angelegt werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The task could not be created."
           }
         }
       }
@@ -11017,6 +12347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The data could not be loaded."
+          }
+        }
+      }
+    },
+    "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The data live only in Tagwerk. A backup holds them only encrypted."
           }
         }
       }
@@ -11132,6 +12472,32 @@
         }
       }
     },
+    "Die Frist „%@“ bliebe gefährdet (%@ fehlen).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Die Frist „%1$@“ bliebe gefährdet (%2$@ fehlen)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deadline “%1$@” would stay at risk (%2$@ missing)."
+          }
+        }
+      }
+    },
+    "Die Frist „%@“ bliebe gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The deadline “%@” would stay at risk."
+          }
+        }
+      }
+    },
     "Die Gewohnheit und ihre Häkchen werden gelöscht.": {
       "localizations": {
         "en": {
@@ -11228,6 +12594,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The copies are hidden in the backup folder, in the subfolder “.Sicherheitskopien”. The Files app does not show it."
+          }
+        }
+      }
+    },
+    "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The line follows your scheduled items. The band is an estimate, not a statistical measure. It widens each month because estimation errors accumulate."
           }
         }
       }
@@ -11423,6 +12799,16 @@
         }
       }
     },
+    "Die Prüfung hat diese Platzierung nicht zugelassen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The check did not allow this placement."
+          }
+        }
+      }
+    },
     "Die Quelle ist nicht verfügbar.": {
       "localizations": {
         "en": {
@@ -11439,6 +12825,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "The sources show the tasks unchanged."
+          }
+        }
+      }
+    },
+    "Die Rate deckt die Zinsen nicht. Das Darlehen wird nie getilgt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The payment does not cover the interest. The loan is never repaid."
+          }
+        }
+      }
+    },
+    "Die Rechnung konnte nicht gesichert werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The calculation could not be saved."
+          }
+        }
+      }
+    },
+    "Die Reihenfolge nach Rang war wichtiger.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The order by rank mattered more."
           }
         }
       }
@@ -11606,6 +13022,16 @@
         }
       }
     },
+    "Die Stände sind über einen Monat alt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balances are over a month old."
+          }
+        }
+      }
+    },
     "Die Suche braucht mindestens 2 Zeichen.": {
       "localizations": {
         "en": {
@@ -11632,6 +13058,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search is not available."
+          }
+        }
+      }
+    },
+    "Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The monthly total prorates less frequent items. The forecast counts them in the month they are due."
           }
         }
       }
@@ -11713,6 +13149,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Werte sind Schätzungen. Der Mindestpuffer ist das Geld, das du nicht ausgeben willst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The values are estimates. The minimum buffer is the money you do not want to spend."
           }
         }
       }
@@ -11938,6 +13384,16 @@
         }
       }
     },
+    "Diese Aufgaben passen nicht in den Vorschlag. Der Planer ändert sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These tasks don’t fit the proposal. The planner doesn’t change them."
+          }
+        }
+      }
+    },
     "Diese Gewohnheit gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -12104,12 +13560,32 @@
         }
       }
     },
+    "Diese Zeit probieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try this time"
+          }
+        }
+      }
+    },
     "Diese Ziele gelten für einen Tag ohne angerechnete Aktivität. Mit angerechneter Aktivität wachsen Kohlenhydrate und Fett im Verhältnis ihrer Kalorien; Eiweiß und Ballaststoffe bleiben fest.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "These goals apply to a day without credited activity. With credited activity, carbohydrates and fat grow in proportion to their calories; protein and fiber stay fixed."
+          }
+        }
+      }
+    },
+    "Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This saved calculation could not be loaded. A new form is open."
           }
         }
       }
@@ -12506,6 +13982,16 @@
         }
       }
     },
+    "Du kannst sie in den Einstellungen einschalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can switch it on in the settings."
+          }
+        }
+      }
+    },
     "Du statt Sie": {
       "localizations": {
         "en": {
@@ -12617,12 +14103,32 @@
         }
       }
     },
+    "Dynamische Amortisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discounted payback"
+          }
+        }
+      }
+    },
     "E-Mail-Adresse": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Email address"
+          }
+        }
+      }
+    },
+    "ENTWURF · nicht im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DRAFT · not in the calendar"
           }
         }
       }
@@ -12777,6 +14283,16 @@
         }
       }
     },
+    "Ein Zeitpunkt mit weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One time with fewer consequences"
+          }
+        }
+      }
+    },
     "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.": {
       "localizations": {
         "en": {
@@ -12793,6 +14309,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "A new password only applies to new backups. Older files keep the password they were written with."
+          }
+        }
+      }
+    },
+    "Ein verdrängter Block findet keinen Platz vor der Frist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A displaced block finds no room before the deadline."
+          }
+        }
+      }
+    },
+    "Eine Alternative ändert nur den Entwurf. Eingetragen wird nichts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An alternative only changes the draft. Nothing is added to the calendar."
           }
         }
       }
@@ -12833,6 +14369,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A repeating task needs a due date."
+          }
+        }
+      }
+    },
+    "Eine bessere Anordnung wurde vielleicht nicht gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A better arrangement may not have been found."
           }
         }
       }
@@ -13108,6 +14654,56 @@
         }
       }
     },
+    "Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-off items"
+          }
+        }
+      }
+    },
+    "Einmalposten hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one-off item"
+          }
+        }
+      }
+    },
+    "Einmalposten ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit one-off item"
+          }
+        }
+      }
+    },
+    "Einnahme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Income"
+          }
+        }
+      }
+    },
+    "Einnahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Income"
+          }
+        }
+      }
+    },
     "Einplanen": {
       "localizations": {
         "en": {
@@ -13368,6 +14964,16 @@
         }
       }
     },
+    "Einzahlungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contributions"
+          }
+        }
+      }
+    },
     "Einzeln entscheiden": {
       "localizations": {
         "en": {
@@ -13409,6 +15015,16 @@
         }
       }
     },
+    "Enddatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End date"
+          }
+        }
+      }
+    },
     "Ende": {
       "localizations": {
         "en": {
@@ -13439,12 +15055,42 @@
         }
       }
     },
+    "Endet am": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends on"
+          }
+        }
+      }
+    },
     "Endgültig löschen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Delete permanently"
+          }
+        }
+      }
+    },
+    "Endwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final value"
+          }
+        }
+      }
+    },
+    "Endwert nach Steuer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Final value after tax"
           }
         }
       }
@@ -13539,6 +15185,16 @@
         }
       }
     },
+    "Entfernt den Termin wieder aus dem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the event from the calendar again"
+          }
+        }
+      }
+    },
     "Entfernt den Vermerk wieder": {
       "localizations": {
         "en": {
@@ -13559,12 +15215,62 @@
         }
       }
     },
+    "Entsperre mit Face ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Face ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Optic ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Optic ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit Touch ID oder dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with Touch ID or your passcode."
+          }
+        }
+      }
+    },
+    "Entsperre mit dem Gerätecode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock with your passcode."
+          }
+        }
+      }
+    },
     "Entsperren": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Unlock"
+          }
+        }
+      }
+    },
+    "Entsperren, um die Werte zu sehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock to see the values"
           }
         }
       }
@@ -13589,6 +15295,26 @@
         }
       }
     },
+    "Entwurf · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft · %@"
+          }
+        }
+      }
+    },
+    "Entwurf, %@, %@ bis %@, nicht im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft, %@, %@ to %@, not in the calendar"
+          }
+        }
+      }
+    },
     "Epic": {
       "localizations": {
         "en": {
@@ -13605,6 +15331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use past effort in planning"
+          }
+        }
+      }
+    },
+    "Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a balance for a liquid account to see a forecast."
           }
         }
       }
@@ -13668,6 +15404,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recovery, Break, Free time"
+          }
+        }
+      }
+    },
+    "Erhöhung der Rate je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual contribution increase"
           }
         }
       }
@@ -14136,6 +15882,16 @@
         }
       }
     },
+    "Erreicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reached"
+          }
+        }
+      }
+    },
     "Erst die Aufnahme beenden": {
       "localizations": {
         "en": {
@@ -14192,6 +15948,26 @@
         }
       }
     },
+    "Erster Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First balance"
+          }
+        }
+      }
+    },
+    "Ertrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gain"
+          }
+        }
+      }
+    },
     "Erweitert": {
       "localizations": {
         "en": {
@@ -14232,12 +16008,32 @@
         }
       }
     },
+    "Es gibt keine andere Lücke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no other gap."
+          }
+        }
+      }
+    },
     "Es gibt keine erledigten Artikel.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "There are no completed items."
+          }
+        }
+      }
+    },
+    "Es gibt keinen Kalender, in den Tagwerk eintragen darf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is no calendar that Tagwerk may add to."
           }
         }
       }
@@ -14424,6 +16220,22 @@
         }
       }
     },
+    "Fahrzeit %@ los · %@ zurück": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Fahrzeit %1$@ los · %2$@ zurück"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel %1$@ leave · %2$@ back"
+          }
+        }
+      }
+    },
     "Fahrzeit %lld Minuten %@, %@": {
       "localizations": {
         "en": {
@@ -14444,12 +16256,32 @@
         }
       }
     },
+    "Fahrzeit %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel time %lld min"
+          }
+        }
+      }
+    },
     "Fahrzeit berücksichtigen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Include travel time"
+          }
+        }
+      }
+    },
+    "Fahrzeit unbekannt: ohne Fahrzeit gerechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Travel time unknown: calculated without travel time."
           }
         }
       }
@@ -14471,6 +16303,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change travel time …"
+          }
+        }
+      }
+    },
+    "Fehlenden Anspruch von der KI schätzen lassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let AI estimate missing task demand"
           }
         }
       }
@@ -14555,6 +16397,26 @@
         }
       }
     },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Die Verschlüsselung ist gerade aus.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. Encryption is currently off."
+          }
+        }
+      }
+    },
+    "Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Solange die Verschlüsselung aus ist, fehlen sie in der Datei.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance data are only saved in an encrypted backup. While encryption is off, they are missing from the file."
+          }
+        }
+      }
+    },
     "Finanzen": {
       "localizations": {
         "en": {
@@ -14575,12 +16437,102 @@
         }
       }
     },
+    "Finanzen bleiben auf diesem iPhone. Die KI-Funktionen, Widgets und die Suche sehen sie nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance stays on this iPhone. The AI features, widgets and search do not see it."
+          }
+        }
+      }
+    },
+    "Finanzen mit Face ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Face ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Gerätecode schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with the device passcode"
+          }
+        }
+      }
+    },
+    "Finanzen mit Optic ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Optic ID"
+          }
+        }
+      }
+    },
+    "Finanzen mit Touch ID schützen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protect Finance with Touch ID"
+          }
+        }
+      }
+    },
+    "Finanzen sind ausgeschaltet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is switched off"
+          }
+        }
+      }
+    },
+    "Finanzen sind gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finance is locked"
+          }
+        }
+      }
+    },
+    "Finanzen verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Finance"
+          }
+        }
+      }
+    },
     "Finanzen: nur in einer verschlüsselten Sicherung": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Finance: only in an encrypted backup"
+          }
+        }
+      }
+    },
+    "Fixkosten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed costs"
           }
         }
       }
@@ -14884,6 +16836,16 @@
         }
       }
     },
+    "Folgen prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check consequences"
+          }
+        }
+      }
+    },
     "Fortschritt besprechen": {
       "localizations": {
         "en": {
@@ -15045,6 +17007,16 @@
         }
       }
     },
+    "Fragt vor dem Eintragen nach.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks before adding."
+          }
+        }
+      }
+    },
     "Frei": {
       "localizations": {
         "en": {
@@ -15055,12 +17027,58 @@
         }
       }
     },
+    "Frei an dem Tag %@ → %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Frei an dem Tag %1$@ → %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free on that day %1$@ → %2$@"
+          }
+        }
+      }
+    },
+    "Frei bis Monatsende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available until month-end"
+          }
+        }
+      }
+    },
     "Frei starten": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Start without a task"
+          }
+        }
+      }
+    },
+    "Frei vorher %@, nachher %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free before %@, after %@."
+          }
+        }
+      }
+    },
+    "Freie Zeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free time"
           }
         }
       }
@@ -15205,6 +17223,16 @@
         }
       }
     },
+    "Frist %@ – endet %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline %@ – ends %@."
+          }
+        }
+      }
+    },
     "Frist in den nächsten %lld Tagen": {
       "localizations": {
         "en": {
@@ -15245,6 +17273,26 @@
         }
       }
     },
+    "Fristen nach dem %@ nicht geprüft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines after %@ not checked."
+          }
+        }
+      }
+    },
+    "Fristen vor dem %@ nicht geprüft. Ob die Zeit bis zu späteren Fristen reicht, ist bei einem so fernen Termin nicht geprüft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines before %@ not checked. Whether the time is enough for later deadlines is not checked for an event this far away."
+          }
+        }
+      }
+    },
     "Fristen, Klausuren, Termine, Kalender": {
       "localizations": {
         "en": {
@@ -15271,6 +17319,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Earlier in the day"
+          }
+        }
+      }
+    },
+    "Frühester Beginn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earliest start"
           }
         }
       }
@@ -15344,6 +17402,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Set due date to %@"
+          }
+        }
+      }
+    },
+    "Fälligkeit fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing due date"
           }
         }
       }
@@ -15480,6 +17548,16 @@
         }
       }
     },
+    "Für Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For savings goal"
+          }
+        }
+      }
+    },
     "Für Vorschläge sendet Tagwerk den Text der jeweiligen Brain-Dump-Notiz sowie deine offenen Aufgaben und Termine der nächsten 7 Tage (Titel, Fälligkeit, Zeit) an ChatGPT (OpenAI), und nur, wenn du bei der Notiz auf „Vorschläge holen“ tippst. Dankbarkeit, Dream Log, Gewohnheiten, Wochenreflexion, Daten aus Health und frühere Notizen werden nie gesendet.": {
       "localizations": {
         "en": {
@@ -15530,12 +17608,42 @@
         }
       }
     },
+    "Für alle offenen Aufgaben liegt bereits ein Anspruch vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All open tasks already have a demand rating."
+          }
+        }
+      }
+    },
     "Für den Verlauf zählt die früheste Messung des Tages. Weitere Messungen am selben Tag bleiben in der Liste.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "For the trend, the earliest measurement of the day counts. Further measurements on the same day stay in the list."
+          }
+        }
+      }
+    },
+    "Für die KI unsichtbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invisible to the AI"
+          }
+        }
+      }
+    },
+    "Für die KI-Schätzung bei ChatGPT anmelden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to ChatGPT to estimate task demand."
           }
         }
       }
@@ -15659,6 +17767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This follow-up needs your consent."
+          }
+        }
+      }
+    },
+    "Für diesen Tag gibt es nichts zu planen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There is nothing to plan for this day."
           }
         }
       }
@@ -15795,6 +17913,26 @@
         }
       }
     },
+    "Ganztägig: Der Termin steht in keiner Zeitleiste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All day: The event is in no timeline."
+          }
+        }
+      }
+    },
+    "Ganztägige Termine belegen in Tagwerk keine Arbeitszeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All-day events take no working time in Tagwerk."
+          }
+        }
+      }
+    },
     "Geburtsdatum und Geschlecht in Health ändern": {
       "localizations": {
         "en": {
@@ -15906,6 +18044,16 @@
         }
       }
     },
+    "Gefährdete Fristen · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines at risk · %lld"
+          }
+        }
+      }
+    },
     "Gegenrechnung": {
       "localizations": {
         "en": {
@@ -15973,6 +18121,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loaded · on iPhone"
+          }
+        }
+      }
+    },
+    "Geld, Konto, Konten, Vermögen, Prognose, Rechner, Darlehen, Sparplan, Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Money, Account, Accounts, Net worth, Forecast, Calculator, Loan, Savings plan, Savings goal"
           }
         }
       }
@@ -16189,6 +18347,16 @@
         }
       }
     },
+    "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning only happens when you tap. The proposal only enters the plan when you apply it."
+          }
+        }
+      }
+    },
     "Geplante Blöcke an Tagen ohne Termin der Serie bleiben im Kalender: %@": {
       "localizations": {
         "en": {
@@ -16199,12 +18367,68 @@
         }
       }
     },
+    "Geplante Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned one-off items"
+          }
+        }
+      }
+    },
     "Geplante Tage ab heute werden entfernt": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Planned days from today on are removed"
+          }
+        }
+      }
+    },
+    "Geprüft und verworfen: %@. %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Geprüft und verworfen: %1$@. %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked and rejected: %1$@. %2$@"
+          }
+        }
+      }
+    },
+    "Geprüft und verworfen: %@. Eine Frist bliebe jeweils gefährdet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked and rejected: %@. A deadline would stay at risk in each case."
+          }
+        }
+      }
+    },
+    "Gerechnet aus Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Based on scheduled items"
+          }
+        }
+      }
+    },
+    "Gerechnet wird, ob der offene Aufwand in die freie Zeit bis zur Frist passt. Reicht sie, ist das noch keine Zusage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The probe calculates whether the open effort fits into the free time until the deadline. If it does, that is no promise yet."
           }
         }
       }
@@ -16365,6 +18589,46 @@
         }
       }
     },
+    "Geschützt mit Face ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Face ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Optic ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Optic ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit Touch ID oder Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with Touch ID or device passcode"
+          }
+        }
+      }
+    },
+    "Geschützt mit dem Gerätecode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected with the device passcode"
+          }
+        }
+      }
+    },
     "Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.": {
       "localizations": {
         "en": {
@@ -16391,6 +18655,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saved: %@"
+          }
+        }
+      }
+    },
+    "Gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
           }
         }
       }
@@ -16506,6 +18780,16 @@
         }
       }
     },
+    "Gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find"
+          }
+        }
+      }
+    },
     "Gesucht wird nur, wenn du auf „Suchen“ tippst.": {
       "localizations": {
         "en": {
@@ -16542,6 +18826,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared (%lld)"
+          }
+        }
+      }
+    },
+    "Getilgt bis dahin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repaid by then"
+          }
+        }
+      }
+    },
+    "Getilgt im Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repaid in the year"
           }
         }
       }
@@ -16804,6 +19108,16 @@
         }
       }
     },
+    "Geändert am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed on %@"
+          }
+        }
+      }
+    },
     "Geändert wird nur der Vorschlag. Ausgeführt wird erst mit „Bestätigen“ auf der Karte.": {
       "extractionState": "stale",
       "localizations": {
@@ -16841,6 +19155,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter this code on GitHub:"
+          }
+        }
+      }
+    },
+    "Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an adjustment from −100% to 100% with up to two decimal places."
           }
         }
       }
@@ -16911,6 +19235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies from %1$@. Planned blocks on days without an occurrence stay in your calendar: %2$@"
+          }
+        }
+      }
+    },
+    "Gilt auch, wenn nur „Termine hinzufügen“ erlaubt ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also applies if only “Add Events” is allowed."
           }
         }
       }
@@ -17105,6 +19439,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applies in Tagwerk only. The calendar “%@” stays unchanged."
+          }
+        }
+      }
+    },
+    "Girokonto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current account"
           }
         }
       }
@@ -17319,12 +19663,32 @@
         }
       }
     },
+    "Gleiche Uhrzeit am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same time on %@"
+          }
+        }
+      }
+    },
     "Gleichmäßiger verteilen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Spread more evenly"
+          }
+        }
+      }
+    },
+    "Gleichwertig mit der Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equivalent to the alternative at %@."
           }
         }
       }
@@ -18117,6 +20481,16 @@
         }
       }
     },
+    "Im %@ kann der Puffer unterschritten werden (≈ geschätzt).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance may fall below the buffer in %@ (≈ estimated)."
+          }
+        }
+      }
+    },
     "Im Chat startet der Knopf rechts neben dem leeren Feld den Sprechmodus. Tagwerk sendet nach der Pause, liest die Antwort vor und hört danach wieder zu. Änderungen führt es erst aus, wenn du sie bestätigst. „Änderungen ansagen“ gilt auch hier.": {
       "localizations": {
         "en": {
@@ -18167,6 +20541,16 @@
         }
       }
     },
+    "Im Plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On track"
+          }
+        }
+      }
+    },
     "Im Plan zeigen": {
       "localizations": {
         "en": {
@@ -18203,6 +20587,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "In scan"
+          }
+        }
+      }
+    },
+    "Im Suchzeitraum von %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Im Suchzeitraum von %1$lld Tagen ist keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the %1$lld-day search period, there is no free stretch of %2$@ that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "Im Suchzeitraum von %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Im Suchzeitraum von %1$lld Tagen ist sonst keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the %1$lld-day search period, there is no other free stretch of %2$@ that does not put a deadline at risk."
           }
         }
       }
@@ -18489,6 +20905,26 @@
         }
       }
     },
+    "In 12 Monaten etwa %@ ≈ geschätzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 12 months, about %@ ≈ estimated"
+          }
+        }
+      }
+    },
+    "In 2 Wochen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In 2 weeks"
+          }
+        }
+      }
+    },
     "In 2 Wochen · %@": {
       "localizations": {
         "en": {
@@ -18619,6 +21055,38 @@
         }
       }
     },
+    "In den nächsten %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "In den nächsten %1$lld Tagen ist keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the next %1$lld days there is no stretch of %2$@ free that does not put a deadline at risk."
+          }
+        }
+      }
+    },
+    "In den nächsten %lld Tagen ist sonst keine Strecke von %@ frei, die keine Frist gefährdet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "new",
+            "value": "In den nächsten %1$lld Tagen ist sonst keine Strecke von %2$@ frei, die keine Frist gefährdet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the next %1$lld days there is no other stretch of %2$@ free that does not put a deadline at risk."
+          }
+        }
+      }
+    },
     "In den nächsten freien Block": {
       "localizations": {
         "en": {
@@ -18669,12 +21137,32 @@
         }
       }
     },
+    "In der Laufzeit nicht erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not reached within the term."
+          }
+        }
+      }
+    },
     "In der Woche vor dem Geburtstag steht die Person oben in ihrem Abschnitt. Gespeichert werden nur Monat und Tag.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "In the week before the birthday the person is at the top of their section. Only month and day are stored."
+          }
+        }
+      }
+    },
+    "In die Sicherung aufnehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include in the backup"
           }
         }
       }
@@ -18785,6 +21273,16 @@
         }
       }
     },
+    "Inflation je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual inflation"
+          }
+        }
+      }
+    },
     "Inhalt": {
       "localizations": {
         "en": {
@@ -18811,6 +21309,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Drag onto the grid"
+          }
+        }
+      }
+    },
+    "Insgesamt %@ mehr als frei, in der Reihenfolge deiner Tagesliste.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In total %@ more than free, in the order of your day list."
+          }
+        }
+      }
+    },
+    "Interner Zinsfuß": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Internal rate of return"
+          }
+        }
+      }
+    },
+    "Interner Zinsfuß nicht eindeutig (mehrere Vorzeichenwechsel).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The internal rate of return is ambiguous because the cash flows change sign more than once."
           }
         }
       }
@@ -18845,6 +21373,16 @@
         }
       }
     },
+    "Investition": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Investment"
+          }
+        }
+      }
+    },
     "Issue #%@": {
       "localizations": {
         "en": {
@@ -18871,6 +21409,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Year"
+          }
+        }
+      }
+    },
+    "Jahr %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld"
+          }
+        }
+      }
+    },
+    "Jahr %lld: Gib einen Betrag zwischen −100 Mio. € und 100 Mio. € ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year %lld: Enter an amount between −€100 million and €100 million."
+          }
+        }
+      }
+    },
+    "Jahresüberschuss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual surplus"
+          }
+        }
+      }
+    },
+    "Je Jahr eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter each year separately"
           }
         }
       }
@@ -19086,6 +21664,16 @@
         }
       }
     },
+    "Kalkulationszins": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discount rate"
+          }
+        }
+      }
+    },
     "Kalorien": {
       "localizations": {
         "en": {
@@ -19163,6 +21751,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera for reading barcodes"
+          }
+        }
+      }
+    },
+    "Kapitalwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net present value"
+          }
+        }
+      }
+    },
+    "Kapitalwert = Summe der auf heute abgezinsten Zahlungen. Bei %@ Anschaffung wird jede Zahlung über %lld Jahre durch (1 + %@) hoch Zahlungsjahr geteilt. Der interne Zinsfuß setzt den Kapitalwert auf null. Die Amortisation misst, wann die Summe erstmals null erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net present value is the sum of discounted cash flows. With a purchase cost of %@ over %lld years, each payment is divided by (1 + %@) raised to the year of payment. The internal rate of return sets net present value to zero. Payback is when the cumulative cash flow first reaches zero."
           }
         }
       }
@@ -19282,12 +21890,82 @@
         }
       }
     },
+    "Kaufkraft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power"
+          }
+        }
+      }
+    },
+    "Kaufkraft = %@ ÷ (1 + %@) hoch %lld. Für den nötigen künftigen Betrag multipliziert Tagwerk mit demselben Faktor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power = %@ ÷ (1 + %@) raised to %lld. Tagwerk multiplies by the same factor to calculate the required future amount."
+          }
+        }
+      }
+    },
+    "Kaufkraft in heutigen Euro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Purchasing power in today's euros"
+          }
+        }
+      }
+    },
+    "Kaufkraft von heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's purchasing power"
+          }
+        }
+      }
+    },
     "Kein": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "Kein Arbeitstag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a working day"
+          }
+        }
+      }
+    },
+    "Kein Arbeitstag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a working day."
+          }
+        }
+      }
+    },
+    "Kein Arbeitstag: Der Termin kostet keine Arbeitszeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a working day: The event costs no working time."
           }
         }
       }
@@ -19402,6 +22080,16 @@
         }
       }
     },
+    "Kein Platz vor der Frist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No room before the deadline."
+          }
+        }
+      }
+    },
     "Kein Projekt": {
       "localizations": {
         "en": {
@@ -19428,6 +22116,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No backup folder chosen. The copies are only on this iPhone."
+          }
+        }
+      }
+    },
+    "Kein Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No savings goal"
           }
         }
       }
@@ -19472,6 +22170,16 @@
         }
       }
     },
+    "Kein Zugriff auf den Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No access to the calendar"
+          }
+        }
+      }
+    },
     "Kein Zugriff auf diese Quelle.": {
       "localizations": {
         "en": {
@@ -19502,12 +22210,52 @@
         }
       }
     },
+    "Kein gültiger Betrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid amount"
+          }
+        }
+      }
+    },
+    "Kein gültiger Prozentsatz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not a valid percentage"
+          }
+        }
+      }
+    },
+    "Kein interner Zinsfuß im berechneten Bereich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No internal rate of return in the calculated range."
+          }
+        }
+      }
+    },
     "Keine": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "Keine Alternative gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No alternative found"
           }
         }
       }
@@ -19602,6 +22350,16 @@
         }
       }
     },
+    "Keine Frist gefährdet, nichts verdrängt, keine Überschneidung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No deadline at risk, nothing displaced, no overlap."
+          }
+        }
+      }
+    },
     "Keine Fälligkeiten in der neuen Woche.": {
       "localizations": {
         "en": {
@@ -19668,6 +22426,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No break"
+          }
+        }
+      }
+    },
+    "Keine Posten in dieser Gruppe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No items in this group"
           }
         }
       }
@@ -19928,6 +22696,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select none"
+          }
+        }
+      }
+    },
+    "Keine der Aufgaben passt in die freie Zeit des Tages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None of the tasks fits into the free time of the day."
           }
         }
       }
@@ -20224,6 +23002,36 @@
         }
       }
     },
+    "Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts"
+          }
+        }
+      }
+    },
+    "Konten anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add accounts"
+          }
+        }
+      }
+    },
+    "Konten, Stände, Posten, Sparziele und Rechnungen werden gelöscht. Die Schalter bleiben, wie sie sind.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accounts, balances, items, savings goals and calculations will be deleted. The switches stay as they are."
+          }
+        }
+      }
+    },
     "Kontext: %@": {
       "localizations": {
         "en": {
@@ -20348,6 +23156,76 @@
           "stringUnit": {
             "state": "translated",
             "value": "Account"
+          }
+        }
+      }
+    },
+    "Konto auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an account"
+          }
+        }
+      }
+    },
+    "Konto hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add account"
+          }
+        }
+      }
+    },
+    "Konto löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account"
+          }
+        }
+      }
+    },
+    "Konto löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete account?"
+          }
+        }
+      }
+    },
+    "Konto ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit account"
+          }
+        }
+      }
+    },
+    "Kontostände eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record account balances"
+          }
+        }
+      }
+    },
+    "Kontostände eintragen als Aufgabe anbieten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer a task to record account balances"
           }
         }
       }
@@ -20532,6 +23410,46 @@
         }
       }
     },
+    "Kündbar bis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can cancel by"
+          }
+        }
+      }
+    },
+    "Kündigungsaufgabe angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation task created"
+          }
+        }
+      }
+    },
+    "Kündigungsfrist": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation deadline"
+          }
+        }
+      }
+    },
+    "Kündigungsfristen als Aufgabe anbieten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offer a task for cancellation deadlines"
+          }
+        }
+      }
+    },
     "Künftig immer bei „%@“ aus „%@“": {
       "localizations": {
         "de": {
@@ -20629,6 +23547,46 @@
         }
       }
     },
+    "Laufende Kosten je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual fees"
+          }
+        }
+      }
+    },
+    "Laufzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term"
+          }
+        }
+      }
+    },
+    "Laufzeit in Jahren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term in years"
+          }
+        }
+      }
+    },
+    "Laufzeit in Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term in months"
+          }
+        }
+      }
+    },
     "Lebensmittel": {
       "localizations": {
         "en": {
@@ -20675,6 +23633,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search for a food"
+          }
+        }
+      }
+    },
+    "Leere Felder bleiben beim letzten Stand. Schulden werden als negativer Betrag geführt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empty fields stay at the last balance. Debts are entered as a negative amount."
+          }
+        }
+      }
+    },
+    "Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blank fields use the annual surplus and add the residual value in the final year."
           }
         }
       }
@@ -20881,6 +23859,56 @@
         }
       }
     },
+    "Liegt außerhalb der Arbeitszeit (%@) und kostet keine freie Zeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lies outside the working hours (%@) and costs no free time."
+          }
+        }
+      }
+    },
+    "Liegt außerhalb der Arbeitszeit (%@). Nur Puffer und Fahrzeit, die in die Arbeitszeit ragen, kosten freie Zeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lies outside the working hours (%@). Only buffer and travel time that reach into the working hours cost free time."
+          }
+        }
+      }
+    },
+    "Liegt in der Pause und kostet keine zusätzliche Zeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lies in the break and costs no additional time."
+          }
+        }
+      }
+    },
+    "Liegt in der Pause. Nur Fahrzeit, die in die Arbeitszeit ragt, kostet freie Zeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lies in the break. Only travel time that reaches into the working hours costs free time."
+          }
+        }
+      }
+    },
+    "Liegt in der Vergangenheit. Die Folgen zählen nur für die Zeit ab jetzt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lies in the past. The consequences count only for the time from now on."
+          }
+        }
+      }
+    },
     "Lies die Notiz zuerst mit read_note, bevor du sie überarbeitest.": {
       "localizations": {
         "en": {
@@ -20967,6 +23995,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Left"
+          }
+        }
+      }
+    },
+    "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquid accounts hold the money you can spend soon, such as a current account and a savings account with instant access."
           }
         }
       }
@@ -21247,6 +24285,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Lücke von %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortfall of %@ per month"
           }
         }
       }
@@ -21872,6 +24920,16 @@
         }
       }
     },
+    "Mindestpuffer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum buffer"
+          }
+        }
+      }
+    },
     "Minimal": {
       "localizations": {
         "en": {
@@ -21898,6 +24956,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Minutes"
+          }
+        }
+      }
+    },
+    "Minuten eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter minutes"
           }
         }
       }
@@ -22022,6 +25090,16 @@
         }
       }
     },
+    "Mit Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With draft"
+          }
+        }
+      }
+    },
     "Mit Face ID schützen": {
       "localizations": {
         "en": {
@@ -22048,6 +25126,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open with Face ID"
+          }
+        }
+      }
+    },
+    "Mit Frist: der Block endet vor ihr.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With a deadline: the block ends before it."
           }
         }
       }
@@ -22233,12 +25321,32 @@
         }
       }
     },
+    "Mit einem Titel rechnet die Probe, was der Termin kostet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With a title, the probe calculates what the event costs."
+          }
+        }
+      }
+    },
     "Mit „Jetzt sichern“ legst du eine Datei an, wo du willst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "“Back up now” saves a file wherever you like."
+          }
+        }
+      }
+    },
+    "Mitrechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include"
           }
         }
       }
@@ -22262,6 +25370,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lunch break %@"
+          }
+        }
+      }
+    },
+    "Mitte (≈ geschätzt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Central estimate (≈ estimated)"
           }
         }
       }
@@ -22399,6 +25517,16 @@
         }
       }
     },
+    "Mobilität": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transport"
+          }
+        }
+      }
+    },
     "Modell": {
       "localizations": {
         "en": {
@@ -22419,12 +25547,42 @@
         }
       }
     },
+    "Modul, Geld, Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Module, Money, Accounts"
+          }
+        }
+      }
+    },
     "Monat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Month"
+          }
+        }
+      }
+    },
+    "Monat %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month %lld"
+          }
+        }
+      }
+    },
+    "Monat der Sondertilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month of extra repayment"
           }
         }
       }
@@ -22459,12 +25617,62 @@
         }
       }
     },
+    "Monatlich an die Stände erinnern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remind me monthly to enter balances"
+          }
+        }
+      }
+    },
+    "Monatliche Aufgabe angelegt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly task created"
+          }
+        }
+      }
+    },
+    "Monatsanfang": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start of the month"
+          }
+        }
+      }
+    },
     "Monatsansicht ›": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Month view ›"
+          }
+        }
+      }
+    },
+    "Monatsende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End of the month"
+          }
+        }
+      }
+    },
+    "Monatsrate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly payment"
           }
         }
       }
@@ -22589,6 +25797,16 @@
         }
       }
     },
+    "Nach hinten gestellt, damit eine Aufgabe mit höherem Rang noch Platz findet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moved back so that a task of higher rank still finds room."
+          }
+        }
+      }
+    },
     "Nach „%@“ verschieben": {
       "localizations": {
         "en": {
@@ -22685,6 +25903,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move follow-up"
+          }
+        }
+      }
+    },
+    "Nachfassen vorausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-up preselected"
           }
         }
       }
@@ -22825,6 +26053,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New (7 days)"
+          }
+        }
+      }
+    },
+    "Neu berechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recalculate"
           }
         }
       }
@@ -23049,6 +26287,16 @@
         }
       }
     },
+    "Neuer Einmalposten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New one-off item"
+          }
+        }
+      }
+    },
     "Neuer Name": {
       "localizations": {
         "en": {
@@ -23065,6 +26313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New folder"
+          }
+        }
+      }
+    },
+    "Neuer Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New item"
           }
         }
       }
@@ -23109,6 +26367,16 @@
         }
       }
     },
+    "Neues Konto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New account"
+          }
+        }
+      }
+    },
     "Neues Lebensmittel": {
       "localizations": {
         "en": {
@@ -23135,6 +26403,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New recipe"
+          }
+        }
+      }
+    },
+    "Neues Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New savings goal"
           }
         }
       }
@@ -23205,6 +26483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not scheduled"
+          }
+        }
+      }
+    },
+    "Nicht eingeplant: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not scheduled: %@"
           }
         }
       }
@@ -23577,12 +26865,42 @@
         }
       }
     },
+    "Noch erwartet: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still expected: %@"
+          }
+        }
+      }
+    },
     "Noch kein Datum": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No date yet"
+          }
+        }
+      }
+    },
+    "Noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No balance yet"
+          }
+        }
+      }
+    },
+    "Noch kein liquider Kontostand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No liquid account balance yet"
           }
         }
       }
@@ -23613,6 +26931,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No friends yet"
+          }
+        }
+      }
+    },
+    "Noch keine Konten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No accounts yet"
           }
         }
       }
@@ -23670,12 +26998,32 @@
         }
       }
     },
+    "Noch keine Sparziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No savings goals yet"
+          }
+        }
+      }
+    },
     "Noch keine automatische Sicherung": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "No automatic backup yet"
+          }
+        }
+      }
+    },
+    "Noch keine gespeicherten Rechnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved calculations yet"
           }
         }
       }
@@ -24383,6 +27731,26 @@
         }
       }
     },
+    "Nächste nach Rang, erste passende Lücke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next by rank, first gap that fits."
+          }
+        }
+      }
+    },
+    "Nächste nach Rang, erste passende Lücke. Frühere Lücken sind kürzer als %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next by rank, first gap that fits. Earlier gaps are shorter than %@."
+          }
+        }
+      }
+    },
     "Nächster Monat": {
       "localizations": {
         "en": {
@@ -24413,6 +27781,26 @@
         }
       }
     },
+    "Nächster freier Platz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next free slot"
+          }
+        }
+      }
+    },
+    "Nächster freier Platz am selben Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next free slot on the same day"
+          }
+        }
+      }
+    },
     "Nährwerte": {
       "localizations": {
         "en": {
@@ -24423,12 +27811,52 @@
         }
       }
     },
+    "Nötige Dauer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time required"
+          }
+        }
+      }
+    },
+    "Nötige Monatsrate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Required monthly payment"
+          }
+        }
+      }
+    },
+    "Nötiger Betrag in der Zukunft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount needed in the future"
+          }
+        }
+      }
+    },
     "OK": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Obergrenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upper estimate"
           }
         }
       }
@@ -24563,6 +27991,26 @@
         }
       }
     },
+    "Ohne Fahrzeit gerechnet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated without travel time."
+          }
+        }
+      }
+    },
+    "Ohne Fahrzeit rechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculate without travel time"
+          }
+        }
+      }
+    },
     "Ohne Fälligkeit entfällt die Wiederholung.": {
       "localizations": {
         "en": {
@@ -24573,12 +28021,42 @@
         }
       }
     },
+    "Ohne Gerätecode lässt sich nichts sperren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a device passcode nothing can be locked."
+          }
+        }
+      }
+    },
     "Ohne Gewürze": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Without spices"
+          }
+        }
+      }
+    },
+    "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No IBAN and no bank name: Tagwerk needs neither."
+          }
+        }
+      }
+    },
+    "Ohne Internetverbindung ist keine KI-Schätzung möglich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An internet connection is required to estimate task demand with AI."
           }
         }
       }
@@ -24755,6 +28233,16 @@
         }
       }
     },
+    "Ohne Zugriff auf den Kalender kann Tagwerk die Folgen nicht rechnen. Die Probe liest deine Termine und ändert nichts.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without access to the calendar, Tagwerk cannot calculate the consequences. The probe reads your events and changes nothing."
+          }
+        }
+      }
+    },
     "Ohne erkennbares Datum": {
       "localizations": {
         "en": {
@@ -24897,6 +28385,16 @@
         }
       }
     },
+    "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional. The balance is for today; enter debts as a negative amount."
+          }
+        }
+      }
+    },
     "Ordner": {
       "extractionState": "stale",
       "localizations": {
@@ -25024,6 +28522,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "No longer fits: pause or delete a habit."
+          }
+        }
+      }
+    },
+    "Passt nicht mehr: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No longer fits: %@"
+          }
+        }
+      }
+    },
+    "Passt ohne Folgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fits without consequences."
           }
         }
       }
@@ -25347,6 +28865,26 @@
         }
       }
     },
+    "Plan angewendet · %@ · %lld Blöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied · %@ · %lld blocks"
+          }
+        }
+      }
+    },
+    "Plan angewendet, Rückgängig verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied, undo available"
+          }
+        }
+      }
+    },
     "Plan beenden": {
       "localizations": {
         "en": {
@@ -25363,6 +28901,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete plan"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen · %lld geänderte Blöcke bleiben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone · %lld changed blocks stay"
+          }
+        }
+      }
+    },
+    "Plan zurückgenommen · 1 geänderter Block bleibt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan undone · 1 changed block stays"
           }
         }
       }
@@ -25473,6 +29041,16 @@
         }
       }
     },
+    "Platz für den ganzen Block: %@, %@–%@. Die Probe verschiebt ihn nicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room for the whole block: %@, %@–%@. The probe does not move it."
+          }
+        }
+      }
+    },
     "Pomodoro": {
       "extractionState": "stale",
       "localizations": {
@@ -25560,6 +29138,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add item"
+          }
+        }
+      }
+    },
+    "Posten ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit item"
           }
         }
       }
@@ -25670,6 +29258,16 @@
         }
       }
     },
+    "Probe gerechnet: %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probe calculated: %@."
+          }
+        }
+      }
+    },
     "Probe hören": {
       "localizations": {
         "en": {
@@ -25689,6 +29287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Product"
+          }
+        }
+      }
+    },
+    "Prognose": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forecast"
           }
         }
       }
@@ -25795,6 +29403,16 @@
         }
       }
     },
+    "Prüfe die Beträge, Prozentsätze und die Laufzeit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the amounts, percentages, and term."
+          }
+        }
+      }
+    },
     "Prüfe …": {
       "shouldTranslate": false
     },
@@ -25814,6 +29432,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buffer"
+          }
+        }
+      }
+    },
+    "Puffer hält in allen 12 Monaten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The buffer holds for all 12 months."
           }
         }
       }
@@ -26025,12 +29653,82 @@
         }
       }
     },
+    "Rate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment"
+          }
+        }
+      }
+    },
+    "Rate gesucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monthly payment"
+          }
+        }
+      }
+    },
+    "Reale Rendite": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Real return"
+          }
+        }
+      }
+    },
     "Reasoning, Geschwindigkeit, Gründlichkeit": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Reasoning, speed, thoroughness"
+          }
+        }
+      }
+    },
+    "Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Illustrative calculation based on your assumptions. It is not investment, tax, or legal advice."
+          }
+        }
+      }
+    },
+    "Rechner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculators"
+          }
+        }
+      }
+    },
+    "Rechnet …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculating …"
+          }
+        }
+      }
+    },
+    "Rechnung sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save calculation"
           }
         }
       }
@@ -26061,6 +29759,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rule"
+          }
+        }
+      }
+    },
+    "Rendite je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual return"
           }
         }
       }
@@ -26181,6 +29889,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ left"
+          }
+        }
+      }
+    },
+    "Restschuld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining balance"
+          }
+        }
+      }
+    },
+    "Restschuld nach der Zinsbindung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance after the fixed-rate period"
+          }
+        }
+      }
+    },
+    "Restwert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Residual value"
           }
         }
       }
@@ -26332,6 +30070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recipe text"
+          }
+        }
+      }
+    },
+    "Rhythmus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frequency"
           }
         }
       }
@@ -26601,6 +30349,16 @@
         }
       }
     },
+    "Rückweg %lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Way back %lld min"
+          }
+        }
+      }
+    },
     "Rückweg anzeigen": {
       "localizations": {
         "en": {
@@ -26687,6 +30445,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bedtime %@"
+          }
+        }
+      }
+    },
+    "Schlechter als die Alternative mit %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Worse than the alternative at %@."
           }
         }
       }
@@ -26884,6 +30652,36 @@
         }
       }
     },
+    "Schulden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debts"
+          }
+        }
+      }
+    },
+    "Schuldenfrei bei gleichem Zins nach %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid off after %@ at the same interest rate."
+          }
+        }
+      }
+    },
+    "Schutz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection"
+          }
+        }
+      }
+    },
     "Schwimmen": {
       "localizations": {
         "en": {
@@ -27011,6 +30809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Since start"
+          }
+        }
+      }
+    },
+    "Seit dem Vorschlag hat sich etwas geändert. Der Vorschlag bleibt, wie er ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something has changed since the proposal. The proposal stays as it is."
           }
         }
       }
@@ -27338,6 +31146,16 @@
         }
       }
     },
+    "Setzt den Entwurf auf diese Zeit. Trägt nichts ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sets the draft to this time. Does not add anything."
+          }
+        }
+      }
+    },
     "Sicherheitskopie löschen?": {
       "localizations": {
         "en": {
@@ -27404,6 +31222,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Backup failed"
+          }
+        }
+      }
+    },
+    "Sicherung verschlüsseln?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encrypt the backup?"
           }
         }
       }
@@ -27638,6 +31466,16 @@
         }
       }
     },
+    "So wird gerechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How it is calculated"
+          }
+        }
+      }
+    },
     "Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden, ohne eingerichtete Ruhezeit nach 8 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.": {
       "extractionState": "stale",
       "localizations": {
@@ -27655,6 +31493,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "While the Focus is running, Tagwerk holds back notifications for tasks and deadline events. They arrive as soon as the Focus ends. If iOS does not report the end, they arrive after 4 hours at the latest. If that moment falls into the quiet hours, they arrive at the end of them. Nothing is dropped."
+          }
+        }
+      }
+    },
+    "Soll dieser Tag zählen, stelle die Arbeitszeit für ihn in der Tagesansicht ein.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If this day should count, set its working hours in the day view."
+          }
+        }
+      }
+    },
+    "Sollzins je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual interest rate"
+          }
+        }
+      }
+    },
+    "Sondertilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra repayment"
+          }
+        }
+      }
+    },
+    "Sondertilgung je Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual extra repayment"
           }
         }
       }
@@ -27780,6 +31658,96 @@
         }
       }
     },
+    "Spanne der Schätzung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Range of the estimate"
+          }
+        }
+      }
+    },
+    "Spanne der Schätzung (±%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate range (±%@)"
+          }
+        }
+      }
+    },
+    "Sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings"
+          }
+        }
+      }
+    },
+    "Sparer-Pauschbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saver's allowance"
+          }
+        }
+      }
+    },
+    "Sparplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings plan"
+          }
+        }
+      }
+    },
+    "Sparziel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add savings goal"
+          }
+        }
+      }
+    },
+    "Sparziel ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit savings goal"
+          }
+        }
+      }
+    },
+    "Sparziele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings goals"
+          }
+        }
+      }
+    },
     "Sperre": {
       "localizations": {
         "en": {
@@ -27796,6 +31764,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove lock"
+          }
+        }
+      }
+    },
+    "Sperre, Gerätecode, Entsperren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock, Passcode, Unlock"
           }
         }
       }
@@ -28069,6 +32047,16 @@
         }
       }
     },
+    "Spätestes Ende": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest end"
+          }
+        }
+      }
+    },
     "Stand %@": {
       "localizations": {
         "en": {
@@ -28085,6 +32073,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "As of the hand-over"
+          }
+        }
+      }
+    },
+    "Stand eines Kontos zählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use an account balance"
+          }
+        }
+      }
+    },
+    "Stand vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance of %@"
           }
         }
       }
@@ -28260,6 +32268,16 @@
         }
       }
     },
+    "Start %@. Ende etwa %@. Tiefster Monat %@ mit etwa %@. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start %@. End about %@. The lowest month is %@ at about %@. %@"
+          }
+        }
+      }
+    },
     "Starten": {
       "localizations": {
         "en": {
@@ -28296,6 +32314,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Starting …"
+          }
+        }
+      }
+    },
+    "Startkapital": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting capital"
+          }
+        }
+      }
+    },
+    "Startwerte, Rechtsstand 2026": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default values as of 2026"
+          }
+        }
+      }
+    },
+    "Statische Amortisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple payback"
           }
         }
       }
@@ -28501,6 +32549,46 @@
         }
       }
     },
+    "Steuer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax"
+          }
+        }
+      }
+    },
+    "Steuer (vereinfacht)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax (simplified)"
+          }
+        }
+      }
+    },
+    "Steuer beim Verkauf am Ende abziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deduct tax on sale at the end"
+          }
+        }
+      }
+    },
+    "Steuersatz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tax rate"
+          }
+        }
+      }
+    },
     "Stift": {
       "localizations": {
         "en": {
@@ -28661,12 +32749,52 @@
         }
       }
     },
+    "Stände eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter balances"
+          }
+        }
+      }
+    },
+    "Stände vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balances of %@"
+          }
+        }
+      }
+    },
+    "Suche auf %lld Tage erweitern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend the search to %lld days"
+          }
+        }
+      }
+    },
     "Suche bei Open Food Facts …": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Searching Open Food Facts …"
+          }
+        }
+      }
+    },
+    "Suche nach Alternativen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for alternatives …"
           }
         }
       }
@@ -28978,6 +33106,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Day wrap-up, evening"
+          }
+        }
+      }
+    },
+    "Tagesgeld oder Sparen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Savings"
           }
         }
       }
@@ -29473,6 +33611,16 @@
         }
       }
     },
+    "Teilfreistellung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partial exemption"
+          }
+        }
+      }
+    },
     "Telefonat mit %@ für heute festgehalten.": {
       "localizations": {
         "en": {
@@ -29543,6 +33691,36 @@
         }
       }
     },
+    "Termin eingetragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event added"
+          }
+        }
+      }
+    },
+    "Termin eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add event"
+          }
+        }
+      }
+    },
+    "Termin eintragen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the event?"
+          }
+        }
+      }
+    },
     "Termin löschen": {
       "localizations": {
         "en": {
@@ -29579,6 +33757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Event not saved"
+          }
+        }
+      }
+    },
+    "Termin probieren …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try an event …"
           }
         }
       }
@@ -29663,6 +33851,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All-day events"
+          }
+        }
+      }
+    },
+    "Termine in diesem Kalender führt Tagwerk als Frist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk treats events in this calendar as deadlines."
           }
         }
       }
@@ -29758,6 +33956,16 @@
         }
       }
     },
+    "Terminprobe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event probe"
+          }
+        }
+      }
+    },
     "Text": {
       "localizations": {
         "en": {
@@ -29814,6 +34022,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text revised"
+          }
+        }
+      }
+    },
+    "Tilgung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Principal repayment"
+          }
+        }
+      }
+    },
+    "Tilgungsplan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repayment schedule"
           }
         }
       }
@@ -29904,6 +34132,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title → %@"
+          }
+        }
+      }
+    },
+    "Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter your accounts with their balances and Tagwerk shows your net worth."
           }
         }
       }
@@ -30125,6 +34363,16 @@
         }
       }
     },
+    "Trotzdem eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add anyway"
+          }
+        }
+      }
+    },
     "Trotzdem sichern": {
       "localizations": {
         "en": {
@@ -30175,12 +34423,42 @@
         }
       }
     },
+    "Trägt den Stand wieder ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enters the balance again"
+          }
+        }
+      }
+    },
     "Trägt ein Treffen ein": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Logs a meeting"
+          }
+        }
+      }
+    },
+    "Trägt ein …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding …"
+          }
+        }
+      }
+    },
+    "Trägt erst nach deiner Bestätigung ein": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adds only after your confirmation"
           }
         }
       }
@@ -30287,6 +34565,16 @@
         }
       }
     },
+    "Umgestellt, damit anspruchsvolle Aufgaben nicht direkt aufeinander folgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rearranged so that demanding tasks do not follow each other directly."
+          }
+        }
+      }
+    },
     "Unbekannte Funktion %@.": {
       "localizations": {
         "en": {
@@ -30377,6 +34665,16 @@
         }
       }
     },
+    "Untergrenze": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lower estimate"
+          }
+        }
+      }
+    },
     "Unverändert": {
       "localizations": {
         "en": {
@@ -30403,6 +34701,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore original reminders?"
+          }
+        }
+      }
+    },
+    "Variable Ausgaben (≈ geschätzt)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable expenses (≈ estimated)"
+          }
+        }
+      }
+    },
+    "Variable Ausgaben je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variable spending per month"
           }
         }
       }
@@ -30443,6 +34761,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Days left: %lld"
+          }
+        }
+      }
+    },
+    "Verdrängt · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Displaced · %lld"
+          }
+        }
+      }
+    },
+    "Vereinfachte Näherung: ohne Vorabpauschale, Kirchensteuer, Günstigerprüfung und Verlustverrechnung. Kann nach oben oder unten abweichen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simplified estimate. It excludes Germany's advance lump-sum tax, church tax, lower-rate assessments, and loss offsets. Actual tax can be higher or lower."
           }
         }
       }
@@ -30523,6 +34861,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assigned: %@. Open on GitHub available."
+          }
+        }
+      }
+    },
+    "Vergleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare"
           }
         }
       }
@@ -30687,6 +35035,16 @@
         }
       }
     },
+    "Vermögen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net worth"
+          }
+        }
+      }
+    },
     "Vers": {
       "localizations": {
         "en": {
@@ -30793,6 +35151,26 @@
         }
       }
     },
+    "Verschlüsselung der Sicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup encryption"
+          }
+        }
+      }
+    },
+    "Verschlüsselung einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up encryption"
+          }
+        }
+      }
+    },
     "Verschlüsselung einschalten": {
       "localizations": {
         "en": {
@@ -30863,12 +35241,42 @@
         }
       }
     },
+    "Versicherung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insurance"
+          }
+        }
+      }
+    },
+    "Verstanden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        }
+      }
+    },
     "Verstanden, verschlüsseln": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Understood, encrypt"
+          }
+        }
+      }
+    },
+    "Vertrag kündigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel contract"
           }
         }
       }
@@ -30989,6 +35397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Added by Tagwerk: P1, fits into this free gap."
+          }
+        }
+      }
+    },
+    "Von dir abgelehnt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rejected by you"
           }
         }
       }
@@ -31433,12 +35851,42 @@
         }
       }
     },
+    "Vorschlag für diesen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal for this day"
+          }
+        }
+      }
+    },
+    "Vorschlag für heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal for today"
+          }
+        }
+      }
+    },
     "Vorschlag im Tagesstart": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion in the morning start"
+          }
+        }
+      }
+    },
+    "Vorschlag mit %lld Blöcken, %lld Warnungen, %lld Aufgaben nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with %lld blocks, %lld warnings, %lld tasks not scheduled"
           }
         }
       }
@@ -31545,6 +35993,26 @@
         }
       }
     },
+    "Vorschlag: %@, %@, %@. Grund: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal: %@, %@, %@. Reason: %@"
+          }
+        }
+      }
+    },
+    "Vorschlag: %@, %@. Grund: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion: %@, %@. Reason: %@"
+          }
+        }
+      }
+    },
     "Vorschläge": {
       "localizations": {
         "en": {
@@ -31606,6 +36074,16 @@
       },
       "shouldTranslate": false
     },
+    "Vorzeichen wechseln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch sign"
+          }
+        }
+      }
+    },
     "Vorzeitig beendet, Stufe %lld": {
       "extractionState": "stale",
       "localizations": {
@@ -31633,6 +36111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When"
+          }
+        }
+      }
+    },
+    "War schon gefährdet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was at risk already"
           }
         }
       }
@@ -31697,6 +36185,26 @@
         }
       }
     },
+    "Warte auf, Nachfassen, Wiedervorlage, Benachrichtigungen, Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for, follow up, follow-up, notifications, tasks"
+          }
+        }
+      }
+    },
+    "Warte auf, Wiedervorlage, Nachfassdatum, Vorauswahl, Morgen, Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "waiting for, follow-up, follow-up date, preselection, tomorrow, week"
+          }
+        }
+      }
+    },
     "Warte-Vermerke lassen sich weiter ändern.": {
       "localizations": {
         "en": {
@@ -31733,6 +36241,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting. Plan it after “Back to the flow”."
+          }
+        }
+      }
+    },
+    "Warum hier?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why here?"
           }
         }
       }
@@ -32320,6 +36838,16 @@
         }
       }
     },
+    "Werte: %@, Pauschbetrag %@, Teilfreistellung %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Values: %@, allowance %@, partial exemption %@ · %@"
+          }
+        }
+      }
+    },
     "Widerrufen": {
       "localizations": {
         "en": {
@@ -32541,6 +37069,26 @@
         }
       }
     },
+    "Wiederkehrend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recurring"
+          }
+        }
+      }
+    },
+    "Wiedervorlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow-ups"
+          }
+        }
+      }
+    },
     "Wiegen, Morgen, Tagesstart": {
       "localizations": {
         "en": {
@@ -32588,6 +37136,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saved as a rule in Reminders and visible there too."
+          }
+        }
+      }
+    },
+    "Wird als Zeitblock einer Aufgabe erkannt und zählt als geplante Arbeit, nicht als Termin.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is recognised as the time block of a task and counts as planned work, not as an event."
           }
         }
       }
@@ -32679,6 +37237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe an entry left to delete it."
+          }
+        }
+      }
+    },
+    "Wische über einen Stand, um ihn zu löschen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe a balance to delete it."
           }
         }
       }
@@ -32872,6 +37440,16 @@
         }
       }
     },
+    "Wohnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Housing"
+          }
+        }
+      }
+    },
     "Worauf (optional)": {
       "localizations": {
         "en": {
@@ -33043,6 +37621,16 @@
         }
       }
     },
+    "Zahlungszeitpunkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment timing"
+          }
+        }
+      }
+    },
     "Zeichnung": {
       "localizations": {
         "en": {
@@ -33209,6 +37797,16 @@
         }
       }
     },
+    "Zeit reicht nicht mehr: %@ fehlen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time is no longer enough: %@ missing"
+          }
+        }
+      }
+    },
     "Zeit ändern": {
       "localizations": {
         "en": {
@@ -33293,6 +37891,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete time block"
+          }
+        }
+      }
+    },
+    "Zeitblock · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time block · %@"
           }
         }
       }
@@ -33397,6 +38005,16 @@
         }
       }
     },
+    "Ziel %@, Startkapital %@, Rendite %@, Kosten %@ je Jahr. Tagwerk verzinst Startkapital und Monatsraten nach Kosten. Es löst nach der Rate oder nach der Zahl voller Monate bis zum Ziel auf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target %@, starting capital %@, annual return %@, annual fees %@. Tagwerk applies interest after fees to the starting capital and monthly contributions. It solves for the contribution or the number of whole months to reach the goal."
+          }
+        }
+      }
+    },
     "Ziel an %lld von %lld Tagen · Ø %@": {
       "localizations": {
         "de": {
@@ -33409,6 +38027,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal met on %1$lld of %2$lld days · avg. %3$@"
+          }
+        }
+      }
+    },
+    "Ziel ohne weitere Raten erreicht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal reached without further payments."
           }
         }
       }
@@ -33439,6 +38067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Target: %@"
+          }
+        }
+      }
+    },
+    "Zielbetrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target amount"
           }
         }
       }
@@ -33539,6 +38177,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Goal plans"
+          }
+        }
+      }
+    },
+    "Zieltag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target date"
+          }
+        }
+      }
+    },
+    "Zinsbindung in Monaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed-rate period in months"
+          }
+        }
+      }
+    },
+    "Zinsen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest"
+          }
+        }
+      }
+    },
+    "Zinsen bis dahin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest paid by then"
+          }
+        }
+      }
+    },
+    "Zinsen im Jahr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interest for the year"
+          }
+        }
+      }
+    },
+    "Zinsen insgesamt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total interest"
           }
         }
       }
@@ -34267,6 +38965,26 @@
         }
       }
     },
+    "Zurück zum Vorschlag des Planers (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the planner’s proposal (%@)"
+          }
+        }
+      }
+    },
+    "Zurück zur Probe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the probe"
+          }
+        }
+      }
+    },
     "Zurücksetzen": {
       "localizations": {
         "en": {
@@ -34430,6 +39148,16 @@
         }
       }
     },
+    "Zwei Zeitpunkte mit weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two times with fewer consequences"
+          }
+        }
+      }
+    },
     "Zwischenspeicher (GitHub, Vorschläge der Planung)": {
       "localizations": {
         "en": {
@@ -34456,6 +39184,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Counts as"
+          }
+        }
+      }
+    },
+    "Zählt als liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts as liquid"
+          }
+        }
+      }
+    },
+    "Zählt erst zur Auslastung, wenn du es einplanst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts towards your load only once you plan it."
           }
         }
       }
@@ -34528,6 +39276,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "finished"
+          }
+        }
+      }
+    },
+    "alle %lld Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "every %lld months"
           }
         }
       }
@@ -34749,7 +39507,6 @@
       }
     },
     "automatisch": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34775,6 +39532,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "detected automatically"
+          }
+        }
+      }
+    },
+    "bekannter Weg · %@ los, %@ zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "known way · leave %@, back %@"
           }
         }
       }
@@ -34871,6 +39638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "then %1$@ of %2$@ planned"
+          }
+        }
+      }
+    },
+    "davon %@ für verdrängte Blöcke nötig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "of which %@ needed for displaced blocks"
           }
         }
       }
@@ -35133,6 +39910,16 @@
         }
       }
     },
+    "ganzer Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "whole day"
+          }
+        }
+      }
+    },
     "ganztägig": {
       "localizations": {
         "en": {
@@ -35339,6 +40126,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ still free today"
+          }
+        }
+      }
+    },
+    "hoch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "high"
           }
         }
       }
@@ -35653,6 +40450,16 @@
         }
       }
     },
+    "keine Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no consequences"
+          }
+        }
+      }
+    },
     "keine Fälligkeit": {
       "localizations": {
         "en": {
@@ -35679,6 +40486,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "arrives %@"
+          }
+        }
+      }
+    },
+    "kündbar bis %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "can cancel by %@"
           }
         }
       }
@@ -35793,12 +40610,32 @@
         }
       }
     },
+    "minus %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "minus %@"
+          }
+        }
+      }
+    },
     "mit Bus und Bahn": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "by public transport"
+          }
+        }
+      }
+    },
+    "mit Entwurf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "with draft"
           }
         }
       }
@@ -35833,6 +40670,16 @@
         }
       }
     },
+    "mittel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "medium"
+          }
+        }
+      }
+    },
     "ml": {
       "localizations": {
         "en": {
@@ -35849,6 +40696,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "monthly"
+          }
+        }
+      }
+    },
+    "monatlich am %lld.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "monthly on day %lld"
           }
         }
       }
@@ -35889,6 +40746,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "after due date"
+          }
+        }
+      }
+    },
+    "nach Regeln · ohne KI": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by rules · no AI"
+          }
+        }
+      }
+    },
+    "nach fälligen Posten (%@) und Puffer (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after due items (%@) and the buffer (%@)"
+          }
+        }
+      }
+    },
+    "nach „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "after “%@”"
           }
         }
       }
@@ -36006,6 +40893,16 @@
         }
       }
     },
+    "nicht liquide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not liquid"
+          }
+        }
+      }
+    },
     "nicht verfügbar": {
       "localizations": {
         "en": {
@@ -36022,6 +40919,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "unassigned"
+          }
+        }
+      }
+    },
+    "niedrig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "low"
           }
         }
       }
@@ -36066,6 +40973,16 @@
         }
       }
     },
+    "noch kein Stand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no balance yet"
+          }
+        }
+      }
+    },
     "noch leer": {
       "localizations": {
         "en": {
@@ -36102,6 +41019,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "gratitude only"
+          }
+        }
+      }
+    },
+    "nächste Fälligkeit: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next due: %@"
+          }
+        }
+      }
+    },
+    "nächste Wiedervorlage %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "next follow-up %@"
           }
         }
       }
@@ -36208,6 +41145,16 @@
         }
       }
     },
+    "ohne Uhrzeit · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "without a time · %@"
+          }
+        }
+      }
+    },
     "ohne Ziel": {
       "localizations": {
         "en": {
@@ -36224,6 +41171,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "fits into the free time"
+          }
+        }
+      }
+    },
+    "passt nicht mehr in die freie Zeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no longer fits into the free time"
           }
         }
       }
@@ -36428,6 +41385,16 @@
         }
       }
     },
+    "unbekannt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unknown"
+          }
+        }
+      }
+    },
     "und": {
       "localizations": {
         "en": {
@@ -36474,6 +41441,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "unverändert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unchanged"
           }
         }
       }
@@ -36576,6 +41553,16 @@
         }
       }
     },
+    "von Hand": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by hand"
+          }
+        }
+      }
+    },
     "von Hand abgehakt": {
       "localizations": {
         "en": {
@@ -36606,6 +41593,16 @@
         }
       }
     },
+    "von dir eingetragen · %@ los, %@ zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "entered by you · leave %@, back %@"
+          }
+        }
+      }
+    },
     "von dir gesetzt": {
       "localizations": {
         "en": {
@@ -36622,6 +41619,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "moved by you · AI: %@"
+          }
+        }
+      }
+    },
+    "von dir verschoben · Planer: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "moved by you · planner: %@"
           }
         }
       }
@@ -36682,6 +41689,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "female"
+          }
+        }
+      }
+    },
+    "weniger Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fewer consequences"
+          }
+        }
+      }
+    },
+    "wie angenommen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use assumption"
           }
         }
       }
@@ -36795,6 +41822,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "last %@"
+          }
+        }
+      }
+    },
+    "zuletzt %@ am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "last %@ on %@"
           }
         }
       }
@@ -37362,6 +42399,16 @@
         }
       }
     },
+    "Übernehmen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accept …"
+          }
+        }
+      }
+    },
     "Übernimm zuerst die längere Arbeitszeit.": {
       "localizations": {
         "en": {
@@ -37404,6 +42451,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overlaps with “%1$@” (%2$@, %3$@). The workout would be counted twice."
+          }
+        }
+      }
+    },
+    "Überschneidet · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overlaps · %lld"
           }
         }
       }
@@ -37538,6 +42595,26 @@
         }
       }
     },
+    "überschneidet %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "overlaps %@"
+          }
+        }
+      }
+    },
+    "überschneidet %@ um %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "overlaps %@ by %@"
+          }
+        }
+      }
+    },
     "überschneidet %lld Termine": {
       "localizations": {
         "de": {
@@ -37604,6 +42681,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”"
+          }
+        }
+      }
+    },
+    "„%@“ (%@) ist gefährdet. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” (%@) is at risk. %@"
+          }
+        }
+      }
+    },
+    "„%@“ allein verlangt %lld min bei einer Fokuslänge von %lld min.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” alone demands %lld min with a focus length of %lld min."
           }
         }
       }
@@ -37897,6 +42994,16 @@
         }
       }
     },
+    "≈ Aus deinen Ständen: etwa %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "≈ Based on your balances: about %@ per month"
+          }
+        }
+      }
+    },
     "★ Fokus": {
       "localizations": {
         "en": {
@@ -37949,6 +43056,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "✓ Completed"
+          }
+        }
+      }
+    },
+    "✓ Keine Folgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "✓ No consequences"
           }
         }
       }

@@ -56,6 +56,7 @@ public enum PlacementReason: String, Sendable, Hashable, Codable {
     case alternation
     /// The block moved away from the rank order so that a task of higher rank still finds room.
     case madeRoom
+    case recovery
     /// The next task by rank went into the first gap that fits.
     case firstFit
 }
@@ -93,6 +94,7 @@ public enum LeftOverReason: Sendable, Hashable {
     case noGapLargeEnough(neededMinutes: Int, longestGapMinutes: Int)
     /// There would have been room, but tasks of higher rank use it.
     case takenByHigherRank(neededMinutes: Int, longestRemainingGapMinutes: Int)
+    case recoveryNotPlaced
     /// The finished plan failed the check of the existing rules; a programming error that is handled, not hidden.
     case validationFailed
 
@@ -101,6 +103,7 @@ public enum LeftOverReason: Sendable, Hashable {
         case .deadlineUnreachable: "deadlineUnreachable"
         case .noGapLargeEnough: "noGapLargeEnough"
         case .takenByHigherRank: "takenByHigherRank"
+        case .recoveryNotPlaced: "recoveryNotPlaced"
         case .validationFailed: "validationFailed"
         }
     }
@@ -130,13 +133,14 @@ public enum StrainCause: String, Sendable, Hashable, Codable {
 }
 
 /// A soft finding (design §5.10). Warnings never block anything.
-public enum DayPlanWarning: Sendable, Hashable {
+public enum DayPlanWarning: Sendable, Hashable, Codable {
     /// Two or more blocks in a row, without relief, carry more load than the focus length. `taskKeys` are the new blocks of
     /// the stretch; `cause` is `nil` where the planner's search is not known (an assessed plan from elsewhere).
     case strainStretch(taskKeys: [String], startMinute: Int, endMinute: Int, loadMinutes: Int, focusMinutes: Int,
                        cause: StrainCause?)
     /// One block alone carries more load than the focus length.
     case longBlock(taskKey: String, loadMinutes: Int, focusMinutes: Int)
+    case recoveryNotPlaced
     /// At least half of the candidates are not rated, so the variety rule works only in part.
     case unratedShare(unrated: Int, total: Int)
 
@@ -144,6 +148,7 @@ public enum DayPlanWarning: Sendable, Hashable {
         switch self {
         case .strainStretch: "strainStretch"
         case .longBlock: "longBlock"
+        case .recoveryNotPlaced: "recoveryNotPlaced"
         case .unratedShare: "unratedShare"
         }
     }
@@ -261,12 +266,26 @@ public func planDay(_ request: DayPlanRequest, exhaustiveLimit: Int = DayPlanner
         cause = .noAlternative
     }
     let assessed = placements.map { AssessedBlock(taskKey: $0.taskKey, range: $0.start..<$0.end, load: $0.load) }
-    let warnings = DayPlanAssessment.warnings(
+    var warnings = DayPlanAssessment.warnings(
         newBlocks: assessed, fixedBlocks: solver.fixedSlots.map(\.block), breakers: solver.breakerRanges,
         rules: request.rules, unrated: solver.candidates.filter { $0.load == nil }.count, total: solver.candidates.count,
         cause: cause)
     let cost = DayPlanAssessment.cost(newBlocks: assessed, fixedSlots: solver.fixedSlots, breakers: solver.breakers,
                                       separation: solver.separation, rules: request.rules, rankIndex: rankIndex)
+
+    // DT7a: movement never changes the task order, rank cost or demand statistics.
+    let movement = request.rules.movement
+    if let day = request.input.days.first, movement.applies(to: day, input: request.input) {
+        let key = MovementRule.key(for: day.day)
+        let minutes = movement.durationMinutes
+        if let start = movement.firstStart(on: day, gaps: plan.remainingGaps) {
+            placements.append(DayPlacement(taskKey: key, start: start, minutes: minutes, load: nil, reason: .recovery))
+            placements.sort { $0.start < $1.start }
+        } else {
+            leftOver.append(DayLeftOver(taskKey: key, minutes: minutes, reason: .recoveryNotPlaced))
+            warnings.append(.recoveryNotPlaced)
+        }
+    }
 
     return DayPlanProposal(placements: placements, leftOver: leftOver, warnings: warnings, cost: cost,
                            searchedEveryOrder: solver.candidates.count <= exhaustiveLimit)
@@ -291,8 +310,8 @@ extension DayPlanProposal {
     public func output(for input: PlanInput) -> DayPlanOutput {
         guard let day = input.days.first else { return DayPlanOutput(blocks: [], unscheduled: [], risks: [], estimates: []) }
         return DayPlanOutput(
-            blocks: placements.map { DayPlanner.block(for: $0, day: day) },
-            unscheduled: leftOver.map { PlanUnscheduled(taskId: $0.taskKey, reason: $0.reason.code) },
+            blocks: placements.filter { $0.reason != .recovery }.map { DayPlanner.block(for: $0, day: day) },
+            unscheduled: leftOver.filter { $0.reason != .recoveryNotPlaced }.map { PlanUnscheduled(taskId: $0.taskKey, reason: $0.reason.code) },
             risks: [], estimates: [])
     }
 }

@@ -61,6 +61,7 @@ struct TasksEntrySection: View {
             friendsRow
             bibleStudyRow
             projectProgressRow
+            financeRow
         }
     }
 
@@ -131,6 +132,22 @@ struct TasksEntrySection: View {
         .accessibilityLabel("Freunde")
         .accessibilityValue(environment.friends.entryValue)
         .accessibilityIdentifier(AccessibilityID.Friends.entryRow)
+    }
+
+    /// "Finanzen": only with the module switched on. The subtitle never shows an amount (it stands outside of the lock and in the app
+    /// switcher): "Gesperrt", "Konten anlegen" or the day of the balances.
+    @ViewBuilder private var financeRow: some View {
+        if environment.settings.financeEnabled {
+            let subtitle = environment.finance.entrySubtitle
+            Button {
+                environment.tasksPath.append(.finance(.overview))
+            } label: {
+                entryLabel(symbol: "eurosign.circle", title: "Finanzen", subtitle: subtitle, trailing: nil)
+            }
+            .accessibilityLabel("Finanzen")
+            .accessibilityValue(subtitle)
+            .accessibilityIdentifier(AccessibilityID.Finance.entryRow)
+        }
     }
 
     /// "Bible Study" (#306, decision 1B): a plain row like the other two, no highlight; it is only part of the evening routine. With

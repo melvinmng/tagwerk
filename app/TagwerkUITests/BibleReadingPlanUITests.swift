@@ -243,6 +243,14 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         openOverview()
         _ = progressValue()
         scrollPageClearOfBarEdges()
+        // A planned-date line crossed the tab-bar edge in run 49396508410. Finish putting it above the bar before measuring.
+        let plannedDates = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "geplant für"))
+        let barTop = app.tabBars.firstMatch.frame.minY
+        for _ in 0..<4 {
+            guard let date = plannedDates.allElementsBoundByIndex.first(where: { $0.frame.minY < barTop && $0.frame.maxY > barTop }) else { break }
+            dragPageSlowly(by: -(date.frame.maxY - barTop + 12))
+            waitUntilScreenIsStable()
+        }
         try AuditAllowlist.audit(app, screen: "Bible Study › Leseplan", for: .all)
     }
 }
