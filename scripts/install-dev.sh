@@ -3,7 +3,7 @@
 # Signing settings and the device identifier are read from the local config file.
 #
 # Usage: scripts/install-dev.sh
-# Exit codes: 0 installed, 1 build failed, 2 install failed, 64 configuration missing
+# Exit codes: 0 installed, 1 build failed, 2 install failed, 64 configuration missing, 75 provisioning deferred
 # On success it sets last-installed.<bundle> to "dev", which disables the refresh fallback until the next refresh install.
 # The hourly refresh job keeps the dev build on the device until origin/main differs from the last refresh install
 # (new commit on main), the profile is due, or refresh-install.sh --force is used.
@@ -40,6 +40,10 @@ echo "==> Generating Xcode project"
 (cd "$REPO_ROOT/app" && xcodegen --quiet)
 
 echo "==> Building for device (log: $BUILD_LOG)"
+if ! can_update_provisioning; then
+  echo "Console locked or unavailable. Unlock the Mac and retry the installation." >&2
+  exit 75
+fi
 if ! xcodebuild -project "$REPO_ROOT/app/Tagwerk.xcodeproj" -scheme Tagwerk \
     -destination "id=$DEVICE_ID" -derivedDataPath "$DERIVED" \
     -allowProvisioningUpdates -allowProvisioningDeviceRegistration \

@@ -24,7 +24,7 @@
 # episode). Notifications only for a failed install of a new commit, near profile expiry, and for the fallback.
 #
 # Exit codes: 0 installed, nothing to do or skipped, 1 build failed, 2 device unreachable or install failed,
-#             3 signing failed, 4 new state failed to build or sign and the last good commit was reinstalled instead
+#             3 signing failed, 75 forced provisioning deferred, 4 new state failed to build or sign and the last good commit was reinstalled instead
 #             (only when the profile was due), 64 configuration invalid
 #
 # State files in $STATE_DIR (suffix: bundle ID):
@@ -72,10 +72,7 @@ should_warn() {
 }
 
 # provisioning_args <renew profiles 0|1> -> the xcodebuild arguments for signing, one per line.
-# Only a profile refresh lets xcodebuild talk to Apple (-allowProvisioningUpdates). That reads the Apple ID from the keychain, and
-# when its credentials are incomplete ("missing Xcode-Username") xcodebuild removes the account from Xcode: every loss seen so far
-# (2026-11-24, 2026-12-03, 2026-12-04, 2026-12-09) came right after an hourly install of a new commit. A build without the switch
-# signs with the cached profiles and does not open the account at all.
+# Cached builds avoid the account. Renewals and retries after a cache miss require an unlocked session.
 provisioning_args() {
   if [[ "$1" == "1" ]]; then
     print -l -- -allowProvisioningUpdates -allowProvisioningDeviceRegistration
@@ -352,7 +349,7 @@ format_epoch() {
 
 # attempt_install <source root> <derived data path> <build log>
 # Generates the project, builds, signs and installs. Returns 0 on success, 1 build/project generation failed,
-# 2 device not available to xcodebuild or installation on the device failed, 3 signing failed. Sets attempt_message,
+# 2 device not available to xcodebuild or installation on the device failed, 3 signing failed, 75 provisioning deferred. Sets attempt_message,
 # attempt_notice, attempt_app_path, attempt_device_missing (1 when xcodebuild could not reach the device)
 # and attempt_account_missing (1 when Xcode has no account to sign with). Cached profiles set aside for the build
 # are restored after any failure and dropped after a success.
@@ -375,6 +372,7 @@ attempt_build_and_install() {
   fi
 
   if (( RENEW_PROFILES == 1 )); then
+    can_update_provisioning || return 75
     set_aside_cached_profiles
   else
     restore_profiles "$PROFILES_ASIDE_DIR" "$PROFILES_DIR"
@@ -382,6 +380,10 @@ attempt_build_and_install() {
 
   local -a provisioning
   provisioning=(${(f)"$(provisioning_args "$RENEW_PROFILES")"})
+  # Reading the cached profiles can take time. Recheck immediately before the account access.
+  if (( RENEW_PROFILES == 1 )) && ! can_update_provisioning; then
+    return 75
+  fi
   local build_status=0
   xcodebuild -project "$root/$PROJECT_DIR_NAME/$SCHEME.xcodeproj" -scheme "$SCHEME" \
       -destination "id=$DEVICE_ID" -derivedDataPath "$derived" \
@@ -390,6 +392,7 @@ attempt_build_and_install() {
   # once more with the provisioning updates, as every build did before.
   if (( build_status != 0 && RENEW_PROFILES == 0 )) && [[ "$(build_log_has_signing_error "$build_log")" == "yes" \
       || "$(build_log_missing_account "$build_log")" == "yes" ]]; then
+    can_update_provisioning || return 75
     log "build: the cached profiles do not sign this build; trying once more with provisioning updates"
     cp -f -- "$build_log" "${build_log%.log}-cached-profiles.log"
     provisioning=(${(f)"$(provisioning_args 1)"})
@@ -454,6 +457,8 @@ run_fallback() {
       compute_installed_expiry "$attempt_app_path"
       [[ -n "$computed_expiry" ]] && print -r -- "$computed_expiry" > "$EXPIRY_FILE"
       log "fallback: installed $commit (profile expires $(format_epoch "$computed_expiry"))"
+    elif (( result == 75 )); then
+      log "fallback: provisioning deferred until the console is unlocked"
     else
       log "fallback: failed with $attempt_message"
     fi
@@ -474,6 +479,7 @@ if (( dry_run == 1 )); then
   cpu_count=$(/usr/sbin/sysctl -n hw.logicalcpu 2>/dev/null || true)
   if [[ -n "$expiry" ]]; then echo "profile expires: $(format_epoch "$expiry")"; else echo "profile expires: unknown"; fi
   echo "due: $due"
+  if can_update_provisioning; then echo "provisioning: allowed"; else echo "provisioning: deferred"; fi
   echo "origin/$BRANCH (last fetched, no fetch in dry run): ${remote_head:-unknown}"
   echo "installed on device: ${last_installed:-unknown}"
   echo "last good commit: ${last_good:-unknown}"
@@ -542,6 +548,13 @@ head_commit=$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)
 
 attempt_install "$SRC" "$DERIVED" "$BUILD_LOG"
 attempt_status=$?
+
+# A deferred install is retryable. Leave the commit and expiry markers intact.
+if (( attempt_status == 75 )); then
+  log "skip: console locked or unavailable, provisioning deferred until the next unlocked run"
+  (( force == 0 )) || exit 75
+  exit 0
+fi
 
 # Without an account the fallback cannot renew the profile either; it would only install older code.
 # The notice comes at once instead of only near expiry, at most every 12 hours. The commit is not marked as failed:
