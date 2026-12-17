@@ -49,7 +49,7 @@ enum DemoData {
                 settings.homeLongitude = 13.405
             }
             settings.deadlineCalendarIDs = [ids.deadlineCalendar]
-            seedRecurringLocalTask(environment)
+            if !UITestMode.isPlannerDayRequested { seedRecurringLocalTask(environment) }
             // The UI tests show the same screens on every weekday: today and tomorrow are working days (see `uiTestWorkdayOverrides`).
             if UITestMode.isActive {
                 let planning = environment.planning
@@ -636,8 +636,11 @@ enum DemoData {
             try store.save(item, commit: false)
             return item
         }
-        try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
-        try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+        // The planner fixture has exactly six candidates. Daily repeats also qualify for planning.
+        if !plannerDay {
+            try reminder("Training", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+            try reminder("Karteikarten", due: 0, recurrence: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil))
+        }
         // The rules added with the recurrence editor: the n-th weekday of the month and yearly.
         // Days 29 to 31 are a fifth weekday, which Tagwerk does not offer; the day of the month is used then.
         let monthlyDue = at(2, 0)
