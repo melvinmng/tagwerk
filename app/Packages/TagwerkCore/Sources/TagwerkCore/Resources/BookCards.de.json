@@ -1,0 +1,2124 @@
+[
+  {
+    "number": 5,
+    "kind": "habit",
+    "name": "Atomic Habits",
+    "author": "James Clear",
+    "unit": "Methode",
+    "headings": {
+      "problem": "Problem",
+      "principle": "Prinzip",
+      "mechanism": "Funktionsweise",
+      "example": "Anwendungsbeispiel",
+      "implementation": "Umsetzung"
+    },
+    "cards": [
+      {
+        "number": 31,
+        "ordinal": 1,
+        "title": "Kleine Verbesserungen",
+        "fields": {
+          "problem": "Ein einzelner Übungstag verändert wenig.",
+          "principle": "Wiederhole kleine Verbesserungen.",
+          "mechanism": "Erworbene Fähigkeiten erleichtern die nächste Übung.",
+          "example": "Fünf neue Wörter machen morgen einen längeren Text zugänglich.",
+          "implementation": "Wähle einen kleinen Schritt, den du regelmäßig wiederholen kannst."
+        }
+      },
+      {
+        "number": 32,
+        "ordinal": 2,
+        "title": "Verzögerte Ergebnisse",
+        "fields": {
+          "problem": "Trotz Übung ist kaum Fortschritt sichtbar.",
+          "principle": "Rechne mit verzögerten Ergebnissen.",
+          "mechanism": "Mehrere Teilfähigkeiten müssen zusammenkommen, bevor ein Ergebnis sichtbar wird.",
+          "example": "Erst nach vielen Übungen gelingt das ganze Musikstück.",
+          "implementation": "Beobachte einzelne schwierige Takte und prüfe regelmäßig den Gesamtfortschritt."
+        }
+      },
+      {
+        "number": 33,
+        "ordinal": 3,
+        "title": "Systeme und Ziele",
+        "fields": {
+          "problem": "Das Ziel ist klar, der Alltag bleibt unverändert.",
+          "principle": "Übersetze das Ziel in einen Ablauf.",
+          "mechanism": "Der Ablauf bestimmt, welche Handlung regelmäßig stattfindet.",
+          "example": "Ein Roman entsteht in täglichen Schreibzeiten.",
+          "implementation": "Reserviere einen festen Zeitraum und lege die erste Aufgabe fest."
+        }
+      },
+      {
+        "number": 34,
+        "ordinal": 4,
+        "title": "Identität als Ausgangspunkt",
+        "fields": {
+          "problem": "Ein Vorsatz fühlt sich fremd an.",
+          "principle": "Beschreibe, wer du werden möchtest.",
+          "mechanism": "Ein Selbstbild liefert einen Maßstab für viele Entscheidungen.",
+          "example": "Eine verlässliche Person meldet Verzögerungen früh.",
+          "implementation": "Übersetze eine gewünschte Eigenschaft in beobachtbares Verhalten."
+        }
+      },
+      {
+        "number": 35,
+        "ordinal": 5,
+        "title": "Stimmen für das Selbstbild",
+        "fields": {
+          "problem": "Die neue Identität wirkt unglaubwürdig.",
+          "principle": "Sammle kleine Belege durch Handlungen.",
+          "mechanism": "Wiederholte Erfahrungen verändern das Bild der eigenen Fähigkeiten.",
+          "example": "Jede geschriebene Seite stützt das Selbstbild als Autor.",
+          "implementation": "Halte abends einen konkreten Beleg für deine Entwicklung fest."
+        }
+      },
+      {
+        "number": 36,
+        "ordinal": 6,
+        "title": "Die Gewohnheitsschleife",
+        "fields": {
+          "problem": "Eine Handlung scheint von selbst abzulaufen.",
+          "principle": "Trenne Auslöser, Verlangen, Reaktion und Belohnung.",
+          "mechanism": "Eine befriedigende Folge festigt die Verbindung zum Auslöser.",
+          "example": "Ein Ton weckt Neugier, du öffnest den Chat und erfährst Neues.",
+          "implementation": "Beschreibe alle vier Schritte und ändere einen davon."
+        }
+      },
+      {
+        "number": 37,
+        "ordinal": 7,
+        "title": "Gewohnheitsinventur",
+        "fields": {
+          "problem": "Automatische Abläufe bleiben unbemerkt.",
+          "principle": "Protokolliere einen typischen Tag.",
+          "mechanism": "Die Bewertung macht Widersprüche zum eigenen Ziel sichtbar.",
+          "example": "Der morgendliche Blick auf Nachrichten verlängert das Frühstück.",
+          "implementation": "Markiere jeden Schritt als hilfreich, neutral oder hinderlich für dein Ziel."
+        }
+      },
+      {
+        "number": 38,
+        "ordinal": 8,
+        "title": "Konkreter Ausführungsplan",
+        "fields": {
+          "problem": "Ein vager Vorsatz gerät in Vergessenheit.",
+          "principle": "Lege Handlung, Zeitpunkt und Ort fest.",
+          "mechanism": "Eine konkrete Situation erinnert an die Entscheidung.",
+          "example": "Um 18 Uhr übe ich am Schreibtisch Vokabeln.",
+          "implementation": "Trage die nächste Ausführung mit Ort und Uhrzeit ein."
+        }
+      },
+      {
+        "number": 39,
+        "ordinal": 9,
+        "title": "Gewohnheiten verknüpfen",
+        "fields": {
+          "problem": "Der neuen Handlung fehlt ein Auslöser.",
+          "principle": "Hänge sie an eine bestehende Routine.",
+          "mechanism": "Das Ende einer Handlung erinnert an den nächsten Schritt.",
+          "example": "Nach dem Zähneputzen lege ich Kleidung bereit.",
+          "implementation": "Wähle eine verlässliche Routine mit passender Häufigkeit."
+        }
+      },
+      {
+        "number": 40,
+        "ordinal": 10,
+        "title": "Sichtbare Auslöser",
+        "fields": {
+          "problem": "Gute Absichten verschwinden aus dem Blick.",
+          "principle": "Platziere Hinweise am Ort der Handlung.",
+          "mechanism": "Was dort auffällt, erinnert im richtigen Moment.",
+          "example": "Die Gitarre steht neben dem Lieblingssessel.",
+          "implementation": "Lege das benötigte Material heute sichtbar bereit."
+        }
+      },
+      {
+        "number": 41,
+        "ordinal": 11,
+        "title": "Ein Ort pro Tätigkeit",
+        "fields": {
+          "problem": "Am Schreibtisch konkurrieren Arbeit und Unterhaltung.",
+          "principle": "Trenne die Kontexte.",
+          "mechanism": "Ein wiederkehrender Ort kann den Einstieg in eine Tätigkeit erleichtern.",
+          "example": "Ein bestimmter Sessel dient nur zum Lesen.",
+          "implementation": "Nutze bei wenig Platz getrennte Arbeitsprofile am Gerät."
+        }
+      },
+      {
+        "number": 42,
+        "ordinal": 12,
+        "title": "Versuchungen ausblenden",
+        "fields": {
+          "problem": "Jede Benachrichtigung verlangt Selbstkontrolle.",
+          "principle": "Entferne den auslösenden Reiz.",
+          "mechanism": "Weniger Auslöser bedeuten weniger Entscheidungen über Widerstand.",
+          "example": "Das Telefon bleibt während der Lernzeit im Flur.",
+          "implementation": "Schalte eine unnötige Benachrichtigung dauerhaft ab."
+        }
+      },
+      {
+        "number": 43,
+        "ordinal": 13,
+        "title": "Angenehmes verknüpfen",
+        "fields": {
+          "problem": "Eine nützliche Aufgabe wirkt unattraktiv.",
+          "principle": "Kopple sie an etwas Erfreuliches.",
+          "mechanism": "Vorfreude auf die angenehme Tätigkeit erleichtert den Einstieg.",
+          "example": "Das Hörbuch läuft beim Aufräumen.",
+          "implementation": "Wähle zwei Tätigkeiten, die sich ohne Ablenkung verbinden lassen."
+        }
+      },
+      {
+        "number": 44,
+        "ordinal": 14,
+        "title": "Soziale Gewohnheiten",
+        "fields": {
+          "problem": "Im eigenen Umfeld wirkt eine neue Routine ungewöhnlich.",
+          "principle": "Suche eine Gruppe, in der sie üblich ist.",
+          "mechanism": "Zugehörigkeit belohnt die Teilnahme.",
+          "example": "Eine Laufgruppe trifft sich jeden Mittwoch.",
+          "implementation": "Probiere einen Termin mit Menschen aus, die ein Interesse teilen."
+        }
+      },
+      {
+        "number": 45,
+        "ordinal": 15,
+        "title": "Das Bedürfnis dahinter",
+        "fields": {
+          "problem": "Eine unerwünschte Handlung kehrt zurück.",
+          "principle": "Kläre, welchen Zustand du suchst.",
+          "mechanism": "Verschiedene Handlungen können dasselbe Bedürfnis erfüllen.",
+          "example": "Bei Einsamkeit ersetzt ein Anruf das Scrollen.",
+          "implementation": "Benenne das Bedürfnis und teste eine passende Alternative."
+        }
+      },
+      {
+        "number": 46,
+        "ordinal": 16,
+        "title": "Die Erwartung verändern",
+        "fields": {
+          "problem": "Eine Aufgabe fühlt sich ausschließlich wie eine Pflicht an.",
+          "principle": "Benenne den persönlichen Gewinn.",
+          "mechanism": "Die erwartete Wirkung beeinflusst die Bereitschaft anzufangen.",
+          "example": "Beim Üben kann ich endlich meinen Lieblingssong lernen.",
+          "implementation": "Formuliere einen ehrlichen Grund, warum sich die Mühe lohnt."
+        }
+      },
+      {
+        "number": 47,
+        "ordinal": 17,
+        "title": "Üben und Vorbereiten",
+        "fields": {
+          "problem": "Planung ersetzt die Ausführung.",
+          "principle": "Unterscheide Vorbereitung und wirksame Handlung.",
+          "mechanism": "Nur die Ausführung liefert Rückmeldung zur eigentlichen Fähigkeit.",
+          "example": "Ein gelöstes Problem zeigt mehr als eine sortierte Aufgabenliste.",
+          "implementation": "Beende die Planung mit einem konkreten Versuch."
+        }
+      },
+      {
+        "number": 48,
+        "ordinal": 18,
+        "title": "Wiederholungen zählen",
+        "fields": {
+          "problem": "Ein Monat ist vergangen, doch die Routine fehlt.",
+          "principle": "Achte auf Gelegenheiten zur Wiederholung.",
+          "mechanism": "Kalendertage allein üben keine Handlung ein.",
+          "example": "Vier Sonntage liefern vier Übungstermine.",
+          "implementation": "Zähle ausgeführte Versuche und vergleiche ähnliche Situationen."
+        }
+      },
+      {
+        "number": 49,
+        "ordinal": 19,
+        "title": "Reibung verringern",
+        "fields": {
+          "problem": "Vor jedem Start sind viele Handgriffe nötig.",
+          "principle": "Vereinfache den Weg zur Handlung.",
+          "mechanism": "Jeder überflüssige Schritt eröffnet eine Gelegenheit abzubrechen.",
+          "example": "Die gepackte Tasche wartet an der Tür.",
+          "implementation": "Entferne eine Hürde und bereite den nächsten Start direkt nach dem Abschluss vor."
+        }
+      },
+      {
+        "number": 50,
+        "ordinal": 20,
+        "title": "Die Zwei-Minuten-Regel",
+        "fields": {
+          "problem": "Der Umfang einer Aufgabe schreckt ab.",
+          "principle": "Verkleinere den Einstieg auf höchstens zwei Minuten.",
+          "mechanism": "Regelmäßiges Anfangen lässt sich vor der Ausdauer trainieren.",
+          "example": "Aus einem Kapitel wird zunächst eine Seite.",
+          "implementation": "Definiere eine kurze Version, bei der du aufhören darfst."
+        }
+      },
+      {
+        "number": 51,
+        "ordinal": 21,
+        "title": "Vorab entscheiden",
+        "fields": {
+          "problem": "Unter Zeitdruck gewinnt die bequemste Option.",
+          "principle": "Lege die spätere Auswahl im Voraus fest.",
+          "mechanism": "Eine frühere Entscheidung verändert die verfügbaren Möglichkeiten.",
+          "example": "Ein gebuchter Kurs hat bereits einen festen Platz im Kalender.",
+          "implementation": "Wähle eine freiwillige Verpflichtung mit vertretbaren Kosten."
+        }
+      },
+      {
+        "number": 52,
+        "ordinal": 22,
+        "title": "Automatisieren",
+        "fields": {
+          "problem": "Wiederkehrende Entscheidungen werden vergessen.",
+          "principle": "Übertrage vorhersehbare Schritte an ein System.",
+          "mechanism": "Eine Einrichtung löst viele Wiederholungen aus.",
+          "example": "Eine Sicherung läuft jede Nacht automatisch.",
+          "implementation": "Automatisiere einen stabilen Ablauf und prüfe das Ergebnis regelmäßig."
+        }
+      },
+      {
+        "number": 53,
+        "ordinal": 23,
+        "title": "Sofortige Belohnung",
+        "fields": {
+          "problem": "Der Nutzen guter Gewohnheiten liegt weit in der Zukunft.",
+          "principle": "Ergänze eine unmittelbare positive Rückmeldung.",
+          "mechanism": "Eine angenehme Folge erleichtert die Wiederholung.",
+          "example": "Nach dem Üben höre ich mein Lieblingsstück.",
+          "implementation": "Wähle eine Belohnung, die zur gewünschten Identität passt."
+        }
+      },
+      {
+        "number": 54,
+        "ordinal": 24,
+        "title": "Fortschritt sichtbar machen",
+        "fields": {
+          "problem": "Viele kleine Erfolge bleiben unsichtbar.",
+          "principle": "Dokumentiere wenige wichtige Handlungen.",
+          "mechanism": "Sichtbarer Fortschritt liefert Erinnerung und Belohnung.",
+          "example": "Jedes Training erhält einen Punkt im Kalender.",
+          "implementation": "Markiere die Handlung direkt danach und prüfe gelegentlich ihre Qualität."
+        }
+      },
+      {
+        "number": 55,
+        "ordinal": 25,
+        "title": "Nach einer Lücke zurückkehren",
+        "fields": {
+          "problem": "Ein Ausfall führt zum Abbruch.",
+          "principle": "Kehre möglichst beim nächsten passenden Termin zurück.",
+          "mechanism": "Ein einzelnes Versäumnis muss kein neues Muster werden.",
+          "example": "Nach einer Reise beginnt das Lesen wieder mit einer Seite.",
+          "implementation": "Plane den Wiedereinstieg und respektiere notwendige Erholung."
+        }
+      },
+      {
+        "number": 56,
+        "ordinal": 26,
+        "title": "Verbindlichkeit schaffen",
+        "fields": {
+          "problem": "Die Folgen des Aufschiebens bleiben abstrakt.",
+          "principle": "Vereinbare einen überprüfbaren Austausch.",
+          "mechanism": "Eine andere Person macht Fortschritt zeitnah besprechbar.",
+          "example": "Zwei Freunde vergleichen freitags ihre Übungszeiten.",
+          "implementation": "Vereinbart Handlung, Termin und eine faire Reaktion auf Ausfälle."
+        }
+      },
+      {
+        "number": 57,
+        "ordinal": 27,
+        "title": "Passende Aufgaben finden",
+        "fields": {
+          "problem": "Eine fremde Routine passt schlecht zum eigenen Leben.",
+          "principle": "Erkunde Varianten und vertiefe eine passende.",
+          "mechanism": "Interessen und Voraussetzungen verändern den Aufwand.",
+          "example": "Radfahren macht mehr Freude als ein Laufband.",
+          "implementation": "Vergleiche zwei Wege zum selben Ziel nach Aufwand und Freude."
+        }
+      },
+      {
+        "number": 58,
+        "ordinal": 28,
+        "title": "Die Goldlöckchen-Regel",
+        "fields": {
+          "problem": "Leichte Aufgaben langweilen, schwere entmutigen.",
+          "principle": "Übe knapp oberhalb deines aktuellen Könnens.",
+          "mechanism": "Erreichbare Herausforderungen liefern aussagekräftige Rückmeldung.",
+          "example": "Ein Musiker erhöht das Tempo um wenige Schläge.",
+          "implementation": "Verändere einen Schwierigkeitsfaktor und beobachte die Fehlerquote."
+        }
+      },
+      {
+        "number": 59,
+        "ordinal": 29,
+        "title": "Routinen überprüfen",
+        "fields": {
+          "problem": "Automatisierte Fehler bleiben unbemerkt.",
+          "principle": "Verbinde Gewohnheit mit gezielter Reflexion.",
+          "mechanism": "Bewusste Korrektur verhindert, dass bloße Wiederholung zum einzigen Maßstab wird.",
+          "example": "Eine Aufnahme zeigt wiederkehrende Fehler beim Vortrag.",
+          "implementation": "Prüfe monatlich ein Ergebnis und wähle eine gezielte Korrektur."
+        }
+      },
+      {
+        "number": 60,
+        "ordinal": 30,
+        "title": "Eine flexible Identität",
+        "fields": {
+          "problem": "Eine Rolle fällt weg und mit ihr die gewohnte Routine.",
+          "principle": "Formuliere die Identität über die zugrunde liegende Eigenschaft.",
+          "mechanism": "Eine Eigenschaft kann sich in mehreren Tätigkeiten ausdrücken.",
+          "example": "Nach dem Ende der Wettkampfzeit bleibt die Freude an regelmäßiger Bewegung.",
+          "implementation": "Schreibe dein Selbstbild so auf, dass es einen Rollenwechsel übersteht."
+        }
+      }
+    ]
+  },
+  {
+    "number": 6,
+    "kind": "power",
+    "name": "Die 48 Gesetze der Macht",
+    "author": "Robert Greene",
+    "unit": "Machtgesetz",
+    "headings": {
+      "law": "Das Gesetz",
+      "background": "Strategischer Hintergrund",
+      "mechanism": "Psychologischer Mechanismus",
+      "history": "Historisches Beispiel bei Greene",
+      "violation": "Missachtung des Gesetzes",
+      "limits": "Umkehrung und Grenzen"
+    },
+    "cards": [
+      {
+        "number": 61,
+        "ordinal": 1,
+        "title": "Im Schatten der Macht",
+        "fields": {
+          "law": "Greene rät, den eigenen Vorgesetzten nicht zu überstrahlen.",
+          "background": "Wer über Beförderungen entscheidet, kann Talent als Konkurrenz sehen.",
+          "mechanism": "Öffentliche Vergleiche bedrohen den Rang.",
+          "history": "Fouquets prächtiges Fest erscheint bei Greene als Kränkung Ludwigs XIV.",
+          "violation": "Ein brillanter Auftritt kann die eigene Förderung gefährden.",
+          "limits": "Sichere Führungskräfte fördern oft gerade überlegene Fachleute."
+        }
+      },
+      {
+        "number": 62,
+        "ordinal": 2,
+        "title": "Freunde und frühere Gegner",
+        "fields": {
+          "law": "Greene traut bekehrten Rivalen mitunter mehr als Freunden.",
+          "background": "Ein ehemaliger Gegner hat einen Grund, seine Loyalität zu beweisen.",
+          "mechanism": "Vertrautheit kann Ansprüche auf Sonderrechte wecken.",
+          "history": "Michael III. förderte seinen Freund Basileios, der ihn schließlich stürzte.",
+          "violation": "Nähe kann Warnzeichen verdecken.",
+          "limits": "Ein Seitenwechsel belegt noch keine dauerhafte Treue."
+        }
+      },
+      {
+        "number": 63,
+        "ordinal": 3,
+        "title": "Verborgene Absichten",
+        "fields": {
+          "law": "Greene empfiehlt, das eigentliche Ziel zu verschleiern.",
+          "background": "Ein erkennbarer Plan gibt Gegnern Zeit für Gegenmaßnahmen.",
+          "mechanism": "Eine plausible Erklärung lenkt den Blick von anderen Motiven ab.",
+          "history": "Bismarck sprach sich gegen einen Krieg aus, den er zu einem späteren Zeitpunkt für sinnvoll hielt.",
+          "violation": "Eine frühe Ankündigung kann Widerstand bündeln.",
+          "limits": "Wer Verbündete täuscht, riskiert deren Vertrauen."
+        }
+      },
+      {
+        "number": 64,
+        "ordinal": 4,
+        "title": "Die Macht der Kürze",
+        "fields": {
+          "law": "Greene empfiehlt, weniger zu sagen als erwartet.",
+          "background": "Jede zusätzliche Aussage legt einen Sprecher weiter fest.",
+          "mechanism": "Zuhörer füllen Gesprächspausen oft selbst.",
+          "history": "Ludwig XIV. ließ Bittsteller mit knappen Antworten über seine Entscheidung im Unklaren.",
+          "violation": "Coriolan verliert in Greenes Erzählung mit einer Rede politischen Rückhalt.",
+          "limits": "Schweigen kann in Krisen wie Ratlosigkeit wirken."
+        }
+      },
+      {
+        "number": 65,
+        "ordinal": 5,
+        "title": "Ruf als Vorschuss",
+        "fields": {
+          "law": "Greene betrachtet den Ruf als Schutz vor Angriffen.",
+          "background": "Frühere Erfolge beeinflussen, was andere für möglich halten.",
+          "mechanism": "Erwartungen färben mehrdeutige Beobachtungen.",
+          "history": "In der Legende lässt Zhuge Liang die Stadttore öffnen. Sein Ruf lässt den Gegner eine Falle vermuten.",
+          "violation": "Ein beschädigter Ruf macht selbst harmlose Fehler verdächtig.",
+          "limits": "Neue Belege können alte Erwartungen widerlegen."
+        }
+      },
+      {
+        "number": 66,
+        "ordinal": 6,
+        "title": "Öffentliche Aufmerksamkeit",
+        "fields": {
+          "law": "Greene hält selbst umstrittene Sichtbarkeit für wertvoll.",
+          "background": "Wer die Aufmerksamkeit bindet, prägt das öffentliche Gespräch.",
+          "mechanism": "Neugier wächst mit ungeklärten Widersprüchen.",
+          "history": "Barnum nutzte Kontroversen um seine Ausstellungen als Werbung.",
+          "violation": "Unbekannte Angebote werden leicht übergangen.",
+          "limits": "Ein Skandal kann Bekanntheit steigern und Vertrauen zerstören."
+        }
+      },
+      {
+        "number": 67,
+        "ordinal": 7,
+        "title": "Fremde Arbeit, eigener Ruhm",
+        "fields": {
+          "law": "Greene beschreibt, wie Mächtige fremde Arbeit nutzen und den Ruhm beanspruchen.",
+          "background": "Wer das Ergebnis präsentiert, bestimmt oft die Erzählung seiner Entstehung.",
+          "mechanism": "Sichtbarkeit wird mit Urheberschaft verwechselt.",
+          "history": "Greene kontrastiert Teslas Entwicklungsarbeit mit Edisons öffentlichem Ansehen.",
+          "violation": "Unsichtbare Beiträge gehen in der Erinnerung verloren.",
+          "limits": "Nachvollziehbare Urheberschaft schützt Beteiligte. Aneignung untergräbt Kooperation."
+        }
+      },
+      {
+        "number": 68,
+        "ordinal": 8,
+        "title": "Wer zu wem kommt",
+        "fields": {
+          "law": "Greene will den Gegner zum Handeln auf eigenem Terrain bewegen.",
+          "background": "Wer Ort und Anlass setzt, kann sich vorbereiten.",
+          "mechanism": "Ein verlockender Gewinn verdrängt die Frage nach den Bedingungen.",
+          "history": "Greene deutet Napoleons Rückkehr von Elba als Gelegenheit für seine Gegner, ihn endgültig zu entmachten.",
+          "violation": "Wer jeder Gelegenheit folgt, überlässt anderen den Zeitplan.",
+          "limits": "Abwarten kostet Chancen, wenn niemand auf das Angebot angewiesen ist."
+        }
+      },
+      {
+        "number": 69,
+        "ordinal": 9,
+        "title": "Beweise durch Taten",
+        "fields": {
+          "law": "Greene zieht eine Vorführung dem Wortgefecht vor.",
+          "background": "Ein Streit um Recht und Unrecht schafft Verlierer.",
+          "mechanism": "Eigene Beobachtungen erleichtern eine gesichtswahrende Meinungsänderung.",
+          "history": "In der David-Anekdote lässt Michelangelo Marmorstaub fallen. Soderini glaubt, die Nase sei korrigiert.",
+          "violation": "Ein rhetorischer Sieg kann Groll hinterlassen.",
+          "limits": "Die Anekdote zeigt auch, wie leicht eine Vorführung täuschen kann."
+        }
+      },
+      {
+        "number": 70,
+        "ordinal": 10,
+        "title": "Ansteckende Konflikte",
+        "fields": {
+          "law": "Greene warnt vor Menschen, die andere wiederholt in ihre Krisen hineinziehen.",
+          "background": "Soziale Bindungen übertragen die Folgen fremder Konflikte.",
+          "mechanism": "Loyalität erschwert den Rückzug.",
+          "history": "Greene verbindet Ludwigs I. Beziehung zu Lola Montez mit seiner politischen Krise.",
+          "violation": "Ein fremder Streit wird zur eigenen Verpflichtung.",
+          "limits": "Unglück allein sagt nichts über den Charakter aus. Greenes Fallauswahl ist einseitig."
+        }
+      },
+      {
+        "number": 71,
+        "ordinal": 11,
+        "title": "Abhängigkeit als Machtquelle",
+        "fields": {
+          "law": "Greene empfiehlt, andere auf die eigene Leistung angewiesen zu halten.",
+          "background": "Schwer ersetzbare Fähigkeiten verschieben die Verhandlungsmacht.",
+          "mechanism": "Verlustangst bindet stärker als Dankbarkeit.",
+          "history": "Greene beschreibt, wie Bismarck sich für Wilhelm I. politisch unentbehrlich machte.",
+          "violation": "Leicht ersetzbare Berater verlieren nach einem Erfolg an Einfluss.",
+          "limits": "Künstliche Engpässe machen Teams fragil und fördern die Suche nach Ersatz."
+        }
+      },
+      {
+        "number": 72,
+        "ordinal": 12,
+        "title": "Selektive Ehrlichkeit",
+        "fields": {
+          "law": "Greene zeigt, wie eine ehrliche Geste eine Täuschung verdecken kann.",
+          "background": "Vertrauen senkt die Bereitschaft zur Prüfung.",
+          "mechanism": "Ein Einzelfall wird zum Urteil über den Charakter.",
+          "history": "Victor Lustig gab Capone dessen Geld zurück und erhielt für seine vermeintliche Ehrlichkeit eine Belohnung.",
+          "violation": "Wer das Signal verallgemeinert, übersieht den möglichen Eigennutz.",
+          "limits": "Erst unabhängige Erfahrungen über längere Zeit tragen ein Vertrauensurteil."
+        }
+      },
+      {
+        "number": 73,
+        "ordinal": 13,
+        "title": "Eigeninteresse bei Bitten",
+        "fields": {
+          "law": "Greene setzt bei einer Bitte auf künftigen Nutzen statt auf alte Verdienste.",
+          "background": "Ein Bündnis braucht für beide Seiten einen Grund.",
+          "mechanism": "Erwartete Vorteile können Dankesschulden verdrängen.",
+          "history": "Korfu bot Athen den strategischen Wert seiner Flotte, Korinth verwies auf frühere Dienste.",
+          "violation": "Erinnerungen an alte Gefallen können wie Forderungen wirken.",
+          "limits": "Solidarität und gemeinsame Werte sind ebenfalls tragfähige Motive."
+        }
+      },
+      {
+        "number": 74,
+        "ordinal": 14,
+        "title": "Freundlichkeit als Tarnung",
+        "fields": {
+          "law": "Greene beschreibt vorgetäuschte Freundschaft als Mittel zur Informationsgewinnung.",
+          "background": "Private Kenntnisse verschaffen einen Vorsprung in Verhandlungen.",
+          "mechanism": "Vertraulichkeit senkt die Vorsicht.",
+          "history": "Der Kunsthändler Duveen ließ sich über Vorlieben und Reisepläne potenzieller Käufer informieren.",
+          "violation": "Eine scheinbar zufällige Begegnung kann sorgfältig vorbereitet sein.",
+          "limits": "Verdeckte Ausforschung verletzt Privatsphäre und gefährdet Vertrauen."
+        }
+      },
+      {
+        "number": 75,
+        "ordinal": 15,
+        "title": "Totale Ausschaltung",
+        "fields": {
+          "law": "Greene fordert, Gegnern jede Möglichkeit zur Rückkehr zu nehmen.",
+          "background": "Er deutet Rivalität als dauerhaften Kampf um eine unteilbare Position.",
+          "mechanism": "Demütigung kann Vergeltungswünsche verstärken.",
+          "history": "Xiang Yu ließ Liu Bang mehrfach entkommen und verlor später den Kampf um die Herrschaft.",
+          "violation": "Greene sieht in der Schonung des Rivalen ein Risiko für den Sieger.",
+          "limits": "Die Annahme ewiger Feindschaft kann Gewalt eskalieren lassen und Versöhnung verhindern."
+        }
+      },
+      {
+        "number": 76,
+        "ordinal": 16,
+        "title": "Der Wert der Abwesenheit",
+        "fields": {
+          "law": "Greene sieht in zeitweiligem Rückzug eine Quelle von Ansehen.",
+          "background": "Ständige Verfügbarkeit kann den eigenen Beitrag unsichtbar machen.",
+          "mechanism": "Gewöhnung mindert Aufmerksamkeit.",
+          "history": "In der Geschichte um den Troubadour Guillaume de Balaun verstärkt eine Trennung die Sehnsucht.",
+          "violation": "Dauerpräsenz kann zur Selbstverständlichkeit werden.",
+          "limits": "Ohne bestehende Bindung führt Abwesenheit leicht zum Vergessen."
+        }
+      },
+      {
+        "number": 77,
+        "ordinal": 17,
+        "title": "Unberechenbarkeit",
+        "fields": {
+          "law": "Greene beschreibt Unberechenbarkeit als Mittel der Einschüchterung.",
+          "background": "Wer Muster bricht, erschwert die Planung der Gegenseite.",
+          "mechanism": "Ungewissheit bindet Aufmerksamkeit.",
+          "history": "Fischers wechselnde Forderungen vor der Schachweltmeisterschaft 1972 verunsicherten laut Greene Spasski.",
+          "violation": "Starre Routinen machen Reaktionen berechenbar.",
+          "limits": "In Teams kann Unberechenbarkeit Vertrauen und Koordination zerstören."
+        }
+      },
+      {
+        "number": 78,
+        "ordinal": 18,
+        "title": "Die Gefahr der Abschottung",
+        "fields": {
+          "law": "Greene warnt vor dem Rückzug in eine Festung.",
+          "background": "Isolation schneidet Informanten und Verbündete ab.",
+          "mechanism": "Ein geschlossener Kreis bestätigt eigene Befürchtungen.",
+          "history": "Qin Shihuangdi verbarg seine Aufenthaltsorte und wurde von wenigen Vertrauten abhängig.",
+          "violation": "Warnsignale gelangen zu spät nach innen.",
+          "limits": "Zeitweiliger Rückzug kann konzentriertes Denken ermöglichen."
+        }
+      },
+      {
+        "number": 79,
+        "ordinal": 19,
+        "title": "Die falsche Person kränken",
+        "fields": {
+          "law": "Greene warnt davor, die Reaktion eines Gegenübers zu unterschätzen.",
+          "background": "Manche Menschen verfolgen eine Kränkung über Jahre.",
+          "mechanism": "Verletzter Stolz kann materielle Kosten zweitrangig machen.",
+          "history": "Der betrogene J. Frank Norfleet verfolgte die Betrüger weit über den ursprünglichen Verlust hinaus.",
+          "violation": "Ein kleiner Vorteil kann einen langwierigen Konflikt auslösen.",
+          "limits": "Typisierungen ersetzen keine Kenntnis der Person."
+        }
+      },
+      {
+        "number": 80,
+        "ordinal": 20,
+        "title": "Ungebunden bleiben",
+        "fields": {
+          "law": "Greene empfiehlt, die eigene Zusage knapp zu halten.",
+          "background": "Mehrere Interessenten konkurrieren um eine offene Entscheidung.",
+          "mechanism": "Erwartung erhält das Werben aufrecht.",
+          "history": "Elisabeth I. hielt Heiratsverhandlungen offen und bewahrte diplomatische Optionen.",
+          "violation": "Eine frühe Bindung kann in fremde Konflikte führen.",
+          "limits": "Wer sich nie festlegt, verliert glaubwürdige Partner."
+        }
+      },
+      {
+        "number": 81,
+        "ordinal": 21,
+        "title": "Gespielte Unterlegenheit",
+        "fields": {
+          "law": "Greene zeigt, wie vorgetäuschte Naivität andere entwaffnet.",
+          "background": "Ein unterschätzter Gegner wird weniger gründlich geprüft.",
+          "mechanism": "Überlegenheitsgefühle schwächen Skepsis.",
+          "history": "Arnold und Slack wirkten beim amerikanischen Diamantenschwindel wie unerfahrene Prospektoren.",
+          "violation": "Experten hielten sich für zu klug, um hereinzufallen.",
+          "limits": "Offen gezeigte Fachkenntnis ist bei Vertrauensaufgaben wichtiger."
+        }
+      },
+      {
+        "number": 82,
+        "ordinal": 22,
+        "title": "Nachgeben als Taktik",
+        "fields": {
+          "law": "Greene betrachtet Kapitulation als Möglichkeit, Zeit zu gewinnen.",
+          "background": "Ein schwächerer Akteur kann eine ungünstige Konfrontation vertagen.",
+          "mechanism": "Ein scheinbarer Sieg senkt den Druck des Stärkeren.",
+          "history": "Greene kontrastiert den Untergang von Melos mit der Möglichkeit, sich Athen zunächst zu fügen.",
+          "violation": "Symbolischer Widerstand kann jeden späteren Handlungsspielraum kosten.",
+          "limits": "Unterwerfung kann unumkehrbar sein. Der alternative Verlauf bleibt hypothetisch."
+        }
+      },
+      {
+        "number": 83,
+        "ordinal": 23,
+        "title": "Kräfte bündeln",
+        "fields": {
+          "law": "Greene empfiehlt, Ressourcen auf einen entscheidenden Schwerpunkt zu richten.",
+          "background": "Verstreute Kräfte erreichen oft nirgends die nötige Stärke.",
+          "mechanism": "Aufmerksamkeit und Kapital sind begrenzt.",
+          "history": "Die Rothschilds koordinierten mehrere europäische Niederlassungen über enge Familienbindungen.",
+          "violation": "Unverbundene Vorhaben konkurrieren um dieselben Mittel.",
+          "limits": "Konzentration auf eine einzige Einnahmequelle erhöht das Ausfallrisiko."
+        }
+      },
+      {
+        "number": 84,
+        "ordinal": 24,
+        "title": "Die Kunst des Höflings",
+        "fields": {
+          "law": "Greene beschreibt Einfluss durch Takt und indirekte Kritik.",
+          "background": "Am Hof entscheiden Rang und Zugang darüber, wer Gehör findet.",
+          "mechanism": "Gesichtswahrung erleichtert Zugeständnisse.",
+          "history": "Mansart ließ laut Greene Spielraum in seinen Entwürfen, damit Ludwig XIV. Verbesserungen vorschlagen konnte.",
+          "violation": "Öffentliche Korrekturen können Sachfragen in Rangkämpfe verwandeln.",
+          "limits": "Bei ernsten Fehlern kann diplomatisches Schweigen Schaden anrichten."
+        }
+      },
+      {
+        "number": 85,
+        "ordinal": 25,
+        "title": "Sich neu erfinden",
+        "fields": {
+          "law": "Greene rät, die eigene öffentliche Rolle selbst zu gestalten.",
+          "background": "Zugeschriebene Rollen begrenzen die verfügbaren Möglichkeiten.",
+          "mechanism": "Wiederholte Auftritte prägen Erwartungen.",
+          "history": "Caesar gewann durch öffentliche Spiele und inszenierte Auftritte politisches Profil.",
+          "violation": "Wer jede Zuschreibung übernimmt, bleibt an fremde Erwartungen gebunden.",
+          "limits": "Eine Rolle verliert ohne passende Leistungen an Glaubwürdigkeit."
+        }
+      },
+      {
+        "number": 86,
+        "ordinal": 26,
+        "title": "Saubere Hände",
+        "fields": {
+          "law": "Greene beschreibt, wie Machthaber Schuld auf Stellvertreter abwälzen.",
+          "background": "Entscheidung und sichtbare Ausführung liegen bei verschiedenen Personen.",
+          "mechanism": "Der sichtbare Akteur zieht den Zorn auf sich.",
+          "history": "Cesare Borgia übertrug Remirro de Orco die harte Verwaltung der Romagna und ließ ihn später hinrichten.",
+          "violation": "Wer nur die Ausführung sieht, übersieht die Auftraggeber.",
+          "limits": "Delegation hebt Verantwortung nicht auf. Dokumentierte Entscheidungen machen sie sichtbar."
+        }
+      },
+      {
+        "number": 87,
+        "ordinal": 27,
+        "title": "Das Bedürfnis zu glauben",
+        "fields": {
+          "law": "Greene beschreibt, wie Heilsversprechen eine abhängige Gefolgschaft schaffen.",
+          "background": "Gemeinsame Rituale können die Autorität einer Leitfigur festigen.",
+          "mechanism": "Zugehörigkeit erschwert öffentlichen Zweifel.",
+          "history": "Mesmers inszenierte Gruppensitzungen verliehen seinen Heilversprechen Überzeugungskraft.",
+          "violation": "Begeisterung kann mit Wirksamkeit verwechselt werden.",
+          "limits": "Unabhängige Prüfung und freier Austritt begrenzen Machtmissbrauch."
+        }
+      },
+      {
+        "number": 88,
+        "ordinal": 28,
+        "title": "Kühn auftreten",
+        "fields": {
+          "law": "Greene bevorzugt bei einer gewählten Aktion entschlossenes Auftreten.",
+          "background": "Zögern gibt anderen Zeit, die Initiative zu übernehmen.",
+          "mechanism": "Sicherheit kann als Zeichen von Legitimität erscheinen.",
+          "history": "Lustig gab sich beim vermeintlichen Verkauf des Eiffelturms als zuständiger Beamter aus.",
+          "violation": "Unsicherheit kann Zweifel am Vorhaben verstärken.",
+          "limits": "Selbstsicherheit belegt weder Befugnis noch Kompetenz."
+        }
+      },
+      {
+        "number": 89,
+        "ordinal": 29,
+        "title": "Vom Ende her denken",
+        "fields": {
+          "law": "Greene verlangt, auch die Zeit nach dem Erfolg zu planen.",
+          "background": "Ein gewonnener Vorteil muss sich halten lassen.",
+          "mechanism": "Vorfreude verengt den Blick auf den ersten Erfolg.",
+          "history": "Balboa erreichte den Pazifik, konnte aber seine Stellung gegenüber Rivalen am Hof nicht sichern.",
+          "violation": "Ein anderer kann den Ertrag der eigenen Arbeit übernehmen.",
+          "limits": "Ein Endziel braucht Spielraum für unerwartete Entwicklungen."
+        }
+      },
+      {
+        "number": 90,
+        "ordinal": 30,
+        "title": "Der Eindruck von Leichtigkeit",
+        "fields": {
+          "law": "Greene empfiehlt, den Aufwand hinter einer Leistung zu verbergen.",
+          "background": "Ein unsichtbarer Arbeitsprozess erschwert Nachahmung.",
+          "mechanism": "Leichtigkeit wird als außergewöhnliche Begabung gelesen.",
+          "history": "Houdini verbarg die aufwendige Vorbereitung seiner Entfesselungen.",
+          "violation": "Offengelegte Tricks können das Staunen mindern.",
+          "limits": "In der Ausbildung ist gerade der sichtbare Arbeitsweg wertvoll."
+        }
+      },
+      {
+        "number": 91,
+        "ordinal": 31,
+        "title": "Die Auswahl kontrollieren",
+        "fields": {
+          "law": "Greene verortet Macht bei dem, der die Optionen vorgibt.",
+          "background": "Mehrere Angebote können denselben Interessen dienen.",
+          "mechanism": "Wahlfreiheit verdeckt die gemeinsame Voraussetzung.",
+          "history": "Iwan IV. zog sich zurück und knüpfte seine erbetene Rückkehr an weitreichende Vollmachten.",
+          "violation": "Wer nur Angebote vergleicht, übersieht die Möglichkeit der Ablehnung.",
+          "limits": "Eigene Alternativen öffnen den Entscheidungsrahmen."
+        }
+      },
+      {
+        "number": 92,
+        "ordinal": 32,
+        "title": "Die Kraft der Fantasie",
+        "fields": {
+          "law": "Greene sieht in Wunschbildern eine Quelle von Einfluss.",
+          "background": "Je härter die Realität, desto attraktiver erscheint eine mühelose Lösung.",
+          "mechanism": "Hoffnung verdrängt die Prüfung des Versprechens.",
+          "history": "Der Alchemist Bragadino versprach Venedig durch Goldherstellung neuen Reichtum.",
+          "violation": "Wer nur die Hoffnung sieht, fragt zu spät nach Belegen.",
+          "limits": "Sobald Ergebnisse fällig werden, droht der Zusammenbruch der Illusion."
+        }
+      },
+      {
+        "number": 93,
+        "ordinal": 33,
+        "title": "Persönliche Schwachstellen",
+        "fields": {
+          "law": "Greene sieht in unerfüllten Bedürfnissen einen Hebel für Einfluss.",
+          "background": "Ein persönliches Motiv kann schwerer wiegen als ein offizielles Ziel.",
+          "mechanism": "Anerkennung trifft besonders dort, wo sie fehlt.",
+          "history": "Richelieu gewann laut Greene die Gunst der Königinmutter, indem er ihre politische Bedeutung hervorhob.",
+          "violation": "Wer nur formelle Zuständigkeiten betrachtet, übersieht persönliche Bindungen.",
+          "limits": "Vermutete Schwächen sind unsicher. Ihre Ausnutzung kann heftige Gegenwehr auslösen."
+        }
+      },
+      {
+        "number": 94,
+        "ordinal": 34,
+        "title": "Königliches Auftreten",
+        "fields": {
+          "law": "Greene meint, der eigene Anspruch präge die Behandlung durch andere.",
+          "background": "Status wird auch durch Auftreten ausgehandelt.",
+          "mechanism": "Menschen lesen aus Selbstachtung soziale Erwartungen ab.",
+          "history": "Kolumbus verlangte vor seiner Reise Titel und weitreichende Rechte.",
+          "violation": "Wer sich vorab kleinmacht, begrenzt das Angebot der Gegenseite.",
+          "limits": "Überzogene Ansprüche können als Arroganz erscheinen."
+        }
+      },
+      {
+        "number": 95,
+        "ordinal": 35,
+        "title": "Der richtige Zeitpunkt",
+        "fields": {
+          "law": "Greene unterscheidet geduldiges Warten und rasches Zugreifen.",
+          "background": "Ein Machtwechsel verändert den Wert derselben Entscheidung.",
+          "mechanism": "Ungeduld lässt ein frühes Signal endgültig erscheinen.",
+          "history": "Fouché wechselte im revolutionären Frankreich mehrfach rechtzeitig das politische Lager.",
+          "violation": "Verfrühte Festlegung bindet an unsichere Entwicklungen.",
+          "limits": "Wer nur abwartet, verliert kurze Gelegenheiten."
+        }
+      },
+      {
+        "number": 96,
+        "ordinal": 36,
+        "title": "Entzug der Aufmerksamkeit",
+        "fields": {
+          "law": "Greene empfiehlt, Unerreichbares öffentlich gering zu achten.",
+          "background": "Jede sichtbare Reaktion kann einen Rivalen aufwerten.",
+          "mechanism": "Aufmerksamkeit signalisiert Bedeutung.",
+          "history": "Die erfolglose US-Expedition gegen Pancho Villa steigerte laut Greene dessen Ansehen.",
+          "violation": "Eine unverhältnismäßige Antwort macht einen kleinen Gegner berühmt.",
+          "limits": "Ignorierte Risiken können wachsen und erfordern eigene Beobachtung."
+        }
+      },
+      {
+        "number": 97,
+        "ordinal": 37,
+        "title": "Macht durch Inszenierung",
+        "fields": {
+          "law": "Greene beschreibt Bilder und Rituale als Träger von Autorität.",
+          "background": "Eine Inszenierung gibt abstrakten Ansprüchen eine sichtbare Form.",
+          "mechanism": "Staunen kann kritische Fragen verdrängen.",
+          "history": "Weisleder inszenierte in Berlin angebliche Heilungen im Mondlicht.",
+          "violation": "Wer nur Argumente betrachtet, übersieht die Wirkung der Umgebung.",
+          "limits": "Eindrucksvolle Bilder belegen keine Wirksamkeit."
+        }
+      },
+      {
+        "number": 98,
+        "ordinal": 38,
+        "title": "Denken und Konvention",
+        "fields": {
+          "law": "Greene trennt private Überzeugung von öffentlicher Anpassung.",
+          "background": "Ein Normbruch kann die Zugehörigkeit zur Gruppe infrage stellen.",
+          "mechanism": "Abweichung wird leicht als Geringschätzung gelesen.",
+          "history": "Pausanias erregte mit persischer Kleidung und Lebensweise in Sparta Misstrauen.",
+          "violation": "Die Form einer Botschaft kann die Sache überdecken.",
+          "limits": "Offener Widerspruch ist nötig, wenn Schweigen Unrecht stützt."
+        }
+      },
+      {
+        "number": 99,
+        "ordinal": 39,
+        "title": "Provokation und Kontrolle",
+        "fields": {
+          "law": "Greene beschreibt gezielten Ärger als Mittel, Rivalen aus der Fassung zu bringen.",
+          "background": "Wer emotional reagiert, verrät unter Umständen Prioritäten.",
+          "mechanism": "Wut verengt den Blick auf die unmittelbare Kränkung.",
+          "history": "Napoleon beschimpfte Talleyrand vor Zeugen, während dieser ruhig blieb.",
+          "violation": "Der Kontrollverlust des Kaisers wurde selbst zum öffentlichen Ereignis.",
+          "limits": "Provokationen können eskalieren. Ruhe allein beweist keine Überlegenheit."
+        }
+      },
+      {
+        "number": 100,
+        "ordinal": 40,
+        "title": "Der Preis des Geschenks",
+        "fields": {
+          "law": "Greene warnt vor verdeckten Verpflichtungen scheinbar kostenloser Vorteile.",
+          "background": "Wer bezahlt, kann Ansprüche auf Loyalität entwickeln.",
+          "mechanism": "Gegenseitigkeit erzeugt gefühlte Schulden.",
+          "history": "Der Satiriker Aretino verteilte seine Gunst auf mehrere Gönner und verringerte so die Bindung an einen Einzelnen.",
+          "violation": "Abhängigkeit kann spätere Entscheidungen verteuern.",
+          "limits": "Geschenke können auch freiwillige Solidarität ausdrücken."
+        }
+      },
+      {
+        "number": 101,
+        "ordinal": 41,
+        "title": "Im Schatten des Vorgängers",
+        "fields": {
+          "law": "Greene rät Nachfolgern zu einem eigenen Profil.",
+          "background": "Ein berühmter Vorgänger setzt den Maßstab für Vergleiche.",
+          "mechanism": "Erinnerung verklärt frühere Erfolge.",
+          "history": "Greene schildert Ludwig XV. im langen Schatten Ludwigs XIV.",
+          "violation": "Bloße Nachahmung macht Unterschiede zu vermeintlichen Defiziten.",
+          "limits": "Bewährte Institutionen verdienen auch beim Führungswechsel Schutz."
+        }
+      },
+      {
+        "number": 102,
+        "ordinal": 42,
+        "title": "Eine Gruppe und ihr Zentrum",
+        "fields": {
+          "law": "Greene beschreibt, wie die Entfernung einer Schlüsselfigur eine Gruppe spalten kann.",
+          "background": "Lose Bündnisse hängen oft an einer vermittelnden Person.",
+          "mechanism": "Ein gemeinsamer Bezugspunkt erleichtert Koordination.",
+          "history": "Athen verbannte durch das Scherbengericht zeitweise einflussreiche Bürger.",
+          "violation": "Wer nur einzelne Anhänger betrachtet, übersieht die Verbindung zwischen ihnen.",
+          "limits": "Dezentrale Gruppen bestehen fort. Ausgrenzung kann den Zusammenhalt stärken."
+        }
+      },
+      {
+        "number": 103,
+        "ordinal": 43,
+        "title": "Herzen und Köpfe",
+        "fields": {
+          "law": "Greene hält emotionale Zustimmung für dauerhafter als erzwungene Gefolgschaft.",
+          "background": "Herrschaft braucht Unterstützung über die unmittelbare Kontrolle hinaus.",
+          "mechanism": "Wahrgenommene Gleichgültigkeit erzeugt Distanz.",
+          "history": "Greene deutet Marie Antoinettes Distanz zur Bevölkerung als politischen Fehler.",
+          "violation": "Eine isolierte Führung erfährt in Krisen wenig Rückhalt.",
+          "limits": "Zuwendung ersetzt keine materiellen Verbesserungen."
+        }
+      },
+      {
+        "number": 104,
+        "ordinal": 44,
+        "title": "Der Spiegeleffekt",
+        "fields": {
+          "law": "Greene beschreibt Spiegelung als Mittel der Annäherung oder Provokation.",
+          "background": "Das eigene Verhalten wird im Gegenüber sichtbar.",
+          "mechanism": "Ähnlichkeit kann Vertrauen wecken, eine Kopie kann beschämen.",
+          "history": "Alkibiades passte seine Lebensweise den Sitten seiner jeweiligen Gastgeber an.",
+          "violation": "Wer Ähnlichkeit für Übereinstimmung hält, kann Absichten falsch einschätzen.",
+          "limits": "Erkennbare Nachahmung wirkt schnell wie Spott."
+        }
+      },
+      {
+        "number": 105,
+        "ordinal": 45,
+        "title": "Das Tempo der Reform",
+        "fields": {
+          "law": "Greene rät, Veränderungen an Vertrautes anzuschließen.",
+          "background": "Institutionen stützen Gewohnheiten und Identitäten.",
+          "mechanism": "Verlustangst kann Zustimmung zum Ziel überwiegen.",
+          "history": "Greene schildert Widerstände gegen Thomas Cromwells Eingriffe in das englische Klosterwesen.",
+          "violation": "Viele gleichzeitige Brüche vereinen unterschiedliche Gegner.",
+          "limits": "In akuten Krisen kann Verzögerung größeren Schaden anrichten."
+        }
+      },
+      {
+        "number": 106,
+        "ordinal": 46,
+        "title": "Der Preis der Perfektion",
+        "fields": {
+          "law": "Greene warnt vor dem Eindruck makelloser Überlegenheit.",
+          "background": "Erfolg verändert Beziehungen unter früher Gleichgestellten.",
+          "mechanism": "Aufwärtsvergleiche können Neid auslösen.",
+          "history": "Greene deutet die Beziehung zwischen Joe Orton und Kenneth Halliwell durch ihre auseinanderlaufenden Karrieren.",
+          "violation": "Wer nur Bewunderung erwartet, übersieht mögliche Spannungen.",
+          "limits": "Neid ist keine gesicherte Erklärung für einen konkreten Konflikt."
+        }
+      },
+      {
+        "number": 107,
+        "ordinal": 47,
+        "title": "Nach dem Sieg aufhören",
+        "fields": {
+          "law": "Greene rät, am erreichten Ziel innezuhalten.",
+          "background": "Ein neuer Vorstoß trifft auf andere Bedingungen.",
+          "mechanism": "Erfolg verleitet dazu, Glück mit Können zu verwechseln.",
+          "history": "In Herodots Erzählung endet der Feldzug des zuvor siegreichen Kyros gegen die Massageten tödlich.",
+          "violation": "Überdehnung kann frühere Gewinne gefährden.",
+          "limits": "Ein weiterer Schritt braucht eine eigene Begründung."
+        }
+      },
+      {
+        "number": 108,
+        "ordinal": 48,
+        "title": "Formlosigkeit",
+        "fields": {
+          "law": "Greene empfiehlt, keine dauerhaft angreifbare Form anzunehmen.",
+          "background": "Feste Strukturen machen die eigene Reaktion vorhersehbar.",
+          "mechanism": "Frühere Erfolge binden an vertraute Methoden.",
+          "history": "Greene deutet Spartas starre Ordnung als Schwäche nach dem Sieg über Athen.",
+          "violation": "Ein bewährtes System kann an neuen Bedingungen scheitern.",
+          "limits": "Ständige Anpassung ohne gemeinsame Orientierung erschwert Zusammenarbeit."
+        }
+      }
+    ]
+  },
+  {
+    "number": 7,
+    "kind": "nature",
+    "name": "Die Gesetze der menschlichen Natur",
+    "author": "Robert Greene",
+    "unit": "Gesetz",
+    "headings": {
+      "law": "Das Gesetz",
+      "origin": "Psychologischer Ursprung",
+      "forms": "Typische Erscheinungsformen",
+      "signs": "Erkennungsmerkmale",
+      "example": "Beispiel",
+      "reflection": "Selbstreflexion",
+      "response": "Umgang damit"
+    },
+    "cards": [
+      {
+        "number": 109,
+        "ordinal": 1,
+        "title": "Irrationalität",
+        "fields": {
+          "law": "Gefühle können eine Entscheidung prägen, bevor wir Gründe dafür finden.",
+          "origin": "Wir möchten unser Urteil für vernünftig halten.",
+          "forms": "Bestätigungsfehler und nachträgliche Rechtfertigung",
+          "signs": "Gegenbelege werden strenger geprüft als Zustimmung.",
+          "example": "Nach einem Streit wirken plötzlich alle Vorschläge des Kollegen schlecht.",
+          "reflection": "Was würde mich umstimmen?",
+          "response": "Nach dem Abkühlen die stärkste Gegenposition prüfen."
+        }
+      },
+      {
+        "number": 110,
+        "ordinal": 2,
+        "title": "Narzissmus",
+        "fields": {
+          "law": "Greene versteht Selbstbezogenheit als Spektrum, das Empathie einschränken kann.",
+          "origin": "Ein unsicheres Selbstbild verlangt häufig äußere Bestätigung.",
+          "forms": "Suche nach Bewunderung und Kränkbarkeit",
+          "signs": "Ein Gespräch kehrt immer zum eigenen Ansehen zurück.",
+          "example": "Auf die Sorgen einer Freundin folgt sofort eine eigene Erfolgsgeschichte.",
+          "reflection": "Wann höre ich nur auf mein Stichwort?",
+          "response": "Die Sicht des anderen zusammenfassen und korrigieren lassen. Das ersetzt keine Diagnose."
+        }
+      },
+      {
+        "number": 111,
+        "ordinal": 3,
+        "title": "Rollenspiel",
+        "fields": {
+          "law": "Menschen zeigen je nach Publikum unterschiedliche Seiten.",
+          "origin": "Zugehörigkeit und Anerkennung prägen den öffentlichen Auftritt.",
+          "forms": "Höflichkeitsrollen und kontrollierte Selbstdarstellung",
+          "signs": "Worte und spätere Handlungen weichen wiederholt voneinander ab.",
+          "example": "Jemand lobt Mitsprache und übergeht Einwände bei jeder Abstimmung.",
+          "reflection": "Was zeige ich nur vor bestimmten Menschen?",
+          "response": "Situationen vergleichen und nachfragen. Eine einzelne Geste verrät keine Absicht."
+        }
+      },
+      {
+        "number": 112,
+        "ordinal": 4,
+        "title": "Wiederkehrende Verhaltensmuster",
+        "fields": {
+          "law": "Greene beurteilt Charakter anhand wiederholter Reaktionen unter Druck.",
+          "origin": "Vertraute Bewältigungsweisen laufen oft automatisch ab.",
+          "forms": "Schuldverschiebung, Rückzug oder verlässliche Fehlerkorrektur",
+          "signs": "Dasselbe Ergebnis tritt in wechselnden Teams auf.",
+          "example": "Nach jedem verpassten Termin ist ein anderer Partner angeblich allein schuld.",
+          "reflection": "Welche Geschichte wiederholt sich in meinen Konflikten?",
+          "response": "Verhalten über Zeit vergleichen und geänderte Bedingungen berücksichtigen."
+        }
+      },
+      {
+        "number": 113,
+        "ordinal": 5,
+        "title": "Begehrlichkeit",
+        "fields": {
+          "law": "Distanz und fremdes Interesse können den Reiz einer Sache steigern.",
+          "origin": "Fantasie füllt Lücken, Gewöhnung mindert den Reiz des Vertrauten.",
+          "forms": "Idealisierung und Jagd nach knappen Gütern",
+          "signs": "Das Interesse sinkt unmittelbar nach dem Erwerb.",
+          "example": "Eine Wohnung erscheint erst nach der zweiten Bewerbung unwiderstehlich.",
+          "reflection": "Wollte ich das schon vor der Konkurrenz?",
+          "response": "Den gewöhnlichen Alltag nach der Erfüllung samt Kosten ausmalen."
+        }
+      },
+      {
+        "number": 114,
+        "ordinal": 6,
+        "title": "Kurzsichtigkeit",
+        "fields": {
+          "law": "Akute Ereignisse verdrängen Vorgeschichte und Folgewirkungen.",
+          "origin": "Nähe und Dringlichkeit ziehen Aufmerksamkeit auf sich.",
+          "forms": "Überreaktion auf Einzelereignisse und hektische Kurswechsel",
+          "signs": "Die Strategie ändert sich mit jeder neuen Zahl.",
+          "example": "Eine schlechte Verkaufswoche beendet einen langfristigen Versuch.",
+          "reflection": "Welche Zeitspanne passt zur Entscheidung?",
+          "response": "Den längeren Verlauf und die Folgen zweiter Ordnung prüfen."
+        }
+      },
+      {
+        "number": 115,
+        "ordinal": 7,
+        "title": "Abwehrhaltung",
+        "fields": {
+          "law": "Angriffe auf das Selbstbild erschweren Überzeugung.",
+          "origin": "Menschen möchten selbstständig, kompetent und anständig erscheinen.",
+          "forms": "Rechtfertigung und Gegenangriff",
+          "signs": "Die Diskussion springt von der Sache zur persönlichen Integrität.",
+          "example": "Aus einer fehlerhaften Summe wird ein Streit über Zuverlässigkeit.",
+          "reflection": "Welches Bild von mir verteidige ich gerade?",
+          "response": "Das konkrete Ergebnis gemeinsam prüfen und Raum für eigene Korrekturen lassen."
+        }
+      },
+      {
+        "number": 116,
+        "ordinal": 8,
+        "title": "Selbstsabotage",
+        "fields": {
+          "law": "Eine Erwartung kann Verhalten auslösen, das sie bestätigt.",
+          "origin": "Frühere Erfahrungen prägen die Deutung mehrdeutiger Situationen.",
+          "forms": "Vorsorglicher Rückzug und Misstrauen",
+          "signs": "Eine befürchtete Reaktion folgt erst auf die eigene Abwehr.",
+          "example": "Aus Angst vor Ablehnung sage ich Treffen ab und werde seltener gefragt.",
+          "reflection": "Welchen Anteil hat meine Reaktion am Ergebnis?",
+          "response": "Eine kleine Gegenprobe wagen, ohne tatsächliche Hindernisse zu leugnen."
+        }
+      },
+      {
+        "number": 117,
+        "ordinal": 9,
+        "title": "Verdrängung",
+        "fields": {
+          "law": "Abgelehnte eigene Impulse können indirekt Ausdruck finden.",
+          "origin": "Ein enges Selbstbild lässt wenig Raum für widersprüchliche Gefühle.",
+          "forms": "Überbetonte Tugend und plötzliche Ausbrüche",
+          "signs": "Selbstbeschreibung und Reaktion klaffen auffällig auseinander.",
+          "example": "Wer jeden Ärger bestreitet, antwortet wiederholt mit spitzen Bemerkungen.",
+          "reflection": "Welches Gefühl erlaube ich mir kaum?",
+          "response": "Den Impuls benennen und seine Folgen prüfen. Ärger allein belegt keine Projektion."
+        }
+      },
+      {
+        "number": 118,
+        "ordinal": 10,
+        "title": "Neid",
+        "fields": {
+          "law": "Der Erfolg ähnlicher Menschen kann wie ein eigener Verlust wirken.",
+          "origin": "Nahe Vergleichspersonen berühren das Selbstwertgefühl.",
+          "forms": "Abwertung und verdeckte Konkurrenz",
+          "signs": "Erfolge werden regelmäßig kleingeredet, Rückschläge ausführlich kommentiert.",
+          "example": "Ein Kommilitone bekommt ein Stipendium. Plötzlich zählt angeblich nur Glück.",
+          "reflection": "Welche Chance hätte ich selbst gern?",
+          "response": "Den eigenen Wunsch konkretisieren und fremde Motive offenlassen."
+        }
+      },
+      {
+        "number": 119,
+        "ordinal": 11,
+        "title": "Selbstüberschätzung",
+        "fields": {
+          "law": "Erfolg kann den Blick für eigene Grenzen trüben.",
+          "origin": "Wir schreiben günstige Ergebnisse gern eigener Begabung zu.",
+          "forms": "Überdehnung und Abwertung von Kritik",
+          "signs": "Die Sicherheit wächst schneller als die Erfahrung.",
+          "example": "Nach einem erfolgreichen Projekt übernimmt jemand drei fachfremde Projekte zugleich.",
+          "reflection": "Welche Bedingungen haben mir geholfen?",
+          "response": "Beiträge anderer, Zufall und eigenes Können getrennt bewerten."
+        }
+      },
+      {
+        "number": 120,
+        "ordinal": 12,
+        "title": "Starre Geschlechterrollen",
+        "fields": {
+          "law": "Rollenerwartungen können das eigene Verhaltensrepertoire verengen.",
+          "origin": "Soziale Belohnung verstärkt geschlechtlich codierte Erwartungen.",
+          "forms": "Verdrängte Interessen und Projektion auf Partner",
+          "signs": "Fähigkeiten werden wegen ihres Rollenbilds abgelehnt.",
+          "example": "Ein Vater vermeidet Trost, weil er Härte für seine Pflicht hält.",
+          "reflection": "Welche Stärke habe ich mir nie zugetraut?",
+          "response": "Eigenschaften unabhängig vom Geschlecht erproben. Greenes binäre Einteilung bleibt begrenzt."
+        }
+      },
+      {
+        "number": 121,
+        "ordinal": 13,
+        "title": "Ziellosigkeit",
+        "fields": {
+          "law": "Ohne eigene Richtung übernehmen fremde Maßstäbe die Auswahl.",
+          "origin": "Anerkennung bietet kurzfristig Orientierung.",
+          "forms": "Prestigejagd und häufige Zielwechsel",
+          "signs": "Erfolge hinterlassen kaum anhaltendes Interesse.",
+          "example": "Nach jeder Auszeichnung folgt die Suche nach dem nächsten Titel.",
+          "reflection": "Womit beschäftige ich mich auch ohne Publikum?",
+          "response": "Wiederkehrende Interessen in einem überschaubaren Projekt erproben."
+        }
+      },
+      {
+        "number": 122,
+        "ordinal": 14,
+        "title": "Konformität",
+        "fields": {
+          "law": "Gruppen können das individuelle Urteil verschieben.",
+          "origin": "Zugehörigkeit verspricht Schutz vor Ausschluss.",
+          "forms": "Mitläufertum und Selbstzensur",
+          "signs": "Privat geäußerte Zweifel fehlen in der Sitzung.",
+          "example": "Alle stimmen einem Termin zu, den mehrere für unmöglich halten.",
+          "reflection": "Was dachte ich vor der Abstimmung?",
+          "response": "Urteile vor der Diskussion unabhängig festhalten und Gegenstimmen einladen."
+        }
+      },
+      {
+        "number": 123,
+        "ordinal": 15,
+        "title": "Wechselhafte Gefolgschaft",
+        "fields": {
+          "law": "Unterstützung für Führung kann in Widerstand umschlagen.",
+          "origin": "Menschen suchen Orientierung und wollen zugleich selbst bestimmen.",
+          "forms": "Idealisierung und spätere Enttäuschung",
+          "signs": "Ein Amt wird als Anspruch auf dauerhafte Loyalität behandelt.",
+          "example": "Ein beliebter Teamleiter nimmt sich von gemeinsamen Regeln aus und verliert Rückhalt.",
+          "reflection": "Was verlange ich, das ich selbst nicht leiste?",
+          "response": "Entscheidungen begründen und Verantwortung sichtbar übernehmen."
+        }
+      },
+      {
+        "number": 124,
+        "ordinal": 16,
+        "title": "Aggression",
+        "fields": {
+          "law": "Kontrollstreben kann sich hinter freundlichem Auftreten verbergen.",
+          "origin": "Frustration und Machtstreben können direkte oder indirekte Gegenwehr auslösen.",
+          "forms": "Druck, Sticheleien und verdeckte Blockaden",
+          "signs": "Wiederholte Zusagen stehen ausbleibender Unterstützung gegenüber.",
+          "example": "Ein Kollege verspricht Freigaben, lässt aber jede Frist verstreichen.",
+          "reflection": "Wie zeige ich Widerspruch, wenn ich keinen Streit will?",
+          "response": "Folgen konkret ansprechen und Überlastung als alternative Erklärung prüfen."
+        }
+      },
+      {
+        "number": 125,
+        "ordinal": 17,
+        "title": "Generationelle Kurzsichtigkeit",
+        "fields": {
+          "law": "Die eigene Zeit prägt, was selbstverständlich erscheint.",
+          "origin": "Gemeinsame Umbrüche formen Erwartungen besonders in jungen Jahren.",
+          "forms": "Nostalgie und pauschale Urteile über Altersgruppen",
+          "signs": "Eine frühere Erfahrung wird zum ewigen Maßstab.",
+          "example": "Sichere Berufswege der Eltern gelten als einzig vernünftige Wahl für ihre Kinder.",
+          "reflection": "Welche meiner Annahmen stammt aus meiner Jugend?",
+          "response": "Lebensläufe vergleichen und Unterschiede innerhalb jeder Generation beachten."
+        }
+      },
+      {
+        "number": 126,
+        "ordinal": 18,
+        "title": "Verdrängung des Todes",
+        "fields": {
+          "law": "Greene sieht in bewusster Endlichkeit eine Hilfe beim Setzen von Prioritäten.",
+          "origin": "Der Gedanke an die eigene Sterblichkeit kann Angst auslösen.",
+          "forms": "Aufschub und die Vorstellung unbegrenzter Zeit",
+          "signs": "Wichtige Begegnungen warten auf einen perfekten Zeitpunkt.",
+          "example": "Ein längst gewünschter Besuch verschiebt sich von Jahr zu Jahr.",
+          "reflection": "Was wäre mir auch bei knapper Zeit wichtig?",
+          "response": "Einen konkreten Termin für eine bedeutsame Begegnung wählen."
+        }
+      }
+    ]
+  },
+  {
+    "number": 8,
+    "kind": "profile",
+    "name": "Die Kunst der Verführung · Verführertypen",
+    "author": "Robert Greene",
+    "unit": "Profil",
+    "headings": {
+      "profile": "Charakterprofil",
+      "appeal": "Zentrale Anziehungskraft",
+      "need": "Psychologisches Bedürfnis",
+      "traits": "Typische Eigenschaften",
+      "history": "Beispiel bei Greene",
+      "risks": "Schwächen und Risiken"
+    },
+    "cards": [
+      {
+        "number": 127,
+        "ordinal": 1,
+        "title": "Die Sirene",
+        "fields": {
+          "profile": "Eine bewusst inszenierte Erscheinung unterbricht das Gewöhnliche.",
+          "appeal": "Sinnliche Präsenz lässt den Alltag fern erscheinen.",
+          "need": "Ausbruch aus Routine",
+          "traits": "Stimme, Bewegung und Atmosphäre wirken zusammen.",
+          "history": "Kleopatras theatralische Ankunft bei Antonius",
+          "risks": "Das Bild kann die Person dahinter verdecken."
+        }
+      },
+      {
+        "number": 128,
+        "ordinal": 2,
+        "title": "Der Verführer",
+        "fields": {
+          "profile": "Der Verführer stellt sein Begehren offen zur Schau.",
+          "appeal": "Das Gegenüber fühlt sich leidenschaftlich begehrt.",
+          "need": "Bestätigung der eigenen Attraktivität",
+          "traits": "Intensive Sprache und demonstrative Hingabe",
+          "history": "Gabriele D’Annunzios leidenschaftliche Briefe",
+          "risks": "Intensität sagt wenig über Beständigkeit aus."
+        }
+      },
+      {
+        "number": 129,
+        "ordinal": 3,
+        "title": "Der ideale Liebhaber",
+        "fields": {
+          "profile": "Er verkörpert eine lange gehegte Vorstellung.",
+          "appeal": "Eine Begegnung wirkt wie die Erfüllung eines persönlichen Traums.",
+          "need": "Individuell verstanden werden",
+          "traits": "Genaue Beobachtung und maßgeschneiderte Gesten",
+          "history": "Casanovas sorgfältig arrangierte Begegnungen",
+          "risks": "Die Erwartung kann jede reale Beziehung überfordern."
+        }
+      },
+      {
+        "number": 130,
+        "ordinal": 4,
+        "title": "Der Dandy",
+        "fields": {
+          "profile": "Er entwirft eine eigene Rolle jenseits vertrauter Kategorien.",
+          "appeal": "Eigenständigkeit macht ungelebte Freiheiten vorstellbar.",
+          "need": "Freiheit vom Rollenzwang",
+          "traits": "Unverwechselbarer Stil und spielerischer Normbruch",
+          "history": "Lou Andreas-Salomés Unabhängigkeit von Konventionen",
+          "risks": "Auch demonstrative Andersartigkeit kann zur starren Rolle werden."
+        }
+      },
+      {
+        "number": 131,
+        "ordinal": 5,
+        "title": "Der natürliche Typ",
+        "fields": {
+          "profile": "Spontaneität erinnert an kindliche Unbefangenheit.",
+          "appeal": "Spielerischer Umgang erleichtert es, die eigene Kontrolle zu lockern.",
+          "need": "Leichtigkeit und Geborgenheit",
+          "traits": "Neugier, Humor und sichtbare Freude",
+          "history": "Charlie Chaplins spielerische Bühnenfigur",
+          "risks": "Unbekümmertheit kann bei ernsten Anliegen verletzen."
+        }
+      },
+      {
+        "number": 132,
+        "ordinal": 6,
+        "title": "Die Kokette",
+        "fields": {
+          "profile": "Zuwendung wechselt mit demonstrativer Unabhängigkeit.",
+          "appeal": "Offene Erwartungen halten die Aufmerksamkeit wach.",
+          "need": "Das Gefühl, ausgewählt zu werden",
+          "traits": "Nähe, Rückzug und schwer lesbare Absichten",
+          "history": "Joséphines wechselhafte Beziehung zu Napoleon",
+          "risks": "Ungewissheit kann Abhängigkeit und Misstrauen fördern."
+        }
+      },
+      {
+        "number": 133,
+        "ordinal": 7,
+        "title": "Der Charmeur",
+        "fields": {
+          "profile": "Er richtet das Gespräch auf die andere Person.",
+          "appeal": "Das Gegenüber erlebt sich als interessant und geschätzt.",
+          "need": "Anerkennung",
+          "traits": "Aufmerksames Zuhören und diplomatischer Humor",
+          "history": "Disraelis Umgang mit Königin Victoria",
+          "risks": "Ständige Zustimmung kann echte Differenzen verdecken."
+        }
+      },
+      {
+        "number": 134,
+        "ordinal": 8,
+        "title": "Der charismatische Typ",
+        "fields": {
+          "profile": "Eine Mission prägt Sprache und Auftreten.",
+          "appeal": "Sichtbare Überzeugung vermittelt Orientierung.",
+          "need": "Sinn und Zugehörigkeit",
+          "traits": "Intensität, Entschlossenheit und symbolische Gesten",
+          "history": "Charles de Gaulles öffentliche Rolle im Exil",
+          "risks": "Gewissheit kann mit sachlicher Kompetenz verwechselt werden."
+        }
+      },
+      {
+        "number": 135,
+        "ordinal": 9,
+        "title": "Der Star",
+        "fields": {
+          "profile": "Ein wiedererkennbares Bild verbindet Vertrautheit mit Distanz.",
+          "appeal": "Freiräume laden zu eigenen Fantasien ein.",
+          "need": "Teilhabe an einer außergewöhnlichen Welt",
+          "traits": "Markante Bilder und begrenzte private Einblicke",
+          "history": "Marlene Dietrichs inszeniertes Leinwandbild",
+          "risks": "Das öffentliche Bild kann vom eigenen Selbstbild stark abweichen."
+        }
+      }
+    ]
+  },
+  {
+    "number": 9,
+    "kind": "anti",
+    "name": "Die Kunst der Verführung · Anti-Verführertypen",
+    "author": "Robert Greene",
+    "unit": "Profil",
+    "headings": {
+      "profile": "Charakterprofil",
+      "mechanism": "Abschreckende Wirkung",
+      "signs": "Erkennungsmerkmale",
+      "example": "Beispiel",
+      "reflection": "Selbstreflexion",
+      "limits": "Grenzen der Einordnung"
+    },
+    "cards": [
+      {
+        "number": 136,
+        "ordinal": 1,
+        "title": "Der Drängende",
+        "fields": {
+          "profile": "Er will das Tempo allein bestimmen.",
+          "mechanism": "Die eigene Befriedigung hat Vorrang.",
+          "signs": "Ungeduld bei einer Bitte um Zeit",
+          "example": "Eine Absage wird wie eine Kränkung behandelt.",
+          "reflection": "Kann die andere Person das Tempo mitbestimmen?",
+          "limits": "Ein Nein gilt auch ohne Erklärung."
+        }
+      },
+      {
+        "number": 137,
+        "ordinal": 2,
+        "title": "Der Vereinnahmende",
+        "fields": {
+          "profile": "Er beansprucht sofort große Nähe.",
+          "mechanism": "Bestätigung soll Unsicherheit beruhigen.",
+          "signs": "Frühe Zukunftspläne und dauernde Rückfragen",
+          "example": "Schon nach einem Treffen wird täglicher Kontakt erwartet.",
+          "reflection": "Lasse ich dem anderen Platz für ein eigenes Leben?",
+          "limits": "Begeisterung schafft keinen Anspruch auf Verfügbarkeit."
+        }
+      },
+      {
+        "number": 138,
+        "ordinal": 3,
+        "title": "Der Moralist",
+        "fields": {
+          "profile": "Er macht eigene Maßstäbe zum Gesetz.",
+          "mechanism": "Kontrolle verdrängt Neugier.",
+          "signs": "Ungefragte Korrekturen persönlicher Vorlieben",
+          "example": "Ein Musikgeschmack wird zum Charakterfehler erklärt.",
+          "reflection": "Kann ich einen anderen Geschmack stehen lassen?",
+          "limits": "Eigene Grenzen zu benennen bleibt legitim."
+        }
+      },
+      {
+        "number": 139,
+        "ordinal": 4,
+        "title": "Der Knauserige",
+        "fields": {
+          "profile": "Jede Geste wird gegen eine Gegenleistung aufgerechnet.",
+          "mechanism": "Angst vor Verlust verengt Großzügigkeit.",
+          "signs": "Genaue Buchführung über Gefälligkeiten",
+          "example": "Eine Einladung wird später als Schuld eingefordert.",
+          "reflection": "Schenke ich freiwillig?",
+          "limits": "Ein kleines Budget sagt nichts über Großzügigkeit aus."
+        }
+      },
+      {
+        "number": 140,
+        "ordinal": 5,
+        "title": "Der Befangene",
+        "fields": {
+          "profile": "Die eigene Wirkung beansprucht fast alle Aufmerksamkeit.",
+          "mechanism": "Selbstbeobachtung verdrängt das Gespräch.",
+          "signs": "Ständige Entschuldigungen für kleine Fehler",
+          "example": "Nach einem Versprecher dreht sich alles um die eigene Peinlichkeit.",
+          "reflection": "Woran erinnere ich mich aus der Erzählung des anderen?",
+          "limits": "Nervosität allein ist kein Zeichen von Selbstbezogenheit."
+        }
+      },
+      {
+        "number": 141,
+        "ordinal": 6,
+        "title": "Der Vielredner",
+        "fields": {
+          "profile": "Gespräche werden zu Monologen.",
+          "mechanism": "Der eigene Redefluss lässt wenig Raum für Resonanz.",
+          "signs": "Unterbrechen und ungefragte Abschweifungen",
+          "example": "Auf jede Geschichte folgt sofort eine längere eigene.",
+          "reflection": "Wann habe ich zuletzt nachgefragt?",
+          "limits": "Begeistertes Erzählen verträgt sich mit Zuhören."
+        }
+      },
+      {
+        "number": 142,
+        "ordinal": 7,
+        "title": "Der schnell Gekränkte",
+        "fields": {
+          "profile": "Er sucht in Bemerkungen nach versteckten Angriffen.",
+          "mechanism": "Das eigene Ansehen erscheint ständig bedroht.",
+          "signs": "Vorwürfe nach mehrdeutigen Aussagen",
+          "example": "Eine verspätete Antwort wird als gezielte Abwertung gelesen.",
+          "reflection": "Welche andere Erklärung gibt es?",
+          "limits": "Wiederholte Herabsetzung verdient trotzdem Beachtung."
+        }
+      },
+      {
+        "number": 143,
+        "ordinal": 8,
+        "title": "Der Taktlose",
+        "fields": {
+          "profile": "Er übergeht die Wirkung von Gesten und Worten.",
+          "mechanism": "Die Situation des Gegenübers bleibt unbeachtet.",
+          "signs": "Private Themen vor Publikum",
+          "example": "Ein vertrauliches Erlebnis dient als Pointe beim Abendessen.",
+          "reflection": "Wessen Geschichte erzähle ich hier?",
+          "limits": "Takt hängt vom Kontext ab. Privatsphäre lässt sich erfragen."
+        }
+      }
+    ]
+  },
+  {
+    "number": 10,
+    "kind": "receptive",
+    "name": "Die Kunst der Verführung · Empfängertypen",
+    "author": "Robert Greene",
+    "unit": "Profil",
+    "headings": {
+      "profile": "Persönlichkeitsprofil",
+      "need": "Unerfülltes Bedürfnis",
+      "conflict": "Innerer Konflikt",
+      "appeal": "Besondere Empfänglichkeit",
+      "risks": "Risiken der Idealisierung",
+      "reflection": "Selbstreflexion"
+    },
+    "cards": [
+      {
+        "number": 144,
+        "ordinal": 1,
+        "title": "Die frühere Verführerrolle",
+        "fields": {
+          "profile": "Ein ruhiger Alltag folgt aufregenden Jahren.",
+          "need": "Frühere Lebendigkeit",
+          "conflict": "Sicherheit konkurriert mit dem früheren Selbstbild.",
+          "appeal": "Erinnerungen an spontane Abenteuer",
+          "risks": "Nostalgie blendet frühere Kosten aus.",
+          "reflection": "Welche Erfahrung vermisse ich wirklich?"
+        }
+      },
+      {
+        "number": 145,
+        "ordinal": 2,
+        "title": "Der enttäuschte Träumer",
+        "fields": {
+          "profile": "Innere Geschichten erscheinen reicher als der Alltag.",
+          "need": "Romantik",
+          "conflict": "Routine enttäuscht hohe Erwartungen.",
+          "appeal": "Eine ungewöhnliche gemeinsame Zukunft",
+          "risks": "Eine Fantasie überlagert die Person.",
+          "reflection": "Was weiß ich aus eigener Erfahrung?"
+        }
+      },
+      {
+        "number": 146,
+        "ordinal": 3,
+        "title": "Der verwöhnte Liebling",
+        "fields": {
+          "profile": "Besondere Behandlung ist vertraut.",
+          "need": "Abwechslung und Vorrang",
+          "conflict": "Gewöhnung entwertet vertraute Freuden.",
+          "appeal": "Überraschungen und aufwendige Erlebnisse",
+          "risks": "Aufwand wird mit Zuneigung verwechselt.",
+          "reflection": "Welche kleinen Gesten schätze ich?"
+        }
+      },
+      {
+        "number": 147,
+        "ordinal": 4,
+        "title": "Der betont Korrekte",
+        "fields": {
+          "profile": "Der öffentliche Eindruck bestimmt viele Entscheidungen.",
+          "need": "Freiheit vom Urteil anderer",
+          "conflict": "Neugier kollidiert mit dem eigenen Ruf.",
+          "appeal": "Ungewohnte Freiräume",
+          "risks": "Heimlichkeit erscheint an sich reizvoll.",
+          "reflection": "Was würde ich ohne Publikum wählen?"
+        }
+      },
+      {
+        "number": 148,
+        "ordinal": 5,
+        "title": "Der verblasste Star",
+        "fields": {
+          "profile": "Frühere Aufmerksamkeit fehlt.",
+          "need": "Sichtbarkeit",
+          "conflict": "Die heutige Rolle wirkt zu klein.",
+          "appeal": "Eine Gelegenheit, wieder zu glänzen",
+          "risks": "Applaus ersetzt Nähe.",
+          "reflection": "Wer kennt mich abseits der Bühne?"
+        }
+      },
+      {
+        "number": 149,
+        "ordinal": 6,
+        "title": "Der Neuling",
+        "fields": {
+          "profile": "Große Neugier trifft auf wenig eigene Erfahrung.",
+          "need": "Selbstständige Entdeckung",
+          "conflict": "Unsicherheit begleitet den Wunsch nach Erfahrung.",
+          "appeal": "Einblicke in ungewohnte Welten",
+          "risks": "Erfahrung anderer erscheint als Autorität.",
+          "reflection": "Kann ich ohne Druck selbst entscheiden?"
+        }
+      },
+      {
+        "number": 150,
+        "ordinal": 7,
+        "title": "Der Eroberer",
+        "fields": {
+          "profile": "Herausforderungen mobilisieren Energie.",
+          "need": "Bewährung",
+          "conflict": "Nach dem Erfolg sinkt das Interesse.",
+          "appeal": "Schwer erreichbare Ziele",
+          "risks": "Die Herausforderung verdrängt die Beziehung.",
+          "reflection": "Was bleibt, wenn der Wettbewerb endet?"
+        }
+      },
+      {
+        "number": 151,
+        "ordinal": 8,
+        "title": "Die Sehnsucht nach dem Fremden",
+        "fields": {
+          "profile": "Alles Unvertraute wirkt besonders reizvoll.",
+          "need": "Abstand vom eigenen Alltag",
+          "conflict": "Das Vertraute wird vorschnell abgewertet.",
+          "appeal": "Unbekannte Lebenswelten",
+          "risks": "Menschen werden auf Herkunft reduziert.",
+          "reflection": "Was interessiert mich jenseits der Unterschiede?"
+        }
+      },
+      {
+        "number": 152,
+        "ordinal": 9,
+        "title": "Der Dramatyp",
+        "fields": {
+          "profile": "Starke Gefühle vertreiben Langeweile.",
+          "need": "Intensität",
+          "conflict": "Ruhe fühlt sich wie Leere an.",
+          "appeal": "Aufregende Wendungen",
+          "risks": "Konflikt erscheint als Beweis für Leidenschaft.",
+          "reflection": "Wie erlebe ich verlässliche Nähe?"
+        }
+      },
+      {
+        "number": 153,
+        "ordinal": 10,
+        "title": "Der Professor",
+        "fields": {
+          "profile": "Analyse dominiert das Erleben.",
+          "need": "Unmittelbare Erfahrung",
+          "conflict": "Kontrolle erschwert Spontaneität.",
+          "appeal": "Musik, Tanz oder spielerische Begegnungen",
+          "risks": "Spontane Menschen werden idealisiert.",
+          "reflection": "Wann kann ich etwas genießen, ohne es zu erklären?"
+        }
+      },
+      {
+        "number": 154,
+        "ordinal": 11,
+        "title": "Die Schönheit",
+        "fields": {
+          "profile": "Aussehen prägt die Reaktionen anderer.",
+          "need": "Als ganze Person gesehen werden",
+          "conflict": "Bewunderung kann einsam machen.",
+          "appeal": "Interesse an Humor und Gedanken",
+          "risks": "Eine seltene Anerkennung wirkt schnell einzigartig.",
+          "reflection": "Wer nimmt meine Entscheidungen ernst?"
+        }
+      },
+      {
+        "number": 155,
+        "ordinal": 12,
+        "title": "Das ewige Kind",
+        "fields": {
+          "profile": "Andere übernehmen häufig die Verantwortung.",
+          "need": "Fürsorge",
+          "conflict": "Freiheit wird gewünscht, Pflichten werden gemieden.",
+          "appeal": "Verlässliche Betreuung",
+          "risks": "Fürsorge geht in Abhängigkeit über.",
+          "reflection": "Welche Aufgabe kann ich selbst übernehmen?"
+        }
+      },
+      {
+        "number": 156,
+        "ordinal": 13,
+        "title": "Der Retter",
+        "fields": {
+          "profile": "Die Helferrolle gibt Beziehungen Sinn.",
+          "need": "Gebraucht werden",
+          "conflict": "Eigenständigkeit des anderen bedroht die eigene Rolle.",
+          "appeal": "Menschen in Schwierigkeiten",
+          "risks": "Hilfsbedürftigkeit wird mit Verbundenheit verwechselt.",
+          "reflection": "Freue ich mich über wachsende Unabhängigkeit?"
+        }
+      },
+      {
+        "number": 157,
+        "ordinal": 14,
+        "title": "Der abgeklärte Genießer",
+        "fields": {
+          "profile": "Viele Erfahrungen haben den Reiz des Neuen gedämpft.",
+          "need": "Wieder staunen können",
+          "conflict": "Zynismus verdeckt Empfindsamkeit.",
+          "appeal": "Unbefangene Begeisterung",
+          "risks": "Andere sollen verlorene Gefühle zurückbringen.",
+          "reflection": "Was berührt mich heute noch?"
+        }
+      },
+      {
+        "number": 158,
+        "ordinal": 15,
+        "title": "Der Idolverehrer",
+        "fields": {
+          "profile": "Bewunderung gibt dem Leben Richtung.",
+          "need": "Übergeordneter Sinn",
+          "conflict": "Eigene Zweifel weichen fremder Gewissheit.",
+          "appeal": "Menschen mit einer Mission",
+          "risks": "Kritik am Idol wirkt wie ein persönlicher Angriff.",
+          "reflection": "Wo widerspreche ich meinem Vorbild?"
+        }
+      },
+      {
+        "number": 159,
+        "ordinal": 16,
+        "title": "Der sinnliche Typ",
+        "fields": {
+          "profile": "Sinneseindrücke prägen Erinnerungen besonders stark.",
+          "need": "Ästhetischer Genuss",
+          "conflict": "Die Atmosphäre überstrahlt andere Informationen.",
+          "appeal": "Klänge, Düfte und Materialien",
+          "risks": "Ein schöner Ort verleiht einer Person Glanz.",
+          "reflection": "Wie erlebe ich dieselbe Person im Alltag?"
+        }
+      },
+      {
+        "number": 160,
+        "ordinal": 17,
+        "title": "Die einsame Führungsperson",
+        "fields": {
+          "profile": "Rang erschwert Begegnungen auf Augenhöhe.",
+          "need": "Ehrlicher Austausch",
+          "conflict": "Einfluss wächst, offene Rückmeldung schwindet.",
+          "appeal": "Unbefangener Widerspruch",
+          "risks": "Vertraulichkeit erscheint automatisch ehrlich.",
+          "reflection": "Wer kann mir ohne Nachteile widersprechen?"
+        }
+      },
+      {
+        "number": 161,
+        "ordinal": 18,
+        "title": "Spielraum für Geschlechterrollen",
+        "fields": {
+          "profile": "Greene beschreibt unterdrückte Seiten einer sozialen Rolle.",
+          "need": "Freier Selbstausdruck",
+          "conflict": "Erwartungen begrenzen gelebte Eigenschaften.",
+          "appeal": "Menschen mit flexiblen Rollen",
+          "risks": "Greenes binäres Modell kann Vielfalt verzerren.",
+          "reflection": "Welche Eigenschaften möchte ich unabhängig von Rollen leben?"
+        }
+      }
+    ]
+  },
+  {
+    "number": 11,
+    "kind": "strategy",
+    "name": "Die Kunst der Verführung · Strategien",
+    "author": "Robert Greene",
+    "unit": "Strategie",
+    "headings": {
+      "strategy": "Strategie",
+      "effect": "Beabsichtigte Wirkung",
+      "mechanism": "Psychologischer Mechanismus",
+      "sequence": "Verlauf",
+      "example": "Beispiel",
+      "risks": "Grenzen und Risiken"
+    },
+    "cards": [
+      {
+        "number": 162,
+        "ordinal": 1,
+        "title": "Auswahl nach Sehnsüchten",
+        "fields": {
+          "strategy": "Greene beginnt mit der Wahl einer empfänglichen Person.",
+          "effect": "Hohe Resonanz auf eine Annäherung",
+          "mechanism": "Unerfüllte Wünsche lenken Aufmerksamkeit.",
+          "sequence": "Eine Begegnung scheint eine vorhandene Lücke zu schließen.",
+          "example": "Nach langer Routine wirkt ein spontaner Reiseplan besonders reizvoll.",
+          "risks": "Ein Bedürfnis bedeutet keine Zustimmung."
+        }
+      },
+      {
+        "number": 163,
+        "ordinal": 2,
+        "title": "Indirekte Annäherung",
+        "fields": {
+          "strategy": "Die Absicht bleibt hinter einer alltäglichen Begegnung verborgen.",
+          "effect": "Geringere Vorsicht",
+          "mechanism": "Vertrautheit vermittelt Sicherheit.",
+          "sequence": "Beiläufiger Kontakt wird zunehmend persönlich.",
+          "example": "Ein vermeintlich zufälliges Wiedersehen war geplant.",
+          "risks": "Vorgespielte Freundschaft beschädigt informierte Entscheidungen."
+        }
+      },
+      {
+        "number": 164,
+        "ordinal": 3,
+        "title": "Widersprüchliche Signale",
+        "fields": {
+          "strategy": "Ein zweiter Eindruck durchbricht die erste Einordnung.",
+          "effect": "Anhaltende Neugier",
+          "mechanism": "Unvollständige Erklärungen beschäftigen den Betrachter.",
+          "sequence": "Eine unerwartete Seite verändert das bisherige Bild.",
+          "example": "Ein ernster Kollege zeigt überraschend spielerischen Humor.",
+          "risks": "Bewusste Verunsicherung kann Vertrauen zerstören."
+        }
+      },
+      {
+        "number": 165,
+        "ordinal": 4,
+        "title": "Das Dreieck",
+        "fields": {
+          "strategy": "Das Interesse Dritter beeinflusst die Wahrnehmung einer Person.",
+          "effect": "Höherer wahrgenommener Wert",
+          "mechanism": "Soziale Bestätigung und Konkurrenz",
+          "sequence": "Fremdes Interesse wird zum Maßstab für das eigene.",
+          "example": "Erst nach einem Flirt mit jemand anderem wächst die Aufmerksamkeit.",
+          "risks": "Inszenierte Eifersucht erzeugt Druck."
+        }
+      },
+      {
+        "number": 166,
+        "ordinal": 5,
+        "title": "Erzeugter Mangel",
+        "fields": {
+          "strategy": "Greene beschreibt gezielt geweckte Unzufriedenheit.",
+          "effect": "Die Beziehung erscheint als Lösung.",
+          "mechanism": "Ein negativer Vergleich erzeugt ein Defizitgefühl.",
+          "sequence": "Erst wird der Alltag abgewertet, dann erscheint eine Alternative.",
+          "example": "Ein neues Gegenüber nennt jedes vertraute Hobby langweilig.",
+          "risks": "Wiederholte Abwertung ist ein Warnsignal."
+        }
+      },
+      {
+        "number": 167,
+        "ordinal": 6,
+        "title": "Andeutung",
+        "fields": {
+          "strategy": "Eine Aussage bleibt absichtlich unvollständig.",
+          "effect": "Das Gegenüber ergänzt den Gedanken selbst.",
+          "mechanism": "Eigene Schlussfolgerungen wirken besonders überzeugend.",
+          "sequence": "Ein Hinweis wächst in der Vorstellung zum Versprechen.",
+          "example": "Aus einer Bemerkung über Paris wird gedanklich eine gemeinsame Reise.",
+          "risks": "Eine Andeutung ist keine Zusage."
+        }
+      },
+      {
+        "number": 168,
+        "ordinal": 7,
+        "title": "Einstimmung",
+        "fields": {
+          "strategy": "Interessen und Ausdrucksweise werden gespiegelt.",
+          "effect": "Gefühl besonderer Übereinstimmung",
+          "mechanism": "Ähnlichkeit erleichtert Vertrautheit.",
+          "sequence": "Anpassung wird als tiefe Gemeinsamkeit erlebt.",
+          "example": "Eine Bekanntschaft teilt scheinbar jede Vorliebe.",
+          "risks": "Eigene Ansichten dürfen auch voneinander abweichen."
+        }
+      },
+      {
+        "number": 169,
+        "ordinal": 8,
+        "title": "Die Versuchung",
+        "fields": {
+          "strategy": "Ein Wunsch erhält ein greifbares Bild.",
+          "effect": "Vorfreude auf eine Möglichkeit",
+          "mechanism": "Vorstellung verleiht einer Aussicht emotionales Gewicht.",
+          "sequence": "Eine vage Sehnsucht wird zum konkreten Szenario.",
+          "example": "Ein Gespräch über Freiheit mündet in die Vorstellung einer Auszeit am Meer.",
+          "risks": "Erfüllbarkeit und Folgen bleiben gesondert zu prüfen."
+        }
+      },
+      {
+        "number": 170,
+        "ordinal": 9,
+        "title": "Spannung",
+        "fields": {
+          "strategy": "Ein vertrauter Ablauf nimmt eine überraschende Wendung.",
+          "effect": "Erneute Aufmerksamkeit",
+          "mechanism": "Offene Erwartungen fördern Neugier.",
+          "sequence": "Eine Ankündigung lässt den Ausgang offen.",
+          "example": "Bei einem vereinbarten Ausflug bleibt das Ziel eine Überraschung.",
+          "risks": "Sicherheitsrelevante Informationen gehören vorab geklärt."
+        }
+      },
+      {
+        "number": 171,
+        "ordinal": 10,
+        "title": "Berauschende Worte",
+        "fields": {
+          "strategy": "Bildreiche Sprache lässt Grenzen zwischen Wunsch und Zusage verschwimmen.",
+          "effect": "Emotionale Gewissheit",
+          "mechanism": "Sprachliche Intensität wirkt wie Verbindlichkeit.",
+          "sequence": "Eine große Erzählung verdrängt konkrete Fragen.",
+          "example": "Jemand spricht von einer gemeinsamen Zukunft, vermeidet aber jede Verabredung.",
+          "risks": "Konkrete Absprachen machen Unterschiede sichtbar."
+        }
+      },
+      {
+        "number": 172,
+        "ordinal": 11,
+        "title": "Die Macht der Details",
+        "fields": {
+          "strategy": "Kleine Zeichen vermitteln persönliche Aufmerksamkeit.",
+          "effect": "Das Gefühl, gesehen zu werden",
+          "mechanism": "Ein individuelles Detail belegt Erinnerung.",
+          "sequence": "Eine beiläufige Bemerkung taucht später als Geste wieder auf.",
+          "example": "Beim Frühstück steht die einmal erwähnte Teesorte bereit.",
+          "risks": "Eine einzelne Geste sagt wenig über dauerhafte Rücksicht aus."
+        }
+      },
+      {
+        "number": 173,
+        "ordinal": 12,
+        "title": "Poetische Erinnerung",
+        "fields": {
+          "strategy": "Ein Erlebnis wird mit einem wiederkehrenden Symbol verbunden.",
+          "effect": "Nachwirkung über die Begegnung hinaus",
+          "mechanism": "Assoziationen rufen Gefühle zurück.",
+          "sequence": "Ein Sinneseindruck erhält eine persönliche Geschichte.",
+          "example": "Ein bestimmtes Lied erinnert an den ersten Ausflug.",
+          "risks": "Erinnerung kann die tatsächliche Erfahrung verklären."
+        }
+      },
+      {
+        "number": 174,
+        "ordinal": 13,
+        "title": "Inszenierte Verletzlichkeit",
+        "fields": {
+          "strategy": "Eine gezeigte Schwäche kann gezielt Misstrauen senken.",
+          "effect": "Beschützerinstinkt und Nähe",
+          "mechanism": "Offenheit wird als Vertrauensbeweis gelesen.",
+          "sequence": "Ein Geständnis verändert die wahrgenommene Machtverteilung.",
+          "example": "Nach einer privaten Beichte fühlt sich jemand zur Gegenoffenbarung verpflichtet.",
+          "risks": "Eigene Grenzen gelten auch nach einem Geständnis."
+        }
+      },
+      {
+        "number": 175,
+        "ordinal": 14,
+        "title": "Wunsch und Wirklichkeit",
+        "fields": {
+          "strategy": "Eine Begegnung scheint einen lange ersehnten Traum zu erfüllen.",
+          "effect": "Idealisierung",
+          "mechanism": "Passende Details erhalten mehr Gewicht als Widersprüche.",
+          "sequence": "Die erhoffte Geschichte steuert die Wahrnehmung.",
+          "example": "Gemeinsame Lieblingsorte überstrahlen gegensätzliche Lebenspläne.",
+          "risks": "Entscheidungen brauchen überprüfbare Gemeinsamkeiten."
+        }
+      },
+      {
+        "number": 176,
+        "ordinal": 15,
+        "title": "Isolation",
+        "fields": {
+          "strategy": "Greene beschreibt die Trennung von vertrauten Bezugspersonen.",
+          "effect": "Wachsende Abhängigkeit von einer Person",
+          "mechanism": "Unabhängige Rückmeldung fehlt.",
+          "sequence": "Exklusive Zeit wird zur Erwartung, andere Kontakte aufzugeben.",
+          "example": "Treffen mit Freunden gelten plötzlich als Illoyalität.",
+          "risks": "Kontrolle über Außenkontakte ist ein Warnsignal. Eigenständige Beziehungen schützen."
+        }
+      },
+      {
+        "number": 177,
+        "ordinal": 16,
+        "title": "Taten als Beleg",
+        "fields": {
+          "strategy": "Eine aufwendige Handlung soll Ernsthaftigkeit zeigen.",
+          "effect": "Glaubwürdigkeit",
+          "mechanism": "Einsatz erscheint schwerer vorzutäuschen als Worte.",
+          "sequence": "Einem Versprechen folgt sichtbarer Aufwand.",
+          "example": "Jemand reist weit, um bei einem wichtigen Auftritt dabei zu sein.",
+          "risks": "Aufwand begründet keinen Anspruch auf Erwiderung."
+        }
+      },
+      {
+        "number": 178,
+        "ordinal": 17,
+        "title": "Rückkehr zur Geborgenheit",
+        "fields": {
+          "strategy": "Vertraute Formen der Fürsorge erinnern an frühere Sicherheit.",
+          "effect": "Emotionaler Rückhalt",
+          "mechanism": "Erinnerungen prägen die Bedeutung heutiger Gesten.",
+          "sequence": "Eine vertraute Erfahrung weckt den Wunsch, Verantwortung abzugeben.",
+          "example": "Ein Gericht aus Kindertagen löst starke Gefühle aus.",
+          "risks": "Fürsorge darf die Selbstbestimmung nicht verdrängen."
+        }
+      },
+      {
+        "number": 179,
+        "ordinal": 18,
+        "title": "Der Reiz des Verbotenen",
+        "fields": {
+          "strategy": "Eine Regelüberschreitung erhält besonderen Reiz.",
+          "effect": "Geteilte Aufregung",
+          "mechanism": "Widerstand kann den Wunsch nach Freiheit verstärken.",
+          "sequence": "Ein gemeinsames Geheimnis vermittelt Verbundenheit.",
+          "example": "Ein Paar verlässt heimlich einen steifen Empfang zum Tanzen.",
+          "risks": "Druck zum Grenzübertritt bleibt ein Warnsignal."
+        }
+      },
+      {
+        "number": 180,
+        "ordinal": 19,
+        "title": "Höhere Bedeutung",
+        "fields": {
+          "strategy": "Eine Begegnung wird Teil einer spirituellen Erzählung.",
+          "effect": "Gefühl von Bestimmung",
+          "mechanism": "Sinn verbindet einzelne Zufälle.",
+          "sequence": "Übereinstimmungen werden als Zeichen gedeutet.",
+          "example": "Zwei zufällige Treffen gelten als Beleg einer vorherbestimmten Beziehung.",
+          "risks": "Geteilter Glaube ersetzt keine freie Entscheidung."
+        }
+      },
+      {
+        "number": 181,
+        "ordinal": 20,
+        "title": "Schmerz und Zuwendung",
+        "fields": {
+          "strategy": "Greene beschreibt den Wechsel von Kränkung und Nähe.",
+          "effect": "Intensive emotionale Bindung",
+          "mechanism": "Erleichterung kann mit Zuneigung verwechselt werden.",
+          "sequence": "Nach einer Verletzung wirkt die Versöhnung besonders intensiv.",
+          "example": "Nach jeder Abwertung folgt ein überschwängliches Geschenk.",
+          "risks": "Wiederholte Verletzungen sind ein Warnsignal. Versöhnung allein ändert das Muster nicht."
+        }
+      },
+      {
+        "number": 182,
+        "ordinal": 21,
+        "title": "Rollentausch",
+        "fields": {
+          "strategy": "Eine bisher aktive Person zieht sich zurück.",
+          "effect": "Die Initiative wechselt die Seite.",
+          "mechanism": "Fehlende Aufmerksamkeit wird spürbar.",
+          "sequence": "Wer bisher reagierte, beginnt selbst Kontakt zu suchen.",
+          "example": "Nach regelmäßigen Einladungen organisiert der andere das nächste Treffen.",
+          "risks": "Abstand kann auch fehlendes Interesse bedeuten. Nachstellen ist keine Antwort."
+        }
+      },
+      {
+        "number": 183,
+        "ordinal": 22,
+        "title": "Körperliche Präsenz",
+        "fields": {
+          "strategy": "Greene betont die Wirkung unmittelbarer Sinneseindrücke.",
+          "effect": "Aufmerksamkeit für den Augenblick",
+          "mechanism": "Stimme, Haltung und Abstand prägen die Wahrnehmung.",
+          "sequence": "Das persönliche Treffen verändert einen schriftlichen Eindruck.",
+          "example": "Eine ruhige Stimme verändert die Wirkung eines vertrauten Satzes.",
+          "risks": "Körpersprache allein bedeutet keine Zustimmung zu Berührung."
+        }
+      },
+      {
+        "number": 184,
+        "ordinal": 23,
+        "title": "Der entscheidende Schritt",
+        "fields": {
+          "strategy": "Greene beschreibt den Wechsel von Andeutung zu ausdrücklicher Initiative.",
+          "effect": "Klarheit über gegenseitiges Interesse",
+          "mechanism": "Ein konkreter Vorschlag beendet Mehrdeutigkeit.",
+          "sequence": "Aus einem Flirt wird eine direkte Einladung.",
+          "example": "Eine Person fragt offen nach einem Date und wartet die Antwort ab.",
+          "risks": "Schweigen oder Zögern ist kein Ja. Ein Nein beendet die Annäherung."
+        }
+      },
+      {
+        "number": 185,
+        "ordinal": 24,
+        "title": "Das Danach",
+        "fields": {
+          "strategy": "Greene untersucht die Ernüchterung nach intensiver Annäherung.",
+          "effect": "Verständnis des Erwartungswechsels",
+          "mechanism": "Der Alltag korrigiert idealisierte Vorstellungen.",
+          "sequence": "Nach dem Höhepunkt treten unterschiedliche Wünsche hervor.",
+          "example": "Nach einer Reise sucht einer Verbindlichkeit, der andere Abstand.",
+          "risks": "Erwartungen offen klären und den Wunsch nach Abstand respektieren."
+        }
+      }
+    ]
+  }
+]

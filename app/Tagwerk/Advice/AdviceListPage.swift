@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// "Alle Karten" (WR4b): the whole deck in its four parts, read only. Today's card carries the mark "Heute" as text. A row opens
+/// "Alle Karten" (WR4b): the whole deck by part, read only. Today's card carries the mark "Heute" as text. A row opens
 /// the card as a page of the stack that holds the list; turning it does not mark anything as seen.
 struct AdviceListPage: View {
     let model: AdviceModel
@@ -38,7 +38,7 @@ struct AdviceListPage: View {
     private func row(_ card: AdviceCard) -> some View {
         let isToday = card.number == model.currentCard?.number
         return HStack(spacing: 8) {
-            Text(verbatim: "\(card.number) · \(card.title)").fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "\(card.ordinal) · \(card.title)").fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             if isToday {
                 Text("Heute").font(.caption.weight(.semibold))

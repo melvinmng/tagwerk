@@ -20,29 +20,56 @@ struct AdviceDeckTests {
     }
 
     private func textFields(of card: AdviceCard) -> [String] {
-        [card.title, card.question, card.motto, card.idea, card.reason, card.practice]
+        [card.title, card.front.text] + card.back.map(\.text)
     }
 
     // MARK: Structure
 
     @Test(arguments: AdviceLanguage.allCases)
-    func deck_has30CardsNumbered1To30(language: AdviceLanguage) throws {
+    func deck_preservesCarnegieAndHasOneCardPerSourceNumber(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
-        #expect(deck.count == 30)
-        #expect(deck.cards.map(\.number) == Array(1...30))
+        #expect(deck.cards.map(\.number) == Array(1...deck.count))
+        #expect(deck.parts.map(\.number) == Array(1...deck.parts.count))
+        #expect(deck.parts.prefix(4).map { deck.cards(in: $0.number).count } == [3, 6, 12, 9])
+        #expect(Set(deck.parts.map(\.name)).count == deck.parts.count)
+        let counts: [AdviceFormat: Int] = [
+            .carnegie: 30, .habit: 30, .power: 48, .nature: 18,
+            .profile: 9, .anti: 8, .receptive: 18, .strategy: 24
+        ]
+        #expect(Set(counts.keys) == Set(AdviceFormat.allCases))
+        for (format, count) in counts {
+            let cards = deck.cards.filter { $0.format == format }
+            #expect(cards.map(\.ordinal) == Array(1...count), "Missing or duplicate entry in \(format)")
+            #expect(Set(cards.map(\.title)).count == count)
+        }
+        let carnegieNumbers = deck.cards.filter { $0.isCarnegie }.map(\.number)
+        #expect(carnegieNumbers == Array(1...30))
     }
 
     @Test(arguments: AdviceLanguage.allCases)
-    func deck_hasFourPartsWithExpectedCardCounts(language: AdviceLanguage) throws {
+    func deck_usesTheSectionsOfEachFormat(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
-        #expect(deck.parts.map(\.number) == [1, 2, 3, 4])
-        #expect(deck.parts.map { deck.cards(in: $0.number).count } == [3, 6, 12, 9])
-        #expect(Set(deck.parts.map(\.name)).count == 4)
+        for card in deck.cards {
+            let sections = [card.front] + card.back
+            #expect(sections.map(\.id) == card.format.keys)
+            #expect(!card.source.isEmpty)
+            if !card.isCarnegie {
+                for section in sections {
+                    #expect(!section.heading.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                #expect(card.headline == card.title)
+                #expect(card.subtitle == card.source)
+            }
+        }
+        #expect(deck.card(number: 61)?.format == .power)
+        #expect(deck.card(number: 108)?.ordinal == 48)
+        #expect(deck.card(number: 109)?.format == .nature)
+        #expect(deck.card(number: 126)?.ordinal == 18)
     }
 
     @Test func deck_germanPartNamesAreUnchanged() throws {
         let deck = try deck()
-        #expect(deck.parts.map(\.name) == ["Grundregeln im Umgang mit Menschen", "Sechs Wege, sympathisch zu wirken",
+        #expect(deck.parts.prefix(4).map(\.name) == ["Grundregeln im Umgang mit Menschen", "Sechs Wege, sympathisch zu wirken",
                                            "Andere für die eigene Sicht gewinnen", "Führen, ohne zu verletzen"])
     }
 
@@ -58,7 +85,7 @@ struct AdviceDeckTests {
     func deck_cardsInPartKeepTheirOrder(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
         #expect(deck.cards(in: 1).map(\.number) == [1, 2, 3])
-        #expect(deck.cards(in: 9).isEmpty)
+        #expect(deck.cards(in: deck.parts.count + 1).isEmpty)
     }
 
     // MARK: Content rules
@@ -80,38 +107,38 @@ struct AdviceDeckTests {
     func deck_respectsLengthLimits(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
         for card in deck.cards {
-            #expect(card.motto.count <= 32, "motto of card \(card.number)")
+            #expect(card.headline.count <= 32, "headline of card \(card.number)")
             #expect(card.title.count <= 60, "title of card \(card.number)")
-            #expect(card.question.count <= 80, "question of card \(card.number)")
-            for text in [card.idea, card.reason, card.practice] {
+            #expect(card.front.text.count <= (card.isCarnegie ? 80 : 130), "question of card \(card.number)")
+            for text in card.back.map(\.text) {
                 #expect(text.count <= 130, "body text of card \(card.number)")
             }
         }
     }
 
     @Test(arguments: AdviceLanguage.allCases)
-    func deck_everyQuestionEndsWithAQuestionMark(language: AdviceLanguage) throws {
+    func deck_everyCarnegieQuestionEndsWithAQuestionMark(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
-        for card in deck.cards {
-            #expect(card.question.hasSuffix("?"), "question of card \(card.number)")
+        for card in deck.cards where card.isCarnegie {
+            #expect(card.front.text.hasSuffix("?"), "question of card \(card.number)")
         }
     }
 
     @Test func deck_card7IsAboutListening() throws {
         let card = try #require(try deck().card(number: 7))
-        #expect(card.motto == "Zuhören schlägt Reden")
+        #expect(card.headline == "Zuhören schlägt Reden")
     }
 
     @Test func deck_english_card7IsAboutListening() throws {
         let card = try #require(try englishDeck().card(number: 7))
-        #expect(card.motto == "Listening beats talking")
+        #expect(card.headline == "Listening beats talking")
     }
 
     @Test(arguments: AdviceLanguage.allCases)
     func deck_unknownNumberHasNoCard(language: AdviceLanguage) throws {
         let deck = try deck(for: language)
         #expect(deck.card(number: 0) == nil)
-        #expect(deck.card(number: 31) == nil)
+        #expect(deck.card(number: deck.count + 1) == nil)
     }
 
     // MARK: English deck against the German deck
@@ -124,16 +151,21 @@ struct AdviceDeckTests {
         #expect(english.parts.map(\.number) == german.parts.map(\.number))
     }
 
-    @Test func englishDeck_noFieldEqualsItsGermanField() throws {
+    @Test func englishDeck_hasTranslatedContentForEachSection() throws {
         let german = try deck()
         let english = try englishDeck()
         for englishCard in english.cards {
             let germanCard = try #require(german.card(number: englishCard.number))
+            #expect(englishCard.format == germanCard.format)
+            #expect(englishCard.ordinal == germanCard.ordinal)
+            #expect(englishCard.back.map(\.id) == germanCard.back.map(\.id))
             for (englishText, germanText) in zip(textFields(of: englishCard), textFields(of: germanCard)) {
+                if englishText == englishCard.title && ["Aggression", "Isolation"].contains(englishText) { continue }
                 #expect(englishText != germanText, "card \(englishCard.number): \(englishText)")
             }
         }
         for (englishPart, germanPart) in zip(english.parts, german.parts) {
+            if englishPart.name == "Atomic Habits" { continue }
             #expect(englishPart.name != germanPart.name, "part \(englishPart.number)")
         }
     }

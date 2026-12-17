@@ -54,8 +54,8 @@ struct AdviceModelTests {
         let model = makeModel()
         advance(days: 1)
         #expect(model.todayCard?.number == 2)
-        advance(days: 28)
-        #expect(model.todayCard?.number == 30)
+        advance(days: deck.count - 2)
+        #expect(model.todayCard?.number == deck.count)
         advance(days: 1)
         #expect(model.todayCard?.number == 1)
     }
@@ -129,7 +129,7 @@ struct AdviceModelTests {
     @Test func rowSubtitle_namesTheCard_thenSaysSeen() {
         let model = makeModel()
         advance(days: 6)
-        #expect(model.rowSubtitle == "Rat des Tages · Karte 7 von 30")
+        #expect(model.rowSubtitle == "Rat des Tages · Karte 7 von \(deck.count)")
         model.markSeen()
         #expect(model.rowSubtitle == "Rat des Tages · angesehen")
     }
@@ -137,7 +137,7 @@ struct AdviceModelTests {
     @Test func positionAndPartText() throws {
         let model = makeModel()
         let card = try #require(deck.card(number: 7))
-        #expect(model.positionText(card) == "7 / 30")
+        #expect(model.positionText(card) == "7 / \(deck.count)")
         #expect(model.partText(card) == "Teil 2 · Sechs Wege, sympathisch zu wirken")
     }
 

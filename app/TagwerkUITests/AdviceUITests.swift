@@ -56,7 +56,7 @@ final class AdviceUITests: UITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// The row opens the card as a sheet; "Antwort zeigen" turns it; "Alle 30 Karten" lists the four parts with today's card marked;
+    /// The row opens the card as a sheet; "Antwort zeigen" turns it; the catalog lists all parts with today's card marked;
     /// after "Fertig" the row says "angesehen". The row also stands fully between the navigation bar and the tab bar.
     func testRowOpensCardFlipsAndListsAllCards() {
         let row = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true)
@@ -77,7 +77,7 @@ final class AdviceUITests: UITestCase {
         element(AccessibilityID.Advice.allCards).tap()
         let firstPart = element(AccessibilityID.Advice.part(1))
         XCTAssertTrue(firstPart.waitForExistence(timeout: Self.timeout), "The list of all cards did not open")
-        // The four parts: each heading shows while the list is dragged down.
+        // The four Carnegie parts: each heading shows while the list is dragged down.
         for part in 1...4 { scrollTo(element(AccessibilityID.Advice.part(part))) }
         // Today's card can lie in any part, and the list builds its rows lazily: look for the mark down the list, then up again.
         let today = element(AccessibilityID.Advice.todayRow)
@@ -126,5 +126,28 @@ final class AdviceUITests: UITestCase {
         mainSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         waitUntilGone(app.switches[AccessibilityID.Advice.showsInMorning])
         XCTAssertFalse(app.switches[AccessibilityID.Advice.showsInPlan].exists, "The place switches stay after the main switch went off")
+    }
+}
+
+
+/// Exercise a law with no question, motto or practice prompt. The clock cannot change the chosen format.
+final class AdviceLawUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        Self.morningClockArguments + ["-TagwerkUITestAdvice", "-TagwerkUITestAdviceCard", "109"]
+    }
+
+    func testLawShowsTypedSectionsAndReturnsToFront() {
+        onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true).tap()
+        let front = app.staticTexts["advice.section.law"]
+        XCTAssertTrue(front.waitForExistence(timeout: Self.timeout))
+        app.buttons[AccessibilityID.Advice.showAnswer].tap()
+        let origin = app.staticTexts["advice.section.origin"]
+        XCTAssertTrue(origin.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts[AccessibilityID.Advice.motto].exists)
+        XCTAssertFalse(app.staticTexts[AccessibilityID.Advice.sectionPractice].exists)
+        let back = app.buttons[AccessibilityID.Advice.hideAnswer]
+        scrollTo(back)
+        back.tap()
+        XCTAssertTrue(front.waitForExistence(timeout: Self.timeout))
     }
 }
