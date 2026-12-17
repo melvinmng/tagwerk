@@ -209,18 +209,18 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         let picker = app.descendants(matching: .any)[AccessibilityID.SettingsWaiting.defaultFollowUp].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: Self.timeout), "The picker \"Nachfassen vorausgewählt\" is not in the settings")
         eventually("The picker is not on screen") { picker.isHittable }
-        XCTAssertTrue(picker.label.contains("In 3 Tagen") || (picker.value as? String) == "In 3 Tagen",
+        XCTAssertTrue(picker.label.contains("3 Tage vorher") || (picker.value as? String) == "3 Tage vorher",
                       "The default is not three days: \(picker.label) / \(String(describing: picker.value))")
         picker.tap()
-        let week = app.buttons["In 1 Woche"].firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout), "The menu does not offer \"In 1 Woche\"")
+        let week = app.buttons["7 Tage vorher"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: Self.timeout), "The menu does not offer \"7 Tage vorher\"")
         XCTAssertTrue(app.buttons["Ohne"].firstMatch.exists, "The menu does not offer \"Ohne\"")
         week.tap()
-        eventually("The picker did not take the choice") { picker.label.contains("In 1 Woche") || (picker.value as? String) == "In 1 Woche" }
+        eventually("The picker did not take the choice") { picker.label.contains("7 Tage vorher") || (picker.value as? String) == "7 Tage vorher" }
         openTasks()
         scrollClearOfTabBar(row("Literatur sichten")).press(forDuration: 1.0)
         menuButton("Warte auf …").tap()
-        let weekChoice = app.buttons[AccessibilityID.Waiting.followUpChoice("7")].firstMatch
+        let weekChoice = app.buttons[AccessibilityID.Waiting.followUpChoice("before-7")].firstMatch
         XCTAssertTrue(weekChoice.waitForExistence(timeout: Self.timeout), "The waiting sheet did not open")
         XCTAssertTrue(weekChoice.isSelected, "The waiting sheet did not use the saved default")
     }

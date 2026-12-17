@@ -8,4 +8,5 @@ struct WaitingDraft: Sendable, Hashable {
     var friendID: UUID?
     var note: String = ""
     var followUp: PlanDay?
+    var leadDays: Int?
 }

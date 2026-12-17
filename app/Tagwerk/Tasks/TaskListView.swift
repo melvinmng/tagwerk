@@ -328,10 +328,7 @@ struct TaskListView: View {
             Button("Datum wählen …") { pickingDateFor = item }
         }
         .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
-            Button("Morgen") { Task { await environment.waiting.moveFollowUp(item, inDays: 1) } }
-            Button("In 3 Tagen") { Task { await environment.waiting.moveFollowUp(item, inDays: 3) } }
-            Button("In 1 Woche") { Task { await environment.waiting.moveFollowUp(item, inDays: 7) } }
-            Button("Datum wählen …") { environment.waiting.askMoveDate(item) }
+            WaitingMoveButtons(item: item)
         }
         .confirmationDialog(WaitingModel.answerQuestion(for: item), isPresented: answerBinding(for: item),
                             titleVisibility: .visible) {

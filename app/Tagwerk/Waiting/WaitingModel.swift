@@ -124,10 +124,13 @@ final class WaitingModel {
         var created: [TaskID] = []
         for task in eligible {
             if let old = store.mark(for: task.id) { previous.append(old) } else { created.append(task.id) }
-            store.set(draft, for: task)
+            var value = draft
+            if eligible.count > 1, let lead = draft.leadDays {
+                value.followUp = WaitingDefaultFollowUp.date(days: lead, due: task.due, since: planning.today, calendar: planning.calendar)
+            }
+            store.set(value, for: task)
         }
-        let today = planning.today
-        let resting = eligible.filter { WaitingRule.state(followUp: draft.followUp, due: $0.due, today: today) == .dormant }.map(\.id)
+        let resting = eligible.filter { taskList.waitingState(of: $0) == .dormant }.map(\.id)
         var removedDays: [TaskID: PlanDay] = [:]
         if !resting.isEmpty { removedDays = await planning.releaseForWaiting(resting, deleteFutureBlocks: deleteFutureBlocks) }
         let title = eligible.count == 1 ? eligible[0].title : String(localized: "\(eligible.count) Aufgaben")
@@ -149,7 +152,7 @@ final class WaitingModel {
             let draft = entry.draft
             if let existing = entry.existing,
                WaitingDraft(personName: existing.personName, friendID: existing.friendID, note: existing.note,
-                            followUp: existing.followUp) == draft {
+                            followUp: existing.followUp, leadDays: existing.leadDays.flatMap { $0 > 0 ? $0 : nil }) == draft {
                 // A deadline edit can put a task to rest without changing the waiting mark.
                 if let original = entry.tasks.first, !entry.rests(withDue: original.due), entry.rests(withDue: task.due) {
                     _ = await planning.releaseForWaiting([task.id], deleteFutureBlocks: entry.deletesBlocks)
@@ -168,10 +171,17 @@ final class WaitingModel {
         }
     }
 
+    /// Keep a relative choice attached to the deadline across future source updates.
+    func moveFollowUp(_ item: TaskItem, beforeDue days: Int) async {
+        guard let due = item.due, days > 0 else { return }
+        let date = WaitingDefaultFollowUp.date(days: days, due: due, since: planning.today, calendar: planning.calendar)
+        await moveFollowUp(item, to: date, leadDays: days)
+    }
+
     /// "Nachfassen verschieben": a new follow-up day (`nil` = none). A task that rests afterwards loses its planned day from today on.
-    func moveFollowUp(_ item: TaskItem, to day: PlanDay?) async {
+    func moveFollowUp(_ item: TaskItem, to day: PlanDay?, leadDays: Int? = nil) async {
         guard let old = store.mark(for: item.id) else { return }
-        store.setFollowUp(day, for: item.id)
+        store.setFollowUp(day, for: item.id, leadDays: leadDays)
         var removed: [TaskID: PlanDay] = [:]
         if !old.isGitHubFollowUp && WaitingRule.state(followUp: day, due: item.due, today: planning.today) == .dormant {
             removed = await planning.releaseForWaiting([item.id], deleteFutureBlocks: false)
