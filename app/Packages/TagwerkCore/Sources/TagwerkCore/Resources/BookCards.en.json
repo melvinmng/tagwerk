@@ -1,0 +1,2124 @@
+[
+  {
+    "number": 5,
+    "kind": "habit",
+    "name": "Atomic Habits",
+    "author": "James Clear",
+    "unit": "Method",
+    "headings": {
+      "problem": "Problem",
+      "principle": "Principle",
+      "mechanism": "How it works",
+      "example": "Example",
+      "implementation": "Implementation"
+    },
+    "cards": [
+      {
+        "number": 31,
+        "ordinal": 1,
+        "title": "Small gains",
+        "fields": {
+          "problem": "One practice session changes little.",
+          "principle": "Repeat small improvements.",
+          "mechanism": "Skills acquired today make the next session easier.",
+          "example": "Five new words make a longer text accessible tomorrow.",
+          "implementation": "Choose a small step you can repeat regularly."
+        }
+      },
+      {
+        "number": 32,
+        "ordinal": 2,
+        "title": "Delayed results",
+        "fields": {
+          "problem": "Practice seems to produce little progress.",
+          "principle": "Allow for a lag in results.",
+          "mechanism": "Several skills may need to converge before results show.",
+          "example": "Playing a whole piece takes many rehearsals.",
+          "implementation": "Track difficult bars individually and revisit the whole piece regularly."
+        }
+      },
+      {
+        "number": 33,
+        "ordinal": 3,
+        "title": "Systems and goals",
+        "fields": {
+          "problem": "The goal is clear but daily life stays the same.",
+          "principle": "Turn the goal into a routine.",
+          "mechanism": "The routine determines what happens regularly.",
+          "example": "A novel grows through daily writing sessions.",
+          "implementation": "Reserve a time slot and define the first task."
+        }
+      },
+      {
+        "number": 34,
+        "ordinal": 4,
+        "title": "Identity as a starting point",
+        "fields": {
+          "problem": "A resolution feels foreign.",
+          "principle": "Describe who you want to become.",
+          "mechanism": "A self-image provides a standard for many decisions.",
+          "example": "A dependable person flags delays early.",
+          "implementation": "Translate a desired trait into observable behavior."
+        }
+      },
+      {
+        "number": 35,
+        "ordinal": 5,
+        "title": "Votes for identity",
+        "fields": {
+          "problem": "A new identity feels implausible.",
+          "principle": "Collect small pieces of evidence through action.",
+          "mechanism": "Repeated experiences reshape perceived abilities.",
+          "example": "Each page supports a writer’s sense of identity.",
+          "implementation": "Record one concrete piece of evidence each evening."
+        }
+      },
+      {
+        "number": 36,
+        "ordinal": 6,
+        "title": "The habit loop",
+        "fields": {
+          "problem": "An action seems automatic.",
+          "principle": "Separate cue, craving, response and reward.",
+          "mechanism": "A satisfying outcome reinforces the link to the cue.",
+          "example": "A sound sparks curiosity, you open a chat and learn something new.",
+          "implementation": "Describe all four stages and change one."
+        }
+      },
+      {
+        "number": 37,
+        "ordinal": 7,
+        "title": "Habit scorecard",
+        "fields": {
+          "problem": "Automatic routines go unnoticed.",
+          "principle": "Log a typical day.",
+          "mechanism": "Rating actions reveals conflicts with a goal.",
+          "example": "Reading news over breakfast stretches the meal.",
+          "implementation": "Mark each step as helpful, neutral or unhelpful for your goal."
+        }
+      },
+      {
+        "number": 38,
+        "ordinal": 8,
+        "title": "Implementation intention",
+        "fields": {
+          "problem": "A vague resolution slips from mind.",
+          "principle": "Specify action, time and place.",
+          "mechanism": "A concrete situation recalls the decision.",
+          "example": "At six I practice vocabulary at my desk.",
+          "implementation": "Schedule the next session with a time and location."
+        }
+      },
+      {
+        "number": 39,
+        "ordinal": 9,
+        "title": "Habit stacking",
+        "fields": {
+          "problem": "A new action lacks a cue.",
+          "principle": "Attach it to an existing routine.",
+          "mechanism": "Finishing one action cues the next.",
+          "example": "After brushing my teeth I lay out clothes.",
+          "implementation": "Choose a reliable routine with the right frequency."
+        }
+      },
+      {
+        "number": 40,
+        "ordinal": 10,
+        "title": "Visible cues",
+        "fields": {
+          "problem": "Good intentions slip from view.",
+          "principle": "Place reminders where action happens.",
+          "mechanism": "A prominent cue prompts action at the right moment.",
+          "example": "The guitar sits beside a favorite chair.",
+          "implementation": "Put the necessary materials in sight today."
+        }
+      },
+      {
+        "number": 41,
+        "ordinal": 11,
+        "title": "One place per activity",
+        "fields": {
+          "problem": "Work and entertainment compete at the desk.",
+          "principle": "Separate contexts.",
+          "mechanism": "A familiar location can prime a particular activity.",
+          "example": "One chair is reserved for reading.",
+          "implementation": "If space is tight, use separate device profiles."
+        }
+      },
+      {
+        "number": 42,
+        "ordinal": 12,
+        "title": "Removing temptations",
+        "fields": {
+          "problem": "Every notification tests self-control.",
+          "principle": "Remove the cue.",
+          "mechanism": "Fewer cues mean fewer decisions about resisting.",
+          "example": "The phone stays in the hall during study time.",
+          "implementation": "Disable one unnecessary notification permanently."
+        }
+      },
+      {
+        "number": 43,
+        "ordinal": 13,
+        "title": "Temptation bundling",
+        "fields": {
+          "problem": "A useful task feels unappealing.",
+          "principle": "Pair it with something enjoyable.",
+          "mechanism": "Anticipation of the pleasure makes starting easier.",
+          "example": "An audiobook plays during chores.",
+          "implementation": "Choose two activities that work together without distraction."
+        }
+      },
+      {
+        "number": 44,
+        "ordinal": 14,
+        "title": "Social habits",
+        "fields": {
+          "problem": "A new routine feels unusual among peers.",
+          "principle": "Find a group where it is ordinary.",
+          "mechanism": "Belonging rewards participation.",
+          "example": "A running group meets every Wednesday.",
+          "implementation": "Try one session with people who share an interest."
+        }
+      },
+      {
+        "number": 45,
+        "ordinal": 15,
+        "title": "Underlying motives",
+        "fields": {
+          "problem": "An unwanted action returns.",
+          "principle": "Identify the state you seek.",
+          "mechanism": "Different actions can meet the same need.",
+          "example": "A call replaces scrolling when lonely.",
+          "implementation": "Name the need and test an alternative."
+        }
+      },
+      {
+        "number": 46,
+        "ordinal": 16,
+        "title": "Reframing expectations",
+        "fields": {
+          "problem": "A task feels like pure obligation.",
+          "principle": "Name a personal gain as well.",
+          "mechanism": "Expected outcomes influence willingness to begin.",
+          "example": "Practice lets me finally learn my favorite song.",
+          "implementation": "State one honest reason the effort matters."
+        }
+      },
+      {
+        "number": 47,
+        "ordinal": 17,
+        "title": "Practice and preparation",
+        "fields": {
+          "problem": "Planning displaces execution.",
+          "principle": "Separate preparation from meaningful action.",
+          "mechanism": "Doing the task provides feedback on the actual skill.",
+          "example": "A solved problem reveals more than a sorted task list.",
+          "implementation": "End planning with a concrete attempt."
+        }
+      },
+      {
+        "number": 48,
+        "ordinal": 18,
+        "title": "Counting repetitions",
+        "fields": {
+          "problem": "A month has passed but the routine feels unfamiliar.",
+          "principle": "Look at opportunities to repeat.",
+          "mechanism": "Calendar days alone provide no practice.",
+          "example": "Four Sundays yield four sessions.",
+          "implementation": "Count actual attempts and compare similar situations."
+        }
+      },
+      {
+        "number": 49,
+        "ordinal": 19,
+        "title": "Reducing friction",
+        "fields": {
+          "problem": "Starting requires many preliminary steps.",
+          "principle": "Simplify the path to action.",
+          "mechanism": "Each unnecessary step offers a chance to quit.",
+          "example": "A packed bag waits by the door.",
+          "implementation": "Remove one obstacle and prepare the next start as you finish."
+        }
+      },
+      {
+        "number": 50,
+        "ordinal": 20,
+        "title": "The two-minute rule",
+        "fields": {
+          "problem": "The size of a task feels daunting.",
+          "principle": "Shrink the entry step to two minutes or less.",
+          "mechanism": "Starting regularly can be practiced before endurance.",
+          "example": "A chapter becomes a single page at first.",
+          "implementation": "Define a short version you may stop after completing."
+        }
+      },
+      {
+        "number": 51,
+        "ordinal": 21,
+        "title": "Commitment devices",
+        "fields": {
+          "problem": "Time pressure favors the easiest option.",
+          "principle": "Shape later choices in advance.",
+          "mechanism": "An earlier decision changes the available options.",
+          "example": "A booked class already has a place in the calendar.",
+          "implementation": "Choose a voluntary commitment with affordable costs."
+        }
+      },
+      {
+        "number": 52,
+        "ordinal": 22,
+        "title": "Automation",
+        "fields": {
+          "problem": "Recurring decisions are forgotten.",
+          "principle": "Delegate predictable steps to a system.",
+          "mechanism": "One setup triggers many repetitions.",
+          "example": "A backup runs automatically every night.",
+          "implementation": "Automate a stable process and check its outcome regularly."
+        }
+      },
+      {
+        "number": 53,
+        "ordinal": 23,
+        "title": "Immediate rewards",
+        "fields": {
+          "problem": "The benefits of good habits lie far ahead.",
+          "principle": "Add immediate positive feedback.",
+          "mechanism": "A pleasant outcome encourages repetition.",
+          "example": "After practice I listen to a favorite piece.",
+          "implementation": "Choose a reward compatible with the desired identity."
+        }
+      },
+      {
+        "number": 54,
+        "ordinal": 24,
+        "title": "Habit tracking",
+        "fields": {
+          "problem": "Small wins go unnoticed.",
+          "principle": "Record a few important actions.",
+          "mechanism": "Visible progress provides both cue and reward.",
+          "example": "Each workout earns a calendar dot.",
+          "implementation": "Mark the action immediately and occasionally check quality."
+        }
+      },
+      {
+        "number": 55,
+        "ordinal": 25,
+        "title": "Recovering from a lapse",
+        "fields": {
+          "problem": "One missed session leads to quitting.",
+          "principle": "Return at the next suitable opportunity.",
+          "mechanism": "One lapse need not become a pattern.",
+          "example": "After a trip reading resumes with one page.",
+          "implementation": "Plan the restart and allow necessary recovery."
+        }
+      },
+      {
+        "number": 56,
+        "ordinal": 26,
+        "title": "Accountability",
+        "fields": {
+          "problem": "The cost of delay feels abstract.",
+          "principle": "Agree on a check-in with observable criteria.",
+          "mechanism": "Another person makes progress easy to discuss promptly.",
+          "example": "Two friends compare practice times on Fridays.",
+          "implementation": "Agree on an action, a date and a fair response to lapses."
+        }
+      },
+      {
+        "number": 57,
+        "ordinal": 27,
+        "title": "Finding a fit",
+        "fields": {
+          "problem": "Someone else’s routine fits poorly.",
+          "principle": "Explore alternatives and develop a good match.",
+          "mechanism": "Interests and circumstances change the effort required.",
+          "example": "Cycling feels more enjoyable than a treadmill.",
+          "implementation": "Compare two routes to one goal for effort and enjoyment."
+        }
+      },
+      {
+        "number": 58,
+        "ordinal": 28,
+        "title": "The Goldilocks rule",
+        "fields": {
+          "problem": "Easy tasks bore and hard ones discourage.",
+          "principle": "Practice just beyond current ability.",
+          "mechanism": "Attainable challenges offer meaningful feedback.",
+          "example": "A musician raises the tempo by a few beats.",
+          "implementation": "Change one difficulty factor and observe the error rate."
+        }
+      },
+      {
+        "number": 59,
+        "ordinal": 29,
+        "title": "Reviewing routines",
+        "fields": {
+          "problem": "Automated mistakes go unnoticed.",
+          "principle": "Pair habit with deliberate reflection.",
+          "mechanism": "Conscious correction keeps repetition from becoming the sole standard.",
+          "example": "A recording reveals recurring presentation errors.",
+          "implementation": "Review one outcome monthly and choose a specific correction."
+        }
+      },
+      {
+        "number": 60,
+        "ordinal": 30,
+        "title": "A flexible identity",
+        "fields": {
+          "problem": "A role ends and the usual routine goes with it.",
+          "principle": "Define identity through the underlying quality.",
+          "mechanism": "Several activities can express the same trait.",
+          "example": "After competition ends the enjoyment of regular movement remains.",
+          "implementation": "Describe yourself in terms that survive a change of role."
+        }
+      }
+    ]
+  },
+  {
+    "number": 6,
+    "kind": "power",
+    "name": "The 48 Laws of Power",
+    "author": "Robert Greene",
+    "unit": "Law of power",
+    "headings": {
+      "law": "The law",
+      "background": "Strategic background",
+      "mechanism": "Psychological mechanism",
+      "history": "Historical example in Greene",
+      "violation": "Ignoring the law",
+      "limits": "Reversal and limits"
+    },
+    "cards": [
+      {
+        "number": 61,
+        "ordinal": 1,
+        "title": "Outshining a superior",
+        "fields": {
+          "law": "Greene advises against eclipsing a superior.",
+          "background": "The person deciding promotions may see talent as competition.",
+          "mechanism": "Public comparisons threaten status.",
+          "history": "Greene reads Fouquet’s lavish party as a slight to Louis XIV.",
+          "violation": "A brilliant performance can cost you sponsorship.",
+          "limits": "Confident leaders often seek people with greater expertise."
+        }
+      },
+      {
+        "number": 62,
+        "ordinal": 2,
+        "title": "Friends and former enemies",
+        "fields": {
+          "law": "Greene sometimes trusts a converted rival over a friend.",
+          "background": "A former opponent has a reason to prove loyalty.",
+          "mechanism": "Familiarity can breed entitlement.",
+          "history": "Michael III promoted his friend Basil, who eventually overthrew him.",
+          "violation": "Affection can obscure warning signs.",
+          "limits": "Changing sides once hardly proves lasting loyalty."
+        }
+      },
+      {
+        "number": 63,
+        "ordinal": 3,
+        "title": "Hidden intentions",
+        "fields": {
+          "law": "Greene recommends disguising the real objective.",
+          "background": "A visible plan gives opponents time to respond.",
+          "mechanism": "One plausible explanation draws attention away from other motives.",
+          "history": "Bismarck opposed a war he considered desirable at a later date.",
+          "violation": "An early announcement can unite opposition.",
+          "limits": "Misleading allies can cost their trust."
+        }
+      },
+      {
+        "number": 64,
+        "ordinal": 4,
+        "title": "The power of brevity",
+        "fields": {
+          "law": "Greene favors saying less than expected.",
+          "background": "Each additional statement narrows a speaker’s options.",
+          "mechanism": "Listeners often fill conversational gaps themselves.",
+          "history": "Louis XIV kept petitioners guessing with terse replies.",
+          "violation": "In Greene’s account, a speech costs Coriolanus political support.",
+          "limits": "Silence during a crisis can look like confusion."
+        }
+      },
+      {
+        "number": 65,
+        "ordinal": 5,
+        "title": "Reputation as protection",
+        "fields": {
+          "law": "Greene treats reputation as a defense against attack.",
+          "background": "Past success shapes what rivals think possible.",
+          "mechanism": "Expectations color ambiguous evidence.",
+          "history": "In the legend, Zhuge Liang opens the city gates. His reputation makes the enemy suspect a trap.",
+          "violation": "A damaged reputation casts suspicion on innocent mistakes.",
+          "limits": "Fresh evidence can overturn old expectations."
+        }
+      },
+      {
+        "number": 66,
+        "ordinal": 6,
+        "title": "Public attention",
+        "fields": {
+          "law": "Greene sees value even in controversial publicity.",
+          "background": "Those who command attention shape public debate.",
+          "mechanism": "Unresolved contradictions spark curiosity.",
+          "history": "Barnum turned controversy over his exhibits into publicity.",
+          "violation": "Unknown offerings are easily overlooked.",
+          "limits": "A scandal can raise visibility while destroying trust."
+        }
+      },
+      {
+        "number": 67,
+        "ordinal": 7,
+        "title": "Taking credit for others’ work",
+        "fields": {
+          "law": "Greene describes powerful people using others’ labor and claiming the credit.",
+          "background": "Whoever presents a result often controls the story of its creation.",
+          "mechanism": "Visibility gets mistaken for authorship.",
+          "history": "Greene contrasts Tesla’s engineering work with Edison’s public standing.",
+          "violation": "Hidden contributions fade from memory.",
+          "limits": "Clear attribution protects contributors. Appropriation undermines cooperation."
+        }
+      },
+      {
+        "number": 68,
+        "ordinal": 8,
+        "title": "Who comes to whom",
+        "fields": {
+          "law": "Greene wants opponents to act on ground he controls.",
+          "background": "Whoever sets the occasion and place can prepare.",
+          "mechanism": "An enticing prize distracts from the terms.",
+          "history": "Greene reads Napoleon’s return from Elba as a chance for his opponents to end his rule for good.",
+          "violation": "Chasing every opportunity hands others the schedule.",
+          "limits": "Waiting loses opportunities when nobody needs the offer."
+        }
+      },
+      {
+        "number": 69,
+        "ordinal": 9,
+        "title": "Demonstration over debate",
+        "fields": {
+          "law": "Greene favors demonstration over argument.",
+          "background": "A contest over who is right creates losers.",
+          "mechanism": "Direct observation lets people change their minds gracefully.",
+          "history": "In the David anecdote, Michelangelo drops marble dust. Soderini thinks the nose has been altered.",
+          "violation": "Winning a debate can leave resentment.",
+          "limits": "The anecdote also shows how a demonstration can mislead."
+        }
+      },
+      {
+        "number": 70,
+        "ordinal": 10,
+        "title": "Contagious conflict",
+        "fields": {
+          "law": "Greene warns against people who repeatedly draw others into crises.",
+          "background": "Social ties transmit the costs of other people’s disputes.",
+          "mechanism": "Loyalty makes withdrawal harder.",
+          "history": "Greene links Ludwig I’s relationship with Lola Montez to his political crisis.",
+          "violation": "Someone else’s dispute becomes your obligation.",
+          "limits": "Misfortune alone says nothing about character. Greene selects one-sided cases."
+        }
+      },
+      {
+        "number": 71,
+        "ordinal": 11,
+        "title": "Power through dependence",
+        "fields": {
+          "law": "Greene advises keeping others dependent on your services.",
+          "background": "Scarce skills shift bargaining power.",
+          "mechanism": "Fear of loss can bind people more closely than gratitude.",
+          "history": "Greene describes Bismarck making himself politically indispensable to Wilhelm I.",
+          "violation": "Replaceable advisers lose leverage once a task is complete.",
+          "limits": "Artificial bottlenecks weaken teams and encourage a search for substitutes."
+        }
+      },
+      {
+        "number": 72,
+        "ordinal": 12,
+        "title": "Selective honesty",
+        "fields": {
+          "law": "Greene shows how one honest gesture can conceal a deception.",
+          "background": "Trust reduces scrutiny.",
+          "mechanism": "One act becomes a verdict on character.",
+          "history": "Victor Lustig returned Capone’s money and earned a reward for his apparent honesty.",
+          "violation": "Generalizing from one signal hides possible self-interest.",
+          "limits": "Trust calls for independent evidence over time."
+        }
+      },
+      {
+        "number": 73,
+        "ordinal": 13,
+        "title": "Self-interest in requests",
+        "fields": {
+          "law": "Greene favors future benefits over past favors when asking for help.",
+          "background": "Both parties need a reason to form an alliance.",
+          "mechanism": "Expected gains can outweigh debts of gratitude.",
+          "history": "Corcyra offered Athens the strategic value of its fleet, while Corinth cited past services.",
+          "violation": "Reminders of favors can sound like demands.",
+          "limits": "Solidarity and shared values can also sustain cooperation."
+        }
+      },
+      {
+        "number": 74,
+        "ordinal": 14,
+        "title": "Friendliness as cover",
+        "fields": {
+          "law": "Greene describes feigned friendship as a way to gather intelligence.",
+          "background": "Private knowledge gives a negotiator an advantage.",
+          "mechanism": "Intimacy lowers caution.",
+          "history": "Art dealer Duveen obtained information about prospective buyers’ tastes and travel plans.",
+          "violation": "An apparently chance encounter may have been carefully arranged.",
+          "limits": "Covert inquiries violate privacy and jeopardize trust."
+        }
+      },
+      {
+        "number": 75,
+        "ordinal": 15,
+        "title": "Total elimination",
+        "fields": {
+          "law": "Greene calls for denying rivals any chance of returning.",
+          "background": "He treats rivalry as a lasting contest for an indivisible position.",
+          "mechanism": "Humiliation can intensify a desire for revenge.",
+          "history": "Xiang Yu repeatedly let Liu Bang escape and later lost the struggle for power.",
+          "violation": "Greene sees sparing the rival as a risk to the victor.",
+          "limits": "Assuming permanent hostility can escalate violence and foreclose reconciliation."
+        }
+      },
+      {
+        "number": 76,
+        "ordinal": 16,
+        "title": "The value of absence",
+        "fields": {
+          "law": "Greene sees temporary withdrawal as a source of esteem.",
+          "background": "Constant availability can obscure a contribution.",
+          "mechanism": "Familiarity dulls attention.",
+          "history": "In the tale of troubadour Guillaume de Balaun, separation intensifies longing.",
+          "violation": "A constant presence can be taken for granted.",
+          "limits": "Without an existing bond, absence easily leads to being forgotten."
+        }
+      },
+      {
+        "number": 77,
+        "ordinal": 17,
+        "title": "Unpredictability",
+        "fields": {
+          "law": "Greene describes unpredictability as intimidation.",
+          "background": "Breaking patterns complicates a rival’s planning.",
+          "mechanism": "Uncertainty consumes attention.",
+          "history": "Greene says Fischer’s shifting demands before the 1972 chess championship unsettled Spassky.",
+          "violation": "Rigid routines make reactions predictable.",
+          "limits": "In teams, unpredictability can destroy trust and coordination."
+        }
+      },
+      {
+        "number": 78,
+        "ordinal": 18,
+        "title": "The danger of isolation",
+        "fields": {
+          "law": "Greene warns against retreating into a fortress.",
+          "background": "Isolation cuts off informants and allies.",
+          "mechanism": "A closed circle reinforces fears.",
+          "history": "Qin Shi Huang concealed his whereabouts and grew dependent on a few confidants.",
+          "violation": "Warnings arrive too late.",
+          "limits": "Temporary retreat can support focused thought."
+        }
+      },
+      {
+        "number": 79,
+        "ordinal": 19,
+        "title": "Offending the wrong person",
+        "fields": {
+          "law": "Greene warns against underestimating how someone will react.",
+          "background": "Some people pursue a grievance for years.",
+          "mechanism": "Wounded pride can outweigh material costs.",
+          "history": "After being defrauded, J. Frank Norfleet pursued the swindlers far beyond his original loss.",
+          "violation": "A small gain can trigger a lasting feud.",
+          "limits": "Categories cannot replace knowledge of the individual."
+        }
+      },
+      {
+        "number": 80,
+        "ordinal": 20,
+        "title": "Staying uncommitted",
+        "fields": {
+          "law": "Greene treats commitment as a scarce resource.",
+          "background": "Several parties compete while a decision remains open.",
+          "mechanism": "Anticipation sustains courtship.",
+          "history": "Elizabeth I kept marriage negotiations open, preserving diplomatic options.",
+          "violation": "Early commitment can draw someone into others’ disputes.",
+          "limits": "Never committing drives reliable partners away."
+        }
+      },
+      {
+        "number": 81,
+        "ordinal": 21,
+        "title": "Feigning inferiority",
+        "fields": {
+          "law": "Greene shows how apparent naivety disarms others.",
+          "background": "An underestimated opponent receives less scrutiny.",
+          "mechanism": "Feeling superior weakens skepticism.",
+          "history": "Arnold and Slack appeared to be unsophisticated prospectors in the American diamond hoax.",
+          "violation": "Experts thought themselves too clever to be fooled.",
+          "limits": "Roles built on trust often require visible expertise."
+        }
+      },
+      {
+        "number": 82,
+        "ordinal": 22,
+        "title": "Tactical surrender",
+        "fields": {
+          "law": "Greene treats surrender as a way to buy time.",
+          "background": "A weaker party can defer an unfavorable confrontation.",
+          "mechanism": "Apparent victory may ease pressure from the stronger side.",
+          "history": "Greene contrasts the fate of Melos with the possibility of initially submitting to Athens.",
+          "violation": "Symbolic resistance can exhaust future options.",
+          "limits": "Submission may be irreversible. The alternative history remains hypothetical."
+        }
+      },
+      {
+        "number": 83,
+        "ordinal": 23,
+        "title": "Concentrating resources",
+        "fields": {
+          "law": "Greene favors directing resources toward a decisive priority.",
+          "background": "Scattered efforts may lack strength everywhere.",
+          "mechanism": "Attention and capital are finite.",
+          "history": "The Rothschilds coordinated several European branches through close family ties.",
+          "violation": "Unrelated projects compete for the same resources.",
+          "limits": "Dependence on one source of income increases exposure to failure."
+        }
+      },
+      {
+        "number": 84,
+        "ordinal": 24,
+        "title": "The art of court politics",
+        "fields": {
+          "law": "Greene describes influence through tact and indirect criticism.",
+          "background": "Rank and access determine who gets heard at court.",
+          "mechanism": "Saving face makes concessions easier.",
+          "history": "Greene says Mansart left room in his designs for Louis XIV to suggest improvements.",
+          "violation": "Public corrections can turn technical issues into status contests.",
+          "limits": "Diplomatic silence about serious mistakes can cause harm."
+        }
+      },
+      {
+        "number": 85,
+        "ordinal": 25,
+        "title": "Reinventing oneself",
+        "fields": {
+          "law": "Greene advocates shaping one’s public role.",
+          "background": "Assigned roles limit available opportunities.",
+          "mechanism": "Repeated appearances shape expectations.",
+          "history": "Caesar built a political profile through public games and staged appearances.",
+          "violation": "Accepting every label leaves others in charge of expectations.",
+          "limits": "A role loses credibility without matching achievements."
+        }
+      },
+      {
+        "number": 86,
+        "ordinal": 26,
+        "title": "Keeping hands clean",
+        "fields": {
+          "law": "Greene describes rulers shifting blame to proxies.",
+          "background": "Authority and visible execution sit with different people.",
+          "mechanism": "Anger focuses on the visible actor.",
+          "history": "Cesare Borgia delegated harsh rule in Romagna to Remirro de Orco and later had him executed.",
+          "violation": "Focusing only on execution hides who gave the orders.",
+          "limits": "Delegation leaves responsibility intact. Decision records reveal it."
+        }
+      },
+      {
+        "number": 87,
+        "ordinal": 27,
+        "title": "The need to believe",
+        "fields": {
+          "law": "Greene describes promises of salvation creating dependent followers.",
+          "background": "Shared rituals can consolidate a leader’s authority.",
+          "mechanism": "Belonging makes public doubt costly.",
+          "history": "Mesmer’s theatrical group sessions made his healing claims persuasive.",
+          "violation": "Enthusiasm can be mistaken for efficacy.",
+          "limits": "Independent scrutiny and freedom to leave limit abuse."
+        }
+      },
+      {
+        "number": 88,
+        "ordinal": 28,
+        "title": "Acting boldly",
+        "fields": {
+          "law": "Greene favors decisive action once a course is chosen.",
+          "background": "Hesitation gives others time to take the initiative.",
+          "mechanism": "Confidence can look like legitimacy.",
+          "history": "Lustig posed as the official responsible for a supposed sale of the Eiffel Tower.",
+          "violation": "Hesitation can amplify doubts about a plan.",
+          "limits": "Confidence proves neither authority nor competence."
+        }
+      },
+      {
+        "number": 89,
+        "ordinal": 29,
+        "title": "Planning through the end",
+        "fields": {
+          "law": "Greene calls for planning beyond success.",
+          "background": "A newly gained advantage must be sustainable.",
+          "mechanism": "Anticipation narrows attention to the first win.",
+          "history": "Balboa reached the Pacific but failed to secure his position against rivals at court.",
+          "violation": "Someone else can reap the rewards.",
+          "limits": "An end goal needs room for unexpected developments."
+        }
+      },
+      {
+        "number": 90,
+        "ordinal": 30,
+        "title": "Apparent ease",
+        "fields": {
+          "law": "Greene advises concealing the effort behind a feat.",
+          "background": "An invisible process is harder to imitate.",
+          "mechanism": "Ease suggests exceptional talent.",
+          "history": "Houdini concealed the extensive preparation behind his escapes.",
+          "violation": "Revealing the trick can diminish wonder.",
+          "limits": "In teaching, seeing the process is often the point."
+        }
+      },
+      {
+        "number": 91,
+        "ordinal": 31,
+        "title": "Controlling the options",
+        "fields": {
+          "law": "Greene locates power in setting the choices.",
+          "background": "Several offers may serve the same interest.",
+          "mechanism": "A sense of choice hides a shared premise.",
+          "history": "Ivan IV withdrew and made sweeping powers a condition of his requested return.",
+          "violation": "Comparing only the offers obscures the option to refuse.",
+          "limits": "Independent alternatives reopen the decision."
+        }
+      },
+      {
+        "number": 92,
+        "ordinal": 32,
+        "title": "The appeal of fantasy",
+        "fields": {
+          "law": "Greene sees wishful images as a source of influence.",
+          "background": "The harsher reality feels, the more attractive an effortless solution becomes.",
+          "mechanism": "Hope displaces scrutiny.",
+          "history": "The alchemist Bragadino promised Venice new wealth by making gold.",
+          "violation": "Those captivated by hope ask for proof too late.",
+          "limits": "When results come due, the illusion may collapse."
+        }
+      },
+      {
+        "number": 93,
+        "ordinal": 33,
+        "title": "Personal vulnerabilities",
+        "fields": {
+          "law": "Greene sees unmet needs as leverage.",
+          "background": "A private motive can outweigh an official goal.",
+          "mechanism": "Recognition matters most where it is scarce.",
+          "history": "Greene credits Richelieu with winning the queen mother’s favor by stressing her political importance.",
+          "violation": "Formal roles alone obscure personal ties.",
+          "limits": "Guesses about vulnerabilities can be wrong. Exploitation can provoke a backlash."
+        }
+      },
+      {
+        "number": 94,
+        "ordinal": 34,
+        "title": "A regal bearing",
+        "fields": {
+          "law": "Greene argues that the standing people claim shapes their treatment.",
+          "background": "Conduct helps negotiate status.",
+          "mechanism": "People read social expectations from self-respect.",
+          "history": "Columbus demanded titles and extensive rights before his voyage.",
+          "violation": "Underselling oneself can cap the other party’s offer.",
+          "limits": "Excessive demands can look arrogant."
+        }
+      },
+      {
+        "number": 95,
+        "ordinal": 35,
+        "title": "Timing",
+        "fields": {
+          "law": "Greene distinguishes patient waiting from swift action.",
+          "background": "A shift in power changes the value of the same decision.",
+          "mechanism": "Impatience makes an early signal seem conclusive.",
+          "history": "Fouché repeatedly timed changes of allegiance in revolutionary France.",
+          "violation": "Premature commitment ties a person to uncertain developments.",
+          "limits": "Waiting too long sacrifices brief opportunities."
+        }
+      },
+      {
+        "number": 96,
+        "ordinal": 36,
+        "title": "Withholding attention",
+        "fields": {
+          "law": "Greene recommends publicly dismissing what is out of reach.",
+          "background": "A visible reaction can elevate a rival.",
+          "mechanism": "Attention signals importance.",
+          "history": "Greene argues that the failed US expedition against Pancho Villa raised his standing.",
+          "violation": "An outsized response can make a minor rival famous.",
+          "limits": "Ignored risks can grow and still require monitoring."
+        }
+      },
+      {
+        "number": 97,
+        "ordinal": 37,
+        "title": "Power through spectacle",
+        "fields": {
+          "law": "Greene describes images and rituals as vehicles of authority.",
+          "background": "A spectacle gives abstract claims visible form.",
+          "mechanism": "Awe can displace critical questions.",
+          "history": "Weisleder staged supposed moonlight cures in Berlin.",
+          "violation": "Focusing only on arguments misses the influence of the setting.",
+          "limits": "Striking imagery provides no evidence of efficacy."
+        }
+      },
+      {
+        "number": 98,
+        "ordinal": 38,
+        "title": "Belief and convention",
+        "fields": {
+          "law": "Greene separates private conviction from public conformity.",
+          "background": "Breaking a norm can put group membership in question.",
+          "mechanism": "Difference is easily read as contempt.",
+          "history": "Pausanias aroused suspicion in Sparta by adopting Persian dress and customs.",
+          "violation": "The form of a message can eclipse its substance.",
+          "limits": "Open dissent matters when silence sustains injustice."
+        }
+      },
+      {
+        "number": 99,
+        "ordinal": 39,
+        "title": "Provocation and control",
+        "fields": {
+          "law": "Greene describes deliberate provocation as a way to unsettle rivals.",
+          "background": "An emotional reaction may reveal priorities.",
+          "mechanism": "Anger narrows attention to the immediate insult.",
+          "history": "Napoleon berated Talleyrand before witnesses while Talleyrand remained calm.",
+          "violation": "The emperor’s loss of composure became a public event in itself.",
+          "limits": "Provocation can escalate. Composure alone proves little."
+        }
+      },
+      {
+        "number": 100,
+        "ordinal": 40,
+        "title": "The cost of a gift",
+        "fields": {
+          "law": "Greene warns of obligations hidden in apparently free benefits.",
+          "background": "A benefactor may expect loyalty.",
+          "mechanism": "Reciprocity creates a sense of debt.",
+          "history": "Satirist Aretino cultivated several patrons, reducing dependence on any one of them.",
+          "violation": "Dependency can make later decisions costly.",
+          "limits": "Gifts can also express genuine solidarity."
+        }
+      },
+      {
+        "number": 101,
+        "ordinal": 41,
+        "title": "A predecessor’s shadow",
+        "fields": {
+          "law": "Greene advises successors to develop a distinct identity.",
+          "background": "A famous predecessor sets the standard of comparison.",
+          "mechanism": "Memory idealizes earlier success.",
+          "history": "Greene portrays Louis XV in the long shadow of Louis XIV.",
+          "violation": "Pure imitation turns differences into apparent shortcomings.",
+          "limits": "Effective institutions merit protection through leadership changes."
+        }
+      },
+      {
+        "number": 102,
+        "ordinal": 42,
+        "title": "A group and its center",
+        "fields": {
+          "law": "Greene describes removing a key figure to divide a group.",
+          "background": "Loose coalitions often depend on a broker.",
+          "mechanism": "A shared focal point makes coordination easier.",
+          "history": "Athens used ostracism to exile influential citizens temporarily.",
+          "violation": "Looking only at individual followers obscures their connections.",
+          "limits": "Decentralized groups persist. Exclusion can strengthen solidarity."
+        }
+      },
+      {
+        "number": 103,
+        "ordinal": 43,
+        "title": "Hearts and minds",
+        "fields": {
+          "law": "Greene considers emotional allegiance more durable than forced compliance.",
+          "background": "Rule needs support beyond immediate supervision.",
+          "mechanism": "Perceived indifference creates distance.",
+          "history": "Greene interprets Marie Antoinette’s distance from the public as a political error.",
+          "violation": "Isolated leaders find little support in crises.",
+          "limits": "Attention cannot replace material improvements."
+        }
+      },
+      {
+        "number": 104,
+        "ordinal": 44,
+        "title": "The mirror effect",
+        "fields": {
+          "law": "Greene describes mirroring as a means of rapport or provocation.",
+          "background": "People see their own behavior reflected back.",
+          "mechanism": "Similarity can inspire trust, while imitation can embarrass.",
+          "history": "Alcibiades adapted his habits to his hosts’ customs.",
+          "violation": "Mistaking similarity for agreement can obscure intentions.",
+          "limits": "Visible imitation can feel like mockery."
+        }
+      },
+      {
+        "number": 105,
+        "ordinal": 45,
+        "title": "The pace of reform",
+        "fields": {
+          "law": "Greene advises connecting change to familiar practices.",
+          "background": "Institutions sustain habits and identities.",
+          "mechanism": "Fear of loss can outweigh support for the goal.",
+          "history": "Greene recounts resistance to Thomas Cromwell’s dissolution of English monasteries.",
+          "violation": "Multiple disruptions can unite otherwise disparate opponents.",
+          "limits": "In emergencies delay can do greater damage."
+        }
+      },
+      {
+        "number": 106,
+        "ordinal": 46,
+        "title": "The cost of perfection",
+        "fields": {
+          "law": "Greene warns against appearing flawlessly superior.",
+          "background": "Success changes relationships between former equals.",
+          "mechanism": "Upward comparisons can evoke envy.",
+          "history": "Greene interprets Joe Orton and Kenneth Halliwell’s relationship through their diverging careers.",
+          "violation": "Expecting only admiration can obscure tensions.",
+          "limits": "Envy cannot be assumed to explain a particular conflict."
+        }
+      },
+      {
+        "number": 107,
+        "ordinal": 47,
+        "title": "Stopping after victory",
+        "fields": {
+          "law": "Greene advises pausing at the original objective.",
+          "background": "A further advance faces different conditions.",
+          "mechanism": "Success invites people to mistake luck for skill.",
+          "history": "In Herodotus’s account, the previously victorious Cyrus dies campaigning against the Massagetae.",
+          "violation": "Overextension can jeopardize earlier gains.",
+          "limits": "Any further step needs its own justification."
+        }
+      },
+      {
+        "number": 108,
+        "ordinal": 48,
+        "title": "Formlessness",
+        "fields": {
+          "law": "Greene advises against settling into a permanently vulnerable form.",
+          "background": "Fixed structures make responses predictable.",
+          "mechanism": "Past success binds people to familiar methods.",
+          "history": "Greene interprets Sparta’s rigid order as a weakness after victory over Athens.",
+          "violation": "A proven system can fail under new conditions.",
+          "limits": "Constant adaptation without shared direction impedes cooperation."
+        }
+      }
+    ]
+  },
+  {
+    "number": 7,
+    "kind": "nature",
+    "name": "The Laws of Human Nature",
+    "author": "Robert Greene",
+    "unit": "Law",
+    "headings": {
+      "law": "The law",
+      "origin": "Psychological origin",
+      "forms": "Common patterns",
+      "signs": "Signs",
+      "example": "Example",
+      "reflection": "Self-reflection",
+      "response": "Response"
+    },
+    "cards": [
+      {
+        "number": 109,
+        "ordinal": 1,
+        "title": "Irrationality",
+        "fields": {
+          "law": "Feelings can shape a decision before we find reasons for it.",
+          "origin": "We want to see our judgment as rational.",
+          "forms": "Confirmation bias and hindsight justifications",
+          "signs": "Contrary evidence faces more scrutiny than agreement.",
+          "example": "After an argument every proposal from a colleague looks bad.",
+          "reflection": "What would change my mind?",
+          "response": "Revisit the strongest opposing case once calm."
+        }
+      },
+      {
+        "number": 110,
+        "ordinal": 2,
+        "title": "Narcissism",
+        "fields": {
+          "law": "Greene sees self-absorption as a spectrum that can limit empathy.",
+          "origin": "A fragile self-image often calls for outside validation.",
+          "forms": "Seeking admiration and taking offense",
+          "signs": "Conversation repeatedly returns to personal standing.",
+          "example": "A friend shares a worry and immediately hears a success story in return.",
+          "reflection": "When am I just waiting for my cue?",
+          "response": "Summarize the other perspective and invite corrections. This is no diagnosis."
+        }
+      },
+      {
+        "number": 111,
+        "ordinal": 3,
+        "title": "Role-playing",
+        "fields": {
+          "law": "People show different sides to different audiences.",
+          "origin": "Belonging and approval shape public behavior.",
+          "forms": "Polite roles and managed impressions",
+          "signs": "Words and subsequent actions repeatedly diverge.",
+          "example": "Someone praises participation but ignores objections in every vote.",
+          "reflection": "What do I show only around certain people?",
+          "response": "Compare contexts and ask. One gesture cannot reveal intent."
+        }
+      },
+      {
+        "number": 112,
+        "ordinal": 4,
+        "title": "Compulsive behavior",
+        "fields": {
+          "law": "Greene judges character by repeated responses under pressure.",
+          "origin": "Familiar coping habits often run automatically.",
+          "forms": "Blame, withdrawal or dependable repair",
+          "signs": "The same outcome recurs across different teams.",
+          "example": "A different partner gets all the blame for each missed deadline.",
+          "reflection": "What story keeps recurring in my conflicts?",
+          "response": "Compare behavior over time and account for changing conditions."
+        }
+      },
+      {
+        "number": 113,
+        "ordinal": 5,
+        "title": "Covetousness",
+        "fields": {
+          "law": "Distance and other people’s interest can increase desire.",
+          "origin": "Imagination fills gaps and familiarity dulls appeal.",
+          "forms": "Idealization and pursuit of scarce goods",
+          "signs": "Interest drops immediately after acquisition.",
+          "example": "An apartment becomes irresistible only after a competing bid.",
+          "reflection": "Did I want this before the competition appeared?",
+          "response": "Imagine an ordinary day after getting it, including the costs."
+        }
+      },
+      {
+        "number": 114,
+        "ordinal": 6,
+        "title": "Shortsightedness",
+        "fields": {
+          "law": "Immediate events crowd out history and consequences.",
+          "origin": "Proximity and urgency attract attention.",
+          "forms": "Overreaction to isolated events and abrupt reversals",
+          "signs": "Strategy changes with each new figure.",
+          "example": "One poor sales week ends a long-term trial.",
+          "reflection": "What time frame fits this decision?",
+          "response": "Check the longer trend and second-order consequences."
+        }
+      },
+      {
+        "number": 115,
+        "ordinal": 7,
+        "title": "Defensiveness",
+        "fields": {
+          "law": "Threats to self-image make persuasion harder.",
+          "origin": "People want to appear independent, capable and decent.",
+          "forms": "Justification and counterattack",
+          "signs": "The discussion shifts from evidence to personal integrity.",
+          "example": "A faulty sum becomes an argument about reliability.",
+          "reflection": "Which image of myself am I defending?",
+          "response": "Examine the result together and allow room for self-correction."
+        }
+      },
+      {
+        "number": 116,
+        "ordinal": 8,
+        "title": "Self-sabotage",
+        "fields": {
+          "law": "An expectation can prompt behavior that confirms it.",
+          "origin": "Past experience shapes interpretations of ambiguity.",
+          "forms": "Preemptive withdrawal and distrust",
+          "signs": "The feared response follows one’s own defensive move.",
+          "example": "Fearing rejection, I decline invitations and receive fewer.",
+          "reflection": "How did my response contribute to the outcome?",
+          "response": "Try a small counterexample while acknowledging real obstacles."
+        }
+      },
+      {
+        "number": 117,
+        "ordinal": 9,
+        "title": "Repression",
+        "fields": {
+          "law": "Disowned impulses may find indirect expression.",
+          "origin": "A narrow self-image leaves little room for conflicting feelings.",
+          "forms": "Exaggerated virtue and sudden outbursts",
+          "signs": "Self-description and reactions diverge sharply.",
+          "example": "Someone who denies all anger repeatedly makes cutting remarks.",
+          "reflection": "Which feeling do I rarely allow myself?",
+          "response": "Name the impulse and consider its effects. Anger alone cannot establish projection."
+        }
+      },
+      {
+        "number": 118,
+        "ordinal": 10,
+        "title": "Envy",
+        "fields": {
+          "law": "A peer’s success can feel like a personal loss.",
+          "origin": "Close comparisons touch self-esteem.",
+          "forms": "Belittling and covert rivalry",
+          "signs": "Achievements are routinely minimized and setbacks discussed at length.",
+          "example": "A classmate wins a scholarship. Suddenly it is all down to luck.",
+          "reflection": "Which opportunity do I want for myself?",
+          "response": "Identify the underlying wish and leave others’ motives open."
+        }
+      },
+      {
+        "number": 119,
+        "ordinal": 11,
+        "title": "Grandiosity",
+        "fields": {
+          "law": "Success can blur awareness of personal limits.",
+          "origin": "We like crediting good outcomes to talent.",
+          "forms": "Overreach and dismissal of criticism",
+          "signs": "Confidence grows faster than experience.",
+          "example": "After one successful project someone takes on three unfamiliar ones at once.",
+          "reflection": "Which conditions helped me?",
+          "response": "Evaluate others’ contributions, luck and personal skill separately."
+        }
+      },
+      {
+        "number": 120,
+        "ordinal": 12,
+        "title": "Gender rigidity",
+        "fields": {
+          "law": "Role expectations can narrow the range of available behavior.",
+          "origin": "Social rewards reinforce gendered expectations.",
+          "forms": "Suppressed interests and projection onto partners",
+          "signs": "Skills are dismissed because of their gender associations.",
+          "example": "A father avoids comforting a child because he feels obliged to be tough.",
+          "reflection": "Which strength have I never allowed myself?",
+          "response": "Explore traits across roles. Greene’s binary framework has limits."
+        }
+      },
+      {
+        "number": 121,
+        "ordinal": 13,
+        "title": "Aimlessness",
+        "fields": {
+          "law": "Without personal direction, outside standards guide choices.",
+          "origin": "Recognition offers short-term direction.",
+          "forms": "Chasing prestige and switching goals",
+          "signs": "Success leaves little sustained interest.",
+          "example": "Each award leads straight to the next title hunt.",
+          "reflection": "What holds my attention without an audience?",
+          "response": "Explore recurring interests through a manageable project."
+        }
+      },
+      {
+        "number": 122,
+        "ordinal": 14,
+        "title": "Conformity",
+        "fields": {
+          "law": "Groups can shift individual judgment.",
+          "origin": "Belonging promises protection from exclusion.",
+          "forms": "Following the crowd and self-censorship",
+          "signs": "Private doubts disappear in meetings.",
+          "example": "Everyone accepts a deadline several people privately consider impossible.",
+          "reflection": "What did I think before the vote?",
+          "response": "Record independent judgments before discussion and invite dissent."
+        }
+      },
+      {
+        "number": 123,
+        "ordinal": 15,
+        "title": "Fickleness",
+        "fields": {
+          "law": "Support for leadership can turn into resistance.",
+          "origin": "People seek direction while wanting autonomy.",
+          "forms": "Idealization followed by disappointment",
+          "signs": "Office is treated as entitlement to permanent loyalty.",
+          "example": "A popular lead exempts himself from shared rules and loses support.",
+          "reflection": "What do I demand but fail to do myself?",
+          "response": "Explain decisions and take visible responsibility."
+        }
+      },
+      {
+        "number": 124,
+        "ordinal": 16,
+        "title": "Aggression",
+        "fields": {
+          "law": "A wish for control can hide behind friendliness.",
+          "origin": "Frustration and ambition can prompt direct or indirect opposition.",
+          "forms": "Pressure, barbs and covert obstruction",
+          "signs": "Repeated promises contrast with absent support.",
+          "example": "A colleague promises approvals but misses every deadline.",
+          "reflection": "How do I express disagreement when I want to avoid conflict?",
+          "response": "Discuss concrete effects and consider overload as an alternative explanation."
+        }
+      },
+      {
+        "number": 125,
+        "ordinal": 17,
+        "title": "Generational myopia",
+        "fields": {
+          "law": "The era we grow up in shapes what feels obvious.",
+          "origin": "Shared upheavals shape expectations especially in youth.",
+          "forms": "Nostalgia and sweeping judgments about age groups",
+          "signs": "A past experience becomes a timeless standard.",
+          "example": "Parents see their own secure career paths as their children’s only sensible choice.",
+          "reflection": "Which assumption dates back to my youth?",
+          "response": "Compare life histories and allow for variation within each generation."
+        }
+      },
+      {
+        "number": 126,
+        "ordinal": 18,
+        "title": "Death denial",
+        "fields": {
+          "law": "Greene sees awareness of mortality as a way to clarify priorities.",
+          "origin": "Thinking about death can arouse fear.",
+          "forms": "Postponement and an assumption of unlimited time",
+          "signs": "Important encounters await a perfect moment.",
+          "example": "A longed-for visit slips from one year to the next.",
+          "reflection": "What would still matter with little time left?",
+          "response": "Choose a concrete date for a meaningful encounter."
+        }
+      }
+    ]
+  },
+  {
+    "number": 8,
+    "kind": "profile",
+    "name": "The Art of Seduction · Seducers",
+    "author": "Robert Greene",
+    "unit": "Profile",
+    "headings": {
+      "profile": "Character profile",
+      "appeal": "Source of attraction",
+      "need": "Psychological need",
+      "traits": "Typical traits",
+      "history": "Greene’s example",
+      "risks": "Weaknesses and risks"
+    },
+    "cards": [
+      {
+        "number": 127,
+        "ordinal": 1,
+        "title": "The Siren",
+        "fields": {
+          "profile": "A carefully staged presence breaks with the ordinary.",
+          "appeal": "Sensory intensity makes everyday life feel distant.",
+          "need": "Escape from routine",
+          "traits": "Voice, movement and atmosphere work together.",
+          "history": "Cleopatra’s theatrical arrival before Antony",
+          "risks": "The image can obscure the person behind it."
+        }
+      },
+      {
+        "number": 128,
+        "ordinal": 2,
+        "title": "The Rake",
+        "fields": {
+          "profile": "The Rake makes desire conspicuous.",
+          "appeal": "The other person feels passionately wanted.",
+          "need": "Affirmation of desirability",
+          "traits": "Intense language and conspicuous devotion",
+          "history": "Gabriele D’Annunzio’s passionate letters",
+          "risks": "Intensity says little about lasting commitment."
+        }
+      },
+      {
+        "number": 129,
+        "ordinal": 3,
+        "title": "The Ideal Lover",
+        "fields": {
+          "profile": "This figure embodies a cherished fantasy.",
+          "appeal": "An encounter feels like a personal dream coming true.",
+          "need": "Being understood as an individual",
+          "traits": "Close observation and tailored gestures",
+          "history": "Casanova’s carefully arranged encounters",
+          "risks": "Expectations can overwhelm a real relationship."
+        }
+      },
+      {
+        "number": 130,
+        "ordinal": 4,
+        "title": "The Dandy",
+        "fields": {
+          "profile": "The Dandy crafts a role beyond familiar categories.",
+          "appeal": "Independence evokes freedoms others have yet to explore.",
+          "need": "Freedom from prescribed roles",
+          "traits": "Distinctive style and playful defiance of convention",
+          "history": "Lou Andreas-Salomé’s independence from convention",
+          "risks": "Conspicuous difference can itself become a rigid role."
+        }
+      },
+      {
+        "number": 131,
+        "ordinal": 5,
+        "title": "The Natural",
+        "fields": {
+          "profile": "Spontaneity recalls childhood ease.",
+          "appeal": "Playfulness invites others to let their guard down.",
+          "need": "Ease and security",
+          "traits": "Curiosity, humor and visible delight",
+          "history": "Charlie Chaplin’s playful stage persona",
+          "risks": "Carefree behavior can hurt when concerns are serious."
+        }
+      },
+      {
+        "number": 132,
+        "ordinal": 6,
+        "title": "The Coquette",
+        "fields": {
+          "profile": "Affection gives way to conspicuous independence.",
+          "appeal": "Unresolved expectations sustain attention.",
+          "need": "Feeling chosen",
+          "traits": "Closeness, withdrawal and elusive intentions",
+          "history": "Joséphine’s shifting relationship with Napoleon",
+          "risks": "Uncertainty can foster dependency and mistrust."
+        }
+      },
+      {
+        "number": 133,
+        "ordinal": 7,
+        "title": "The Charmer",
+        "fields": {
+          "profile": "The Charmer centers conversation on the other person.",
+          "appeal": "The listener feels interesting and valued.",
+          "need": "Recognition",
+          "traits": "Attentive listening and diplomatic humor",
+          "history": "Disraeli’s dealings with Queen Victoria",
+          "risks": "Constant agreement can hide real differences."
+        }
+      },
+      {
+        "number": 134,
+        "ordinal": 8,
+        "title": "The Charismatic",
+        "fields": {
+          "profile": "A mission shapes speech and conduct.",
+          "appeal": "Visible conviction offers direction.",
+          "need": "Meaning and belonging",
+          "traits": "Intensity, resolve and symbolic gestures",
+          "history": "Charles de Gaulle’s public role in exile",
+          "risks": "Certainty can be mistaken for expertise."
+        }
+      },
+      {
+        "number": 135,
+        "ordinal": 9,
+        "title": "The Star",
+        "fields": {
+          "profile": "A recognizable image combines familiarity with distance.",
+          "appeal": "Gaps invite personal fantasies.",
+          "need": "Sharing in an extraordinary world",
+          "traits": "Striking imagery and limited private access",
+          "history": "Marlene Dietrich’s carefully staged screen image",
+          "risks": "Audience and performer may hold very different images."
+        }
+      }
+    ]
+  },
+  {
+    "number": 9,
+    "kind": "anti",
+    "name": "The Art of Seduction · Anti-seducers",
+    "author": "Robert Greene",
+    "unit": "Profile",
+    "headings": {
+      "profile": "Character profile",
+      "mechanism": "What puts people off",
+      "signs": "Signs",
+      "example": "Example",
+      "reflection": "Self-reflection",
+      "limits": "Limits of the profile"
+    },
+    "cards": [
+      {
+        "number": 136,
+        "ordinal": 1,
+        "title": "The Brute",
+        "fields": {
+          "profile": "This person wants sole control of the pace.",
+          "mechanism": "Personal gratification takes priority.",
+          "signs": "Impatience when asked to wait",
+          "example": "A refusal is treated as an insult.",
+          "reflection": "Can the other person help set the pace?",
+          "limits": "A refusal stands without explanation."
+        }
+      },
+      {
+        "number": 137,
+        "ordinal": 2,
+        "title": "The Suffocator",
+        "fields": {
+          "profile": "This person expects immediate intimacy.",
+          "mechanism": "Reassurance is meant to quiet insecurity.",
+          "signs": "Early future plans and constant check-ins",
+          "example": "Daily contact is expected after one meeting.",
+          "reflection": "Do I leave room for an independent life?",
+          "limits": "Enthusiasm creates no entitlement to availability."
+        }
+      },
+      {
+        "number": 138,
+        "ordinal": 3,
+        "title": "The Moralizer",
+        "fields": {
+          "profile": "Personal standards become universal rules.",
+          "mechanism": "Control crowds out curiosity.",
+          "signs": "Unsolicited corrections of personal preferences",
+          "example": "Musical taste becomes a character flaw.",
+          "reflection": "Can I let a different taste stand?",
+          "limits": "Stating personal boundaries remains legitimate."
+        }
+      },
+      {
+        "number": 139,
+        "ordinal": 4,
+        "title": "The Tightwad",
+        "fields": {
+          "profile": "Every gesture is weighed against a return.",
+          "mechanism": "Fear of loss constrains generosity.",
+          "signs": "Keeping exact score of favors",
+          "example": "An invitation later becomes a debt.",
+          "reflection": "Do I give freely?",
+          "limits": "A small budget says nothing about generosity."
+        }
+      },
+      {
+        "number": 140,
+        "ordinal": 5,
+        "title": "The Bumbler",
+        "fields": {
+          "profile": "Personal appearance consumes nearly all attention.",
+          "mechanism": "Self-monitoring crowds out conversation.",
+          "signs": "Constant apologies for small mistakes",
+          "example": "A slip of the tongue turns the whole conversation toward embarrassment.",
+          "reflection": "What do I remember of the other person’s story?",
+          "limits": "Nerves alone do not imply self-absorption."
+        }
+      },
+      {
+        "number": 141,
+        "ordinal": 6,
+        "title": "The Windbag",
+        "fields": {
+          "profile": "Conversations become monologues.",
+          "mechanism": "A stream of talk leaves little room for response.",
+          "signs": "Interruptions and unsolicited digressions",
+          "example": "Every story triggers a longer personal anecdote.",
+          "reflection": "When did I last ask a follow-up question?",
+          "limits": "Enthusiastic storytelling can coexist with listening."
+        }
+      },
+      {
+        "number": 142,
+        "ordinal": 7,
+        "title": "The Reactor",
+        "fields": {
+          "profile": "This person scans remarks for hidden attacks.",
+          "mechanism": "Personal standing feels constantly at risk.",
+          "signs": "Accusations after ambiguous remarks",
+          "example": "A late reply is read as deliberate rejection.",
+          "reflection": "What other explanation fits?",
+          "limits": "Repeated belittling still deserves attention."
+        }
+      },
+      {
+        "number": 143,
+        "ordinal": 8,
+        "title": "The Vulgarian",
+        "fields": {
+          "profile": "This person overlooks the impact of words and gestures.",
+          "mechanism": "The other person’s circumstances go unnoticed.",
+          "signs": "Private subjects raised in public",
+          "example": "A confidence becomes a dinner-table punchline.",
+          "reflection": "Whose story am I telling?",
+          "limits": "Tact depends on context. Ask before sharing."
+        }
+      }
+    ]
+  },
+  {
+    "number": 10,
+    "kind": "receptive",
+    "name": "The Art of Seduction · Receptive types",
+    "author": "Robert Greene",
+    "unit": "Profile",
+    "headings": {
+      "profile": "Personality profile",
+      "need": "Unmet need",
+      "conflict": "Inner conflict",
+      "appeal": "Particular appeal",
+      "risks": "Risks of idealization",
+      "reflection": "Self-reflection"
+    },
+    "cards": [
+      {
+        "number": 144,
+        "ordinal": 1,
+        "title": "The Reformed Rake or Siren",
+        "fields": {
+          "profile": "Quiet routines follow exciting years.",
+          "need": "Former vitality",
+          "conflict": "Security competes with a past identity.",
+          "appeal": "Reminders of spontaneous adventures",
+          "risks": "Nostalgia hides past costs.",
+          "reflection": "Which experience do I actually miss?"
+        }
+      },
+      {
+        "number": 145,
+        "ordinal": 2,
+        "title": "The Disappointed Dreamer",
+        "fields": {
+          "profile": "Inner stories feel richer than daily life.",
+          "need": "Romance",
+          "conflict": "Routine disappoints high expectations.",
+          "appeal": "An extraordinary future together",
+          "risks": "A fantasy obscures the person.",
+          "reflection": "What do I know from experience?"
+        }
+      },
+      {
+        "number": 146,
+        "ordinal": 3,
+        "title": "The Pampered Royal",
+        "fields": {
+          "profile": "Special treatment feels familiar.",
+          "need": "Novelty and priority",
+          "conflict": "Familiar pleasures lose their appeal.",
+          "appeal": "Surprises and elaborate experiences",
+          "risks": "Effort gets mistaken for affection.",
+          "reflection": "Which small gestures do I value?"
+        }
+      },
+      {
+        "number": 147,
+        "ordinal": 4,
+        "title": "The New Prude",
+        "fields": {
+          "profile": "Public image guides many decisions.",
+          "need": "Freedom from judgment",
+          "conflict": "Curiosity conflicts with reputation.",
+          "appeal": "Unfamiliar freedom",
+          "risks": "Secrecy itself becomes attractive.",
+          "reflection": "What would I choose without an audience?"
+        }
+      },
+      {
+        "number": 148,
+        "ordinal": 5,
+        "title": "The Crushed Star",
+        "fields": {
+          "profile": "Past attention is missed.",
+          "need": "Visibility",
+          "conflict": "The current role feels too small.",
+          "appeal": "A chance to shine again",
+          "risks": "Applause substitutes for closeness.",
+          "reflection": "Who knows me offstage?"
+        }
+      },
+      {
+        "number": 149,
+        "ordinal": 6,
+        "title": "The Novice",
+        "fields": {
+          "profile": "Strong curiosity meets little direct experience.",
+          "need": "Independent discovery",
+          "conflict": "Uncertainty accompanies the urge to explore.",
+          "appeal": "Glimpses of unfamiliar worlds",
+          "risks": "Others’ experience looks like authority.",
+          "reflection": "Can I decide without pressure?"
+        }
+      },
+      {
+        "number": 150,
+        "ordinal": 7,
+        "title": "The Conqueror",
+        "fields": {
+          "profile": "Challenges mobilize energy.",
+          "need": "Proving oneself",
+          "conflict": "Interest fades after success.",
+          "appeal": "Difficult goals",
+          "risks": "The challenge displaces the relationship.",
+          "reflection": "What remains when competition ends?"
+        }
+      },
+      {
+        "number": 151,
+        "ordinal": 8,
+        "title": "The Exotic Fetishist",
+        "fields": {
+          "profile": "Unfamiliarity itself holds special appeal.",
+          "need": "Distance from everyday life",
+          "conflict": "Familiar things are quickly dismissed.",
+          "appeal": "Unfamiliar ways of life",
+          "risks": "People are reduced to their origins.",
+          "reflection": "What interests me beyond difference?"
+        }
+      },
+      {
+        "number": 152,
+        "ordinal": 9,
+        "title": "The Drama Queen",
+        "fields": {
+          "profile": "Strong emotions dispel boredom.",
+          "need": "Intensity",
+          "conflict": "Calm feels like emptiness.",
+          "appeal": "Dramatic turns",
+          "risks": "Conflict looks like proof of passion.",
+          "reflection": "How do I experience steady closeness?"
+        }
+      },
+      {
+        "number": 153,
+        "ordinal": 10,
+        "title": "The Professor",
+        "fields": {
+          "profile": "Analysis dominates experience.",
+          "need": "Direct experience",
+          "conflict": "Control complicates spontaneity.",
+          "appeal": "Music, dance or playful encounters",
+          "risks": "Spontaneous people become idealized.",
+          "reflection": "When can I enjoy something without explaining it?"
+        }
+      },
+      {
+        "number": 154,
+        "ordinal": 11,
+        "title": "The Beauty",
+        "fields": {
+          "profile": "Appearance shapes other people’s reactions.",
+          "need": "Being seen as a whole person",
+          "conflict": "Admiration can feel lonely.",
+          "appeal": "Interest in humor and ideas",
+          "risks": "Rare recognition quickly feels unique.",
+          "reflection": "Who takes my decisions seriously?"
+        }
+      },
+      {
+        "number": 155,
+        "ordinal": 12,
+        "title": "The Aging Baby",
+        "fields": {
+          "profile": "Others often shoulder responsibility.",
+          "need": "Care",
+          "conflict": "Freedom is desired while duties are avoided.",
+          "appeal": "Reliable support",
+          "risks": "Care slides into dependence.",
+          "reflection": "Which task can I take on myself?"
+        }
+      },
+      {
+        "number": 156,
+        "ordinal": 13,
+        "title": "The Rescuer",
+        "fields": {
+          "profile": "Helping gives relationships meaning.",
+          "need": "Feeling needed",
+          "conflict": "Another’s autonomy threatens the helper role.",
+          "appeal": "People in difficulty",
+          "risks": "Need gets mistaken for connection.",
+          "reflection": "Do I welcome growing independence?"
+        }
+      },
+      {
+        "number": 157,
+        "ordinal": 14,
+        "title": "The Roué",
+        "fields": {
+          "profile": "Extensive experience has dulled novelty.",
+          "need": "Renewed wonder",
+          "conflict": "Cynicism conceals sensitivity.",
+          "appeal": "Unguarded enthusiasm",
+          "risks": "Others are expected to restore lost feelings.",
+          "reflection": "What still moves me?"
+        }
+      },
+      {
+        "number": 158,
+        "ordinal": 15,
+        "title": "The Idol Worshiper",
+        "fields": {
+          "profile": "Admiration gives life direction.",
+          "need": "A larger purpose",
+          "conflict": "Personal doubts yield to borrowed certainty.",
+          "appeal": "People with a mission",
+          "risks": "Criticism of an idol feels personal.",
+          "reflection": "Where do I disagree with my role model?"
+        }
+      },
+      {
+        "number": 159,
+        "ordinal": 16,
+        "title": "The Sensualist",
+        "fields": {
+          "profile": "Sensory impressions strongly shape memories.",
+          "need": "Aesthetic pleasure",
+          "conflict": "Atmosphere overshadows other information.",
+          "appeal": "Sounds, scents and textures",
+          "risks": "A beautiful place lends someone its glow.",
+          "reflection": "How do I experience that person in everyday life?"
+        }
+      },
+      {
+        "number": 160,
+        "ordinal": 17,
+        "title": "The Lonely Leader",
+        "fields": {
+          "profile": "Rank complicates encounters between equals.",
+          "need": "Frank exchange",
+          "conflict": "Influence grows while candid feedback shrinks.",
+          "appeal": "Unselfconscious disagreement",
+          "risks": "Familiarity automatically seems sincere.",
+          "reflection": "Who can disagree without penalty?"
+        }
+      },
+      {
+        "number": 161,
+        "ordinal": 18,
+        "title": "The Floating Gender",
+        "fields": {
+          "profile": "Greene describes suppressed aspects of a social role.",
+          "need": "Free self-expression",
+          "conflict": "Expectations limit the traits people express.",
+          "appeal": "People with flexible roles",
+          "risks": "Greene’s binary model can distort diversity.",
+          "reflection": "Which traits would I like to express regardless of roles?"
+        }
+      }
+    ]
+  },
+  {
+    "number": 11,
+    "kind": "strategy",
+    "name": "The Art of Seduction · Strategies",
+    "author": "Robert Greene",
+    "unit": "Strategy",
+    "headings": {
+      "strategy": "Strategy",
+      "effect": "Intended effect",
+      "mechanism": "Psychological mechanism",
+      "sequence": "Sequence",
+      "example": "Example",
+      "risks": "Limits and risks"
+    },
+    "cards": [
+      {
+        "number": 162,
+        "ordinal": 1,
+        "title": "Selection by longing",
+        "fields": {
+          "strategy": "Greene begins by choosing a receptive person.",
+          "effect": "A strong response to an approach",
+          "mechanism": "Unmet wishes direct attention.",
+          "sequence": "An encounter seems to fill an existing gap.",
+          "example": "After years of routine a spontaneous trip sounds exciting.",
+          "risks": "A need does not imply consent."
+        }
+      },
+      {
+        "number": 163,
+        "ordinal": 2,
+        "title": "Indirect approach",
+        "fields": {
+          "strategy": "An ordinary encounter conceals a private intention.",
+          "effect": "Reduced caution",
+          "mechanism": "Familiarity suggests safety.",
+          "sequence": "Casual contact becomes increasingly personal.",
+          "example": "A seemingly accidental reunion was arranged.",
+          "risks": "Feigned friendship compromises informed choices."
+        }
+      },
+      {
+        "number": 164,
+        "ordinal": 3,
+        "title": "Mixed signals",
+        "fields": {
+          "strategy": "A second impression disrupts the first.",
+          "effect": "Sustained curiosity",
+          "mechanism": "Incomplete explanations occupy the observer.",
+          "sequence": "An unexpected side changes the existing picture.",
+          "example": "A serious colleague reveals playful humor.",
+          "risks": "Deliberate confusion can destroy trust."
+        }
+      },
+      {
+        "number": 165,
+        "ordinal": 4,
+        "title": "The triangle",
+        "fields": {
+          "strategy": "Third-party interest changes how someone is perceived.",
+          "effect": "Higher perceived value",
+          "mechanism": "Social proof and rivalry",
+          "sequence": "Other people’s desire becomes a guide to one’s own.",
+          "example": "Interest rises only after someone else flirts.",
+          "risks": "Staged jealousy creates pressure."
+        }
+      },
+      {
+        "number": 166,
+        "ordinal": 5,
+        "title": "Manufactured lack",
+        "fields": {
+          "strategy": "Greene describes deliberately induced dissatisfaction.",
+          "effect": "The relationship seems to offer a solution.",
+          "mechanism": "Negative comparison creates a sense of deficiency.",
+          "sequence": "Ordinary life is devalued before an alternative appears.",
+          "example": "A new acquaintance calls every familiar hobby boring.",
+          "risks": "Repeated belittling is a warning sign."
+        }
+      },
+      {
+        "number": 167,
+        "ordinal": 6,
+        "title": "Insinuation",
+        "fields": {
+          "strategy": "A statement is deliberately incomplete.",
+          "effect": "The listener supplies the missing idea.",
+          "mechanism": "Personal conclusions feel especially persuasive.",
+          "sequence": "A hint becomes a promise in imagination.",
+          "example": "A remark about Paris becomes an imagined trip together.",
+          "risks": "A hint is no commitment."
+        }
+      },
+      {
+        "number": 168,
+        "ordinal": 7,
+        "title": "Attunement",
+        "fields": {
+          "strategy": "Interests and expressions are mirrored.",
+          "effect": "A sense of exceptional agreement",
+          "mechanism": "Similarity encourages familiarity.",
+          "sequence": "Adaptation feels like deep compatibility.",
+          "example": "A new acquaintance seems to share every preference.",
+          "risks": "Independent views can legitimately differ."
+        }
+      },
+      {
+        "number": 169,
+        "ordinal": 8,
+        "title": "Temptation",
+        "fields": {
+          "strategy": "A wish takes tangible form.",
+          "effect": "Anticipation of a possibility",
+          "mechanism": "Imagination lends emotional weight to a prospect.",
+          "sequence": "A vague longing becomes a specific scene.",
+          "example": "A conversation about freedom evokes a seaside retreat.",
+          "risks": "Feasibility and consequences require separate scrutiny."
+        }
+      },
+      {
+        "number": 170,
+        "ordinal": 9,
+        "title": "Suspense",
+        "fields": {
+          "strategy": "A familiar sequence takes an unexpected turn.",
+          "effect": "Renewed attention",
+          "mechanism": "Unresolved expectations encourage curiosity.",
+          "sequence": "An announcement leaves the outcome open.",
+          "example": "The destination of an agreed outing remains a surprise.",
+          "risks": "Safety information needs to be clear beforehand."
+        }
+      },
+      {
+        "number": 171,
+        "ordinal": 10,
+        "title": "Intoxicating words",
+        "fields": {
+          "strategy": "Vivid language blurs wishes and promises.",
+          "effect": "Emotional certainty",
+          "mechanism": "Verbal intensity feels like commitment.",
+          "sequence": "A grand narrative displaces practical questions.",
+          "example": "Someone describes a shared future but avoids making plans.",
+          "risks": "Specific agreements reveal discrepancies."
+        }
+      },
+      {
+        "number": 172,
+        "ordinal": 11,
+        "title": "The power of detail",
+        "fields": {
+          "strategy": "Small signs convey personal attention.",
+          "effect": "Feeling seen",
+          "mechanism": "A particular detail demonstrates memory.",
+          "sequence": "A passing remark returns as a gesture.",
+          "example": "Breakfast includes a tea mentioned once.",
+          "risks": "One gesture says little about lasting consideration."
+        }
+      },
+      {
+        "number": 173,
+        "ordinal": 12,
+        "title": "Poetic memory",
+        "fields": {
+          "strategy": "An experience becomes linked to a recurring symbol.",
+          "effect": "An impression that outlasts the encounter",
+          "mechanism": "Associations recall feelings.",
+          "sequence": "A sensory cue acquires a personal story.",
+          "example": "A song recalls the first outing.",
+          "risks": "Memory may idealize the original experience."
+        }
+      },
+      {
+        "number": 174,
+        "ordinal": 13,
+        "title": "Staged vulnerability",
+        "fields": {
+          "strategy": "A displayed weakness can deliberately lower suspicion.",
+          "effect": "Protectiveness and closeness",
+          "mechanism": "Disclosure is read as evidence of trust.",
+          "sequence": "A confession changes the perceived balance of power.",
+          "example": "A private admission makes someone feel obliged to reciprocate.",
+          "risks": "Disclosure leaves personal boundaries intact."
+        }
+      },
+      {
+        "number": 175,
+        "ordinal": 14,
+        "title": "Desire and reality",
+        "fields": {
+          "strategy": "An encounter seems to fulfill a long-held dream.",
+          "effect": "Idealization",
+          "mechanism": "Supporting details outweigh contradictions.",
+          "sequence": "The hoped-for story guides perception.",
+          "example": "Shared favorite places eclipse incompatible life plans.",
+          "risks": "Decisions need verifiable common ground."
+        }
+      },
+      {
+        "number": 176,
+        "ordinal": 15,
+        "title": "Isolation",
+        "fields": {
+          "strategy": "Greene describes separation from trusted people.",
+          "effect": "Growing dependency on one person",
+          "mechanism": "Independent feedback disappears.",
+          "sequence": "Exclusive time becomes an expectation to drop other contacts.",
+          "example": "Meeting friends is suddenly called disloyal.",
+          "risks": "Control of outside contact is a warning sign. Independent ties offer protection."
+        }
+      },
+      {
+        "number": 177,
+        "ordinal": 16,
+        "title": "Proof through action",
+        "fields": {
+          "strategy": "A costly action is meant to show sincerity.",
+          "effect": "Credibility",
+          "mechanism": "Effort seems harder to fake than words.",
+          "sequence": "Visible effort follows a promise.",
+          "example": "Someone travels far to attend an important performance.",
+          "risks": "Effort creates no entitlement to reciprocation."
+        }
+      },
+      {
+        "number": 178,
+        "ordinal": 17,
+        "title": "Returning to security",
+        "fields": {
+          "strategy": "Familiar care recalls earlier safety.",
+          "effect": "Emotional reassurance",
+          "mechanism": "Memories shape the meaning of present gestures.",
+          "sequence": "A familiar experience prompts a wish to relinquish responsibility.",
+          "example": "A childhood dish evokes strong feelings.",
+          "risks": "Care must preserve autonomy."
+        }
+      },
+      {
+        "number": 179,
+        "ordinal": 18,
+        "title": "The forbidden",
+        "fields": {
+          "strategy": "Breaking a rule gains special appeal.",
+          "effect": "Shared excitement",
+          "mechanism": "Resistance can intensify a wish for freedom.",
+          "sequence": "A shared secret creates a sense of connection.",
+          "example": "A couple slips out of a formal reception to dance.",
+          "risks": "Pressure to cross a boundary remains a warning sign."
+        }
+      },
+      {
+        "number": 180,
+        "ordinal": 19,
+        "title": "Higher meaning",
+        "fields": {
+          "strategy": "An encounter becomes part of a spiritual narrative.",
+          "effect": "A sense of destiny",
+          "mechanism": "Meaning connects separate coincidences.",
+          "sequence": "Similarities are read as signs.",
+          "example": "Two chance meetings are taken as proof of a destined relationship.",
+          "risks": "Shared faith cannot replace free choice."
+        }
+      },
+      {
+        "number": 181,
+        "ordinal": 20,
+        "title": "Pain and affection",
+        "fields": {
+          "strategy": "Greene describes alternating hurt and tenderness.",
+          "effect": "Intense attachment",
+          "mechanism": "Relief can be mistaken for affection.",
+          "sequence": "Reconciliation feels especially intense after hurt.",
+          "example": "Each insult is followed by a lavish gift.",
+          "risks": "Repeated harm is a warning sign. Reconciliation alone leaves the pattern intact."
+        }
+      },
+      {
+        "number": 182,
+        "ordinal": 21,
+        "title": "Reversing roles",
+        "fields": {
+          "strategy": "The previously active person steps back.",
+          "effect": "Initiative changes hands.",
+          "mechanism": "Missing attention becomes noticeable.",
+          "sequence": "The person who used to respond begins initiating contact.",
+          "example": "After regular invitations the other person organizes the next meeting.",
+          "risks": "Distance can signal disinterest. Pursuit is no remedy."
+        }
+      },
+      {
+        "number": 183,
+        "ordinal": 22,
+        "title": "Physical presence",
+        "fields": {
+          "strategy": "Greene emphasizes immediate sensory impressions.",
+          "effect": "Attention to the present moment",
+          "mechanism": "Voice, posture and distance shape perception.",
+          "sequence": "Meeting in person changes an impression formed in writing.",
+          "example": "A soft voice changes how a familiar sentence sounds.",
+          "risks": "Body language alone cannot establish consent to touch."
+        }
+      },
+      {
+        "number": 184,
+        "ordinal": 23,
+        "title": "The decisive move",
+        "fields": {
+          "strategy": "Greene describes shifting from suggestion to explicit initiative.",
+          "effect": "Clarity about mutual interest",
+          "mechanism": "A concrete proposal resolves ambiguity.",
+          "sequence": "Flirting turns into a direct invitation.",
+          "example": "Someone asks for a date and waits for an answer.",
+          "risks": "Silence or hesitation does not mean yes. A refusal ends the approach."
+        }
+      },
+      {
+        "number": 185,
+        "ordinal": 24,
+        "title": "The aftermath",
+        "fields": {
+          "strategy": "Greene examines disappointment after intense courtship.",
+          "effect": "Understanding shifting expectations",
+          "mechanism": "Daily life corrects idealized images.",
+          "sequence": "Different wishes emerge after the high point.",
+          "example": "After a trip one person wants commitment and the other space.",
+          "risks": "Discuss expectations openly and respect requests for distance."
+        }
+      }
+    ]
+  }
+]

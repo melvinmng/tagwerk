@@ -13,7 +13,7 @@ struct AdviceWidget: Widget {
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Rat des Tages")
-        .description("Jeden Tag ein Rat aus den Carnegie-Lernkarten.")
+        .description("Jeden Tag eine Karte von Carnegie, Clear oder Greene.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
@@ -62,7 +62,7 @@ struct AdviceWidgetView: View {
             .minimumScaleFactor(0.7)
             motto(card, lines: 4)
             if AdviceWidgetLayout.showsTitle(for: textSize) {
-                Text(card.title).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(card.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 0)
         }
@@ -79,9 +79,13 @@ struct AdviceWidgetView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             motto(card, lines: 3)
-            Text(card.title).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(card.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             if AdviceWidgetLayout.showsPractice(for: textSize) {
-                Text("Heute: \(card.practice)").font(.caption).lineLimit(3).padding(.top, 2)
+                if card.isCarnegie, let practice = card.back.last {
+                    Text("Heute: \(practice.text)").font(.caption).lineLimit(3).padding(.top, 2)
+                } else {
+                    Text(card.front.text).font(.caption).lineLimit(3).padding(.top, 2)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -93,8 +97,8 @@ struct AdviceWidgetView: View {
     private func rectangular(_ card: AdviceCard) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Rat des Tages").font(.caption2.weight(.semibold)).foregroundStyle(.secondary).widgetAccentable()
-            Text(card.motto).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-            Text(card.title).font(.caption).lineLimit(1)
+            Text(card.headline).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+            Text(card.subtitle).font(.caption).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -105,7 +109,7 @@ struct AdviceWidgetView: View {
     /// accessibility sizes it shrinks instead of being cut off.
     private func motto(_ card: AdviceCard, lines: Int) -> some View {
         let isStandard = textSize == .standard
-        return Text(card.motto)
+        return Text(card.headline)
             .font(.title3.weight(.bold))
             .foregroundStyle(.primary)
             .lineLimit(isStandard ? lines : nil)
@@ -128,8 +132,8 @@ struct AdviceWidgetView: View {
 
     private func label(_ card: AdviceCard) -> String {
         let number = card.number
-        let motto = card.motto
-        let title = card.title
+        let motto = card.headline
+        let title = card.subtitle
         return String(localized: "Rat des Tages, Karte \(number): \(motto). \(title).")
     }
 }

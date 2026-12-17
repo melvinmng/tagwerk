@@ -9084,12 +9084,12 @@
         }
       }
     },
-    "Carnegie, Lernkarten, Karte, Tipp, Tagesstart, Planen": {
+    "Carnegie, Clear, Greene, Atomic Habits, Lernkarten, Karte, Tipp, Tagesstart, Planen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Carnegie, learning cards, card, tip, morning start, plan"
+            "value": "Carnegie, Clear, Greene, Atomic Habits, learning cards, card, tip, morning start, plan"
           }
         }
       }
@@ -17600,16 +17600,6 @@
         }
       }
     },
-    "Heute ausprobieren": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Try it today"
-          }
-        }
-      }
-    },
     "Heute einplanen": {
       "localizations": {
         "en": {
@@ -18916,12 +18906,12 @@
         }
       }
     },
-    "Jeden Tag eine Karte aus den Carnegie-Lernkarten, in fester Reihenfolge.": {
+    "Jeden Tag eine Karte von Carnegie, Clear oder Greene in fester Reihenfolge.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "One card a day from the Carnegie learning cards, in a fixed order."
+            "value": "One card a day from Carnegie, Clear or Greene in a fixed order."
           }
         }
       }
@@ -20049,16 +20039,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Figures"
-          }
-        }
-      }
-    },
-    "Kernidee": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Core idea"
           }
         }
       }
@@ -31753,16 +31733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Waiting. Plan it after “Back to the flow”."
-          }
-        }
-      }
-    },
-    "Warum es wirkt": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Why it works"
           }
         }
       }
