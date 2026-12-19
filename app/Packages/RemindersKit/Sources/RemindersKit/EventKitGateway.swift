@@ -531,10 +531,11 @@ extension EventKitGateway: CalendarStore {
     }
 
     /// The store and event for Apple's event editor ("Weitere Optionen …"); a new event when `id` is nil.
-    public func eventForSystemEditor(id: String?, calendarID: String?) -> (store: EKEventStore, event: EKEvent) {
+    public func eventForSystemEditor(id: String?, draft: EventDraft) -> (store: EKEventStore, event: EKEvent) {
         if let id, let event = ekEvent(id: id) { return (store, event) }
         let event = EKEvent(eventStore: store)
-        event.calendar = calendarID.flatMap { store.calendar(withIdentifier: $0) } ?? store.defaultCalendarForNewEvents
+        event.calendar = store.calendar(withIdentifier: draft.calendarID) ?? store.defaultCalendarForNewEvents
+        Self.apply(draft, to: event, calendar: calendar)
         return (store, event)
     }
 

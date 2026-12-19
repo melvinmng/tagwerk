@@ -113,11 +113,7 @@ struct EventEditSheet: View {
             .sheet(item: $systemEditor) { request in
                 SystemEventEditor(store: request.store, event: request.event) { saved in
                     systemEditor = nil
-                    Task {
-                        // A new event was saved only to open Apple's editor; cancelling there removes it again.
-                        if !saved, let created = request.createdEvent { await model.deleteEvent(created, span: .thisEvent) }
-                        await model.reload()
-                    }
+                    if saved { Task { await model.reload() } }
                     dismiss()
                 }
                 .ignoresSafeArea()
@@ -208,19 +204,11 @@ struct EventEditSheet: View {
         }
     }
 
-    /// New events are saved first, so Apple's editor opens the same event.
     private func openSystemEditor() {
-        Task {
-            var id = existing?.id
-            var created: CalendarEvent?
-            if id == nil, !draft.title.isEmpty, draft.hasValidRange {
-                draft.alarms = alarmsToWrite()
-                created = await model.createEvent(draft)
-                id = created?.id
-            }
-            let pair = environment.gateway.eventForSystemEditor(id: id, calendarID: draft.calendarID)
-            systemEditor = SystemEditorRequest(store: pair.store, event: pair.event, createdEvent: created)
-        }
+        guard draft.hasValidRange else { return }
+        draft.alarms = alarmsToWrite()
+        let pair = environment.gateway.eventForSystemEditor(id: existing?.id, draft: draft)
+        systemEditor = SystemEditorRequest(store: pair.store, event: pair.event)
     }
 }
 
@@ -228,8 +216,6 @@ struct SystemEditorRequest: Identifiable {
     let id = UUID()
     let store: EKEventStore
     let event: EKEvent
-    /// Set when Tagwerk saved a new event just to open Apple's editor.
-    var createdEvent: CalendarEvent?
 }
 
 /// Apple's full event editor (repeat rules, attendees, alerts).
