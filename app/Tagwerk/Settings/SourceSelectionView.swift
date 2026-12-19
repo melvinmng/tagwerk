@@ -56,3 +56,79 @@ struct SourceSelectionView: View {
         selection = updated.sorted()
     }
 }
+
+struct CalendarSourcesView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Binding var calendars: [ListInfo]
+    @State private var adding = false
+
+    var body: some View {
+        @Bindable var settings = environment.settings
+        SourceSelectionView(title: "Kalender", items: calendars,
+                            defaultSelection: CalendarSelection.defaultSelected(calendars),
+                            selection: $settings.selectedCalendarIDs)
+            .toolbar {
+                if environment.gateway.calendarAccessState == .fullAccess {
+                    Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
+                }
+            }
+            .sheet(isPresented: $adding) {
+                AddCalendarSheet(accounts: environment.gateway.calendarAccounts()) { name, accountID in
+                    let created = try environment.gateway.createCalendar(named: name, accountID: accountID)
+                    calendars = environment.gateway.calendars()
+                    // A nil selection already includes new calendars and should continue to follow the defaults.
+                    if let selected = settings.selectedCalendarIDs {
+                        settings.selectedCalendarIDs = Set(selected).union([created.id]).sorted()
+                    }
+                    Task { await environment.planning.reload() }
+                }
+            }
+    }
+}
+
+private struct AddCalendarSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let accounts: [EventKitGateway.CalendarAccount]
+    let create: (String, String) throws -> Void
+    @State private var name = ""
+    @State private var accountID: String?
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Kalendername", text: $name)
+                if accounts.isEmpty {
+                    Text("Keine Kalenderquelle verfügbar").foregroundStyle(.secondaryText)
+                } else {
+                    Picker("Konto", selection: $accountID) {
+                        ForEach(accounts) { account in
+                            Text(account.title).tag(Optional(account.id))
+                        }
+                    }
+                }
+                if let errorMessage { Text(errorMessage).foregroundStyle(.redText) }
+            }
+            .navigationTitle("Neuer Kalender")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { if accountID == nil { accountID = accounts.first?.id } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Anlegen") {
+                        guard let accountID else { return }
+                        do {
+                            try create(name, accountID)
+                            dismiss()
+                        } catch {
+                            errorMessage = TaskListModel.message(for: error)
+                        }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || accountID == nil)
+                }
+            }
+        }
+    }
+}

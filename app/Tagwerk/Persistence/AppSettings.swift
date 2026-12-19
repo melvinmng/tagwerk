@@ -34,6 +34,7 @@ final class AppSettings {
     var deadlineCalendarIDs: [String]? = nil
     /// Duration counted for tasks without effort.
     var defaultTaskMinutes: Int = 30
+    var defaultEventMinutes: Int = 60
     /// Shows identical events from several calendars as one row (design §13.11).
     var mergeDuplicateEvents: Bool = true
     /// Day timeline as rows with free stretches ("list") or as a to-scale hour grid ("grid"), design §13.4.

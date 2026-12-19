@@ -147,7 +147,7 @@ enum SettingsSearchIndex {
         .init(page: .travel, keywords: "Verkehrsmittel, Rückweg, Zuhause, Auto, Fahrrad, Anfahrt"),
         .init(page: .mergeRules, keywords: "Doppelte Termine, Duplikate, Zusammenfassen, Termine"),
         .init(page: .calendarDiagnostics, keywords: "Prüfen, Fehler, Termine, Kalender, Problem"),
-        .init(page: .calendars, keywords: "Quellen, Termine, Kalender auswählen"),
+        .init(page: .calendars, keywords: "Quellen, Termine, Kalender auswählen, Kalender hinzufügen, Kalender anlegen"),
         .init(page: .reminderLists, keywords: "Quellen, Erinnerungen, Listen, Aufgaben"),
         .init(page: .githubProjects, keywords: "GitHub, Issues, Repositories, Aufgaben, Quellen"),
         .init(page: .routines, keywords: "Schlaf, Schlafenszeit, Tagesstart, Tagesabschluss, Abend, Morgen, Gewohnheiten"),
@@ -195,6 +195,7 @@ enum SettingsSearchIndex {
         // Planen
         .init("workSchedule.weekdays", "Arbeitszeit je Wochentag", on: .workSchedule, keywords: "Beginn, Ende, Freie Tage"),
         .init("planning.planCalendar", "Plan-Kalender", anchor: .planning, keywords: "Kalender, Zeitblöcke, Tagwerk-Kalender"),
+        .init("planning.eventDuration", "Dauer neuer Termine", anchor: .planning, keywords: "Standarddauer, Kalender, Minuten"),
         .init("planning.defaultDuration", "Standarddauer", anchor: .planning, keywords: "Aufwand, Aufgaben ohne Aufwand, Minuten"),
         .init("planning.mergeEvents", "Termine zusammenfassen (mit Rückfrage)", anchor: .planning, keywords: "Doppelte Termine, Duplikate"),
         .init("travel.enabled", "Fahrzeit berücksichtigen", on: .travel, keywords: "Anfahrt, Termine, Route"),

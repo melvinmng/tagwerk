@@ -86,6 +86,21 @@ final class DayGridDragUITests: UITestCase {
         XCTAssertTrue(startsAfterTheEndOfWork(landed), "The task did not land after the end of work (18:00): \(landed)")
     }
 
+    func testHoldEmptyGridAndDragOpensNewEventOnRelease() {
+        waitFor("Sprechstunde")
+        waitUntilScreenIsStable()
+        for _ in 0..<12 where onScreenElements(label: "18:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
+        waitUntilScreenIsStable()
+        guard let hour = onScreenElements(label: "18:00").first else { return XCTFail("Missing hour line") }
+        let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: windowFrame.midX, dy: hour.frame.midY))
+        let before = entryLabels()
+        target.withOffset(CGVector(dx: 0, dy: -45)).press(forDuration: 0.8, thenDragTo: target)
+        XCTAssertTrue(app.navigationBars["Neuer Termin"].waitForExistence(timeout: Self.timeout))
+        app.buttons["Abbrechen"].tap()
+        waitUntilScreenIsStable()
+        XCTAssertEqual(entryLabels(), before)
+    }
+
     /// An entry of the grid that is already there is dragged down to the end of work. The grid does not scroll while an entry is held
     /// (scrolling is blocked), so the page is moved to the end of the grid first.
     func testBlockDraggedAfterWorkStaysInTheGrid() {

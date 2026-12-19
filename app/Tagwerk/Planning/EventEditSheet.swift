@@ -25,7 +25,7 @@ struct EventEditSheet: View {
     @State private var initialReminders: [ReminderOffset]
 
     /// `existing == nil` creates a new event on `day` at the suggested start.
-    init(model: PlanningModel, existing: CalendarEvent?, day: PlanDay) {
+    init(model: PlanningModel, existing: CalendarEvent?, day: PlanDay, gridRange: Range<Int>? = nil) {
         self.model = model
         self.existing = existing
         if let existing {
@@ -37,7 +37,7 @@ struct EventEditSheet: View {
             let list = ReminderListModel(list: model.defaultEventReminders(isAllDay: false), isAllDay: false)
             _reminderList = State(initialValue: list)
             _initialReminders = State(initialValue: [])
-            _draft = State(initialValue: model.newEventDraft(on: day))
+            _draft = State(initialValue: model.newEventDraft(on: day, gridRange: gridRange))
         }
     }
 

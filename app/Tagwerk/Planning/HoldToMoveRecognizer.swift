@@ -16,6 +16,7 @@ struct HoldToMoveRecognizer: UIGestureRecognizerRepresentable {
 
     /// Off for entries that cannot move and in the "Auswählen" mode; the recognizer stays attached.
     var isEnabled: Bool
+    var useCanvasCoordinates = false
     var minimumDuration: TimeInterval = 0.3
     var allowableMovement: CGFloat = 10
     let onEvent: (Event) -> Void
@@ -31,7 +32,7 @@ struct HoldToMoveRecognizer: UIGestureRecognizerRepresentable {
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
-        let y = context.converter.location(in: .global).y
+        let y = useCanvasCoordinates ? context.converter.location(in: .named("canvas")).y : context.converter.location(in: .global).y
         switch recognizer.state {
         case .began: onEvent(.began(y: y))
         case .changed: onEvent(.changed(y: y))

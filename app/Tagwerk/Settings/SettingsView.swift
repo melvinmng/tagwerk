@@ -27,7 +27,7 @@ struct SettingsView: View {
                 }
             } else {
             Form {
-                PlanningSettingsSection()
+                PlanningSettingsSection(calendars: $calendars)
                     .id(SettingsAnchor.planning)
 
                 Section {
@@ -227,9 +227,7 @@ struct SettingsView: View {
         case .mergeRules: MergeRulesView(model: environment.planning)
         case .calendarDiagnostics: CalendarDiagnosticsView(model: environment.planning)
         case .calendars:
-            SourceSelectionView(title: "Kalender", items: calendars,
-                                defaultSelection: CalendarSelection.defaultSelected(calendars),
-                                selection: $settings.selectedCalendarIDs)
+            CalendarSourcesView(calendars: $calendars)
         case .reminderLists:
             SourceSelectionView(title: "Erinnerungslisten", items: reminderLists,
                                 defaultSelection: Set(reminderLists.map(\.id)),

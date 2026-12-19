@@ -51,6 +51,19 @@ struct PlanningModelTests {
         calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
     }
 
+    @Test func newEventUsesEventDurationAndPreservesReleasedGridRange() async {
+        let model = await model()
+        #expect(settings.defaultEventMinutes == 60)
+        settings.defaultEventMinutes = 45
+        let suggested = model.newEventDraft(on: today)
+        #expect(suggested.end.timeIntervalSince(suggested.start) == 2700)
+        let draft = model.newEventDraft(on: today, gridRange: 1425..<1470)
+        #expect(draft.start == at(18, 23, 45))
+        #expect(draft.end == at(19, 0, 30))
+        #expect(draft.calendarID == suggested.calendarID)
+        #expect(calendarStore.storedEvents.isEmpty)
+    }
+
     @Test func resolveEvent_readsTheDayOfTheHitFromReadableCalendars() async {
         let model = await model()
         let start = at(20, 9)

@@ -347,11 +347,13 @@ struct EventProbeSheet: View {
 // MARK: - Input helpers
 
 extension PlanningModel {
-    /// A new event on `day` at the suggested start, one hour long, in the default calendar: what the form "Neuer Termin" and the
+    /// A new event on `day` at the chosen or suggested start, in the default calendar: what the form "Neuer Termin" and the
     /// probe start with.
-    func newEventDraft(on day: PlanDay) -> EventDraft {
-        let start = suggestedBlockStart(on: day, hours: workHours(on: day), minutes: 60, now: now(), calendar: calendar)
-        return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600), isAllDay: false,
+    func newEventDraft(on day: PlanDay, gridRange: Range<Int>? = nil) -> EventDraft {
+        let duration = gridRange?.count ?? settings.defaultEventMinutes
+        let start = gridRange.map { day.startDate(in: calendar).addingTimeInterval(TimeInterval($0.lowerBound * 60)) }
+            ?? suggestedBlockStart(on: day, hours: workHours(on: day), minutes: duration, now: now(), calendar: calendar)
+        return EventDraft(title: "", start: start, end: start.addingTimeInterval(TimeInterval(duration * 60)), isAllDay: false,
                           calendarID: defaultEventCalendarID ?? "", notes: nil, location: nil, url: nil)
     }
 }

@@ -93,6 +93,15 @@ struct TimelineCanvas: View {
     /// The collapsed group whose list is open.
     @State private var openGroup: CollapsedGroup?
 
+    @State private var newEventPreview: Range<Int>?
+    @State private var newEvent: GridEvent?
+
+    private struct GridEvent: Identifiable {
+        let id = UUID()
+        let day: PlanDay
+        let range: Range<Int>
+    }
+
     private enum Mode { case move, start, end }
 
     private struct Session: Equatable {
@@ -118,10 +127,16 @@ struct TimelineCanvas: View {
                     isDragging = false
                 }
             }
+            .sensoryFeedback(.selection, trigger: newEventPreview?.lowerBound)
+            .onChange(of: plan.day) { _, _ in newEventPreview = nil }
             .onDisappear {
+                newEventPreview = nil
                 hold.end()
                 session = nil
                 isDragging = false
+            }
+            .sheet(item: $newEvent) { event in
+                EventEditSheet(model: model, existing: nil, day: event.day, gridRange: event.range)
             }
             .sheet(item: $openGroup) { group in
                 CollapsedGroupList(rows: group.rows) { entry in
@@ -136,7 +151,7 @@ struct TimelineCanvas: View {
             .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion).modifier(UITestAppearance()) }
             .sheet(item: $editingTask) { TaskEditorSheet(task: $0) }
             // Scrolling stops as soon as an entry is held, not only once it moves (SR1).
-            .onChange(of: hold.blocksScroll || session != nil) { _, dragging in isDragging = dragging }
+            .onChange(of: hold.blocksScroll || session != nil || newEventPreview != nil) { _, dragging in isDragging = dragging }
             // A resize that the system cancelled (no `onEnded`) is dropped here; the hold-and-drag has its own cancelled callback.
             .onChange(of: resizingEntryID) { old, new in
                 if new == nil, let old, let current = session, current.id == old, current.mode != .move { session = nil }
@@ -161,6 +176,8 @@ struct TimelineCanvas: View {
                 hourLines(shown)
                     .contentShape(Rectangle())
                     .onTapGesture { selectedID = nil }
+                    .gesture(HoldToMoveRecognizer(isEnabled: !isPreview && selectingIDs == nil && taskPreview == nil,
+                                                  useCanvasCoordinates: true, onEvent: handleNewEvent))
                 if let line = snapLine {
                     snapIndicator(minutes: line, shown: shown, width: geometry.size.width)
                 }
@@ -242,11 +259,47 @@ struct TimelineCanvas: View {
                 if let preview = taskPreview {
                     previewBlock(preview, shown: shown, width: width)
                 }
+                if let range = newEventPreview {
+                    Text(verbatim: timeText(range))
+                        .font(.caption.bold().monospacedDigit())
+                        .padding(.horizontal, 6)
+                        .frame(width: width - 2, height: max(22, height(range.count)), alignment: .topLeading)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
+                        .background(Color.accentColor.opacity(0.35), in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.accentColor, lineWidth: 2))
+                        .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
+                        .allowsHitTesting(false)
+                        .zIndex(4)
+                }
                 NowLine(model: model, minute: minute, day: plan.day, shown: shown, labelWidth: labelWidth, width: geometry.size.width)
                     .zIndex(3)
             }
             .coordinateSpace(.named("canvas"))
         }
+    }
+
+    // Only the background receives the hold. Entries above it keep their own move and resize gestures.
+    private func handleNewEvent(_ event: HoldToMoveRecognizer.Event) {
+        switch event {
+        case .began(let y):
+            selectedID = nil
+            newEventPreview = eventRange(atY: y, duration: model.settings.defaultEventMinutes)
+        case .changed(let y):
+            guard let preview = newEventPreview else { return }
+            newEventPreview = eventRange(atY: y, duration: preview.count)
+        case .ended:
+            guard let preview = newEventPreview else { return }
+            newEventPreview = nil
+            newEvent = GridEvent(day: plan.day, range: preview)
+        case .cancelled:
+            newEventPreview = nil
+        }
+    }
+
+    private func eventRange(atY y: CGFloat, duration: Int) -> Range<Int> {
+        let shown = shownRange
+        let start = min(shown.upperBound - 15, max(shown.lowerBound, snapped(minutes: minutes(atY: y))))
+        return start..<(start + duration)
     }
 
     private var dayLength: Int { plan.day.dayLengthMinutes(in: model.calendar) }

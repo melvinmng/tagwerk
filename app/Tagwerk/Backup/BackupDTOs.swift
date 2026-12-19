@@ -1921,6 +1921,7 @@ struct AppSettingsBackup: Codable, Equatable {
     var planCalendarID: String?
     var deadlineCalendarIDs: [String]?
     var defaultTaskMinutes: Int
+    var defaultEventMinutes: Int?
     var mergeDuplicateEvents: Bool
     var dayTimelineStyle: String
     var prefersTimelineList: Bool
@@ -2079,6 +2080,7 @@ struct AppSettingsBackup: Codable, Equatable {
         planCalendarID = record.planCalendarID
         deadlineCalendarIDs = record.deadlineCalendarIDs
         defaultTaskMinutes = record.defaultTaskMinutes
+        defaultEventMinutes = record.defaultEventMinutes
         mergeDuplicateEvents = record.mergeDuplicateEvents
         dayTimelineStyle = record.dayTimelineStyle
         prefersTimelineList = record.prefersTimelineList
@@ -2208,6 +2210,7 @@ struct AppSettingsBackup: Codable, Equatable {
         record.planCalendarID = planCalendarID
         record.deadlineCalendarIDs = deadlineCalendarIDs
         record.defaultTaskMinutes = defaultTaskMinutes
+        record.defaultEventMinutes = min(240, max(15, defaultEventMinutes ?? 60))
         record.mergeDuplicateEvents = mergeDuplicateEvents
         record.dayTimelineStyle = dayTimelineStyle
         record.prefersTimelineList = prefersTimelineList

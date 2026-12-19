@@ -5,7 +5,7 @@ import TagwerkCore
 /// "Planen" settings: working hours per weekday, plan calendar, deadline calendars, default duration.
 struct PlanningSettingsSection: View {
     @Environment(AppEnvironment.self) private var environment
-    @State private var calendars: [ListInfo] = []
+    @Binding var calendars: [ListInfo]
     @State private var calendarError: String?
 
     var body: some View {
@@ -17,6 +17,8 @@ struct PlanningSettingsSection: View {
                 LabeledContent("Deadline-Kalender", value: deadlineSummary)
             }
             ValueStepper("Standarddauer", value: $settings.defaultTaskMinutes, in: 15...240, step: 15, kind: .durationMinutes,
+                         unit: "min", display: CapacityText.duration)
+            ValueStepper("Dauer neuer Termine", value: $settings.defaultEventMinutes, in: 15...240, step: 15, kind: .durationMinutes,
                          unit: "min", display: CapacityText.duration)
             NavigationLink(value: SettingsDestination.travel) {
                 LabeledContent("Fahrzeit", value: TravelText.settingsSummary(
@@ -37,7 +39,6 @@ struct PlanningSettingsSection: View {
             Text("Termine aus Deadline-Kalendern (z. B. Klausuren) gelten als wichtige Deadlines. Einzelne Termine aus anderen Kalendern lassen sich im Termin-Blatt als Deadline markieren; die Markierung liegt nur in Tagwerk auf diesem Gerät, der Kalender bleibt unverändert. Aufgaben ohne Aufwand zählen mit der Standarddauer. Gleiche Termine in mehreren Kalendern fasst Tagwerk erst nach deiner Zustimmung zusammen.")
                 .foregroundStyle(.secondaryText)
         }
-        .task { calendars = environment.gateway.calendarAccessState == .fullAccess ? environment.gateway.calendars() : [] }
         .onChange(of: settings.deadlineCalendarIDs) { _, _ in Task { await environment.planning.reload() } }
         .onChange(of: settings.mergeDuplicateEvents) { _, _ in Task { await environment.planning.reload() } }
     }

@@ -454,13 +454,49 @@ extension EventKitGateway: CalendarStore {
 
     /// New calendar in iCloud when available (visible on Mac and Watch), otherwise on the device.
     public func createPlanCalendar(named name: String) throws -> ListInfo {
-        let calendar = EKCalendar(for: .event, eventStore: store)
-        calendar.title = name
-        calendar.cgColor = CGColor(srgbRed: 0.18, green: 0.72, blue: 0.63, alpha: 1)
         let sources = store.sources
         guard let source = sources.first(where: { $0.sourceType == .calDAV && $0.title == "iCloud" })
             ?? sources.first(where: { $0.sourceType == .local }) else {
             throw TaskWriteError.failed(String(localized: "Keine Kalenderquelle verfügbar", bundle: .module))
+        }
+        return try saveCalendar(named: name, source: source, isPlan: true)
+    }
+
+    public struct CalendarAccount: Identifiable, Sendable {
+        public let id: String
+        public let title: String
+    }
+
+    private var calendarSources: [EKSource] {
+        guard calendarAccessState == .fullAccess else { return [] }
+        return store.sources.filter { source in
+            !source.isDelegate && [.local, .calDAV, .exchange].contains(source.sourceType)
+        }
+    }
+
+    public func calendarAccounts() -> [CalendarAccount] {
+        let preferred = store.defaultCalendarForNewEvents?.source.sourceIdentifier
+        return calendarSources.map { CalendarAccount(id: $0.sourceIdentifier, title: $0.title) }
+            .sorted { $0.id == preferred && $1.id != preferred }
+    }
+
+    public func createCalendar(named name: String, accountID: String) throws -> ListInfo {
+        guard calendarAccessState == .fullAccess else { throw TaskWriteError.accessDenied }
+        guard let source = calendarSources.first(where: { $0.sourceIdentifier == accountID }) else {
+            throw TaskWriteError.failed(String(localized: "Keine Kalenderquelle verfügbar", bundle: .module))
+        }
+        let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            throw TaskWriteError.failed(String(localized: "Gib einen Kalendernamen ein.", bundle: .module))
+        }
+        return try saveCalendar(named: title, source: source, isPlan: false)
+    }
+
+    private func saveCalendar(named name: String, source: EKSource, isPlan: Bool) throws -> ListInfo {
+        let calendar = EKCalendar(for: .event, eventStore: store)
+        calendar.title = name
+        if isPlan {
+            calendar.cgColor = CGColor(srgbRed: 0.18, green: 0.72, blue: 0.63, alpha: 1)
         }
         calendar.source = source
         try store.saveCalendar(calendar, commit: true)

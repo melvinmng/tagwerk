@@ -1,6 +1,56 @@
 {
   "sourceLanguage": "de",
   "strings": {
+    "Dauer neuer Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default event duration"
+          }
+        }
+      }
+    },
+    "Keine Kalenderquelle verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendar source available"
+          }
+        }
+      }
+    },
+    "Neuer Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New calendar"
+          }
+        }
+      }
+    },
+    "Kalendername": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar name"
+          }
+        }
+      }
+    },
+    "Kalender hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add calendar"
+          }
+        }
+      }
+    },
     "": {},
     "#%lld angelegt, aber %@ konnte nicht zugewiesen werden.": {
       "localizations": {
