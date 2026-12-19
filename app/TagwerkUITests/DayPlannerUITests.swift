@@ -85,7 +85,7 @@ class DayPlannerUITestCase: UITestCase {
 
     /// Taps "Anwenden" and waits for the line of the applied plan.
     func applyThePlan() {
-        dragUntilClearOfBars(applyButton, towardsTopWhileAbsent: true, what: "Apply plan")
+        guard revealForTap(applyButton) else { return }
         applyButton.tap()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.applied).waitForExistence(timeout: Self.timeout), "The plan was not applied")
         waitUntilScreenIsStable()

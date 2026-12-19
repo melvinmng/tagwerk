@@ -49,16 +49,14 @@ struct NowTimeCapsule: View {
 
     private var horizontalPadding: CGFloat { width == nil ? 8 : 4 }
 
-    @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 12
-
     var body: some View {
         Group {
             if let width {
                 let available = width - 2 * horizontalPadding
-                let font = TimelineGridMetrics.timeFont(time, preferredSize: captionSize, width: available, marker: true)
                 Text(verbatim: time)
-                    .font(Font(font))
-                    .fixedSize()
+                    .font(.caption.bold().monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.25)
                     .frame(width: available)
             } else {
                 Text(time).font(.caption.weight(.bold).monospacedDigit())

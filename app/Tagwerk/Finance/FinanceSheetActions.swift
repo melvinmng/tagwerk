@@ -13,49 +13,57 @@ struct FinanceSheetActions: ViewModifier {
 
     func body(content: Content) -> some View {
         if textSize.isAccessibilitySize {
-            content
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    title.font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(.systemBackground))
+            VStack(spacing: 0) {
+                title.font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                content.clipped()
+                actions
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        } else {
+            standard(content)
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 8) {
+            Button(action: save) {
+                Text("Sichern").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, 8)
+            .foregroundStyle(canSave ? Color(.systemBackground) : Color.primary)
+            .background(canSave ? Color.primary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .disabled(!canSave)
+            .accessibilityIdentifier(saveID)
+
+            Button(role: .cancel) { dismiss() } label: {
+                Text("Abbrechen").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier(cancelID)
+        }
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(Color(.systemBackground))
+    }
+
+    private func standard(_ content: Content) -> some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(cancelID)
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    VStack(spacing: 8) {
-                        Button(action: save) {
-                            Text("Sichern").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Sichern", action: save)
                         .disabled(!canSave)
                         .accessibilityIdentifier(saveID)
-
-                        Button(role: .cancel) { dismiss() } label: {
-                            Text("Abbrechen").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier(cancelID)
-                    }
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(Color(.systemBackground))
                 }
-        } else {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }.accessibilityIdentifier(cancelID)
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern", action: save)
-                            .disabled(!canSave)
-                            .accessibilityIdentifier(saveID)
-                    }
-                }
-        }
+            }
     }
 }

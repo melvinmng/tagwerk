@@ -35,7 +35,12 @@ extension UITestCase {
             while drags < 10 {
                 waitUntilScreenIsStable(file: file, line: line)
                 if clearOfNavigationBar() { break }
-                dragPage(towardsTop: true)
+                let row = query.allElementsBoundByIndex.first { $0.exists && $0.frame.midX > 0 && $0.frame.midX < app.frame.width }
+                if let row {
+                    dragPageSlowly(by: app.frame.midY - row.frame.midY)
+                } else {
+                    dragPage(towardsTop: true, inUpperHalf: true)
+                }
                 drags += 1
             }
         }

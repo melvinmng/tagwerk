@@ -70,7 +70,19 @@ class EventProbeUITestCase: UITestCase {
     /// The sheet is open and has computed (the sentence that names the result is there).
     func waitForResult(file: StaticString = #filePath, line: UInt = #line) {
         waitForProbe(file: file, line: line)
+        if sizeArguments.contains("accessibility5") { revealResultRow(summary) }
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result", file: file, line: line)
+    }
+
+    // Form creates the rows below the fold lazily. Stay above the fixed confirmation bar.
+    func revealResultRow(_ row: XCUIElement) {
+        waitUntilScreenIsStable()
+        for _ in 0..<18 {
+            if row.exists && row.isHittable { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.51))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
+                        withVelocity: .slow, thenHoldForDuration: 0.25)
+        }
     }
 
     func element(containing text: String) -> XCUIElement {
@@ -450,6 +462,7 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
 
     func testProbeUnavailableAuditLargestTextAndDark() throws {
         waitForProbe()
+        revealResultRow(app.buttons[AccessibilityID.EventProbe.openSettings])
         XCTAssertTrue(app.buttons[AccessibilityID.EventProbe.openSettings].waitForExistence(timeout: Self.timeout))
         try audit("Terminprobe › Kein Zugriff")
     }

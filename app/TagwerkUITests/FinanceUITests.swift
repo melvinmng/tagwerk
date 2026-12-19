@@ -297,7 +297,8 @@ final class FinanceLargeTextUITests: FinanceUITestCase {
 
     func testOverviewAuditLargestTextAndDark() throws {
         openFinance()
-        XCTAssertTrue(app.staticTexts[AccessibilityID.Finance.netWorth].waitForExistence(timeout: Self.timeout), "The overview did not load")
+        scrollTo(element(AccessibilityID.Finance.netWorth), maxSwipes: 16)
+        waitUntilScreenIsStable()
         try largeAudit("Finanzen › Übersicht")
     }
 

@@ -31,14 +31,16 @@ final class FriendsMorningLargeTextUITests: FriendsMorningTestCase {
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.40))
         for _ in 0..<8 {
             if save.exists && save.isHittable && cancel.exists && cancel.isHittable { break }
-            start.press(forDuration: 0.05, thenDragTo: end)
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            waitUntilScreenIsStable()
         }
 
         XCTAssertTrue(save.exists && save.isHittable, "The save button is not reachable by scrolling")
         XCTAssertTrue(cancel.exists && cancel.isHittable, "The cancel button is not reachable by scrolling")
         XCTAssertGreaterThanOrEqual(save.frame.height, 44)
         XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
-        save.tap()
+        waitUntilScreenIsStable()
+        save.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         waitUntilGone(promptTitle)
     }
 }

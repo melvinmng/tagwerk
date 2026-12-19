@@ -73,6 +73,8 @@ final class FinanceTasksUITests: FinanceUITestCase {
     func testFinanceTasksSettingsAudit() throws {
         let setting = app.switches["financeTasks.offerBalance"]
         scrollTo(setting, maxSwipes: 20)
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges()
         try audit("Einstellungen › Finanzen › Aufgaben")
     }
 }

@@ -213,6 +213,8 @@ final class FriendsEveningLargeTextUITests: FriendsEveningUITestCase {
     func testAuditEveningSectionLargestTextAndDark() throws {
         openEvening()
         scrollChipIntoView("Jonas")
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges()
         try AuditAllowlist.audit(app, screen: "AX5/dark Tagesabschluss (Abend)", for: [.textClipped, .contrast])
     }
 

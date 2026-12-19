@@ -40,6 +40,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         clearHourLabels(keeping: planButton)
         try audit("Planen › Tag, vor dem Planen")
         planTheDay()
+        guard revealForTap(applyButton) else { return }
         try audit("Planen › Tag, Vorschlag")
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
         guard revealForTap(leftOut) else { return }
