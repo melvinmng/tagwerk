@@ -29807,12 +29807,12 @@
         }
       }
     },
-    "Quellen, Termine, Kalender auswählen": {
+    "Quellen, Termine, Kalender auswählen, Kalender hinzufügen, Kalender anlegen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sources, events, choose calendars"
+            "value": "Sources, events, select calendars, add calendar, create calendar"
           }
         }
       }
@@ -32433,6 +32433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Default duration"
+          }
+        }
+      }
+    },
+    "Standarddauer, Kalender, Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default duration, calendar, minutes"
           }
         }
       }
