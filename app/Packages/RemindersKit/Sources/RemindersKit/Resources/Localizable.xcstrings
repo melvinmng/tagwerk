@@ -1,16 +1,6 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
-    "Gib einen Kalendernamen ein.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter a calendar name."
-          }
-        }
-      }
-    },
     "Der Termin wurde inzwischen geändert." : {
       "localizations" : {
         "en" : {
@@ -87,6 +77,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Planned with Tagwerk"
+          }
+        }
+      }
+    },
+    "Gib einen Kalendernamen ein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a calendar name."
           }
         }
       }

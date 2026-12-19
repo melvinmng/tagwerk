@@ -1,56 +1,6 @@
 {
   "sourceLanguage": "de",
   "strings": {
-    "Dauer neuer Termine": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Default event duration"
-          }
-        }
-      }
-    },
-    "Keine Kalenderquelle verfügbar": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No calendar source available"
-          }
-        }
-      }
-    },
-    "Neuer Kalender": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New calendar"
-          }
-        }
-      }
-    },
-    "Kalendername": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Calendar name"
-          }
-        }
-      }
-    },
-    "Kalender hinzufügen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add calendar"
-          }
-        }
-      }
-    },
     "": {},
     "#%lld angelegt, aber %@ konnte nicht zugewiesen werden.": {
       "localizations": {
@@ -11273,6 +11223,16 @@
         }
       }
     },
+    "Dauer neuer Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default event duration"
+          }
+        }
+      }
+    },
     "Dauer oder Fahrzeit ändern": {
       "localizations": {
         "en": {
@@ -21774,6 +21734,16 @@
         }
       }
     },
+    "Kalender hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add calendar"
+          }
+        }
+      }
+    },
     "Kalender „Tagwerk“ anlegen": {
       "localizations": {
         "en": {
@@ -21800,6 +21770,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar diagnostics"
+          }
+        }
+      }
+    },
+    "Kalendername": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar name"
           }
         }
       }
@@ -22516,6 +22496,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is due in the new week."
+          }
+        }
+      }
+    },
+    "Keine Kalenderquelle verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendar source available"
           }
         }
       }
@@ -26483,6 +26473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New one-off item"
+          }
+        }
+      }
+    },
+    "Neuer Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New calendar"
           }
         }
       }
