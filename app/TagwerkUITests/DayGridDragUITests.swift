@@ -89,14 +89,23 @@ final class DayGridDragUITests: UITestCase {
     func testHoldEmptyGridAndDragOpensNewEventOnRelease() {
         waitFor("Sprechstunde")
         waitUntilScreenIsStable()
-        for _ in 0..<12 where onScreenElements(label: "18:00").isEmpty { dragPage(towardsTop: false, inUpperHalf: true) }
-        waitUntilScreenIsStable()
-        guard let hour = onScreenElements(label: "18:00").first else { return XCTFail("Missing hour line") }
+        if !onScreenElements(label: Self.gripLabel).isEmpty {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch.tap()
+            waitUntilScreenIsStable()
+        }
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        for _ in 0..<12 {
+            if let hour = onScreenElements(label: "14:00").first, hour.frame.midY < panel.frame.minY - 30 { break }
+            dragPage(towardsTop: false, inUpperHalf: true)
+            waitUntilScreenIsStable()
+        }
+        guard let hour = onScreenElements(label: "14:00").first else { return XCTFail("Missing hour line") }
+        XCTAssertLessThan(hour.frame.midY, panel.frame.minY)
         let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: windowFrame.midX, dy: hour.frame.midY))
         let before = entryLabels()
         target.withOffset(CGVector(dx: 0, dy: -45)).press(forDuration: 0.8, thenDragTo: target)
         XCTAssertTrue(app.navigationBars["Neuer Termin"].waitForExistence(timeout: Self.timeout))
-        for time in ["18:00", "19:00"] {
+        for time in ["14:00", "15:00"] {
             let timeLabel = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", time)).firstMatch
             XCTAssertTrue(timeLabel.waitForExistence(timeout: Self.timeout), "Missing time in the released draft: \(time)")
         }
