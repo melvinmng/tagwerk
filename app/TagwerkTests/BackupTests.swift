@@ -334,6 +334,22 @@ struct BackupTests {
         #expect(BackupCoverage.excluded.values.allSatisfy { !$0.isEmpty })
     }
 
+    @Test func eventDurationRestoresIndependentlyOfTaskDuration() throws {
+        sourceSettings.defaultEventMinutes = 90
+        sourceSettings.defaultTaskMinutes = 45
+        let data = try JSONEncoder().encode(AppSettingsBackup(sourceSettings))
+        let target = try makeTarget()
+        try JSONDecoder().decode(AppSettingsBackup.self, from: data).apply(to: target.settings)
+        #expect(target.settings.defaultEventMinutes == 90)
+        #expect(target.settings.defaultTaskMinutes == 45)
+        var legacy = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        legacy["defaultEventMinutes"] = nil
+        let older = try JSONDecoder().decode(AppSettingsBackup.self, from: JSONSerialization.data(withJSONObject: legacy))
+        older.apply(to: target.settings)
+        #expect(target.settings.defaultEventMinutes == 60)
+        #expect(target.settings.defaultTaskMinutes == 45)
+    }
+
     @Test func settingsBackup_roundTripsWeekPlanningReminder() throws {
         sourceSettings.weekPlanningReminderEnabled = true
         sourceSettings.weekPlanningReminderWeekday = 6

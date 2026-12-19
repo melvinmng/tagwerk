@@ -96,6 +96,10 @@ final class DayGridDragUITests: UITestCase {
         let before = entryLabels()
         target.withOffset(CGVector(dx: 0, dy: -45)).press(forDuration: 0.8, thenDragTo: target)
         XCTAssertTrue(app.navigationBars["Neuer Termin"].waitForExistence(timeout: Self.timeout))
+        for time in ["18:00", "19:00"] {
+            let timeLabel = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", time)).firstMatch
+            XCTAssertTrue(timeLabel.waitForExistence(timeout: Self.timeout), "Missing time in the released draft: \(time)")
+        }
         app.buttons["Abbrechen"].tap()
         waitUntilScreenIsStable()
         XCTAssertEqual(entryLabels(), before)

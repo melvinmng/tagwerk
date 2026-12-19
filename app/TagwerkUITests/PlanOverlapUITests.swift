@@ -19,12 +19,13 @@ final class PlanOverlapUITests: UITestCase {
 
     /// Scrolls the page up until the element can be tapped. The drag starts in the hour label column at the left edge, where
     /// no entry can take the touch (a swipe from the middle of the screen can start on an entry and then does not scroll).
-    private func reveal(_ element: XCUIElement, maxDrags: Int = 10, file: StaticString = #filePath, line: UInt = #line) {
+    private func reveal(_ element: XCUIElement, maxDrags: Int = 26, file: StaticString = #filePath, line: UInt = #line) {
         waitUntilScreenIsStable()
         for _ in 0..<maxDrags {
+            guard element.exists else { dragPage(towardsTop: false, inUpperHalf: true); continue }
             let frame = element.frame
-            let middle = app.frame.height * 0.48
-            if element.isHittable && abs(frame.midY - middle) < 120 { return }
+            let middle = app.frame.height * 0.40
+            if element.isHittable && abs(frame.midY - middle) < 40 { return }
             let delta = min(220, max(-220, middle - frame.midY))
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.49))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
