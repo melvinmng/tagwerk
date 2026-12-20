@@ -79,6 +79,7 @@ struct MorningSheet: View {
                         model.setGratitude(gratitude, on: day)
                         model.finishStart(day)
                     }
+                    .tint(.primary)
                 }
             }
             .task {

@@ -286,9 +286,16 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         let nextDay = app.buttons["Nächster Tag"].firstMatch
         let scopes = app.segmentedControls.firstMatch
         let controlRowBottom = max(nextDay.frame.maxY, scopes.frame.maxY)
-        let tallestElement = app.windows.firstMatch.frame.height / 2
         scrollThroughList(to: followUpHeader)
-        scrollPageClearOfBarEdges(tallestElement: tallestElement, topOverlayBottom: controlRowBottom)
+        waitUntilScreenIsStable()
+        // Align the section boundary, so the preceding multiline footer ends above the fixed day controls.
+        for _ in 0..<6 {
+            let delta = controlRowBottom + 8 - followUpHeader.frame.minY
+            if abs(delta) < 5 { break }
+            dragPageSlowly(by: delta)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertTrue(followUpHeader.isHittable && followUpHeader.frame.minY >= controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
         scrollToEndOfList()
         let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
