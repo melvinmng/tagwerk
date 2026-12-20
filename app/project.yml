@@ -62,11 +62,13 @@ targets:
         NSCalendarsFullAccessUsageDescription: "Tagwerk liest deinen Kalender, um deinen Tag zu planen."
         NSHealthShareUsageDescription: "Tagwerk zeigt deine Trainings, Schritte, Aktivitätsenergie, dein Gewicht und deine Körperdaten aus Health im Tab „Erfassen“ und liest auf Wunsch Ernährungseinträge anderer Apps."
         NSHealthUpdateUsageDescription: "Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health."
-        NSMicrophoneUsageDescription: "Tagwerk wandelt deine Sprache auf dem iPhone in Text um. Der Ton verlässt das Gerät nicht."
+        NSMicrophoneUsageDescription: "Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone."
+        NSAlarmKitUsageDescription: "Tagwerk stellt deine Wecker und Wach-Prüfungen auch bei gesperrtem Bildschirm."
+        NSMotionUsageDescription: "Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben."
         NSFaceIDUsageDescription: "Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen."
-        NSCameraUsageDescription: "Tagwerk nimmt Fotos von Mahlzeiten auf, um Kalorien und Nährwerte schätzen zu lassen, liest Strichcodes von Lebensmitteln und nimmt Fotos auf, die du an eine Notiz anhängst."
+        NSCameraUsageDescription: "Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben."
         GitHubClientID: $(GITHUB_CLIENT_ID)
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]
         NSSupportsLiveActivities: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

@@ -222,7 +222,7 @@ struct ShoppingListView: View {
             } description: {
                 Text("Die bisherige Liste gibt es nicht mehr.")
             } actions: {
-                Button("Andere Liste wählen") { environment.tasksPath.append(.shoppingSettings) }
+                Button("Andere Liste wählen") { environment.pluginPath.append(.shoppingSettings) }
             }
         case .noList:
             ContentUnavailableView {
@@ -230,7 +230,7 @@ struct ShoppingListView: View {
             } description: {
                 Text("Wähle eine Erinnerungsliste als Einkaufsliste.")
             } actions: {
-                Button("Liste wählen") { environment.tasksPath.append(.shoppingSettings) }
+                Button("Liste wählen") { environment.pluginPath.append(.shoppingSettings) }
             }
         }
     }

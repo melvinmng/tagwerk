@@ -76,7 +76,7 @@ struct FinanceForecastOverviewLinks: View {
     private func link<Detail: View>(_ title: LocalizedStringKey, icon: String, page: FinancePage, key: String,
                                     @ViewBuilder detail: () -> Detail) -> some View {
         Button {
-            environment.tasksPath.append(.finance(page))
+            environment.pluginPath.append(.finance(page))
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 4) {

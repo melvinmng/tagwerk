@@ -114,7 +114,7 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
 
     /// 1B: the plain row "Bible Study" in "Aufgaben" opens the start sheet while no session runs.
     func testTasksRowOpensTheStartSheet() {
-        tab("Aufgaben")
+        tab("Plugins")
         let row = app.buttons["tasks.bibleStudy"]
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row \"Bible Study\" is missing in Aufgaben")
         row.tap()

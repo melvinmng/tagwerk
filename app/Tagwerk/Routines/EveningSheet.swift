@@ -57,6 +57,8 @@ struct EveningSheet: View {
 
                 leftoverSection
 
+                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
+
                 Section {
                     if items.isEmpty {
                         Text("Punkte in den Einstellungen anlegen").foregroundStyle(.secondaryText)

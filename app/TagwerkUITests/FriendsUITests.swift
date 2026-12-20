@@ -29,7 +29,7 @@ class FriendsUITestCase: UITestCase {
 
     /// Aufgaben › Freunde.
     func openFriends(file: StaticString = #filePath, line: UInt = #line) {
-        tab("Aufgaben", file: file, line: line)
+        tab("Plugins", file: file, line: line)
         // The tab keeps its navigation stack: after a trip to another tab the page is still open, and the entry row lies below it.
         if app.navigationBars["Freunde"].exists { return }
         // In the largest text size the head of the list pushes the row below the fold, where the list has not built it yet.
@@ -100,7 +100,7 @@ final class FriendsUITests: FriendsUITestCase {
     }
 
     func testEntryRowNamesTheMostUrgentAndCounts() {
-        tab("Aufgaben")
+        tab("Plugins")
         XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
         XCTAssertTrue(entryValue.hasPrefix("Jonas, David"), "The subtitle does not name the most urgent people: \(entryValue)")
         XCTAssertTrue(entryValue.contains("4 Personen warten"), "The row does not count the four red people: \(entryValue)")
@@ -146,7 +146,7 @@ final class FriendsUITests: FriendsUITestCase {
     }
 
     func testEmptyStateWithoutFriends() {
-        tab("Aufgaben")
+        tab("Plugins")
         XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
         XCTAssertEqual(entryValue, "Freunde hinzufügen")
         entryRow.tap()

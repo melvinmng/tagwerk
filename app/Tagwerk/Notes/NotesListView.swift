@@ -205,16 +205,16 @@ struct NotesListView: View {
             Button("Abbrechen", role: .cancel) {}
         }
         .sheet(isPresented: $isCreatingRecipe) {
-            RecipeNoteSaveSheet(store: store) { noteID in environment.tasksPath.append(.note(noteID)) }
+            RecipeNoteSaveSheet(store: store) { noteID in environment.pluginPath.append(.note(noteID)) }
         }
         .sheet(item: $endingSession) { model in
             BibleSessionEndSheet(model: model) {}
         }
         .sheet(isPresented: $isStartingBibleStudy) {
-            BibleStudyStartSheet(store: store) { noteID in environment.tasksPath.append(.note(noteID)) }
+            BibleStudyStartSheet(store: store) { noteID in environment.pluginPath.append(.note(noteID)) }
         }
         .sheet(isPresented: $isCreatingReadingPlan) {
-            BibleReadingPlanSheet(store: store) { _ in environment.tasksPath.append(.readingPlan) }
+            BibleReadingPlanSheet(store: store) { _ in environment.pluginPath.append(.readingPlan) }
         }
         .sheet(item: $importTarget) { target in
             // The list is already the folder, so "Zum Tagebuch" only closes the sheet.
@@ -250,7 +250,7 @@ struct NotesListView: View {
             readingPlanRow
             ForEach(store.sessions().filter { $0.completedAt == nil }.sorted { $0.startedAt > $1.startedAt }, id: \.id) { session in
                 HStack {
-                    Button { environment.tasksPath.append(.note(session.noteID)) } label: {
+                    Button { environment.pluginPath.append(.note(session.noteID)) } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Self.sessionTitle(session)).foregroundStyle(.primary)
                             Text("Sitzung läuft").font(.caption).foregroundStyle(.secondaryText)
@@ -274,7 +274,7 @@ struct NotesListView: View {
         let title = existing == nil ? String(localized: "Leseplan anlegen") : String(localized: "Leseplan")
         let subtitle = readingPlanSubtitle(offer: offer, existing: existing, calendar: calendar)
         Button {
-            if existing == nil { isCreatingReadingPlan = true } else { environment.tasksPath.append(.readingPlan) }
+            if existing == nil { isCreatingReadingPlan = true } else { environment.pluginPath.append(.readingPlan) }
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
@@ -316,14 +316,14 @@ struct NotesListView: View {
     /// "Neues Rezept": a note with the skeleton of a recipe in the folder "Rezepte", opened for writing.
     private func newRecipe() {
         guard let note = RecipeNoteWriter.createBlank(language: environment.settings.resolvedRecipeLanguage, store: store) else { return }
-        environment.tasksPath.append(.note(note.id))
+        environment.pluginPath.append(.note(note.id))
     }
 
     /// Opens the entry of today (rule 10: before 04:00 it is still yesterday's), created from the template if needed.
     private func writeToday() {
         let day = RoutineSchedule.routineDay(at: .now, calendar: environment.planning.calendar)
         let entry = store.openJournalEntry(dayKey: NoteDayKey.string(day))
-        environment.tasksPath.append(.note(entry.id))
+        environment.pluginPath.append(.note(entry.id))
     }
 
     var visibleNotes: [NoteRecord] {
@@ -382,7 +382,7 @@ struct NotesListView: View {
         return Button {
             // In selection mode the list itself toggles the row; a tap must not also open the note.
             guard !editMode.isEditing, !isTrash else { return }
-            environment.tasksPath.append(.note(note.id))
+            environment.pluginPath.append(.note(note.id))
         } label: {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -476,7 +476,7 @@ struct NotesListView: View {
         let calendar = environment.planning.calendar
         return Button {
             guard !editMode.isEditing else { return }
-            environment.tasksPath.append(.morningDay(day))
+            environment.pluginPath.append(.morningDay(day))
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(Self.routineTitle(day: day, calendar: calendar)).font(.body.weight(.semibold)).foregroundStyle(.primary)

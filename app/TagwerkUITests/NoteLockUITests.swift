@@ -197,7 +197,7 @@ final class NoteLockDeniedUITests: NoteLockUITestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         eventually("The switch did not turn on") { (self.app.switches["notes.lock.privateFolders"].value as? String) == "1" }
         // Close the session through the card of the list, then open the private folder.
-        tab("Aufgaben")
+        tab("Plugins")
         let journal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch mit Gott")).firstMatch
         // The folder list is longer than the screen and lazy: the private folders sit below the routine notes.
         scrollTo(journal)

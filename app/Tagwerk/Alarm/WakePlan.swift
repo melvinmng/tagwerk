@@ -1,0 +1,150 @@
+import Foundation
+
+enum WakeChallenge: String, Codable, CaseIterable, Identifiable {
+    case colors, typing, math, symbol, memory, steps, code, shake, photo, squat, hunt, beat
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .colors: String(localized: "Farbkacheln")
+        case .typing: String(localized: "Abtippen")
+        case .math: String(localized: "Rechnen")
+        case .symbol: String(localized: "Fehlendes Zeichen")
+        case .memory: String(localized: "Merken")
+        case .steps: String(localized: "Schritte")
+        case .code: String(localized: "QR- oder Strichcode")
+        case .shake: String(localized: "Schütteln")
+        case .photo: String(localized: "Vergleichsfoto")
+        case .squat: String(localized: "Kniebeugen")
+        case .hunt: String(localized: "Gegenstand finden")
+        case .beat: String(localized: "Im Takt sprechen")
+        }
+    }
+}
+
+enum HomeObject: String, Codable, CaseIterable, Identifiable {
+    case chair, table, bed, sofa, clock, toilet, lamp, sink
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .chair: String(localized: "Stuhl")
+        case .table: String(localized: "Tisch")
+        case .bed: String(localized: "Bett")
+        case .sofa: String(localized: "Sofa")
+        case .clock: String(localized: "Uhr")
+        case .toilet: String(localized: "Toilette")
+        case .lamp: String(localized: "Lampe")
+        case .sink: String(localized: "Waschbecken")
+        }
+    }
+
+    func matches(_ identifier: String) -> Bool {
+        let labels = identifier.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+        return labels.contains(rawValue) || (self == .sofa && labels.contains("couch"))
+    }
+}
+
+struct WakeStep: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var kind: WakeChallenge
+    var difficulty = 2
+    var repetitions = 1
+    var targets: Set<HomeObject> = []
+    var reference: Data?
+    var barcode = ""
+
+    var ready: Bool {
+        switch kind {
+        case .hunt: !targets.isEmpty
+        case .photo: reference != nil
+        case .code: !barcode.isEmpty
+        default: true
+        }
+    }
+}
+
+struct WakeOptions: Codable, Equatable {
+    var steps: [WakeStep] = []
+    var random = false
+    var snooze = 5
+    var limit = 1
+    var verify = false
+    var delay = 5
+    var verificationStep: WakeStep?
+    var boost = false
+    var volume = 0.65
+    var sound = 0
+
+    var ready: Bool {
+        steps.allSatisfy(\.ready) && (!verify || verificationStep?.ready != false)
+    }
+
+    func sequence() -> [WakeStep] {
+        let chosen = random ? steps.randomElement().map { [$0] } ?? [] : steps
+        return chosen.flatMap { Array(repeating: $0, count: $0.repetitions) }
+    }
+
+    var verification: WakeOptions? {
+        guard verify else { return nil }
+        var result = self
+        result.steps = verificationStep.map { [$0] } ?? []
+        result.verify = false
+        result.limit = 0
+        return result
+    }
+}
+
+struct WakePlan: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var title = String(localized: "Wecker")
+    var enabled = true
+    var time = 420
+    var weekdays: Set<Int> = []
+    var date: Date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+    var options = WakeOptions()
+    var exception: Exception?
+
+    struct Exception: Codable, Equatable {
+        var date: Date
+        var options: WakeOptions
+    }
+
+    static func at(_ minute: Int, on day: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: day) ?? day
+    }
+
+    func occurrence(on day: Date, calendar: Calendar = .current) -> Date? {
+        guard enabled else { return nil }
+        if let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
+        let applies = weekdays.isEmpty ? calendar.isDate(date, inSameDayAs: day) : weekdays.contains(calendar.component(.weekday, from: day))
+        return applies ? Self.at(time, on: day, calendar: calendar) : nil
+    }
+
+    func next(after now: Date, calendar: Calendar = .current) -> Date? {
+        if weekdays.isEmpty {
+            guard let fire = occurrence(on: date, calendar: calendar), fire > now else { return nil }
+            return fire
+        }
+        for offset in 0...7 {
+            if let day = calendar.date(byAdding: .day, value: offset, to: now),
+               let fire = occurrence(on: day, calendar: calendar), fire > now { return fire }
+        }
+        return nil
+    }
+
+    func editingOccurrence(on day: Date) -> WakePlan {
+        var draft = self
+        draft.date = day
+        if let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
+            draft.time = Calendar.current.component(.hour, from: exception.date) * 60 + Calendar.current.component(.minute, from: exception.date)
+            draft.options = exception.options
+        }
+        return draft
+    }
+
+    func changingOccurrence(to draft: WakePlan) -> WakePlan {
+        guard !weekdays.isEmpty else { return draft }
+        var result = self
+        result.exception = Exception(date: Self.at(draft.time, on: draft.date), options: draft.options)
+        return result
+    }
+}

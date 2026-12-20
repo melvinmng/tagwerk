@@ -270,7 +270,7 @@ struct FriendDetailPage: View {
         loadedNote = false
         isDeleting = true
         environment.friendsStore.deleteFriend(friendID)
-        if case .friend(friendID)? = environment.tasksPath.last { environment.tasksPath.removeLast() }
+        if case .friend(friendID)? = environment.pluginPath.last { environment.pluginPath.removeLast() }
     }
 
     private func refreshAfterPicker() {

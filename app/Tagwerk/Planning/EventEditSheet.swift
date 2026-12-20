@@ -11,6 +11,9 @@ struct EventEditSheet: View {
     let existing: CalendarEvent?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
+    @State private var expanded: Field?
+    @State private var multipleDays = false
+    private enum Field { case day, last, start, end }
     @State private var draft: EventDraft
     @State private var askingSpan = false
     /// The reason EventKit refused to save; the sheet stays open with the input so nothing is lost.
@@ -48,8 +51,15 @@ struct EventEditSheet: View {
                     TextField("Titel", text: $draft.title)
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     Toggle("Ganztägig", isOn: $draft.isAllDay)
-                    eventDate("Beginn", selection: start)
-                    eventDate("Ende", selection: $draft.end, earliest: draft.start)
+                    eventDate("Tag", .day, selection: start)
+                    if expanded == .day || spansDays {
+                        Toggle("Mehrere Tage", isOn: multiDay)
+                    }
+                    if spansDays { eventDate("Letzter Tag", .last, selection: $draft.end) }
+                    if !draft.isAllDay {
+                        eventDate("Beginn", .start, selection: start)
+                        eventDate("Ende", .end, selection: $draft.end)
+                    }
                     if existing == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
@@ -134,16 +144,44 @@ struct EventEditSheet: View {
         probe = EventProbeLaunch(draft: probeDraft)
     }
 
-    /// A compact system picker exposes a separate numeric date label even with a spoken value.
-    /// Keep a localized date in the row and show the calendar inline when editing.
-    private func eventDate(_ title: LocalizedStringKey, selection: Binding<Date>, earliest: Date = .distantPast) -> some View {
-        DisclosureGroup {
-            DatePicker(title, selection: selection, in: earliest..., displayedComponents: draft.isAllDay ? .date : [.date, .hourAndMinute])
-                .datePickerStyle(.graphical)
+    private var spansDays: Bool {
+        multipleDays || !model.calendar.isDate(draft.start, inSameDayAs: draft.end)
+    }
+
+    private var multiDay: Binding<Bool> {
+        Binding(get: { spansDays }, set: { enabled in
+            multipleDays = enabled
+            if enabled {
+                draft.end = model.calendar.date(byAdding: .day, value: 1, to: draft.end) ?? draft.end
+                expanded = .last
+            } else {
+                let parts = model.calendar.dateComponents([.hour, .minute], from: draft.end)
+                let end = model.calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0,
+                                              second: 0, of: draft.start) ?? draft.start
+                draft.end = max(end, draft.start)
+                expanded = .day
+            }
+        })
+    }
+
+    private func eventDate(_ title: LocalizedStringKey, _ field: Field, selection: Binding<Date>) -> some View {
+        let clock = field == .start || field == .end
+        let earliest = field == .last ? model.calendar.startOfDay(for: draft.start)
+            : field == .end ? draft.start : Date.distantPast
+        return DisclosureGroup(isExpanded: Binding(get: { expanded == field }, set: { open in
+            if open { expanded = field } else if expanded == field { expanded = nil }
+        })) {
+            if clock {
+                DatePicker(title, selection: selection, in: earliest..., displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
+            } else {
+                DatePicker(title, selection: selection, in: earliest..., displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+            }
         } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline)
-                WrappingTextLabel(text: selection.wrappedValue.formatted(date: .long, time: draft.isAllDay ? .omitted : .shortened))
+            LabeledContent(title) {
+                Text(selection.wrappedValue.formatted(date: clock ? .omitted : .abbreviated, time: clock ? .shortened : .omitted))
+                    .monospacedDigit()
             }
         }
     }

@@ -47,7 +47,7 @@ struct FinanceOverviewPage: View {
                         .accessibilityIdentifier(AccessibilityID.Finance.balances)
                     ForEach(lines) { line in
                         FinanceAccountRow(line: line, calendar: model.calendar) {
-                            environment.tasksPath.append(.finance(.account(line.id)))
+                            environment.pluginPath.append(.finance(.account(line.id)))
                         }
                     }
                     Button { sheet = .newAccount } label: { Label("Konto hinzufügen", systemImage: "plus.circle") }
@@ -59,7 +59,7 @@ struct FinanceOverviewPage: View {
 
             Section {
                 Button {
-                    environment.tasksPath.append(.finance(.calculators))
+                    environment.pluginPath.append(.finance(.calculators))
                 } label: {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {

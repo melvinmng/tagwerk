@@ -17,6 +17,22 @@
         }
       }
     },
+    "NSAlarmKitUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk stellt deine Wecker und Wach-Prüfungen auch bei gesperrtem Bildschirm."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk schedules your alarms and wake checks even when the screen is locked."
+          }
+        }
+      }
+    },
     "NSCalendarsFullAccessUsageDescription": {
       "localizations": {
         "de": {
@@ -38,13 +54,13 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk nimmt Fotos von Mahlzeiten auf, um Kalorien und Nährwerte schätzen zu lassen, liest Strichcodes von Lebensmitteln und nimmt Fotos auf, die du an eine Notiz anhängst."
+            "value": "Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk takes photos of meals to estimate calories and nutrients, reads barcodes on food, and takes photos you attach to a note."
+            "value": "Tagwerk uses the camera for photos, barcodes and on-device wake challenges."
           }
         }
       }
@@ -102,13 +118,29 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk wandelt deine Sprache auf dem iPhone in Text um. Der Ton verlässt das Gerät nicht."
+            "value": "Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tagwerk turns your speech into text on your iPhone. The audio never leaves the device."
+            "value": "Tagwerk processes speech and optional sleep sounds on your iPhone."
+          }
+        }
+      }
+    },
+    "NSMotionUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk counts steps and motion for your wake challenges."
           }
         }
       }

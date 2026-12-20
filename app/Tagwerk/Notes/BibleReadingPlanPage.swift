@@ -53,7 +53,7 @@ struct BibleReadingPlanPage: View {
             Button("Abbrechen", role: .cancel) {}
         }
         .sheet(isPresented: $isStartingSession) {
-            BibleStudyStartSheet(store: store) { noteID in environment.tasksPath.append(.note(noteID)) }
+            BibleStudyStartSheet(store: store) { noteID in environment.pluginPath.append(.note(noteID)) }
         }
         .sheet(isPresented: $isChangingPace) {
             if let record = store.activeReadingPlan { BibleReadingPlanSheet(store: store, editing: record) { _ in } }

@@ -46,6 +46,6 @@ struct FinanceCalculatorsPage: View {
     }
 
     private func open(_ kind: FinanceCalculationKind, saved: UUID? = nil) {
-        environment.tasksPath.append(.finance(.calculator(kind, saved: saved)))
+        environment.pluginPath.append(.finance(.calculator(kind, saved: saved)))
     }
 }

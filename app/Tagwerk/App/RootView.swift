@@ -65,6 +65,10 @@ struct RootView: View {
 
     var body: some View {
         tabsWithSheets
+        .fullScreenCover(item: Bindable(WakeStore.shared).active) { WakeMission(run: $0) }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await WakeStore.shared.restoreSeries() }
+        }
         .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
         .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in
             if !offers { environment.financeTasks.discardBalanceEntry() }
@@ -74,9 +78,9 @@ struct RootView: View {
         }
         .onChange(of: selectedTab) { _, tab in
             let finance = environment.financeTasks
-            if tab != 1, finance.queuedBalanceEntry == nil { finance.discardBalanceEntry() }
+            if tab != 4, finance.queuedBalanceEntry == nil { finance.discardBalanceEntry() }
         }
-        .onChange(of: environment.tasksPath) { _, path in
+        .onChange(of: environment.pluginPath) { _, path in
             let finance = environment.financeTasks
             if path.last != TasksDestination.finance(.overview), finance.queuedBalanceEntry == nil { finance.discardBalanceEntry() }
         }
@@ -112,6 +116,10 @@ struct RootView: View {
             // Value 3 keeps the existing tab values (0 Planen, 1 Aufgaben, 2 Einstellungen) stable.
             Tab("Erfassen", systemImage: "plus.circle", value: 3) {
                 CaptureView(model: environment.capture)
+            }
+
+            Tab("Plugins", systemImage: "square.grid.2x2", value: 4) {
+                PluginHome()
             }
 
             Tab("Einstellungen", systemImage: "gearshape", value: 2) {
@@ -280,7 +288,7 @@ struct RootView: View {
     /// "Aufgaben" (the bar above the text says it there).
     private var sessionCapsule: BibleStudySessionRecord? {
         guard let session = environment.notes.latestOpenSession else { return nil }
-        if selectedTab == 1, environment.tasksPath.last == .note(session.noteID) { return nil }
+        if selectedTab == 4, environment.pluginPath.last == .note(session.noteID) { return nil }
         return session
     }
 
@@ -440,8 +448,8 @@ struct RootView: View {
         while !Task.isCancelled, finance.queuedBalanceEntry == request {
             if !hasOpenSheet && !PresentedSheet.isShown {
                 guard finance.beginBalanceEntry(request) else { return }
-                selectedTab = 1
-                environment.tasksPath = [.finance(.overview)]
+                selectedTab = 4
+                environment.pluginPath = [.finance(.overview)]
                 return
             }
             do { try await Task.sleep(for: .milliseconds(250)) }

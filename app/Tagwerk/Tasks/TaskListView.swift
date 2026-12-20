@@ -168,23 +168,7 @@ struct TaskListView: View {
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
             .navigationDestination(for: TasksDestination.self) { destination in
-                switch destination {
-                case .shopping: ShoppingListView(model: environment.shopping)
-                case .shoppingSettings: ShoppingSettingsView()
-                case .shoppingCategories:
-                    ShoppingCategoriesView(store: environment.shoppingCategories, model: environment.shopping)
-                case .notes: NotesFoldersView(store: environment.notes)
-                case .notesFolder(let scope): NotesListView(store: environment.notes, scope: scope)
-                case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
-                case .morningDay(let day): MorningDayView(day: day)
-                case .projectProgressOverview: ProjectProgressOverviewView()
-                case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
-                case .projectBoard(let reference): ProjectBoardView(reference: reference)
-                case .readingPlan: BibleReadingPlanPage()
-                case .friends: FriendsListPage()
-                case .friend(let id): FriendDetailPage(friendID: id)
-                case .finance(let page): FinancePageView(page: page)
-                }
+                DestinationPage(destination: destination)
             }
             .toolbar {
                 if gitHubOfflineSince != nil {

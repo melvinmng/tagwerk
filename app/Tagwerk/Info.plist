@@ -39,10 +39,12 @@
 	<string>$(GITHUB_CLIENT_ID)</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Tagwerk stellt deine Wecker und Wach-Prüfungen auch bei gesperrtem Bildschirm.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Tagwerk liest deinen Kalender, um deinen Tag zu planen.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Tagwerk nimmt Fotos von Mahlzeiten auf, um Kalorien und Nährwerte schätzen zu lassen, liest Strichcodes von Lebensmitteln und nimmt Fotos auf, die du an eine Notiz anhängst.</string>
+	<string>Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen.</string>
 	<key>NSHealthShareUsageDescription</key>
@@ -50,7 +52,9 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Tagwerk speichert deine Mahlzeiten mit ihren Nährwerten, dein Wasser, deine Trainings und dein Gewicht in Health.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Tagwerk wandelt deine Sprache auf dem iPhone in Text um. Der Ton verlässt das Gerät nicht.</string>
+	<string>Tagwerk verarbeitet Sprache und auf Wunsch Schlafgeräusche lokal auf deinem iPhone.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Tagwerk liest und bearbeitet deine Erinnerungen, um sie mit deinen anderen Aufgaben zusammenzuführen.</string>
 	<key>NSSupportsLiveActivities</key>
@@ -60,6 +64,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>audio</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

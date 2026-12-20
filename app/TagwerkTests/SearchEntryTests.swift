@@ -225,39 +225,39 @@ struct SearchEntryTests {
     @Test func showNotes_folder_setsThePathToTheFolder() throws {
         let folderID = UUID()
         environment.showNotes(.folder(folderID))
-        #expect(environment.tasksPath == [.notes, .notesFolder(.folder(folderID))])
-        #expect(environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.notes, .notesFolder(.folder(folderID))])
+        #expect(environment.requestedTab == 4)
     }
 
     // MARK: A note that is open stays open (#305)
 
     @Test func openBibleStudyStart_replacesThePathWhenNoNoteIsOpen() {
-        environment.tasksPath = [.notes]
+        environment.pluginPath = [.notes]
         environment.openBibleStudyStart()
         let folder = environment.notes.folder(role: .bibleStudy)
         #expect(folder != nil)
-        #expect(environment.tasksPath == [.notes, .notesFolder(.folder(folder!.id))])
-        #expect(environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.notes, .notesFolder(.folder(folder!.id))])
+        #expect(environment.requestedTab == 4)
     }
 
     @Test func openBibleStudyStart_keepsAnOpenNoteAndDropsTheRequest() {
         let noteID = UUID()
         let path: [TasksDestination] = [.notes, .notesFolder(.standard), .note(noteID)]
-        environment.tasksPath = path
+        environment.pluginPath = path
         environment.router.open(.bibleStudyStart)
         _ = environment.router.takeRequest(setupCompleted: true)
         #expect(environment.router.bibleStudyStartRequested)
         environment.openBibleStudyStart()
-        #expect(environment.tasksPath == path, "the path under the note is not replaced")
+        #expect(environment.pluginPath == path, "the path under the note is not replaced")
         #expect(!environment.router.bibleStudyStartRequested, "the request must not open the sheet later, when the note is left")
-        #expect(environment.requestedTab == 1)
+        #expect(environment.requestedTab == 4)
     }
 
     @Test func showNotes_standard_opensTheDefaultFolder() {
-        environment.tasksPath = [.shopping]
+        environment.pluginPath = [.shopping]
         environment.showNotes(.standard)
-        #expect(environment.tasksPath == [.notes, .notesFolder(.standard)])
-        #expect(environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.notes, .notesFolder(.standard)])
+        #expect(environment.requestedTab == 4)
     }
 
     @Test func notesScope_isTheFolderOfTheNote() throws {

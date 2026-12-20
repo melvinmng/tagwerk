@@ -83,11 +83,11 @@ struct ShoppingIntentTests {
 
     @Test func openShopping_withList_showsPage_withoutList_showsSettings() async throws {
         environment.openShopping()
-        #expect(environment.tasksPath == [.shoppingSettings] && environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.shoppingSettings] && environment.requestedTab == 4)
         await environment.setShoppingList("shop")
-        environment.tasksPath = [.notes]
+        environment.pluginPath = [.notes]
         environment.openShopping()
-        #expect(environment.tasksPath == [.shopping])
+        #expect(environment.pluginPath == [.shopping])
     }
 
     @Test func openShoppingIntent_requestsTheShoppingRoute() async throws {

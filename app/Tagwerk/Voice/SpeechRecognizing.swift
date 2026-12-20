@@ -83,6 +83,7 @@ enum AudioLevel {
 /// One recording at a time. `stop()` or `cancel()` may arrive while `start()` is still preparing (language
 /// pack, permission, analyzer); `start()` checks after every suspension and cleans up instead of starting.
 final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
+    private let allowDownloads: Bool
     let kind: TranscriberKind
     private let audio: VoiceAudioSession
 
@@ -121,7 +122,8 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         }
     }
 
-    init(kind: TranscriberKind = .dictation, audio: VoiceAudioSession = SystemVoiceAudioSession.shared) {
+    init(kind: TranscriberKind = .dictation, audio: VoiceAudioSession = SystemVoiceAudioSession.shared, allowDownloads: Bool = true) {
+        self.allowDownloads = allowDownloads
         self.kind = kind
         self.audio = audio
     }
@@ -189,6 +191,7 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         guard let module = await Self.module(kind, language: language) else { return give(up: .failed(.unsupported)) }
         do {
             if await AssetInventory.status(forModules: [module]) != .installed {
+                guard allowDownloads else { return give(up: .failed(.assetUnavailable)) }
                 try await AssetInventory.reserve(locale: language.locale)
                 if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
                     try await request.downloadAndInstall()

@@ -60,8 +60,8 @@ struct FriendSearchTests {
     @Test func openFriend_showsTheListWithThePersonOnTop() throws {
         let friend = try #require(environment.friendsStore.addFriend(givenName: "Zebulon", circle: .friends))
         environment.openFriend(friend.id)
-        #expect(environment.tasksPath == [.friends, .friend(friend.id)])
-        #expect(environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.friends, .friend(friend.id)])
+        #expect(environment.requestedTab == 4)
     }
 
     @Test func assistantSearch_neverReceivesFriends() async throws {

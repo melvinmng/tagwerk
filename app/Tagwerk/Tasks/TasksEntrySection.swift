@@ -54,14 +54,37 @@ struct TasksEntrySection: View {
     /// Open reminders of the suggested list, read once for the suggestion card.
     @State private var suggestedOpenCount: Int?
 
+    var plugins = false
     var body: some View {
-        Section {
-            shoppingRow
-            notesRow
-            friendsRow
-            bibleStudyRow
-            projectProgressRow
-            financeRow
+        if plugins {
+            Section("Alltag") {
+                HStack {
+                    Button { environment.routines.openStart() } label: { Label("Tagesstart", systemImage: "sunrise") }
+                    Spacer()
+                    Button { environment.routines.openEvening() } label: { Label("Tagesabschluss", systemImage: "moon") }
+                }.buttonStyle(.borderless)
+            }
+            Section("Organisation") {
+                notesRow
+                Button {
+                    environment.notes.ensureDefaultFolders()
+                    if let folder = environment.notes.folder(role: .recipes) {
+                        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                    }
+                } label: { Label("Rezepte", systemImage: "fork.knife") }
+                shoppingRow
+                financeRow
+            }
+            Section("Persönlich") {
+                friendsRow
+                Button {
+                    let folder = environment.notes.ensureJournalFolder()
+                    environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                } label: { Label("Journal", systemImage: "book.closed") }
+                bibleStudyRow
+            }
+        } else {
+            Section { projectProgressRow }
         }
     }
 
@@ -81,7 +104,7 @@ struct TasksEntrySection: View {
             suggestionCard(listID: listID, title: title)
         case .setup(let previousListMissing):
             Button {
-                environment.tasksPath.append(.shoppingSettings)
+                environment.pluginPath.append(.shoppingSettings)
             } label: {
                 entryLabel(symbol: "cart", title: "Einkaufsliste einrichten",
                            subtitle: previousListMissing ? String(localized: "Die bisherige Liste gibt es nicht mehr.") : nil,
@@ -89,7 +112,7 @@ struct TasksEntrySection: View {
             }
         case .list(let subtitle, let openCount):
             Button {
-                environment.tasksPath.append(.shopping)
+                environment.pluginPath.append(.shopping)
             } label: {
                 entryLabel(symbol: "cart", title: "Einkaufsliste", subtitle: subtitle,
                            trailing: openCount > 0 ? String(localized: "\(openCount) offen") : nil)
@@ -112,7 +135,7 @@ struct TasksEntrySection: View {
 
     private var notesRow: some View {
         Button {
-            environment.tasksPath.append(.notes)
+            environment.pluginPath.append(.notes)
         } label: {
             let notes = environment.notes
             entryLabel(symbol: "note.text", title: "Notizen",
@@ -124,7 +147,7 @@ struct TasksEntrySection: View {
     /// "Freunde" (#427): the people to get in touch with, by the urgency of their lamp.
     private var friendsRow: some View {
         Button {
-            environment.tasksPath.append(.friends)
+            environment.pluginPath.append(.friends)
         } label: {
             let friends = environment.friends
             entryLabel(symbol: "person.2", title: "Freunde", subtitle: friends.entrySubtitle, trailing: friends.entryCount)
@@ -140,7 +163,7 @@ struct TasksEntrySection: View {
         if environment.settings.financeEnabled {
             let subtitle = environment.finance.entrySubtitle
             Button {
-                environment.tasksPath.append(.finance(.overview))
+                environment.pluginPath.append(.finance(.overview))
             } label: {
                 entryLabel(symbol: "eurosign.circle", title: "Finanzen", subtitle: subtitle, trailing: nil)
             }
@@ -204,7 +227,7 @@ struct TasksEntrySection: View {
             HStack {
                 Button("Verwenden") { Task { await environment.setShoppingList(listID) } }
                     .buttonStyle(.borderedProminent)
-                Button("Andere Liste …") { environment.tasksPath.append(.shoppingSettings) }
+                Button("Andere Liste …") { environment.pluginPath.append(.shoppingSettings) }
                     .buttonStyle(.bordered)
                 Spacer()
                 Button("Nicht jetzt") { environment.settings.shoppingSuggestionDismissed = true }

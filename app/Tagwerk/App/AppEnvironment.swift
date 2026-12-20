@@ -169,10 +169,11 @@ final class AppEnvironment {
     let taskActivity: TaskActivityStore
     /// Pages on top of the task list (shopping list, notes); a deep link sets it to open the shopping list.
     /// A change that drops an open note leaves a line in the log (`NotesNavigationLog`), whether it was a pop or a replacement.
-    var tasksPath: [TasksDestination] = [] {
+    var tasksPath: [TasksDestination] = []
+    var pluginPath: [TasksDestination] = [] {
         didSet {
-            guard case .note? = oldValue.last, !tasksPath.starts(with: oldValue) else { return }
-            NotesNavigationLog.pathDroppedNote(old: oldValue.count, new: tasksPath.count, isPrefix: oldValue.starts(with: tasksPath))
+            guard case .note? = oldValue.last, !pluginPath.starts(with: oldValue) else { return }
+            NotesNavigationLog.pathDroppedNote(old: oldValue.count, new: pluginPath.count, isPrefix: oldValue.starts(with: pluginPath))
         }
     }
     /// Pages on top of the settings (`SettingsDestination`); set by the UI test mode to open a settings page at launch.
@@ -839,20 +840,20 @@ final class AppEnvironment {
     /// Shows the shopping page in the "Aufgaben" tab, or its settings page while no list is chosen.
     /// Replaces whatever was pushed there; used by the deep link and the shortcut.
     func openShopping() {
-        tasksPath = [settings.shoppingListID == nil ? .shoppingSettings : .shopping]
-        requestedTab = 1
+        pluginPath = [settings.shoppingListID == nil ? .shoppingSettings : .shopping]
+        requestedTab = 4
     }
 
     /// Shows the page "Freunde" in the tab "Aufgaben". Replaces whatever was pushed there.
     func openFriends() {
-        tasksPath = [.friends]
-        requestedTab = 1
+        pluginPath = [.friends]
+        requestedTab = 4
     }
 
     /// Shows the page of one friend in the tab "Aufgaben", with the list "Freunde" below it. Replaces whatever was pushed there.
     func openFriend(_ id: UUID) {
-        tasksPath = [.friends, .friend(id)]
-        requestedTab = 1
+        pluginPath = [.friends, .friend(id)]
+        requestedTab = 4
     }
 
     /// Counts the requests to show the section "Warte auf" of the task list; the list scrolls to it when the number changes.
@@ -880,10 +881,10 @@ final class AppEnvironment {
     /// Leads into the note of a running Bible Study session from any tab: the tab "Aufgaben" with the path folder › note. The note
     /// stays as it is when it is open already.
     func openBibleSessionNote(_ session: BibleStudySessionRecord) {
-        requestedTab = 1
-        if tasksPath.last == .note(session.noteID) { return }
+        requestedTab = 4
+        if pluginPath.last == .note(session.noteID) { return }
         let folderID = notes.note(id: session.noteID)?.folderID ?? notes.ensureBibleStudyFolder().id
-        tasksPath = [.notes, .notesFolder(.folder(folderID)), .note(session.noteID)]
+        pluginPath = [.notes, .notesFolder(.folder(folderID)), .note(session.noteID)]
     }
 
     /// Shows the list of the Bible Study folder in the "Aufgaben" tab; it opens the start sheet once
@@ -891,15 +892,15 @@ final class AppEnvironment {
     func openBibleStudyStart() {
         // A note that is open stays open: the request is dropped, so the start sheet does not appear when the user leaves the note
         // later. Replacing the path under a note the user is writing in is what threw the user out of a running session (#305).
-        if case .note? = tasksPath.last {
+        if case .note? = pluginPath.last {
             _ = router.takeBibleStudyStartRequest()
             NotesNavigationLog.startRequestKeptNote()
-            requestedTab = 1
+            requestedTab = 4
             return
         }
         let folder = notes.ensureBibleStudyFolder()
-        tasksPath = [.notes, .notesFolder(.folder(folder.id))]
-        requestedTab = 1
+        pluginPath = [.notes, .notesFolder(.folder(folder.id))]
+        requestedTab = 4
     }
 
     /// Shows the notes of "Brain Dump" in the "Aufgaben" tab; the list starts a recording (`AppRouter.dictationRequested`).
@@ -909,12 +910,12 @@ final class AppEnvironment {
         guard let folder = notes.folder(role: .brainDump) else {
             // No folder to record into: show the notes overview and drop the request, so no later list starts recording.
             _ = router.takeDictationRequest()
-            tasksPath = [.notes]
-            requestedTab = 1
+            pluginPath = [.notes]
+            requestedTab = 4
             return
         }
-        tasksPath = [.notes, .notesFolder(.folder(folder.id))]
-        requestedTab = 1
+        pluginPath = [.notes, .notesFolder(.folder(folder.id))]
+        requestedTab = 4
     }
 
     /// Creates an empty note in "Brain Dump" and opens it for writing from anywhere in the app (the plus button of the
@@ -923,20 +924,20 @@ final class AppEnvironment {
     func openNewBrainDumpNote() {
         if notes.folder(role: .brainDump) == nil { notes.ensureDefaultFolders() }
         guard let folder = notes.folder(role: .brainDump) else {
-            tasksPath = [.notes]
-            requestedTab = 1
+            pluginPath = [.notes]
+            requestedTab = 4
             return
         }
         let note = notes.createBlank(folderID: folder.id)
-        tasksPath = [.notes, .notesFolder(.folder(folder.id)), .note(note.id)]
-        requestedTab = 1
+        pluginPath = [.notes, .notesFolder(.folder(folder.id)), .note(note.id)]
+        requestedTab = 4
     }
 
     /// Opens a notes list in the tab "Aufgaben", on top of the folder overview. Replaces whatever was pushed there.
     /// A locked folder asks for Face ID in its list like at every other opening.
     func showNotes(_ scope: NotesScope) {
-        tasksPath = [.notes, .notesFolder(scope)]
-        requestedTab = 1
+        pluginPath = [.notes, .notesFolder(scope)]
+        requestedTab = 4
     }
 
     /// Opens the page of one project (#332) in the tab "Aufgaben", on top of the overview. Replaces whatever was pushed there.
@@ -1096,8 +1097,8 @@ final class AppEnvironment {
     /// "Tagesstart" of the day in "Aufgaben": the page of a day that only has gratitude, on top of the folder.
     func showMorningDay(_ day: PlanDay) {
         guard let folder = notes.folder(role: .morningRoutine) else { return }
-        tasksPath = [.notes, .notesFolder(.folder(folder.id)), .morningDay(day)]
-        requestedTab = 1
+        pluginPath = [.notes, .notesFolder(.folder(folder.id)), .morningDay(day)]
+        requestedTab = 4
     }
 
     /// Name of a note's kind in a search row.

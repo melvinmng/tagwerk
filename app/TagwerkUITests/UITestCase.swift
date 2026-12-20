@@ -388,9 +388,9 @@ class UITestCase: XCTestCase {
 // MARK: Screens shared by several tests
 
 extension UITestCase {
-    /// Aufgaben › Einkaufsliste.
+    /// Plugins › Einkaufsliste.
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
-        tab("Aufgaben", file: file, line: line)
+        tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Shopping list entry missing", file: file, line: line)
         entry.tap()
@@ -425,9 +425,9 @@ extension UITestCase {
         row.tap()
     }
 
-    /// Aufgaben › Notizen.
+    /// Plugins › Notizen.
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
-        tab("Aufgaben", file: file, line: line)
+        tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Notes entry missing", file: file, line: line)
         entry.tap()

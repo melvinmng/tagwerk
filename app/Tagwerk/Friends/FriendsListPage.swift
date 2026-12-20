@@ -198,7 +198,7 @@ struct FriendsListPage: View {
         if let data = model.rowData(for: entry) {
             VStack(alignment: .leading, spacing: 8) {
                 Button {
-                    environment.tasksPath.append(.friend(data.id))
+                    environment.pluginPath.append(.friend(data.id))
                 } label: {
                     FriendRow(data: data)
                 }

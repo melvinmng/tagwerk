@@ -16,7 +16,7 @@ struct WaitingNavigationTests {
     @Test func showWaiting_expandsAndSwitchesTab() throws {
         let environment = try makeEnvironment()
         environment.settings.waitingSectionExpanded = false
-        environment.tasksPath = [.friends]
+        environment.tasksPath = [.projectProgressOverview]
         #expect(environment.waitingRevealRequests == 0)
         environment.showWaiting()
         #expect(environment.settings.waitingSectionExpanded)

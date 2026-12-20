@@ -177,7 +177,7 @@ struct NoteEditorView: View {
             // otherwise the delayed save above would write the old text over it.
             .onChange(of: store.revision) { adoptStoredText() }
             .onDisappear {
-                NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.tasksPath.contains(.note(noteID)))
+                NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
                 store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }
                 saveText()

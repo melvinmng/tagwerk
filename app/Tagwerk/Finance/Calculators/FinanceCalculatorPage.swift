@@ -182,7 +182,7 @@ struct FinanceCalculatorPage: View {
             DisclosureGroup("Tilgungsplan") {
                 ForEach(result.rows.prefix(12), id: \.month) { FinanceLoanMonthRow(row: $0) }
                 Button("Alle Monate") {
-                    environment.tasksPath.append(.finance(.loanSchedule(result.rows)))
+                    environment.pluginPath.append(.finance(.loanSchedule(result.rows)))
                 }
                 .accessibilityIdentifier("financeCalculator.loanSchedule")
             }

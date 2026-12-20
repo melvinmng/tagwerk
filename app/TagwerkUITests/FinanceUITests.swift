@@ -60,7 +60,7 @@ class FinanceUITestCase: UITestCase {
 
     /// Aufgaben › the row "Finanzen" › the overview.
     func openFinance(file: StaticString = #filePath, line: UInt = #line) {
-        tab("Aufgaben", file: file, line: line)
+        tab("Plugins", file: file, line: line)
         // The row is the last of the head of the list: with a large text it lies below the fold, where the list has not built it yet.
         scrollTo(entryRow, maxSwipes: 16, file: file, line: line)
         entryRow.tap()
@@ -92,7 +92,7 @@ class FinanceUITestCase: UITestCase {
 
 final class FinanceUITests: FinanceUITestCase {
     func testEntryRowOpensTheOverview() {
-        tab("Aufgaben")
+        tab("Plugins")
         scrollTo(entryRow, maxSwipes: 16)
         let subtitle = entryRow.value as? String ?? ""
         XCTAssertTrue(subtitle.hasPrefix("Stände vom"), "The row does not name the day of the balances: \(subtitle)")
@@ -105,8 +105,8 @@ final class FinanceUITests: FinanceUITestCase {
 
     func testModuleIsInvisibleWhenOff() {
         // The accounts exist, the module is off: no row at the head of "Aufgaben", and the global search finds no account.
-        tab("Aufgaben")
-        XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "\"Aufgaben\" did not open")
+        tab("Plugins")
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout), "\"Aufgaben\" did not open")
         XCTAssertFalse(entryRow.exists, "The row \"Finanzen\" shows although the module is off")
         openSearch(typing: "Girokonto")
         XCTAssertTrue(app.staticTexts["Keine Treffer für „Girokonto“."].waitForExistence(timeout: 20), "The search does not report an empty result")
@@ -173,7 +173,7 @@ class FinanceLockUITestCase: FinanceUITestCase {
 
 final class FinanceLockUITests: FinanceLockUITestCase {
     func testLockedAreaShowsNoAmounts() {
-        tab("Aufgaben")
+        tab("Plugins")
         scrollTo(entryRow, maxSwipes: 16)
         XCTAssertEqual(entryRow.value as? String, "Gesperrt", "The row does not say that the area is locked")
         entryRow.tap()
@@ -219,11 +219,11 @@ final class FinanceLockUITests: FinanceLockUITestCase {
         XCTAssertTrue(confirm.waitForNonExistence(timeout: Self.timeout), "The explanation did not close")
         // The notes are open now; the finance area still asks, and the second check fails.
         var steps = 0
-        while !app.navigationBars["Aufgaben"].exists, steps < 4 {
+        while !app.navigationBars["Plugins"].exists, steps < 4 {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             steps += 1
         }
-        XCTAssertTrue(app.navigationBars["Aufgaben"].waitForExistence(timeout: Self.timeout), "Did not get back to \"Aufgaben\"")
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout), "Did not get back to \"Aufgaben\"")
         scrollTo(entryRow, maxSwipes: 16)
         entryRow.tap()
         XCTAssertTrue(unlockButton.waitForExistence(timeout: Self.timeout), "The unlocked notes opened the finance area")
@@ -288,7 +288,7 @@ final class FinanceLargeTextUITests: FinanceUITestCase {
     }
 
     func testLockPageAuditLargestTextAndDark() throws {
-        tab("Aufgaben")
+        tab("Plugins")
         scrollTo(entryRow, maxSwipes: 16)
         entryRow.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Finance.unlock].waitForExistence(timeout: Self.timeout), "The lock page did not show")

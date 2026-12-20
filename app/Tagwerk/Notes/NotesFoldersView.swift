@@ -149,7 +149,7 @@ struct NotesFoldersView: View {
 
     private func scopeRow(_ scope: NotesScope, symbol: String, title: LocalizedStringKey, count: Int) -> some View {
         Button {
-            environment.tasksPath.append(.notesFolder(scope))
+            environment.pluginPath.append(.notesFolder(scope))
         } label: {
             rowLabel(symbol: symbol, title: Text(title), count: count, depth: 1)
         }
@@ -161,7 +161,7 @@ struct NotesFoldersView: View {
     private func brainDumpRow(_ folder: NoteFolderRecord, count: Int) -> some View {
         HStack(spacing: 0) {
             Button {
-                environment.tasksPath.append(.notesFolder(.folder(folder.id)))
+                environment.pluginPath.append(.notesFolder(.folder(folder.id)))
             } label: {
                 rowLabel(symbol: Self.symbol(for: .brainDump), title: Text(folder.name), count: count, depth: 1, role: .brainDump,
                          showsChevron: false)
@@ -196,7 +196,7 @@ struct NotesFoldersView: View {
     private func folderRow(_ node: NoteFolderNode, count: Int) -> some View {
         let folder = node.folder
         return Button {
-            environment.tasksPath.append(.notesFolder(.folder(folder.id)))
+            environment.pluginPath.append(.notesFolder(.folder(folder.id)))
         } label: {
             rowLabel(symbol: folder.role == nil ? "folder" : Self.symbol(for: folder.role), title: Text(folder.name), count: count, depth: node.depth, role: folder.role,
                      isLocked: isProtected(folderID: folder.id))
@@ -285,18 +285,18 @@ struct NotesFoldersView: View {
 
     private func openJournal() {
         let folder = store.ensureJournalFolder()
-        environment.tasksPath.append(.notesFolder(.folder(folder.id)))
+        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
     }
 
     private func openBibleStudy() {
         let folder = store.ensureBibleStudyFolder()
-        environment.tasksPath.append(.notesFolder(.folder(folder.id)))
+        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
     }
 
     /// Creates an empty note in Brain Dump and opens it; it is removed again if the editor closes without text.
     private func newBrainDumpNote(in folder: NoteFolderRecord) {
         let note = store.createBlank(folderID: folder.id)
-        environment.tasksPath.append(.note(note.id))
+        environment.pluginPath.append(.note(note.id))
     }
 
     private func startCreating(under parentID: UUID?) {

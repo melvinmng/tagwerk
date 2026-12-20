@@ -1,0 +1,41 @@
+import SwiftUI
+import TagwerkCore
+
+struct PluginHome: View {
+    @Environment(AppEnvironment.self) private var environment
+    var body: some View {
+        NavigationStack(path: Bindable(environment).pluginPath) {
+            List {
+                NavigationLink { WakeList() } label: { WakeCard() }
+                TasksEntrySection(plugins: true)
+            }
+            .navigationTitle("Plugins")
+            .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }
+            .task { await environment.shopping.reload() }
+        }
+    }
+}
+
+struct DestinationPage: View {
+    @Environment(AppEnvironment.self) private var environment
+    let destination: TasksDestination
+    var body: some View {
+        switch destination {
+        case .shopping: ShoppingListView(model: environment.shopping)
+        case .shoppingSettings: ShoppingSettingsView()
+        case .shoppingCategories:
+            ShoppingCategoriesView(store: environment.shoppingCategories, model: environment.shopping)
+        case .notes: NotesFoldersView(store: environment.notes)
+        case .notesFolder(let scope): NotesListView(store: environment.notes, scope: scope)
+        case .note(let id): NoteEditorView(noteID: id, store: environment.notes)
+        case .morningDay(let day): MorningDayView(day: day)
+        case .projectProgressOverview: ProjectProgressOverviewView()
+        case .projectProgress(let reference): ProjectProgressDetailView(reference: reference)
+        case .projectBoard(let reference): ProjectBoardView(reference: reference)
+        case .readingPlan: BibleReadingPlanPage()
+        case .friends: FriendsListPage()
+        case .friend(let id): FriendDetailPage(friendID: id)
+        case .finance(let page): FinancePageView(page: page)
+        }
+    }
+}

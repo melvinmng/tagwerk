@@ -166,18 +166,18 @@ struct IntentServicesTests {
         environment.router.open(.notesDictate)
         _ = environment.router.takeRequest(setupCompleted: true)
         environment.openDictatedNote()
-        #expect(environment.tasksPath == [.notes, .notesFolder(.folder(folder.id))])
+        #expect(environment.pluginPath == [.notes, .notesFolder(.folder(folder.id))])
         #expect(environment.router.dictationRequested)
     }
 
     @Test func openNewBrainDumpNote_pushesNotesAndNote() throws {
         let (_, environment) = try make()
         let folder = try #require(environment.notes.folder(role: .brainDump))
-        environment.tasksPath = [.shopping]
+        environment.pluginPath = [.shopping]
         environment.openNewBrainDumpNote()
         let note = try #require(environment.notes.notes(.folder(folder.id)).first)
-        #expect(environment.tasksPath == [.notes, .notesFolder(.folder(folder.id)), .note(note.id)])
-        #expect(environment.requestedTab == 1)
+        #expect(environment.pluginPath == [.notes, .notesFolder(.folder(folder.id)), .note(note.id)])
+        #expect(environment.requestedTab == 4)
         #expect(note.text.isEmpty && note.kind == .free)
         // Nothing starts a recording.
         #expect(!environment.router.dictationRequested)
@@ -191,7 +191,7 @@ struct IntentServicesTests {
         #expect(environment.notes.folder(role: .brainDump) == nil)
         environment.openNewBrainDumpNote()
         let folder = try #require(environment.notes.folder(role: .brainDump))
-        #expect(environment.tasksPath.count == 3 && environment.tasksPath.first == .notes)
+        #expect(environment.pluginPath.count == 3 && environment.pluginPath.first == .notes)
         #expect(environment.notes.notes(.folder(folder.id)).count == 1)
     }
 
