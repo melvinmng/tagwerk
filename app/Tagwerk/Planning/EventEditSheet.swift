@@ -12,6 +12,7 @@ struct EventEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
     @State private var expanded: Field?
+    @State private var addingCalendar = false
     @State private var multipleDays = false
     private enum Field { case day, last, start, end }
     @State private var draft: EventDraft
@@ -74,6 +75,12 @@ struct EventEditSheet: View {
                 Section {
                     Picker("Kalender", selection: $draft.calendarID) {
                         ForEach(model.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
+                    }
+                    if environment.gateway.calendarAccessState == .fullAccess {
+                        Button("Kalender hinzufügen", systemImage: "plus") { addingCalendar = true }
+                            .sheet(isPresented: $addingCalendar) {
+                                CalendarCreationSheet { draft.calendarID = $0.id }
+                            }
                     }
                 } footer: {
                     WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
@@ -179,10 +186,12 @@ struct EventEditSheet: View {
                     .datePickerStyle(.graphical)
             }
         } label: {
-            LabeledContent(title) {
+            HStack {
+                Text(title)
+                Spacer()
                 Text(selection.wrappedValue.formatted(date: clock ? .omitted : .abbreviated, time: clock ? .shortened : .omitted))
                     .monospacedDigit()
-            }
+            }.accessibilityElement(children: .combine)
         }
     }
 

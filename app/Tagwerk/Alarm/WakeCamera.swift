@@ -3,6 +3,11 @@ import Vision
 import AVFoundation
 
 enum WakeVision {
+    static let available: [HomeObject] = {
+        let labels = (try? VNClassifyImageRequest().supportedIdentifiers()) ?? []
+        return HomeObject.allCases.filter { target in labels.contains(where: target.matches) }
+    }()
+
     static func barcode(_ data: Data) throws -> String? {
         let request = VNDetectBarcodesRequest()
         try VNImageRequestHandler(data: data).perform([request])

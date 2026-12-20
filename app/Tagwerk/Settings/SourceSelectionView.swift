@@ -73,16 +73,25 @@ struct CalendarSourcesView: View {
                 }
             }
             .sheet(isPresented: $adding) {
-                AddCalendarSheet(accounts: environment.gateway.calendarAccounts()) { name, accountID in
-                    let created = try environment.gateway.createCalendar(named: name, accountID: accountID)
-                    calendars = environment.gateway.calendars()
-                    // A nil selection already includes new calendars and should continue to follow the defaults.
-                    if let selected = settings.selectedCalendarIDs {
-                        settings.selectedCalendarIDs = Set(selected).union([created.id]).sorted()
-                    }
-                    Task { await environment.planning.reload() }
-                }
+                CalendarCreationSheet { _ in calendars = environment.gateway.calendars() }
             }
+    }
+}
+
+struct CalendarCreationSheet: View {
+    @Environment(AppEnvironment.self) private var environment
+    let created: (ListInfo) -> Void
+
+    var body: some View {
+        AddCalendarSheet(accounts: environment.gateway.calendarAccounts()) { name, accountID in
+            let calendar = try environment.gateway.createCalendar(named: name, accountID: accountID)
+            // A nil selection follows the defaults, including newly created calendars.
+            if let selected = environment.settings.selectedCalendarIDs {
+                environment.settings.selectedCalendarIDs = Set(selected).union([calendar.id]).sorted()
+            }
+            created(calendar)
+            Task { await environment.planning.reload() }
+        }
     }
 }
 

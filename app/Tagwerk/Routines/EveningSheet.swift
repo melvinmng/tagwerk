@@ -57,8 +57,6 @@ struct EveningSheet: View {
 
                 leftoverSection
 
-                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
-
                 Section {
                     if items.isEmpty {
                         Text("Punkte in den Einstellungen anlegen").foregroundStyle(.secondaryText)
@@ -112,6 +110,8 @@ struct EveningSheet: View {
                         .tint(.primary)
                     }
                 }
+
+                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
 
                 if let next = model.planning.nextPlanDay {
                     Section {
@@ -200,6 +200,8 @@ struct EveningSheet: View {
             Spacer()
             Menu {
                 Button("Datum …", systemImage: "calendar") { pickingDateFor = task.id }
+                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
+
                 if let next = model.planning.nextPlanDay {
                     Button("Trotzdem auf morgen", systemImage: "arrow.right.circle") { resolve(task.id) { await model.planning.moveTask(task.id, to: next) } }
                 }

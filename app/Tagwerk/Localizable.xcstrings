@@ -38,6 +38,16 @@
         }
       }
     },
+    "%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@"
+          }
+        }
+      }
+    },
     "%@\n\nDie Anmeldung öffnet eine Seite von ChatGPT und kehrt danach von selbst zu Tagwerk zurück. Planen mit KI und der Assistent brauchen sie; alles andere läuft ohne.": {
       "localizations": {
         "en": {
@@ -28567,6 +28577,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Limit exceeded"
+          }
+        }
+      }
+    },
+    "Objekterkennung nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Object recognition unavailable."
           }
         }
       }

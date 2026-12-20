@@ -171,6 +171,7 @@ struct WakeRun: Identifiable {
     }
 
     func restoreSeries() async {
+        guard !busy else { return }
         let today = Calendar.current.startOfDay(for: .now)
         for var plan in plans where (plan.exception?.date ?? .distantFuture) < today {
             plan.exception = nil
@@ -198,6 +199,7 @@ struct WakeRun: Identifiable {
         }
         SleepView.endSession()
         active = WakeRun(plan: plan)
+        Task { await restoreSeries() }
     }
 
     func finish(_ run: WakeRun, snooze: Bool = false, emergency: Bool = false) async -> Bool {

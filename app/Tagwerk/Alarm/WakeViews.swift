@@ -227,6 +227,9 @@ enum WakeRequirements {
             guard UIImagePickerController.isSourceTypeAvailable(.camera), await AVCaptureDevice.requestAccess(for: .video)
             else { return String(localized: "Kamera nicht verfügbar.") }
         }
+        if steps.contains(where: { $0.kind == .hunt && !$0.targets.isSubset(of: WakeVision.available) }) {
+            return String(localized: "Objekterkennung nicht verfügbar.")
+        }
         if kinds.contains(.beat) {
             guard let module = await AppleSpeechRecognizer.module(.dictation, language: .german),
                   await AssetInventory.status(forModules: [module]) == .installed,
@@ -234,8 +237,17 @@ enum WakeRequirements {
                 return String(localized: "Deutsche Offline-Spracherkennung und Mikrofonzugriff erforderlich.")
             }
         }
-        if kinds.contains(.steps) && (!CMPedometer.isStepCountingAvailable() || CMPedometer.authorizationStatus() == .denied) {
-            return String(localized: "Schrittzähler nicht verfügbar.")
+        if kinds.contains(.steps) {
+            guard CMPedometer.isStepCountingAvailable() else { return String(localized: "Schrittzähler nicht verfügbar.") }
+            if CMPedometer.authorizationStatus() == .notDetermined {
+                let meter = CMPedometer()
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    meter.queryPedometerData(from: .now.addingTimeInterval(-1), to: .now) { _, _ in
+                        continuation.resume()
+                    }
+                }
+            }
+            guard CMPedometer.authorizationStatus() == .authorized else { return String(localized: "Schrittzähler nicht verfügbar.") }
         }
         if !kinds.isDisjoint(with: [.shake,.squat]) && !CMMotionManager().isDeviceMotionAvailable {
             return String(localized: "Bewegungssensor nicht verfügbar.")
@@ -254,7 +266,8 @@ struct WakeStepEditor: View {
             switch step.kind {
             case .hunt:
                 Section("Bei mir verfügbar") {
-                    ForEach(HomeObject.allCases) { target in
+                    if WakeVision.available.isEmpty { Text("Objekterkennung nicht verfügbar.") }
+                    ForEach(WakeVision.available) { target in
                         Toggle(target.name, isOn: Binding(get: { step.targets.contains(target) }, set: {
                             if $0 { step.targets.insert(target) } else { step.targets.remove(target) }
                         }))

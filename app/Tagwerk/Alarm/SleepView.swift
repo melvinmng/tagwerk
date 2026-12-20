@@ -75,8 +75,8 @@ private struct Night: Identifiable, Codable {
                 let analyzer = try SnoreAnalyzer(format: format)
                 self.analyzer = analyzer
                 self.engine = engine
-                node.installTap(onBus: 0, bufferSize: 4096, format: format) { @Sendable buffer, time in
-                    analyzer.process(buffer, at: time.sampleTime)
+                try node.installAudioTap(onBus: 0, bufferSize: 4096, format: format) { buffer, time in
+                    analyzer.process(AVAudioPCMBuffer(copying: buffer), at: time.sampleTime)
                 }
                 try engine.start()
             }
