@@ -77,7 +77,7 @@ class EventProbeUITestCase: UITestCase {
     // Form creates the rows below the fold lazily. Stay above the fixed confirmation bar.
     func revealResultRow(_ row: XCUIElement) {
         waitUntilScreenIsStable()
-        for _ in 0..<18 {
+        for _ in 0..<32 {
             if row.exists && row.isHittable { return }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.51))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
@@ -473,14 +473,20 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
     }
 
     func testProbeNoAlternativeAuditLargestTextAndDark() throws {
-        showNoProbeAlternative()
+        waitForResult()
+        let title = app.staticTexts["Keine Alternative gefunden"].firstMatch
+        revealResultRow(title)
+        XCTAssertTrue(title.isHittable, "The empty search result is outside the visible form")
         try audit("Terminprobe › Keine Alternative gefunden")
     }
 
     func testProbeWriteFailureAuditLargestTextAndDark() throws {
         waitForResult()
         openConfirmation()
-        tapButton("Trotzdem eintragen")
+        let write = app.buttons[AccessibilityID.EventProbe.confirmWrite]
+        revealResultRow(write)
+        XCTAssertEqual(write.label, "Trotzdem eintragen")
+        write.tap()
         waitForWriteFailure()
         try audit("Terminprobe › Schreibfehler")
     }

@@ -60,7 +60,7 @@ struct EventProbeSheet: View {
                 ScrollViewReader { proxy in
                     Form {
                         draftMark
-                        inputSections
+                        if !isUnavailable { inputSections }
                         resultSections {
                             proxy.scrollTo(AccessibilityID.EventProbe.title, anchor: .top)
                         }
@@ -134,7 +134,6 @@ struct EventProbeSheet: View {
                 Text("Mit einem Titel rechnet die Probe, was der Termin kostet.")
             }
         }
-        .disabled(isUnavailable)
     }
 
     @ViewBuilder
