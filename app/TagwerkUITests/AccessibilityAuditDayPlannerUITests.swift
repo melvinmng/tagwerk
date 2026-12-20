@@ -110,6 +110,24 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
                 dragPageSlowly(by: delta)
                 waitUntilScreenIsStable()
             }
+            // All-day rows shift the grid independently of the card. Keep a tick at the
+            // lower edge of the floating panel from being partially exposed.
+            let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+            if panel.exists {
+                let bounds = panel.frame
+                for time in ["08:00", "09:00", "10:00", "11:00", "12:00"] {
+                    let tick = app.staticTexts[time].firstMatch
+                    guard tick.exists else { continue }
+                    let frame = tick.frame
+                    guard frame.intersects(bounds), frame.maxY > bounds.maxY - 10 else { continue }
+                    let delta = max(top + 10 - capacity.frame.minY, bounds.midY - frame.midY)
+                    if delta < -3 {
+                        dragPageSlowly(by: delta)
+                        waitUntilScreenIsStable()
+                    }
+                    break
+                }
+            }
             XCTAssertGreaterThanOrEqual(capacity.frame.minY, top)
             XCTAssertTrue(undoButton.isHittable)
         }

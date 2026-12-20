@@ -28,7 +28,7 @@ struct TaskListView: View {
     @State private var selection = Set<TaskID>()
     @State private var bulkDate: BulkDateTarget?
     @State private var confirmsBulkDelete = false
-    @ScaledMetric(relativeTo: .body) private var undoClearance: CGFloat = 88
+    @ScaledMetric(relativeTo: .body) private var undoClearance: CGFloat = 128
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
 

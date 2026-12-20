@@ -309,6 +309,14 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
             dragPageSlowly(by: delta)
             waitUntilScreenIsStable()
         }
+        // When the waiting task is last, the large multiline footer straddles the tab bar.
+        // Show the preceding task alongside the waiting task in this layout.
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "„Heute“ legt")).firstMatch
+        let bottom = app.tabBars.firstMatch.frame.minY
+        if footer.exists, footer.frame.minY < bottom, footer.frame.maxY > bottom {
+            dragPageSlowly(by: bottom - 16 - waitingBadge.frame.maxY)
+            waitUntilScreenIsStable()
+        }
         XCTAssertGreaterThanOrEqual(title.frame.minY, controlRowBottom)
         XCTAssertTrue(isClearOfBars(waitingBadge) && waitingBadge.frame.minY >= controlRowBottom,
                       "The waiting badge must be visible below the control row")

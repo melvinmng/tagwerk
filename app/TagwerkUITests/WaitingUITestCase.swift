@@ -33,7 +33,7 @@ class WaitingUITestCase: UITestCase {
         let undoButton = app.buttons["Rückgängig"].firstMatch
         let tabBar = app.tabBars.firstMatch
         func headerIsReachable() -> Bool {
-            let lowerEdge = undoButton.exists ? undoButton.frame.minY - 18 : tabBar.frame.minY
+            let lowerEdge = undoButton.exists ? undoButton.frame.minY - 32 : tabBar.frame.minY
             return waitingHeader.exists && waitingHeader.isHittable && waitingHeader.frame.midY < lowerEdge
         }
         for _ in 0..<40 {
@@ -46,7 +46,8 @@ class WaitingUITestCase: UITestCase {
         XCTAssertTrue(headerIsReachable(),
                       "The waiting section header is covered", file: file, line: line)
         guard (waitingHeader.value as? String) == "eingeklappt" else { return }
-        waitingHeader.tap()
+        // Use the point checked above. A synthesized tap can auto-scroll the row behind the undo capsule.
+        waitingHeader.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         eventually("The section \"Warte auf\" did not open", file: file, line: line) {
             (waitingHeader.value as? String) == "aufgeklappt"
         }

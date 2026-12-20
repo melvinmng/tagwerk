@@ -69,6 +69,16 @@ class FriendsMorningTestCase: FriendsUITestCase {
         let row = taskRow(for: name)
         // At the largest text size the head of the list is long and the list builds the rows only when they come near the screen.
         scrollTo(row, maxSwipes: 24, file: file, line: line)
+        waitUntilScreenIsStable()
+        // A partly visible row can accept taps while its swipe starts on the tab bar.
+        let top = app.navigationBars.firstMatch.frame.maxY
+        let bottom = app.tabBars.firstMatch.frame.minY
+        if row.frame.midY > bottom - 30 || row.frame.midY < top + 30 {
+            dragPageSlowly(by: (top + bottom) / 2 - row.frame.midY)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertGreaterThan(row.frame.midY, top, file: file, line: line)
+        XCTAssertLessThan(row.frame.midY, bottom, file: file, line: line)
         row.swipeRight()
         tapButton("Erledigt", file: file, line: line)
     }

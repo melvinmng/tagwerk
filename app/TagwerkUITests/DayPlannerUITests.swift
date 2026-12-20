@@ -130,6 +130,8 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         for weekday in [7, 1] {
             let option = app.switches["dayPlanner.movement.weekday.\(weekday)"].firstMatch
             scrollTo(option)
+            dragUntilClearOfBars(option, towardsTopWhileAbsent: false, what: "Movement weekday")
+            waitUntilScreenIsStable()
             if option.value as? String != "1" { enableSwitchByDragging(option) }
             eventually("Movement weekday is disabled") { option.value as? String == "1" }
         }

@@ -202,7 +202,7 @@ class UITestCase: XCTestCase {
         let start = control.coordinate(withNormalizedOffset: CGVector(dx: 0.22, dy: 0.5))
         let end = control.coordinate(withNormalizedOffset: CGVector(dx: 0.78, dy: 0.5))
         start.press(forDuration: 0.12, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        eventually("The switch did not turn on", file: file, line: line) { row.value as? String == "1" }
+        eventually("The switch did not turn on", file: file, line: line) { row.exists && row.value as? String == "1" }
     }
 
     /// SwiftUI exposes both the settings row and its smaller switch. Target the thumb after navigation settles.
