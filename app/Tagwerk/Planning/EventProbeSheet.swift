@@ -102,9 +102,11 @@ struct EventProbeSheet: View {
 
     private var draftMark: some View {
         Section {
-            Label("ENTWURF · nicht im Kalender", systemImage: "square.and.pencil")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.probeText)
+            HStack(alignment: .top) {
+                Image(systemName: "square.and.pencil").foregroundStyle(.probeText).accessibilityHidden(true)
+                WrappingTextLabel(text: String(localized: "ENTWURF · nicht im Kalender"), style: .caption1,
+                                  color: UIColor(Color.probeText), bold: true)
+            }
         }
     }
 

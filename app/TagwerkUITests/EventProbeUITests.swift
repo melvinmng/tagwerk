@@ -77,9 +77,10 @@ class EventProbeUITestCase: UITestCase {
     // Form creates the rows below the fold lazily. Stay above the fixed confirmation bar.
     func revealResultRow(_ row: XCUIElement) {
         waitUntilScreenIsStable()
-        for _ in 0..<32 {
+        for step in 0..<32 {
             if row.exists && row.isHittable { return }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.51))
+            // Stay inside the form, away from the sheet edge and the scroll indicator.
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: step.isMultiple(of: 2) ? 0.30 : 0.55, dy: 0.53))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
                         withVelocity: .slow, thenHoldForDuration: 0.25)
         }

@@ -214,7 +214,15 @@ final class FriendsEveningLargeTextUITests: FriendsEveningUITestCase {
         openEvening()
         scrollChipIntoView("Jonas")
         waitUntilScreenIsStable()
-        scrollPageClearOfBarEdges()
+        // The last row can straddle the screen edge even when the first row is fully visible.
+        let last = chip("Paul")
+        scrollToChip("Paul")
+        waitUntilScreenIsStable()
+        if last.frame.maxY > app.frame.maxY - 60 {
+            dragPageSlowly(by: app.frame.maxY - 100 - last.frame.maxY)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertTrue(last.isHittable && last.frame.maxY < app.frame.maxY)
         try AuditAllowlist.audit(app, screen: "AX5/dark Tagesabschluss (Abend)", for: [.textClipped, .contrast])
     }
 

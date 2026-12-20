@@ -76,7 +76,7 @@ struct ProbeConfirmSheet: View {
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Kalender").font(.subheadline)
+                    WrappingTextLabel(text: String(localized: "Kalender"), style: .subheadline)
                     if let selected = calendars.first(where: { $0.id == draft.calendarID }) {
                         Label {
                             WrappingTextLabel(text: selected.title)
