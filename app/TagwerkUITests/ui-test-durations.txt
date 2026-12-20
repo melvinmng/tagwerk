@@ -108,3 +108,6 @@ FinanceCalculatorLargeTextUITests 300
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
 FinanceTasksUITests 150
+
+# Three offline alarm flows, estimated from local runs and the editor on GitHub Actions.
+WakeUITests 165
