@@ -4,6 +4,30 @@ import XCTest
 /// preview, the sheet of a placement, the sheet of left-out tasks and the day after applying. The AX5/dark variant is in
 /// `AccessibilityAuditDayPlannerLargeTextUITests`.
 class DayPlannerAuditCase: DayPlannerUITestCase {
+    /// Anchor the regular-size audit to the same part of the grid regardless of the initial scroll offset.
+    /// The floating task panel must not bisect the selection button, the clock or a proposed task.
+    private func positionPlannerCard(keeping action: XCUIElement) {
+        if extraLaunchArguments.contains("accessibility5") {
+            clearHourLabels(keeping: action)
+            return
+        }
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let tick = app.staticTexts["08:00"].firstMatch
+        guard panel.exists, tick.exists else { return }
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+        for _ in 0..<6 {
+            let frame = action.frame
+            let delta = panel.frame.minY - 50 - tick.frame.midY
+            let move = min(panel.frame.minY - 16 - frame.maxY, max(top + 16 - frame.minY, delta))
+            if abs(move) < 5 { break }
+            let previous = tick.frame.midY
+            dragPageSlowly(by: move)
+            waitUntilScreenIsStable()
+            if abs(tick.frame.midY - previous) < 2 { break }
+        }
+        XCTAssertTrue(action.isHittable, "The planner action is not visible")
+    }
+
     /// Place the last exposed hour above the panel. An eight-point gap left the next
     /// hour straddling its bottom edge, so center the next tick behind the opaque panel.
     private func clearHourLabels(keeping action: XCUIElement) {
@@ -37,10 +61,11 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
     func auditSteps(_ audit: (String) throws -> Void) throws {
         openPlannerDay()
         guard revealForTap(planButton) else { return }
-        clearHourLabels(keeping: planButton)
+        positionPlannerCard(keeping: planButton)
         try audit("Planen › Tag, vor dem Planen")
         planTheDay()
         guard revealForTap(applyButton) else { return }
+        if !extraLaunchArguments.contains("accessibility5") { positionPlannerCard(keeping: applyButton) }
         try audit("Planen › Tag, Vorschlag")
         let leftOut = element(AccessibilityID.DayPlanner.leftOut)
         guard revealForTap(leftOut) else { return }
@@ -71,7 +96,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         applyThePlan()
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
-        clearHourLabels(keeping: undoButton)
+        positionPlannerCard(keeping: undoButton)
         try audit("Planen › Tag, angewendet")
     }
 }
