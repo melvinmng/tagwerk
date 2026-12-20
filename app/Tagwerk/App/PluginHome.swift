@@ -12,6 +12,7 @@ struct PluginHome: View {
                 TasksEntrySection(plugins: true)
             }
             .navigationTitle("Plugins")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }
             .task { await environment.shopping.reload() }
         }

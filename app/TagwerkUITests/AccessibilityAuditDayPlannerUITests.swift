@@ -6,7 +6,7 @@ import XCTest
 class DayPlannerAuditCase: DayPlannerUITestCase {
     /// Anchor the regular-size audit to the same part of the grid regardless of the initial scroll offset.
     /// The floating task panel must not bisect the selection button, the clock or a proposed task.
-    private func positionPlannerCard(keeping action: XCUIElement, applied: Bool = false) {
+    private func positionPlannerCard(keeping action: XCUIElement) {
         if extraLaunchArguments.contains("accessibility5") {
             clearHourLabels(keeping: action)
             return
@@ -18,9 +18,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         for _ in 0..<6 {
             let frame = action.frame
             // Center the panel edge between the half-hour marker and the next tick.
-            // The shorter confirmation puts the deadline caption beneath the day switch
-            // at the preview offset. Place the tick inside the opaque panel instead.
-            let delta = panel.frame.minY + (applied ? 24 : -46) - tick.frame.midY
+            let delta = panel.frame.minY - 46 - tick.frame.midY
             let move = min(panel.frame.minY - 16 - frame.maxY, max(top + 16 - frame.minY, delta))
             if abs(move) < 3 { break }
             let previous = tick.frame.midY
@@ -99,7 +97,22 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         applyThePlan()
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
-        positionPlannerCard(keeping: undoButton, applied: true)
+        if extraLaunchArguments.contains("accessibility5") {
+            clearHourLabels(keeping: undoButton)
+        } else {
+            // Anchor the confirmation to the entire capacity card, independently of
+            // all-day events and the number of rows between the card and the grid.
+            let capacity = element(AccessibilityID.DayPlanner.capacity)
+            let top = app.buttons["Nächster Tag"].firstMatch.frame.maxY
+            for _ in 0..<5 {
+                let delta = top + 24 - capacity.frame.minY
+                if abs(delta) < 3 { break }
+                dragPageSlowly(by: delta)
+                waitUntilScreenIsStable()
+            }
+            XCTAssertGreaterThanOrEqual(capacity.frame.minY, top)
+            XCTAssertTrue(undoButton.isHittable)
+        }
         try audit("Planen › Tag, angewendet")
     }
 }

@@ -139,9 +139,19 @@ struct TasksEntrySection: View {
         Button {
             environment.tasksPath.append(.projectProgressOverview)
         } label: {
-            entryLabel(symbol: "chart.line.uptrend.xyaxis", title: "Projektfortschritt",
-                       subtitle: environment.projectProgress.entrySubtitle(calendar: environment.planning.calendar),
-                       trailing: nil)
+            let detail = environment.projectProgress.entrySubtitle(calendar: environment.planning.calendar)
+            HStack(spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(.tint)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    WrappingTextLabel(text: String(localized: "Projektfortschritt"), style: .headline)
+                    if let detail { WrappingTextLabel(text: detail, style: .subheadline) }
+                }
+                if !typeSize.isAccessibilitySize { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+            }
+            .accessibilityElement(children: .combine)
+            .contentShape(Rectangle())
         }
         .accessibilityIdentifier(AccessibilityID.ProjectProgress.entryRow)
     }
@@ -215,27 +225,9 @@ struct TasksEntrySection: View {
         return String(localized: "Zuletzt: \(NotesListView.sessionTitle(last))")
     }
 
-    @ViewBuilder private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
-        if plugins {
-            Label(title, systemImage: symbol)
-                .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
-        } else {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                if let subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                }
-            }
-            Spacer(minLength: 8)
-            if let trailing {
-                Text(trailing).font(.subheadline).monospacedDigit().foregroundStyle(.secondaryText)
-            }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-        }
-        .contentShape(Rectangle())
-        }
+    private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
+        Label(title, systemImage: symbol)
+            .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func suggestionCard(listID: String, title: String) -> some View {

@@ -41,8 +41,8 @@ final class FinanceTasksUITests: FinanceUITestCase {
         XCTAssertTrue(app.staticTexts["Kündigungsaufgabe angelegt"].waitForExistence(timeout: Self.timeout))
 
         app.buttons["Abbrechen"].firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons.firstMatch.tap()
+        waitUntilGone(app.buttons["financeRecurring.cancelTask"])
+        tab("Aufgaben")
         let row = element(AccessibilityID.Tasks.row("Fitnessstudio kündigen"))
         scrollTo(row, maxSwipes: 24)
         XCTAssertTrue(row.exists)

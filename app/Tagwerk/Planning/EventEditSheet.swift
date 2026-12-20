@@ -77,7 +77,7 @@ struct EventEditSheet: View {
                         ForEach(model.writableCalendars) { calendar in Text(calendar.title).tag(calendar.id) }
                     }
                     if environment.gateway.calendarAccessState == .fullAccess {
-                        Button("Kalender hinzufügen", systemImage: "plus") { addingCalendar = true }
+                        WrappingActionButton(title: String(localized: "Kalender hinzufügen")) { addingCalendar = true }
                             .sheet(isPresented: $addingCalendar) {
                                 CalendarCreationSheet { draft.calendarID = $0.id }
                             }
