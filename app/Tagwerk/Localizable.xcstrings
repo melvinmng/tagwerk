@@ -1701,6 +1701,16 @@
         }
       }
     },
+    "%lld  ?  %lld = %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld  ?  %lld = %lld"
+          }
+        }
+      }
+    },
     "%lld Abschnitte": {
       "localizations": {
         "en": {
@@ -5557,6 +5567,16 @@
         }
       }
     },
+    "Ablauf testen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try sequence"
+          }
+        }
+      }
+    },
     "Ablehnen": {
       "localizations": {
         "en": {
@@ -5686,6 +5706,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gap, events, tasks, minutes"
+          }
+        }
+      }
+    },
+    "Abtippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typing"
           }
         }
       }
@@ -8567,6 +8597,16 @@
         }
       }
     },
+    "Aufzeichnung beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop recording"
+          }
+        }
+      }
+    },
     "Aus": {
       "localizations": {
         "en": {
@@ -9266,6 +9306,16 @@
         }
       }
     },
+    "Bei mir verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available at home"
+          }
+        }
+      }
+    },
     "Bei „%@“ wurden nicht alle Einträge geladen.": {
       "localizations": {
         "en": {
@@ -9616,6 +9666,16 @@
         }
       }
     },
+    "Bewegungssensor nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motion sensor unavailable."
+          }
+        }
+      }
+    },
     "Bezug entfernen": {
       "localizations": {
         "en": {
@@ -9873,6 +9933,26 @@
         }
       }
     },
+    "Bitte Wecker in den iOS-Einstellungen erlauben.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow alarms in iOS Settings."
+          }
+        }
+      }
+    },
+    "Bitte alle Challenges einrichten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up all challenges."
+          }
+        }
+      }
+    },
     "Bitte ein Projekt nennen.": {
       "localizations": {
         "en": {
@@ -9899,6 +9979,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Please enter a number."
+          }
+        }
+      }
+    },
+    "Bitte eine zukünftige Uhrzeit wählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a time in the future."
+          }
+        }
+      }
+    },
+    "Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again."
           }
         }
       }
@@ -10214,6 +10314,36 @@
         }
       }
     },
+    "Challenge hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add challenge"
+          }
+        }
+      }
+    },
+    "Challenge testen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try challenge"
+          }
+        }
+      }
+    },
+    "Challenges": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Challenges"
+          }
+        }
+      }
+    },
     "ChatGPT": {
       "localizations": {
         "en": {
@@ -10426,6 +10556,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checklist %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Code erfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan code"
+          }
+        }
+      }
+    },
+    "Code gespeichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code saved"
           }
         }
       }
@@ -12081,6 +12231,16 @@
         }
       }
     },
+    "Deutsche Offline-Spracherkennung und Mikrofonzugriff erforderlich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "German on-device speech recognition and microphone access required."
+          }
+        }
+      }
+    },
     "Diagnose": {
       "localizations": {
         "en": {
@@ -12644,6 +12804,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The copies are hidden in the backup folder, in the subfolder “.Sicherheitskopien”. The Files app does not show it."
+          }
+        }
+      }
+    },
+    "Die Lautstärke gilt für Challenges in der App. Den Systemwecker regelt iOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume applies to in-app challenges. iOS controls the system alarm."
           }
         }
       }
@@ -14473,6 +14643,16 @@
         }
       }
     },
+    "Eine zufällig auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick one at random"
+          }
+        }
+      }
+    },
     "Eine Änderung gilt ab heute. Frühere Tage, auch im Wochenrückblick, rechnen mit dem Stand, der damals galt.": {
       "localizations": {
         "en": {
@@ -15050,6 +15230,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Decide one by one"
+          }
+        }
+      }
+    },
+    "Einzeländerung entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove one-time change"
           }
         }
       }
@@ -15962,6 +16152,16 @@
         }
       }
     },
+    "Ersatzaufgabe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternative challenge"
+          }
+        }
+      }
+    },
     "Erst die Aufnahme beenden": {
       "localizations": {
         "en": {
@@ -16377,6 +16577,16 @@
         }
       }
     },
+    "Farbkacheln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color tiles"
+          }
+        }
+      }
+    },
     "Fehlenden Anspruch von der KI schätzen lassen": {
       "localizations": {
         "en": {
@@ -16387,12 +16597,32 @@
         }
       }
     },
+    "Fehlendes Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing symbol"
+          }
+        }
+      }
+    },
     "Fehlt etwas?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Is something missing?"
+          }
+        }
+      }
+    },
+    "Feld %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tile %lld"
           }
         }
       }
@@ -16593,6 +16823,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finance: only in an encrypted backup"
+          }
+        }
+      }
+    },
+    "Finde alle helleren Felder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find all the lighter tiles."
           }
         }
       }
@@ -18150,6 +18390,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cross-check"
+          }
+        }
+      }
+    },
+    "Gegenstand finden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find an object"
           }
         }
       }
@@ -19923,6 +20173,16 @@
         }
       }
     },
+    "Halte das iPhone vor der Brust und bewege dich langsam.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold your iPhone in front of your chest and move slowly."
+          }
+        }
+      }
+    },
     "Halte den Strichcode in den Rahmen, oder gib die Nummer von Hand ein.": {
       "localizations": {
         "en": {
@@ -20561,6 +20821,16 @@
         }
       }
     },
+    "Ich bin wach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm awake"
+          }
+        }
+      }
+    },
     "Ich habe keinen Artikel verstanden.": {
       "localizations": {
         "en": {
@@ -20759,6 +21029,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in morning start"
+          }
+        }
+      }
+    },
+    "Im Takt sprechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak on the beat"
           }
         }
       }
@@ -21664,6 +21944,16 @@
         }
       }
     },
+    "Journal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Journal"
+          }
+        }
+      }
+    },
     "Jährlich": {
       "localizations": {
         "en": {
@@ -21865,6 +22155,16 @@
         }
       }
     },
+    "Kamera nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera unavailable."
+          }
+        }
+      }
+    },
     "Kamera verwenden": {
       "localizations": {
         "en": {
@@ -21881,6 +22181,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Camera for reading barcodes"
+          }
+        }
+      }
+    },
+    "Kamera öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open camera"
           }
         }
       }
@@ -22420,6 +22730,16 @@
         }
       }
     },
+    "Keine Challenge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No challenge"
+          }
+        }
+      }
+    },
     "Keine Daten": {
       "localizations": {
         "en": {
@@ -22646,6 +22966,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No events before the deadline"
+          }
+        }
+      }
+    },
+    "Keine Termine oder Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No events or tasks"
           }
         }
       }
@@ -22987,6 +23317,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Smaller portion"
+          }
+        }
+      }
+    },
+    "Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rings once after dismissal or the last challenge."
+          }
+        }
+      }
+    },
+    "Kniebeugen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Squats"
           }
         }
       }
@@ -23676,6 +24026,16 @@
         }
       }
     },
+    "Lampe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamp"
+          }
+        }
+      }
+    },
     "Lange Pause": {
       "localizations": {
         "en": {
@@ -23753,6 +24113,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Term in months"
+          }
+        }
+      }
+    },
+    "Lautstärke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume"
+          }
+        }
+      }
+    },
+    "Lautstärke steigern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increase volume gradually"
           }
         }
       }
@@ -24015,6 +24395,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last backup"
+          }
+        }
+      }
+    },
+    "Letzter Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last day"
           }
         }
       }
@@ -24745,6 +25135,16 @@
         }
       }
     },
+    "Mehrere Tage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple days"
+          }
+        }
+      }
+    },
     "Mehrere möglich": {
       "extractionState": "stale",
       "localizations": {
@@ -24980,6 +25380,16 @@
         }
       }
     },
+    "Merke dir die markierten Felder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remember the highlighted tiles."
+          }
+        }
+      }
+    },
     "Merken": {
       "localizations": {
         "en": {
@@ -25080,6 +25490,16 @@
         }
       }
     },
+    "Mikrofon nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone unavailable."
+          }
+        }
+      }
+    },
     "Mikrofon, Sprachpakete, Stimmen, Tempo und Sprechmodus.": {
       "localizations": {
         "en": {
@@ -25146,6 +25566,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter minutes"
+          }
+        }
+      }
+    },
+    "Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Measures time until you stop the session. Sounds are analyzed on your device. No audio is saved."
           }
         }
       }
@@ -25937,12 +26367,42 @@
         }
       }
     },
+    "Morgenlicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dawn"
+          }
+        }
+      }
+    },
     "Musiknote": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Music note"
+          }
+        }
+      }
+    },
+    "Mögliche Schnarchphasen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Possible snoring episodes: %lld"
+          }
+        }
+      }
+    },
+    "Nach %lld Minuten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After %lld minutes"
           }
         }
       }
@@ -26547,6 +27007,16 @@
         }
       }
     },
+    "Neuer Wecker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New alarm"
+          }
+        }
+      }
+    },
     "Neuer Zeitblock": {
       "localizations": {
         "en": {
@@ -26683,6 +27153,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not scheduled: %@"
+          }
+        }
+      }
+    },
+    "Nicht erkannt. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recognized. Try again."
           }
         }
       }
@@ -27298,6 +27778,16 @@
         }
       }
     },
+    "Notausstieg": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency exit"
+          }
+        }
+      }
+    },
     "Notiz": {
       "localizations": {
         "en": {
@@ -27758,6 +28248,16 @@
         }
       }
     },
+    "Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this occurrence will change. The series stays the same."
+          }
+        }
+      }
+    },
     "Nur diesen Termin": {
       "localizations": {
         "en": {
@@ -27847,6 +28347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only me"
+          }
+        }
+      }
+    },
+    "Nur morgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow only"
           }
         }
       }
@@ -28676,6 +29186,16 @@
         }
       }
     },
+    "Organisation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organization"
+          }
+        }
+      }
+    },
     "Original": {
       "localizations": {
         "en": {
@@ -29251,6 +29771,16 @@
         }
       }
     },
+    "Plugins": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plugins"
+          }
+        }
+      }
+    },
     "Pomodoro": {
       "extractionState": "stale",
       "localizations": {
@@ -29626,12 +30156,32 @@
     "Prüfe …": {
       "shouldTranslate": false
     },
+    "Prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
+          }
+        }
+      }
+    },
     "Prüfen, Fehler, Termine, Kalender, Problem": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Check, error, events, calendar, problem"
+          }
+        }
+      }
+    },
+    "Prüfung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
           }
         }
       }
@@ -29703,6 +30253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dots are single measurements, the line is the mean of the last seven days, dashed is the target weight. Body weight fluctuates from day to day more than it changes through fat; the mean shows the course."
+          }
+        }
+      }
+    },
+    "QR- oder Strichcode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR code or barcode"
           }
         }
       }
@@ -29913,6 +30473,16 @@
         }
       }
     },
+    "Rechnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Math"
+          }
+        }
+      }
+    },
     "Rechner": {
       "localizations": {
         "en": {
@@ -29969,6 +30539,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rule"
+          }
+        }
+      }
+    },
+    "Regenrauschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rain noise"
           }
         }
       }
@@ -30579,6 +31159,16 @@
         }
       }
     },
+    "Sag „Hallo“, wenn der Kreis groß ist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say “Hallo” when the circle is large."
+          }
+        }
+      }
+    },
     "Sag, was du erreichen willst. Der Assistent liest die Daten, die du freigegeben hast, und schlägt Ziele als Karten vor. Tagwerk rechnet jeden Vorschlag gegen; übernommen wird erst, wenn du bestätigst.": {
       "localizations": {
         "en": {
@@ -30629,6 +31219,26 @@
         }
       }
     },
+    "Schlaf": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep"
+          }
+        }
+      }
+    },
+    "Schlaf & Geräusche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep & sounds"
+          }
+        }
+      }
+    },
     "Schlaf, Schlafenszeit, Abendroutine": {
       "localizations": {
         "en": {
@@ -30659,6 +31269,16 @@
         }
       }
     },
+    "Schlafzeit starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start sleep session"
+          }
+        }
+      }
+    },
     "Schlechter als die Alternative mit %@.": {
       "localizations": {
         "en": {
@@ -30675,6 +31295,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Schlummern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snooze"
+          }
+        }
+      }
+    },
+    "Schlummern: %lld×": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snooze: %lld×"
+          }
+        }
+      }
+    },
+    "Schnarchen erkennen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect snoring"
           }
         }
       }
@@ -30862,6 +31512,16 @@
         }
       }
     },
+    "Schrittzähler nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Step counter unavailable."
+          }
+        }
+      }
+    },
     "Schulden": {
       "localizations": {
         "en": {
@@ -30888,6 +31548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Protection"
+          }
+        }
+      }
+    },
+    "Schwierigkeit: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficulty: %lld"
           }
         }
       }
@@ -30989,6 +31659,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An estimate, not a measurement. Adjust amounts and values before you save. Tap an item to change its values; swipe to remove it."
+          }
+        }
+      }
+    },
+    "Schütteln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake"
           }
         }
       }
@@ -31302,6 +31982,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sending …"
+          }
+        }
+      }
+    },
+    "Sensor nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sensor unavailable."
           }
         }
       }
@@ -31682,6 +32372,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "How it is calculated"
+          }
+        }
+      }
+    },
+    "Sofa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sofa"
           }
         }
       }
@@ -32137,6 +32837,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speech recognition isn’t available on this iPhone. You can keep typing."
+          }
+        }
+      }
+    },
+    "Spracherkennung nicht verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech recognition unavailable."
           }
         }
       }
@@ -32955,6 +33665,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Barcode number"
+          }
+        }
+      }
+    },
+    "Stuhl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chair"
           }
         }
       }
@@ -34336,6 +35056,16 @@
         }
       }
     },
+    "Tisch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Table"
+          }
+        }
+      }
+    },
     "Titel": {
       "localizations": {
         "en": {
@@ -34362,6 +35092,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Title → %@"
+          }
+        }
+      }
+    },
+    "Toilette": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toilet"
+          }
+        }
+      }
+    },
+    "Ton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound"
           }
         }
       }
@@ -34709,6 +35459,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Daily when you leave the app, the last %lld are kept"
+          }
+        }
+      }
+    },
+    "Uhr": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clock"
           }
         }
       }
@@ -35101,6 +35861,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compare"
+          }
+        }
+      }
+    },
+    "Vergleichsfoto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference photo"
+          }
+        }
+      }
+    },
+    "Vergleichsfoto aufnehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take reference photo"
           }
         }
       }
@@ -36325,6 +37105,16 @@
         }
       }
     },
+    "Wach-Prüfung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wake check"
+          }
+        }
+      }
+    },
     "Wandern": {
       "localizations": {
         "en": {
@@ -36606,6 +37396,16 @@
         }
       }
     },
+    "Waschbecken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sink"
+          }
+        }
+      }
+    },
     "Wasser": {
       "localizations": {
         "en": {
@@ -36673,6 +37473,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Water goal reached"
+          }
+        }
+      }
+    },
+    "Wecker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm"
+          }
+        }
+      }
+    },
+    "Wecker beenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dismiss alarm"
+          }
+        }
+      }
+    },
+    "Wecker für morgen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow’s alarm"
+          }
+        }
+      }
+    },
+    "Wecker hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add alarm"
+          }
+        }
+      }
+    },
+    "Wecker löschen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete alarm"
+          }
+        }
+      }
+    },
+    "Wecker löschen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete alarm?"
+          }
+        }
+      }
+    },
+    "Wecker ohne weitere Prüfung beenden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the alarm without another check?"
+          }
+        }
+      }
+    },
+    "Wecker öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open alarm"
           }
         }
       }
@@ -37305,6 +38185,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "You set repeats, attendees and alerts in Apple’s event editor."
+          }
+        }
+      }
+    },
+    "Wiederholungen: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetitions: %lld"
           }
         }
       }

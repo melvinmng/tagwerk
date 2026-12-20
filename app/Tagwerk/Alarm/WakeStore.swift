@@ -18,6 +18,21 @@ struct WakeIntent: LiveActivityIntent {
     }
 }
 
+/// A system dismissal is sufficient when there is no challenge. The second alarm
+/// is scheduled from the time of dismissal, even if the app was not on screen.
+struct WakeDismissIntent: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Wecker beenden"
+    static let supportedModes: IntentModes = .background
+    static let isDiscoverable = false
+    @Parameter(title: "Wecker") var token: String
+    init() {}
+    init(_ id: UUID) { token = id.uuidString }
+    @MainActor func perform() async throws -> some IntentResult {
+        if let id = UUID(uuidString: token) { await WakeStore.shared.dismissSimple(id) }
+        return .result()
+    }
+}
+
 struct WakeRun: Identifiable {
     var id = UUID()
     var plan: WakePlan
@@ -103,8 +118,8 @@ struct WakeRun: Identifiable {
         }
         let title: LocalizedStringResource = "\(plan.title)"
         let attributes = AlarmAttributes<WakeMetadata>(presentation: .init(alert: .init(title: title)), tintColor: .mint)
-        let needsApp = options.verify || !options.steps.isEmpty || options.limit > 0 || ticket.followUp
-        let intent: WakeIntent? = needsApp ? WakeIntent(ticket.id) : nil
+        let needsApp = !options.steps.isEmpty || options.limit > 0 || ticket.followUp
+        let intent: any LiveActivityIntent = needsApp ? WakeIntent(ticket.id) : WakeDismissIntent(ticket.id)
         let sound: AlertConfiguration.AlertSound = options.sound == 0 ? .default : .named("Dawn.wav")
         let config = AlarmManager.AlarmConfiguration.alarm(schedule: schedule, attributes: attributes, stopIntent: intent, sound: sound)
         _ = try await AlarmManager.shared.schedule(id: ticket.id, configuration: config)
@@ -161,6 +176,15 @@ struct WakeRun: Identifiable {
             plan.exception = nil
             await save(plan)
         }
+    }
+
+    func dismissSimple(_ id: UUID) async {
+        guard let ticket = state.tickets.first(where: { $0.id == id }),
+              var plan = plans.first(where: { $0.id == ticket.owner }) else { return }
+        SleepView.endSession()
+        if let options = ticket.override { plan.options = options }
+        if !(await finish(WakeRun(plan: plan))) { active = WakeRun(plan: plan) }
+        await restoreSeries()
     }
 
     func begin(_ id: UUID) {

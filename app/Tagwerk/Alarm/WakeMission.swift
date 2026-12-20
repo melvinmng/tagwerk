@@ -166,7 +166,7 @@ struct WakePuzzle: View {
         let memory = step.kind == .memory
         let goals = Set(cells.prefix(level + 1))
         return VStack {
-            Text(memory ? "Merke dir die markierten Felder." : "Finde alle helleren Felder.")
+            if memory { Text("Merke dir die markierten Felder.") } else { Text("Finde alle helleren Felder.") }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5)) {
                 ForEach(0..<25, id: \.self) { cell in
                     let lit = (showing || !memory) && goals.contains(cell)

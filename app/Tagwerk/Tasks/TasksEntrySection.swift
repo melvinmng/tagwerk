@@ -58,34 +58,47 @@ struct TasksEntrySection: View {
     var body: some View {
         if plugins {
             Section("Alltag") {
-                HStack {
+                tiles {
                     Button { environment.routines.openStart() } label: { Label("Tagesstart", systemImage: "sunrise") }
-                    Spacer()
                     Button { environment.routines.openEvening() } label: { Label("Tagesabschluss", systemImage: "moon") }
-                }.buttonStyle(.borderless)
+                }
             }
             Section("Organisation") {
-                notesRow
-                Button {
-                    environment.notes.ensureDefaultFolders()
-                    if let folder = environment.notes.folder(role: .recipes) {
-                        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
-                    }
-                } label: { Label("Rezepte", systemImage: "fork.knife") }
-                shoppingRow
-                financeRow
+                tiles {
+                    notesRow
+                    Button {
+                        environment.notes.ensureDefaultFolders()
+                        if let folder = environment.notes.folder(role: .recipes) {
+                            environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                        }
+                    } label: { Label("Rezepte", systemImage: "fork.knife") }
+                    if case .suggestion = entryState { EmptyView() } else { shoppingRow }
+                    financeRow
+                }
+                if case .suggestion = entryState { shoppingRow }
             }
             Section("Persönlich") {
-                friendsRow
-                Button {
-                    let folder = environment.notes.ensureJournalFolder()
-                    environment.pluginPath.append(.notesFolder(.folder(folder.id)))
-                } label: { Label("Journal", systemImage: "book.closed") }
-                bibleStudyRow
+                tiles {
+                    friendsRow
+                    Button {
+                        let folder = environment.notes.ensureJournalFolder()
+                        environment.pluginPath.append(.notesFolder(.folder(folder.id)))
+                    } label: { Label("Journal", systemImage: "book.closed") }
+                    bibleStudyRow
+                }
             }
         } else {
             Section { projectProgressRow }
         }
+    }
+
+    private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 290 : 145), spacing: 10)], spacing: 10) {
+            content()
+        }
+        .buttonStyle(PluginTile())
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 
     private var entryState: ShoppingEntryState {
@@ -202,7 +215,11 @@ struct TasksEntrySection: View {
         return String(localized: "Zuletzt: \(NotesListView.sessionTitle(last))")
     }
 
-    private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
+    @ViewBuilder private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
+        if plugins {
+            Label(title, systemImage: symbol)
+                .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
+        } else {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.title3).foregroundStyle(.tint).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
@@ -218,6 +235,7 @@ struct TasksEntrySection: View {
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
+        }
     }
 
     private func suggestionCard(listID: String, title: String) -> some View {
@@ -247,5 +265,21 @@ struct TasksEntrySection: View {
         let explanation = String(localized: "Sie erscheint dann hier als eigene Liste und nicht mehr unter den Aufgaben.")
         guard let openCount else { return explanation }
         return explanation + " " + String(localized: "\(openCount) offene Erinnerungen.")
+    }
+}
+
+
+private struct PluginTile: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

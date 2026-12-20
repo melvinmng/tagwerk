@@ -13,6 +13,8 @@ class TaskLoadAuditCase: TaskLoadUITestCase {
 
     func auditEditor(_ audit: (String) throws -> Void) throws {
         openEditorOfNewLocalTask()
+        let rating = app.descendants(matching: .any)[AccessibilityID.TaskLoad.row].firstMatch
+        dragUntilClearOfBars(rating, towardsTopWhileAbsent: false, what: "Anspruch")
         waitUntilScreenIsStable()
         try audit("Aufgaben › Editor")
     }

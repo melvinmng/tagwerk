@@ -66,7 +66,7 @@ struct WakeOptions: Codable, Equatable {
     var steps: [WakeStep] = []
     var random = false
     var snooze = 5
-    var limit = 1
+    var limit = 0
     var verify = false
     var delay = 5
     var verificationStep: WakeStep?
