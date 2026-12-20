@@ -17,9 +17,10 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
         for _ in 0..<6 {
             let frame = action.frame
-            let delta = panel.frame.minY - 50 - tick.frame.midY
+            // Center the panel edge between the half-hour marker and the next tick.
+            let delta = panel.frame.minY - 46 - tick.frame.midY
             let move = min(panel.frame.minY - 16 - frame.maxY, max(top + 16 - frame.minY, delta))
-            if abs(move) < 5 { break }
+            if abs(move) < 3 { break }
             let previous = tick.frame.midY
             dragPageSlowly(by: move)
             waitUntilScreenIsStable()

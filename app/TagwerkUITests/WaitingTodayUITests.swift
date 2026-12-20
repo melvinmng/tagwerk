@@ -293,13 +293,16 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         scrollToEndOfList()
         let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
         dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: true, what: "The waiting badge")
-        let gap = waitingBadge.frame.minY - controlRowBottom
-        if gap < 30 {
-            dragPageSlowly(by: 60 - gap)
+        let title = app.staticTexts["Vertrag zurückschicken"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        // The tall title precedes the badge. Keep both within the visible list, below the day switch.
+        for _ in 0..<4 {
+            let delta = controlRowBottom + 18 - title.frame.minY
+            if abs(delta) < 6 { break }
+            dragPageSlowly(by: delta)
             waitUntilScreenIsStable()
         }
-        // The scope control and arrows cover another row of the list below the navigation bar.
-        scrollPageClearOfBarEdges(tallestElement: tallestElement, topOverlayBottom: controlRowBottom)
+        XCTAssertGreaterThanOrEqual(title.frame.minY, controlRowBottom)
         XCTAssertTrue(isClearOfBars(waitingBadge) && waitingBadge.frame.minY >= controlRowBottom,
                       "The waiting badge must be visible below the control row")
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])

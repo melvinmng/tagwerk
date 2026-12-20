@@ -32,12 +32,16 @@ extension UITestCase {
                 return element.frame.minY >= topEdge()
             }
             var drags = 0
-            while drags < 10 {
+            while drags < 24 {
                 waitUntilScreenIsStable(file: file, line: line)
                 if clearOfNavigationBar() { break }
                 let row = query.allElementsBoundByIndex.first { $0.exists && $0.frame.midX > 0 && $0.frame.midX < app.frame.width }
                 if let row {
-                    dragPageSlowly(by: app.frame.midY - row.frame.midY)
+                    // At AX5 the first row starts several screens above the grid. The task panel
+                    // occupies the lower half, so aim for the middle of the unobstructed area.
+                    let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+                    let bottom = panel.exists ? panel.frame.minY : app.frame.maxY
+                    dragPageSlowly(by: (topEdge() + bottom) / 2 - row.frame.midY)
                 } else {
                     dragPage(towardsTop: true, inUpperHalf: true)
                 }
