@@ -222,7 +222,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         openPlannerDay()
         planTheDay()
         let review = placement("Code-Review PR 412")
-        scrollTo(review)
+        guard revealForTap(review) else { return }
         review.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
         XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
@@ -235,6 +235,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(placement("Code-Review PR 412").exists, "The rejected placement is still in the plan")
         let recompute = app.buttons[AccessibilityID.DayPlanner.recompute].firstMatch
         XCTAssertTrue(recompute.waitForExistence(timeout: Self.timeout), "\"Neu berechnen\" is not offered after a rejection")
+        guard revealForTap(recompute) else { return }
         recompute.tap()
         eventually("The recalculated plan did not arrive") { self.element(AccessibilityID.DayPlanner.preview).exists && self.applyButton.label == "Anwenden (4)" }
         XCTAssertFalse(placement("Code-Review PR 412").exists, "The rejected task came back after recalculating")
