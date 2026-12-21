@@ -93,7 +93,10 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
 
     func testCreatePlanByVersesChangesSectionCount() {
         openCreateSheet()
-        selectSegment("Verse")
+        let verses = app.segmentedControls["readingPlan.setup.unit"].buttons["Verse"]
+        XCTAssertTrue(verses.waitForExistence(timeout: Self.timeout))
+        verses.tap()
+        eventually("Verse should be selected") { verses.isSelected }
         eventually("The result line does not name 29 sections: \(summary.label)") { summary.label.hasPrefix("29 Abschnitte") }
     }
 

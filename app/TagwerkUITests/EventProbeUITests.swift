@@ -79,10 +79,15 @@ class EventProbeUITestCase: UITestCase {
         waitUntilScreenIsStable()
         for step in 0..<32 {
             if row.exists && row.isHittable { return }
-            // Stay inside the form, away from the sheet edge and the scroll indicator.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: step.isMultiple(of: 2) ? 0.30 : 0.55, dy: 0.53))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)),
+            // Drag in the form gutter, outside the date and time pickers and the fixed footer.
+            let footer = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
+            let bottom = footer.exists ? footer.frame.minY : app.frame.height * 0.65
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(
+                CGVector(dx: step.isMultiple(of: 2) ? 22 : 28, dy: bottom - 50))
+            let distance = min(200, (bottom - sheetBar.frame.maxY) * 0.55)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)),
                         withVelocity: .slow, thenHoldForDuration: 0.25)
+            waitUntilScreenIsStable()
         }
     }
 

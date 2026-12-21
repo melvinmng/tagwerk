@@ -31,7 +31,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         openFinance()
         XCTAssertTrue(netWorthLabel().hasPrefix("21.850"), "The net worth is not 21.850,18 €: \(netWorthLabel())")
         XCTAssertTrue(text(beginningWith: "Stände vom").waitForExistence(timeout: Self.timeout), "The day of the balances is missing")
-        for name in ["Girokonto", "Tagesgeld", "Depot", "Studienkredit"] {
+        for name in ["Girokonto", "Tagesgeld", "Depot"] {
             XCTAssertTrue(element(AccessibilityID.Finance.accountRow(name)).waitForExistence(timeout: Self.timeout), "The account \(name) is missing")
         }
         let girokonto = element(AccessibilityID.Finance.accountRow("Girokonto")).label
@@ -39,7 +39,9 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         let depot = element(AccessibilityID.Finance.accountRow("Depot")).label
         XCTAssertTrue(depot.hasPrefix("Depot, 14.210,00"), "The row of the Depot does not read the amount: \(depot)")
         // A debt is spoken with its words, not only with a sign.
-        let debt = element(AccessibilityID.Finance.accountRow("Studienkredit")).label
+        let debtRow = element(AccessibilityID.Finance.accountRow("Studienkredit"))
+        scrollTo(debtRow)
+        let debt = debtRow.label
         XCTAssertTrue(debt.hasPrefix("Studienkredit, Schulden, minus 3.200,00"), "The debt is not spoken as one: \(debt)")
         // Fresh balances: no notice.
         XCTAssertFalse(element(AccessibilityID.Finance.staleHint).exists, "The notice about old balances shows for fresh balances")
@@ -165,7 +167,9 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testDeleteAccountRemovesItWithItsBalances() {
         openFinance()
-        element(AccessibilityID.Finance.accountRow("Studienkredit")).tap()
+        let debtRow = element(AccessibilityID.Finance.accountRow("Studienkredit"))
+        scrollTo(debtRow)
+        debtRow.tap()
         XCTAssertTrue(app.navigationBars["Studienkredit"].waitForExistence(timeout: Self.timeout), "The history did not open")
         app.buttons["Mehr"].tap()
         app.buttons[AccessibilityID.Finance.historyDelete].tap()

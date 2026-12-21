@@ -96,7 +96,8 @@ final class ReminderDefaultsUITests: ReminderDefaultsScreensCase {
         let edit = app.buttons["Bearbeiten …"].firstMatch
         scrollTo(edit)
         edit.tap()
-        XCTAssertTrue(app.staticTexts["Hinweise im Kalender"].waitForExistence(timeout: Self.timeout), "The section with the alarms is missing")
+        XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].waitForExistence(timeout: Self.timeout))
+        scrollTo(app.staticTexts["Hinweise im Kalender"].firstMatch)
         let atStartOfBlock = app.buttons.matching(NSPredicate(format: "label == %@", "Zum Beginn")).firstMatch
         scrollTo(atStartOfBlock)
         XCTAssertTrue(atStartOfBlock.isSelected, "The new block does not carry the default reminder \"Zum Beginn\"")

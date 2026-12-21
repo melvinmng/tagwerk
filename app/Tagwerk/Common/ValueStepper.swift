@@ -7,7 +7,7 @@ import TagwerkCore
 /// limit, one between two steps is rounded to the nearest step, and a note under the row says so. Pass an accessibility
 /// identifier from outside with `.accessibilityIdentifier(_:)` as for any other view.
 struct ValueStepper: View {
-    private let title: LocalizedStringKey
+    private let title: LocalizedStringResource
     @Binding private var value: Double
     private let range: ClosedRange<Double>
     private let step: Double
@@ -34,7 +34,7 @@ struct ValueStepper: View {
     ///   - buttonStep: Optional larger increment for the buttons, independent of typed precision.
     ///   - onStep: Custom adjustment for nonuniform presets.
     ///   - display: The value as the row shows it, for example "1 h 30 min".
-    init(_ title: LocalizedStringKey, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1,
+    init(_ title: LocalizedStringResource, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1,
          kind: NumberEntryKind = .integer, scale: Double = 1, unit: LocalizedStringKey? = nil,
          appliesWhileTyping: Bool = true, buttonStep: Int? = nil, onStep: ((Int) -> Void)? = nil, display: @escaping (Int) -> String) {
         let adapter = Binding<Double>(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) })
@@ -47,7 +47,7 @@ struct ValueStepper: View {
 
     /// Whole number that may not be set yet (servings a recipe does not name). While it is `nil` the row shows a dash,
     /// the first tap on − or + sets `start`, and the field opens blank; an entry that cannot be read leaves it `nil`.
-    init(_ title: LocalizedStringKey, value: Binding<Int?>, start: Int, in range: ClosedRange<Int>, step: Int = 1,
+    init(_ title: LocalizedStringResource, value: Binding<Int?>, start: Int, in range: ClosedRange<Int>, step: Int = 1,
          kind: NumberEntryKind = .integer, unit: LocalizedStringKey? = nil, appliesWhileTyping: Bool = true,
          display: @escaping (Int) -> String = { String($0) }) {
         let adapter = Binding<Double>(get: { Double(value.wrappedValue ?? start) },
@@ -59,14 +59,14 @@ struct ValueStepper: View {
     }
 
     /// Decimal value stored as `Double`, for example the quantity factor of a meal item.
-    init(_ title: LocalizedStringKey, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
+    init(_ title: LocalizedStringResource, value: Binding<Double>, in range: ClosedRange<Double>, step: Double,
          kind: NumberEntryKind, scale: Double = 1, unit: LocalizedStringKey? = nil, appliesWhileTyping: Bool = true,
          display: @escaping (Double) -> String) {
         self.init(title: title, value: value, range: range, step: step, kind: kind, scale: scale, unit: unit,
                   appliesWhileTyping: appliesWhileTyping, display: display)
     }
 
-    private init(title: LocalizedStringKey, value: Binding<Double>, range: ClosedRange<Double>, step: Double,
+    private init(title: LocalizedStringResource, value: Binding<Double>, range: ClosedRange<Double>, step: Double,
                  kind: NumberEntryKind, scale: Double, unit: LocalizedStringKey?, appliesWhileTyping: Bool,
                  display: @escaping (Double) -> String, isUnset: Bool = false, startValue: Double = 0) {
         self.isUnset = isUnset
@@ -84,7 +84,7 @@ struct ValueStepper: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             rowLayout {
-                Text(title)
+                WrappingTextLabel(text: String(localized: title), compact: true)
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
                     valueView
@@ -131,8 +131,11 @@ struct ValueStepper: View {
             }
         } else {
             Button(action: beginEditing) {
-                Text(display(value)).foregroundStyle(.tint).multilineTextAlignment(.trailing)
+                WrappingTextLabel(text: display(value), compact: true)
+                    .allowsHitTesting(false)
+                    .padding(.horizontal, 6)
                     .frame(minWidth: 44, minHeight: 36)
+                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)  // inside a Form row, default buttons all fire together
@@ -202,7 +205,7 @@ struct ValueStepper: View {
 /// (swipe up and down change the value by one step) with the extra action "Wert eingeben".
 private struct StepperAccessibility: ViewModifier {
     let isEditing: Bool
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     let valueText: String
     let adjust: (Int) -> Void
     let enterValue: () -> Void
@@ -213,7 +216,7 @@ private struct StepperAccessibility: ViewModifier {
         } else {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(title)
+                .accessibilityLabel(Text(title))
                 .accessibilityValue(valueText)
                 .accessibilityAdjustableAction { direction in
                     switch direction {

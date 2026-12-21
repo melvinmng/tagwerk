@@ -151,7 +151,7 @@ struct FriendsListPage: View {
                 .font(.headline)
                 .accessibilityIdentifier(AccessibilityID.Friends.calendarQuestion)
             if !suggestion.title.isEmpty {
-                Text(suggestion.title).font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: suggestion.title, style: .subheadline)
             }
             Button {
                 _ = calendarSuggestions.accept(suggestion)

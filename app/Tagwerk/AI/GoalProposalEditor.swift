@@ -20,7 +20,7 @@ final class GoalProposalEditor: ProposalEditor {
         }
 
         var key: String
-        var title: LocalizedStringKey
+        var title: LocalizedStringResource
         var number: Number
         /// What the field starts with when it is switched on for a goal that has no value yet.
         var start: Double
@@ -131,7 +131,7 @@ private struct GoalProposalFields: View {
     var body: some View {
         Section {
             ForEach(editor.fieldList) { field in
-                Toggle(field.title, isOn: Binding(get: { editor.isOn(field.key) }, set: { editor.setOn($0, for: field) }))
+                Toggle(String(localized: field.title), isOn: Binding(get: { editor.isOn(field.key) }, set: { editor.setOn($0, for: field) }))
                 if editor.isOn(field.key) { stepper(field) }
             }
         } footer: {
