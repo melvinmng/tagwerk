@@ -209,9 +209,9 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         XCTAssertEqual(progressValue(), "3 von 16 Abschnitten gelesen")
         tapButton("readingPlan.menu")
         tapButton("Pensum ändern")
-        let stepper = app.steppers["readingPlan.setup.amount"].firstMatch
+        let stepper = app.descendants(matching: .any)["readingPlan.setup.amount"].firstMatch
         XCTAssertTrue(stepper.waitForExistence(timeout: Self.timeout), "The stepper of the pace is missing")
-        stepper.buttons.element(boundBy: 1).tap()
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -22, dy: 0)).tap()
         tapButton("readingPlan.setup.save")
         waitUntilGone(app.buttons["readingPlan.setup.save"])
         eventually("The unread rest was not cut into fewer sections: \(progressValue())") {

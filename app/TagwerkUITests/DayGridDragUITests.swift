@@ -104,12 +104,13 @@ final class DayGridDragUITests: UITestCase {
         let target = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: windowFrame.midX, dy: hour.frame.midY))
         let before = entryLabels()
         target.withOffset(CGVector(dx: 0, dy: -45)).press(forDuration: 0.8, thenDragTo: target)
-        XCTAssertTrue(app.navigationBars["Neuer Termin"].waitForExistence(timeout: Self.timeout))
-        for time in ["14:00", "15:00"] {
-            let timeLabel = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", time)).firstMatch
-            XCTAssertTrue(timeLabel.waitForExistence(timeout: Self.timeout), "Missing time in the released draft: \(time)")
+        for (identifier, time) in [("start-date-picker-cell", "14:00"), ("end-date-picker-cell", "15:00")] {
+            let controls = app.buttons.matching(identifier: identifier)
+            XCTAssertTrue(controls.element(boundBy: 1).waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(controls.element(boundBy: 0).isHittable)
+            XCTAssertEqual(controls.element(boundBy: 1).label, time)
         }
-        app.buttons["Abbrechen"].tap()
+        app.buttons["cancel-button"].tap()
         waitUntilScreenIsStable()
         XCTAssertEqual(entryLabels(), before)
     }

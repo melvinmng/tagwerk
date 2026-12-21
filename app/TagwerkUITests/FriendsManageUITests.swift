@@ -75,11 +75,11 @@ final class FriendsManageUITests: FriendsUITestCase {
         // The element spans the row; only the switch at its trailing edge toggles.
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(toggle.value as? String, "1", "The switch \"Eigener Rhythmus\" did not turn on")
-        let stepper = app.steppers.firstMatch
-        scrollTo(stepper)
-        // The own rhythm starts at the 28 days of the circle; 14 steps down make it two weeks.
-        for _ in 0..<14 { stepper.buttons.element(boundBy: 0).tap() }
-        XCTAssertTrue(stepper.label.contains("2 Wochen"), "The stepper does not say two weeks: \(stepper.label)")
+        let stepper = app.descendants(matching: .any)[AccessibilityID.Friends.detailCustomStepper].firstMatch
+        dragUntilClearOfBars(stepper, towardsTopWhileAbsent: false, what: "Custom contact interval")
+        waitUntilScreenIsStable()
+        replaceStepperValue(stepper, text: "14")
+        eventually("The interval did not change to two weeks") { (stepper.value as? String)?.contains("2 Wochen") == true }
         app.navigationBars.buttons.element(boundBy: 0).tap()
         scrollTo(row("Lea"))
         XCTAssertTrue(row("Lea").label.contains("Melde dich"), "Lea is not red with a rhythm of two weeks: \(row("Lea").label)")

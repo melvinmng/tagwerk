@@ -102,7 +102,7 @@ class EventProbeUITestCase: UITestCase {
         let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
         XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
         menu.tap()
-        tapButton("Neuer Termin", file: file, line: line)
+        tapButton("Folgen prüfen", file: file, line: line)
         XCTAssertTrue(app.textFields["Titel"].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
     }
 
@@ -131,6 +131,12 @@ final class EventProbeUITests: EventProbeUITestCase {
         menu.tap()
         XCTAssertTrue(app.buttons["Neuer Termin"].waitForExistence(timeout: Self.timeout), "The entry Neuer Termin is missing")
         XCTAssertTrue(app.buttons["Termin probieren …"].exists, "The entry Termin probieren … is missing")
+        tapButton("Neuer Termin")
+        let end = app.buttons.matching(identifier: "end-date-picker-cell")
+        XCTAssertTrue(end.element(boundBy: 1).waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(end.element(boundBy: 0).isHittable)
+        XCTAssertTrue(end.element(boundBy: 1).isHittable)
+        app.buttons["cancel-button"].tap()
     }
 
     func testProbeFromThePlusMenuStartsEmpty() {
@@ -343,9 +349,9 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testAllDayHidesDurationAndTravel() {
         waitForResult()
-        XCTAssertTrue(app.steppers[AccessibilityID.EventProbe.duration].exists, "The duration is missing for a timed draft")
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch.exists, "The duration is missing for a timed draft")
         tapSettingsSwitch(app.switches[AccessibilityID.EventProbe.allDay])
-        waitUntilGone(app.steppers[AccessibilityID.EventProbe.duration])
+        waitUntilGone(app.descendants(matching: .any)[AccessibilityID.EventProbe.duration].firstMatch)
         XCTAssertFalse(app.switches[AccessibilityID.EventProbe.noTravel].exists, "The travel time stays for an all-day draft")
     }
 

@@ -136,7 +136,7 @@ struct TimelineCanvas: View {
                 isDragging = false
             }
             .sheet(item: $newEvent) { event in
-                EventEditSheet(model: model, existing: nil, day: event.day, gridRange: event.range)
+                NewEventSheet(model: model, day: event.day, gridRange: event.range)
             }
             .sheet(item: $openGroup) { group in
                 CollapsedGroupList(rows: group.rows) { entry in

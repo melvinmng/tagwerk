@@ -74,6 +74,20 @@ class FriendsUITestCase: UITestCase {
         let item = app.buttons[entry]
         XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "The menu has no entry \(entry)", file: file, line: line)
         item.tap()
+        if entry == AccessibilityID.Friends.addFromContacts {
+            let search = app.textFields["contacts.search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: Self.timeout))
+            search.tap()
+            search.typeText("somm")
+            tapButton("Mia Sommer")
+            XCTAssertFalse(app.buttons["Noah Berg"].exists)
+            tapButton("contacts.clear")
+            search.tap()
+            search.typeText("berg")
+            tapButton("Noah Berg")
+            tapButton("Lea Hoffmann-Berg")
+            tapButton("contacts.confirm")
+        }
     }
 
     /// Einstellungen › Freunde.

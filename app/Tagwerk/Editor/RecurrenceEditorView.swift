@@ -121,7 +121,7 @@ struct RecurrenceEditorView: View {
             }
             .pickerStyle(.segmented)
             ValueStepper("Intervall", value: interval, in: model.intervalRange, display: intervalText)
-            if model.frequency == .week { weekdayCircles }
+            if model.frequency == .week { weekdayButtons }
             if model.frequency == .month { monthOptions }
         } footer: {
             if model.skipsShortMonths {
@@ -130,28 +130,8 @@ struct RecurrenceEditorView: View {
         }
     }
 
-    private var weekdayCircles: some View {
-        let symbols = DateText.shortStandaloneWeekdaySymbols(calendar: calendar)
-        let names = DateText.fullWeekdaySymbols(calendar: calendar)
-        let weekdays = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
-        return HStack(spacing: 6) {
-            ForEach(Array(weekdays.enumerated()), id: \.element) { index, weekday in
-                let isOn = model.weekdays.contains(weekday)
-                Button {
-                    model.toggleWeekday(weekday)
-                } label: {
-                    Text(symbols[index])
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 36)
-                        .background(Circle().fill(isOn ? Color.accentColor : Color.secondary.opacity(0.15)))
-                        .foregroundStyle(isOn ? Color.white : Color.primary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(names[index])
-                .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
-            }
-        }
-        .padding(.vertical, 4)
+    private var weekdayButtons: some View {
+        WeekdayStrip(calendar: calendar, selected: model.weekdays, toggle: model.toggleWeekday)
     }
 
     @ViewBuilder private var monthOptions: some View {

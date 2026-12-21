@@ -434,3 +434,17 @@ extension UITestCase {
         XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }
 }
+
+extension UITestCase {
+    /// Tap inside the value, accounting for the form inset and both trailing step buttons.
+    func replaceStepperValue(_ row: XCUIElement, text: String, file: StaticString = #filePath, line: UInt = #line) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -137, dy: 0)).tap()
+        let field = app.textFields.matching(NSPredicate(format: "value MATCHES %@", "[0-9]+")).firstMatch
+        guard field.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The numeric field did not open", file: file, line: line)
+        }
+        let count = (field.value as? String)?.count ?? 0
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: count) + text)
+        app.buttons[AccessibilityID.Common.hideKeyboard].firstMatch.tap()
+    }
+}

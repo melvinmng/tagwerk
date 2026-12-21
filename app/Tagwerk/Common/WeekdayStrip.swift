@@ -1,0 +1,60 @@
+import SwiftUI
+import TagwerkCore
+
+/// Use the same calendar order in the editor and in the read-only alarm list.
+struct WeekdayStrip: View {
+    let calendar: Calendar
+    let selected: Set<Int>
+    var toggle: ((Int) -> Void)?
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var size
+
+    private var days: [Int] {
+        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
+    }
+
+    var body: some View {
+        let names = DateText.fullWeekdaySymbols(calendar: calendar, locale: locale)
+        let short = DateText.shortStandaloneWeekdaySymbols(calendar: calendar, locale: locale)
+        if let toggle {
+            let count = size.isAccessibilitySize ? 4 : 7
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 4) {
+                ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                    let active = selected.contains(day)
+                    Button { toggle(day) } label: {
+                        Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+                            .font(.subheadline.weight(active ? .bold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(active ? Color.accentColor.opacity(0.17) : Color.primary.opacity(0.055),
+                                        in: RoundedRectangle(cornerRadius: 12))
+                            .overlay {
+                                if active { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 1.5) }
+                            }
+                            .padding(2)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(names[index])
+                    .accessibilityIdentifier("weekday.\(day)")
+                    .accessibilityAddTraits(active ? [.isToggle, .isSelected] : .isToggle)
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
+                ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                    let active = selected.contains(day)
+                    Text(String(names[index].prefix(1)))
+                        .font(.caption.weight(active ? .bold : .regular))
+                        .foregroundStyle(active ? Color.primary : Color.secondaryText)
+                        .underline(active)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(days.enumerated().compactMap { selected.contains($0.element) ? names[$0.offset] : nil }.joined(separator: ", "))
+        }
+    }
+}

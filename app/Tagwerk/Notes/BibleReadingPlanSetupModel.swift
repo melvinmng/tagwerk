@@ -52,7 +52,7 @@ final class BibleReadingPlanSetupModel {
         if record.unit == .chapters {
             chapterAmount = min(max(record.amount, BibleReadingPlanBuilder.chapterAmounts.lowerBound), BibleReadingPlanBuilder.chapterAmounts.upperBound)
         } else {
-            verseAmount = BibleReadingPlanBuilder.verseAmounts.contains(record.amount) ? record.amount : BibleReadingPlanBuilder.defaultVerseAmount
+            verseAmount = (5...60).contains(record.amount) ? record.amount : BibleReadingPlanBuilder.defaultVerseAmount
         }
         weekdays = record.weekdays.isEmpty ? Set(1...7) : record.weekdays
     }
@@ -96,8 +96,11 @@ final class BibleReadingPlanSetupModel {
                                 BibleReadingPlanBuilder.chapterAmounts.upperBound)
         } else {
             let amounts = BibleReadingPlanBuilder.verseAmounts
-            let index = amounts.firstIndex(of: verseAmount) ?? amounts.firstIndex(of: BibleReadingPlanBuilder.defaultVerseAmount) ?? 0
-            verseAmount = amounts[min(max(index + direction, 0), amounts.count - 1)]
+            if direction > 0 {
+                verseAmount = amounts.first(where: { $0 > verseAmount }) ?? verseAmount
+            } else if direction < 0 {
+                verseAmount = amounts.last(where: { $0 < verseAmount }) ?? verseAmount
+            }
         }
     }
 

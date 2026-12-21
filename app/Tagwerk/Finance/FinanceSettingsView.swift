@@ -171,8 +171,8 @@ private struct FinanceForecastFields: View {
         Group {
             MoneyField(title: Text("Variable Ausgaben je Monat"), text: $spending, prompt: "0,00",
                        identifier: AccessibilityID.Finance.settingsVariableSpending)
-            Stepper(value: $bindable.financeVariableMarginPercent, in: 5...50, step: 5) {
-                LabeledContent("Spanne der Schätzung", value: "\(bindable.financeVariableMarginPercent) %")
+            ValueStepper("Spanne der Schätzung", value: $bindable.financeVariableMarginPercent, in: 5...50, buttonStep: 5) {
+                "\($0) %"
             }
             .accessibilityIdentifier(AccessibilityID.Finance.settingsMargin)
             MoneyField(title: Text("Mindestpuffer"), text: $buffer, prompt: "0,00", identifier: AccessibilityID.Finance.settingsBuffer)

@@ -12,6 +12,7 @@ struct PlanView: View {
     @State private var planningDateFor: TaskItem?
     @State private var dueDateFor: TaskItem?
     @State private var creatingEvent = false
+    @State private var checkingEvent = false
     /// The event probe opened from the "＋" menu (or by the UI test argument).
     @State private var probe: EventProbeLaunch?
     /// The scenario of `-TagwerkUITestProbe` opens once per launch, not at every return to the tab.
@@ -139,6 +140,7 @@ struct PlanView: View {
                     Menu {
                         Button { creatingEvent = true } label: { Label("Neuer Termin", systemImage: "calendar.badge.plus") }
                             .accessibilityIdentifier(AccessibilityID.EventProbe.menuNewEvent)
+                        Button { checkingEvent = true } label: { Label("Folgen prüfen", systemImage: "calendar.badge.clock") }
                         Button { probe = EventProbeLaunch(draft: model.newEventDraft(on: model.anchor)) } label: {
                             Label("Termin probieren …", systemImage: "scope")
                         }
@@ -186,7 +188,8 @@ struct PlanView: View {
                     Task { await model.taskList.reschedule(item.id, option: .date(day)) }
                 }
             }
-            .sheet(isPresented: $creatingEvent) { EventEditSheet(model: model, existing: nil, day: model.anchor) }
+            .sheet(isPresented: $checkingEvent) { EventEditSheet(model: model, existing: nil, day: model.anchor) }
+            .sheet(isPresented: $creatingEvent) { NewEventSheet(model: model, day: model.anchor) }
             .eventProbeSheet(planning: model, launch: $probe)
             .sheet(item: $preparingDeadline) { deadline in
                 PreparationSheet(deadline: deadline, model: model)

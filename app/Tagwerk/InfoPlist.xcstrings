@@ -65,6 +65,22 @@
         }
       }
     },
+    "NSContactsUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk durchsucht freigegebene Kontakte lokal nach Namen und Organisation. Nur ausgewählte Personen werden übernommen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk searches shared contacts by name and organization on this device. Only people you select are imported."
+          }
+        }
+      }
+    },
     "NSFaceIDUsageDescription": {
       "localizations": {
         "de": {

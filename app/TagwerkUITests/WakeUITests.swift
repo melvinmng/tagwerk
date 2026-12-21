@@ -12,6 +12,15 @@ final class WakeUITests: UITestCase {
 
     func testOpenAlarmAndConfigureChallengeWithoutScheduling() {
         openEditor()
+        let monday = app.descendants(matching: .any)["weekday.2"].firstMatch
+        let daily = app.descendants(matching: .any)["wake.daily"].firstMatch
+        XCTAssertTrue(monday.waitForExistence(timeout: Self.timeout))
+        monday.tap()
+        eventually("Monday was not selected") { monday.isSelected }
+        daily.tap()
+        eventually("Daily did not select Sunday") { self.app.descendants(matching: .any)["weekday.1"].firstMatch.isSelected }
+        daily.tap()
+        eventually("Daily did not reset the schedule") { !monday.isSelected && !daily.isSelected }
         let add = app.buttons["Challenge hinzufügen"]
         scrollTo(add)
         add.tap()
@@ -62,8 +71,11 @@ final class WakeUITests: UITestCase {
         }
         check.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         eventually("Wake check did not switch on") { check.value as? String == "1" }
-        let delay = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Nach 5 Minuten")).firstMatch
+        let delay = app.descendants(matching: .any)["wake.check.delay"].firstMatch
         XCTAssertTrue(delay.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(delay.value as? String, "5 min")
+        replaceStepperValue(delay, text: "17")
+        eventually("The typed delay was not applied") { delay.value as? String == "17 min" }
         XCTAssertTrue(app.buttons["Sichern"].isEnabled)
         tapButton("Abbrechen")
     }

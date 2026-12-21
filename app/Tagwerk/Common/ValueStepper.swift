@@ -17,6 +17,8 @@ struct ValueStepper: View {
     /// Whether the value is not set yet (an optional binding holding `nil`). `value` then reads as `startValue`.
     private let isUnset: Bool
     private let startValue: Double
+    private var buttonStep: Double?
+    private var onStep: ((Int) -> Void)?
 
     @State private var model: ValueEntryModel
     @FocusState private var isFocused: Bool
@@ -29,14 +31,18 @@ struct ValueStepper: View {
     ///   - unit: Shown next to the field while typing.
     ///   - appliesWhileTyping: Whether each readable keystroke already sets the value (so saving a sheet with the keyboard
     ///     open keeps it). Turn it off when setting the value is costly, for example when it triggers planning.
+    ///   - buttonStep: Optional larger increment for the buttons, independent of typed precision.
+    ///   - onStep: Custom adjustment for nonuniform presets.
     ///   - display: The value as the row shows it, for example "1 h 30 min".
     init(_ title: LocalizedStringKey, value: Binding<Int>, in range: ClosedRange<Int>, step: Int = 1,
          kind: NumberEntryKind = .integer, scale: Double = 1, unit: LocalizedStringKey? = nil,
-         appliesWhileTyping: Bool = true, display: @escaping (Int) -> String) {
+         appliesWhileTyping: Bool = true, buttonStep: Int? = nil, onStep: ((Int) -> Void)? = nil, display: @escaping (Int) -> String) {
         let adapter = Binding<Double>(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = Int($0.rounded()) })
         self.init(title: title, value: adapter, range: Double(range.lowerBound)...Double(range.upperBound), step: Double(step),
                   kind: kind, scale: scale, unit: unit, appliesWhileTyping: appliesWhileTyping,
                   display: { display(Int($0.rounded())) })
+        self.buttonStep = buttonStep.map { Double($0) }
+        self.onStep = onStep
     }
 
     /// Whole number that may not be set yet (servings a recipe does not name). While it is `nil` the row shows a dash,
@@ -126,6 +132,8 @@ struct ValueStepper: View {
         } else {
             Button(action: beginEditing) {
                 Text(display(value)).foregroundStyle(.tint).multilineTextAlignment(.trailing)
+                    .frame(minWidth: 44, minHeight: 36)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)  // inside a Form row, default buttons all fire together
         }
@@ -184,7 +192,8 @@ struct ValueStepper: View {
             value = min(max(startValue, range.lowerBound), range.upperBound)
             return
         }
-        let next = min(max(value + Double(direction) * step, range.lowerBound), range.upperBound)
+        if let onStep { onStep(direction); return }
+        let next = min(max(value + Double(direction) * (buttonStep ?? step), range.lowerBound), range.upperBound)
         if next != value { value = next }
     }
 }
@@ -213,6 +222,7 @@ private struct StepperAccessibility: ViewModifier {
                     @unknown default: break
                     }
                 }
+                .accessibilityAction(.default, enterValue)
                 .accessibilityAction(named: Text("Wert eingeben"), enterValue)
         }
     }

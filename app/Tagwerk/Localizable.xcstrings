@@ -14914,6 +14914,16 @@
         }
       }
     },
+    "Einmalig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time"
+          }
+        }
+      }
+    },
     "Einmalposten": {
       "localizations": {
         "en": {
@@ -22850,6 +22860,16 @@
         }
       }
     },
+    "Keine Kontakte gefunden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contacts found"
+          }
+        }
+      }
+    },
     "Keine Mahlzeiten erfasst": {
       "localizations": {
         "en": {
@@ -23518,6 +23538,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Contact address for Open Food Facts (optional)"
+          }
+        }
+      }
+    },
+    "Kontakte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contacts"
+          }
+        }
+      }
+    },
+    "Kontakte suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search contacts"
           }
         }
       }
@@ -24410,6 +24450,7 @@
       }
     },
     "Letzter Tag": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -25146,6 +25187,7 @@
       }
     },
     "Mehrere Tage": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -26407,7 +26449,18 @@
         }
       }
     },
+    "Nach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After"
+          }
+        }
+      }
+    },
     "Nach %lld Minuten": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31330,6 +31383,7 @@
       }
     },
     "Schlummern: %lld×": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31572,7 +31626,18 @@
         }
       }
     },
+    "Schwierigkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difficulty"
+          }
+        }
+      }
+    },
     "Schwierigkeit: %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -37675,6 +37740,16 @@
         }
       }
     },
+    "Weitere Kontakte freigeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share more contacts"
+          }
+        }
+      }
+    },
     "Weitere Nährwerte": {
       "localizations": {
         "en": {
@@ -38209,7 +38284,18 @@
         }
       }
     },
+    "Wiederholungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetitions"
+          }
+        }
+      }
+    },
     "Wiederholungen: %lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

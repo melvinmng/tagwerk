@@ -136,11 +136,18 @@ struct BibleReadingPlanSheet: View {
     }
 
     private func paceSection(_ model: BibleReadingPlanSetupModel) -> some View {
-        Section {
+        @Bindable var setup = model
+        return Section {
             unitPicker(model)
-            Stepper(model.amountText, onIncrement: { model.stepAmount(by: 1) }, onDecrement: { model.stepAmount(by: -1) })
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("readingPlan.setup.amount")
+            Group {
+                if model.unit == .chapters {
+                    ValueStepper("Kapitel", value: $setup.chapterAmount, in: BibleReadingPlanBuilder.chapterAmounts) { String($0) }
+                } else {
+                    ValueStepper("Verse", value: $setup.verseAmount, in: 5...60, onStep: model.stepAmount(by:)) { String($0) }
+                }
+            }
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("readingPlan.setup.amount")
             weekdayButtons(model)
         } header: {
             Text("Pensum")

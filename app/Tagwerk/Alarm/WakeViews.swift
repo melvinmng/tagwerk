@@ -27,7 +27,13 @@ struct WakeList: View {
                     Button { draft = plan } label: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(WakePlan.at(plan.time, on: plan.date), style: .time).font(.title2)
+                                if plan.weekdays.isEmpty {
+                                    Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
+                                } else {
+                                    WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
+                                }
+                                Text(WakePlan.at(plan.time, on: plan.date), style: .time)
+                                    .font(.largeTitle).monospacedDigit()
                                 Text(plan.title)
                                 if let next = plan.next(after: .now) {
                                     Text(next.formatted(date: .abbreviated, time: .shortened)).font(.footnote)
@@ -37,6 +43,7 @@ struct WakeList: View {
                             Image(systemName: "chevron.right")
                         }
                     }
+                    .buttonStyle(.plain)
                 }
                 Button { draft = WakePlan() } label: { Label("Neuer Wecker", systemImage: "plus") }
             }
@@ -119,21 +126,30 @@ struct WakeEditor: View {
             if !once {
                 TextField("Titel", text: $plan.title)
                 Toggle("Aktiv", isOn: $plan.enabled)
-                if plan.weekdays.isEmpty {
-                    DatePicker("Tag", selection: $plan.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                }
             }
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
             if !once {
-                DisclosureGroup("Wiederholen") {
-                    ForEach([2,3,4,5,6,7,1], id: \.self) { day in
-                        Toggle(Calendar.current.weekdaySymbols[day-1], isOn: Binding(get: { plan.weekdays.contains(day) }, set: {
-                            if $0 { plan.weekdays.insert(day) } else { plan.weekdays.remove(day) }
-                            if let special = plan.exception, !plan.weekdays.contains(Calendar.current.component(.weekday, from: special.date)) {
-                                plan.exception = nil
-                            }
-                        }))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(repeatSummary).font(.subheadline).foregroundStyle(.secondaryText)
+                        Spacer()
+                        Button {
+                            setWeekdays(plan.weekdays.count == 7 ? [] : Set(1...7))
+                        } label: {
+                            Label("Täglich", systemImage: plan.weekdays.count == 7 ? "checkmark.square.fill" : "square")
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("wake.daily")
+                        .accessibilityAddTraits(plan.weekdays.count == 7 ? [.isToggle, .isSelected] : .isToggle)
                     }
+                    WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays) { day in
+                        setWeekdays(plan.weekdays.symmetricDifference([day]))
+                    }
+                }
+                if plan.weekdays.isEmpty {
+                    DatePicker("Tag", selection: $plan.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
                 if let special = plan.exception {
                     Text(special.date.formatted())
@@ -143,6 +159,26 @@ struct WakeEditor: View {
         } footer: {
             if once { Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.") }
             else if let next = plan.next(after: .now) { Text(next.formatted()) }
+        }
+    }
+
+    private var repeatSummary: String {
+        if plan.weekdays.isEmpty { return String(localized: "Einmalig") }
+        if plan.weekdays == Set(2...6) { return String(localized: "Werktags") }
+        if plan.weekdays.count == 7 { return String(localized: "Wiederholen") }
+        let symbols = DateText.shortStandaloneWeekdaySymbols(calendar: .tagwerk)
+        return [2, 3, 4, 5, 6, 7, 1].enumerated().compactMap { index, day in
+            plan.weekdays.contains(day) ? symbols[index] : nil
+        }.joined(separator: ", ")
+    }
+
+    private func setWeekdays(_ days: Set<Int>) {
+        plan.weekdays = days
+        if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
+            plan.exception = nil
+        }
+        if days.isEmpty && plan.date < Calendar.current.startOfDay(for: .now) {
+            plan.date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
         }
     }
 
@@ -174,7 +210,8 @@ struct WakeEditor: View {
         Section {
             Toggle("Wach-Prüfung", isOn: $plan.options.verify)
             if plan.options.verify {
-                Stepper("Nach \(plan.options.delay) Minuten", value: $plan.options.delay, in: 1...30)
+                ValueStepper("Nach", value: $plan.options.delay, in: 1...30, display: ValueStepper.minutesText)
+                    .accessibilityIdentifier("wake.check.delay")
                 Picker("Prüfung", selection: Binding<WakeChallenge?>(get: { plan.options.verificationStep?.kind }, set: {
                     plan.options.verificationStep = $0.map { WakeStep(kind: $0) }
                 })) {
@@ -194,8 +231,8 @@ struct WakeEditor: View {
                 Text("Standard").tag(0)
                 Text("Morgenlicht").tag(1)
             }
-            Stepper("Schlummern: \(plan.options.limit)×", value: $plan.options.limit, in: 0...5)
-            if plan.options.limit > 0 { Stepper("\(plan.options.snooze) Minuten", value: $plan.options.snooze, in: 1...20) }
+            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
+            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
             Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
         } footer: { Text("Die Lautstärke gilt für Challenges in der App. Den Systemwecker regelt iOS.") }
@@ -261,8 +298,8 @@ struct WakeStepEditor: View {
     @State private var preview: WakeRun?
     var body: some View {
         Form {
-            Stepper("Schwierigkeit: \(step.difficulty)", value: $step.difficulty, in: 1...5)
-            Stepper("Wiederholungen: \(step.repetitions)", value: $step.repetitions, in: 1...20)
+            ValueStepper("Schwierigkeit", value: $step.difficulty, in: 1...5, display: { String($0) })
+            ValueStepper("Wiederholungen", value: $step.repetitions, in: 1...20, display: { String($0) })
             switch step.kind {
             case .hunt:
                 Section("Bei mir verfügbar") {

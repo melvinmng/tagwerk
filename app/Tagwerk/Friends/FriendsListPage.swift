@@ -52,11 +52,9 @@ struct FriendsListPage: View {
             }
         }
         .sheet(isPresented: $showsPicker, onDismiss: presentChoice) {
-            ContactPickerView { picked in
-                choiceAfterPicker = picked
-                showsPicker = false
+            ContactSearchSheet(onFinish: finishPicking) {
+                ContactPickerView(onFinish: finishPicking)
             }
-            .ignoresSafeArea()
         }
         .sheet(isPresented: $showsAddSheet) {
             FriendAddSheet(onSave: { given, family, circle in
@@ -276,14 +274,12 @@ struct FriendsListPage: View {
     // MARK: Taking people over
 
     private func chooseFromContacts() {
-        #if DEBUG && targetEnvironment(simulator)
-        // UI tests cannot drive the picker of the system: they get three fixed people.
-        if UITestMode.isFriendsRequested {
-            importDraft = FriendImportDraft(picked: DemoData.fixedPickedContacts())
-            return
-        }
-        #endif
         showsPicker = true
+    }
+
+    private func finishPicking(_ picked: PickedContacts?) {
+        choiceAfterPicker = picked
+        showsPicker = false
     }
 
     private func presentChoice() {

@@ -176,12 +176,17 @@ private struct GitHubContactLinkPage: View {
         }
         .navigationTitle("@" + handle)
         .sheet(isPresented: $showsPicker) {
-            GitHubContactPicker { link in
+            ContactSearchSheet(single: true, onFinish: { choice in
                 showsPicker = false
-                guard let link else { missingName = true; return }
-                environment.settings.gitHubContactLinks[handle] = link
-            } onCancel: { showsPicker = false }
-            .ignoresSafeArea()
+                guard let contact = choice?.contacts.first else { return }
+                environment.settings.gitHubContactLinks[handle] = .addressBook(identifier: contact.identifier, name: contact.givenName)
+            }) {
+                GitHubContactPicker { link in
+                    showsPicker = false
+                    guard let link else { missingName = true; return }
+                    environment.settings.gitHubContactLinks[handle] = link
+                } onCancel: { showsPicker = false }
+            }
         }
     }
 

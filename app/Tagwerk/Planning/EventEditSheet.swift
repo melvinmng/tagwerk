@@ -4,6 +4,37 @@ import RemindersKit
 import SwiftUI
 import TagwerkCore
 
+/// Present the native editor directly. Keep one EventKit object for the lifetime of the sheet.
+struct NewEventSheet: View {
+    let model: PlanningModel
+    let day: PlanDay
+    var gridRange: Range<Int>?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppEnvironment.self) private var environment
+    @State private var request: SystemEditorRequest?
+
+    var body: some View {
+        if let request {
+            SystemEventEditor(store: request.store, event: request.event) { saved in
+                if saved { Task { await model.reload() } }
+                dismiss()
+            }
+            .ignoresSafeArea()
+        } else if environment.gateway.calendarAccessState == .fullAccess, !model.writableCalendars.isEmpty {
+            ProgressView().onAppear {
+                guard request == nil else { return }
+                var draft = model.newEventDraft(on: day, gridRange: gridRange)
+                draft.alarms = model.defaultEventReminders(isAllDay: false)
+                let pair = environment.gateway.eventForSystemEditor(id: nil, draft: draft)
+                request = SystemEditorRequest(store: pair.store, event: pair.event)
+            }
+        } else {
+            // Keep calendar creation available when there is no writable calendar yet.
+            EventEditSheet(model: model, existing: nil, day: day, gridRange: gridRange)
+        }
+    }
+}
+
 /// Short form to create or change an event in any writable calendar (mockup J2). New events default to
 /// the plan calendar; series ask "Nur diesen Termin" / "Diesen und alle folgenden" on saving (J6).
 struct EventEditSheet: View {
@@ -11,10 +42,9 @@ struct EventEditSheet: View {
     let existing: CalendarEvent?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
-    @State private var expanded: Field?
     @State private var addingCalendar = false
-    @State private var multipleDays = false
-    private enum Field { case day, last, start, end }
+    @State private var expanded: Field?
+    private enum Field { case startDay, startTime, endDay, endTime }
     @State private var draft: EventDraft
     @State private var askingSpan = false
     /// The reason EventKit refused to save; the sheet stays open with the input so nothing is lost.
@@ -51,16 +81,12 @@ struct EventEditSheet: View {
                 Section {
                     TextField("Titel", text: $draft.title)
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
-                    Toggle("Ganztägig", isOn: $draft.isAllDay)
-                    eventDate("Tag", .day, selection: start)
-                    if expanded == .day || spansDays {
-                        Toggle("Mehrere Tage", isOn: multiDay)
+                    eventDate("Beginn", selection: start, isStart: true)
+                    eventDate("Ende", selection: $draft.end, isStart: false)
+                    Toggle(isOn: $draft.isAllDay) {
+                        WrappingTextLabel(text: String(localized: "Ganztägig"), compact: true)
                     }
-                    if spansDays { eventDate("Letzter Tag", .last, selection: $draft.end) }
-                    if !draft.isAllDay {
-                        eventDate("Beginn", .start, selection: start)
-                        eventDate("Ende", .end, selection: $draft.end)
-                    }
+                    .accessibilityLabel("Ganztägig")
                     if existing == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
@@ -151,47 +177,29 @@ struct EventEditSheet: View {
         probe = EventProbeLaunch(draft: probeDraft)
     }
 
-    private var spansDays: Bool {
-        multipleDays || !model.calendar.isDate(draft.start, inSameDayAs: draft.end)
-    }
-
-    private var multiDay: Binding<Bool> {
-        Binding(get: { spansDays }, set: { enabled in
-            multipleDays = enabled
-            if enabled {
-                draft.end = model.calendar.date(byAdding: .day, value: 1, to: draft.end) ?? draft.end
-                expanded = .last
-            } else {
-                let parts = model.calendar.dateComponents([.hour, .minute], from: draft.end)
-                let end = model.calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0,
-                                              second: 0, of: draft.start) ?? draft.start
-                draft.end = max(end, draft.start)
-                expanded = .day
+    private func eventDate(_ title: LocalizedStringKey, selection: Binding<Date>, isStart: Bool) -> some View {
+        let day: Field = isStart ? .startDay : .endDay
+        let time: Field = isStart ? .startTime : .endTime
+        let earliest = isStart ? Date.distantPast : draft.start
+        return VStack(alignment: .leading) {
+            LabeledContent(title) {
+                Button(selection.wrappedValue.formatted(date: .abbreviated, time: .omitted)) {
+                    expanded = expanded == day ? nil : day
+                }
+                if !draft.isAllDay {
+                    Button(selection.wrappedValue.formatted(date: .omitted, time: .shortened)) {
+                        expanded = expanded == time ? nil : time
+                    }
+                }
             }
-        })
-    }
-
-    private func eventDate(_ title: LocalizedStringKey, _ field: Field, selection: Binding<Date>) -> some View {
-        let clock = field == .start || field == .end
-        let earliest = field == .last ? model.calendar.startOfDay(for: draft.start)
-            : field == .end ? draft.start : Date.distantPast
-        return DisclosureGroup(isExpanded: Binding(get: { expanded == field }, set: { open in
-            if open { expanded = field } else if expanded == field { expanded = nil }
-        })) {
-            if clock {
-                DatePicker(title, selection: selection, in: earliest..., displayedComponents: .hourAndMinute)
-                    .datePickerStyle(.wheel).labelsHidden()
-            } else {
+            .buttonStyle(.bordered)
+            if expanded == day {
                 DatePicker(title, selection: selection, in: earliest..., displayedComponents: .date)
                     .datePickerStyle(.graphical)
+            } else if expanded == time && !draft.isAllDay {
+                DatePicker(title, selection: selection, in: earliest..., displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
             }
-        } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(selection.wrappedValue.formatted(date: clock ? .omitted : .abbreviated, time: clock ? .shortened : .omitted))
-                    .monospacedDigit()
-            }.accessibilityElement(children: .combine)
         }
     }
 

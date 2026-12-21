@@ -70,7 +70,7 @@ struct FinanceRecurringSheet: View {
                         Text("Anderer Rhythmus").tag(0)
                     }
                     if cadence == 0 {
-                        Stepper("Alle \(draft.intervalMonths) Monate", value: $draft.intervalMonths, in: 1...24)
+                        ValueStepper("Intervall", value: $draft.intervalMonths, in: 1...24) { String(localized: "Alle \($0) Monate") }
                     }
                     DatePicker("Fällig am", selection: $anchor, displayedComponents: .date)
                     Toggle("Enddatum", isOn: $hasEnd)

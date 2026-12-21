@@ -36,12 +36,15 @@ struct FriendDetailPage: View {
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
         }
         .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
-            ContactPickerView { picked in
-                choiceAfterPicker = picked
-                showsPicker = false
+            ContactSearchSheet(onFinish: finishPicking) {
+                ContactPickerView(onFinish: finishPicking)
             }
-            .ignoresSafeArea()
         }
+    }
+
+    private func finishPicking(_ picked: PickedContacts?) {
+        choiceAfterPicker = picked
+        showsPicker = false
     }
 
     private func page(_ data: FriendDetailData) -> some View {
@@ -247,9 +250,9 @@ struct FriendDetailPage: View {
                 set: { store.setCustomInterval(friendID, days: $0 ? data.rhythmDays : nil) }))
                 .accessibilityIdentifier(AccessibilityID.Friends.detailCustomToggle)
             if let custom = data.customDays {
-                Stepper(value: Binding(get: { custom }, set: { store.setCustomInterval(friendID, days: $0) }),
-                        in: FriendRhythm.allowedDays) {
-                    Text(FriendText.intervalText(days: custom))
+                ValueStepper("Rhythmus", value: Binding(get: { custom }, set: { store.setCustomInterval(friendID, days: $0) }),
+                        in: FriendRhythm.allowedDays, unit: "Tage") {
+                    FriendText.intervalText(days: $0)
                 }
                 .accessibilityIdentifier(AccessibilityID.Friends.detailCustomStepper)
             }

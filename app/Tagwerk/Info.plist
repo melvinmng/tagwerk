@@ -45,6 +45,8 @@
 	<string>Tagwerk liest deinen Kalender, um deinen Tag zu planen.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Tagwerk nutzt die Kamera für Fotos, Strichcodes und lokale Weckaufgaben.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Tagwerk durchsucht freigegebene Kontakte lokal nach Namen und Organisation. Nur ausgewählte Personen werden übernommen.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Tagwerk entsperrt damit gesperrte Notizen, private Ordner und den Bereich Finanzen.</string>
 	<key>NSHealthShareUsageDescription</key>

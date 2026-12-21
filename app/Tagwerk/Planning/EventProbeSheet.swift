@@ -122,12 +122,9 @@ struct EventProbeSheet: View {
                     WrappingTextLabel(text: String(localized: "Beginn"), compact: true)
                 }
                 .accessibilityLabel("Beginn")
-                Stepper(value: duration, in: 15...(24 * 60), step: 15) {
-                    WrappingTextLabel(text: String(localized: "Dauer") + " · " + CapacityText.duration(model.durationMinutes))
-                }
-                .accessibilityLabel("Dauer")
-                .accessibilityValue(CapacityText.duration(model.durationMinutes))
-                .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
+                ValueStepper("Dauer", value: duration, in: 15...(24 * 60), kind: .durationMinutes,
+                             unit: "min", buttonStep: 15, display: { CapacityText.duration($0) })
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.duration)
             }
             TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventProbe.location)
             travelRow
@@ -154,13 +151,8 @@ struct EventProbeSheet: View {
             .accessibilityElement(children: .combine)
             Toggle("Ohne Fahrzeit rechnen", isOn: noTravel).accessibilityIdentifier(AccessibilityID.EventProbe.noTravel)
             if !noTravelIsOn {
-                Stepper(value: travelMinutes, in: 0...120, step: 5) {
-                    HStack {
-                        Text("Minuten eintragen")
-                        Spacer(minLength: 8)
-                        Text(travelMinutes.wrappedValue == 0 ? String(localized: "automatisch") : String(localized: "\(travelMinutes.wrappedValue) min"))
-                            .foregroundStyle(.secondaryText)
-                    }
+                ValueStepper("Minuten eintragen", value: travelMinutes, in: 0...120, unit: "min", buttonStep: 5) {
+                    $0 == 0 ? String(localized: "automatisch") : ValueStepper.minutesText($0)
                 }
                 .accessibilityIdentifier(AccessibilityID.EventProbe.travelMinutes)
             }
