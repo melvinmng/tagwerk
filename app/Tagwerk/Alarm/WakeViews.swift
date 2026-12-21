@@ -42,8 +42,11 @@ struct WakeList: View {
                             Spacer()
                             Image(systemName: "chevron.right")
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .contextMenu { deleteAlarm(plan) }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { deleteAlarm(plan) }
                 }
                 Button { draft = WakePlan() } label: { Label("Neuer Wecker", systemImage: "plus") }
             }
@@ -53,6 +56,13 @@ struct WakeList: View {
         }
         .navigationTitle("Wecker")
         .sheet(item: $draft) { WakeEditor(plan: $0) }
+    }
+
+    private func deleteAlarm(_ plan: WakePlan) -> some View {
+        Button("Löschen", systemImage: "trash", role: .destructive) {
+            Task { _ = await store.save(plan, delete: true) }
+        }
+        .disabled(store.busy)
     }
 }
 
@@ -236,14 +246,22 @@ struct WakeEditor: View {
         List {
             ForEach(plan.options.steps) { step in
                 LabeledContent(step.kind.name, value: "\(step.repetitions)×")
+                    .accessibilityIdentifier("wake.row.\(step.kind.rawValue)")
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        deleteChallenge(step)
+                    }
             }
             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
-            .onDelete { plan.options.steps.remove(atOffsets: $0) }
             Button("Keine Challenge", role: .destructive) { plan.options.steps.removeAll() }
         }
-        .environment(\.editMode, .constant(.active))
         .navigationTitle("Challenges")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func deleteChallenge(_ step: WakeStep) -> some View {
+        Button("Löschen", systemImage: "trash", role: .destructive) {
+            plan.options.steps.removeAll { $0.id == step.id }
+        }
     }
 
     @ViewBuilder private var challengeTiles: some View {
@@ -262,6 +280,7 @@ struct WakeEditor: View {
             .accessibilityLabel(step.kind.name)
             .accessibilityValue("\(step.repetitions)×")
             .accessibilityIdentifier("wake.step.\(step.kind.rawValue)")
+            .contextMenu { deleteChallenge(step) }
         }
         addChallenge
     }

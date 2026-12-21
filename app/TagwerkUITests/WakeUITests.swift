@@ -57,6 +57,67 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
+    private func fullSwipeLeft(_ row: XCUIElement) {
+        waitUntilScreenIsStable()
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
+        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    func testDeleteAlarmsByMenuAndFullSwipe() {
+        openEditor()
+        for useMenu in [true, false] {
+            if !useMenu { tapButton("Neuer Wecker") }
+            let active = app.switches["Aktiv"].firstMatch
+            tapSettingsSwitch(active)
+            guard active.value as? String == "0" else { return XCTFail("Expected a disabled test alarm") }
+            let title = "Test" + String(UUID().uuidString.prefix(6))
+            replaceText(of: app.textFields["Titel"].firstMatch, with: title)
+            tapButton("Sichern")
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+            if useMenu {
+                waitUntilScreenIsStable()
+                row.press(forDuration: 1.0)
+                tapButton("Löschen")
+            } else {
+                fullSwipeLeft(row)
+            }
+            eventually("The deleted alarm should disappear") { !row.exists }
+        }
+    }
+
+    func testLongPressDeletesOnlyOneChallengeAtATime() {
+        openEditor()
+        for _ in 0..<2 {
+            tapFormButton("Challenge hinzufügen")
+            tapButton("Rechnen")
+        }
+        let tiles = app.buttons.matching(identifier: "wake.step.math")
+        eventually("Both math challenges should be visible") { tiles.count == 2 }
+        for remaining in [1, 0] {
+            waitUntilScreenIsStable()
+            tiles.firstMatch.press(forDuration: 1.0)
+            tapButton("Löschen")
+            eventually("Only the selected challenge should be deleted") { tiles.count == remaining }
+        }
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+    }
+
+    func testFullSwipeRemovesChallengeWithoutConfirmation() {
+        openEditor()
+        for title in ["Rechnen", "Abtippen"] {
+            tapFormButton("Challenge hinzufügen")
+            tapButton(title)
+        }
+        tapFormButton("Bearbeiten")
+        let row = app.descendants(matching: .any)["wake.row.math"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        fullSwipeLeft(row)
+        eventually("A full swipe should remove math without a second tap") { !row.exists }
+        XCTAssertTrue(app.descendants(matching: .any)["wake.row.typing"].firstMatch.exists)
+    }
+
     func testOfflineTypingThenMath() {
         openEditor()
         for title in ["Abtippen", "Rechnen"] {
