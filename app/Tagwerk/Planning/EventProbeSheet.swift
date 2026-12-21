@@ -23,6 +23,7 @@ struct EventProbeSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirming = false
+    @State private var editingDetails = false
     @State private var comparing = false
     @State private var announced: ProbeResult?
 
@@ -72,6 +73,12 @@ struct EventProbeSheet: View {
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                if !isUnavailable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Details", systemImage: "slider.horizontal.3") { editingDetails = true }
+                            .disabled(model.phase == .writing)
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
                         Label(isUnavailable ? "Schließen" : "Verwerfen", systemImage: "xmark")
@@ -88,6 +95,9 @@ struct EventProbeSheet: View {
         .onChange(of: model.travel) { _, _ in model.inputChanged() }
         .onChange(of: model.phase) { _, phase in handle(phase) }
         // Present from the stable sheet root. Form sections can be recycled while scrolling.
+        .sheet(isPresented: $editingDetails) {
+            EventEditSheet(model: planning, draft: model.draft) { model.draft = $0 }
+        }
         .sheet(isPresented: $comparing) {
             if let result, case .found(let places, _, _) = result.alternatives {
                 ProbeCompareSheet(model: model, result: result, places: places)

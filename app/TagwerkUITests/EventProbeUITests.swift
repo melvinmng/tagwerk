@@ -94,16 +94,14 @@ class EventProbeUITestCase: UITestCase {
         let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
         XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
         menu.tap()
-        tapButton("Termin probieren …", file: file, line: line)
+        tapButton("Termin testen", file: file, line: line)
         waitForProbe(file: file, line: line)
     }
 
     func openNewEventForm(file: StaticString = #filePath, line: UInt = #line) {
-        let menu = app.buttons[AccessibilityID.EventProbe.plusMenu]
-        XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing", file: file, line: line)
-        menu.tap()
-        tapButton("Folgen prüfen", file: file, line: line)
-        XCTAssertTrue(app.textFields["Titel"].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
+        openProbeFromTheMenu(file: file, line: line)
+        tapButton("Details", file: file, line: line)
+        XCTAssertTrue(app.textFields[AccessibilityID.EventEdit.title].waitForExistence(timeout: Self.timeout), "The event form did not open", file: file, line: line)
     }
 
     func type(_ text: String, into field: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -130,7 +128,8 @@ final class EventProbeUITests: EventProbeUITestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: Self.timeout), "The menu of the plus button is missing")
         menu.tap()
         XCTAssertTrue(app.buttons["Neuer Termin"].waitForExistence(timeout: Self.timeout), "The entry Neuer Termin is missing")
-        XCTAssertTrue(app.buttons["Termin probieren …"].exists, "The entry Termin probieren … is missing")
+        XCTAssertFalse(app.buttons["Folgen prüfen"].exists)
+        XCTAssertTrue(app.buttons["Termin testen"].exists, "The entry Termin testen is missing")
         tapButton("Neuer Termin")
         let end = app.buttons.matching(identifier: "end-date-picker-cell")
         XCTAssertTrue(end.element(boundBy: 1).waitForExistence(timeout: Self.timeout))
@@ -273,9 +272,10 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testProbeFromTheEventFormKeepsCalendarAndLocation() {
         openNewEventForm()
-        type("Zahnarzt", into: app.textFields["Titel"])
+        type("Zahnarzt", into: app.textFields[AccessibilityID.EventEdit.title])
         type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
-        tapButton(AccessibilityID.EventEdit.checkConsequences)
+        tapButton("Übernehmen")
+        waitUntilGone(app.navigationBars["Details"])
         waitForProbe()
         XCTAssertEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber",
                        "The location of the form is not in the probe")
@@ -287,14 +287,15 @@ final class EventProbeUITests: EventProbeUITestCase {
     }
 
     func testDiscardFromTheFormReturnsToTheForm() {
-        openNewEventForm()
-        type("Zahnarzt", into: app.textFields["Titel"])
-        tapButton(AccessibilityID.EventEdit.checkConsequences)
-        waitForResult()
-        discardButton.tap()
-        waitUntilGone(sheetBar)
-        XCTAssertTrue(app.textFields["Titel"].waitForExistence(timeout: Self.timeout), "The form is gone after Verwerfen")
-        XCTAssertEqual(app.textFields["Titel"].value as? String, "Zahnarzt", "The form lost its input")
+        openProbeFromTheMenu()
+        type("Zahnarzt", into: titleField)
+        tapButton("Details")
+        type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
+        tapButton("Abbrechen")
+        waitUntilGone(app.navigationBars["Details"])
+        waitForProbe()
+        XCTAssertEqual(titleField.value as? String, "Zahnarzt")
+        XCTAssertNotEqual(app.textFields[AccessibilityID.EventProbe.location].value as? String, "Praxis Weber")
     }
 
     func testWriteFailureKeepsTheInput() {
@@ -399,7 +400,7 @@ final class EventProbeUITests: EventProbeUITestCase {
 
     func testEventFormWithLocationAudit() throws {
         openNewEventForm()
-        type("Zahnarzt", into: app.textFields["Titel"])
+        type("Zahnarzt", into: app.textFields[AccessibilityID.EventEdit.title])
         type("Praxis Weber", into: app.textFields[AccessibilityID.EventEdit.location])
         if app.keyboards.firstMatch.exists {
             app.typeText("\n")
@@ -421,10 +422,13 @@ final class EventProbeUITests: EventProbeUITestCase {
         let title = "Ortprobe"
         let location = "Praxis Weber"
         openNewEventForm()
-        type(title, into: app.textFields["Titel"])
+        type(title, into: app.textFields[AccessibilityID.EventEdit.title])
         type(location, into: app.textFields[AccessibilityID.EventEdit.location])
-        tapButton("Sichern")
-        waitUntilGone(app.textFields["Titel"])
+        tapButton("Übernehmen")
+        waitUntilGone(app.navigationBars["Details"])
+        openConfirmation()
+        tapButton(AccessibilityID.EventProbe.confirmWrite)
+        waitUntilGone(sheetBar)
         // The event is in the day; its detail sheet leads to the form.
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
         XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "The new event is not in the day")

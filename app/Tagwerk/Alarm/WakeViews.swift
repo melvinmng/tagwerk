@@ -81,6 +81,9 @@ struct WakeEditor: View {
     @State private var preview: WakeRun?
     @State private var deleting = false
     @State private var checking = false
+    @State private var editingSteps = false
+    @State private var selectedStep: UUID?
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var issue: String?
     private let store = WakeStore.shared
     init(plan: WakePlan, once: Bool = false) {
@@ -116,6 +119,16 @@ struct WakeEditor: View {
                     Button("Sichern") { Task { await save() } }
                         .disabled(!plan.options.ready || store.busy || checking)
                 }
+            }
+            .navigationDestination(item: $selectedStep) { id in
+                if let index = plan.options.steps.firstIndex(where: { $0.id == id }) {
+                    WakeStepEditor(step: $plan.options.steps[index])
+                }
+            }
+            .navigationDestination(isPresented: $editingSteps) { stepList }
+            .onChange(of: plan.options.steps.count) { _, count in
+                if count < 2 { plan.options.random = false }
+                if count == 0 { editingSteps = false }
             }
             .fullScreenCover(item: $preview) { WakeMission(run: $0) }
         }
@@ -183,27 +196,88 @@ struct WakeEditor: View {
     }
 
     private var missions: some View {
-        Section("Challenges") {
-            if plan.options.steps.isEmpty { Text("Keine Challenge") }
-            ForEach($plan.options.steps) { $step in
-                NavigationLink { WakeStepEditor(step: $step) } label: {
-                    LabeledContent(step.kind.name, value: "× " + String(step.repetitions))
+        Section {
+            if plan.options.steps.isEmpty {
+                HStack {
+                    Text("Keine Challenge").foregroundStyle(.secondaryText)
+                    Spacer()
+                    addChallenge
                 }
-            }.onDelete { plan.options.steps.remove(atOffsets: $0) }
-             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
-            Menu("Challenge hinzufügen") {
-                ForEach(WakeChallenge.allCases) { kind in
-                    Button(kind.name) { plan.options.steps.append(WakeStep(kind: kind)) }
+            } else {
+                if plan.options.steps.count <= 2 && !textSize.isAccessibilitySize {
+                    HStack(spacing: 8) { challengeTiles }
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 240 : 124))]) {
+                        challengeTiles
+                    }
                 }
-            }
-            if !plan.options.steps.isEmpty {
-                EditButton()
-                Button("Keine Challenge") { plan.options.steps = [] }
-                if plan.options.steps.count > 1 { Toggle("Eine zufällig auswählen", isOn: $plan.options.random) }
-                Button("Ablauf testen") { preview = WakeRun(plan: plan, preview: true) }.disabled(!plan.options.ready)
+                if plan.options.steps.count > 1 {
+                    Picker("Modus", selection: $plan.options.random) {
+                        Text("Alle nacheinander").tag(false)
+                        Text("Eine zufällig auswählen").tag(true)
+                    }
+                }
+                Button("Ablauf testen", systemImage: "play") { preview = WakeRun(plan: plan, preview: true) }
+                    .disabled(!plan.options.ready)
             }
             if !plan.options.ready { Text("Bitte alle Challenges einrichten.") }
+        } header: {
+            HStack {
+                Text("Challenges")
+                Spacer()
+                if !plan.options.steps.isEmpty {
+                    Button("Bearbeiten") { editingSteps = true }.textCase(nil)
+                }
+            }
         }
+    }
+
+    private var stepList: some View {
+        List {
+            ForEach(plan.options.steps) { step in
+                LabeledContent(step.kind.name, value: "\(step.repetitions)×")
+            }
+            .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
+            .onDelete { plan.options.steps.remove(atOffsets: $0) }
+            Button("Keine Challenge", role: .destructive) { plan.options.steps.removeAll() }
+        }
+        .environment(\.editMode, .constant(.active))
+        .navigationTitle("Challenges")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private var challengeTiles: some View {
+        ForEach(plan.options.steps) { step in
+            Button { selectedStep = step.id } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(step.repetitions)×").font(.headline).foregroundStyle(.tint)
+                    Text(step.kind.name).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .padding(10)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(step.kind.name)
+            .accessibilityValue("\(step.repetitions)×")
+            .accessibilityIdentifier("wake.step.\(step.kind.rawValue)")
+        }
+        addChallenge
+    }
+
+    private var addChallenge: some View {
+        Menu {
+            ForEach(WakeChallenge.allCases) { kind in
+                Button(kind.name) { plan.options.steps.append(WakeStep(kind: kind)) }
+            }
+        } label: {
+            Image(systemName: "plus").font(.title3.weight(.medium))
+                .frame(width: 44, height: 44)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Challenge hinzufügen")
     }
 
     private var check: some View {

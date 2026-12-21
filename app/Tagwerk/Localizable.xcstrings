@@ -4320,6 +4320,16 @@
         }
       }
     },
+    "%lld×": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld×"
+          }
+        }
+      }
+    },
     "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.": {
       "localizations": {
         "en": {
@@ -6455,6 +6465,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete all"
+          }
+        }
+      }
+    },
+    "Alle nacheinander": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All in order"
           }
         }
       }
@@ -12227,6 +12247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Same event?"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
           }
         }
       }
@@ -26219,6 +26249,16 @@
         }
       }
     },
+    "Modus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode"
+          }
+        }
+      }
+    },
     "Monat": {
       "localizations": {
         "en": {
@@ -34797,6 +34837,7 @@
       }
     },
     "Termin probieren …": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34812,6 +34853,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Find event"
+          }
+        }
+      }
+    },
+    "Termin testen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test event"
           }
         }
       }

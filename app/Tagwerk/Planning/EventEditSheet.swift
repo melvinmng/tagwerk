@@ -40,6 +40,7 @@ struct NewEventSheet: View {
 struct EventEditSheet: View {
     let model: PlanningModel
     let existing: CalendarEvent?
+    private var applyToProbe: ((EventDraft) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(AppEnvironment.self) private var environment
     @State private var addingCalendar = false
@@ -75,11 +76,23 @@ struct EventEditSheet: View {
         }
     }
 
+    /// Edit a copy so cancellation leaves the live preview untouched.
+    init(model: PlanningModel, draft: EventDraft, apply: @escaping (EventDraft) -> Void) {
+        self.model = model
+        existing = nil
+        applyToProbe = apply
+        _draft = State(initialValue: draft)
+        let list = ReminderListModel(list: draft.alarms ?? model.defaultEventReminders(isAllDay: draft.isAllDay),
+                                     isAllDay: draft.isAllDay)
+        _reminderList = State(initialValue: list)
+        _initialReminders = State(initialValue: list.offsets)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title)
+                    TextField("Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     eventDate("Beginn", selection: start, isStart: true)
                     eventDate("Ende", selection: $draft.end, isStart: false)
@@ -87,7 +100,7 @@ struct EventEditSheet: View {
                         WrappingTextLabel(text: String(localized: "Ganztägig"), compact: true)
                     }
                     .accessibilityLabel("Ganztägig")
-                    if existing == nil {
+                    if existing == nil && applyToProbe == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
                         }
@@ -124,26 +137,38 @@ struct EventEditSheet: View {
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
                 }
-                Section {
-                    Button("Weitere Optionen …") { openSystemEditor() }
-                } footer: {
-                    Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
+                if applyToProbe == nil {
+                    Section {
+                        Button("Weitere Optionen …") { openSystemEditor() }
+                    } footer: {
+                        Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
+                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: draft.isAllDay) { _, allDay in changeAllDay(to: allDay) }
-            .navigationTitle(existing == nil ? "Neuer Termin" : "Termin bearbeiten")
+            .navigationTitle(applyToProbe != nil ? "Details" : (existing == nil ? "Neuer Termin" : "Termin bearbeiten"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", systemImage: "checkmark") {
-                        if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
+                    if let applyToProbe {
+                        Button("Übernehmen", systemImage: "checkmark") {
+                            draft.alarms = alarmsToWrite()
+                            applyToProbe(draft)
+                            dismiss()
+                        }
+                        .labelStyle(.iconOnly)
+                        .disabled(!draft.hasValidRange)
+                    } else {
+                        Button("Sichern", systemImage: "checkmark") {
+                            if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
+                        }
+                        .labelStyle(.iconOnly)
+                        .disabled(!canSave)
                     }
-                    .labelStyle(.iconOnly)
-                    .disabled(!canSave)
                 }
             }
             .alert("Termin nicht gesichert", isPresented: showsSaveError) {

@@ -44,6 +44,12 @@ final class WakeUITests: UITestCase {
         }
         tapFormButton("Challenge hinzufügen")
         tapButton("Rechnen")
+        tapFormButton("wake.step.math")
+        XCTAssertTrue(app.navigationBars["Rechnen"].waitForExistence(timeout: Self.timeout))
+        app.navigationBars["Rechnen"].buttons.firstMatch.tap()
+        tapFormButton("Bearbeiten")
+        tapButton("Keine Challenge")
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
         let check = app.switches["Wach-Prüfung"].firstMatch
         scrollTo(check)
         XCTAssertTrue(check.isHittable)

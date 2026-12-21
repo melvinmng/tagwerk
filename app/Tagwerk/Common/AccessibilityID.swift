@@ -124,6 +124,7 @@ enum AccessibilityID {
     }
 
     enum EventEdit {
+        static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
         static let location = "eventEdit.location"
         /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
