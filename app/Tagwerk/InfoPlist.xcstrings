@@ -176,6 +176,22 @@
           }
         }
       }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk wandelt deine Sprache auf dem Gerät in Text um, damit du Nachrichten diktieren und gesprochene Weckaufgaben lösen kannst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk converts speech to text on your device so you can dictate messages and complete spoken wake-up challenges."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

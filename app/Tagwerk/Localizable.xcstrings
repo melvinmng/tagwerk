@@ -11313,6 +11313,16 @@
         }
       }
     },
+    "Datenschutzerklärung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        }
+      }
+    },
     "Datenschutzhinweis": {
       "localizations": {
         "en": {
