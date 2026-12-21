@@ -87,6 +87,31 @@ final class WakeUITests: UITestCase {
         }
     }
 
+    func testLongPressDeletesSecondTileAndKeepsFirst() {
+        openEditor()
+        tapFormButton("Challenge hinzufügen")
+        tapButton("Rechnen")
+        let math = app.buttons["wake.step.math"]
+        let typing = app.buttons["wake.step.typing"]
+        let colors = app.buttons["wake.step.colors"]
+        // Exercise both the two-tile row and the grid with three tiles.
+        for useGrid in [false, true] {
+            tapFormButton("Challenge hinzufügen")
+            tapButton("Abtippen")
+            if useGrid {
+                tapFormButton("Challenge hinzufügen")
+                tapButton("Farbkacheln")
+            }
+            XCTAssertTrue(typing.waitForExistence(timeout: Self.timeout))
+            waitUntilScreenIsStable()
+            typing.press(forDuration: 1.0)
+            tapButton("Löschen")
+            eventually("Only the second tile should disappear") {
+                !typing.exists && math.exists && colors.exists == useGrid
+            }
+        }
+    }
+
     func testLongPressDeletesOnlyOneChallengeAtATime() {
         openEditor()
         for _ in 0..<2 {

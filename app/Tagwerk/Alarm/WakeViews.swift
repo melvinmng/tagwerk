@@ -266,7 +266,10 @@ struct WakeEditor: View {
 
     @ViewBuilder private var challengeTiles: some View {
         ForEach(plan.options.steps) { step in
-            Button { selectedStep = step.id } label: {
+            // A form can promote a context menu to the entire row. Give each tile its own control.
+            Menu {
+                deleteChallenge(step)
+            } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(step.repetitions)×").font(.headline).foregroundStyle(.tint)
                     Text(step.kind.name).font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -275,12 +278,14 @@ struct WakeEditor: View {
                 .padding(10)
                 .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
+            } primaryAction: {
+                selectedStep = step.id
             }
-            .buttonStyle(.plain)
+            .menuStyle(.borderlessButton)
+            .tint(.primary)
             .accessibilityLabel(step.kind.name)
             .accessibilityValue("\(step.repetitions)×")
             .accessibilityIdentifier("wake.step.\(step.kind.rawValue)")
-            .contextMenu { deleteChallenge(step) }
         }
         addChallenge
     }
