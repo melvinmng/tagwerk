@@ -10,20 +10,39 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
     }
 
+    private func tapFormButton(_ title: String) {
+        let button = app.buttons[title].firstMatch
+        scrollTo(button)
+        waitUntilScreenIsStable()
+        // The form can expose just the top edge of the row. Drag below the time wheel.
+        if button.frame.maxY > app.frame.maxY - 44 {
+            let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            origin.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: -240)),
+                         withVelocity: .slow, thenHoldForDuration: 0.3)
+            waitUntilScreenIsStable()
+        }
+        XCTAssertTrue(button.isHittable)
+        XCTAssertLessThanOrEqual(button.frame.maxY, app.frame.maxY)
+        button.tap()
+    }
+
     func testOpenAlarmAndConfigureChallengeWithoutScheduling() {
         openEditor()
-        let monday = app.descendants(matching: .any)["weekday.2"].firstMatch
-        let daily = app.descendants(matching: .any)["wake.daily"].firstMatch
+        let weekdays = (1...7).map { app.switches["weekday.\($0)"].firstMatch }
+        let monday = weekdays[1]
+        let daily = app.switches["wake.daily"].firstMatch
         XCTAssertTrue(monday.waitForExistence(timeout: Self.timeout))
         monday.tap()
-        eventually("Monday was not selected") { monday.isSelected }
+        eventually("Monday was not selected") { monday.value as? String == "1" }
         daily.tap()
-        eventually("Daily did not select Sunday") { self.app.descendants(matching: .any)["weekday.1"].firstMatch.isSelected }
+        eventually("Daily did not select all seven days") {
+            weekdays.allSatisfy { $0.value as? String == "1" }
+        }
         daily.tap()
-        eventually("Daily did not reset the schedule") { !monday.isSelected && !daily.isSelected }
-        let add = app.buttons["Challenge hinzufügen"]
-        scrollTo(add)
-        add.tap()
+        eventually("Daily did not reset the schedule") {
+            weekdays.allSatisfy { $0.value as? String == "0" }
+        }
+        tapFormButton("Challenge hinzufügen")
         tapButton("Rechnen")
         let check = app.switches["Wach-Prüfung"].firstMatch
         scrollTo(check)
@@ -35,14 +54,11 @@ final class WakeUITests: UITestCase {
     func testOfflineTypingThenMath() {
         openEditor()
         for title in ["Abtippen", "Rechnen"] {
-            let add = app.buttons["Challenge hinzufügen"]
-            scrollTo(add)
-            add.tap()
+            tapFormButton("Challenge hinzufügen")
             tapButton(title)
         }
         let preview = app.buttons["Ablauf testen"]
-        scrollTo(preview)
-        preview.tap()
+        tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
         typeIn("Antwort", text: "Heute starte ich wach")
