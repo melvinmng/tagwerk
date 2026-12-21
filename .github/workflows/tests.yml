@@ -36,15 +36,8 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 #   pull_request       reduced UI test set (TAGWERK_UI_TEST_SET=pr, see app/TagwerkUITests/nightly-only.txt) with one
 #                      retry per failed UI test (the failed tests run once more, alone, in a second xcodebuild call; a test
 #                      is red only when both attempts fail); retried tests are listed in the job summary
-#   schedule           nightly, only when main has new commits since the last successful nightly run; full UI test
-#                      set with the same one retry per failed UI test as pull requests; the retried tests are listed in
-#                      the job summary, so wobbling tests stay visible without turning the night red. Without the retry
-#                      not one nightly run passed between 2026-11-22 and 2026-12-01: besides two deterministic failures
-#                      (fixed since), every night one or two other tests hit an XCUITest timeout on the 3-core runner
-#                      ("Timed out while evaluating UI query", "Audit failed to complete in time"); the spindump of
-#                      2026-12-01 shows the app idle and the snapshot query waiting, not a hang of the app
-#   workflow_dispatch  without inputs like schedule (full UI test set, one retry), for any branch, so a manual run predicts the
-#                      nightly. With inputs it runs a selection of UI tests, optionally repeated (see "Manual runs" below)
+#   workflow_dispatch  runs the full UI suite with one retry by default, or a selection with optional repetitions.
+#                      Automatic nightly runs are disabled.
 #   push to main       build only, no tests: refreshes the build caches after every merge (see "Build cache" below)
 # Manual runs (workflow_dispatch; agents start them with scripts/ci-remote-test.py, README "Tests auf GitHub Actions"): the long UI runs
 # of the developer machine go here. Inputs, all optional (scripts/ci-dispatch-plan.py validates them in the job "changes"; the job
@@ -154,9 +147,6 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
-  schedule:
-    # Nightly, 02:17 UTC (an odd minute avoids the busy start of the hour).
-    - cron: "17 2 * * *"
   workflow_dispatch:
     inputs:
       selection:
