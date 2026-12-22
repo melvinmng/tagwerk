@@ -17,14 +17,24 @@ struct WakeTests {
         #expect(WakePlan(date: tomorrow).date == tomorrow)
     }
 
-    @Test func alarmListUsesClockTimeRegardlessOfScheduleOrEnabledState() {
-        let first = WakePlan(time: 695, weekdays: [2])
-        let later = WakePlan(time: 700)
-        var early = WakePlan(enabled: false, time: 690, date: .distantFuture)
-        let tied = WakePlan(time: 695)
-        #expect([first, later, early, tied].byTimeOfDay == [early, first, tied, later])
-        early.time = 701
-        #expect([first, later, early].byTimeOfDay == [first, later, early])
+    @Test func alarmListOrdersByNextOccurrenceAcrossMidnight() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 10)))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: now))
+        let evening = WakePlan(time: 23 * 60, date: now)
+        let morning = WakePlan(time: 7 * 60, date: tomorrow)
+        let daily = WakePlan(time: 8 * 60, weekdays: Set(1...7))
+        let first = WakePlan(time: 690, date: now)
+        let second = WakePlan(time: 695, date: now)
+        let third = WakePlan(time: 700, date: now)
+        let off = WakePlan(enabled: false, time: 360, date: now)
+        let expired = WakePlan(time: 540, date: now)
+        let plans = [expired, daily, morning, second, third, evening, first, off]
+        let entries = WakeListEntry.ordered(plans, after: now, calendar: calendar)
+        #expect(entries.map(\.plan) == [first, second, third, evening, morning, daily, off, expired])
+        let skipped = try #require(daily.skipping(WakePlan.at(480, on: tomorrow, calendar: calendar), after: now, calendar: calendar))
+        let noon = WakePlan(time: 720, date: tomorrow)
+        let updated = WakeListEntry.ordered([skipped, noon], after: now, calendar: calendar)
+        #expect(updated.map(\.plan) == [noon, skipped])
     }
 
     @Test func noChallengeByDefault() {

@@ -196,8 +196,20 @@ struct WakePlan: Identifiable, Codable, Equatable {
     }
 }
 
-extension Array where Element == WakePlan {
-    var byTimeOfDay: [WakePlan] {
-        sorted { $0.time < $1.time }
+struct WakeListEntry: Identifiable {
+    let plan: WakePlan
+    let fire: Date?
+    var id: UUID { plan.id }
+
+    static func ordered(_ plans: [WakePlan], after now: Date, calendar: Calendar = .current) -> [WakeListEntry] {
+        plans.map { WakeListEntry(plan: $0, fire: $0.next(after: now, calendar: calendar)) }
+            .sorted { lhs, rhs in
+                switch (lhs.fire, rhs.fire) {
+                case let (left?, right?): left < right
+                case (_?, nil): true
+                case (nil, _?): false
+                case (nil, nil): lhs.plan.time < rhs.plan.time
+                }
+            }
     }
 }

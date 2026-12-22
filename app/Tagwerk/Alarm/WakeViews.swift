@@ -27,16 +27,24 @@ struct WakeList: View {
     private let store = WakeStore.shared
 
     var body: some View {
-        List {
-            if let (_, fire) = store.next(), !selecting {
+        TimelineView(.everyMinute) { context in
+            alarmList(at: context.date)
+        }
+    }
+
+    private func alarmList(at now: Date) -> some View {
+        let entries = WakeListEntry.ordered(store.plans, after: now)
+        return List {
+            if let fire = entries.first?.fire, !selecting {
                 LabeledContent("Nächster Alarm", value: fire.formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
-            ForEach(store.plans.byTimeOfDay) { plan in
+            ForEach(entries) { entry in
                 Section {
-                    let fire = plan.next(after: .now)
+                    let plan = entry.plan
+                    let fire = entry.fire
                     if selecting {
                         alarmRow(plan, fire: fire)
                             .disabled(fire == nil)
@@ -65,7 +73,7 @@ struct WakeList: View {
                 }
             }
             if !selecting {
-                TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
+                TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
                 NavigationLink("Schlaf & Geräusche") { SleepView() }
             }
             if let error = store.error { Text(error) }
@@ -80,7 +88,7 @@ struct WakeList: View {
                     Button("Überspringen") { skip(selection) }
                         .disabled(selection.isEmpty || store.busy)
                 }
-            } else if store.plans.contains(where: { $0.next(after: .now) != nil }) {
+            } else if entries.first?.fire != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Auswählen") { selecting = true }
                 }
