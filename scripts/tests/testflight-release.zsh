@@ -20,7 +20,9 @@ cat >bin/git <<'STUB'
 case "$1" in
 remote) echo https://github.com/melvinmng/tagwerk.git ;;
 fetch) exit 0 ;;
-rev-parse) echo test-main ;;
+rev-parse) echo "${HEAD_FIXTURE:-test-main}" ;;
+merge-base) [[ ! -e $HOME/diverged ]] ;;
+diff) [[ "$3" == "${HEAD_FIXTURE:-test-main}" || -e $HOME/docs ]] ;;
 archive) tar -cf - app ;;
 *) exit 1 ;;
 esac
@@ -34,10 +36,12 @@ set -eu
 echo "$1" >> "$HOME/calls"
 if [[ $1 == -exportArchive ]]; then
   [[ $(plutil -extract destination raw "$5") == upload ]]
+  [[ ! -e $HOME/upload-error ]]
   exit
 fi
 while [[ $1 != -archivePath ]]; do shift; done
 app="$2/Products/Applications/Tagwerk.app"
+[[ $(plutil -extract ITSAppUsesNonExemptEncryption raw Tagwerk/Info.plist) == false ]]
 mkdir -p "$app/PlugIns"
 cp Tagwerk/* "$app/"
 cp -R TagwerkWidget "$app/PlugIns/TagwerkWidget.appex"
@@ -62,4 +66,28 @@ touch lock-after
 if "$release" --upload <<< UPLOAD; then exit 1; fi
 if "$release" --upload <<< UPLOAD; then exit 1; fi
 [[ $(<calls) == $'-project\n-exportArchive\n-project' && $(<"$state/last-build") == 4 ]]
+export HEAD_FIXTURE=next
+"$release" --auto && exit 1 || [[ $? == 75 ]]
+rm locked lock-after
+touch diverged
+if "$release" --auto; then exit 1; fi
+rm diverged
+touch docs
+"$release" --auto
+rm docs
+"$release" --dry-run
+[[ $(<"$state/last-build") == 4 ]]
+touch lock-after
+"$release" --auto && exit 1 || [[ $? == 75 ]]
+rm locked lock-after
+"$release" --auto
+"$release" --auto
+[[ $(<"$state/last-uploaded") == next && $(<"$state/last-build") == 5 ]]
+[[ $(<calls) == $'-project\n-exportArchive\n-project\n-project\n-exportArchive' ]]
+export HEAD_FIXTURE=later
+touch upload-error
+if "$release" --auto; then exit 1; fi
+rm upload-error
+if "$release" --auto; then exit 1; fi
+[[ $(<"$state/upload-pending") == 6 && $(<"$state/last-uploaded") == next ]]
 echo "TestFlight release tests passed."

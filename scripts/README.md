@@ -148,12 +148,24 @@ Die elf `.xcstrings`-Kataloge sind JSON im festen Format `json.dumps(…, ensure
 - `scripts/run-script-tests.sh` führt alle Tests unter `scripts/tests` aus (Python-Unit-Tests und jedes `*.zsh`, rund eine Minute, ohne Build und Simulator); es ist die Prüfung für Änderungen unter `scripts/` und an `app/test-all.sh` und läuft in CI als Job `Script tests`.
 - Tests: `scripts/run-script-tests.sh` führt alles aus; einzeln `/usr/bin/python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v` und `zsh scripts/tests/<Name>.zsh` (z. B. `sync-strings-format.zsh`, braucht `xcrun xcstringstool`; keiner braucht einen Build oder Simulator).
 
-## Manueller TestFlight-Upload auf dem Mac
+## TestFlight-Upload auf dem Mac
 
 Im Tagwerk-Checkout mit entsperrter Sitzung, Xcode-Anmeldung, XcodeGen und der lokalen iPhone-Konfiguration einschließlich GitHub-Client-ID ausführen.
 
 - `scripts/testflight-release.zsh --check` holt den aktuellen Commit von origin/main, erzeugt ein isoliertes Projekt und prüft die Release-Voraussetzungen ohne Build oder Upload.
-- `scripts/testflight-release.zsh --upload` zeigt Commit, Team und Buildnummer an. Erst die Eingabe von `UPLOAD` startet Archivierung, Signaturprüfung und Übertragung an App Store Connect. Keine Gruppenzuordnung, Einladung oder Einreichung. Die automatische Verteilung in App Store Connect ausgeschaltet lassen.
+- `scripts/testflight-release.zsh --upload` zeigt Commit, Team und Buildnummer an. Erst die Eingabe von `UPLOAD` startet Archivierung, Signaturprüfung und Übertragung an App Store Connect. App Store Connect verteilt verarbeitete Xcode-Builds automatisch an „Tagwerk intern“. Externe Gruppen bleiben manuell. Das Skript reicht keine Version zur Prüfung ein.
 - Änderungen außerhalb von origin/main bleiben unberücksichtigt. Den erfolgreichen Merge und die CI vor dem Start prüfen. Die Watch bleibt ausgeschlossen.
 - Archive, Protokolle und der lokale Zähler liegen unter `~/Library/Developer/Tagwerk/TestFlight`. Der erste Vorschlag ist Build 3. Auch abgebrochene Archivierungen können Nummern verbrauchen. Bei anderen Uploads vor dem Start die höchste verwendete Nummer in `last-build` nachtragen. Keine parallelen Uploads von anderen Geräten starten.
 - Bei gesperrter oder unbekannter Sitzung startet kein Xcode-Schritt. Ein laufender Schritt wird nicht abgebrochen. Bei Übertragungsfehlern zuerst den Verarbeitungsstand bei Apple prüfen.
+
+### Automatische interne Builds
+
+Der Benutzer-Dienst prüft alle fünf Minuten bei entsperrter Sitzung den geschützten Branch `origin/main`. Er fasst mehrere Änderungen zum aktuellen Stand zusammen. App, Widget, Share Extension, Paketquellen, Paketmanifeste, Farbressourcen und Projektkonfiguration zählen. Reine Test-, Website- und Dokumentationsänderungen lösen keinen Upload aus. Die Automatik setzt die Merge-Prüfungen des geschützten Branches voraus. Es gibt keinen zeitgesteuerten Erneuerungsbuild.
+
+- In App Store Connect die automatische Xcode-Verteilung nur für „Tagwerk intern“ aktivieren. Reguläre Uploads bleiben später manuell extern freigebbar.
+- Vor Änderungen an Verschlüsselung oder Abhängigkeiten die Exportangaben erneut prüfen. Der Release setzt bei fehlender Angabe für die bisherige Systemverschlüsselung `ITSAppUsesNonExemptEncryption` auf `false`. Eine explizite Angabe im Projekt hat Vorrang.
+- Erstinstallation mit `scripts/install-testflight-agent.zsh <Commit>`. Die vollständige SHA muss dem bereits hochgeladenen App-Stand entsprechen. Der Zähler startet bei 2. Vor der Installation für einen höheren Stand `last-build` setzen.
+- `root="$HOME/Library/Developer/Tagwerk/TestFlight"` enthält das isolierte Git-Repository, die installierten Skripte und `automation.log`. Mit `(cd "$root/repository.git" && "$root/automation/testflight-release.zsh" --dry-run)` den lokalen Vergleich ohne Netzwerk oder Xcode prüfen.
+- Status mit `launchctl print gui/$(id -u)/de.tagwerk.testflight`. Exit 75 bedeutet, dass die Sitzung derzeit keine Signierung zulässt. Ein fertiges Archiv für denselben Commit wird beim nächsten Lauf erneut geprüft und weiterverwendet.
+- Zum Pausieren nach Ende eines laufenden Uploads `launchctl bootout gui/$(id -u)/de.tagwerk.testflight` ausführen. Zum Fortsetzen `launchctl bootstrap gui/$(id -u) "$HOME/Library/LaunchAgents/de.tagwerk.testflight.plist"` verwenden. Zum Aktualisieren im entladenen Zustand das Installationsskript erneut ausführen. Die gespeicherte Basis bleibt erhalten.
+- Bei `upload-pending` zuerst die darin vermerkte Nummer und `Build-N/upload.log` mit Apple abgleichen. Ist der Upload bestätigt, den Inhalt von `Build-N/commit` als `last-uploaded` übernehmen. Nur bei eindeutigem Ergebnis die Sperrdatei entfernen. Nach einem fehlgeschlagenen Archiv oder abgelehnten Upload die Ursache klären und bei Bedarf manuell mit neuer Nummer starten.
