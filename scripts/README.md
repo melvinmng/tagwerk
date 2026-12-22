@@ -147,3 +147,13 @@ Die elf `.xcstrings`-Kataloge sind JSON im festen Format `json.dumps(…, ensure
 - `scripts/ci-collect-artifacts.sh` (nur CI) beendet nach einem Zeitlimit oder Abbruch die zurückgelassenen Testprozesse und packt Logs und Ergebnisbündel in ein `tar.gz` für den Artefakt-Upload; außerhalb von GitHub Actions beendet es ohne `--force` nichts. Test: `scripts/tests/ci-collect-artifacts.zsh`.
 - `scripts/run-script-tests.sh` führt alle Tests unter `scripts/tests` aus (Python-Unit-Tests und jedes `*.zsh`, rund eine Minute, ohne Build und Simulator); es ist die Prüfung für Änderungen unter `scripts/` und an `app/test-all.sh` und läuft in CI als Job `Script tests`.
 - Tests: `scripts/run-script-tests.sh` führt alles aus; einzeln `/usr/bin/python3 -m unittest discover -s scripts/tests -p 'test_*.py' -v` und `zsh scripts/tests/<Name>.zsh` (z. B. `sync-strings-format.zsh`, braucht `xcrun xcstringstool`; keiner braucht einen Build oder Simulator).
+
+## Manueller TestFlight-Upload auf dem Mac
+
+Im Tagwerk-Checkout mit entsperrter Sitzung, Xcode-Anmeldung, XcodeGen und der lokalen iPhone-Konfiguration einschließlich GitHub-Client-ID ausführen.
+
+- `scripts/testflight-release.zsh --check` holt den aktuellen Commit von origin/main, erzeugt ein isoliertes Projekt und prüft die Release-Voraussetzungen ohne Build oder Upload.
+- `scripts/testflight-release.zsh --upload` zeigt Commit, Team und Buildnummer an. Erst die Eingabe von `UPLOAD` startet Archivierung, Signaturprüfung und Übertragung an App Store Connect. Keine Gruppenzuordnung, Einladung oder Einreichung. Die automatische Verteilung in App Store Connect ausgeschaltet lassen.
+- Änderungen außerhalb von origin/main bleiben unberücksichtigt. Den erfolgreichen Merge und die CI vor dem Start prüfen. Die Watch bleibt ausgeschlossen.
+- Archive, Protokolle und der lokale Zähler liegen unter `~/Library/Developer/Tagwerk/TestFlight`. Der erste Vorschlag ist Build 3. Auch abgebrochene Archivierungen können Nummern verbrauchen. Bei anderen Uploads vor dem Start die höchste verwendete Nummer in `last-build` nachtragen. Keine parallelen Uploads von anderen Geräten starten.
+- Bei gesperrter oder unbekannter Sitzung startet kein Xcode-Schritt. Ein laufender Schritt wird nicht abgebrochen. Bei Übertragungsfehlern zuerst den Verarbeitungsstand bei Apple prüfen.

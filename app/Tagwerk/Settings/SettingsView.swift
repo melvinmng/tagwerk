@@ -6,6 +6,7 @@ import TagwerkCore
 /// The "Einstellungen" tab (mockup 5).
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
     @State private var calendars: [ListInfo] = []
     @State private var reminderLists: [ListInfo] = []
@@ -166,6 +167,12 @@ struct SettingsView: View {
                 .id(accessRevision)
 
                 Section {
+                    let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
+                    if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
+                        Link(destination: url) {
+                            Label("Datenschutzerklärung", systemImage: "hand.raised")
+                        }
+                    }
                     Button("Einrichtung erneut starten") { environment.restartSetup() }
                         .id(SettingsAnchor.setup)
                 }

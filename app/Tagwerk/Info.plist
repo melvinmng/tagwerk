@@ -59,6 +59,8 @@
 	<string>Tagwerk zählt Schritte und Bewegungen für deine Weckaufgaben.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Tagwerk liest und bearbeitet deine Erinnerungen, um sie mit deinen anderen Aufgaben zusammenzuführen.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Tagwerk wandelt deine Sprache auf dem Gerät in Text um, damit du Nachrichten diktieren und gesprochene Weckaufgaben lösen kannst.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>TagwerkAppGroup</key>
@@ -72,6 +74,13 @@
 	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
