@@ -22,14 +22,45 @@ struct DaylightHeader: View {
                 Text(detail).font(.subheadline)
             }
             Spacer(minLength: 0)
-            Image(systemName: evening ? "moon.stars.fill" : "sunrise.fill")
-                .font(.system(size: 44)).symbolRenderingMode(.hierarchical)
-                .accessibilityHidden(true)
+            DaylightScene(evening: evening)
+                .frame(width: 86, height: 66).accessibilityHidden(true)
         }
         .padding()
         .foregroundStyle(evening ? Color.white : Daylight.ink)
         .background(evening ? Daylight.night : Daylight.sunrise, in: RoundedRectangle(cornerRadius: 22))
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
+    }
+}
+
+private struct DaylightScene: View {
+    let evening: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if evening {
+                Image(systemName: "moon.stars.fill").font(.system(size: 41))
+                    .foregroundStyle(Daylight.gold).offset(y: -20)
+            } else {
+                Circle().fill(Color(red: 1, green: 0.99, blue: 0.83))
+                    .frame(width: 44).offset(x: 10, y: -16)
+            }
+            Canvas { context, size in
+                for layer in 0..<3 {
+                    let y = size.height * (0.50 + Double(layer) * 0.16)
+                    let bend: CGFloat = layer == 1 ? 24 : -24
+                    var hill = Path()
+                    hill.move(to: CGPoint(x: 0, y: y))
+                    hill.addCurve(to: CGPoint(x: size.width, y: y),
+                                  control1: CGPoint(x: size.width * 0.36, y: y + bend),
+                                  control2: CGPoint(x: size.width * 0.62, y: y - bend))
+                    hill.addLine(to: CGPoint(x: size.width, y: size.height))
+                    hill.addLine(to: CGPoint(x: 0, y: size.height))
+                    hill.closeSubpath()
+                    let colors: [Color] = evening ? [.indigo, .purple, Daylight.ink] : [.orange, .pink, Daylight.ink]
+                    context.fill(hill, with: .color(colors[layer].opacity(0.75)))
+                }
+            }
+        }.clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }

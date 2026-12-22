@@ -2,9 +2,14 @@ import SwiftUI
 
 /// Settings → Datensicherung → "Was wird gesichert?": three lists instead of long footers on the backup page.
 struct BackupCoverageView: View {
-    /// Where the finance data stand; `.hidden` adds no line.
     @Environment(AppEnvironment.self) private var environment
-    var finance: BackupFinanceCoverage.State = .hidden
+    /// Where the finance data stand in "Was wird gesichert?".
+    private var finance: BackupFinanceCoverage.State {
+        BackupFinanceCoverage.state(moduleEnabled: environment.settings.financeEnabled, hasData: environment.financeStore.hasData,
+                                    encryptionEnabled: environment.settings.backupEncryptionEnabled,
+                                    inBackup: environment.settings.financeInBackup)
+    }
+
 
     var body: some View {
         List {

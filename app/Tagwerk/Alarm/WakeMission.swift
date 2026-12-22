@@ -24,26 +24,31 @@ struct WakeMission: View {
                     if index < steps.count {
                         let step = steps[index]
                         Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline)
-                        HStack(spacing: 4) {
-                            ForEach(steps.indices, id: \.self) { position in
-                                Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
-                                    .frame(height: 5)
-                            }
-                        }.accessibilityHidden(true)
+                        if steps.count > 12 {
+                            ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
+                        } else {
+                            HStack(spacing: 4) {
+                                ForEach(steps.indices, id: \.self) { position in
+                                    Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
+                                        .frame(height: 5)
+                                }
+                            }.accessibilityHidden(true)
+                        }
                         Text(step.kind.name).font(.title.bold())
                         WakePuzzle(step: step) {
                             guard !finishing else { return }
                             if index + 1 == steps.count { finish() } else { index += 1 }
-                        }.id(index)
+                        }.id(index).id(step.id)
                         if step.kind != .math {
-                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }
+                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(.bordered)
                         }
                     } else { Button("Ich bin wach") { finish() }.buttonStyle(.borderedProminent) }
                     if let issue { Text(issue) }
                     if !run.preview && run.plan.options.limit > 0 {
-                        Button("Schlummern") { finish(snooze: true) }
+                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
                     }
                     Button("Notausstieg", role: .destructive) { exiting = true }
+                        .frame(minHeight: 44)
                         .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
                             Button("Beenden", role: .destructive) { finish(emergency: true) }
                         }
@@ -139,7 +144,8 @@ struct WakePuzzle: View {
             case .photo, .code, .hunt:
                 Image(systemName: step.kind == .code ? "barcode.viewfinder" : "viewfinder")
                     .font(.system(size: 68)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
-                if let target { Text("Fotografiere diesen Gegenstand").font(.headline)
+                if let target {
+                    Text("Fotografiere diesen Gegenstand").font(.headline)
                     Text(target.name).font(.largeTitle.bold())
                 } else if step.kind == .photo {
                     Text("Stelle das Foto nach.")
@@ -165,7 +171,7 @@ struct WakePuzzle: View {
                     }
                     return valid
                 }
-                Text("\(repetitions) von \(step.captureGoal)")
+                Text("\(repetitions) von \(step.captureGoal)").font(.headline.monospacedDigit())
             }
         }
         if failed {

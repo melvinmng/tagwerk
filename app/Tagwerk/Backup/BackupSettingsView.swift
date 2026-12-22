@@ -125,13 +125,6 @@ struct BackupSettingsView: View {
         }
     }
 
-    /// Where the finance data stand in "Was wird gesichert?".
-    private var coverageFinance: BackupFinanceCoverage.State {
-        BackupFinanceCoverage.state(moduleEnabled: environment.settings.financeEnabled, hasData: environment.financeStore.hasData,
-                                    encryptionEnabled: environment.settings.backupEncryptionEnabled,
-                                    inBackup: environment.settings.financeInBackup)
-    }
-
     private func contentSection(_ service: BackupService) -> some View {
         @Bindable var settings = environment.settings
         return Section {
@@ -144,7 +137,7 @@ struct BackupSettingsView: View {
                 LabeledContent("Mit Passwort verschlüsseln",
                                value: settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
             }
-            NavigationLink { BackupCoverageView(finance: coverageFinance) } label: { Text("Was wird gesichert?") }
+            NavigationLink { BackupCoverageView() } label: { Text("Was wird gesichert?") }
             if let text = Self.attachmentsText(service.attachmentSummary) {
                 LabeledContent("Anhänge in Notizen", value: text)
             }

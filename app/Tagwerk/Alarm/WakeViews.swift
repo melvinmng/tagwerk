@@ -119,11 +119,10 @@ struct WakeList: View {
                     } else {
                         WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
                     }
-                    HStack {
+                    Group {
                         if let fire {
                             Text(fire.formatted(date: .abbreviated, time: .shortened))
                         } else { Text("Aus") }
-
                     }
                     .font(.footnote).foregroundStyle(.secondaryText)
                     if !plan.options.steps.isEmpty {
