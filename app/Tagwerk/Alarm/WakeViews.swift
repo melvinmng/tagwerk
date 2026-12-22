@@ -34,7 +34,7 @@ struct WakeList: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
-            ForEach(store.plans) { plan in
+            ForEach(store.plans.byTimeOfDay) { plan in
                 Section {
                     let fire = plan.next(after: .now)
                     if selecting {
@@ -334,7 +334,7 @@ struct WakeEditor: View {
             plan.exception = nil
         }
         if days.isEmpty && plan.date < Calendar.current.startOfDay(for: .now) {
-            plan.date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+            plan.date = .now
         }
     }
 

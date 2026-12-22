@@ -99,7 +99,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     var enabled = true
     var time = 420
     var weekdays: Set<Int> = []
-    var date: Date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+    var date: Date = .now
     var options = WakeOptions()
     var exception: Exception?
     var skippedDays: [Date]?
@@ -193,5 +193,11 @@ struct WakePlan: Identifiable, Codable, Equatable {
         var result = self
         result.exception = Exception(date: Self.at(draft.time, on: draft.date), options: draft.options)
         return result
+    }
+}
+
+extension Array where Element == WakePlan {
+    var byTimeOfDay: [WakePlan] {
+        sorted { $0.time < $1.time }
     }
 }

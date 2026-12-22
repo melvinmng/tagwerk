@@ -9,6 +9,24 @@ struct WakeTests {
         return calendar
     }
 
+    @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {
+        let start = Date.now
+        let plan = WakePlan()
+        #expect((start...Date.now).contains(plan.date))
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: start))
+        #expect(WakePlan(date: tomorrow).date == tomorrow)
+    }
+
+    @Test func alarmListUsesClockTimeRegardlessOfScheduleOrEnabledState() {
+        let first = WakePlan(time: 695, weekdays: [2])
+        let later = WakePlan(time: 700)
+        var early = WakePlan(enabled: false, time: 690, date: .distantFuture)
+        let tied = WakePlan(time: 695)
+        #expect([first, later, early, tied].byTimeOfDay == [early, first, tied, later])
+        early.time = 701
+        #expect([first, later, early].byTimeOfDay == [first, later, early])
+    }
+
     @Test func noChallengeByDefault() {
         let options = WakeOptions()
         #expect(options.sequence().isEmpty)
