@@ -28574,6 +28574,16 @@
         }
       }
     },
+    "Nächster Alarm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next alarm"
+          }
+        }
+      }
+    },
     "Nächster Monat": {
       "localizations": {
         "en": {
@@ -37683,6 +37693,16 @@
         }
       }
     },
+    "Wecker konnte nicht geändert werden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not update alarm"
+          }
+        }
+      }
+    },
     "Wecker löschen": {
       "localizations": {
         "en": {
@@ -43878,16 +43898,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip"
-          }
-        }
-      }
-    },
-    "Überspringen fehlgeschlagen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not skip alarm"
           }
         }
       }

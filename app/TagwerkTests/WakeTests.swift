@@ -127,6 +127,19 @@ struct WakeTests {
         #expect(counter.count == 2)
     }
 
+    @Test func reenablePastOneShotChoosesNextLocalTime() throws {
+        let cal = calendar
+        let now = try #require(cal.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 10)))
+        let old = try #require(cal.date(byAdding: .day, value: -2, to: now))
+        let tomorrow = try #require(cal.date(byAdding: .day, value: 1, to: now))
+        let plan = WakePlan(enabled: false, time: 420, date: old)
+        let active = plan.settingEnabled(true, now: now, calendar: cal)
+        #expect(active.next(after: now, calendar: cal) == WakePlan.at(420, on: tomorrow, calendar: cal))
+        #expect(active.settingEnabled(false, now: now).next(after: now) == nil)
+        let later = WakePlan(enabled: false, time: 720, date: old).settingEnabled(true, now: now, calendar: cal)
+        #expect(later.next(after: now, calendar: cal) == WakePlan.at(720, on: now, calendar: cal))
+    }
+
     @Test func skipOneShotAndRejectStaleSelection() throws {
         let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27)))
         let plan = WakePlan(date: now)

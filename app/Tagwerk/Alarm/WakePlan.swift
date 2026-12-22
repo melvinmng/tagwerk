@@ -104,6 +104,19 @@ struct WakePlan: Identifiable, Codable, Equatable {
     var exception: Exception?
     var skippedDays: [Date]?
 
+    func settingEnabled(_ value: Bool, now: Date, calendar: Calendar = .current) -> WakePlan {
+        var result = self
+        result.enabled = value
+        if value {
+            result.skippedDays = nil
+            if weekdays.isEmpty, Self.at(time, on: date, calendar: calendar) <= now {
+                result.date = Self.at(time, on: now, calendar: calendar) > now
+                    ? now : calendar.date(byAdding: .day, value: 1, to: now) ?? now
+            }
+        }
+        return result
+    }
+
     func skipping(_ fire: Date, after now: Date, calendar: Calendar = .current) -> WakePlan? {
         guard next(after: now, calendar: calendar) == fire else { return nil }
         var result = self
