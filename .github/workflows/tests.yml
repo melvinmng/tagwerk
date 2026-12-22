@@ -61,7 +61,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Manual runs of one branch no longer wait for each other or replace each other (see "concurrency" below); the five macOS jobs that a
 # repository gets at the same time are the limit, further jobs queue.
 # What runs for a pull request (scripts/ci-changes.py, tested by scripts/tests/test_ci_changes.py):
-#   documentation only (docs/**, *.md, TODO.md)     nothing; the gates still start and finish green
+#   documentation or website only (docs/**, *.md, website/**)     nothing; the gates still start and finish green
 #   app/**, .github/**, scripts of the test run     fast, ui, script tests (the scripts of the test run are test-env.sh,
 #                                                   ui-hang-sampler.py, ui-test-log.py, ui-test-shards.py, ui-watchdog.py,
 #                                                   ci-restore-mtimes.py, ci-collect-artifacts.sh, ci-shard-gate.py, ...)
@@ -104,7 +104,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # (TAGWERK_BUILD_ONLY=1 in app/test-all.sh: xcodebuild build-for-testing instead of xcodebuild test, same schemes,
 # destination and DerivedData folders) and saves the cache, so a pull request starts from a cache that is at most one
 # merge old instead of one from the last nightly run. No test runs there; the nightly run stays the full test run.
-# Pushes that change only documentation (docs/**, *.md) do not start the workflow (paths-ignore on the push trigger);
+# Pushes that change only documentation or the website (docs/**, *.md, website/**) do not start the workflow (paths-ignore on the push trigger);
 # the sources, and therefore the cache, are unchanged by them.
 # Time zone: the jobs run in Europe/Berlin like the developer machines, because the tests expect German dates and the
 # runners use UTC.
@@ -176,13 +176,14 @@ on:
         default: ""
   push:
     branches: [main]
-    # A push that changes only documentation leaves the build unchanged, so its cache is still current. Here the filter
+    # A push that changes only documentation or the website leaves the build unchanged, so its cache is still current. Here the filter
     # can live in the trigger (unlike for pull requests, see above): nothing requires a check on a push to main, and
     # GitHub evaluates it over the whole push (all commits of a merge, a rebase or a squash), while a diff of the last
     # commit in the "changes" job could miss earlier commits of the same push. A push that touches any other file
     # (code, project.yml, Package.swift, scripts, this workflow) runs.
     paths-ignore:
       - "docs/**"
+      - "website/**"
       - "**.md"
 
 permissions:

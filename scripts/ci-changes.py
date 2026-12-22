@@ -10,7 +10,7 @@ the event name. The result is written as `name=value` lines (the format of $GITH
   reason       one sentence for the job summary
 
 Rules for a pull request (every changed file is classified; the decision is the union over all files):
-  documentation   docs/**, *.md                                         no job
+  documentation   docs/**, *.md, website/**                                         no job
   test run        app/**, .github/**, scripts that the test run uses     fast + ui + script tests
                   (see UI_RUN_SCRIPTS and EVERYTHING_SCRIPTS)
   string checks   scripts that only the String Catalog stage uses        fast + script tests
@@ -55,7 +55,7 @@ STRING_CHECK_SCRIPTS = [
     "scripts/translations/*",
 ]
 
-DOCUMENTATION_PATTERNS = ["docs/*", "*.md"]
+DOCUMENTATION_PATTERNS = ["docs/*", "*.md", "website/*"]
 EVERYTHING_PATTERNS = ["app/*", ".github/*"]
 
 
@@ -103,7 +103,7 @@ def decide(event_name, changed_files):
         return outputs(True, True, True, "No changed files could be read: every job runs.")
     if all(kind == "docs" for kind in classes.values()):
         return outputs(False, False, False,
-                       f"Tests skipped: the pull request changes only documentation ({len(files)} files: docs/**, *.md, TODO.md).")
+                       f"App tests skipped: only documentation ({len(files)} files under docs/, website/ or Markdown).")
 
     kinds = set(classes.values())
     run_ui = "everything" in kinds
