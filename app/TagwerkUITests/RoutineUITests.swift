@@ -10,7 +10,7 @@ final class RoutineUITests: UITestCase {
     // routine cards of "Erfassen".
     func testMorningAndEveningSheets() {
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let brainDump = app.textFields["Brain Dump"]
         XCTAssertTrue(brainDump.waitForExistence(timeout: Self.timeout))
@@ -19,7 +19,7 @@ final class RoutineUITests: UITestCase {
         tapButton("Abschließen")
         waitUntilGone(app.navigationBars["Tagesstart"])
 
-        onScreen(label: "Tagesabschluss.*", matching: true).tap()
+        captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         waitFor("Bible Study starten")
     }
@@ -27,7 +27,7 @@ final class RoutineUITests: UITestCase {
     /// RO3: journal and Bible Study sit in one section "Zeit mit Gott" in the evening wrap-up.
     func testEveningShowsTimeWithGodWithState() {
         tab("Erfassen")
-        onScreen(label: "Tagesabschluss.*", matching: true).tap()
+        captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
         let heading = app.staticTexts["Zeit mit Gott"].firstMatch
         scrollTo(heading)
@@ -38,15 +38,7 @@ final class RoutineUITests: UITestCase {
     /// RO3: with the place set to "In beiden", the morning start offers Bible Study, and no journal row.
     func testMorningShowsBibleStudyWhenOfferedThere() {
         tab("Einstellungen")
-        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Routinen")).firstMatch
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
-        }
-        row.tap()
+        openSettingsRow("Routinen", fromTop: false)
         // BS6: the place of Bible Study is chosen on its own page.
         let page = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study")).firstMatch
         scrollTo(page)
@@ -56,7 +48,7 @@ final class RoutineUITests: UITestCase {
         picker.tap()
         tapButton("In beiden")
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let bible = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study starten")).firstMatch
         scrollTo(bible)
@@ -67,7 +59,7 @@ final class RoutineUITests: UITestCase {
     /// RO1b: dream log first, then gratitude, then the brain dump, the focus row last.
     func testMorningSheetOrder() {
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let dream = app.staticTexts["Dream Log"].firstMatch
         let gratitude = app.staticTexts["Dankbar für"].firstMatch
@@ -81,7 +73,7 @@ final class RoutineUITests: UITestCase {
     /// RO3b: the last row closes the sheet and shows "Planen" without marking the start as done.
     func testFocusHintOpensPlanWithoutCompleting() {
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let row = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Fokus für heute.*")).firstMatch
         scrollTo(row)
@@ -89,13 +81,14 @@ final class RoutineUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesstart"])
         XCTAssertTrue(app.tabBars.buttons["Planen"].isSelected, "\"Planen\" should be shown")
         tab("Erfassen")
+        _ = captureButton("Tagesstart")
         _ = onScreen(label: "Tagesstart.*Starten", matching: true)
     }
 
     /// RO5b: the card "Willst du etwas ändern?" appears below the brain dump once it holds text, and not before.
     func testChangeCardAppearsWithText() {
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let brainDump = app.textFields["Brain Dump"]
         scrollTo(brainDump)
@@ -116,7 +109,7 @@ final class RoutineUITests: UITestCase {
     /// RO8b: the questions of the weekly reflection stay above their fields, also after something was typed.
     func testReflectionQuestionsStayVisibleWithAnswer() {
         tab("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
@@ -134,7 +127,7 @@ final class RoutineUITests: UITestCase {
     /// RO12b: "Überspringen" goes on to the next step; the bar and the heading name it.
     func testSkipAdvancesWithoutSaving() {
         tab("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
         scrollTo(start)
         start.tap()

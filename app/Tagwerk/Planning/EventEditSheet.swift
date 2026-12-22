@@ -94,12 +94,12 @@ struct EventEditSheet: View {
                 Section {
                     TextField("Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
                     TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
-                    eventDate("Beginn", selection: start, isStart: true)
-                    eventDate("Ende", selection: $draft.end, isStart: false)
                     Toggle(isOn: $draft.isAllDay) {
                         WrappingTextLabel(text: String(localized: "Ganztägig"), compact: true)
                     }
                     .accessibilityLabel("Ganztägig")
+                    eventDate("Beginn", selection: start, isStart: true)
+                    eventDate("Ende", selection: $draft.end, isStart: false)
                     if existing == nil && applyToProbe == nil {
                         WrappingActionButton(title: String(localized: "Folgen prüfen"), identifier: AccessibilityID.EventEdit.checkConsequences) {
                             checkConsequences()
@@ -109,6 +109,13 @@ struct EventEditSheet: View {
                 } footer: {
                     if !draft.isAllDay {
                         WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
+                    }
+                }
+                if applyToProbe == nil {
+                    Section {
+                        Button("Wiederholung und Teilnehmende …") { openSystemEditor() }
+                    } footer: {
+                        Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
                     }
                 }
                 Section {
@@ -136,13 +143,6 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
-                }
-                if applyToProbe == nil {
-                    Section {
-                        Button("Weitere Optionen …") { openSystemEditor() }
-                    } footer: {
-                        Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
-                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)

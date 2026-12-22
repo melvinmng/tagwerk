@@ -1,0 +1,66 @@
+import SwiftUI
+
+enum Daylight {
+    static let gold = Color(red: 1, green: 0.81, blue: 0.56)
+    static let ink = Color(red: 0.07, green: 0.10, blue: 0.23)
+    static let night = LinearGradient(colors: [ink, Color(red: 0.16, green: 0.21, blue: 0.4),
+                                                Color(red: 0.34, green: 0.20, blue: 0.34)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let sunrise = LinearGradient(colors: [gold, Color(red: 1, green: 0.94, blue: 0.82)],
+                                        startPoint: .topLeading, endPoint: .bottomTrailing)
+}
+
+struct DaylightHeader: View {
+    var evening = false
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.title2.bold())
+                Text(detail).font(.subheadline)
+            }
+            Spacer(minLength: 0)
+            DaylightScene(evening: evening)
+                .frame(width: 86, height: 66).accessibilityHidden(true)
+        }
+        .padding()
+        .foregroundStyle(evening ? Color.white : Daylight.ink)
+        .background(evening ? Daylight.night : Daylight.sunrise, in: RoundedRectangle(cornerRadius: 22))
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+    }
+}
+
+private struct DaylightScene: View {
+    let evening: Bool
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            if evening {
+                Image(systemName: "moon.stars.fill").font(.system(size: 41))
+                    .foregroundStyle(Daylight.gold).offset(y: -20)
+            } else {
+                Circle().fill(Color(red: 1, green: 0.99, blue: 0.83))
+                    .frame(width: 44).offset(x: 10, y: -16)
+            }
+            Canvas { context, size in
+                for layer in 0..<3 {
+                    let y = size.height * (0.50 + Double(layer) * 0.16)
+                    let bend: CGFloat = layer == 1 ? 24 : -24
+                    var hill = Path()
+                    hill.move(to: CGPoint(x: 0, y: y))
+                    hill.addCurve(to: CGPoint(x: size.width, y: y),
+                                  control1: CGPoint(x: size.width * 0.36, y: y + bend),
+                                  control2: CGPoint(x: size.width * 0.62, y: y - bend))
+                    hill.addLine(to: CGPoint(x: size.width, y: size.height))
+                    hill.addLine(to: CGPoint(x: 0, y: size.height))
+                    hill.closeSubpath()
+                    let colors: [Color] = evening ? [.indigo, .purple, Daylight.ink] : [.orange, .pink, Daylight.ink]
+                    context.fill(hill, with: .color(colors[layer].opacity(0.75)))
+                }
+            }
+        }.clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+}

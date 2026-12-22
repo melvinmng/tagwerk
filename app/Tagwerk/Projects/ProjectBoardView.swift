@@ -105,13 +105,31 @@ struct ProjectBoardView: View {
             .listRowBackground(Color.clear)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if let key {
-                ProjectBoardColumnBar(columns: columns, fieldName: fieldName, selection: Binding(get: { key }, set: { selected = $0 }),
+            VStack(spacing: 0) {
+                if case .failed = state {
+                    EmptyView()
+                } else {
+                    TimelineView(.everyMinute) { tick in
+                        if tick.date.timeIntervalSince(load.fetchedAt) >= 3600 {
+                            HStack {
+                                Label(load.fetchedAt.formatted(.relative(presentation: .named)), systemImage: "clock")
+                                Spacer()
+                                retryButton
+                            }
+                            .font(.subheadline)
+                            .padding(.horizontal)
+                            .background(Color(.systemGroupedBackground))
+                        }
+                    }
+                }
+                if let key {
+                    ProjectBoardColumnBar(columns: columns, fieldName: fieldName, selection: Binding(get: { key }, set: { selected = $0 }),
                                       onDrop: { target, texts in drop(texts, onto: target, columns: columns, fieldName: fieldName, layout: layout) })
                     .padding(.vertical, 4)
                     // Cards that scroll under the bar must not show through it.
                     .frame(maxWidth: .infinity)
                     .background(Color(.systemGroupedBackground))
+                }
             }
         }
     }

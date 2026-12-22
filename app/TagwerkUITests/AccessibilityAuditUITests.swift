@@ -45,14 +45,14 @@ final class AccessibilityAuditUITests: UITestCase {
         try audit("Aufgaben")
 
         tab("Erfassen")
-        onScreen(label: "Tagesabschluss.*", matching: true).tap()
+        captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
         try audit("Tagesabschluss")
         tapButton("Abschließen")
         waitUntilGone(app.navigationBars["Tagesabschluss"])
 
         // The weekly review: its head, the calories and the weight section (the demo data holds no weight, so the hint shows).
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         try auditWeekReview("Wochenrückblick")
         app.navigationBars.buttons.firstMatch.tap()

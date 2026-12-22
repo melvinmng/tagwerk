@@ -81,6 +81,14 @@ struct ValueStepper: View {
         self._model = State(initialValue: ValueEntryModel(kind: kind, range: range, step: step, scale: scale))
     }
 
+    private var prominent = false
+
+    func prominentValue() -> Self {
+        var copy = self
+        copy.prominent = true
+        return copy
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             rowLayout {
@@ -112,7 +120,7 @@ struct ValueStepper: View {
 
     /// Title and controls side by side, one below the other at accessibility text sizes so nothing is cut off.
     private var rowLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+        prominent || dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
     }
 
     @ViewBuilder private var valueView: some View {
@@ -131,7 +139,13 @@ struct ValueStepper: View {
             }
         } else {
             Button(action: beginEditing) {
-                WrappingTextLabel(text: display(value), compact: true)
+                Group {
+                    if prominent {
+                        Text(display(value)).font(.title.bold()).monospacedDigit()
+                    } else {
+                        WrappingTextLabel(text: display(value), compact: true)
+                    }
+                }
                     .allowsHitTesting(false)
                     .padding(.horizontal, 6)
                     .frame(minWidth: 44, minHeight: 36)

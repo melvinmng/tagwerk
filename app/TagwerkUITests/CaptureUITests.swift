@@ -152,7 +152,7 @@ final class CaptureUITests: UITestCase {
     /// C4: a week without a measurement keeps the weight section with a hint, and the section leads on to "Verlauf und Ziele".
     func testWeekReview_withoutWeight_showsHintAndLinkToTrends() {
         tab("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick").tap()
         let hint = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.noWeight).firstMatch
         eventually("The hint for a week without a weight is missing") {
             if !hint.isHittable { dragPage(towardsTop: false) }
@@ -178,7 +178,7 @@ final class CaptureUITests: UITestCase {
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'kg erfasst'")).firstMatch
             .waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick").tap()
         let latest = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung'")).firstMatch
         eventually("The latest measurement is missing in the weight section") {
             if !latest.exists { dragPage(towardsTop: false) }

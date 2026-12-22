@@ -3,6 +3,16 @@ import Testing
 @testable import Tagwerk
 
 struct WakeTests {
+    @Test(arguments: 1...5) func challengeTargetsFollowDifficulty(level: Int) {
+        #expect(WakeStep(kind: .steps, difficulty: level).motionGoal == level * 10)
+        #expect(WakeStep(kind: .squat, difficulty: level).motionGoal == level * 2)
+        #expect(WakeStep(kind: .shake, difficulty: level).motionGoal == level * 4)
+        #expect(WakeStep(kind: .photo, difficulty: level).captureGoal == [1, 1, 2, 2, 3][level - 1])
+        for kind in WakeChallenge.allCases {
+            #expect(!WakeStep(kind: kind, difficulty: level).challengeSummary.isEmpty)
+        }
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
@@ -75,10 +85,14 @@ struct WakeTests {
     @Test func configurationRequiresLocalReferences() {
         for kind in [WakeChallenge.code, .photo, .hunt] {
             let step = WakeStep(kind: kind)
+            #expect(step.missingSetup != nil)
             #expect(!WakeOptions(steps: [step]).ready)
             #expect(!WakeOptions(verify: true, verificationStep: step).ready)
             #expect(WakeOptions(verificationStep: step).ready)
         }
+        #expect(WakeStep(kind: .hunt, targets: [.chair]).missingSetup == nil)
+        #expect(WakeStep(kind: .photo, reference: Data([1])).missingSetup == nil)
+        #expect(WakeStep(kind: .code, barcode: "1234").missingSetup == nil)
         #expect(WakeStep(kind: .hunt, targets: [.chair]).ready)
         #expect(WakeStep(kind: .code, barcode: "1234").ready)
     }

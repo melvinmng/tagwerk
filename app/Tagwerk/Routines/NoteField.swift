@@ -219,6 +219,8 @@ struct NoteField: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var flushID = UUID()
     @FocusState private var followUpFocused: Bool
+    @FocusState private var writing: Bool
+    private var compact: Bool { (isDreamLog || model.kind == .morning) && !writing }
 
     private var isDreamLog: Bool { model.kind == .dream }
     private var voice: VoiceInputModel? { session.voice }
@@ -302,9 +304,10 @@ struct NoteField: View {
                 // not scaling with the text size; `accessibilityHidden` did not remove it from the tree.
                 TextField(isDreamLog ? "Was hast du geträumt?" : "Brain Dump", text: Bindable(model).text,
                           selection: Bindable(model).selection, prompt: Text(Self.placeholder(for: model.kind)), axis: .vertical)
-                    .lineLimit(5...)
+                    .focused($writing)
+                    .lineLimit((compact ? 1 : 5)...)
                     .keyboardDoneButton()
-                    .frame(minHeight: 110, alignment: .topLeading)
+                    .frame(minHeight: compact ? 44 : 110, alignment: .topLeading)
                     .accessibilityLabel(isDreamLog ? "Was hast du geträumt?" : "Brain Dump")
                 if environment.settings.voiceInputEnabled, let voice {
                     VoiceMicrophoneButton(voice: voice, isEnabled: true,

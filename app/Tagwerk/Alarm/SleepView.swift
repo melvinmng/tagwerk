@@ -111,15 +111,18 @@ struct SleepView: View {
     static func endSession() { SleepSession.shared.stop() }
     var body: some View {
         @Bindable var session = SleepSession.shared
+        let scale = max(43200, session.nights.map { $0.end.timeIntervalSince($0.start) }.max() ?? 0)
         Form {
+            DaylightHeader(evening: true, title: String(localized: "Schlafzeit"),
+                           detail: session.start == nil ? String(localized: "Bereit für die Nacht") : String(localized: "Aufzeichnung läuft"))
             Section {
                 if let start = session.start {
-                    Text(start, style: .timer)
+                    Text(start, style: .timer).font(.largeTitle.bold()).monospacedDigit()
                     Button("Aufzeichnung beenden") { session.stop() }
                 } else {
                     Toggle("Regenrauschen", isOn: $session.sound)
                     Toggle("Schnarchen erkennen", isOn: $session.recording)
-                    Button("Schlafzeit starten") { Task { await session.begin() } }.disabled(session.busy)
+                    Button("Schlafzeit starten") { Task { await session.begin() } }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.busy)
                 }
                 if let error = session.error { Text(error) }
             } footer: {
@@ -129,7 +132,11 @@ struct SleepView: View {
                 ForEach(session.nights) { night in
                     VStack(alignment: .leading) {
                         Text(night.start.formatted())
-                        Text(Duration.seconds(night.end.timeIntervalSince(night.start)).formatted(.time(pattern: .hourMinute)))
+                        let seconds = max(0, night.end.timeIntervalSince(night.start))
+                        Text(Duration.seconds(seconds).formatted(.time(pattern: .hourMinute)))
+                            .font(.title2.bold()).monospacedDigit()
+                        ProgressView(value: seconds, total: scale)
+                            .tint(.indigo).accessibilityHidden(true)
                         if let count = night.snores { Text("Mögliche Schnarchphasen: \(count)") }
                     }
                 }.onDelete { offsets in

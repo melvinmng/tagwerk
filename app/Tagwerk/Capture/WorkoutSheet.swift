@@ -21,6 +21,18 @@ struct WorkoutSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    let end = start.addingTimeInterval(Double(minutes) * 60)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(activity.displayName, systemImage: activity.symbolName).font(.headline)
+                        Text(IntakeFormat.duration(minutes: minutes)).font(.largeTitle.bold())
+                        HStack {
+                            Text(start, style: .time)
+                            Capsule().frame(height: 4).foregroundStyle(.teal)
+                            Image(systemName: "arrow.right")
+                            Text(end, style: .time)
+                        }.monospacedDigit()
+                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
+                    }.padding(.vertical).listRowBackground(Color.teal.opacity(0.1))
                     Picker("Art", selection: $activity) {
                         ForEach(WorkoutActivity.allCases, id: \.self) { activity in
                             Label(activity.displayName, systemImage: activity.symbolName).tag(activity)

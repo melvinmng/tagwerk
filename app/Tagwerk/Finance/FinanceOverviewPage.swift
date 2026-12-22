@@ -23,6 +23,22 @@ struct FinanceOverviewPage: View {
         let lines = model.accountLines
         let snapshot = model.forecastSnapshot
         List {
+            if model.hasStaleBalances {
+                Section {
+                    if let day = model.balancesDay {
+                        Text("Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))")
+                    }
+                    Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
+                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                        .buttonStyle(.bordered)
+                        .foregroundStyle(.orangeText)
+                        .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
+                    FinanceBalanceTaskAction()
+                }.listRowBackground(Color.orange.opacity(0.12))
+            }
             if let snapshot {
                 Section { FinanceForecastOverviewHead(model: model, snapshot: snapshot) }
             } else {
@@ -101,17 +117,6 @@ struct FinanceOverviewPage: View {
                 if let day = model.balancesDay {
                     WrappingTextLabel(text: String(localized: "Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))"),
                                       style: .footnote)
-                }
-                if model.hasStaleBalances {
-                    Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orangeText)
-                        .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
-                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
-                        .buttonStyle(.bordered)
-                        .foregroundStyle(.orangeText)
-                        .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
-                    FinanceBalanceTaskAction()
                 }
             }
             .padding(.vertical, 4)

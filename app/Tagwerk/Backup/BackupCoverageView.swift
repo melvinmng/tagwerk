@@ -2,11 +2,29 @@ import SwiftUI
 
 /// Settings → Datensicherung → "Was wird gesichert?": three lists instead of long footers on the backup page.
 struct BackupCoverageView: View {
-    /// Where the finance data stand; `.hidden` adds no line.
-    var finance: BackupFinanceCoverage.State = .hidden
+    @Environment(AppEnvironment.self) private var environment
+    /// Where the finance data stand in "Was wird gesichert?".
+    private var finance: BackupFinanceCoverage.State {
+        BackupFinanceCoverage.state(moduleEnabled: environment.settings.financeEnabled, hasData: environment.financeStore.hasData,
+                                    encryptionEnabled: environment.settings.backupEncryptionEnabled,
+                                    inBackup: environment.settings.financeInBackup)
+    }
+
 
     var body: some View {
         List {
+            if finance == .notBackedUp {
+                Section {
+                    Label("Finanzen fehlen in dieser Sicherung", systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline)
+                    if !environment.settings.backupEncryptionEnabled {
+                        NavigationLink { BackupEncryptionView() } label: { Text("Passwort festlegen") }
+                    }
+                    if !environment.settings.financeInBackup {
+                        Text("Aktiviere zusätzlich die Sicherung in den Finanzeinstellungen.")
+                    }
+                }.listRowBackground(Color.orange.opacity(0.14))
+            }
             Section {
                 ForEach(backedUp, id: \.self) { Text($0) }
             } header: {

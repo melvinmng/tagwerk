@@ -8,19 +8,27 @@ struct DrinkSheet: View {
     @State private var amount = 250
     @State private var time = Date()
     @State private var editing: DrinkValue?
+    @State private var detent: PresentationDetent = .large
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
+                    let total = model.intake.waterMilliliters + amount
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("\(IntakeFormat.liters(model.intake.waterMilliliters)) + \(amount) ml", systemImage: "drop.fill")
+                        Text("\(IntakeFormat.liters(total)) danach").font(.largeTitle.bold()).monospacedDigit()
+                        Image(systemName: "water.waves").font(.largeTitle).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(.blue).listRowBackground(Color.blue.opacity(0.10))
                     ValueStepper("Andere Menge", value: $amount, in: 50...2000, step: 50, unit: "ml") { "\($0) ml" }
                     DatePicker("Zeit", selection: $time, displayedComponents: .hourAndMinute)
-                    Button("Hinzufügen") {
+                    Button("\(amount) ml hinzufügen") {
                         let amount = amount
                         let date = dateOnDay(time)
                         Task { await model.addWater(amount, at: date) }
                         dismiss()
-                    }
+                    }.buttonStyle(.borderedProminent).controlSize(.large)
                 } footer: {
                     Text("Die Knöpfe im Tab erfassen sofort. Getränke mit Kalorien trägst du unter „Essen“ ein.")
                 }
@@ -60,7 +68,7 @@ struct DrinkSheet: View {
         }
         // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
         .undoCapsuleHost(.sheet)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
     }
 
     /// The chosen clock time on the shown day.
@@ -74,7 +82,7 @@ struct DrinkSheet: View {
     }
 }
 
-private struct DrinkEditSheet: View {
+struct DrinkEditSheet: View {
     @State var drink: DrinkValue
     let onSave: (DrinkValue) -> Void
     @Environment(\.dismiss) private var dismiss

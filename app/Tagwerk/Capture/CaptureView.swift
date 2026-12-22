@@ -17,6 +17,7 @@ struct CaptureView: View {
         case newMeal(text: String? = nil)
         case meal(MealValue)
         case drinks
+        case drink(DrinkValue)
         case newWorkout(activity: WorkoutActivity? = nil, minutes: Int? = nil)
         case workout(WorkoutValue)
         case activeBreakdown
@@ -29,6 +30,7 @@ struct CaptureView: View {
             case .newMeal(let text): "newMeal-\(text ?? "")"
             case .meal(let meal): "meal-\(meal.id)"
             case .drinks: "drinks"
+            case .drink(let drink): "drink-\(drink.id)"
             case .newWorkout(let activity, let minutes): "newWorkout-\(activity?.rawValue ?? "")-\(minutes ?? 0)"
             case .workout(let workout): "workout-\(workout.id)"
             case .activeBreakdown: "activeBreakdown"
@@ -56,6 +58,14 @@ struct CaptureView: View {
                 }
             }
             .navigationTitle("Erfassen")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showsReview = true } label: {
+                        Label("Wochenrückblick", systemImage: "chart.bar")
+                    }
+                    .accessibilityLabel("Wochenrückblick")
+                }
+            }
             .sensoryFeedback(.selection, trigger: model.day)
             // Swiping forward on today: a firm tap instead of silence (there is no later day).
             .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.7), trigger: limitBumps)
@@ -88,6 +98,8 @@ struct CaptureView: View {
                     MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
                 case .meal(let meal): MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
                 case .drinks: DrinkSheet(model: model)
+                case .drink(let drink):
+                    DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
                 case .newWorkout(let activity, let minutes):
                     WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
                 case .workout(let workout): WorkoutSheet(model: model, existing: workout)
@@ -104,26 +116,16 @@ struct CaptureView: View {
     /// The neighbouring day beside the shown page: the same list from the day's entries and the cached Health numbers,
     /// without interaction, so the page that follows does not change when it arrives.
     private func preview(of day: PlanDay) -> some View {
-        dayList(model.page(for: day), isPreview: true)
+        dayList(model.page(for: day))
             .allowsHitTesting(false)
     }
 
-    /// The day: summary, quick entry and the entries by kind.
-    private func dayList(_ data: CaptureDay, isPreview: Bool = false) -> some View {
-        List {
+    /// Quick entry and the latest editable record precede the daily totals.
+    private func dayList(_ data: CaptureDay) -> some View {
+        ScrollViewReader { proxy in
+            List {
                 Section {
                     DayNavigation(model: model, day: data.day)
-                    DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
-                    // R3a: entry to the weekly review (a row of its own, so VoiceOver keeps the summary as one element).
-                    Button { showsReview = true } label: {
-                        HStack {
-                            Label("Wochenrückblick", systemImage: "chart.bar")
-                            Spacer()
-                            Text("Woche").foregroundStyle(.secondaryText)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                    }
-                    .foregroundStyle(.primary)
                 }
                 Section {
                     quickEntry
@@ -132,6 +134,17 @@ struct CaptureView: View {
                         Text(data.day == model.today ? "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training."
                                                      : "An diesem Tag ist nichts erfasst.")
                     }
+                }
+                recentEntry(data)
+                if data.hasEntries {
+                    Button {
+                        withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
+                    } label: {
+                        Label("Tagesprotokoll", systemImage: "arrow.down.to.line")
+                    }.buttonStyle(.borderless)
+                }
+                Section {
+                    DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
                 }
                 if model.showsHealthCard {
                     Section { HealthCard(model: model) }
@@ -158,10 +171,15 @@ struct CaptureView: View {
                     .foregroundStyle(.primary)
                     .accessibilityIdentifier(AccessibilityID.Trend.entry)
                 }
+                if data.hasEntries {
+                    Text("Tagesprotokoll").font(.headline).accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear).id("capture.entries")
+                }
                 mealSection(data)
                 drinkSection(data)
                 workoutSection(data)
                 FocusCaptureSection()
+            }
         }
         // A page opens at its top, with the large title: every day is a new list, so no scroll position carries over.
         .id(data.day)
@@ -235,6 +253,47 @@ struct CaptureView: View {
     }
 
     // MARK: Sections
+
+    /// Compare entry times on the displayed day, excluding imports that have no editor.
+    @ViewBuilder
+    private func recentEntry(_ data: CaptureDay) -> some View {
+        let start = data.day.startDate(in: model.calendar)
+        let end = data.day.adding(days: 1, calendar: model.calendar).startDate(in: model.calendar)
+        let weight = model.weights.ownMeasurements(in: DateInterval(start: start, end: end)).last
+        if let (date, title, editor) = latestEntry(data, weight: weight) {
+            Button { sheet = editor } label: {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Letzter Eintrag").font(.caption).foregroundStyle(.secondaryText)
+                        Text(title).lineLimit(2)
+                    }
+                    Spacer()
+                    Text(date, style: .time).monospacedDigit()
+                    Image(systemName: "pencil")
+                }
+            }
+            .accessibilityLabel(Text("Letzten Eintrag bearbeiten"))
+            .accessibilityValue(Text(title))
+            .listRowBackground(Color.teal.opacity(0.10))
+        }
+    }
+
+    private func latestEntry(_ data: CaptureDay, weight: WeightMeasurement?) -> (Date, String, CaptureSheet)? {
+        var entries: [(Date, String, CaptureSheet)] = []
+        if let meal = data.meals.max(by: { $0.date < $1.date }) {
+            entries.append((meal.date, meal.title, .meal(meal)))
+        }
+        if let drink = data.drinks.max(by: { $0.date < $1.date }) {
+            entries.append((drink.date, IntakeFormat.liters(drink.milliliters), .drink(drink)))
+        }
+        if let workout = data.workouts.filter({ $0.isOwn }).max(by: { $0.start < $1.start }) {
+            entries.append((workout.start, workout.activity.displayName, .workout(workout)))
+        }
+        if let weight, let own = model.weights.weight(weight.id) {
+            entries.append((own.date, WeightFormat.kilograms(own.kilograms), .weight(own)))
+        }
+        return entries.max { $0.0 < $1.0 }
+    }
 
     @ViewBuilder
     private func mealSection(_ data: CaptureDay) -> some View {

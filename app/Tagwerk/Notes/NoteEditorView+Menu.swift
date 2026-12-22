@@ -32,20 +32,24 @@ extension NoteEditorView {
                                                          recipeLanguage: environment.settings.resolvedRecipeLanguage)
                 } label: { Label("Übersetzen …", systemImage: "globe") }
             }
-            ShareLink(item: text) { Label("Teilen", systemImage: "square.and.arrow.up") }
-            if store.attachments?.hasShareableAttachments(of: noteID, text: text) == true {
-                Button {
-                    let urls = store.attachments?.shareableURLs(of: noteID, text: text) ?? []
-                    if !urls.isEmpty { inserts.sharing = NoteInsertState.Sharing(urls: urls) }
-                } label: { Label("Anhänge teilen", systemImage: "paperclip") }
+            Section {
+                ShareLink(item: text) { Label("Text teilen", systemImage: "square.and.arrow.up") }
+                if store.attachments?.hasShareableAttachments(of: noteID, text: text) == true {
+                    Button {
+                        let urls = store.attachments?.shareableURLs(of: noteID, text: text) ?? []
+                        if !urls.isEmpty { inserts.sharing = NoteInsertState.Sharing(urls: urls) }
+                    } label: { Label("Anhänge teilen", systemImage: "paperclip") }
+                }
             }
-            // The trash is the way back, so deleting does not ask.
-            Button(role: .destructive) {
-                saveText()
-                wasDeleted = true
-                store.trash(noteID)
-                dismiss()
-            } label: { Label("Löschen", systemImage: "trash") }
+            Section {
+                // The trash is the way back, so deleting does not ask.
+                Button(role: .destructive) {
+                    saveText()
+                    wasDeleted = true
+                    store.trash(noteID)
+                    dismiss()
+                } label: { Label("Löschen", systemImage: "trash") }
+            }
         } label: {
             Image(systemName: "ellipsis")
         }

@@ -77,12 +77,36 @@ struct WakeMotion: View {
     @State private var pedometer = CMPedometer()
     @State private var count = 0
     @State private var unavailable = false
-    private var goal: Int { step.difficulty * (step.kind == .steps ? 10 : step.kind == .shake ? 4 : 2) }
+    private var goal: Int { step.motionGoal }
 
     var body: some View {
         VStack {
-            Text("\(count) von \(goal)").font(.title)
-            ProgressView(value: Double(min(count, goal)), total: Double(goal))
+            let counter = Text("\(count) von \(goal)").font(.largeTitle.bold()).monospacedDigit()
+            if step.kind == .steps {
+                ZStack {
+                    Circle().stroke(.white.opacity(0.16), lineWidth: 13)
+                    Circle().trim(from: 0, to: CGFloat(min(count, goal)) / CGFloat(goal))
+                        .stroke(Daylight.gold, style: StrokeStyle(lineWidth: 13, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    counter.padding(20).minimumScaleFactor(0.55)
+                }.frame(width: 210, height: 210).padding()
+                Text("Gehe mit deinem iPhone weiter.")
+            } else if step.kind == .shake {
+                HStack(spacing: 5) {
+                    ForEach(0..<goal, id: \.self) { position in
+                        Capsule().fill(position < count ? Daylight.gold : Color.white.opacity(0.2))
+                            .frame(height: 32 + CGFloat(position % 4) * 16)
+                    }
+                }.accessibilityHidden(true)
+                counter
+            } else {
+                HStack {
+                    Image(systemName: "figure.stand")
+                    Image(systemName: "arrow.right").font(.title)
+                    Image(systemName: "figure.strengthtraining.traditional")
+                }.font(.system(size: 66)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
+                counter
+            }
             if step.kind == .squat { Text("Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.") }
             if unavailable { Text("Sensor nicht verfügbar.") }
         }
@@ -133,9 +157,17 @@ struct BeatChallenge: View {
             Text("Sag „Hallo“, wenn der Kreis groß ist.")
             TimelineView(.animation) { context in
                 let phase = context.date.timeIntervalSince(start) / period
-                Circle().fill(Color.accentColor).frame(width: 120, height: 120)
-                    .scaleEffect(abs(phase - phase.rounded()) < 0.2 ? 1 : 0.5)
+                let active = abs(phase - phase.rounded()) < 0.2
+                Circle().fill(Daylight.gold).frame(width: 160, height: 160)
+                    .overlay { Circle().stroke(Daylight.gold.opacity(0.25), lineWidth: 18) }
+                    .overlay { if active { Text("Jetzt!").font(.title.bold()).foregroundStyle(Daylight.ink) } }
+                    .scaleEffect(active ? 1 : 0.55).padding()
             }
+            HStack {
+                ForEach(0..<level, id: \.self) { index in
+                    Image(systemName: index < hits.count ? "checkmark.circle.fill" : "circle")
+                }
+            }.foregroundStyle(Daylight.gold).font(.title2).accessibilityHidden(true)
             Text("\(hits.count) von \(level)")
             if unavailable { Text("Spracherkennung nicht verfügbar.") }
         }

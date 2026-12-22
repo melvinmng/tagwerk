@@ -80,7 +80,7 @@ struct FriendsSettingsView: View {
         friends.filter { $0.circle == circle }.count
     }
 
-    private func circleRow(_ circle: FriendCircle, days: Binding<Int>, count: Int) -> some View {
+    @ViewBuilder private func circleRow(_ circle: FriendCircle, days: Binding<Int>, count: Int) -> some View {
         Picker(selection: days) {
             ForEach(Self.choices(including: days.wrappedValue), id: \.self) { value in
                 Text(FriendText.intervalText(days: value)).tag(value)
@@ -89,5 +89,8 @@ struct FriendsSettingsView: View {
             Text(Self.circleTitle(circle, count: count))
         }
         .accessibilityIdentifier(AccessibilityID.Friends.settingsCircle(circle.rawValue))
+        let interval = FriendLamp.restDays(kind: .wrote, rhythmDays: days.wrappedValue)
+        LabeledContent("Nachricht", value: FriendText.intervalText(days: interval))
+            .font(.subheadline).foregroundStyle(.secondaryText)
     }
 }

@@ -36,7 +36,7 @@ struct WakeList: View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
         return List {
             if let fire = entries.first?.fire, !selecting {
-                LabeledContent("Nächster Alarm", value: fire.formatted(date: .abbreviated, time: .shortened))
+                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: fire.formatted(date: .abbreviated, time: .shortened))
                     .font(.subheadline)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -119,15 +119,22 @@ struct WakeList: View {
                     } else {
                         WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
                     }
-                    HStack {
+                    Group {
                         if let fire {
                             Text(fire.formatted(date: .abbreviated, time: .shortened))
                         } else { Text("Aus") }
-                        if let step = plan.options.steps.first {
-                            Text("· " + step.kind.name)
-                        }
                     }
                     .font(.footnote).foregroundStyle(.secondaryText)
+                    if !plan.options.steps.isEmpty {
+                        let names = plan.options.steps.map { step in
+                            step.repetitions > 1 ? "\(step.repetitions)× \(step.kind.name)" : step.kind.name
+                        }
+                        if plan.options.random && names.count > 1 {
+                            Label("Zufällig eine von \(names.count) Challenges", systemImage: "shuffle").font(.caption.bold())
+                        }
+                        Text(names.joined(separator: plan.options.random ? " / " : " → "))
+                            .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .opacity(fire == nil ? 0.65 : 1)
@@ -414,6 +421,10 @@ struct WakeEditor: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(step.repetitions)×").font(.headline).foregroundStyle(.tint)
                     Text(step.kind.name).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    if let missing = step.missingSetup {
+                        Label(missing, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.bold()).foregroundStyle(.orangeText)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .padding(10)
@@ -425,16 +436,31 @@ struct WakeEditor: View {
             .menuStyle(.borderlessButton)
             .tint(.primary)
             .accessibilityLabel(step.kind.name)
-            .accessibilityValue("\(step.repetitions)×")
+            .accessibilityValue([ "\(step.repetitions)×", step.missingSetup ].compactMap { $0 }.joined(separator: ", "))
             .accessibilityIdentifier("wake.step.\(step.kind.rawValue)")
         }
         addChallenge
     }
 
+    private func challengeChoices(_ kinds: [WakeChallenge], symbol: String) -> some View {
+        ForEach(kinds) { kind in
+            Button(kind.name, systemImage: symbol) { plan.options.steps.append(WakeStep(kind: kind)) }
+        }
+    }
+
     private var addChallenge: some View {
         Menu {
-            ForEach(WakeChallenge.allCases) { kind in
-                Button(kind.name) { plan.options.steps.append(WakeStep(kind: kind)) }
+            Section("Denken") {
+                challengeChoices([.math, .symbol, .typing, .memory, .colors], symbol: "brain")
+            }
+            Section("Bewegung · Sensoren") {
+                challengeChoices([.steps, .squat, .shake], symbol: "figure.walk")
+            }
+            Section("Umgebung · Kamera") {
+                challengeChoices([.hunt, .photo, .code], symbol: "camera")
+            }
+            Section("Sprache · Mikrofon") {
+                challengeChoices([.beat], symbol: "mic")
             }
         } label: {
             Image(systemName: "plus").font(.title3.weight(.medium))
@@ -464,17 +490,24 @@ struct WakeEditor: View {
         } footer: { Text("Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.") }
     }
 
-    private var sound: some View {
+    @ViewBuilder private var sound: some View {
         Section {
             Picker("Ton", selection: $plan.options.sound) {
                 Text("Standard").tag(0)
                 Text("Morgenlicht").tag(1)
             }
-            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
-            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+        } footer: {
+            Text("Die Wecklautstärke regelt iOS.")
+        }
+        Section("Challenges in der App") {
+            LabeledContent("Lautstärke", value: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
             Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
-        } footer: { Text("Die Lautstärke gilt für Challenges in der App. Den Systemwecker regelt iOS.") }
+        }
+        Section {
+            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
+            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+        }
     }
 
     private func save() async {
@@ -543,7 +576,12 @@ struct WakeStepEditor: View {
     @State private var preview: WakeRun?
     var body: some View {
         Form {
-            ValueStepper("Schwierigkeit", value: $step.difficulty, in: 1...5, display: { String($0) })
+            Section("Schwierigkeit") {
+                Text("\(step.repetitions) × \(step.challengeSummary)").font(.title2.bold())
+                Picker("Schwierigkeit", selection: $step.difficulty) {
+                    ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
+                }.pickerStyle(.segmented)
+            }
             ValueStepper("Wiederholungen", value: $step.repetitions, in: 1...20, display: { String($0) })
             switch step.kind {
             case .hunt:
@@ -576,7 +614,7 @@ struct WakeStepEditor: View {
                 var plan = WakePlan()
                 plan.options.steps = [step]
                 preview = WakeRun(plan: plan, preview: true)
-            }.disabled(!step.ready)
+            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!step.ready)
         }
         .navigationTitle(step.kind.name)
         .fullScreenCover(item: $preview) { WakeMission(run: $0) }

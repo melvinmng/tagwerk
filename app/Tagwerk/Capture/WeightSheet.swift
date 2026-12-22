@@ -35,10 +35,16 @@ struct WeightSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    if existing == nil, model.weights.latestOwn()?.kilograms == kilograms {
+                        Text("Letzter Wert übernommen").font(.subheadline)
+                    }
                     ValueStepper("Gewicht", value: $kilograms, in: WeightRules.minimumKilograms...WeightRules.maximumKilograms,
                                  step: WeightRules.stepKilograms, kind: .decimal(fractionDigits: 1), unit: "kg") {
                         WeightFormat.kilograms($0)
                     }
+                    .prominentValue()
+                    .padding(.vertical, 8)
+                    .listRowBackground(Color.teal.opacity(0.10))
                     .accessibilityIdentifier(AccessibilityID.Capture.weightField)
                     DatePicker("Zeitpunkt", selection: $date, in: ...Date.now.addingTimeInterval(60),
                                displayedComponents: [.date, .hourAndMinute])
@@ -60,7 +66,7 @@ struct WeightSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save).accessibilityIdentifier(AccessibilityID.Capture.weightSave)
+                    Button("\(WeightFormat.kilograms(kilograms)) sichern", action: save).accessibilityIdentifier(AccessibilityID.Capture.weightSave)
                 }
             }
             .task {

@@ -22,6 +22,14 @@ struct CalendarDiagnosticsView: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(row.isRead ? Color.greenText : Color.orangeText)
                         }
+                        if row.isRead && row.events > 0 {
+                            ProgressView(value: Double(min(row.shown, row.events)), total: Double(row.events))
+                                .tint(.blue).accessibilityHidden(true)
+                            if row.hiddenByMerge > 0 {
+                                Label("\(row.hiddenByMerge) über andere Kalender sichtbar", systemImage: "square.on.square")
+                                    .font(.subheadline)
+                            }
+                        }
                         Text(details(row)).font(.caption).foregroundStyle(.secondaryText)
                     }
                     .accessibilityElement(children: .combine)

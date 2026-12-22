@@ -52,6 +52,18 @@ struct TaskListView: View {
                     .listRowInsets(EdgeInsets())
                 }
 
+                if waitingCount > 0 && !isSelecting {
+                    Button {
+                        environment.settings.waitingSectionExpanded = true
+                        Task { @MainActor in
+                            await Task.yield()
+                            withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
+                        }
+                    } label: {
+                        Label("Wartend · \(waitingCount)", systemImage: "arrow.down.to.line")
+                    }.buttonStyle(.borderless)
+                }
+
                 ForEach(problemSources, id: \.self) { source in
                     SourceProblemRow(
                         source: source,
@@ -89,7 +101,14 @@ struct TaskListView: View {
                         } else if model.filter == .github {
                             ContentUnavailableView("Keine zugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
                         } else {
-                            ContentUnavailableView("Keine Aufgaben", systemImage: "checkmark.circle")
+                            ContentUnavailableView {
+                                Label("Keine Aufgaben", systemImage: "checkmark.circle.fill")
+                            } actions: {
+                                Button("Aufgabe anlegen", systemImage: "plus") { isCreating = true }
+                                    .buttonStyle(.borderedProminent).controlSize(.large)
+                                Button("Mail aus Zwischenablage", systemImage: "envelope") { openClipboardMail() }
+                                    .buttonStyle(.borderless)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity)

@@ -74,6 +74,9 @@ final class GitHubSearchUITests: UITestCase {
     private func expectFilledSheet(repository: String, projects: String, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.navigationBars["Neue Aufgabe"].waitForExistence(timeout: Self.timeout), "\"Neue Aufgabe\" did not open",
                       file: file, line: line)
+        let assignment = app.buttons["task.github.assignment"].firstMatch
+        XCTAssertTrue(assignment.waitForExistence(timeout: Self.timeout), "The assignment summary is missing", file: file, line: line)
+        assignment.tap()
         XCTAssertTrue(app.buttons["Repository"].firstMatch.waitForExistence(timeout: Self.timeout), "The row Repository is missing",
                       file: file, line: line)
         eventually("The repository is not filled in", file: file, line: line) { rowValue("Repository") == repository }

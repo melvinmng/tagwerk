@@ -86,6 +86,7 @@ struct WakeCaptureButton: View {
                     camera = true
                 }
             } label: { Label(title, systemImage: "camera") }
+            .buttonStyle(.borderedProminent).controlSize(.large)
             .disabled(busy)
             .fullScreenCover(isPresented: $camera) {
                 WakeCamera { bytes in
