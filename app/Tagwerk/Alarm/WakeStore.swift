@@ -89,19 +89,11 @@ struct WakeRun: Identifiable {
         if plan.weekdays.isEmpty {
             return [Ticket(owner: plan.id, date: WakePlan.at(plan.time, on: plan.date))]
         }
-        var days = plan.weekdays
-        var result: [Ticket] = []
-        if let special = plan.exception, special.date >= Calendar.current.startOfDay(for: .now) {
-            days.remove(Calendar.current.component(.weekday, from: special.date))
-            if special.date > .now { result.append(Ticket(owner: plan.id, date: special.date, override: special.options)) }
-            // Cover the next weeks even if the app remains closed after the exception.
-            for week in 1...4 {
-                if let day = Calendar.current.date(byAdding: .weekOfYear, value: week, to: special.date) {
-                    result.append(Ticket(owner: plan.id, date: WakePlan.at(plan.time, on: day)))
-                }
-            }
+        let schedule = plan.bridge(after: .now)
+        var result = schedule.fixed.map { fire in
+            Ticket(owner: plan.id, date: fire, override: plan.exception?.date == fire ? plan.exception?.options : nil)
         }
-        if !days.isEmpty { result.append(Ticket(owner: plan.id, days: days)) }
+        if !schedule.weekly.isEmpty { result.append(Ticket(owner: plan.id, days: schedule.weekly)) }
         return result
     }
 
@@ -142,8 +134,13 @@ struct WakeRun: Identifiable {
                 }
             }
             var copy = state
-            copy.plans.removeAll { $0.id == plan.id }
-            if !delete { copy.plans.append(plan) }
+            if delete {
+                copy.plans.removeAll { $0.id == plan.id }
+            } else if let index = copy.plans.firstIndex(where: { $0.id == plan.id }) {
+                copy.plans[index] = plan
+            } else {
+                copy.plans.append(plan)
+            }
             let old = state.tickets.filter { $0.owner == plan.id && (!$0.followUp || delete || !plan.enabled) }
             for ticket in newTickets {
                 try await install(ticket, plan: plan)
@@ -173,9 +170,12 @@ struct WakeRun: Identifiable {
     func restoreSeries() async {
         guard !busy else { return }
         let today = Calendar.current.startOfDay(for: .now)
-        for var plan in plans where (plan.exception?.date ?? .distantFuture) < today {
-            plan.exception = nil
-            await save(plan)
+        for original in plans {
+            var plan = original
+            if let special = plan.exception, special.date < today { plan.exception = nil }
+            plan.skippedDays?.removeAll { $0 < today }
+            if plan.skippedDays?.isEmpty == true { plan.skippedDays = nil }
+            if plan != original { await save(plan) }
         }
     }
 

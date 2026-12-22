@@ -102,6 +102,39 @@ struct WakePlan: Identifiable, Codable, Equatable {
     var date: Date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
     var options = WakeOptions()
     var exception: Exception?
+    var skippedDays: [Date]?
+
+    func skipping(_ fire: Date, after now: Date, calendar: Calendar = .current) -> WakePlan? {
+        guard next(after: now, calendar: calendar) == fire else { return nil }
+        var result = self
+        if weekdays.isEmpty {
+            result.enabled = false
+        } else {
+            result.skippedDays = (skippedDays ?? []) + [calendar.startOfDay(for: fire)]
+        }
+        return result
+    }
+
+    // AlarmKit cannot exclude individual dates from a weekly schedule.
+    // Bridge only affected weekdays until the regular series is restored.
+    func bridge(after now: Date, calendar: Calendar = .current) -> (weekly: Set<Int>, fixed: [Date]) {
+        let today = calendar.startOfDay(for: now)
+        let specialDays = ((skippedDays ?? []) + [exception?.date].compactMap { $0 }).filter { $0 >= today }
+        let affected = Set(specialDays.map { calendar.component(.weekday, from: $0) })
+        var fixed: [Date] = []
+        if let last = specialDays.max(), let end = calendar.date(byAdding: .day, value: 28, to: last) {
+            var day = today
+            while day <= end {
+                if affected.contains(calendar.component(.weekday, from: day)),
+                   let fire = occurrence(on: day, calendar: calendar), fire > now {
+                    fixed.append(fire)
+                }
+                guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = tomorrow
+            }
+        }
+        return (weekdays.subtracting(affected), fixed)
+    }
 
     struct Exception: Codable, Equatable {
         var date: Date
@@ -114,6 +147,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
 
     func occurrence(on day: Date, calendar: Calendar = .current) -> Date? {
         guard enabled else { return nil }
+        if !weekdays.isEmpty, skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) == true { return nil }
         if let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
         let applies = weekdays.isEmpty ? calendar.isDate(date, inSameDayAs: day) : weekdays.contains(calendar.component(.weekday, from: day))
         return applies ? Self.at(time, on: day, calendar: calendar) : nil
@@ -124,7 +158,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
             guard let fire = occurrence(on: date, calendar: calendar), fire > now else { return nil }
             return fire
         }
-        for offset in 0...7 {
+        for offset in 0...(7 * ((skippedDays?.count ?? 0) + 2)) {
             if let day = calendar.date(byAdding: .day, value: offset, to: now),
                let fire = occurrence(on: day, calendar: calendar), fire > now { return fire }
         }

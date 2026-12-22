@@ -96,6 +96,75 @@ struct WakeTests {
         counter.record(vertical: 0.5, force: 1, time: 2.1, squat: true)
         #expect(counter.count == 1)
         counter.record(vertical: 0.5, force: 1, time: 3, squat: true)
+        #expect(counter.count == 1)
+    }
+
+    @Test func squatNeedsDepthAndControlledReturn() {
+        var counter = MotionCounter()
+        var time = 0.0
+        func segment(_ acceleration: Double, _ samples: Int, rotation: Double = 0) {
+            for _ in 0..<samples {
+                time += 0.04
+                counter.record(vertical: acceleration, force: abs(acceleration), time: time, squat: true, rotation: rotation)
+            }
+        }
+        func cycle(_ samples: Int, rotation: Double = 0) {
+            segment(0, 10)
+            segment(-0.2, samples, rotation: rotation)
+            segment(0.2, samples * 2)
+            segment(-0.2, samples)
+            segment(0, 10)
+        }
+        cycle(4)
+        cycle(10, rotation: 4)
+        #expect(counter.count == 0)
+        cycle(10)
+        cycle(10)
         #expect(counter.count == 2)
+        segment(-0.2, 10)
+        segment(0.2, 10)
+        segment(0, 10)
+        #expect(counter.count == 2)
+    }
+
+    @Test func skipOneShotAndRejectStaleSelection() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2027, month: 3, day: 27)))
+        let plan = WakePlan(date: now)
+        let fire = try #require(plan.next(after: now, calendar: calendar))
+        let skipped = try #require(plan.skipping(fire, after: now, calendar: calendar))
+        #expect(!skipped.enabled)
+        #expect(skipped.id == plan.id)
+        #expect(plan.skipping(fire, after: fire, calendar: calendar) == nil)
+    }
+
+    @Test func skipPreservesRegularDaysAndExceptionAcrossDST() throws {
+        let cal = calendar
+        let now = try #require(cal.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 21)))
+        let sunday = try #require(cal.date(byAdding: .day, value: 1, to: now))
+        let monday = try #require(cal.date(byAdding: .day, value: 2, to: now))
+        let following = try #require(cal.date(byAdding: .day, value: 8, to: now))
+        let special = WakePlan.Exception(date: WakePlan.at(500, on: sunday, calendar: cal), options: WakeOptions())
+        let plan = WakePlan(weekdays: [1, 2], exception: special)
+        let skipped = try #require(plan.skipping(special.date, after: now, calendar: cal))
+        #expect(skipped.next(after: now, calendar: cal) == WakePlan.at(420, on: monday, calendar: cal))
+        let schedule = skipped.bridge(after: now, calendar: cal)
+        #expect(schedule.weekly == [2])
+        #expect(schedule.fixed.first == WakePlan.at(420, on: following, calendar: cal))
+        #expect(!schedule.fixed.contains(special.date))
+        #expect(try JSONDecoder().decode(WakePlan.self, from: JSONEncoder().encode(skipped)) == skipped)
+    }
+
+    @Test func consecutiveWeeklySkipsNeverRearmEarlierDates() throws {
+        let cal = calendar
+        let now = try #require(cal.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 21)))
+        var plan = WakePlan(weekdays: [1])
+        for _ in 0..<2 {
+            let fire = try #require(plan.next(after: now, calendar: cal))
+            plan = try #require(plan.skipping(fire, after: now, calendar: cal))
+        }
+        let day = try #require(cal.date(byAdding: .day, value: 15, to: now))
+        let expected = WakePlan.at(420, on: day, calendar: cal)
+        #expect(plan.next(after: now, calendar: cal) == expected)
+        #expect(plan.bridge(after: now, calendar: cal).fixed.first == expected)
     }
 }
