@@ -10,8 +10,19 @@ public struct ChatGPTTokens: Codable, Sendable, Equatable {
     public var clientID: String
     public var accountID: String?
 
+    // Records created before identity validation have no subject or grant and require reauthorization.
+    let subject: String?
+    let scopes: Set<String>?
+    let email: String?
+    let nonce: String?
+
     public init(accessToken: String, refreshToken: String, idToken: String?, expiresAt: Date,
-                clientID: String, accountID: String?) {
+                clientID: String, accountID: String?, subject: String? = nil,
+                scopes: Set<String>? = nil, email: String? = nil, nonce: String? = nil) {
+        self.subject = subject
+        self.scopes = scopes
+        self.email = email
+        self.nonce = nonce
         self.accessToken = accessToken
         self.refreshToken = refreshToken
         self.idToken = idToken

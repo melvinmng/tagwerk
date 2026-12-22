@@ -7,9 +7,11 @@ struct ChatGPTSessionStoreTests {
     static let tokenPath = "/api/accounts/oauth/token"
 
     let valid = ChatGPTTokens(accessToken: "at_valid", refreshToken: "rt_valid", idToken: nil,
-                              expiresAt: fixedNow.addingTimeInterval(3600), clientID: "oaiapp_1", accountID: nil)
+                              expiresAt: fixedNow.addingTimeInterval(3600), clientID: "oaiapp_1", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
     let expiring = ChatGPTTokens(accessToken: "at_old", refreshToken: "rt_old", idToken: nil,
-                                 expiresAt: fixedNow.addingTimeInterval(120), clientID: "oaiapp_1", accountID: nil)
+                                 expiresAt: fixedNow.addingTimeInterval(120), clientID: "oaiapp_1", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
     let refreshReply = #"{"access_token":"at_new","refresh_token":"rt_new","expires_in":7200}"#
 
     func makeSession(_ store: some ChatGPTCredentialStore) -> ChatGPTSessionStore {
@@ -171,9 +173,10 @@ struct ChatGPTSessionStoreTests {
     // MARK: Login
 
     func loginReply(nonce: String, access: String = "at_login") -> String {
+        transport.enqueueJSON(ChatGPTIdentity.keysURL.path, testJWKS)
         let idToken = makeJWT(["nonce": nonce, "email": "person@example.com",
                                "https://api.openai.com/auth": ["chatgpt_account_id": "acct-1"]])
-        return #"{"access_token":"\#(access)","refresh_token":"rt_login","id_token":"\#(idToken)","expires_in":3600}"#
+        return #"{"scope":"openid resource.invoke chatgpt.tokens.use.direct","access_token":"\#(access)","refresh_token":"rt_login","id_token":"\#(idToken)","expires_in":3600}"#
     }
 
     func callbackURL(_ attempt: ChatGPTLoginAttempt, clientID: String? = "oaiapp_new") -> URL {
@@ -265,5 +268,65 @@ struct ChatGPTSessionStoreTests {
             try await session.completeLogin(callback: callbackURL(attempt, clientID: "oaiapp_other"), attempt: attempt)
         }
         #expect(transport.requests.isEmpty)
+    }
+
+    @Test func legacySessionRequiresNewLogin() async throws {
+        let legacy = ChatGPTTokens(accessToken: "legacy", refreshToken: "old", idToken: nil,
+                                   expiresAt: .distantFuture, clientID: "legacy", accountID: nil)
+        let session = makeSession(InMemoryChatGPTCredentialStore(tokens: legacy))
+        #expect(await session.isSignedIn == false)
+        await #expect(throws: ChatGPTError.notSignedIn) { try await session.validAccessToken() }
+        #expect(transport.requests.isEmpty)
+    }
+
+    @Test func callbackAfterSignOutCannotRestoreSession() async throws {
+        let store = InMemoryChatGPTCredentialStore()
+        let session = makeSession(store)
+        let attempt = try await session.beginLogin()
+        try await session.signOut()
+        transport.enqueueJSON(Self.tokenPath, loginReply(nonce: attempt.nonce))
+        await #expect(throws: ChatGPTAuthError.cancelled) {
+            try await session.completeLogin(callback: callbackURL(attempt), attempt: attempt)
+        }
+        #expect(store.tokens == nil)
+        #expect(try store.loadClientID() == nil)
+    }
+
+    @Test func missingPlanGrantDoesNotEnableInference() async throws {
+        let store = InMemoryChatGPTCredentialStore()
+        let session = makeSession(store)
+        let attempt = try await session.beginLogin()
+        let reply = loginReply(nonce: attempt.nonce).replacingOccurrences(of: "chatgpt.tokens.use.direct", with: "profile")
+        transport.enqueueJSON(Self.tokenPath, reply)
+        await #expect(throws: ChatGPTAuthError.planPermissionMissing) {
+            try await session.completeLogin(callback: callbackURL(attempt), attempt: attempt)
+        }
+        #expect(store.tokens == nil)
+    }
+
+    @Test func refreshRevocationClearsSession() async throws {
+        let store = InMemoryChatGPTCredentialStore(tokens: expiring)
+        let session = makeSession(store)
+        transport.enqueueJSON(Self.tokenPath, #"{"access_token":"new","scope":"openid profile"}"#)
+        await #expect(throws: ChatGPTError.notSignedIn) { try await session.validAccessToken() }
+        #expect(store.tokens == nil)
+    }
+
+    @Test func malformedRefreshIdentityClearsSession() async throws {
+        let store = InMemoryChatGPTCredentialStore(tokens: expiring)
+        let session = makeSession(store)
+        transport.enqueueJSON(Self.tokenPath, #"{"access_token":"new","id_token":42}"#)
+        await #expect(throws: ChatGPTError.notSignedIn) { try await session.validAccessToken() }
+        #expect(store.tokens == nil)
+    }
+
+    @Test func refreshCannotSwitchIdentity() async throws {
+        let store = InMemoryChatGPTCredentialStore(tokens: expiring)
+        let session = makeSession(store)
+        let token = makeJWT(["aud": "oaiapp_1", "sub": "different"])
+        transport.enqueueJSON(Self.tokenPath, #"{"access_token":"new","id_token":"\#(token)"}"#)
+        transport.enqueueJSON(ChatGPTIdentity.keysURL.path, testJWKS)
+        await #expect(throws: ChatGPTError.notSignedIn) { try await session.validAccessToken() }
+        #expect(store.tokens == nil)
     }
 }

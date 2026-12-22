@@ -8,6 +8,14 @@ public protocol AIHTTPTransport: Sendable {
     func lines(for request: URLRequest) async throws -> (AsyncThrowingStream<String, Error>, HTTPURLResponse)
 }
 
+/// Never forward credentials or request bodies to a redirect target.
+private final class RejectRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 /// Production transport backed by its own `URLSession`. Streams may stay idle for a long time
 /// while the model thinks, so the idle timeout is generous.
 public final class URLSessionAITransport: AIHTTPTransport {
@@ -17,7 +25,7 @@ public final class URLSessionAITransport: AIHTTPTransport {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = idleTimeout
         configuration.urlCache = nil
-        session = URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
     }
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {

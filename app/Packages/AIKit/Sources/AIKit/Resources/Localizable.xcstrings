@@ -117,6 +117,16 @@
         }
       }
     },
+    "Die Nutzung deines ChatGPT-Tarifs wurde nicht freigegeben. Melde dich erneut an und erlaube den Zugriff." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ChatGPT plan access was not granted. Sign in again and allow access."
+          }
+        }
+      }
+    },
     "Keine Verbindung zu ChatGPT." : {
       "localizations" : {
         "en" : {

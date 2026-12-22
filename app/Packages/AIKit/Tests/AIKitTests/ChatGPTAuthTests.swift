@@ -95,24 +95,10 @@ struct ChatGPTAuthTests {
         #expect(!fields.contains { $0.hasPrefix("scope=") })
     }
 
-    @Test func idTokenClaims_decodesNonceEmailAndAccount() {
-        let token = makeJWT([
-            "nonce": "n1", "email": "person@example.com",
-            "https://api.openai.com/auth": ["chatgpt_account_id": "acct-1"],
-        ])
-        let claims = ChatGPTAuth.idTokenClaims(token)
-        #expect(claims?.nonce == "n1")
-        #expect(claims?.email == "person@example.com")
-        #expect(claims?.accountID == "acct-1")
-    }
-
-    @Test func idTokenClaims_garbage_isNil() {
-        #expect(ChatGPTAuth.idTokenClaims("not-a-jwt") == nil)
-    }
-
     @Test func tokens_descriptionRedactsSecrets() {
         let tokens = ChatGPTTokens(accessToken: "secret-access", refreshToken: "secret-refresh", idToken: "secret-id",
-                                   expiresAt: fixedNow, clientID: "oaiapp_1", accountID: nil)
+                                   expiresAt: fixedNow, clientID: "oaiapp_1", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
         #expect(!String(describing: tokens).contains("secret"))
         #expect(!String(reflecting: tokens).contains("secret"))
     }

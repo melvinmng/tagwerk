@@ -30,7 +30,8 @@ struct ChatGPTClientTests {
     static let responsesPath = "/v1/responses"
     static let tokenPath = "/api/accounts/oauth/token"
     let tokens = ChatGPTTokens(accessToken: "at_valid", refreshToken: "rt_valid", idToken: nil,
-                               expiresAt: fixedNow.addingTimeInterval(3600), clientID: "oaiapp_1", accountID: nil)
+                               expiresAt: fixedNow.addingTimeInterval(3600), clientID: "oaiapp_1", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
 
     func makeClient() -> ChatGPTClient {
         let session = ChatGPTSessionStore(store: InMemoryChatGPTCredentialStore(tokens: tokens), transport: transport, now: { fixedNow })

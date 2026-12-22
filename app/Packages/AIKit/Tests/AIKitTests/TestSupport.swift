@@ -124,18 +124,6 @@ extension URLRequest {
     }
 }
 
-/// Builds an unsigned JWT with the given payload claims (the app only decodes it).
-func makeJWT(_ claims: [String: Any]) -> String {
-    func encode(_ object: [String: Any]) -> String {
-        let data = try! JSONSerialization.data(withJSONObject: object)
-        return data.base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-    }
-    return "\(encode(["alg": "none"])).\(encode(claims)).signature"
-}
-
 /// Minimal raw TCP client for driving the loopback server, so requests can be split into chunks.
 enum RawHTTPClient {
     /// Sends `chunks` with a short pause between them and returns the full response text.
