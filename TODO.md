@@ -218,6 +218,10 @@ GitHub-Konto: @melvinmng · bestätigt zuweisbar · geprüft 2026-11-17 · ich
 - [x] [#464](https://github.com/melvinmng/tagwerk/issues/464) Audit: abgeschnittener Text im Wochenrückblick bei AX5/dark prüfen {status: Done; prio: P3 (Medium)}
 - [x] [#476](https://github.com/melvinmng/tagwerk/issues/476) Audit: unbestätigte Befunde ohne Element werden still verworfen {status: Done; prio: P3 (Medium)}
 
+- [ ] [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. {status: Ready; prio: P3 (Medium); aufwand: 1h}
+- [ ] [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. {status: Ready; prio: P3 (Medium); aufwand: 4h}
+- [ ] [#494](https://github.com/melvinmng/tagwerk/issues/494) Nach Abschluss der letzten Änderungen die App-Store-Veröffentlichung unter Distribution in App Store Connect vorbereiten. {status: Ready; prio: P3 (Medium); aufwand: 2h}
+
 ## Notizen
 
 <!-- t3gh:begin -->
@@ -228,6 +232,11 @@ _Automatisch aus [Tagwerk](https://github.com/users/melvinmng/projects/17) erzeu
 ### Backlog (2)
 - [#115](https://github.com/melvinmng/tagwerk/issues/115) Phase 6: Jira als Aufgabenquelle anbinden · @melvinmng · Prio P4 (Low)
 - [#170](https://github.com/melvinmng/tagwerk/issues/170) Apple Watch: Komplikation „Als Nächstes“ und Abhaken · @melvinmng · Prio P4 (Low)
+
+### Bereit (3)
+- [#492](https://github.com/melvinmng/tagwerk/issues/492) TestFlight-Build für alle Testpersonen abschließen und die Verfügbarkeit in Tagwerk intern, Tagwerk Friends & Family und Tagwerk Beta prüfen. · @melvinmng · Prio P3 (Medium) · 1h
+- [#493](https://github.com/melvinmng/tagwerk/issues/493) Rückmeldungen aus der Testrunde auswerten, letzte Änderungen umsetzen und den finalen Build erneut prüfen. · @melvinmng · Prio P3 (Medium) · 4h
+- [#494](https://github.com/melvinmng/tagwerk/issues/494) Nach Abschluss der letzten Änderungen die App-Store-Veröffentlichung unter Distribution in App Store Connect vorbereiten. · @melvinmng · Prio P3 (Medium) · 2h
 
 ### Blockiert (1)
 - [#236](https://github.com/melvinmng/tagwerk/issues/236) App-Sperre im Fokus-Modus · @melvinmng · Prio P4 (Low)
