@@ -122,20 +122,27 @@ private struct EventAlarmRestoreSection: View {
     var body: some View {
         Section {
             // The dialog and the alert hang on the one row of the section: inside a form a section passes its modifiers on to every row.
-            Button("Ursprüngliche Erinnerungen wiederherstellen …") { isConfirming = true }
-                .disabled(restorableCount == 0 || isRestoring)
-                .task { restorableCount = environment.eventAlarmDefaults.restorableCount() }
-                .confirmationDialog("Ursprüngliche Erinnerungen wiederherstellen?", isPresented: $isConfirming, titleVisibility: .visible) {
-                    Button("Wiederherstellen", role: .destructive) { restore() }
-                    Button("Abbrechen", role: .cancel) {}
-                } message: {
-                    Text("Termine, die Tagwerk geändert hat: \(restorableCount)")
+            VStack(alignment: .leading, spacing: 8) {
+                if restorableCount == 0 {
+                    Text("Keine geänderten Termine").foregroundStyle(.secondaryText)
+                } else {
+                    Text("Termine, die Tagwerk geändert hat: \(restorableCount)").font(.headline)
+                    Button("Ursprüngliche Erinnerungen wiederherstellen …") { isConfirming = true }
+                        .disabled(isRestoring)
                 }
-                .alert("Erinnerungen wiederhergestellt", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
-                    Button("OK", role: .cancel) {}
-                } message: {
-                    if let result { Text(Self.summary(of: result)) }
-                }
+            }
+            .task { restorableCount = environment.eventAlarmDefaults.restorableCount() }
+            .confirmationDialog("Ursprüngliche Erinnerungen wiederherstellen?", isPresented: $isConfirming, titleVisibility: .visible) {
+                Button("Wiederherstellen", role: .destructive) { restore() }
+                Button("Abbrechen", role: .cancel) {}
+            } message: {
+                Text("Termine, die Tagwerk geändert hat: \(restorableCount)")
+            }
+            .alert("Erinnerungen wiederhergestellt", isPresented: Binding(get: { result != nil }, set: { if !$0 { result = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                if let result { Text(Self.summary(of: result)) }
+            }
         } footer: {
             Text("Stellt bei allen Terminen, die Tagwerk geändert hat, die Erinnerungen von vorher wieder her. Termine, deren Erinnerungen du seitdem selbst geändert hast, bleiben unverändert. Tagwerk wendet die Liste auf die wiederhergestellten Termine danach nicht erneut an.")
                 .foregroundStyle(.secondaryText)

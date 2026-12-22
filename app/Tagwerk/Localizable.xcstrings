@@ -3334,6 +3334,16 @@
         }
       }
     },
+    "%lld bereits gesperrt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld already locked"
+          }
+        }
+      }
+    },
     "%lld davon ohne Aufwand mit Standarddauer gerechnet": {
       "localizations": {
         "en": {
@@ -3773,6 +3783,16 @@
         }
       }
     },
+    "%lld nicht sperrbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld cannot be locked"
+          }
+        }
+      }
+    },
     "%lld offen": {
       "localizations": {
         "en": {
@@ -3891,6 +3911,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld s"
+          }
+        }
+      }
+    },
+    "%lld unveränderte Zeilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld unchanged lines"
           }
         }
       }
@@ -4023,6 +4053,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld measurements"
+          }
+        }
+      }
+    },
+    "%lld von %lld aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld active"
           }
         }
       }
@@ -4323,6 +4363,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld · %2$@"
+          }
+        }
+      }
+    },
+    "%lld Änderungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld changes"
           }
         }
       }
@@ -5936,6 +5986,7 @@
       }
     },
     "Adresse löschen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9628,6 +9679,16 @@
         }
       }
     },
+    "Bei Stille wird nichts gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is sent during silence."
+          }
+        }
+      }
+    },
     "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
       "localizations": {
         "en": {
@@ -10637,6 +10698,7 @@
       }
     },
     "Buch hat schon eine Notiz": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11988,6 +12050,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your draft"
+          }
+        }
+      }
+    },
+    "Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your draft is only sent when you tap Send."
           }
         }
       }
@@ -14888,6 +14960,16 @@
         }
       }
     },
+    "Eigene Stelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom passage"
+          }
+        }
+      }
+    },
     "Eigene Trainings, noch nicht in Health": {
       "localizations": {
         "en": {
@@ -16677,6 +16759,16 @@
         }
       }
     },
+    "Ersatzstimme": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fallback voice"
+          }
+        }
+      }
+    },
     "Erst die Aufnahme beenden": {
       "localizations": {
         "en": {
@@ -17158,6 +17250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Done"
+          }
+        }
+      }
+    },
+    "Fest vorgegeben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixed"
           }
         }
       }
@@ -17975,6 +18077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Day off"
+          }
+        }
+      }
+    },
+    "Freigaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissions"
           }
         }
       }
@@ -23897,6 +24009,16 @@
         }
       }
     },
+    "Keine geänderten Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No modified events"
+          }
+        }
+      }
+    },
     "Keine neuen Kategorien": {
       "localizations": {
         "en": {
@@ -24483,6 +24605,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Head with brain"
+          }
+        }
+      }
+    },
+    "Kopfzeile ⌄": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header ⌄"
           }
         }
       }
@@ -25966,6 +26098,7 @@
       }
     },
     "Melde dich in Einstellungen › KI mit ChatGPT an, um den Assistenten zu nutzen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -27237,6 +27370,16 @@
         }
       }
     },
+    "Nach dem Sprechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After speaking"
+          }
+        }
+      }
+    },
     "Nach hinten gestellt, damit eine Aufgabe mit höherem Rang noch Platz findet.": {
       "localizations": {
         "en": {
@@ -27507,6 +27650,16 @@
         }
       }
     },
+    "Neu anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create new"
+          }
+        }
+      }
+    },
     "Neu berechnen": {
       "localizations": {
         "en": {
@@ -27553,6 +27706,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "New · %lld"
+          }
+        }
+      }
+    },
+    "Neue Adresse suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search for a new address"
           }
         }
       }
@@ -28109,11 +28272,22 @@
       }
     },
     "Nicht senden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Don’t send"
+          }
+        }
+      }
+    },
+    "Nicht senden. Text im Chatentwurf prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop sending and review the draft in chat."
           }
         }
       }
@@ -29844,6 +30018,16 @@
         }
       }
     },
+    "Ohne erkannten Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When no speech is detected"
+          }
+        }
+      }
+    },
     "Ohne erkennbares Datum": {
       "localizations": {
         "en": {
@@ -30366,6 +30550,16 @@
         }
       }
     },
+    "Pausieren und prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause and review"
+          }
+        }
+      }
+    },
     "Pausiert": {
       "localizations": {
         "en": {
@@ -30377,6 +30571,7 @@
       }
     },
     "Pausiert nach Stille": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32923,6 +33118,7 @@
       }
     },
     "Senden nach Pause": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -33527,6 +33723,16 @@
         }
       }
     },
+    "Spalte %lld ⌄": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %lld ⌄"
+          }
+        }
+      }
+    },
     "Spalte links einfügen": {
       "localizations": {
         "en": {
@@ -33683,6 +33889,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lock"
+          }
+        }
+      }
+    },
+    "Sperren (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock (%lld)"
           }
         }
       }
@@ -34728,6 +34944,16 @@
         }
       }
     },
+    "Suche abbrechen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel search"
+          }
+        }
+      }
+    },
     "Suche auf %lld Tage erweitern": {
       "localizations": {
         "en": {
@@ -34744,6 +34970,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Searching Open Food Facts …"
+          }
+        }
+      }
+    },
+    "Suche leeren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
           }
         }
       }
@@ -34839,6 +35075,7 @@
       }
     },
     "Tag hat schon einen Eintrag": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35253,11 +35490,22 @@
       }
     },
     "Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Bis dahin kannst du „Nicht senden“ tippen. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Tagwerk listens and, after a short pause, sends what you say to ChatGPT. Until then you can tap “Don’t send”. The answer is read aloud, then Tagwerk listens again."
+          }
+        }
+      }
+    },
+    "Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Mit „Pausieren und prüfen“ stoppst du den Versand und öffnest den Entwurf. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk listens and sends your words to ChatGPT after a short pause. Tap “Pause and review” to stop sending and open the draft. After reading the reply aloud, Tagwerk listens again."
           }
         }
       }
@@ -35966,6 +36214,26 @@
         }
       }
     },
+    "Text an Buchnotizen anhängen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Append text to book notes"
+          }
+        }
+      }
+    },
+    "Text an bestehende Einträge anhängen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Append text to existing entries"
+          }
+        }
+      }
+    },
     "Text erkannt": {
       "localizations": {
         "en": {
@@ -35982,6 +36250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recognize text"
+          }
+        }
+      }
+    },
+    "Text senden nach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send text after"
           }
         }
       }
@@ -38818,6 +39096,7 @@
       }
     },
     "Weitere Stimmen laden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40005,6 +40284,16 @@
         }
       }
     },
+    "Zeile %lld ⌄": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Row %lld ⌄"
+          }
+        }
+      }
+    },
     "Zeile %lld, Spalte %lld": {
       "localizations": {
         "de": {
@@ -40781,6 +41070,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Home"
+          }
+        }
+      }
+    },
+    "Zuhause entfernen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove home address"
+          }
+        }
+      }
+    },
+    "Zuhause entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove home address?"
+          }
+        }
+      }
+    },
+    "Zuhören pausieren nach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause listening after"
           }
         }
       }
@@ -42491,6 +42810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "iOS delivers these alerts itself, also in Apple Calendar. Quiet hours do not apply to them."
+          }
+        }
+      }
+    },
+    "iOS-Einstellungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open iOS settings"
           }
         }
       }

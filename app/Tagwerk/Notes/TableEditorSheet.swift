@@ -232,16 +232,18 @@ struct TableEditorSheet: View {
 
     private func barContent(fillsWidth: Bool) -> some View {
         HStack(spacing: 0) {
-            Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
-            Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
-                .disabled(!model.canAddColumn)
             Menu {
                 Button { model.insertRowAbove() } label: { Label("Zeile darüber einfügen", systemImage: "arrow.up.to.line") }
                     .disabled(!model.canInsertRowAbove)
-                Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
-                    .disabled(!model.canAddColumn)
                 Button { model.moveRowUp() } label: { Label("Zeile nach oben", systemImage: "arrow.up") }.disabled(!model.canMoveRowUp)
                 Button { model.moveRowDown() } label: { Label("Zeile nach unten", systemImage: "arrow.down") }.disabled(!model.canMoveRowDown)
+                Button(role: .destructive) { model.deleteRow() } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
+            } label: {
+                Text(model.focus.row == 0 ? String(localized: "Kopfzeile ⌄") : String(localized: "Zeile \(model.focus.row) ⌄")).frame(minHeight: 44).padding(.horizontal, 8)
+            }
+            Menu {
+                Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
+                    .disabled(!model.canAddColumn)
                 Menu("Ausrichtung") {
                     Picker("Ausrichtung", selection: Binding(get: { model.alignmentOfFocusedColumn }, set: { model.setAlignment($0) })) {
                         Text("Links").tag(MarkdownTable.Alignment.left)
@@ -250,12 +252,17 @@ struct TableEditorSheet: View {
                         Text("Keine").tag(MarkdownTable.Alignment.none)
                     }
                 }
-                Button(role: .destructive) { model.deleteRow() } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
                 Button(role: .destructive) { model.deleteColumn() } label: { Label("Spalte löschen", systemImage: "trash") }.disabled(!model.canDeleteColumn)
             } label: {
-                Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                let name = model.text(row: 0, column: model.focus.column)
+                VStack(alignment: .leading) {
+                    Text("Spalte \(model.focus.column + 1) ⌄")
+                    if !name.isEmpty { Text(name).font(.caption).lineLimit(1).frame(maxWidth: 140) }
+                }.frame(minHeight: 44).padding(.horizontal, 8)
             }
-            .accessibilityLabel("Mehr")
+            Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
+            Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
+                .disabled(!model.canAddColumn)
             if fillsWidth { Spacer(minLength: 0) }
             Button { model.advance() } label: { Label("Weiter", systemImage: "arrow.right.to.line").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
         }

@@ -25,7 +25,7 @@ final class BibleStudyStartModel {
     @ObservationIgnored private let today: PlanDay
 
     /// `today` is the routine day (A1); `nil` takes it from the clock of the store.
-    init(store: NoteStore, calendar: Calendar = .tagwerk, locale: Locale = .current, today: PlanDay? = nil) {
+    init(store: NoteStore, calendar: Calendar = .tagwerk, locale: Locale = .current, today: PlanDay? = nil, offersPlan: Bool = true) {
         self.store = store
         self.calendar = calendar
         self.locale = locale
@@ -33,7 +33,7 @@ final class BibleStudyStartModel {
         self.today = day
         let recent = store.recentBookKeys(limit: 3).compactMap(BibleBooks.book(key:))
         recentBooks = recent
-        planOffer = store.readingPlanOffer(today: day, calendar: calendar)
+        planOffer = offersPlan ? store.readingPlanOffer(today: day, calendar: calendar) : nil
         let initial = recent.first ?? BibleBooks.all[0]
         book = initial
         from = Self.start(of: store.suggestion(for: initial))

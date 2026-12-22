@@ -69,8 +69,10 @@ struct BibleReadingPlanPage: View {
         ScrollViewReader { proxy in
             List {
                 headSection(record, plan)
-                sessionSection(record, plan)
                 sectionsList(record, plan)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                sessionSection(record, plan)
             }
             .onAppear {
                 // Without animation, so a UI test and "Bewegung reduzieren" see the list at rest.
@@ -127,7 +129,7 @@ struct BibleReadingPlanPage: View {
 
     @ViewBuilder private func sessionSection(_ record: BibleReadingPlanRecord, _ plan: BibleReadingPlan) -> some View {
         if record.isActive, let next = plan.next, let book = BibleBooks.book(key: record.book) {
-            Section {
+            VStack {
                 if let running = store.latestOpenSession {
                     Button { environment.openBibleSessionNote(running) } label: {
                         Text("Sitzung fortsetzen").frame(maxWidth: .infinity, minHeight: 44)
@@ -143,18 +145,16 @@ struct BibleReadingPlanPage: View {
                     .accessibilityIdentifier("readingPlan.startSession")
                 }
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .padding(.horizontal).padding(.vertical, 8).background(.bar)
         } else if !record.isActive {
-            Section {
+            VStack {
                 Button { isCreating = true } label: {
                     Text("Neuen Leseplan anlegen").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("readingPlan.create")
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .padding(.horizontal).padding(.vertical, 8).background(.bar)
         }
     }
 

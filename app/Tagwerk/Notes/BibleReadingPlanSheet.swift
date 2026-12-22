@@ -61,7 +61,6 @@ struct BibleReadingPlanSheet: View {
             } else {
                 bookSection(model)
             }
-            paceSection(model)
             if !model.isEditing {
                 Section {
                     DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
@@ -69,7 +68,7 @@ struct BibleReadingPlanSheet: View {
                         .accessibilityIdentifier("readingPlan.setup.start")
                 }
             }
-            resultSection(model)
+            paceSection(model)
         }
     }
 
@@ -149,6 +148,7 @@ struct BibleReadingPlanSheet: View {
             .frame(minHeight: 44)
             .accessibilityIdentifier("readingPlan.setup.amount")
             weekdayButtons(model)
+            resultRow(model)
         } header: {
             Text("Pensum")
         } footer: {
@@ -161,6 +161,7 @@ struct BibleReadingPlanSheet: View {
                 if model.unit == .verses {
                     Text("Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.")
                 }
+                Text("Bleibt auf deinem iPhone und geht nie an ChatGPT.")
             }
         }
     }
@@ -205,20 +206,16 @@ struct BibleReadingPlanSheet: View {
         return calendar.weekdaySymbols
     }
 
-    private func resultSection(_ model: BibleReadingPlanSetupModel) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.summary).font(.body.weight(.semibold)).accessibilityIdentifier("readingPlan.setup.summary")
-                if let detail = model.detail {
-                    Text(detail).font(.subheadline).foregroundStyle(.secondaryText).accessibilityIdentifier("readingPlan.setup.detail")
-                }
+    private func resultRow(_ model: BibleReadingPlanSetupModel) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Ergebnis").font(.caption).foregroundStyle(.secondaryText)
+            Text(model.summary).font(.title3.weight(.semibold)).accessibilityIdentifier("readingPlan.setup.summary")
+            if let detail = model.detail {
+                Text(detail).font(.subheadline).foregroundStyle(.secondaryText).accessibilityIdentifier("readingPlan.setup.detail")
             }
-            .frame(minHeight: 44, alignment: .leading)
-        } header: {
-            Text("Ergebnis")
-        } footer: {
-            Text("Bleibt auf deinem iPhone und geht nie an ChatGPT.")
         }
+        .frame(minHeight: 44, alignment: .leading)
+        .listRowBackground(Color.teal.opacity(0.10))
     }
 
     private func startDateBinding(_ model: BibleReadingPlanSetupModel) -> Binding<Date> {

@@ -131,15 +131,16 @@ struct NotionImportView: View {
             if let first = preview.firstDay, let last = preview.lastDay {
                 LabeledContent("Zeitraum", value: Self.period(first, last, calendar: environment.planning.calendar))
             }
-            LabeledContent("Neu", value: "\(counts.newCount)")
+            Text("\(preview.importCount) Änderungen").font(.title2.bold())
+            LabeledContent("Neu anlegen", value: "\(counts.newCount)")
             if counts.conflictCount > 0 {
                 if preview.conflicts.isEmpty {
-                    LabeledContent(String(localized: "Buch hat schon eine Notiz"), value: "\(counts.conflictCount)")
+                    LabeledContent(String(localized: "Text an Buchnotizen anhängen"), value: "\(counts.conflictCount)")
                 } else {
                     NavigationLink {
                         conflictList(preview.conflicts)
                     } label: {
-                        LabeledContent("Tag hat schon einen Eintrag", value: "\(counts.conflictCount)")
+                        LabeledContent("Text an bestehende Einträge anhängen", value: "\(counts.conflictCount)")
                     }
                 }
             }

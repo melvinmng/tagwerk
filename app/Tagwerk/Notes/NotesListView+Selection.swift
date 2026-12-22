@@ -155,8 +155,6 @@ extension NotesListView {
                 .disabled(selection.isEmpty)
                 Spacer()
             }
-            lockSelectionButton(chosen)
-            Spacer()
             let pins = Self.shouldPin(chosen)
             let pinTitle: LocalizedStringKey = pins ? "Anheften" : "Lösen"
             Button(pinTitle) {
@@ -177,7 +175,8 @@ extension NotesListView {
 
     /// "Sperren" locks the chosen notes the rules allow; when every chosen note is locked already, the button removes the mark.
     @ViewBuilder
-    private func lockSelectionButton(_ chosen: [NoteRecord]) -> some View {
+    var lockSelectionButton: some View {
+        let chosen = selection.compactMap { store.note(id: $0) }
         let lock = environment.noteLock
         let privateFolderIDs = NoteFolderRules.privateFolderIDs(in: store.folders().map(\.info))
         let lockable = Self.lockableIDs(of: chosen, privateFolderIDs: privateFolderIDs, settings: lock.protection)
@@ -187,9 +186,16 @@ extension NotesListView {
                 selection = []
             }
         } else {
-            Button("Sperren") {
+            let locked = chosen.filter(\.isLocked).count
+            let excluded = chosen.count - locked - lockable.count
+            if locked > 0 { Text("\(locked) bereits gesperrt").font(.footnote) }
+            if excluded > 0 { Text("\(excluded) nicht sperrbar").font(.footnote) }
+            Button {
                 lock.requestLock(lockable, store: store, introFor: { lockIntroIDs = $0 })
                 selection = []
+            } label: {
+                Label("Sperren (\(lockable.count))", systemImage: "lock")
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .disabled(lockable.isEmpty || !lock.canAuthenticate)
         }

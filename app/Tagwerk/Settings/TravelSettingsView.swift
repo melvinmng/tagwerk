@@ -7,6 +7,8 @@ struct TravelSettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var address: HomeAddressModel?
     @State private var searchTask: Task<Void, Never>?
+    @State private var editingAddress = false
+    @State private var removingAddress = false
     @FocusState private var addressFocused: Bool
 
     var body: some View {
@@ -53,44 +55,74 @@ struct TravelSettingsView: View {
     @ViewBuilder
     private func addressSection(_ model: HomeAddressModel) -> some View {
         @Bindable var model = model
-        Section {
-            HStack {
-                TextField("Straße, Ort", text: $model.query)
-                    .textContentType(.fullStreetAddress)
-                    .submitLabel(.search)
-                    .focused($addressFocused)
-                    .onChange(of: model.query) { _, _ in
-                        // A later keystroke replaces the running search; the model drops the answer of the earlier one.
-                        searchTask?.cancel()
-                        searchTask = Task { await model.queryChanged() }
+        if let saved = environment.settings.homeAddress, !saved.isEmpty {
+            Section {
+                Text(saved)
+                if !editingAddress {
+                    Button("Ändern") {
+                        model.cancelSearch()
+                        editingAddress = true
+                        addressFocused = true
                     }
-                if !model.query.isEmpty {
-                    Button {
-                        Task { await model.clear() }
-                    } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Adresse löschen")
+                    Button("Zuhause entfernen", role: .destructive) { removingAddress = true }
+                        .confirmationDialog("Zuhause entfernen?", isPresented: $removingAddress, titleVisibility: .visible) {
+                            Button("Entfernen", role: .destructive) { Task { await model.clear() } }
+                        }
                 }
+            } header: {
+                Text("Zuhause").foregroundStyle(.secondaryText)
             }
-            ForEach(model.suggestions) { suggestion in
-                Button {
-                    addressFocused = false
-                    Task { await model.choose(suggestion) }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(suggestion.title).foregroundStyle(.primary)
-                        if !suggestion.subtitle.isEmpty {
-                            Text(suggestion.subtitle).font(.subheadline).foregroundStyle(.secondaryText)
+        }
+        if editingAddress || environment.settings.homeAddress?.isEmpty != false {
+            Section {
+                HStack {
+                    TextField("Straße, Ort", text: $model.query)
+                        .textContentType(.fullStreetAddress)
+                        .submitLabel(.search)
+                        .focused($addressFocused)
+                        .onChange(of: model.query) { _, _ in
+                            // A later keystroke replaces the running search; the model drops the answer of the earlier one.
+                            searchTask?.cancel()
+                            searchTask = Task { await model.queryChanged() }
+                        }
+                    if !model.query.isEmpty {
+                        Button {
+                            searchTask?.cancel()
+                            model.cancelSearch()
+                        } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Suche leeren")
+                    }
+                }
+                ForEach(model.suggestions) { suggestion in
+                    Button {
+                        addressFocused = false
+                        Task { await model.choose(suggestion) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(suggestion.title).foregroundStyle(.primary)
+                            if !suggestion.subtitle.isEmpty {
+                                Text(suggestion.subtitle).font(.subheadline).foregroundStyle(.secondaryText)
+                            }
                         }
                     }
                 }
+                statusRow(model)
+                if editingAddress {
+                    Button("Suche abbrechen") {
+                        searchTask?.cancel()
+                        model.cancelSearch()
+                        editingAddress = false
+                    }
+                }
+            } header: {
+                Text("Neue Adresse suchen").foregroundStyle(.secondaryText)
             }
-            statusRow(model)
-        } header: {
-            Text("Zuhause")
-                .foregroundStyle(.secondaryText)
+            .onChange(of: model.status) { _, status in
+                if case .saved = status { editingAddress = false }
+            }
         }
     }
 

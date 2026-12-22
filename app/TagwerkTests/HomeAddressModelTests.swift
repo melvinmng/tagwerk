@@ -74,6 +74,23 @@ struct HomeAddressModelTests {
         #expect(counter.reloads == 0)
     }
 
+    @Test func cancellingSearchPreservesSavedHome() async {
+        suggester.places["1"] = PlaceLookup(latitude: 52.52, longitude: 13.405, description: "Berlin")
+        let model = model()
+        await model.choose(musterstrasse)
+        let saved = settings.homeAddress
+        let latitude = settings.homeLatitude
+        let longitude = settings.homeLongitude
+        #expect(saved != nil)
+        model.query = "Neue Adresse"
+        model.cancelSearch()
+        await model.checkTypedAddress()
+        #expect(model.query.isEmpty && model.suggestions.isEmpty)
+        #expect(settings.homeAddress == saved)
+        #expect(settings.homeLatitude == latitude && settings.homeLongitude == longitude)
+        #expect(counter.reloads == 1)
+    }
+
     @Test func clear_removesTheHome() async {
         settings.homeAddress = "Musterstraße 1, Berlin"
         settings.homeLatitude = 52.52

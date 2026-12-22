@@ -14,12 +14,10 @@ struct AISettingsView: View {
     var body: some View {
         Form {
             accountSection
-            if ai.isSignedIn { modelSection }
-            if ai.isSignedIn, let model = ai.currentModel, !model.reasoningLevels.isEmpty { reasoningSection(model) }
-            if ai.isSignedIn { planningSection }
-            if ai.isSignedIn { PlanningRulesSection() }
             Section {
                 Toggle("Mails von ChatGPT zusammenfassen", isOn: Bindable(environment.settings).mailSummaryConsent)
+            } header: {
+                Text("Freigaben").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Aus einer geteilten Mail macht Tagwerk auf dein Tippen einen Aufgabenvorschlag. Gesendet werden nur Betreff, Absendername und Text.")
                     .foregroundStyle(.secondaryText)
@@ -33,6 +31,10 @@ struct AISettingsView: View {
             Section {
                 NavigationLink("Datenschutzhinweis") { AIPrivacyView() }
             }
+            if ai.isSignedIn { modelSection }
+            if ai.isSignedIn, let model = ai.currentModel, !model.reasoningLevels.isEmpty { reasoningSection(model) }
+            if ai.isSignedIn { planningSection }
+            if ai.isSignedIn { PlanningRulesSection() }
             #if DEBUG
             if ai.isSignedIn { ChatGPTCaptureSection() }
             #endif

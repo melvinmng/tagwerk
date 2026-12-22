@@ -12,6 +12,9 @@ struct BibleStudyStartSheet: View {
 
     @State private var model: BibleStudyStartModel?
 
+    @State private var customModel: BibleStudyStartModel?
+    @State private var usesPlan = true
+
     private enum Wheel { case from, to }
     @State private var openWheel: Wheel?
     @State private var isPickingBook = false
@@ -42,41 +45,36 @@ struct BibleStudyStartSheet: View {
             .onAppear {
                 if model == nil { model = BibleStudyStartModel(store: store, calendar: environment.planning.calendar, locale: locale,
                                                  today: environment.routines.eveningDay) }
+                if model?.planOffer != nil, customModel == nil {
+                    customModel = BibleStudyStartModel(store: store, calendar: environment.planning.calendar, locale: locale,
+                                                       today: environment.routines.eveningDay, offersPlan: false)
+                }
             }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func form(_ model: BibleStudyStartModel) -> some View {
-        Form {
-            if model.planOffer != nil { planSection(model) }
-            Section {
-                chips(model)
-                if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
-            } header: {
-                Text("Buch")
-            }
-            Section {
-                if model.usesFreeText {
-                    TextField("Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
-                        .autocorrectionDisabled()
-                        .frame(minHeight: 44)
-                } else {
-                    fromRow(model)
-                    toRow(model)
+        let selected = usesPlan ? model : (customModel ?? model)
+        return Form {
+            if model.planOffer != nil {
+                Picker("Quelle", selection: $usesPlan) {
+                    Text("Leseplan").tag(true)
+                    Text("Eigene Stelle").tag(false)
                 }
-                Button(model.usesFreeText ? "Räder zeigen" : "Stelle frei eingeben") { model.usesFreeText.toggle() }
-                    .frame(minHeight: 44, alignment: .leading)
-            } header: {
-                Text("Stelle")
-            } footer: {
-                Text("Geht nie an ChatGPT.")
+                .pickerStyle(.segmented)
+                .onChange(of: usesPlan) { _, _ in openWheel = nil }
+            }
+            if usesPlan && model.planOffer != nil {
+                planSection(model)
+            } else {
+                manualSections(customModel ?? model)
             }
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { start(model) } label: {
-                Text(model.startTitle).frame(maxWidth: .infinity, minHeight: 44)
+            Button { start(selected) } label: {
+                Text(selected.startTitle).frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -85,9 +83,35 @@ struct BibleStudyStartSheet: View {
         }
     }
 
+    @ViewBuilder
+    private func manualSections(_ model: BibleStudyStartModel) -> some View {
+        Section {
+            chips(model)
+            if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
+        } header: {
+            Text("Buch")
+        }
+        Section {
+            if model.usesFreeText {
+                TextField("Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 44)
+            } else {
+                fromRow(model)
+                toRow(model)
+            }
+            Button(model.usesFreeText ? "Räder zeigen" : "Stelle frei eingeben") { model.usesFreeText.toggle() }
+                .frame(minHeight: 44, alignment: .leading)
+        } header: {
+            Text("Stelle")
+        } footer: {
+            Text("Geht nie an ChatGPT.")
+        }
+    }
+
     // MARK: Reading plan
 
-    /// The next section of the running plan (#239, LP-B): one tap chooses it, also after another book was picked.
+    /// The selected reading plan is independent of the manual passage.
     private func planSection(_ model: BibleStudyStartModel) -> some View {
         Section {
             Button {
