@@ -1,0 +1,72 @@
+name: Website
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/pages.yml']
+  push:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    name: Check website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check public paths and local links
+        working-directory: website
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit, unquote
+
+          class Links(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key not in ("href", "src") or not value:
+                          continue
+                      link = urlsplit(value)
+                      if link.scheme or link.netloc or not link.path:
+                          continue
+                      target = (page.parent / unquote(link.path)).resolve()
+                      target.relative_to(Path.cwd())
+                      if target.is_dir():
+                          target /= "index.html"
+                      if not target.is_file():
+                          raise SystemExit(f"{page}: broken link {value}")
+
+          for name in ("index.html", "beta/index.html", "privacy/index.html", "privacy/de.html", "icon.png"):
+              if not Path(name).is_file() or not Path(name).stat().st_size:
+                  raise SystemExit(f"Missing or empty file: {name}")
+          for page in Path(".").rglob("*.html"):
+              Links().feed(page.read_text(encoding="utf-8"))
+          PY
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: website
+
+  deploy:
+    needs: site
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

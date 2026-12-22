@@ -25,6 +25,13 @@ class PullRequestDecisionTests(unittest.TestCase):
         self.assertEqual(decide(["docs/plan.md", "README.md", "TODO.md", "app/README.md"]), (False, False, False))
         self.assertIn("only documentation (4 files", ci_changes.decide("pull_request", ["docs/a.md", "b.md", "c.md", "d.md"])["reason"])
 
+    def test_website_skipsAppJobsUnlessAppAlsoChanges(self):
+        site = ["website/index.html", "website/beta/index.html", "website/icon.png", "website/.nojekyll"]
+        self.assertEqual(decide(site), (False, False, False))
+        self.assertEqual(decide(site + ["README.md"]), (False, False, False))
+        self.assertEqual(decide(site + ["app/Tagwerk/App.swift"]), (True, True, False))
+        self.assertEqual(decide(["website-old/index.html"]), (True, True, True))
+
     def test_appSources_runFastAndUiButNoScriptTests(self):
         self.assertEqual(decide(["app/Tagwerk/Plan/PlanView.swift"]), (True, True, False))
         self.assertEqual(decide(["app/Packages/AIKit/Sources/AIKit/Client.swift", "docs/x.md"]), (True, True, False))
