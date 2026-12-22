@@ -115,7 +115,7 @@ final class AdviceUITests: UITestCase {
     /// two place switches with it.
     func testDismissHidesRowAndSettingsSwitchHidesAdvice() {
         tab("Erfassen")
-        onScreen(label: "Tagesstart.*", matching: true).tap()
+        captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let showAnswer = element(AccessibilityID.Advice.showAnswer)
         scrollTo(showAnswer, maxSwipes: 12)

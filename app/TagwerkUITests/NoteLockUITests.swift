@@ -58,16 +58,7 @@ class NoteLockUITestCase: UITestCase {
     /// Opens Einstellungen › Notizen.
     func openNotesSettings(file: StaticString = #filePath, line: UInt = #line) {
         tab("Einstellungen", file: file, line: line)
-        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
-        }
-        XCTAssertTrue(row.exists && row.isHittable, "Settings row Notizen is not reachable", file: file, line: line)
-        row.tap()
+        openSettingsRow("Notizen", fromTop: false, file: file, line: line)
     }
 }
 

@@ -388,6 +388,41 @@ class UITestCase: XCTestCase {
 // MARK: Screens shared by several tests
 
 extension UITestCase {
+    /// The button with a label that starts with `prefix` and can be hit now; the page of "Erfassen" scrolls until it is there:
+    /// up while the row is below the screen, then down when a drag moved it past the top (a row above the screen may not be in the
+    /// tree any more, so scrolling in one direction only would never find the row again). The drags have a fixed length and no
+    /// inertia (`dragPage`), so the page stands still when the next query runs.
+    /// Only a hittable match counts: a row scrolled out of view can stay in the tree.
+    func captureButton(_ prefix: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let query = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
+        let maxSwipesUp = 12
+        let maxSwipesDown = 12
+        var swipesUp = 0
+        var swipesDown = 0
+        var isScrollingUp = true
+        while swipesUp < maxSwipesUp || swipesDown < maxSwipesDown {
+            let matches = query.allElementsBoundByIndex.filter { $0.exists }
+            if let found = matches.first(where: { $0.isHittable }) { return found }
+            // A match above the top edge of the window: scroll back.
+            let window = app.windows.firstMatch.frame
+            if matches.contains(where: { $0.frame.maxY <= window.minY && window.minX <= $0.frame.midX && $0.frame.midX <= window.maxX }) {
+                isScrollingUp = false
+            }
+            if isScrollingUp && swipesUp < maxSwipesUp {
+                dragPage(towardsTop: false)
+                swipesUp += 1
+            } else if swipesDown < maxSwipesDown {
+                isScrollingUp = false
+                dragPage(towardsTop: true)
+                swipesDown += 1
+            } else {
+                break
+            }
+        }
+        XCTFail("\(prefix) is not reachable by scrolling", file: file, line: line)
+        return query.firstMatch
+    }
+
     /// Plugins › Einkaufsliste.
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
@@ -415,7 +450,8 @@ extension UITestCase {
         let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", title, "Routinen und Module")).firstMatch
         if fromTop { for _ in 0..<4 { app.swipeDown() } }
         let groups = ["Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
-                      "Routinen": "Routinen und Module", "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
+                      "Notizen": "Routinen und Module", "Routinen": "Routinen und Module",
+                      "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
             let disclosure = app.buttons[group].firstMatch
             if disclosure.waitForExistence(timeout: Self.timeout), disclosure.value as? String != "Aufgeklappt" {

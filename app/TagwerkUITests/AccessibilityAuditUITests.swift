@@ -45,7 +45,7 @@ final class AccessibilityAuditUITests: UITestCase {
         try audit("Aufgaben")
 
         tab("Erfassen")
-        onScreen(label: "Tagesabschluss.*", matching: true).tap()
+        captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
         try audit("Tagesabschluss")
         tapButton("Abschließen")
