@@ -60,6 +60,16 @@ struct FocusTimerView: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
+                if let dayStart, let departure = upcoming(session, at: date).first(where: isDeparture) {
+                    HStack {
+                        Text(dayStart.addingTimeInterval(Double(departure.startMinutes) * 60), style: .time)
+                            .monospacedDigit()
+                        rowText(departure, dayStart: dayStart, calendar: environment.planning.calendar)
+                    }
+                    .font(.headline).padding(12)
+                    .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
+                    .accessibilityElement(children: .combine)
+                }
                 if snapshot.phase == .finished {
                     Text(FocusTimerText.focusedText(seconds: snapshot.focusedSeconds))
                         .font(.largeTitle.weight(.semibold))
@@ -114,33 +124,45 @@ struct FocusTimerView: View {
         VStack(spacing: 12) {
             if session.taskKey != nil {
                 Button { Task { await focus.finish(.complete) } } label: {
-                    Label("Erledigt", systemImage: "checkmark").frame(maxWidth: .infinity)
+                    Label("Aufgabe abschließen", systemImage: "checkmark").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
             }
             Button { Task { await focus.finish(.keepGoing) } } label: {
-                Label("Weiter", systemImage: "forward.fill").frame(maxWidth: .infinity)
+                Label("Neue Fokusrunde starten", systemImage: "forward.fill").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             if session.taskKey != nil {
                 Button { Task { await focus.finish(.postpone) } } label: {
-                    Label("Verschieben", systemImage: "calendar").frame(maxWidth: .infinity)
+                    Label("Aufgabe verschieben", systemImage: "calendar").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
             }
-            Button("Beenden") { Task { await focus.stop() } }
+            Button("Nur Timer schließen") { Task { await focus.stop() } }
                 .buttonStyle(.borderless)
         }
     }
 
     // MARK: Danach
 
+    private nonisolated func isDeparture(_ row: FocusUpNextRow) -> Bool {
+        if case .departure = row.kind { return true }
+        return false
+    }
+
+    private func upcoming(_ session: FocusTimerModel.Session, at date: Date) -> [FocusUpNextRow] {
+        guard let dayStart else { return [] }
+        return FocusUpNext.rows(timeline: timeline, blockEventID: session.blockEventID,
+                                nowMinutes: Int(date.timeIntervalSince(dayStart) / 60), dayStart: dayStart)
+    }
+
     @ViewBuilder
     private func upNextSection(session: FocusTimerModel.Session, date: Date) -> some View {
         let calendar = environment.planning.calendar
         if let dayStart {
-            let nowMinutes = Int(date.timeIntervalSince(dayStart) / 60)
-            let rows = FocusUpNext.rows(timeline: timeline, blockEventID: session.blockEventID, nowMinutes: nowMinutes, dayStart: dayStart)
+            let all = upcoming(session, at: date)
+            let firstDeparture = all.first(where: isDeparture)
+            let rows = all.filter { $0 != firstDeparture }
             if !rows.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Danach").font(.headline)

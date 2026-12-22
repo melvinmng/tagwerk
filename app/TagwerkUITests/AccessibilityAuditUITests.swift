@@ -52,7 +52,7 @@ final class AccessibilityAuditUITests: UITestCase {
         waitUntilGone(app.navigationBars["Tagesabschluss"])
 
         // The weekly review: its head, the calories and the weight section (the demo data holds no weight, so the hint shows).
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         try auditWeekReview("Wochenrückblick")
         app.navigationBars.buttons.firstMatch.tap()

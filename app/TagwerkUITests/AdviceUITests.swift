@@ -10,6 +10,13 @@ extension UITestCase {
     /// cards in the head of the day lie above the visible part.
     func onScreenElement(_ identifier: String, revealingByScrollingUp: Bool = false, timeout: TimeInterval = UITestCase.timeout,
                          file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        if revealingByScrollingUp && identifier == AccessibilityID.Advice.row {
+            let overview = onScreenElement("planning.day.overview", revealingByScrollingUp: true, file: file, line: line)
+            if overview.value as? String != "Aufgeklappt" {
+                overview.tap()
+                waitUntilScreenIsStable(file: file, line: line)
+            }
+        }
         let query = app.descendants(matching: .any).matching(identifier: identifier)
         func hittable() -> XCUIElement? { query.allElementsBoundByIndex.first { $0.exists && $0.isHittable } }
         if revealingByScrollingUp {

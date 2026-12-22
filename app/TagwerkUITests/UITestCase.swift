@@ -412,8 +412,17 @@ extension UITestCase {
     /// the search goes to the top first; a fresh launch starts at the top already (`fromTop: false`).
     func openSettingsRow(_ title: String, fromTop: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         // Only rows of the list: the tab bar has a button "Erfassen" as well.
-        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label != %@", title, "Routinen und Module")).firstMatch
         if fromTop { for _ in 0..<4 { app.swipeDown() } }
+        let groups = ["Tagesplaner": "Planung und Zeiten", "Einkaufsliste": "Quellen und Zugriff",
+                      "Routinen": "Routinen und Module", "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
+        if let group = groups[title] {
+            let disclosure = app.buttons[group].firstMatch
+            if disclosure.waitForExistence(timeout: Self.timeout), disclosure.value as? String != "Aufgeklappt" {
+                disclosure.tap()
+                waitUntilScreenIsStable()
+            }
+        }
         var steps = 0
         while !(row.exists && row.isHittable), steps < 20 {
             let list = app.collectionViews.firstMatch

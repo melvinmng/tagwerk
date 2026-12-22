@@ -44,10 +44,10 @@ struct MonthView: View {
                     .simultaneousGesture(pageSwipeGesture { model.stepSelectedDay($0.step) })  // over the day: the day
             }
 
-            let deadlines = model.days.flatMap(\.deadlines)
+            let deadlines = model.days.filter { $0.day != model.monthSelection }.flatMap(\.deadlines)
             if !deadlines.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Deadlines").font(.headline)
+                    Text("Fristen an anderen Tagen").font(.headline)
                     ForEach(deadlines) { deadline in
                         HStack {
                             Text(deadline.day.startDate(in: model.calendar).formatted(.dateTime.day().month()))

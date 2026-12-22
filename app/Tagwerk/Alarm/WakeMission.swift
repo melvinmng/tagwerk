@@ -47,17 +47,21 @@ struct WakeMission: View {
                     if !run.preview && run.plan.options.limit > 0 {
                         Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
                     }
-                    Button("Notausstieg", role: .destructive) { exiting = true }
-                        .frame(minHeight: 44)
-                        .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
-                            Button("Beenden", role: .destructive) { finish(emergency: true) }
-                        }
                 }
                 .padding()
                 .disabled(finishing)
             }
             .background(Daylight.night.ignoresSafeArea())
             .tint(Daylight.gold)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Notausstieg", role: .destructive) { exiting = true }
+                        .disabled(finishing)
+                        .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
+                            Button("Beenden", role: .destructive) { finish(emergency: true) }
+                        }
+                }
+            }
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
         }

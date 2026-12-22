@@ -129,6 +129,9 @@ struct WakeList: View {
                         let names = plan.options.steps.map { step in
                             step.repetitions > 1 ? "\(step.repetitions)× \(step.kind.name)" : step.kind.name
                         }
+                        if plan.options.random && names.count > 1 {
+                            Label("Zufällig eine von \(names.count) Challenges", systemImage: "shuffle").font(.caption.bold())
+                        }
                         Text(names.joined(separator: plan.options.random ? " / " : " → "))
                             .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                     }
@@ -418,6 +421,10 @@ struct WakeEditor: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("\(step.repetitions)×").font(.headline).foregroundStyle(.tint)
                     Text(step.kind.name).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    if let missing = step.missingSetup {
+                        Label(missing, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption.bold()).foregroundStyle(.orangeText)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .padding(10)
@@ -429,7 +436,7 @@ struct WakeEditor: View {
             .menuStyle(.borderlessButton)
             .tint(.primary)
             .accessibilityLabel(step.kind.name)
-            .accessibilityValue("\(step.repetitions)×")
+            .accessibilityValue([ "\(step.repetitions)×", step.missingSetup ].compactMap { $0 }.joined(separator: ", "))
             .accessibilityIdentifier("wake.step.\(step.kind.rawValue)")
         }
         addChallenge
@@ -489,11 +496,18 @@ struct WakeEditor: View {
                 Text("Standard").tag(0)
                 Text("Morgenlicht").tag(1)
             }
-            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
-            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+        } footer: {
+            Text("Die Wecklautstärke regelt iOS.")
+        }
+        Section("Challenges in der App") {
+            LabeledContent("Lautstärke", value: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
             Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
-        } footer: { Text("Die Lautstärke gilt für Challenges in der App. Den Systemwecker regelt iOS.") }
+        }
+        Section {
+            ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
+            if plan.options.limit > 0 { ValueStepper("Dauer", value: $plan.options.snooze, in: 1...20, display: ValueStepper.minutesText) }
+        }
     }
 
     private func save() async {

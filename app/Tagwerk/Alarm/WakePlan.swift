@@ -215,6 +215,16 @@ struct WakeListEntry: Identifiable {
 }
 
 extension WakeStep {
+    var missingSetup: String? {
+        guard !ready else { return nil }
+        switch kind {
+        case .code: return String(localized: "Code fehlt")
+        case .photo: return String(localized: "Foto fehlt")
+        case .hunt: return String(localized: "Gegenstand auswählen")
+        default: return nil
+        }
+    }
+
     var motionGoal: Int { difficulty * (kind == .steps ? 10 : kind == .shake ? 4 : 2) }
     var captureGoal: Int { (difficulty + 1) / 2 }
 

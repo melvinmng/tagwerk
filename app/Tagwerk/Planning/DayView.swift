@@ -29,6 +29,8 @@ struct DayView: View {
     @State private var previewOffset: CGFloat = 0
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
+    @State private var expandedDay: PlanDay?
+    @State private var overviewDay: PlanDay?
 
     var body: some View {
         Group {
@@ -115,40 +117,64 @@ struct DayView: View {
     /// Header, deadlines, capacity and all-day events (above the timeline in both modes).
     @ViewBuilder
     private func summary(_ plan: DayPlan) -> some View {
-        PlanIntakeLine(model: model, day: plan.day)
-        // The one new element of phase 7: the morning card or today's focus, in the day view of today only.
-        if model.scope == .day, plan.day == model.today { RoutineCard(model: environment.routines, plan: plan) }
-        if model.scope == .day, plan.day == model.today { WeekPlanningCard(model: environment.routines) }
-        if model.scope == .day, plan.day == model.today { AdviceRow(model: environment.advice) }
+        let today = model.scope == .day && plan.day == model.today
         DeadlineCard(model: model, actions: deadlineActions)
-        DeadlineSuggestionCard(model: model)
-        CapacityCard(model: model, plan: plan) { editingHours = true }
-        if !model.allDayEvents(for: plan).isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    WrappingTextLabel(text: String(localized: "Ganztägig"), style: .caption1,
-                                      color: UIColor(Color.secondaryText), compact: true)
-                    ForEach(model.allDayEvents(for: plan)) { event in
-                        Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                            HStack(spacing: 4) {
-                                WrappingTextLabel(text: event.title, style: .subheadline, compact: true)
-                                if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
-                                    EventReminderMarkView(mark: mark)
-                                }
-                            }
-                            .font(.subheadline)
-                                .padding(.horizontal, 10).padding(.vertical, 5)
-                                // A solid fill instead of a material: the audit measures text on a material against whatever scrolls behind it.
-                                .background(Color(.secondarySystemGroupedBackground), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
-                    }
+        if today {
+            TimelineView(.everyMinute) { _ in
+                let current = model.now()
+                if let event = (plan.events + plan.blocks).filter({ !$0.isAllDay && !$0.isCancelled && $0.start >= current })
+                    .min(by: { $0.start < $1.start }) {
+                    Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("Nächster Termin").font(.caption.bold()).foregroundStyle(.secondaryText)
+                            Text(event.start, style: .time).font(.title.bold()).monospacedDigit()
+                            Text(event.title).font(.headline).multilineTextAlignment(.leading)
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                            .background(Color.teal.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                    }.buttonStyle(.plain)
                 }
             }
-            // The row of pills reaches to the edge of the screen instead of cutting the last pill off at the inset of the page (on a
-            // day with several holidays "Nikolaus" was cut off at the margin, and the audit reported its contrast).
-            .scrollClipDisabled()
+            RoutineCard(model: environment.routines, plan: plan)
+        }
+        let events = model.allDayEvents(for: plan)
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                LabeledContent("Ganztägig", value: String(events.count)).font(.subheadline.bold())
+                ForEach(events.prefix(expandedDay == plan.day ? events.count : 2)) { event in
+                    Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
+                        HStack {
+                            Text(event.title).multilineTextAlignment(.leading)
+                            if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
+                                EventReminderMarkView(mark: mark)
+                            }
+                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }.buttonStyle(.plain).contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
+                }
+                if events.count > 2 {
+                    Button(expandedDay == plan.day ? String(localized: "Weniger") : String(localized: "Alle anzeigen")) {
+                        expandedDay = expandedDay == plan.day ? nil : plan.day
+                    }.buttonStyle(.borderless)
+                }
+            }
+        }
+        DeadlineSuggestionCard(model: model)
+        CapacityCard(model: model, plan: plan) { editingHours = true }
+        if today {
+            Button {
+                overviewDay = overviewDay == plan.day ? nil : plan.day
+            } label: {
+                Label("Tagesübersicht", systemImage: overviewDay == plan.day ? "chevron.up" : "chevron.down")
+                    .frame(minHeight: 44)
+            }.buttonStyle(.borderless)
+                .accessibilityIdentifier("planning.day.overview")
+                .accessibilityValue(overviewDay == plan.day ? Text("Aufgeklappt") : Text("Eingeklappt"))
+        }
+        if !today || overviewDay == plan.day {
+            PlanIntakeLine(model: model, day: plan.day)
+            if today {
+                WeekPlanningCard(model: environment.routines)
+                AdviceRow(model: environment.advice)
+            }
         }
     }
 

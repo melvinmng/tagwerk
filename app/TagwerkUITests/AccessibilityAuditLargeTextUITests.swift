@@ -24,21 +24,19 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         try audit("Aufgaben")
 
         tab("Erfassen")
-        // The budget line heads the page. The row of the weekly review lies below the screen in the largest text size, and the list
-        // builds it only when it scrolls in (the neighbouring day pages are out of the accessibility tree, so they no longer hold a copy).
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.budgetLine).firstMatch
-            .waitForExistence(timeout: Self.timeout), "The budget line of \"Erfassen\" did not appear")
+        // At AX5 the quick entry controls precede the daily totals.
+        let budget = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.budgetLine).firstMatch
+        XCTAssertTrue(app.buttons["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         try audit("Erfassen")
+        dragUpUntilHittable(budget)
+        XCTAssertTrue(budget.isHittable, "The budget line is not reachable")
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5/dark Erfassen (Tagesbilanz)", for: [.textClipped])
 
-        // Scroll until the row is on screen and can be tapped.
-        let reviewEntries = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Wochenrückblick, Woche.*"))
-        var reviewEntry: XCUIElement?
-        for _ in 0..<8 where reviewEntry == nil {
-            reviewEntry = reviewEntries.allElementsBoundByIndex.first { $0.isHittable }
-            if reviewEntry == nil { app.swipeUp() }
-        }
-        XCTAssertNotNil(reviewEntry, "The row of the weekly review is not reachable by scrolling")
-        reviewEntry?.tap()
+        let reviewEntry = app.buttons["Wochenrückblick"].firstMatch
+        XCTAssertTrue(reviewEntry.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(reviewEntry.isHittable, "The weekly review toolbar button is not reachable")
+        reviewEntry.tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         try audit("Wochenrückblick")
         dragUpUntilHittable(app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch)

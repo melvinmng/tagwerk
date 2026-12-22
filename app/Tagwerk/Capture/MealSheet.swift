@@ -280,7 +280,7 @@ struct MealSheet: View {
                             dismiss()
                         }
                     } label: {
-                        Image(systemName: "plus.circle.fill").font(.title3)
+                        Label("Jetzt", systemImage: "plus.circle.fill").font(.subheadline.bold()).frame(minHeight: 44)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("\(meal.title) jetzt erfassen")
@@ -288,9 +288,8 @@ struct MealSheet: View {
             }
         } header: {
             Text("Zuletzt und häufig")
-        } footer: {
             if !suggestions.isEmpty {
-                Text("„＋“ erfasst die Mahlzeit sofort für jetzt. Tippe auf die Zeile, um sie vorher anzupassen.")
+                Text("Tippe zum Anpassen auf die Zeile. „Jetzt“ speichert sofort.")
             }
         }
     }

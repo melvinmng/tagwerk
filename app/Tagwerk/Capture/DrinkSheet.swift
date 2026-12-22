@@ -82,7 +82,7 @@ struct DrinkSheet: View {
     }
 }
 
-private struct DrinkEditSheet: View {
+struct DrinkEditSheet: View {
     @State var drink: DrinkValue
     let onSave: (DrinkValue) -> Void
     @Environment(\.dismiss) private var dismiss

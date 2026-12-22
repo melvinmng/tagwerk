@@ -38,15 +38,7 @@ final class RoutineUITests: UITestCase {
     /// RO3: with the place set to "In beiden", the morning start offers Bible Study, and no journal row.
     func testMorningShowsBibleStudyWhenOfferedThere() {
         tab("Einstellungen")
-        let row = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Routinen")).firstMatch
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
-        }
-        row.tap()
+        openSettingsRow("Routinen", fromTop: false)
         // BS6: the place of Bible Study is chosen on its own page.
         let page = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study")).firstMatch
         scrollTo(page)
@@ -116,7 +108,7 @@ final class RoutineUITests: UITestCase {
     /// RO8b: the questions of the weekly reflection stay above their fields, also after something was typed.
     func testReflectionQuestionsStayVisibleWithAnswer() {
         tab("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
@@ -134,7 +126,7 @@ final class RoutineUITests: UITestCase {
     /// RO12b: "Überspringen" goes on to the next step; the bar and the heading name it.
     func testSkipAdvancesWithoutSaving() {
         tab("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
         scrollTo(start)
         start.tap()

@@ -52,6 +52,7 @@ struct NewTaskSheet: View {
     @State private var listID: String?
     @State private var reminderLists: [TaskContainer] = []
     @State private var catalog: GitHubCatalog?
+    @State private var editingAssignment = false
     @State private var repository: String?
     @State private var projectIDs: Set<String> = []
     @State private var projectsEdited = false
@@ -140,25 +141,41 @@ struct NewTaskSheet: View {
 
                 Section {
                     TextField("Titel", text: $title)
-                    TextField("Notiz", text: $notes, axis: .vertical)
-                        .keyboardDoneButton()
+                    if target != .github {
+                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                    }
                 }
 
                 if target == .github {
                     Section {
-                        RepositoryChoiceRow(repositories: catalog?.repositories ?? [], selection: $repository, isLoading: isLoadingCatalog)
-                        ProjectChoiceRow(projects: catalog?.projects ?? [],
-                                         linkedProjectIDs: linkedProjectIDs, linkedRepository: repository,
-                                         selection: $projectIDs, edited: $projectsEdited)
-                        if !startStatusOptions.isEmpty {
-                            Picker("Status", selection: $startStatus) {
-                                ForEach(startStatusOptions, id: \.self) { Text($0).tag(Optional($0)) }
+                        if let repository, gitHubError == nil, !editingAssignment {
+                            Button { editingAssignment = true } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Label(repository, systemImage: "pencil").font(.headline)
+                                    let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
+                                    let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
+                                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                }
+                            }.buttonStyle(.borderless)
+                            .accessibilityIdentifier("task.github.assignment")
+                        } else {
+                            RepositoryChoiceRow(repositories: catalog?.repositories ?? [], selection: $repository, isLoading: isLoadingCatalog)
+                            ProjectChoiceRow(projects: catalog?.projects ?? [],
+                                             linkedProjectIDs: linkedProjectIDs, linkedRepository: repository,
+                                             selection: $projectIDs, edited: $projectsEdited)
+                            if !startStatusOptions.isEmpty {
+                                Picker("Status", selection: $startStatus) {
+                                    ForEach(startStatusOptions, id: \.self) { Text($0).tag(Optional($0)) }
+                                }
+                            }
+                            AssigneeSelectionRow(candidates: assigneeCandidates, me: gitHub?.login, load: assigneeLoad,
+                                                 selection: Binding(get: { assignees },
+                                                                    set: { assignees = $0; assigneesChosen = true }),
+                                                 isEnabled: repository != nil, showsDefaultMe: !assigneesChosen)
+                            if repository != nil && gitHubError == nil {
+                                Button("Fertig") { editingAssignment = false }
                             }
                         }
-                        AssigneeSelectionRow(candidates: assigneeCandidates, me: gitHub?.login, load: assigneeLoad,
-                                             selection: Binding(get: { assignees },
-                                                                set: { assignees = $0; assigneesChosen = true }),
-                                             isEnabled: repository != nil, showsDefaultMe: !assigneesChosen)
                     } footer: {
                         if let gitHubError {
                             Text(gitHubError)
@@ -214,6 +231,11 @@ struct NewTaskSheet: View {
                 .onChange(of: hasDue) { _, isOn in
                     // A repeating task needs a due date (plan §6, rule 3).
                     if !isOn { recurrence = nil }
+                }
+                if target == .github {
+                    Section {
+                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)

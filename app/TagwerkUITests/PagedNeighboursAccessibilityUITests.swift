@@ -62,9 +62,9 @@ final class PagedNeighboursAccessibilityUITests: UITestCase {
 
     func testCaptureAndWeekReview() throws {
         tab("Erfassen")
-        waitFor("Wochenrückblick, Woche")
+        waitFor("Wochenrückblick")
         try assertNoNeighbourElements("Erfassen")
-        onScreen(label: "Wochenrückblick, Woche.*", matching: true).tap()
+        onScreen(label: "Wochenrückblick", matching: true).tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         try assertNoNeighbourElements("Wochenrückblick")
     }

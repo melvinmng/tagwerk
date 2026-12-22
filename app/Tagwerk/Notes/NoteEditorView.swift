@@ -85,6 +85,17 @@ struct NoteEditorView: View {
 
     private func editorBody(_ note: NoteRecord?) -> some View {
         content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let note, mode == .view, isRecipeNote(note) {
+                    Button {
+                        saveText()
+                        isAddingToShopping = true
+                    } label: {
+                        Label("Zutaten auf die Einkaufsliste", systemImage: "cart.badge.plus")
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                    }.buttonStyle(.bordered).padding(.horizontal).background(.background)
+                }
+            }
             .navigationTitle(title(of: note))
             .navigationBarTitleDisplayMode(.inline)
             // The running Bible Study session of this note (BS1b); it takes no space without one.

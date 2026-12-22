@@ -85,10 +85,14 @@ struct WakeTests {
     @Test func configurationRequiresLocalReferences() {
         for kind in [WakeChallenge.code, .photo, .hunt] {
             let step = WakeStep(kind: kind)
+            #expect(step.missingSetup != nil)
             #expect(!WakeOptions(steps: [step]).ready)
             #expect(!WakeOptions(verify: true, verificationStep: step).ready)
             #expect(WakeOptions(verificationStep: step).ready)
         }
+        #expect(WakeStep(kind: .hunt, targets: [.chair]).missingSetup == nil)
+        #expect(WakeStep(kind: .photo, reference: Data([1])).missingSetup == nil)
+        #expect(WakeStep(kind: .code, barcode: "1234").missingSetup == nil)
         #expect(WakeStep(kind: .hunt, targets: [.chair]).ready)
         #expect(WakeStep(kind: .code, barcode: "1234").ready)
     }

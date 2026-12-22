@@ -28,144 +28,22 @@ struct SettingsView: View {
                 }
             } else {
             Form {
-                PlanningSettingsSection(calendars: $calendars)
-                    .id(SettingsAnchor.planning)
-
+                area(.planning, "Planung und Zeiten", icon: "calendar")
+                if expanded == .planning { planningRows }
+                area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below")
+                if expanded == .sources { sourcesRows }
+                area(.modules, "Routinen und Module", icon: "square.grid.2x2")
+                if expanded == .modules { modulesRows }
+                area(.notifications, "Benachrichtigungen", icon: "bell")
+                if expanded == .notifications { notificationsRows }
                 Section {
-                    DatePicker("Beginn", selection: time($settings.lunchStartMinutes), displayedComponents: .hourAndMinute)
-                        .id(SettingsAnchor.lunch)
-                    ValueStepper("Dauer", value: $settings.lunchDurationMinutes, in: 0...180, step: 15, kind: .durationMinutes,
-                                 unit: "min", display: ValueStepper.minutesText)
-                } header: {
-                    Text("Mittagspause")
-                        .foregroundStyle(.secondaryText)
-                }
-
-                Section {
-                    ValueStepper("Puffer", value: $settings.bufferMinutes, in: 0...60, step: 5, kind: .durationMinutes,
-                                 unit: "min", display: ValueStepper.minutesText)
-                        .id(SettingsAnchor.buffer)
-                } footer: {
-                    Text("Abstand zwischen Terminen und eingeplanten Aufgaben.")
-                        .foregroundStyle(.secondaryText)
-                }
-
-                Section {
-                    NavigationLink(value: SettingsDestination.calendars) {
-                        LabeledContent("Kalender", value: summary(settings.selectedCalendarIDs, all: calendars,
-                                                                  fallback: CalendarSelection.defaultSelected(calendars)))
-                    }
-                    NavigationLink(value: SettingsDestination.reminderLists) {
-                        LabeledContent("Erinnerungslisten",
-                                       value: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
-                                                                       shopping: settings.shoppingListID))
-                    }
-                    NavigationLink(value: SettingsDestination.shopping) {
-                        LabeledContent("Einkaufsliste", value: shoppingListSummary)
-                    }
-                } header: {
-                    Text("Quellen")
-                        .foregroundStyle(.secondaryText)
-                }
-
-                GitHubSettingsSection()
-                    .id(SettingsAnchor.github)
-
-                Section {
-                    NavigationLink(value: SettingsDestination.ai) {
-                        LabeledContent("KI", value: aiSummary)
-                    }
-                }
-
-                Section {
-                    NavigationLink(value: SettingsDestination.capture) {
-                        LabeledContent("Erfassen", value: IntakeFormat.goalSummary(
-                            kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
-                            workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
-                    }
-                }
-
-                Section {
-                    NavigationLink(value: SettingsDestination.routines) {
-                        LabeledContent("Routinen", value: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
-                    }
-                    NavigationLink(value: SettingsDestination.friends) {
-                        LabeledContent("Freunde", value: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
-                    }
-                    NavigationLink(value: SettingsDestination.notes) {
-                        LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
-                    }
-                    NavigationLink(value: SettingsDestination.finance) {
-                        LabeledContent("Finanzen", value: FinanceSettingsView.summary(enabled: settings.financeEnabled))
-                    }
                     NavigationLink(value: SettingsDestination.backup) {
                         LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
-                    }
-                    NavigationLink(value: SettingsDestination.focus) {
-                        LabeledContent("Fokus-Timer", value: FocusTimerText.settingsSummary(settings.focusTimerSettings))
-                    }
-                    NavigationLink(value: SettingsDestination.siri) {
-                        LabeledContent("Siri & Kurzbefehle", value: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
                     }
                     NavigationLink(value: SettingsDestination.languages) {
                         LabeledContent("Sprachen", value: LanguageSettingsText.summary(settings.contentLanguages))
                     }
                 }
-
-                Section {
-                    NavigationLink(value: SettingsDestination.reminderDefaults) {
-                        LabeledContent("Standard-Erinnerungen",
-                                       value: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
-                                                                   subject: .task, locale: .current, calendar: .tagwerk))
-                    }
-                    Toggle("GitHub-Issues", isOn: $settings.githubTaskNotifications)
-                        .id(SettingsAnchor.notifications)
-                    Toggle("Erinnerungen", isOn: $settings.reminderTaskNotifications)
-                    Toggle("Lokale Aufgaben", isOn: $settings.localTaskNotifications)
-                    Toggle("Deadline-Termine", isOn: $settings.deadlineCalendarNotifications)
-                    Toggle("Wiedervorlagen", isOn: $settings.waitingFollowUpNotifications)
-                        .accessibilityIdentifier(AccessibilityID.SettingsWaiting.followUpSwitch)
-                    Picker("Nachfassen vorausgewählt", selection: $settings.waitingDefaultChoice) {
-                        ForEach(WaitingDefaultFollowUp.options, id: \.self) { days in
-                            Text(WaitingDefaultFollowUp.title(days: days)).tag(days)
-                        }
-                    }
-                    .id(SettingsAnchor.waitingFollowUp)
-                    .accessibilityIdentifier(AccessibilityID.SettingsWaiting.defaultFollowUp)
-                    NavigationLink(value: SettingsDestination.quietHours) {
-                        LabeledContent("Ruhezeiten", value: QuietHoursSettingsView.summary(settings))
-                    }
-                } header: {
-                    Text("Benachrichtigungen")
-                        .foregroundStyle(.secondaryText)
-                } footer: {
-                    Text(notificationFooter)
-                        .foregroundStyle(.secondaryText)
-                }
-
-                Section {
-                    accessRow("Erinnerungen", state: environment.gateway.accessState) {
-                        _ = try? await environment.gateway.requestAccess()
-                    }
-                    .id(SettingsAnchor.access)
-                    accessRow("Kalender", state: environment.gateway.calendarAccessState) {
-                        _ = try? await environment.gateway.requestCalendarAccess()
-                    }
-                    accessRow("Benachrichtigungen", state: notificationAccess,
-                              settingsURL: UIApplication.openNotificationSettingsURLString) {
-                        await environment.notifications.requestAuthorization()
-                    }
-                    healthRow
-                    stepsRow
-                } header: {
-                    Text("Zugriff")
-                        .foregroundStyle(.secondaryText)
-                } footer: {
-                    Text(healthFooter)
-                        .foregroundStyle(.secondaryText)
-                }
-                .id(accessRevision)
-
                 Section {
                     let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
                     if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
@@ -184,6 +62,12 @@ struct SettingsView: View {
             .textInputAutocapitalization(.never)
             .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
                 guard let anchor else { return }
+                switch anchor {
+                case .planning, .lunch, .buffer: expanded = .planning
+                case .github, .access: expanded = .sources
+                case .notifications, .waitingFollowUp: expanded = .notifications
+                case .setup: expanded = nil
+                }
                 // The list is laid out again after the search closes; scrolling right away misses the row.
                 Task {
                     try? await Task.sleep(for: .milliseconds(350))
@@ -207,6 +91,166 @@ struct SettingsView: View {
                 Task { await environment.taskList.reload() }
             }
             }
+        }
+    }
+
+    private enum Area { case planning, sources, modules, notifications }
+    @State private var expanded: Area?
+
+    private func area(_ key: Area, _ title: LocalizedStringKey, icon: String) -> some View {
+        Button {
+            withAnimation { expanded = expanded == key ? nil : key }
+        } label: {
+            HStack {
+                Label(title, systemImage: icon)
+                Spacer()
+                Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
+                    .font(.footnote.bold()).accessibilityHidden(true)
+            }.frame(minHeight: 44)
+        }.accessibilityValue(expanded == key ? Text("Aufgeklappt") : Text("Eingeklappt"))
+    }
+
+    @ViewBuilder private var planningRows: some View {
+        @Bindable var settings = environment.settings
+        PlanningSettingsSection(calendars: $calendars)
+            .id(SettingsAnchor.planning)
+
+        Section {
+            DatePicker("Beginn", selection: time($settings.lunchStartMinutes), displayedComponents: .hourAndMinute)
+                .id(SettingsAnchor.lunch)
+            ValueStepper("Dauer", value: $settings.lunchDurationMinutes, in: 0...180, step: 15, kind: .durationMinutes,
+                         unit: "min", display: ValueStepper.minutesText)
+        } header: {
+            Text("Mittagspause")
+                .foregroundStyle(.secondaryText)
+        }
+
+        Section {
+            ValueStepper("Puffer", value: $settings.bufferMinutes, in: 0...60, step: 5, kind: .durationMinutes,
+                         unit: "min", display: ValueStepper.minutesText)
+                .id(SettingsAnchor.buffer)
+        } footer: {
+            Text("Abstand zwischen Terminen und eingeplanten Aufgaben.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    @ViewBuilder private var sourcesRows: some View {
+        @Bindable var settings = environment.settings
+        Section {
+            NavigationLink(value: SettingsDestination.calendars) {
+                LabeledContent("Kalender", value: summary(settings.selectedCalendarIDs, all: calendars,
+                                                          fallback: CalendarSelection.defaultSelected(calendars)))
+            }
+            NavigationLink(value: SettingsDestination.reminderLists) {
+                LabeledContent("Erinnerungslisten",
+                               value: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
+                                                               shopping: settings.shoppingListID))
+            }
+            NavigationLink(value: SettingsDestination.shopping) {
+                LabeledContent("Einkaufsliste", value: shoppingListSummary)
+            }
+        } header: {
+            Text("Quellen")
+                .foregroundStyle(.secondaryText)
+        }
+
+        GitHubSettingsSection()
+            .id(SettingsAnchor.github)
+
+        Section {
+            accessRow("Erinnerungen", state: environment.gateway.accessState) {
+                _ = try? await environment.gateway.requestAccess()
+            }
+            .id(SettingsAnchor.access)
+            accessRow("Kalender", state: environment.gateway.calendarAccessState) {
+                _ = try? await environment.gateway.requestCalendarAccess()
+            }
+            accessRow("Benachrichtigungen", state: notificationAccess,
+                      settingsURL: UIApplication.openNotificationSettingsURLString) {
+                await environment.notifications.requestAuthorization()
+            }
+            healthRow
+            stepsRow
+        } header: {
+            Text("Zugriff")
+                .foregroundStyle(.secondaryText)
+        } footer: {
+            Text(healthFooter)
+                .foregroundStyle(.secondaryText)
+        }
+        .id(accessRevision)
+    }
+
+    @ViewBuilder private var modulesRows: some View {
+        @Bindable var settings = environment.settings
+        Section {
+            NavigationLink(value: SettingsDestination.ai) {
+                LabeledContent("KI", value: aiSummary)
+            }
+        }
+
+        Section {
+            NavigationLink(value: SettingsDestination.capture) {
+                LabeledContent("Erfassen", value: IntakeFormat.goalSummary(
+                    kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
+                    workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+            }
+        }
+
+        Section {
+            NavigationLink(value: SettingsDestination.routines) {
+                LabeledContent("Routinen", value: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
+            }
+            NavigationLink(value: SettingsDestination.friends) {
+                LabeledContent("Freunde", value: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+            }
+            NavigationLink(value: SettingsDestination.notes) {
+                LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
+            }
+            NavigationLink(value: SettingsDestination.finance) {
+                LabeledContent("Finanzen", value: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+            }
+            NavigationLink(value: SettingsDestination.focus) {
+                LabeledContent("Fokus-Timer", value: FocusTimerText.settingsSummary(settings.focusTimerSettings))
+            }
+            NavigationLink(value: SettingsDestination.siri) {
+                LabeledContent("Siri & Kurzbefehle", value: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
+            }
+        }
+    }
+
+    @ViewBuilder private var notificationsRows: some View {
+        @Bindable var settings = environment.settings
+        Section {
+            NavigationLink(value: SettingsDestination.reminderDefaults) {
+                LabeledContent("Standard-Erinnerungen",
+                               value: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
+                                                           subject: .task, locale: .current, calendar: .tagwerk))
+            }
+            Toggle("GitHub-Issues", isOn: $settings.githubTaskNotifications)
+                .id(SettingsAnchor.notifications)
+            Toggle("Erinnerungen", isOn: $settings.reminderTaskNotifications)
+            Toggle("Lokale Aufgaben", isOn: $settings.localTaskNotifications)
+            Toggle("Deadline-Termine", isOn: $settings.deadlineCalendarNotifications)
+            Toggle("Wiedervorlagen", isOn: $settings.waitingFollowUpNotifications)
+                .accessibilityIdentifier(AccessibilityID.SettingsWaiting.followUpSwitch)
+            Picker("Nachfassen vorausgewählt", selection: $settings.waitingDefaultChoice) {
+                ForEach(WaitingDefaultFollowUp.options, id: \.self) { days in
+                    Text(WaitingDefaultFollowUp.title(days: days)).tag(days)
+                }
+            }
+            .id(SettingsAnchor.waitingFollowUp)
+            .accessibilityIdentifier(AccessibilityID.SettingsWaiting.defaultFollowUp)
+            NavigationLink(value: SettingsDestination.quietHours) {
+                LabeledContent("Ruhezeiten", value: QuietHoursSettingsView.summary(settings))
+            }
+        } header: {
+            Text("Benachrichtigungen")
+                .foregroundStyle(.secondaryText)
+        } footer: {
+            Text(notificationFooter)
+                .foregroundStyle(.secondaryText)
         }
     }
 

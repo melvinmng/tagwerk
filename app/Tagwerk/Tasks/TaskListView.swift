@@ -52,6 +52,18 @@ struct TaskListView: View {
                     .listRowInsets(EdgeInsets())
                 }
 
+                if waitingCount > 0 && !isSelecting {
+                    Button {
+                        environment.settings.waitingSectionExpanded = true
+                        Task { @MainActor in
+                            await Task.yield()
+                            withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
+                        }
+                    } label: {
+                        Label("Wartend · \(waitingCount)", systemImage: "arrow.down.to.line")
+                    }.buttonStyle(.borderless)
+                }
+
                 ForEach(problemSources, id: \.self) { source in
                     SourceProblemRow(
                         source: source,

@@ -896,6 +896,16 @@
       },
       "shouldTranslate": false
     },
+    "%@ sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save %@"
+          }
+        }
+      }
+    },
     "%@ sind schon bei %@ vergeben und hier nicht wählbar.": {
       "localizations": {
         "de": {
@@ -6572,6 +6582,16 @@
         }
       }
     },
+    "Alle anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
+          }
+        }
+      }
+    },
     "Alle auf morgen": {
       "localizations": {
         "en": {
@@ -8429,6 +8449,16 @@
         }
       }
     },
+    "Aufgabe abschließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete task"
+          }
+        }
+      }
+    },
     "Aufgabe angelegt": {
       "localizations": {
         "en": {
@@ -8677,6 +8707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tasks completed before the weekly review existed have no date and are missing from the weeks."
+          }
+        }
+      }
+    },
+    "Aufgeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
           }
         }
       }
@@ -10624,6 +10664,16 @@
         }
       }
     },
+    "Challenges in der App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app challenges"
+          }
+        }
+      }
+    },
     "ChatGPT": {
       "localizations": {
         "en": {
@@ -10846,6 +10896,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scan code"
+          }
+        }
+      }
+    },
+    "Code fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code missing"
           }
         }
       }
@@ -13139,6 +13199,7 @@
       }
     },
     "Die Lautstärke gilt für Challenges in der App. Den Systemwecker regelt iOS.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13700,6 +13761,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The suggestions were revised."
+          }
+        }
+      }
+    },
+    "Die Wecklautstärke regelt iOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS controls the alarm volume."
           }
         }
       }
@@ -15010,6 +15081,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear text"
+          }
+        }
+      }
+    },
+    "Eingeklappt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
           }
         }
       }
@@ -17629,6 +17710,16 @@
         }
       }
     },
+    "Foto fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo missing"
+          }
+        }
+      }
+    },
     "Foto vom Etikett auswählen": {
       "localizations": {
         "en": {
@@ -17991,6 +18082,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deadline: %@, %@"
+          }
+        }
+      }
+    },
+    "Fristen an anderen Tagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadlines on other days"
           }
         }
       }
@@ -18782,6 +18883,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cross-check"
+          }
+        }
+      }
+    },
+    "Gegenstand auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an object"
           }
         }
       }
@@ -22337,6 +22448,16 @@
         }
       }
     },
+    "Jetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        }
+      }
+    },
     "Jetzt melden": {
       "localizations": {
         "en": {
@@ -24882,6 +25003,26 @@
         }
       }
     },
+    "Letzten Eintrag bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit latest entry"
+          }
+        }
+      }
+    },
+    "Letzter Eintrag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest entry"
+          }
+        }
+      }
+    },
     "Letzter Tag": {
       "extractionState": "stale",
       "localizations": {
@@ -27313,6 +27454,16 @@
         }
       }
     },
+    "Neue Fokusrunde starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start another focus session"
+          }
+        }
+      }
+    },
     "Neue Gewohnheit": {
       "localizations": {
         "en": {
@@ -28729,6 +28880,16 @@
         }
       }
     },
+    "Nur Timer schließen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close timer only"
+          }
+        }
+      }
+    },
     "Nur als Rezept speichern": {
       "localizations": {
         "en": {
@@ -29034,6 +29195,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next day"
+          }
+        }
+      }
+    },
+    "Nächster Termin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next event"
           }
         }
       }
@@ -30322,6 +30493,16 @@
         }
       }
     },
+    "Planung und Zeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning and times"
+          }
+        }
+      }
+    },
     "Planungsvorgaben · %lld von %lld": {
       "localizations": {
         "de": {
@@ -30970,6 +31151,16 @@
         }
       }
     },
+    "Quellen und Zugriff": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources and permissions"
+          }
+        }
+      }
+    },
     "Quellen, Erinnerungen, Listen, Aufgaben": {
       "localizations": {
         "en": {
@@ -31566,6 +31757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Routines (morning start, evening checklist)"
+          }
+        }
+      }
+    },
+    "Routinen und Module": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routines and modules"
           }
         }
       }
@@ -34785,6 +34986,16 @@
         }
       }
     },
+    "Tagesprotokoll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day log"
+          }
+        }
+      }
+    },
     "Tagesroutine": {
       "localizations": {
         "en": {
@@ -34811,6 +35022,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Morning start · %@"
+          }
+        }
+      }
+    },
+    "Tagesübersicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day overview"
           }
         }
       }
@@ -35622,6 +35843,16 @@
         }
       }
     },
+    "Text teilen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share text"
+          }
+        }
+      }
+    },
     "Text wird erkannt …": {
       "localizations": {
         "en": {
@@ -35698,6 +35929,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Under “Focus filters”, tap “Add filter” and choose “Tagwerk”."
+          }
+        }
+      }
+    },
+    "Tippe zum Anpassen auf die Zeile. „Jetzt“ speichert sofort.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the row to adjust the meal. “Now” logs it immediately."
           }
         }
       }
@@ -37931,6 +38172,16 @@
         }
       }
     },
+    "Wartend · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting · %lld"
+          }
+        }
+      }
+    },
     "Wartestatus geändert. Bitte neu planen.": {
       "localizations": {
         "en": {
@@ -38392,6 +38643,7 @@
       }
     },
     "Weitere Optionen …": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -38891,6 +39143,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Repeat changed"
+          }
+        }
+      }
+    },
+    "Wiederholung und Teilnehmende …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeat and invitees…"
           }
         }
       }
@@ -40255,6 +40517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sugar limit"
+          }
+        }
+      }
+    },
+    "Zufällig eine von %lld Challenges": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One of %lld challenges at random"
           }
         }
       }
@@ -44860,6 +45132,7 @@
       }
     },
     "„＋“ erfasst die Mahlzeit sofort für jetzt. Tippe auf die Zeile, um sie vorher anzupassen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
