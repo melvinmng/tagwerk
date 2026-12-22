@@ -19,8 +19,20 @@ struct FocusCollectionView: View {
         let weeks = weeks
         List {
             if weeks.isEmpty {
-                ContentUnavailableView("Noch nichts gesammelt", systemImage: "timer",
-                                       description: Text("Jede Fokus-Sitzung ab einer Minute ergibt einen Baustein."))
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .bottom) {
+                        ForEach([1, 10, 25, 50, 90], id: \.self) { minutes in
+                            VStack {
+                                RoundedRectangle(cornerRadius: 6).fill(Color.mint)
+                                    .frame(height: 12 + CGFloat(minutes))
+                                Text(String(minutes)).font(.caption)
+                            }
+                        }
+                    }
+                    Text("Beispiele in Minuten").font(.caption)
+                    Text("Dein erster Baustein").font(.title2.bold())
+                    Text("Jede Fokus-Sitzung ab einer Minute ergibt einen Baustein.")
+                }.padding().foregroundStyle(.white).listRowBackground(Daylight.night)
             }
             ForEach(weeks) { week in
                 Section {

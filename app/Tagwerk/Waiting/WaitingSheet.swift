@@ -34,6 +34,13 @@ struct WaitingSheet: View {
 
                 WaitingFormSections(model: model)
 
+                if !model.chosenDayText.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Nachfassen", systemImage: "bell.badge").font(.subheadline)
+                        Text(model.chosenDayText).font(.title2.bold())
+                        if !model.personName.isEmpty { Text(model.personName).font(.headline) }
+                    }.listRowBackground(Color.teal.opacity(0.12))
+                }
                 WaitingPlanningSection(model: model)
 
                 Section {

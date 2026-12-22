@@ -38,13 +38,14 @@ struct QuietHoursSettingsView: View {
 
             if let window {
                 Section {
+                    Text(Self.summary(settings)).font(.title.bold()).monospacedDigit()
                     QuietHoursBar(window: window)
-                    Text("In dieser Zeit hält Tagwerk Mitteilungen zurück. Sie kommen um \(DateText.time(minutes: window.endMinutes, calendar: .tagwerk)), nichts entfällt.")
+                    Text("Hinweise zu Aufgaben und Deadlines kommen um \(DateText.time(minutes: window.endMinutes, calendar: .tagwerk)), nichts entfällt.")
                 }
                 Section {
                     Text("Aufgaben und Deadline-Termine")
                 } header: {
-                    Text("Wird zurückgehalten")
+                    Label("Ab \(DateText.time(minutes: window.endMinutes, calendar: .tagwerk))", systemImage: "moon.fill")
                         .foregroundStyle(.secondaryText)
                 }
                 Section {
@@ -61,7 +62,7 @@ struct QuietHoursSettingsView: View {
                         Text("Hinweise aus Kalender und Erinnerungen")
                     }
                 } header: {
-                    Text("Kommt immer")
+                    Label("Kommt immer", systemImage: "bell.fill")
                         .foregroundStyle(.secondaryText)
                 }
             }

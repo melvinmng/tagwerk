@@ -55,7 +55,12 @@ struct EveningSheet: View {
                         .foregroundStyle(.secondaryText)
                 }
 
-                leftoverSection
+                if !items.isEmpty {
+                    let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
+                    DaylightHeader(evening: true, title: String(localized: "Abendroutine"),
+                                   detail: String(localized: "\(done) von \(items.count) erledigt"))
+                    ProgressView(value: Double(done), total: Double(items.count)).tint(.indigo)
+                }
 
                 Section {
                     if items.isEmpty {
@@ -81,6 +86,7 @@ struct EveningSheet: View {
                     }
                 }
 
+                leftoverSection
                 FriendEveningSection(model: environment.friendEvening, day: day, isRoutineDay: day == model.eveningDay,
                                      calendar: model.calendar, onOther: { openFriends() })
 

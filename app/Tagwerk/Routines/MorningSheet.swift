@@ -46,6 +46,8 @@ struct MorningSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                DaylightHeader(title: String(localized: "Guten Morgen"),
+                               detail: String(localized: "Alle Angaben sind freiwillig."))
                 NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in

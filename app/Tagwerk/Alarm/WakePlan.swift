@@ -213,3 +213,26 @@ struct WakeListEntry: Identifiable {
             }
     }
 }
+
+extension WakeStep {
+    var motionGoal: Int { difficulty * (kind == .steps ? 10 : kind == .shake ? 4 : 2) }
+    var captureGoal: Int { (difficulty + 1) / 2 }
+
+    var challengeSummary: String {
+        switch kind {
+        case .steps, .squat: return "\(motionGoal) \(kind.name)"
+        case .shake: return String(localized: "\(motionGoal)-mal schütteln")
+        case .memory, .colors: return String(localized: "\(difficulty + 1) Felder")
+        case .beat: return String(localized: "\(difficulty)-mal „Hallo“")
+        case .photo, .code, .hunt: return "\(captureGoal) × \(kind.name)"
+        case .math: return difficulty < 4 ? String(localized: "Addition") : String(localized: "Multiplikation")
+        case .symbol: return String(localized: "Plus oder Minus")
+        case .typing: return phrase
+        }
+    }
+
+    var phrase: String {
+        ["Guten Morgen", "Heute starte ich wach", "Der Tag beginnt mit Licht", "Ich nehme mir heute Zeit für mich",
+         "Mit einem klaren Kopf beginne ich diesen neuen Tag"][difficulty - 1]
+    }
+}

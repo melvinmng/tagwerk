@@ -359,12 +359,18 @@ struct SearchSheet: View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keine Treffer für „\(model.query?.text ?? "")“.")
-                if model.eventState == .noAccess {
-                    Text("Kein Zugriff auf Kalender – Termine werden nicht durchsucht.")
+                    .font(.title2.bold())
+                if model.filter == .all {
+                    Label("Aufgaben, Notizen und Einkauf", systemImage: "magnifyingglass")
+                } else if model.filter == .tasks {
+                    Label("Aufgaben", systemImage: "checklist")
+                }
+                if model.filter != .tasks && model.eventState == .noAccess {
+                    Label("Kein Zugriff auf Kalender – Termine werden nicht durchsucht.", systemImage: "calendar.badge.exclamationmark")
                         .font(.footnote).foregroundStyle(.secondaryText)
                 }
                 if model.filter != .events, !model.includeCompleted {
-                    Button("Erledigte einbeziehen") { model.includeCompleted = true }
+                    Button("Erledigte einbeziehen") { model.includeCompleted = true }.buttonStyle(.borderedProminent).controlSize(.large)
                 }
             }
             .listRowBackground(Color.clear)

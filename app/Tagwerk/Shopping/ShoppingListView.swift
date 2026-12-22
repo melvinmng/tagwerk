@@ -253,8 +253,12 @@ struct ShoppingListView: View {
             }
             if model.openItems.isEmpty && model.completedItems.isEmpty {
                 Section {
-                    Text("Die Liste ist leer. Füge unten Artikel hinzu.")
-                        .foregroundStyle(.secondaryText)
+                    VStack(spacing: 12) {
+                        Image(systemName: "basket.fill").font(.largeTitle).foregroundStyle(.teal)
+                        Text("Was fehlt noch?").font(.title2.bold())
+                        Text("Gib unten zum Beispiel „1 l Milch“ ein und tippe auf Plus.")
+                            .multilineTextAlignment(.center).foregroundStyle(.secondaryText)
+                    }.padding()
                         .frame(maxWidth: .infinity, alignment: .center)
                         .listRowBackground(Color.clear)
                 }

@@ -54,18 +54,18 @@ struct WeekReviewView: View {
                 weightSection(review)
                 nutrientsSection(review)
                 Section {
-                    Text(Self.waterText(review))
-                } header: { header("Wasser", review) }
-                Section {
-                    Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
-                                                   goal: review.goals.workoutMinutesPerWeek))
-                } header: { header("Training", review) }
-                if model.showsSteps {
-                    stepsSection(review)
-                }
-                Section {
-                    Text("\(review.completedTasks) Aufgaben")
-                } header: { header("Erledigt", review) } footer: {
+                    let goal = review.goals.workoutMinutesPerWeek
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("Training", systemImage: "figure.run").font(.headline)
+                        Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
+                                                       goal: goal)).font(.title2.bold())
+                        if goal > 0 {
+                            ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal)).tint(.teal)
+                        }
+                    }.listRowBackground(Color.teal.opacity(0.1))
+                    Label(Self.waterText(review), systemImage: "drop.fill")
+                    Label("\(review.completedTasks) Aufgaben", systemImage: "checkmark.circle.fill")
+                } header: { header("Wochenbilanz", review) } footer: {
                     Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
                 }
             }

@@ -115,7 +115,8 @@ struct ShoppingInputBar: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField("Artikel hinzufügen", text: $text)
+            TextField("Artikel hinzufügen", text: $text, prompt: model.openItems.isEmpty && model.completedItems.isEmpty
+                      ? Text("z. B. 1 l Milch") : Text("Artikel hinzufügen"))
                 .focused($isFocused)
                 .submitLabel(.done)
                 .onSubmit(submit)
@@ -130,7 +131,7 @@ struct ShoppingInputBar: View {
             }
             if !items.isEmpty {
                 Button(action: submit) {
-                    Image(systemName: "arrow.up.circle.fill").font(.title)
+                    Image(systemName: "plus.circle.fill").font(.title)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.accentColor)

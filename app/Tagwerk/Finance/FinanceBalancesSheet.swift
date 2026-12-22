@@ -27,11 +27,23 @@ struct FinanceBalancesSheet: View {
                 }
 
                 Section {
+                    let entered = texts.values.filter { MoneyField.cents(from: $0, allowsNegative: true) != nil }.count
+                    Label("\(entered) von \(lines.count) Konten eingetragen", systemImage: "banknote")
+                        .font(.headline).listRowBackground(Color.blue.opacity(0.12))
                     ForEach(lines) { line in
                         VStack(alignment: .leading, spacing: 4) {
                             MoneyField(title: Text(verbatim: line.name), text: binding(for: line.id), allowsNegative: true,
                                        prompt: String(localized: "unverändert"),
                                        identifier: AccessibilityID.Finance.balancesField(line.name))
+                            if let newValue = MoneyField.cents(from: texts[line.id] ?? "", allowsNegative: true) {
+                                HStack {
+                                    if let previous = line.balanceCents {
+                                        Text(FinanceText.amount(previous))
+                                        Image(systemName: "arrow.right")
+                                    }
+                                    Text(FinanceText.amount(newValue)).bold()
+                                }.monospacedDigit().foregroundStyle(.blue)
+                            }
                             Text(lastBalance(line, calendar: model.calendar))
                                 .font(.caption).foregroundStyle(.secondaryText)
                         }

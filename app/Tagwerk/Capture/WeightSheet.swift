@@ -35,6 +35,19 @@ struct WeightSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    VStack(spacing: 8) {
+                        if existing == nil, model.weights.latestOwn()?.kilograms == kilograms {
+                            Text("Letzter Wert übernommen").font(.subheadline)
+                        }
+                        Text(WeightFormat.kilograms(kilograms)).font(.largeTitle.bold()).monospacedDigit()
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(-15...15, id: \.self) { mark in
+                                Capsule().fill(mark == 0 ? Color.teal : Color.secondary.opacity(0.5))
+                                    .frame(width: mark == 0 ? 4 : 2, height: mark.isMultiple(of: 5) ? 28 : 13)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        }.accessibilityHidden(true)
+                    }.padding(.vertical).listRowBackground(Color.teal.opacity(0.1))
                     ValueStepper("Gewicht", value: $kilograms, in: WeightRules.minimumKilograms...WeightRules.maximumKilograms,
                                  step: WeightRules.stepKilograms, kind: .decimal(fractionDigits: 1), unit: "kg") {
                         WeightFormat.kilograms($0)

@@ -20,10 +20,16 @@ struct WakeMission: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    Text(run.plan.title).font(.title2)
+                    Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
                     if index < steps.count {
                         let step = steps[index]
-                        ProgressView(value: Double(index), total: Double(steps.count))
+                        Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline)
+                        HStack(spacing: 4) {
+                            ForEach(steps.indices, id: \.self) { position in
+                                Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
+                                    .frame(height: 5)
+                            }
+                        }.accessibilityHidden(true)
                         Text(step.kind.name).font(.title.bold())
                         WakePuzzle(step: step) {
                             guard !finishing else { return }
@@ -45,9 +51,12 @@ struct WakeMission: View {
                 .padding()
                 .disabled(finishing)
             }
+            .background(Daylight.night.ignoresSafeArea())
+            .tint(Daylight.gold)
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
         .task(id: steps.indices.contains(index) ? steps[index].id : nil) {
             player?.stop()
@@ -97,33 +106,48 @@ struct WakePuzzle: View {
     private var level: Int { step.difficulty }
     private var first: Int { left + (level - 1) * 13 }
     private var second: Int { right * level }
-    private var phrase: String {
-        ["Guten Morgen", "Heute starte ich wach", "Der Tag beginnt mit Licht", "Ich nehme mir heute Zeit für mich",
-         "Mit einem klaren Kopf beginne ich diesen neuen Tag"][level-1]
+    @State private var shapeAid = false
+
+    private var correction: String {
+        let expected = Array(step.phrase)
+        let actual = Array(answer)
+        let offset = zip(expected, actual).prefix { $0.0 == $0.1 }.count
+        if offset == expected.count { return String(localized: "Entferne die Zeichen am Ende.") }
+        return String(localized: "Prüfe Zeichen \(offset + 1) · erwartet wird „\(String(expected[offset]))“.")
     }
 
     var body: some View {
         Group {
             switch step.kind {
             case .colors, .memory: grid
-            case .typing: input(phrase, solution: phrase)
+            case .typing: input(step.phrase, solution: step.phrase)
             case .math:
                 if level < 4 { input("\(first) + \(second)", solution: String(first + second)) }
                 else { input("\(first) × \(right)", solution: String(first * right)) }
             case .symbol:
                 let plus = seed.isMultiple(of: 2)
-                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)").font(.title)
+                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)").font(.largeTitle.bold()).monospacedDigit()
                 HStack {
                     ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
-                        Button(sign) { check(sign == (plus ? "+" : "−")) }.buttonStyle(.bordered)
+                        Button { check(sign == (plus ? "+" : "−")) } label: {
+                            Text(sign).font(.title.bold()).frame(maxWidth: .infinity, minHeight: 52)
+                        }.buttonStyle(.bordered)
                     }
                 }
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
             case .beat: BeatChallenge(level: level, pass: pass)
             case .photo, .code, .hunt:
-                if let target { Text(target.name).font(.title2) }
+                Image(systemName: step.kind == .code ? "barcode.viewfinder" : "viewfinder")
+                    .font(.system(size: 68)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
+                if let target { Text("Fotografiere diesen Gegenstand").font(.headline)
+                    Text(target.name).font(.largeTitle.bold())
+                } else if step.kind == .photo {
+                    Text("Stelle das Foto nach.")
+                } else {
+                    Text("Scanne deinen gespeicherten Code.")
+                }
                 if let bytes = step.reference, let image = UIImage(data: bytes) {
-                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 160)
+                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).clipShape(RoundedRectangle(cornerRadius: 18))
                 }
                 WakeCaptureButton(title: String(localized: "Kamera öffnen")) { bytes in
                     let goal = target
@@ -137,50 +161,74 @@ struct WakePuzzle: View {
                     }.value
                     if valid {
                         repetitions += 1
-                        if repetitions >= (level + 1) / 2 { pass() }
+                        if repetitions >= step.captureGoal { pass() }
                     }
                     return valid
                 }
-                Text("\(repetitions) von \((level + 1) / 2)")
+                Text("\(repetitions) von \(step.captureGoal)")
             }
         }
-        if failed { Text("Bitte erneut versuchen.") }
+        if failed {
+            Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
+                .foregroundStyle(Daylight.gold)
+        }
     }
 
     private func input(_ prompt: String, solution: String) -> some View {
         VStack(spacing: 18) {
-            Text(prompt).font(.title2).textSelection(.disabled)
+            Text(prompt).font(step.kind == .math ? .largeTitle.bold() : .title2.bold()).textSelection(.disabled)
             TextField("Antwort", text: $answer)
-                .textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                .font(.title2.monospacedDigit()).multilineTextAlignment(.center)
+                .padding().background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .onChange(of: answer) { _, _ in if step.kind == .typing { failed = false } }
+                .textFieldStyle(.plain).autocorrectionDisabled()
                 .keyboardType(step.kind == .math ? .numberPad : .default)
                 .onSubmit { check(answer == solution) }
-            Button("Prüfen") { check(answer == solution) }.buttonStyle(.borderedProminent)
+            Button { check(answer == solution) } label: {
+                Text("Prüfen").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(.borderedProminent).foregroundStyle(Daylight.ink)
         }
     }
 
     private func check(_ correct: Bool) {
-        if correct { pass() } else { failed = true; answer = "" }
+        if correct { pass() } else {
+            failed = true
+            if step.kind != .typing { answer = "" }
+        }
     }
 
     private var grid: some View {
         let memory = step.kind == .memory
         let goals = Set(cells.prefix(level + 1))
         return VStack {
-            if memory { Text("Merke dir die markierten Felder.") } else { Text("Finde alle helleren Felder.") }
+            if memory && showing {
+                Text("Merke dir die markierten Felder.")
+            } else {
+                Text("Noch \(goals.count - marked.count) Felder antippen").font(.headline)
+            }
+            if !memory {
+                Text("Finde die goldenen Felder.")
+                Toggle("Formhilfe", isOn: $shapeAid)
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5)) {
                 ForEach(0..<25, id: \.self) { cell in
                     let lit = (showing || !memory) && goals.contains(cell)
                     Button {
                         guard goals.contains(cell) else { marked.removeAll(); failed = true; return }
+                        failed = false
                         marked.insert(cell)
                         if marked == goals { pass() }
                     } label: {
                         RoundedRectangle(cornerRadius: 9)
-                            .fill(Color.accentColor.opacity(lit ? 1 : memory ? 0.25 : 0.25 + Double(level) * 0.1))
+                            .fill(lit || marked.contains(cell) ? Daylight.gold : Color.white.opacity(memory ? 0.15 : 0.08 + Double(level) * 0.09))
                             .aspectRatio(1, contentMode: .fit)
-                            .overlay { if marked.contains(cell) { Image(systemName: "checkmark") } }
+                            .overlay {
+                                if marked.contains(cell) { Image(systemName: "checkmark").foregroundStyle(Daylight.ink) }
+                                else if lit && (memory || shapeAid) { Image(systemName: "diamond.fill").foregroundStyle(Daylight.ink) }
+                            }
                     }
                     .accessibilityLabel("Feld \(cell + 1)")
+                    .accessibilityValue(marked.contains(cell) ? Text("Ausgewählt") : lit ? Text("Gold") : Text(""))
                     .disabled(memory && showing)
                 }
             }

@@ -89,7 +89,14 @@ struct TaskListView: View {
                         } else if model.filter == .github {
                             ContentUnavailableView("Keine zugewiesenen Issues in offenen Projekten", systemImage: "checkmark.circle")
                         } else {
-                            ContentUnavailableView("Keine Aufgaben", systemImage: "checkmark.circle")
+                            ContentUnavailableView {
+                                Label("Keine Aufgaben", systemImage: "checkmark.circle.fill")
+                            } actions: {
+                                Button("Aufgabe anlegen", systemImage: "plus") { isCreating = true }
+                                    .buttonStyle(.borderedProminent).controlSize(.large)
+                                Button("Mail aus Zwischenablage", systemImage: "envelope") { openClipboardMail() }
+                                    .buttonStyle(.borderless)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity)

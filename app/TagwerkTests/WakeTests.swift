@@ -3,6 +3,16 @@ import Testing
 @testable import Tagwerk
 
 struct WakeTests {
+    @Test(arguments: 1...5) func challengeTargetsFollowDifficulty(level: Int) {
+        #expect(WakeStep(kind: .steps, difficulty: level).motionGoal == level * 10)
+        #expect(WakeStep(kind: .squat, difficulty: level).motionGoal == level * 2)
+        #expect(WakeStep(kind: .shake, difficulty: level).motionGoal == level * 4)
+        #expect(WakeStep(kind: .photo, difficulty: level).captureGoal == [1, 1, 2, 2, 3][level - 1])
+        for kind in WakeChallenge.allCases {
+            #expect(!WakeStep(kind: kind, difficulty: level).challengeSummary.isEmpty)
+        }
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
