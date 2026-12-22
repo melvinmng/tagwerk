@@ -8,6 +8,7 @@ struct DrinkSheet: View {
     @State private var amount = 250
     @State private var time = Date()
     @State private var editing: DrinkValue?
+    @State private var detent: PresentationDetent = .large
 
     var body: some View {
         NavigationStack {
@@ -67,7 +68,7 @@ struct DrinkSheet: View {
         }
         // Deleting here must be undoable here: the capsule of the tab is hidden behind this sheet.
         .undoCapsuleHost(.sheet)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
     }
 
     /// The chosen clock time on the shown day.
