@@ -117,6 +117,7 @@ struct ShoppingInputBar: View {
         HStack(spacing: 4) {
             TextField("Artikel hinzufügen", text: $text, prompt: model.openItems.isEmpty && model.completedItems.isEmpty
                       ? Text("z. B. 1 l Milch") : Text("Artikel hinzufügen"))
+                .accessibilityLabel("Artikel hinzufügen")
                 .focused($isFocused)
                 .submitLabel(.done)
                 .onSubmit(submit)
