@@ -51,6 +51,14 @@ struct FriendDetailPage: View {
         List {
             header(data)
             Section {
+                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
+                    .lineLimit(1...(noteIsFocused ? 8 : 2))
+                    .focused($noteIsFocused)
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+            } header: {
+                Text("Notiz").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Button { environment.friends.markSeenToday(friendID) } label: {
                     Label("Heute gesehen", systemImage: "checkmark.circle")
                 }
@@ -62,14 +70,6 @@ struct FriendDetailPage: View {
             }
             reminderSection(data)
             historySection
-            Section {
-                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused($noteIsFocused)
-                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
-            } header: {
-                Text("Notiz").foregroundStyle(.secondaryText)
-            }
             rhythmSection(data)
             birthdaySection(data)
             Section {

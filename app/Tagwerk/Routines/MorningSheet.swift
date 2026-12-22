@@ -48,6 +48,7 @@ struct MorningSheet: View {
             Form {
                 DaylightHeader(title: String(localized: "Guten Morgen"),
                                detail: String(localized: "Alle Angaben sind freiwillig."))
+                if day == model.today { focusSection }
                 NoteField(model: dream, session: dreamSession)
                 Section {
                     ForEach(0..<visibleFields, id: \.self) { index in
@@ -68,7 +69,6 @@ struct MorningSheet: View {
                 }
                 if Self.showsWeightRow(enabled: model.settings.morningWeightEnabled, day: day, today: model.today) { weightSection }
                 if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
-                if day == model.today { focusSection }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Tagesstart")
@@ -172,6 +172,7 @@ struct MorningSheet: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Label("Fokus für heute", systemImage: "star")
+                        Text("Der Tagesstart bleibt offen.").font(.caption).foregroundStyle(.secondaryText)
                         Text(Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks))
                             .font(.subheadline).foregroundStyle(.secondaryText)
                     }

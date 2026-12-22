@@ -14,6 +14,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
         let brainDump = app.textFields["Brain Dump"]
         XCTAssertTrue(brainDump.waitForExistence(timeout: Self.timeout))
+        scrollTo(brainDump)
         brainDump.tap()
         brainDump.typeText("UI-Test")
         tapButton("Abschließen")
@@ -56,7 +57,7 @@ final class RoutineUITests: UITestCase {
                        "The morning start has no journal row")
     }
 
-    /// RO1b: dream log first, then gratitude, then the brain dump, the focus row last.
+    /// RO1b: dream log first, then gratitude, then the brain dump, the focus shortcut above them.
     func testMorningSheetOrder() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
@@ -70,7 +71,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertLessThan(gratitude.frame.minY, brainDump.frame.minY, "The gratitude comes before the brain dump")
     }
 
-    /// RO3b: the last row closes the sheet and shows "Planen" without marking the start as done.
+    /// RO3b: the focus shortcut closes the sheet and shows "Planen" without marking the start as done.
     func testFocusHintOpensPlanWithoutCompleting() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
@@ -113,7 +114,11 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         let question = app.staticTexts["Was lief gut?"].firstMatch
-        dragUntilClearOfBars(question, towardsTopWhileAbsent: false, what: "The first reflection question")
+        let shortcut = app.buttons["Woche reflektieren"].firstMatch
+        scrollTo(shortcut)
+        shortcut.tap()
+        eventually("The reflection shortcut did not reach the questions") { question.exists && question.isHittable }
+        waitUntilScreenIsStable()
         // A multi-line field shows up as a text view or as a text field, depending on the system version.
         let asField = app.textFields["Was lief gut?"].firstMatch
         let field = asField.waitForExistence(timeout: 2) ? asField : app.textViews["Was lief gut?"].firstMatch

@@ -135,13 +135,20 @@ struct CaptureView: View {
                                                      : "An diesem Tag ist nichts erfasst.")
                     }
                 }
-                recentEntry(data)
+                RoutinesSection(model: environment.routines, day: data.day)
                 if data.hasEntries {
-                    Button {
-                        withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
-                    } label: {
-                        Label("Tagesprotokoll", systemImage: "arrow.down.to.line")
-                    }.buttonStyle(.borderless)
+                    Section {
+                        HStack {
+                            Text("Einträge")
+                            Spacer()
+                            Button {
+                                withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
+                            } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Tagesprotokoll")
+                        }
+                        recentEntry(data)
+                    }
                 }
                 Section {
                     DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
@@ -149,7 +156,6 @@ struct CaptureView: View {
                 if model.showsHealthCard {
                     Section { HealthCard(model: model) }
                 }
-                RoutinesSection(model: environment.routines, day: data.day)
                 HabitsSection(model: environment.habits, day: data.day, workouts: data.workouts) { showsHabitList = true }
                 // Below the routine cards: the card is an overview of the day, so the cards of the day stay within reach of the head.
                 // The nutrients come before the entry to the trends (#318): the card belongs to the day, the entry is a way out of it.

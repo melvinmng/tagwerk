@@ -3,6 +3,8 @@ import TagwerkFinance
 
 struct FinanceForecastPage: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var addsAccount = false
+    @State private var entersBalances = false
     @State private var showTable = false
     @State private var sheet: PlannedSheet?
 
@@ -38,6 +40,11 @@ struct FinanceForecastPage: View {
             } else {
                 Text("Erfasse einen Stand für ein liquides Konto, um die Prognose zu sehen.")
                     .foregroundStyle(.secondaryText)
+                if model.accountLines.contains(where: \.countsAsLiquid) {
+                    Button("Stände eintragen") { entersBalances = true }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("Konto hinzufügen") { addsAccount = true }.buttonStyle(.borderedProminent)
+                }
             }
 
             Section {
@@ -54,6 +61,8 @@ struct FinanceForecastPage: View {
             FinanceForecastSettingsSection(title: "Annahmen")
         }
         .navigationTitle("Prognose")
+        .sheet(isPresented: $addsAccount) { FinanceAccountSheet(accountID: nil) }
+        .sheet(isPresented: $entersBalances) { FinanceBalancesSheet() }
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $sheet) { FinancePlannedSheet(recordID: $0.recordID) }
     }

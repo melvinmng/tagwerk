@@ -54,16 +54,18 @@ struct ProjectProgressDetailView: View {
 
     var body: some View {
         let state = store.state(of: reference)
-        List {
-            if let load = state.load {
-                content(load, state: state)
-            } else if case .failed(let failure, _) = state {
-                Section {
-                    Text(ProjectProgressTexts.failureText(failure)).foregroundStyle(.orangeText)
-                    retryButton
+        ScrollViewReader { proxy in
+            List {
+                if let load = state.load {
+                    content(load, state: state, proxy: proxy)
+                } else if case .failed(let failure, _) = state {
+                    Section {
+                        Text(ProjectProgressTexts.failureText(failure)).foregroundStyle(.orangeText)
+                        retryButton
+                    }
+                } else {
+                    Section { ProgressView("Wird geladen …") }
                 }
-            } else {
-                Section { ProgressView("Wird geladen …") }
             }
         }
         .navigationTitle(reference.title)
@@ -105,7 +107,7 @@ struct ProjectProgressDetailView: View {
     // MARK: Content
 
     @ViewBuilder
-    private func content(_ load: ProjectFactsLoad, state: ProjectProgressStore.LoadState) -> some View {
+    private func content(_ load: ProjectFactsLoad, state: ProjectProgressStore.LoadState, proxy: ScrollViewProxy) -> some View {
         let range = ProjectProgress.range(of: period, now: now, calendar: calendar)
         let summary = ProjectProgress.summary(facts: load.facts, period: period, now: now, calendar: calendar)
         if case .failed(let failure, _) = state {
@@ -114,8 +116,8 @@ struct ProjectProgressDetailView: View {
                 retryButton
             }
         }
-        headerSection(summary, range: range)
         periodSection(range)
+        headerSection(summary, range: range, proxy: proxy)
         if load.facts.isEmpty {
             Section { Text("In diesem Projekt gibt es noch nichts.").foregroundStyle(.secondaryText) }
         } else {
@@ -128,7 +130,7 @@ struct ProjectProgressDetailView: View {
         footerSection(load)
     }
 
-    private func headerSection(_ summary: ProjectSummary, range: ProjectRange) -> some View {
+    private func headerSection(_ summary: ProjectSummary, range: ProjectRange, proxy: ScrollViewProxy) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 Label(ProjectProgressTexts.sourceLabel(reference.kind), systemImage: ProjectProgressTexts.sourceSymbol(reference.kind))
@@ -136,7 +138,6 @@ struct ProjectProgressDetailView: View {
                 HStack(alignment: .top, spacing: 12) {
                     figure(summary.periodCompleted, "Erledigt")
                     figure(summary.periodCreated, "Neu")
-                    figure(summary.open, "Offen")
                 }
                 Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
                     .font(.subheadline.weight(.semibold))
@@ -148,6 +149,22 @@ struct ProjectProgressDetailView: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(AccessibilityID.ProjectProgress.figures)
+            if summary.open > 0 {
+                Button {
+                    withAnimation { proxy.scrollTo("project.open", anchor: .top) }
+                } label: {
+                    HStack {
+                        Text("Aktuell offen").foregroundStyle(.primary)
+                        Spacer()
+                        Text(summary.open, format: .number).bold()
+                        Image(systemName: "arrow.down")
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("project.showOpen")
+            } else {
+                LabeledContent("Aktuell offen", value: "0")
+            }
             // Outside the combined element of the figures: it is a link of its own.
             if let load = store.facts(of: reference) { ProjectBoardEntryRow(reference: reference, load: load) }
             if reference.kind == .gitHubRepository, let url = URL(string: "https://github.com/\(reference.id)") {
@@ -295,6 +312,8 @@ struct ProjectProgressDetailView: View {
         let today = PlanDay(date: now, calendar: calendar)
         let groups = ProjectProgress.openGroups(facts: facts, today: today, calendar: calendar)
         if !groups.isEmpty {
+            Text("Offene Aufgaben").font(.headline).accessibilityAddTraits(.isHeader)
+                .listRowBackground(Color.clear).id("project.open")
             group("blocked", "Blockiert", groups.blocked)
             group("blockers", "Blockiert andere", groups.blockers)
             group("overdue", "Überfällig", groups.overdue)

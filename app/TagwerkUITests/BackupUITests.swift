@@ -49,6 +49,7 @@ final class BackupUITests: UITestCase {
         try audit("Einstellungen › Datensicherung › Was wird gesichert?")
         app.navigationBars.buttons.firstMatch.tap()
 
+        app.swipeDown()
         openRow("Mit Passwort verschlüsseln", in: "Datensicherung")
         XCTAssertTrue(app.navigationBars["Verschlüsselung"].waitForExistence(timeout: Self.timeout))
         // The warning stands on the page before the switch can be turned on.

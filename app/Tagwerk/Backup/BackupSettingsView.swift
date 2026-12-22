@@ -11,6 +11,7 @@ struct BackupSettingsView: View {
     @State private var isExporting = false
     @State private var isChoosingFile = false
     @State private var isChoosingFolder = false
+    @State private var protectAfterDismissal = false
     @State private var pendingRestore: BackupService.Inspection?
     @State private var alertText: String?
     /// An encrypted file that needs a typed password, and the password field of the alert.
@@ -59,11 +60,20 @@ struct BackupSettingsView: View {
             guard case .success(let url) = result else { return }
             do { try service.chooseFolder(url) } catch { alertText = BackupService.message(for: .folderUnavailable) }
         }
-        .sheet(isPresented: restoreBinding) {
+        .sheet(isPresented: restoreBinding, onDismiss: {
+            if protectAfterDismissal {
+                protectAfterDismissal = false
+                isShowingEncryption = true
+            }
+        }) {
             if let pendingRestore {
                 RestoreComparisonSheet(inspection: pendingRestore, device: service.currentCounts(),
                                        encryptionEnabled: environment.settings.backupEncryptionEnabled,
-                                       onReplace: { restore(service) }, onCancel: { self.pendingRestore = nil })
+                                       onReplace: { restore(service) }, onCancel: { self.pendingRestore = nil },
+                                       onProtect: {
+                                           protectAfterDismissal = true
+                                           self.pendingRestore = nil
+                                       })
                     .presentationDetents([.large])
             }
         }
@@ -97,6 +107,10 @@ struct BackupSettingsView: View {
 
     private func actionsSection(_ service: BackupService) -> some View {
         Section {
+            NavigationLink { BackupEncryptionView() } label: {
+                LabeledContent("Mit Passwort verschlüsseln",
+                               value: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
+            }
             Button { makeBackup(service) } label: { Label("Jetzt sichern", systemImage: "square.and.arrow.up") }
             Button { isChoosingFile = true } label: { Label("Wiederherstellen …", systemImage: "arrow.counterclockwise") }
         }
@@ -132,10 +146,6 @@ struct BackupSettingsView: View {
             if environment.notes.lockedCount > 0 {
                 LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)",
                                value: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
-            }
-            NavigationLink { BackupEncryptionView() } label: {
-                LabeledContent("Mit Passwort verschlüsseln",
-                               value: settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
             }
             NavigationLink { BackupCoverageView() } label: { Text("Was wird gesichert?") }
             if let text = Self.attachmentsText(service.attachmentSummary) {

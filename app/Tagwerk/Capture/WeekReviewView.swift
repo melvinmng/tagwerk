@@ -42,38 +42,51 @@ struct WeekReviewView: View {
     }
 
     private var reviewList: some View {
-        List {
-            Section {
-                header
-            }
-            if let review = model.review {
-                if model.isWeekEmpty {
-                    Section { Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText) }
-                }
-                caloriesSection(review)
-                weightSection(review)
-                nutrientsSection(review)
+        ScrollViewReader { proxy in
+            List {
                 Section {
-                    let goal = review.goals.workoutMinutesPerWeek
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Training", systemImage: "figure.run").font(.headline)
-                        Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
-                                                       goal: goal)).font(.title2.bold())
-                        if goal > 0 {
-                            ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal)).tint(.teal)
-                        }
-                    }.listRowBackground(Color.teal.opacity(0.1))
-                    Label(Self.waterText(review), systemImage: "drop.fill")
-                    Label("\(review.completedTasks) Aufgaben", systemImage: "checkmark.circle.fill")
-                } header: { header("Wochenbilanz", review) } footer: {
-                    Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
+                    header
                 }
+                if let review = model.review {
+                    if model.isWeekEmpty {
+                        Section {
+                            Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText)
+                            Label("\(review.completedTasks) Aufgaben", systemImage: "checkmark.circle.fill")
+                        }
+                    } else {
+                        Section {
+                            let goal = review.goals.workoutMinutesPerWeek
+                            VStack(alignment: .leading, spacing: 10) {
+                                Label("Training", systemImage: "figure.run").font(.headline)
+                                Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
+                                                               goal: goal)).font(.title2.bold())
+                                if goal > 0 {
+                                    ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal)).tint(.teal)
+                                }
+                            }.listRowBackground(Color.teal.opacity(0.1))
+                            Label(Self.waterText(review), systemImage: "drop.fill")
+                            Label("\(review.completedTasks) Aufgaben", systemImage: "checkmark.circle.fill")
+                        } header: { header("Wochenbilanz", review) } footer: {
+                            Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
+                        }
+                    }
+                    Button {
+                        withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
+                    } label: {
+                        Label("Woche reflektieren", systemImage: "square.and.pencil")
+                    }
+                    if !model.isWeekEmpty {
+                        caloriesSection(review)
+                        weightSection(review)
+                        nutrientsSection(review)
+                    }
+                }
+                GoalPlanningEntries(offer: .reviewOnly,
+                                    note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
+                EffortReviewSection(model: model)
+                // Phase 7: also in a week without any entry.
+                WeekReflectionSections(model: model)
             }
-            GoalPlanningEntries(offer: .reviewOnly,
-                                note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
-            EffortReviewSection(model: model)
-            // Phase 7: also in a week without any entry.
-            WeekReflectionSections(model: model)
         }
         .scrollDismissesKeyboard(.interactively)
     }

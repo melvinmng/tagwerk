@@ -111,17 +111,17 @@ final class AdviceUITests: UITestCase {
         }
     }
 
-    /// The "×" removes the row for today. The morning sheet shows the section before "Fokus". In the settings the main switch takes the
+    /// The "×" removes the row for today. The morning sheet shows the section below "Fokus". In the settings the main switch takes the
     /// two place switches with it.
     func testDismissHidesRowAndSettingsSwitchHidesAdvice() {
         tab("Erfassen")
         captureButton("Tagesstart").tap()
         XCTAssertTrue(app.navigationBars["Tagesstart"].waitForExistence(timeout: Self.timeout), "The morning sheet did not open")
+        let focus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fokus für heute")).firstMatch
+        XCTAssertTrue(focus.waitForExistence(timeout: Self.timeout) && focus.isHittable)
         let showAnswer = element(AccessibilityID.Advice.showAnswer)
         scrollTo(showAnswer, maxSwipes: 12)
-        let focus = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fokus für heute")).firstMatch
-        scrollTo(focus, maxSwipes: 12)
-        XCTAssertFalse(showAnswer.exists && showAnswer.frame.minY > focus.frame.minY, "The advice section comes after \"Fokus\"")
+        XCTAssertFalse(focus.exists && showAnswer.frame.minY < focus.frame.minY, "Advice precedes the focus shortcut")
         tapButton("Abschließen")
         waitUntilGone(app.navigationBars["Tagesstart"])
 

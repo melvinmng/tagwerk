@@ -24,20 +24,23 @@ struct FinanceRecurringPage: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: group.direction.forecastTitle)
-                        Text("\(FinanceText.forecastAmount(group.monthlyTotal)) je Monat")
+                        Text("Ø \(FinanceText.forecastAmount(group.monthlyTotal)) je Monat")
                             .accessibilityIdentifier("financeRecurring.total.\(group.direction.rawValue)")
+                        if group.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 }) {
+                            Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.").font(.caption).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
-            }
-            Section {
-                Button { sheet = Sheet(recordID: nil) } label: { Label("Posten hinzufügen", systemImage: "plus.circle") }
-                    .accessibilityIdentifier("financeRecurring.add")
-            } footer: {
-                Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.")
             }
         }
         .navigationTitle("Wiederkehrend")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { sheet = Sheet(recordID: nil) } label: { Label("Posten hinzufügen", systemImage: "plus.circle") }
+                    .accessibilityIdentifier("financeRecurring.add")
+            }
+        }
         .sheet(item: $sheet) { FinanceRecurringSheet(recordID: $0.recordID) }
     }
 
@@ -48,6 +51,10 @@ struct FinanceRecurringPage: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: record.title).font(.headline)
                 Text(verbatim: FinanceText.amount(record.amountCents)).monospacedDigit()
+                let monthly = model.monthlyAmount(for: record)
+                if !record.isPaused && monthly.cents != Int64(record.amountCents) {
+                    Text("Ø \(FinanceText.forecastAmount(monthly)) je Monat").font(.subheadline)
+                }
                 Label {
                     Text(verbatim: FinanceText.rhythmLine(record, today: model.forecastDay, calendar: model.calendar))
                 } icon: { Image(systemName: record.isPaused ? "pause.circle" : record.direction.symbol) }

@@ -22,17 +22,6 @@ struct WorkoutSheet: View {
             Form {
                 Section {
                     let end = start.addingTimeInterval(Double(minutes) * 60)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label(activity.displayName, systemImage: activity.symbolName).font(.headline)
-                        Text(IntakeFormat.duration(minutes: minutes)).font(.largeTitle.bold())
-                        HStack {
-                            Text(start, style: .time)
-                            Capsule().frame(height: 4).foregroundStyle(.teal)
-                            Image(systemName: "arrow.right")
-                            Text(end, style: .time)
-                        }.monospacedDigit()
-                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
-                    }.padding(.vertical).listRowBackground(Color.teal.opacity(0.1))
                     Picker("Art", selection: $activity) {
                         ForEach(WorkoutActivity.allCases, id: \.self) { activity in
                             Label(activity.displayName, systemImage: activity.symbolName).tag(activity)
@@ -42,7 +31,14 @@ struct WorkoutSheet: View {
                     ValueStepper("Dauer", value: $minutes, in: 5...300, step: 5, kind: .durationMinutes, unit: "min") {
                         IntakeFormat.duration(minutes: $0)
                     }
+                    .prominentValue()
+                    .listRowBackground(Color.teal.opacity(0.1))
                     DatePicker("Beginn", selection: $start, in: ...Date())
+                    LabeledContent("Ende") {
+                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
+                        Text(end, style: .time).monospacedDigit()
+                    }
+                    .accessibilityHint("Aus der Dauer berechnet")
                     HStack {
                         Text("Kalorien (optional)")
                         Spacer()

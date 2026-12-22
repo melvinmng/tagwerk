@@ -27,7 +27,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         for (type, prefix) in [("income", "2.450,00"), ("expense", "1.024,23"), ("saving", "450,00")] {
             let value = app.staticTexts["financeRecurring.total.\(type)"]
             scrollTo(value, maxSwipes: 20)
-            XCTAssertTrue(value.label.hasPrefix(prefix), "Unexpected \(type) total: \(value.label)")
+            XCTAssertTrue(value.label.hasPrefix("Ø " + prefix), "Unexpected \(type) total: \(value.label)")
         }
     }
 
@@ -66,7 +66,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
     func testRecurringItemCanBeAdded() {
         openForecastArea("recurring")
         let add = app.buttons["financeRecurring.add"]
-        scrollTo(add, maxSwipes: 22)
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
         add.tap()
         let title = app.textFields["financeRecurring.title"]
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))

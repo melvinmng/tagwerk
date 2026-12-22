@@ -69,6 +69,7 @@ struct FinanceRecurringGroup: Identifiable {
 
 struct FinanceTrackedGoal {
     let saved: Money
+    let assignedPerMonth: Money
     let status: SavingsGoalStatus
 
     let progress: Decimal
@@ -119,7 +120,7 @@ extension FinanceModel {
         let assigned = store.recurring().filter { $0.direction == .saving && $0.goalID == goal.id }
         let assignedPerMonth = monthlyEquivalent(assigned, today: today)
         let status = SavingsGoal.status(target: target, saved: saved, today: today, targetDay: targetDay, assignedPerMonth: assignedPerMonth)
-        return FinanceTrackedGoal(saved: saved, status: status, progress: min(1, saved.amount / target.amount))
+        return FinanceTrackedGoal(saved: saved, assignedPerMonth: Money(rounding: assignedPerMonth), status: status, progress: min(1, saved.amount / target.amount))
     }
 
     /// The latest complete day and the closest earlier complete day that is at least 21 days away.
@@ -152,6 +153,10 @@ extension FinanceModel {
     }
 
     private var liquidAccounts: [FinanceAccountRecord] { store.accounts().filter(\.countsAsLiquid) }
+
+    func monthlyAmount(for record: FinanceRecurringRecord) -> Money {
+        Money(rounding: monthlyEquivalent([record], today: forecastDay))
+    }
 
     private func monthlyEquivalent(_ records: [FinanceRecurringRecord], today: FinanceDay) -> Decimal {
         records.compactMap(\.forecastItem).reduce(0) { total, item in

@@ -618,6 +618,7 @@
       }
     },
     "%@ je Monat": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4398,6 +4399,16 @@
         }
       }
     },
+    "%lld → %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld → %lld"
+          }
+        }
+      }
+    },
     "%lld-mal schütteln": {
       "localizations": {
         "en": {
@@ -5620,6 +5631,16 @@
         }
       }
     },
+    "Abbrechen und Verschlüsselung öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel and open encryption settings"
+          }
+        }
+      }
+    },
     "Abend-Checkliste": {
       "localizations": {
         "en": {
@@ -6126,6 +6147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Updated"
+          }
+        }
+      }
+    },
+    "Aktuell offen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Currently open"
           }
         }
       }
@@ -6724,6 +6755,7 @@
       }
     },
     "Alles auf diesem iPhone wird ersetzt.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8383,6 +8415,16 @@
         }
       }
     },
+    "Auf dem iPhone %lld, in der Sicherung %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld on this iPhone, %lld in the backup"
+          }
+        }
+      }
+    },
     "Auf die Einkaufsliste": {
       "localizations": {
         "en": {
@@ -8963,6 +9005,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "From your calendar"
+          }
+        }
+      }
+    },
+    "Aus der Dauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculated from the duration"
           }
         }
       }
@@ -10420,6 +10472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stays on this iPhone and never goes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Bleibt erhalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept on this iPhone"
           }
         }
       }
@@ -12360,6 +12422,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The day planner suggests exercise if there is time left after scheduling tasks."
+          }
+        }
+      }
+    },
+    "Der Tagesstart bleibt offen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your morning routine will stay unfinished."
           }
         }
       }
@@ -14423,6 +14495,7 @@
       }
     },
     "Dieses iPhone": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15522,6 +15595,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entry deleted"
+          }
+        }
+      }
+    },
+    "Einträge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entries"
           }
         }
       }
@@ -18397,6 +18480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "For suggestions, Tagwerk sends the text of this note to ChatGPT (OpenAI), through the account you are signed in with."
+          }
+        }
+      }
+    },
+    "Für alle Artikel „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For all items named “%@”"
           }
         }
       }
@@ -21988,6 +22081,16 @@
         }
       }
     },
+    "In den ersetzten Bereichen gehen Änderungen seit dem %@ verloren. Tagwerk legt vorher eine Sicherheitskopie an.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes since %@ will be lost in the categories being replaced. Tagwerk creates a safety copy first."
+          }
+        }
+      }
+    },
     "In den nächsten %lld Tagen ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "de": {
@@ -23420,6 +23523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No contacts found"
+          }
+        }
+      }
+    },
+    "Keine Kopie der bisherigen Finanzdaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No safety copy of your current financial data"
           }
         }
       }
@@ -25194,6 +25307,16 @@
         }
       }
     },
+    "Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The count on the left is on this iPhone. The count on the right is in the backup."
+          }
+        }
+      }
+    },
     "Liquide Konten sind das Geld, das du kurzfristig ausgeben kannst, etwa Girokonto und Tagesgeld.": {
       "localizations": {
         "en": {
@@ -26879,6 +27002,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remind me monthly to enter balances"
+          }
+        }
+      }
+    },
+    "Monatlich geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planned per month"
           }
         }
       }
@@ -29335,6 +29468,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave open"
+          }
+        }
+      }
+    },
+    "Offene Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open tasks"
           }
         }
       }
@@ -36270,6 +36413,16 @@
         }
       }
     },
+    "Trotzdem ersetzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace anyway"
+          }
+        }
+      }
+    },
     "Trotzdem sichern": {
       "localizations": {
         "en": {
@@ -38283,6 +38436,7 @@
       }
     },
     "Was seit dem %@ dazugekommen ist, steht danach nur noch in der Sicherheitskopie, die Tagwerk jetzt anlegt.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39269,6 +39423,16 @@
         }
       }
     },
+    "Wird aus der Sicherung ersetzt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced from the backup"
+          }
+        }
+      }
+    },
     "Wird ausgeführt …": {
       "localizations": {
         "en": {
@@ -39466,6 +39630,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan week"
+          }
+        }
+      }
+    },
+    "Woche reflektieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reflect on this week"
           }
         }
       }
@@ -41717,6 +41891,7 @@
       }
     },
     "bleibt erhalten": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -44462,6 +44637,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avg. %1$@ g on %2$@"
+          }
+        }
+      }
+    },
+    "Ø %@ je Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Average of %@ per month"
           }
         }
       }
