@@ -38,6 +38,7 @@ final class FakeAITransport: AIHTTPTransport {
 extension ChatGPTTokens {
     static func valid(now: Date) -> ChatGPTTokens {
         ChatGPTTokens(accessToken: "at_test", refreshToken: "rt_test", idToken: nil,
-                      expiresAt: now.addingTimeInterval(3600), clientID: "oaiapp_test", accountID: nil)
+                      expiresAt: now.addingTimeInterval(3600), clientID: "oaiapp_test", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
     }
 }

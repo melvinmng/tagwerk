@@ -120,8 +120,11 @@ final class NonceEchoTransport: AIHTTPTransport {
     }
 
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        if request.url == ChatGPTIdentity.keysURL {
+            return (Data(testJWKS.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
         let idToken = makeJWT(["nonce": await nonce(), "email": "person@example.com"])
-        let body = #"{"access_token":"at_login","refresh_token":"rt_login","id_token":"\#(idToken)","expires_in":3600}"#
+        let body = #"{"scope":"openid resource.invoke chatgpt.tokens.use.direct","access_token":"at_login","refresh_token":"rt_login","id_token":"\#(idToken)","expires_in":3600}"#
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
 

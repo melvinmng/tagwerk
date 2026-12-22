@@ -7,14 +7,6 @@ public struct ChatGPTCallback: Equatable, Sendable {
     public let clientID: String?
 }
 
-/// Claims of the ID token that the app uses. Decoded only, never verified: the token comes over TLS
-/// straight from the token endpoint.
-public struct ChatGPTIDTokenClaims: Equatable, Sendable {
-    public var nonce: String?
-    public var email: String?
-    public var accountID: String?
-}
-
 /// Pure building blocks of the "Sign in with ChatGPT" self-serve flow (OAuth 2.0 with PKCE).
 public enum ChatGPTAuth {
     static let authorizeEndpoint = "https://auth.openai.com/api/accounts/authorize"
@@ -100,25 +92,9 @@ public enum ChatGPTAuth {
         ])
     }
 
-    /// Decodes the payload of a JWT without verifying it.
-    static func idTokenClaims(_ token: String) -> ChatGPTIDTokenClaims? {
-        let parts = token.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count >= 2 else { return nil }
-        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
-        guard let data = Data(base64Encoded: payload),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        let auth = json["https://api.openai.com/auth"] as? [String: Any]
-        return ChatGPTIDTokenClaims(
-            nonce: json["nonce"] as? String,
-            email: json["email"] as? String,
-            accountID: auth?["chatgpt_account_id"] as? String
-        )
-    }
-
     /// Result of a token endpoint call.
     enum TokenResponse {
-        case tokens(access: String, refresh: String?, idToken: String?, expiresIn: TimeInterval?)
+        case tokens(access: String, refresh: String?, idToken: String?, expiresIn: TimeInterval?, scopes: Set<String>?)
         /// Non-200 answer with the OAuth error code, if the body carried one.
         case failure(status: Int, code: String?)
     }
@@ -126,11 +102,23 @@ public enum ChatGPTAuth {
     static func parseTokenResponse(status: Int, body: Data) -> TokenResponse {
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         if status == 200, let access = json["access_token"] as? String, !access.isEmpty {
+            if let identity = json["id_token"], !(identity is String) {
+                return .failure(status: status, code: "invalid_id_token")
+            }
+            // A missing scope on refresh retains the original grant. Malformed grants never do.
+            let scopes: Set<String>?
+            if let raw = json["scope"] {
+                scopes = Set((raw as? String ?? "").split(separator: " ").map(String.init))
+            } else if let raw = json["scopes"] {
+                scopes = Set(raw as? [String] ?? [])
+            } else {
+                scopes = nil
+            }
             return .tokens(
                 access: access,
                 refresh: json["refresh_token"] as? String,
                 idToken: json["id_token"] as? String,
-                expiresIn: (json["expires_in"] as? NSNumber)?.doubleValue
+                expiresIn: (json["expires_in"] as? NSNumber)?.doubleValue, scopes: scopes
             )
         }
         return .failure(status: status, code: errorCode(in: json))

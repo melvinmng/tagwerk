@@ -7,6 +7,7 @@ public struct ChatGPTLoginAttempt: Sendable {
     let nonce: String
     let verifier: String
     let storedClientID: String?
+    let generation: Int
 
     var isRegistration: Bool { storedClientID == nil }
 }
@@ -35,7 +36,7 @@ public actor ChatGPTSessionStore {
 
     /// The e-mail address from the ID token, for display only.
     public var accountEmail: String? {
-        (try? current())?.idToken.flatMap(ChatGPTAuth.idTokenClaims)?.email
+        (try? current())?.email
     }
 
     /// The ChatGPT account the tokens belong to; some ChatGPT endpoints expect it as a header.
@@ -55,7 +56,7 @@ public actor ChatGPTSessionStore {
         return try await refreshed().accessToken
     }
 
-    public func save(_ tokens: ChatGPTTokens) throws {
+    private func save(_ tokens: ChatGPTTokens) throws {
         session += 1
         refreshTask?.cancel()
         refreshTask = nil
@@ -91,11 +92,12 @@ public actor ChatGPTSessionStore {
             clientID: clientID, hostID: hostID, state: state, nonce: nonce,
             challenge: ChatGPTAuth.codeChallenge(verifier: verifier)
         )
-        return ChatGPTLoginAttempt(url: url, state: state, nonce: nonce, verifier: verifier, storedClientID: clientID)
+        return ChatGPTLoginAttempt(url: url, state: state, nonce: nonce, verifier: verifier, storedClientID: clientID, generation: session)
     }
 
     /// Exchanges the callback's code for tokens. A failure here never touches an existing session.
     public func completeLogin(callback: URL, attempt: ChatGPTLoginAttempt) async throws {
+        guard session == attempt.generation else { throw ChatGPTAuthError.cancelled }
         let parsed = try ChatGPTAuth.parseCallback(callback, expectedState: attempt.state, isRegistration: attempt.isRegistration)
         if let stored = attempt.storedClientID, let returned = parsed.clientID, returned != stored {
             throw ChatGPTAuthError.clientIDMismatch
@@ -117,16 +119,28 @@ public actor ChatGPTSessionStore {
         switch ChatGPTAuth.parseTokenResponse(status: response.statusCode, body: data) {
         case .failure(let status, let code):
             throw ChatGPTAuthError.tokenExchangeFailed(status: status, code: code)
-        case .tokens(let access, let refresh, let idToken, let expiresIn):
-            let claims = idToken.flatMap(ChatGPTAuth.idTokenClaims)
-            guard let claims, claims.nonce == attempt.nonce else { throw ChatGPTAuthError.nonceMismatch }
-            guard let refresh else { throw ChatGPTAuthError.tokenExchangeFailed(status: 200, code: "missing_refresh_token") }
+        case .tokens(let access, let refresh, let idToken, let expiresIn, let scopes):
+            guard let idToken else { throw ChatGPTAuthError.invalidIdentity }
+            let claims = try await ChatGPTIdentity.verify(idToken, clientID: clientID, nonce: attempt.nonce,
+                                                          transport: transport, now: now)
+            try Task.checkCancellation()
+            guard session == attempt.generation else { throw ChatGPTAuthError.cancelled }
+            if let previous = try current(),
+               previous.subject != claims.sub || previous.clientID != clientID ||
+               (previous.accountID != nil && previous.accountID != claims.auth?.chatgpt_account_id) {
+                throw ChatGPTAuthError.invalidIdentity
+            }
+            guard let scopes, scopes.contains(ChatGPTIdentity.planScope) else {
+                throw ChatGPTAuthError.planPermissionMissing
+            }
+            guard let refresh, !refresh.isEmpty else { throw ChatGPTAuthError.tokenExchangeFailed(status: 200, code: "missing_refresh_token") }
             // The issued client ID is stored only now, after a successful exchange.
             if attempt.isRegistration { try store.saveClientID(clientID) }
             try save(ChatGPTTokens(
                 accessToken: access, refreshToken: refresh, idToken: idToken,
                 expiresAt: now().addingTimeInterval(expiresIn ?? ChatGPTAuth.defaultLifetime),
-                clientID: clientID, accountID: claims.accountID
+                clientID: clientID, accountID: claims.auth?.chatgpt_account_id,
+                subject: claims.sub, scopes: scopes, email: claims.email, nonce: attempt.nonce
             ))
         }
     }
@@ -135,7 +149,10 @@ public actor ChatGPTSessionStore {
 
     private func current() throws -> ChatGPTTokens? {
         if !didLoad {
-            tokens = try store.loadTokens()
+            if let stored = try store.loadTokens(), stored.subject?.isEmpty == false,
+               stored.scopes?.contains(ChatGPTIdentity.planScope) == true {
+                tokens = stored
+            }
             didLoad = true
         }
         return tokens
@@ -204,16 +221,39 @@ public actor ChatGPTSessionStore {
             throw ChatGPTError.network
         }
         switch ChatGPTAuth.parseTokenResponse(status: response.statusCode, body: data) {
-        case .tokens(let access, let refresh, let idToken, let expiresIn):
+        case .tokens(let access, let refresh, let idToken, let expiresIn, let granted):
+            guard let scopes = granted ?? old.scopes, scopes.contains(ChatGPTIdentity.planScope) else {
+                throw ChatGPTError.notSignedIn
+            }
+            var accountID = old.accountID
+            var email = old.email
+            if let idToken {
+                let claims: ChatGPTIdentity.Claims
+                do {
+                    claims = try await ChatGPTIdentity.verify(idToken, clientID: old.clientID, nonce: nil,
+                                                               transport: transport, now: now)
+                } catch ChatGPTAuthError.invalidIdentity {
+                    throw ChatGPTError.notSignedIn
+                }
+                guard claims.sub == old.subject, claims.nonce == nil || claims.nonce == old.nonce else {
+                    throw ChatGPTError.notSignedIn
+                }
+                if let account = claims.auth?.chatgpt_account_id {
+                    guard old.accountID == nil || account == old.accountID else { throw ChatGPTError.notSignedIn }
+                    accountID = account
+                }
+                email = claims.email ?? email
+            }
             return ChatGPTTokens(
                 accessToken: access,
                 refreshToken: refresh ?? old.refreshToken,
                 idToken: idToken ?? old.idToken,
                 expiresAt: now().addingTimeInterval(expiresIn ?? ChatGPTAuth.defaultLifetime),
                 clientID: old.clientID,
-                accountID: idToken.flatMap(ChatGPTAuth.idTokenClaims)?.accountID ?? old.accountID
+                accountID: accountID, subject: old.subject, scopes: scopes, email: email, nonce: old.nonce
             )
         case .failure(let status, let code):
+            if status == 200 && code == "invalid_id_token" { throw ChatGPTError.notSignedIn }
             if (status == 400 || status == 401) && code != nil { throw ChatGPTError.notSignedIn }
             throw ChatGPTError.server(status, code)
         }

@@ -9,7 +9,8 @@ final class DemoAITransport: AIHTTPTransport {
 
     static var tokens: ChatGPTTokens {
         ChatGPTTokens(accessToken: "demo", refreshToken: "demo", idToken: nil,
-                      expiresAt: .distantFuture, clientID: "demo", accountID: nil)
+                      expiresAt: .distantFuture, clientID: "demo", accountID: nil,
+                              subject: "fixture", scopes: ["chatgpt.tokens.use.direct"])
     }
 
     static let modelsBody = """

@@ -36,6 +36,8 @@ public enum ChatGPTAuthError: Error, Equatable, Sendable {
     case clientIDMismatch
     /// The ID token's `nonce` claim differs from the value sent with the authorize request.
     case nonceMismatch
+    case invalidIdentity
+    case planPermissionMissing
     /// The authorize endpoint answered with an `error` parameter.
     case authorizationFailed(String)
     /// The token endpoint rejected the code exchange.
@@ -62,7 +64,9 @@ public enum ChatGPTAuthError: Error, Equatable, Sendable {
             // The code is part of the whole sentence, so that a translation can place it freely.
             code.map { String(localized: "Die Anmeldung ist fehlgeschlagen (HTTP \(status), \($0)).", bundle: .module) }
                 ?? String(localized: "Die Anmeldung ist fehlgeschlagen (HTTP \(status)).", bundle: .module)
-        case .stateMismatch, .missingCode, .missingIssuedClientID, .clientIDMismatch, .nonceMismatch, .serverFailed:
+        case .planPermissionMissing:
+            String(localized: "Die Nutzung deines ChatGPT-Tarifs wurde nicht freigegeben. Melde dich erneut an und erlaube den Zugriff.", bundle: .module)
+        case .invalidIdentity, .stateMismatch, .missingCode, .missingIssuedClientID, .clientIDMismatch, .nonceMismatch, .serverFailed:
             String(localized: "Die Anmeldung ist fehlgeschlagen. Versuche es erneut.", bundle: .module)
         }
     }
