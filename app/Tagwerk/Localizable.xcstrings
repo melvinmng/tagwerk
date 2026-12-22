@@ -11660,6 +11660,16 @@
         }
       }
     },
+    "Der Alarm hat sich geändert. Bitte prüfe die Auswahl.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The alarm has changed. Check your selection."
+          }
+        }
+      }
+    },
     "Der Artikel ist nicht mehr auf der Liste.": {
       "localizations": {
         "en": {
@@ -20233,12 +20243,12 @@
         }
       }
     },
-    "Halte das iPhone vor der Brust und bewege dich langsam.": {
+    "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold your iPhone in front of your chest and move slowly."
+            "value": "Hold your iPhone steady against your chest. Squat slowly, stand back up and pause briefly."
           }
         }
       }
@@ -28564,6 +28574,26 @@
         }
       }
     },
+    "Nächsten Alarm überspringen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip next alarm"
+          }
+        }
+      }
+    },
+    "Nächster Alarm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next alarm"
+          }
+        }
+      }
+    },
     "Nächster Monat": {
       "localizations": {
         "en": {
@@ -30067,6 +30097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lock private folders"
+          }
+        }
+      }
+    },
+    "Pro Wecker wird nur der nächste Alarm übersprungen. Einmalige Wecker werden ausgeschaltet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the next occurrence of each alarm is skipped. One-time alarms are turned off."
           }
         }
       }
@@ -37663,6 +37703,16 @@
         }
       }
     },
+    "Wecker konnte nicht geändert werden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not update alarm"
+          }
+        }
+      }
+    },
     "Wecker löschen": {
       "localizations": {
         "en": {
@@ -43858,6 +43908,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip"
+          }
+        }
+      }
+    },
+    "Übersprungene Termine wieder aktivieren": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore skipped alarms"
           }
         }
       }

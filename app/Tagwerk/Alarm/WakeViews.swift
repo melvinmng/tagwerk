@@ -19,43 +19,177 @@ struct WakeCard: View {
 
 struct WakeList: View {
     @State private var draft: WakePlan?
+    @State private var selecting = false
+    @State private var selection: [UUID: Date] = [:]
+    @State private var skipping = false
+    @State private var alarmFailure: String?
+    @State private var switching: UUID?
     private let store = WakeStore.shared
+
     var body: some View {
-        List {
-            Section {
-                ForEach(store.plans) { plan in
-                    Button { draft = plan } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                if plan.weekdays.isEmpty {
-                                    Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
-                                } else {
-                                    WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
-                                }
-                                Text(WakePlan.at(plan.time, on: plan.date), style: .time)
-                                    .font(.largeTitle).monospacedDigit()
-                                Text(plan.title)
-                                if let next = plan.next(after: .now) {
-                                    Text(next.formatted(date: .abbreviated, time: .shortened)).font(.footnote)
-                                } else { Text("Aus") }
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { deleteAlarm(plan) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) { deleteAlarm(plan) }
-                }
-                Button { draft = WakePlan() } label: { Label("Neuer Wecker", systemImage: "plus") }
+        TimelineView(.everyMinute) { context in
+            alarmList(at: context.date)
+        }
+    }
+
+    private func alarmList(at now: Date) -> some View {
+        let entries = WakeListEntry.ordered(store.plans, after: now)
+        return List {
+            if let fire = entries.first?.fire, !selecting {
+                LabeledContent("Nächster Alarm", value: fire.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
-            TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now)
-            NavigationLink("Schlaf & Geräusche") { SleepView() }
+            ForEach(entries) { entry in
+                Section {
+                    let plan = entry.plan
+                    let fire = entry.fire
+                    if selecting {
+                        alarmRow(plan, fire: fire)
+                            .disabled(fire == nil)
+                    } else {
+                        alarmRow(plan, fire: fire)
+                            .contextMenu {
+                                if let fire {
+                                    Button("Nächsten Alarm überspringen", systemImage: "forward.end") {
+                                        skip([plan.id: fire])
+                                    }
+                                    .disabled(store.busy)
+                                }
+                                deleteAlarm(plan)
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) { deleteAlarm(plan) }
+                    }
+                }
+            }
+            Section {
+                if !selecting {
+                    Button { draft = WakePlan() } label: { Label("Neuer Wecker", systemImage: "plus") }
+                }
+            } footer: {
+                if selecting {
+                    Text("Pro Wecker wird nur der nächste Alarm übersprungen. Einmalige Wecker werden ausgeschaltet.")
+                }
+            }
+            if !selecting {
+                TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
+                NavigationLink("Schlaf & Geräusche") { SleepView() }
+            }
             if let error = store.error { Text(error) }
         }
         .navigationTitle("Wecker")
+        .toolbar {
+            if selecting {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen") { selection.removeAll(); selecting = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Überspringen") { skip(selection) }
+                        .disabled(selection.isEmpty || store.busy)
+                }
+            } else if entries.first?.fire != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Auswählen") { selecting = true }
+                }
+            }
+        }
+        .disabled(skipping || switching != nil)
+        .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
+            get: { alarmFailure != nil }, set: { if !$0 { alarmFailure = nil } }
+        )) { Button("OK") {} } message: { Text(alarmFailure ?? "") }
         .sheet(item: $draft) { WakeEditor(plan: $0) }
+    }
+
+    private func alarmRow(_ plan: WakePlan, fire: Date?) -> some View {
+        let selected = selection[plan.id] != nil
+        return HStack(alignment: .top, spacing: 12) {
+            Button {
+                if !selecting { draft = plan }
+                else if selected { selection[plan.id] = nil }
+                else { selection[plan.id] = fire }
+            } label: {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(WakePlan.at(plan.time, on: plan.date), style: .time)
+                        .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                        .minimumScaleFactor(0.7)
+                    Text(plan.title).font(.headline)
+                    if plan.weekdays.isEmpty {
+                        Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
+                    } else {
+                        WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
+                    }
+                    HStack {
+                        if let fire {
+                            Text(fire.formatted(date: .abbreviated, time: .shortened))
+                        } else { Text("Aus") }
+                        if let step = plan.options.steps.first {
+                            Text("· " + step.kind.name)
+                        }
+                    }
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .opacity(fire == nil ? 0.65 : 1)
+                .contentShape(Rectangle())
+                .overlay(alignment: .topTrailing) {
+                    if selecting {
+                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                            .font(.title2).foregroundStyle(Color.accentColor)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            if !selecting {
+                Toggle(isOn: Binding(get: { fire != nil }, set: { toggle(plan, enabled: $0) })) {
+                    Text(plan.title)
+                }
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(Color.accentColor)
+                .disabled(store.busy)
+                .padding(.top, 6)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func toggle(_ plan: WakePlan, enabled: Bool) {
+        guard switching == nil, !store.busy else { return }
+        switching = plan.id
+        Task {
+            defer { switching = nil }
+            let updated = plan.settingEnabled(enabled, now: .now)
+            if enabled, let issue = await WakeRequirements.problem(for: updated.requiredSteps) {
+                alarmFailure = issue
+                return
+            }
+            guard await store.save(updated) else { alarmFailure = store.error; return }
+        }
+    }
+
+    private func skip(_ dates: [UUID: Date]) {
+        guard !skipping else { return }
+        skipping = true
+        Task {
+            defer { skipping = false }
+            for (id, fire) in dates {
+                guard let plan = store.plans.first(where: { $0.id == id }),
+                      let updated = plan.skipping(fire, after: .now) else {
+                    selection[id] = nil
+                    alarmFailure = String(localized: "Der Alarm hat sich geändert. Bitte prüfe die Auswahl.")
+                    return
+                }
+                guard await store.save(updated) else {
+                    alarmFailure = plan.title + " · " + (store.error ?? String(localized: "Bitte erneut versuchen."))
+                    return
+                }
+                selection[id] = nil
+            }
+            selecting = false
+        }
     }
 
     private func deleteAlarm(_ plan: WakePlan) -> some View {
@@ -148,7 +282,10 @@ struct WakeEditor: View {
         Section {
             if !once {
                 TextField("Titel", text: $plan.title)
-                Toggle("Aktiv", isOn: $plan.enabled)
+                Toggle("Aktiv", isOn: Binding(
+                    get: { plan.enabled },
+                    set: { plan = plan.settingEnabled($0, now: .now) }
+                ))
             }
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
             if !once {
@@ -174,6 +311,9 @@ struct WakeEditor: View {
                 if plan.weekdays.isEmpty {
                     DatePicker("Tag", selection: $plan.date, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 }
+                if let skipped = plan.skippedDays, !skipped.isEmpty {
+                    Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
+                }
                 if let special = plan.exception {
                     Text(special.date.formatted())
                     Button("Einzeländerung entfernen") { plan.exception = nil }
@@ -197,11 +337,12 @@ struct WakeEditor: View {
 
     private func setWeekdays(_ days: Set<Int>) {
         plan.weekdays = days
+        plan.skippedDays?.removeAll { !days.contains(Calendar.current.component(.weekday, from: $0)) }
         if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
             plan.exception = nil
         }
         if days.isEmpty && plan.date < Calendar.current.startOfDay(for: .now) {
-            plan.date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+            plan.date = .now
         }
     }
 
@@ -345,13 +486,19 @@ struct WakeEditor: View {
             issue = String(localized: "Bitte eine zukünftige Uhrzeit wählen.")
             return
         }
-        var steps = result.options.steps + (result.exception?.options.steps ?? [])
-        if let step = plan.options.verificationStep, plan.options.verify { steps.append(step) }
-        if plan.enabled, let problem = await WakeRequirements.problem(for: steps) {
+        if plan.enabled, let problem = await WakeRequirements.problem(for: result.requiredSteps) {
             issue = problem
             return
         }
         if await store.save(result) { dismiss() } else { issue = store.error }
+    }
+}
+
+private extension WakePlan {
+    var requiredSteps: [WakeStep] {
+        var configurations = [options]
+        if let exception { configurations.append(exception.options) }
+        return configurations.flatMap { $0.steps + ($0.verification?.steps ?? []) }
     }
 }
 

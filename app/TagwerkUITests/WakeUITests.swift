@@ -74,16 +74,21 @@ final class WakeUITests: UITestCase {
             let title = "Test" + String(UUID().uuidString.prefix(6))
             replaceText(of: app.textFields["Titel"].firstMatch, with: title)
             tapButton("Sichern")
-            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            let alarm = NSPredicate(format: "label CONTAINS %@", title)
+            let row = app.buttons.matching(alarm).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
             if useMenu {
                 waitUntilScreenIsStable()
                 row.press(forDuration: 1.0)
                 tapButton("Löschen")
             } else {
-                fullSwipeLeft(row)
+                // The editor button now shares the cell with a switch. Swipe across the entire cell.
+                let cell = app.cells.containing(alarm).firstMatch
+                guard cell.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing alarm cell") }
+                fullSwipeLeft(cell)
             }
-            eventually("The deleted alarm should disappear") { !row.exists }
+            let action = useMenu ? "context menu" : "full swipe"
+            eventually("The alarm should disappear after deletion via the \(action)") { !row.exists }
         }
     }
 

@@ -42,13 +42,14 @@ struct WeekdayStrip: View {
                 }
             }
         } else {
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: size.isAccessibilitySize ? 4 : 7), spacing: 4) {
                 ForEach(Array(days.enumerated()), id: \.element) { index, day in
                     let active = selected.contains(day)
-                    Text(String(names[index].prefix(1)))
+                    Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
                         .font(.caption.weight(active ? .bold : .regular))
-                        .foregroundStyle(active ? Color.primary : Color.secondaryText)
-                        .underline(active)
+                        .foregroundStyle(active ? Color.accentColor : Color.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                        .background(Color.accentColor.opacity(active ? 0.12 : 0), in: Capsule())
                 }
             }
             .lineLimit(1)
