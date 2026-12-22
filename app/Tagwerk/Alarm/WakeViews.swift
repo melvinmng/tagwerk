@@ -490,7 +490,7 @@ struct WakeEditor: View {
         } footer: { Text("Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.") }
     }
 
-    private var sound: some View {
+    @ViewBuilder private var sound: some View {
         Section {
             Picker("Ton", selection: $plan.options.sound) {
                 Text("Standard").tag(0)
