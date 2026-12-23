@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Regenerate the two mono PCM alarm sounds bundled with the iOS app."""
+"""Regenerate the two mono PCM alarm sounds and their sustained peak loop."""
 
 from array import array
 from math import exp, pi, sin, sqrt
 from pathlib import Path
-import sys
 import wave
 
 OUTPUT = Path(__file__).resolve().parents[1] / "app" / "Tagwerk" / "Alarm"
@@ -46,25 +45,23 @@ def render(melody: tuple[float, ...]) -> array:
         samples.extend(phrase)
     assert all(earlier < later for earlier, later in zip(levels, levels[1:]))
     print("  RMS by stage", *(f"{value:.3f}" for value in levels))
-    if sys.byteorder == "big":
-        samples.byteswap()
     return samples
 
 
-def write(name: str, samples: array) -> None:
-    path = OUTPUT / f"{name}.wav"
+def write(output: Path, name: str, samples: array) -> None:
+    path = output / f"{name}.wav"
     print(f"Writing {path.name}")
     with wave.open(str(path), "wb") as track:
         track.setparams((1, 2, SAMPLE_RATE, len(samples), "NONE", "not compressed"))
         track.writeframes(samples.tobytes())
 
 
-def main() -> None:
+def main(output: Path = OUTPUT) -> None:
     for name, melody in MELODIES.items():
         samples = render(melody)
-        write(name, samples)
+        write(output, name, samples)
         if name == "Rise":
-            write("Pulse", samples[-STAGE_SECONDS * SAMPLE_RATE :])
+            write(output, "Pulse", samples[-STAGE_SECONDS * SAMPLE_RATE :])
 
 
 if __name__ == "__main__":
