@@ -86,6 +86,7 @@ struct NoteEditorView: View {
     private func editorBody(_ note: NoteRecord?) -> some View {
         let heading = note.map { NotesListView.editorHeading(for: $0, now: .now, calendar: environment.planning.calendar) }
         return content
+            .undoCapsuleHost(.sheet)
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let note, mode == .view, isRecipeNote(note) {
                     Button {
@@ -195,6 +196,7 @@ struct NoteEditorView: View {
                 if isRunningSession { selection = TextSelection(insertionPoint: text.endIndex) }
                 resumeTextRecognition()
             }
+            .onChange(of: text) { _, value in inserts.finishDrawingUndo(environment.undo, unlessUnchanged: value) }
             // Debounced saving: every keystroke restarts the wait.
             .task(id: text) {
                 guard isLoaded, !wasDeleted else { return }
@@ -205,6 +207,7 @@ struct NoteEditorView: View {
             // otherwise the delayed save above would write the old text over it.
             .onChange(of: store.revision) { adoptStoredText() }
             .onDisappear {
+                inserts.finishDrawingUndo(environment.undo)
                 NotesNavigationLog.editorDisappeared(noteID: noteID, pathHoldsNote: environment.pluginPath.contains(.note(noteID)))
                 store.unregisterFlush(id: flushID)
                 guard isLoaded, !wasDeleted else { return }

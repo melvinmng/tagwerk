@@ -82,12 +82,20 @@ final class NoteInsertUITests: UITestCase {
         eventually("The reference of the drawing is not in the text: \(editorText ?? "nil")") { editorText?.contains("![Zeichnung](attachment:") == true }
     }
 
-    func testDrawAndSeeDrawingInNote() {
+    func testDrawAndSeeDrawingInNote() throws {
         openDemoNoteForWriting()
         insertDrawing()
         XCTAssertTrue(editorText?.contains("Gliederung überarbeiten\n![Zeichnung](") == true, "The drawing is not in its own line: \(editorText ?? "nil")")
         tapButton("Fertig")
-        XCTAssertTrue(app.webViews.images.firstMatch.waitForExistence(timeout: 3 * Self.timeout), "The page shows no picture for the drawing")
+        let picture = app.webViews.images.firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 3 * Self.timeout), "The page shows no picture for the drawing")
+        picture.press(forDuration: 1.0)
+        tapButton("Löschen")
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("The drawing is still visible or undo is out of reach") { !picture.exists && undo.isHittable }
+        try Self.exportLayout(app, screen: "Notizen › Zeichnung gelöscht")
+        undo.tap()
+        XCTAssertTrue(picture.waitForExistence(timeout: 3 * Self.timeout), "Undo did not restore the drawing")
     }
 
     func testEmptyDrawingInsertsNothing() {

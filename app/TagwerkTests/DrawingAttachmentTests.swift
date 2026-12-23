@@ -149,6 +149,42 @@ struct DrawingAttachmentTests {
         #expect(attachments.records().isEmpty)
     }
 
+    @Test func undoRemovalKeepsTheOriginalReferenceAndEditableStrokes() throws {
+        let note = try #require(notes.create(text: "Sketch"))
+        let original = drawing()
+        let picture = try DrawingAttachment.insert(original, into: note.id, store: attachments)
+        let before = "Sketch\n" + picture.reference
+        let after = MarkdownText.removingReference(to: picture.id, in: before)
+        notes.updateText(note.id, text: after)
+        let state = NoteInsertState()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        state.offerDrawingUndo(remainingText: after, undo: undo) { notes.updateText(note.id, text: before) }
+        state.finishDrawingUndo(undo, unlessUnchanged: after)
+        #expect(undo.notice != nil)
+        undo.perform()
+        #expect(note.text == before)
+        attachments.removeUnreferenced(noteID: note.id, text: note.text)
+        #expect(isSame(DrawingAttachment.strokes(of: picture.id, store: attachments), original))
+    }
+
+    @Test func drawingUndoEndsOnEditOrCloseAndDoesNotDismissOtherNotices() {
+        let state = NoteInsertState()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        var restorations = 0
+        state.offerDrawingUndo(remainingText: "", undo: undo) { restorations += 1 }
+        state.finishDrawingUndo(undo, unlessUnchanged: "New text")
+        #expect(undo.notice == nil)
+        state.offerDrawingUndo(remainingText: "Draft", undo: undo) { restorations += 1 }
+        state.finishDrawingUndo(undo)
+        #expect(undo.notice == nil)
+        state.offerDrawingUndo(remainingText: "Draft", undo: undo) { restorations += 1 }
+        undo.showDeletion("Other") {}
+        state.finishDrawingUndo(undo)
+        #expect(undo.notice?.title == "Other")
+        undo.perform()
+        #expect(restorations == 0)
+    }
+
     @Test func backup_roundTripKeepsDrawingEditable() throws {
         let note = try #require(notes.create(text: "Skizze"))
         let original = drawing()
