@@ -3,28 +3,27 @@ import SwiftUI
 /// A privacy disclosure or a protection setting. Only the text carries meaning, so at large
 /// accessibility sizes the illustration gives way to a full-width paragraph.
 struct DisclosurePoint: View {
+    private enum Content {
+        case paragraph(LocalizedStringResource)
+        case heading(LocalizedStringKey, LocalizedStringKey?)
+    }
+
     private let symbol: String
-    private let text: LocalizedStringKey
-    private let detail: LocalizedStringKey?
-    private let emphasizesTitle: Bool
+    private let content: Content
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(_ symbol: String, _ text: LocalizedStringKey) {
+    init(_ symbol: String, _ text: LocalizedStringResource) {
         self.symbol = symbol
-        self.text = text
-        self.detail = nil
-        self.emphasizesTitle = false
+        self.content = .paragraph(text)
     }
 
     init(_ symbol: String, title: LocalizedStringKey, detail: LocalizedStringKey? = nil) {
         self.symbol = symbol
-        self.text = title
-        self.detail = detail
-        self.emphasizesTitle = true
+        self.content = .heading(title, detail)
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             if !typeSize.isAccessibilitySize {
                 Image(systemName: symbol)
                     .foregroundStyle(.tint)
@@ -32,8 +31,13 @@ struct DisclosurePoint: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(text).fontWeight(emphasizesTitle ? .semibold : nil)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryText) }
+                switch content {
+                case .paragraph(let resource):
+                    WrappingTextLabel.paragraph(resource)
+                case .heading(let title, let detail):
+                    Text(title).fontWeight(.semibold)
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryText) }
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

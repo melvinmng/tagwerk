@@ -12,6 +12,13 @@ struct WrappingTextLabel: UIViewRepresentable {
     var bold = false
     var lineLimit = 0
     var alignment: NSTextAlignment = .natural
+    var richText: AttributedString?
+
+    /// Preserve emphasized phrases, including their translated position, when a paragraph wraps.
+    static func paragraph(_ resource: LocalizedStringResource) -> Self {
+        let paragraph = AttributedString(localized: resource)
+        return Self(text: String(paragraph.characters), richText: paragraph)
+    }
 
     static func footnote(_ text: LocalizedStringResource) -> Self {
         Self(text: String(localized: text), style: .footnote, color: UIColor(Color.secondaryText))
@@ -38,8 +45,15 @@ struct WrappingTextLabel: UIViewRepresentable {
         } else {
             label.font = .preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
         }
-        if bold, let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) {
-            label.font = UIFont(descriptor: descriptor, size: 0)
+        guard let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) else { return }
+        let emphasis = UIFont(descriptor: descriptor, size: 0)
+        if bold { label.font = emphasis }
+        if var paragraph = richText {
+            paragraph.uiKit.font = label.font
+            for run in paragraph.runs where run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
+                paragraph[run.range].uiKit.font = emphasis
+            }
+            label.attributedText = NSAttributedString(paragraph)
         }
     }
 

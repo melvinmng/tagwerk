@@ -4658,5 +4658,8 @@
   "Geburtstage": "Birthdays",
   "lokal": "local",
   "sonstiger": "other",
-  "Als Deadline %lld": "Shown as deadlines %lld"
+  "Als Deadline %lld": "Shown as deadlines %lld",
+  "Notiz mit ChatGPT auswerten": "Analyze note with ChatGPT",
+  "Mit ChatGPT schätzen": "Estimate with ChatGPT",
+  "Etikett mit ChatGPT lesen": "Read label with ChatGPT"
 }

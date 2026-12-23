@@ -17678,7 +17678,18 @@
         }
       }
     },
+    "Etikett mit ChatGPT lesen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read label with ChatGPT"
+          }
+        }
+      }
+    },
     "Etikett von ChatGPT lesen lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -26890,6 +26901,7 @@
       }
     },
     "Mahlzeiten von ChatGPT schätzen lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -27608,6 +27620,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plan with ChatGPT: sign in under Settings › AI"
+          }
+        }
+      }
+    },
+    "Mit ChatGPT schätzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimate with ChatGPT"
           }
         }
       }
@@ -30046,6 +30068,16 @@
         }
       }
     },
+    "Notiz mit ChatGPT auswerten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze note with ChatGPT"
+          }
+        }
+      }
+    },
     "Notiz nicht gefunden.": {
       "localizations": {
         "en": {
@@ -30240,6 +30272,7 @@
       }
     },
     "Notizen von ChatGPT auswerten lassen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

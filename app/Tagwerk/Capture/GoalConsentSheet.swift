@@ -11,13 +11,13 @@ struct GoalConsentSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
+                    WrappingTextLabel(text: String(localized: "Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
                     DisclosurePoint("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.")
                     DisclosurePoint("heart.slash", "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.")
                     DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.")
                     DisclosurePoint("cross.case", "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.")
-                    Text("Wie OpenAI die gesendeten Daten behandelt, richtet sich nach den Einstellungen deines ChatGPT-Kontos.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Wie OpenAI die gesendeten Daten behandelt, richtet sich nach den Einstellungen deines ChatGPT-Kontos.")
+                    WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen. Ein Widerruf beendet auch ein laufendes Gespräch.")
                     VStack(spacing: 10) {
                         Button(action: onAgree) {
                             Text("Einverstanden und weiter").fontWeight(.semibold).frame(maxWidth: .infinity)
@@ -25,12 +25,9 @@ struct GoalConsentSheet: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .accessibilityIdentifier(AccessibilityID.GoalPlanning.consentAgree)
-                        Button("Nicht jetzt", action: onDecline)
+                        Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }
                     .padding(.top, 4)
-                    Text("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen. Ein Widerruf beendet auch ein laufendes Gespräch.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity)
                 }
                 .frame(maxWidth: 620, alignment: .leading)
                 .padding()

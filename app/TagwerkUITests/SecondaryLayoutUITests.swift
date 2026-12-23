@@ -74,8 +74,8 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testWorkout() throws { try inspect("workout", title: "Training") }
     func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
     func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
-    func testMealConsent() throws { try inspect("mealConsent", title: "Mahlzeiten von ChatGPT schätzen lassen") }
-    func testLabelConsent() throws { try inspect("labelConsent", title: "Etikett von ChatGPT lesen lassen") }
+    func testMealConsent() throws { try inspect("mealConsent", title: "Mit ChatGPT schätzen") }
+    func testLabelConsent() throws { try inspect("labelConsent", title: "Etikett mit ChatGPT lesen") }
     func testLookupConsent() throws { try inspect("lookupConsent", title: "Online-Suche in Open Food Facts", largeText: true) }
     func testGoalConsent() throws { try inspect("goalConsent", title: "Ziele mit ChatGPT planen") }
 }
@@ -205,7 +205,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort") }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
     func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
-    func testNoteConsent() throws { try inspect("noteConsent", title: "Notizen von ChatGPT auswerten lassen") }
+    func testNoteConsent() throws { try inspect("noteConsent", title: "Notiz mit ChatGPT auswerten") }
     func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }
     func testSortConsent() throws { try inspect("sortConsent", title: "Mit ChatGPT sortieren") }
     func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }

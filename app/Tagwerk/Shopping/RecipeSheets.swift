@@ -96,23 +96,21 @@ struct RecipeConsentView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
+                WrappingTextLabel(text: String(localized: "Um ein Rezept zu lesen oder zu übersetzen, sendet Tagwerk den Rezepttext oder die Fotos und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
                 DisclosurePoint("paperplane", "**Gesendet wird:** der Rezepttext oder die Fotos und die Kategorienamen, oder der Text einer Notiz, die du ausdrücklich als Quelle wählst. Bei einem Link nur der gelesene Text der Seite, nicht die Adresse. Beim Übersetzen der Text der einen Rezept-Notiz, ohne Anhänge.")
                 DisclosurePoint("eye.slash", "**Nicht gesendet werden:** deine Einkaufsliste, Mengen auf der Liste, Aufgaben, Termine, andere Notizen, Daten aus Health. Eine Notiz mit Zutaten und Zubereitung liest Tagwerk auf dem iPhone, und private Notizen stehen nie zur Auswahl.")
                 DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne dein Tippen auf „Zutaten auf die Einkaufsliste“, „Nur als Rezept speichern“, „Rezept holen“ oder „Übersetzen“ verlässt nichts das iPhone. Auch ein Link wird erst dann geladen.")
                 ConsentFollowUpPoint()
+                WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
                 VStack(spacing: 10) {
                     Button(action: onAgree) {
                         Text("Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
-                    Button("Nicht jetzt", action: onDecline)
+                    Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                 }
                 .padding(.top, 4)
-                Text("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: 620, alignment: .leading)
             .padding()
