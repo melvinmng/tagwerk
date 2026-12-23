@@ -27,57 +27,29 @@ struct TaskRow: View {
     private var stacked: Bool { typeSize >= .xxLarge }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Button(action: onComplete) {
-                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
-                    .font(.title3)
-                    .foregroundStyle(.secondaryText)
-                    .opacity(isReadOnly ? 0.45 : 1)
-                    .touchTargetLabel()
-            }
-            .buttonStyle(.plain)
-            .touchTargetInset(horizontal: 10, vertical: 9)
-            .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
-
-            VStack(alignment: .leading, spacing: 2) {
-                titleLine
-                WrappingRowLayout(spacing: 8) {
-                    if let waiting, waitingLeads { WaitingBadgeLabel(badge: waiting) }
-                    if let due = item.due, !(waiting != nil && waitingLeads) {
-                        HStack(spacing: 4) {
-                            if isRecurring { recurrenceMark }
-                            Text(DueText.text(due, now: now, calendar: calendar))
-                                .foregroundStyle(dueColor)
-                        }
-                    } else if isRecurring {
-                        recurrenceMark
-                    }
-                    HStack(spacing: 4) {
-                        Circle()
-                            .fill(Color(hex: item.container.colorHex) ?? .accentColor)
-                            .frame(width: 7, height: 7)
-                        Text(item.container.name)
-                    }
-                    if let progress {
-                        Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")
-                            .labelStyle(.titleAndIcon).imageScale(.small)
-                    }
-                    if let reminderMark {
-                        switch reminderMark {
-                        case .custom(let count):
-                            Label("\(count)", systemImage: "bell.fill").labelStyle(.titleAndIcon).imageScale(.small)
-                        case .none:
-                            Image(systemName: "bell.slash").imageScale(.small)
-                        }
-                    }
-                    if let waiting, !waitingLeads { WaitingBadgeLabel(badge: waiting) }
-                    if stacked { priorityMark }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 12) {
+                Button(action: onComplete) {
+                    Image(systemName: isReadOnly ? "circle.dashed" : "circle")
+                        .font(.title3)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .opacity(isReadOnly ? 0.45 : 1)
+                        .touchTargetLabel()
                 }
-                .font(.caption)
-                .foregroundStyle(.secondaryText)
+                .buttonStyle(.plain)
+                .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
+                .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
+
+                VStack(alignment: .leading, spacing: 2) {
+                    titleLine.fixedSize(horizontal: false, vertical: true)
+                    if !stacked { details }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if !stacked { priorityMark }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !stacked { priorityMark }
+            // The column used for completion should not narrow a long waiting note or its follow-up date.
+            if stacked { details }
         }
         .frame(minHeight: 44, alignment: .top)
         .contentShape(Rectangle())
@@ -90,6 +62,43 @@ struct TaskRow: View {
         .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
         .waitingRowActions(waitingActions)
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
+    }
+
+    private var details: some View {
+        WrappingRowLayout(spacing: 8) {
+            if let waiting, waitingLeads { WaitingBadgeLabel(badge: waiting) }
+            if let due = item.due, !(waiting != nil && waitingLeads) {
+                HStack(spacing: 4) {
+                    if isRecurring { recurrenceMark }
+                    Text(DueText.text(due, now: now, calendar: calendar))
+                        .foregroundStyle(dueColor)
+                }
+            } else if isRecurring {
+                recurrenceMark
+            }
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Color(hex: item.container.colorHex) ?? .accentColor)
+                    .frame(width: 7, height: 7)
+                Text(item.container.name)
+            }
+            if let progress {
+                Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")
+                    .labelStyle(.titleAndIcon).imageScale(.small)
+            }
+            if let reminderMark {
+                switch reminderMark {
+                case .custom(let count):
+                    Label("\(count)", systemImage: "bell.fill").labelStyle(.titleAndIcon).imageScale(.small)
+                case .none:
+                    Image(systemName: "bell.slash").imageScale(.small)
+                }
+            }
+            if let waiting, !waitingLeads { WaitingBadgeLabel(badge: waiting) }
+            if stacked { priorityMark }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondaryText)
     }
 
     private var recurrenceMark: some View {

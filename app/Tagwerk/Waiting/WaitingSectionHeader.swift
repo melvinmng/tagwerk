@@ -5,15 +5,11 @@ struct FollowUpSectionHeader: View {
     let count: Int
 
     var body: some View {
-        HStack {
-            Label("Nachfassen", systemImage: "hourglass")
-            Spacer()
-            Text(verbatim: "\(count)")
-        }
-        .foregroundStyle(.secondaryText)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier(AccessibilityID.Waiting.followUpHeader)
+        WaitingSectionTitle(title: "Nachfassen", count: count)
+            .foregroundStyle(.secondaryText)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(AccessibilityID.Waiting.followUpHeader)
     }
 }
 
@@ -28,11 +24,10 @@ struct WaitingSectionHeader: View {
     var body: some View {
         Button(action: toggle) {
             HStack {
-                Label("Warte auf", systemImage: "hourglass")
-                Text(verbatim: "\(count)")
-                Spacer()
+                WaitingSectionTitle(title: "Warte auf", count: count)
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .accessibilityHidden(true)
             }
@@ -46,5 +41,31 @@ struct WaitingSectionHeader: View {
         .accessibilityValue(WaitingText.headerValue(expanded: isExpanded))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier(AccessibilityID.Waiting.header)
+    }
+}
+
+/// Keep the count on the trailing edge so the two sections line up when tasks move between them.
+private struct WaitingSectionTitle: View {
+    let title: LocalizedStringResource
+    let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "hourglass")
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Text(verbatim: "\(count)")
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(.quaternary, in: Capsule())
+        }
     }
 }

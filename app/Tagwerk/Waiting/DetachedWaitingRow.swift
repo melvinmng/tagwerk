@@ -16,7 +16,10 @@ struct DetachedWaitingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "hourglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                Image(systemName: "hourglass")
+                    .foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
                 WrappingTextLabel(text: mark.title.isEmpty ? String(localized: "Aufgabe") : mark.title, bold: true)
             }
             WrappingTextLabel(text: WaitingText.detachedReason(mark), style: .caption1,
