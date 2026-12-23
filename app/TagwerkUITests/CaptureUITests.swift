@@ -203,22 +203,25 @@ final class CaptureUITests: UITestCase {
         let toggle = app.buttons["nutrientCard.toggle"].firstMatch
         dragUpUntilHittable(toggle)
         guard toggle.exists && toggle.isHittable else { return XCTFail("Missing nutrient disclosure") }
-        let target = app.frame.height * 0.32
-        for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
-            dragPageSlowly(by: target - toggle.frame.midY)
-            waitUntilScreenIsStable()
-        }
         let initialLabel = toggle.label
         XCTAssertTrue(["Mehr", "Weniger"].contains(initialLabel))
         let alternate = initialLabel == "Mehr" ? "Weniger" : "Mehr"
         let carbs = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kohlenhydrate'")).firstMatch
         for label in [initialLabel, alternate] {
             eventually("Nutrient card did not reach \(label)") { toggle.exists && toggle.label == label }
+            let target = app.frame.height * 0.32
+            for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
+                dragPageSlowly(by: target - toggle.frame.midY)
+                waitUntilScreenIsStable()
+            }
             waitUntilScreenIsStable()
             XCTAssertTrue(isClearOfBars(toggle))
             XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
             XCTAssertTrue(carbs.exists && carbs.isHittable)
             try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
+            // The system audit can move the list back to the meal rows and recycle the entire nutrient card.
+            dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Nutrient disclosure")
+            XCTAssertEqual(toggle.label, label)
             toggle.tap()
         }
         eventually("Nutrient disclosure did not return to its initial state") { toggle.label == initialLabel }
