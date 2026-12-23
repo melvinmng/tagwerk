@@ -36,6 +36,11 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let chart = element("financeForecast.chart")
         XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout), "The chart is missing")
         XCTAssertTrue(chart.label.contains("Tiefster Monat"), "The chart has no textual summary")
+        let margin = text(beginningWith: "Spanne der Schätzung (")
+        XCTAssertTrue(margin.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(margin.label.contains("±") && margin.label.contains("%"))
+        XCTAssertGreaterThanOrEqual(margin.frame.minY, chart.frame.maxY)
+        XCTAssertLessThanOrEqual(margin.frame.maxY, app.staticTexts["Einmalposten"].firstMatch.frame.minY)
         let table = app.switches["financeForecast.showTable"]
         flip(table)
         let first = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeForecast.month.")).firstMatch

@@ -28,10 +28,12 @@ struct ChartLegendEntry: View {
 
     let title: String
     let mark: Mark
+    let style: UIFont.TextStyle
 
-    init(_ title: String, mark: Mark) {
+    init(_ title: String, mark: Mark, style: UIFont.TextStyle = .caption1) {
         self.title = title
         self.mark = mark
+        self.style = style
     }
 
     var body: some View {
@@ -39,9 +41,7 @@ struct ChartLegendEntry: View {
             sample
                 .frame(width: 16, height: 10)
                 .accessibilityHidden(true)
-            Text(verbatim: title)
-                .foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+            WrappingTextLabel(text: title, style: style, color: UIColor(Color.secondaryText), compact: true)
         }
     }
 

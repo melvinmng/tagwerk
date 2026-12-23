@@ -83,8 +83,8 @@ struct FinanceForecastPage: View {
                 VStack(alignment: .leading, spacing: 4) {
                     FinanceEntryHeading(title: record.title, amount: FinanceText.amount(signedCents))
                     if let day = FinanceDay(key: record.dayKey) {
-                        Text(verbatim: FinanceText.fullDate(day, calendar: model.calendar))
-                            .font(.footnote).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: FinanceText.fullDate(day, calendar: model.calendar),
+                                          style: .subheadline, compact: true)
                     }
                 }
                 .frame(minHeight: 44)
@@ -102,12 +102,12 @@ struct FinanceForecastPage: View {
 
     private func legend(margin: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ChartLegendEntry(String(localized: "Gerechnet aus Posten"), mark: .line)
-            ChartLegendEntry(String(localized: "Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))"), mark: .band)
-            ChartLegendEntry(String(localized: "Einmalposten"), mark: .diamond)
-            ChartLegendEntry(String(localized: "Puffer"), mark: .dashedLine)
+            let percent = (Decimal(margin) / 100).formatted(.percent)
+            ChartLegendEntry(String(localized: "Gerechnet aus Posten"), mark: .line, style: .footnote)
+            ChartLegendEntry(String(localized: "Spanne der Schätzung (±\(percent))"), mark: .band, style: .footnote)
+            ChartLegendEntry(String(localized: "Einmalposten"), mark: .diamond, style: .footnote)
+            ChartLegendEntry(String(localized: "Puffer"), mark: .dashedLine, style: .footnote)
         }
-        .font(.footnote)
     }
 }
 

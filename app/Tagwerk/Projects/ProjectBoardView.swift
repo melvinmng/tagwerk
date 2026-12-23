@@ -111,9 +111,12 @@ struct ProjectBoardView: View {
                     TimelineView(.everyMinute) { tick in
                         if tick.date.timeIntervalSince(load.fetchedAt) >= 3600 {
                             HStack {
-                                Label(load.fetchedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)), systemImage: "clock")
+                                Image(systemName: "clock")
                                     .foregroundStyle(.secondaryText)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityHidden(true)
+                                let age = load.fetchedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+                                WrappingTextLabel(text: age, style: .subheadline, color: UIColor(Color.secondaryText),
+                                                  compact: true)
                                 Spacer()
                                 ProjectReloadButton(compact: true) {
                                     Task { await store.load(reference, force: true) }
