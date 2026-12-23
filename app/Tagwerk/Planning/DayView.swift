@@ -65,7 +65,7 @@ struct DayView: View {
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
-        .unmarkConfirmation(event: $unmarking, model: model)
+        .unmarkConfirmation(event: $unmarking, model: model, undo: environment.undo)
         .sheet(isPresented: $editingHours) {
             if let plan = model.days.first {
                 DayOverrideSheet(day: plan.day, calendar: model.calendar, current: model.workHours(on: plan.day)) { value in

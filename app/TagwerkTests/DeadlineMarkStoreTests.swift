@@ -73,6 +73,43 @@ struct DeadlineMarkStoreTests {
         #expect(store.allLinks().map(\.deadlineKey) == ["task:local:Angebot"])
     }
 
+    @Test func undoSeriesRemovalRestoresEveryOccurrenceAndPreservesUnrelatedLinks() throws {
+        let first = event("exam|1", start: at(23, 8), recurring: true)
+        let second = event("exam|2", start: at(30, 8), recurring: true)
+        let group = event("group", title: "Lerngruppe", start: at(19, 16))
+        store.mark(first, series: true)
+        _ = store.resolve(events: [first, second], readCalendarIDs: ["timetable"], window: window, now: testNow())
+        for exam in [first, second] {
+            store.link(group, toDeadline: "event:" + exam.id, title: exam.title, until: exam.start, series: false)
+        }
+        store.link(group, toDeadline: "event:exam-extra", title: "Anderer Termin", until: first.start, series: false)
+        let mark = try #require(store.marks().first)
+        let expected = EventDeadlineMarkBackup(mark)
+        let links = store.allLinks().map { DeadlineEventLinkBackup($0) }.sorted { $0.key < $1.key }
+        let removed = try #require(store.unmark(second))
+        #expect(store.marks().isEmpty)
+        #expect(store.allLinks().map(\.deadlineKey) == ["event:exam-extra"])
+        store.restore(removed)
+        #expect(store.marks().map { EventDeadlineMarkBackup($0) } == [expected])
+        let restored = store.allLinks().map { DeadlineEventLinkBackup($0) }.sorted { $0.key < $1.key }
+        #expect(restored == links)
+    }
+
+    @Test func restoringAnOrphanDoesNotOverwriteANewerMarkOrLink() throws {
+        let exam = event("exam", start: at(23, 8))
+        let group = event("group", start: at(19, 16))
+        store.mark(exam, series: false)
+        store.link(group, toDeadline: "event:exam", title: exam.title, until: exam.start, series: false)
+        let removed = try #require(store.unmark(key: exam.id))
+        #expect(store.unmark(key: exam.id) == nil)
+        let updated = event("exam", title: "Neuer Termin", start: at(24, 8))
+        store.mark(updated, series: false)
+        store.link(group, toDeadline: "event:exam", title: updated.title, until: updated.start, series: false)
+        store.restore(removed)
+        #expect(store.marks().map(\.title) == [updated.title])
+        #expect(store.allLinks().map(\.until) == [updated.start])
+    }
+
     @Test func linkAndUnlinkPreparation() throws {
         let group = event("group", title: "Lerngruppe", start: at(19, 16))
         store.link(group, toDeadline: "event:exam", title: "Klausur Statistik", until: at(27, 10), series: false)

@@ -4710,5 +4710,7 @@
   "Mindestens %lld Zeichen": "At least %lld characters",
   "Letzte Messung vom %@": "Latest measurement on %@",
   "Für die KI-Planung anmelden": "Sign in to plan with AI",
-  "Öffnet die KI-Einstellungen.": "Opens AI settings."
+  "Öffnet die KI-Einstellungen.": "Opens AI settings.",
+  "Deadline-Markierung entfernt": "Deadline flag removed",
+  "Markierung und Zuordnungen wiederherstellen": "Restore the flag and linked events"
 }

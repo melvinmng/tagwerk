@@ -276,7 +276,11 @@ struct SearchSheet: View {
             return
         }
         Task {
-            if marked { await environment.planning.unmarkDeadline(resolved) } else {
+            if marked {
+                await environment.planning.unmarkDeadline(resolved, undo: environment.undo) { [weak model] in
+                    await model?.refresh()
+                }
+            } else {
                 await environment.planning.markDeadline(resolved, series: false)
             }
             await model.refresh()

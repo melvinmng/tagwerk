@@ -13,6 +13,7 @@ struct DeadlineActions {
 /// Tap opens the deadline (event sheet or task), holding offers "Öffnen / Zum Tag springen / Termin zuordnen … /
 /// Markierung entfernen". Removing a mark with preparation links asks once.
 struct DeadlineInteractions: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
     let deadline: ImportantDeadline
     let model: PlanningModel
     let actions: DeadlineActions
@@ -29,7 +30,7 @@ struct DeadlineInteractions: ViewModifier {
                     Button("Markierung entfernen", systemImage: "flag.slash", role: .destructive, action: unmark)
                 }
             }
-            .unmarkConfirmation(event: $confirmingUnmark, model: model)
+            .unmarkConfirmation(event: $confirmingUnmark, model: model, undo: environment.undo)
     }
 
     private func open() {
@@ -47,7 +48,7 @@ struct DeadlineInteractions: ViewModifier {
         if model.needsUnmarkConfirmation(event) {
             confirmingUnmark = event
         } else {
-            Task { await model.unmarkDeadline(event) }
+            Task { await model.unmarkDeadline(event, undo: environment.undo) }
         }
     }
 }
@@ -58,14 +59,15 @@ extension View {
     }
 
     /// "Markierung entfernen?" naming a whole series and the number of preparation links that are dissolved.
-    func unmarkConfirmation(event: Binding<CalendarEvent?>, model: PlanningModel, onDone: @escaping () -> Void = {}) -> some View {
+    func unmarkConfirmation(event: Binding<CalendarEvent?>, model: PlanningModel, undo: UndoCenter,
+                            onDone: @escaping () -> Void = {}) -> some View {
         let title = event.wrappedValue.map { model.isSeriesMark($0) } == true
             ? String(localized: "Markierung für alle Termine der Serie entfernen?") : String(localized: "Markierung entfernen?")
         return confirmationDialog(title, isPresented: Binding(get: { event.wrappedValue != nil },
                                                               set: { if !$0 { event.wrappedValue = nil } }),
                                   titleVisibility: .visible, presenting: event.wrappedValue) { target in
             Button("Markierung entfernen", role: .destructive) {
-                Task { await model.unmarkDeadline(target); onDone() }
+                Task { await model.unmarkDeadline(target, undo: undo); onDone() }
             }
         } message: { target in
             let count = model.preparationLinkCount(forDeadlineEvent: target)
@@ -125,6 +127,7 @@ struct DeadlineBadge: View {
 /// A mark whose event is gone or moved: "übernehmen" for a candidate, "Termin zuordnen …" to pick another event,
 /// "Entfernen" to drop the mark (never done silently).
 struct OrphanedMarkRow: View {
+    @Environment(AppEnvironment.self) private var environment
     let orphan: OrphanedMark
     let model: PlanningModel
     @State private var reassigning = false
@@ -146,7 +149,7 @@ struct OrphanedMarkRow: View {
                 } else {
                     Button("Termin zuordnen …") { reassigning = true }
                 }
-                Button("Entfernen", role: .destructive) { Task { await model.removeOrphanedMark(orphan) } }
+                Button("Entfernen", role: .destructive) { Task { await model.removeOrphanedMark(orphan, undo: environment.undo) } }
             }
             .buttonStyle(.bordered)
             .font(.caption)
@@ -474,6 +477,7 @@ struct DeadlinePickerSheet: View {
 /// The menu of a calendar event in list mode and in the all-day row (DL2): "Öffnen", "Als Deadline markieren" or
 /// "Markierung entfernen", "Zu Deadline zuordnen …", "Auf Frei setzen". Not in the hour grid, where holding moves.
 struct EventDeadlineMenu: View {
+    @Environment(AppEnvironment.self) private var environment
     let event: CalendarEvent
     let model: PlanningModel
     let onOpen: () -> Void
@@ -489,7 +493,7 @@ struct EventDeadlineMenu: View {
                     if model.needsUnmarkConfirmation(event) {
                         onConfirmUnmark()
                     } else {
-                        Task { await model.unmarkDeadline(event) }
+                        Task { await model.unmarkDeadline(event, undo: environment.undo) }
                     }
                 }
             } else {

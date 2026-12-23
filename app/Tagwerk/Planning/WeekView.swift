@@ -4,6 +4,7 @@ import TagwerkCore
 /// Week view (mockup b-A, #259): the days as sections with capacity, then everything the day list shows in the same rows:
 /// all-day events on top, the timed events and time blocks in order, planned tasks without a time and deadlines; drop targets.
 struct WeekView: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var model: PlanningModel
     @State private var drawerHandleHeight: CGFloat = 58
     let onOpenTask: (TaskID) -> Void
@@ -36,7 +37,7 @@ struct WeekView: View {
         .sheet(item: $linkingToDeadline) { event in DeadlinePickerSheet(event: event, model: model) }
         .seriesMarkQuestion(isPresented: Binding(get: { markingSeries != nil }, set: { if !$0 { markingSeries = nil } }),
                             event: markingSeries, model: model)
-        .unmarkConfirmation(event: $unmarking, model: model)
+        .unmarkConfirmation(event: $unmarking, model: model, undo: environment.undo)
     }
 
     /// The neighbouring week while the page is dragged; `offset` counts days from the shown week.

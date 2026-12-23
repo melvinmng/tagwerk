@@ -12662,6 +12662,16 @@
         }
       }
     },
+    "Deadline-Markierung entfernt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline flag removed"
+          }
+        }
+      }
+    },
     "Deadline-Termine": {
       "localizations": {
         "en": {
@@ -27331,6 +27341,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove the mark from all events in the series?"
+          }
+        }
+      }
+    },
+    "Markierung und Zuordnungen wiederherstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the flag and linked events"
           }
         }
       }

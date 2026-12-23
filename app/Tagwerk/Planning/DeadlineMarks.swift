@@ -191,21 +191,43 @@ final class DeadlineMarkStore {
         }.map(\.id))
     }
 
-    /// Removes the mark of `event` (or of its series) and the links to the deadlines it made.
-    func unmark(_ event: CalendarEvent) {
-        guard let record = mark(for: event) else { return }
-        delete(record)
+    /// Keep a detached value snapshot, since deleting the SwiftData records invalidates their attributes.
+    struct RemovedMark {
+        let mark: EventDeadlineMarkBackup
+        let links: [DeadlineEventLinkBackup]
     }
 
-    /// Removes a mark by its key ("Entfernen" on an orphaned row).
-    func unmark(key: String) {
-        guard let record = mark(key: key) else { return }
-        delete(record)
+    /// Removes the mark of an event (or its series) together with its preparation links.
+    @discardableResult
+    func unmark(_ event: CalendarEvent) -> RemovedMark? {
+        guard let record = mark(for: event) else { return nil }
+        return delete(record)
     }
 
-    private func delete(_ record: EventDeadlineMark) {
-        for link in links(ofMark: record) { context.delete(link) }
+    @discardableResult
+    func unmark(key: String) -> RemovedMark? {
+        guard let record = mark(key: key) else { return nil }
+        return delete(record)
+    }
+
+    private func delete(_ record: EventDeadlineMark) -> RemovedMark {
+        let links = links(ofMark: record)
+        let removed = RemovedMark(mark: EventDeadlineMarkBackup(record), links: links.map { DeadlineEventLinkBackup($0) })
+        for link in links { context.delete(link) }
         context.delete(record)
+        try? context.save()
+        return removed
+    }
+
+    /// A newer mark or preparation with the same key takes precedence.
+    func restore(_ removed: RemovedMark) {
+        if mark(key: removed.mark.eventKey) == nil {
+            context.insert(removed.mark.makeRecord())
+        }
+        let existingKeys = Set(allLinks().map(\.key))
+        for link in removed.links where !existingKeys.contains(link.key) {
+            context.insert(link.makeRecord())
+        }
         try? context.save()
     }
 

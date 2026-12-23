@@ -1428,15 +1428,34 @@ final class PlanningModel {
     }
 
     /// Removes the mark of the event (or its series) and dissolves the preparation links to it.
-    func unmarkDeadline(_ event: CalendarEvent) async {
-        deadlineMarks.unmark(event)
+    func unmarkDeadline(_ event: CalendarEvent, undo: UndoCenter? = nil,
+                        onRestore: @escaping @MainActor () async -> Void = {}) async {
+        let removed = deadlineMarks.unmark(event)
+        offerMarkUndo(removed, undo: undo, onRestore: onRestore)
         await deadlinesChanged()
     }
 
     /// "Entfernen" on a mark whose event is gone.
-    func removeOrphanedMark(_ orphan: OrphanedMark) async {
-        deadlineMarks.unmark(key: orphan.eventKey)
+    func removeOrphanedMark(_ orphan: OrphanedMark, undo: UndoCenter? = nil) async {
+        let removed = deadlineMarks.unmark(key: orphan.eventKey)
+        offerMarkUndo(removed, undo: undo)
         await deadlinesChanged()
+    }
+
+    private func offerMarkUndo(_ removed: DeadlineMarkStore.RemovedMark?, undo: UndoCenter?,
+                               onRestore: @escaping @MainActor () async -> Void = {}) {
+        guard let removed, let undo else { return }
+        var notice = UndoCenter.Notice(title: removed.mark.title) { [self] in
+            deadlineMarks.restore(removed)
+            Task {
+                await self.deadlinesChanged()
+                await onRestore()
+            }
+        }
+        notice.caption = "Deadline-Markierung entfernt"
+        notice.actionHint = "Markierung und Zuordnungen wiederherstellen"
+        notice.symbol = "flag.slash"
+        undo.show(notice)
     }
 
     /// "übernehmen": the mark moves to the suggested event.

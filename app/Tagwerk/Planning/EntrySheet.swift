@@ -360,7 +360,7 @@ struct EntrySheet: View {
             }
         }
         .seriesMarkQuestion(isPresented: $askingMarkSeries, event: event, model: model)
-        .unmarkConfirmation(event: $confirmingUnmark, model: model)
+        .unmarkConfirmation(event: $confirmingUnmark, model: model, undo: environment.undo)
     }
 
     private func setMarked(_ event: CalendarEvent, _ mark: Bool) {
@@ -369,7 +369,7 @@ struct EntrySheet: View {
         } else if model.needsUnmarkConfirmation(event) {
             confirmingUnmark = event
         } else {
-            Task { await model.unmarkDeadline(event) }
+            Task { await model.unmarkDeadline(event, undo: environment.undo) }
         }
     }
 
