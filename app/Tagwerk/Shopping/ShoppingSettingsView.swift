@@ -15,12 +15,12 @@ struct ShoppingSettingsView: View {
         List {
             Section {
                 ForEach(lists) { list in
-                    choiceRow(title: Text(list.title), color: Color(hex: list.colorHex) ?? .accentColor,
-                              isSelected: settings.shoppingListID == list.id) {
+                    FormSelectionRow(title: Text(list.title), color: Color(hex: list.colorHex) ?? .accentColor,
+                                     isSelected: settings.shoppingListID == list.id) {
                         Task { await environment.setShoppingList(list.id) }
                     }
                 }
-                choiceRow(title: Text("Keine"), color: nil, isSelected: settings.shoppingListID == nil) {
+                FormSelectionRow(title: Text("Keine"), isSelected: settings.shoppingListID == nil) {
                     Task { await environment.setShoppingList(nil) }
                 }
             } header: {
@@ -61,17 +61,5 @@ struct ShoppingSettingsView: View {
         .navigationTitle("Einkaufsliste")
         .navigationBarTitleDisplayMode(.inline)
         .task { environment.shoppingCategories.seedIfNeeded() }
-    }
-
-    private func choiceRow(title: Text, color: Color?, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                if let color { Circle().fill(color).frame(width: 10, height: 10) }
-                title.foregroundStyle(.primary)
-                Spacer()
-                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -174,17 +174,9 @@ private struct GitHubContactLinkPage: View {
             if !people.isEmpty {
                 Section {
                     ForEach(people, id: \.id) { person in
-                        Button { select(.friend(person.id)) } label: {
-                            HStack {
-                                Text(person.displayName)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                if current == .friend(person.id) {
-                                    Image(systemName: "checkmark").accessibilityHidden(true)
-                                }
-                            }
+                        FormSelectionRow(title: Text(person.displayName), isSelected: current == .friend(person.id)) {
+                            select(.friend(person.id))
                         }
-                        .accessibilityAddTraits(current == .friend(person.id) ? .isSelected : [])
                     }
                 } header: {
                     Text("Freunde").foregroundStyle(.secondaryText)
@@ -192,6 +184,8 @@ private struct GitHubContactLinkPage: View {
             }
         }
         .navigationTitle("@" + handle)
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .sheet(isPresented: $showsPicker) {
             ContactSearchSheet(single: true, onFinish: { choice in
                 showsPicker = false

@@ -54,6 +54,8 @@ struct SettingsView: View {
                 .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .large)
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .opaqueNavigationBar()
                         .onAppear {
                             // A deep link can push a page before the root form has loaded its source lists.
                             switch destination {

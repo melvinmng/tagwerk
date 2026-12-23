@@ -48,7 +48,17 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     }
 
     func testCalendars() throws { try inspect(.calendars) }
-    func testReminderLists() throws { try inspect(.reminderLists) }
+    func testReminderLists() throws {
+        try inspect(.reminderLists)
+        let list = app.buttons["Demo Aufgaben"].firstMatch
+        let previous = list.isSelected
+        XCTAssertGreaterThanOrEqual(list.frame.height, 44)
+        list.tap()
+        eventually("The reminder source did not toggle") { list.isSelected != previous }
+        list.tap()
+        eventually("The reminder source did not return to its original state") { list.isSelected == previous }
+        XCTAssertFalse(app.buttons["Demo Einkauf"].exists, "The shopping source cannot be toggled as a task list")
+    }
     func testGithubProjects() throws { try inspect(.githubProjects) }
     func testShopping() throws { try inspect(.shopping) }
     func testLanguages() throws {

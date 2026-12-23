@@ -43,7 +43,7 @@ struct DayPlannerSettingsView: View {
                 }
                 .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
             } footer: {
-                Text("Der Planer wechselt anspruchsvolle und leichte Aufgaben ab, wenn Zeiten und Fristen es erlauben. Die Fokuslänge sagt, wie lange Anspruchsvolles am Stück sein darf, bevor es Punkte kostet. Zwei anspruchsvolle Aufgaben hintereinander bleiben immer erlaubt.")
+                Text("Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.")
                     .foregroundStyle(.secondaryText)
             }
             Section {
@@ -70,10 +70,9 @@ struct DayPlannerSettingsView: View {
             }
             Section {
                 ForEach(lists, id: \.id) { list in
-                    Picker(list.name, selection: loadDefault(of: list.id)) {
-                        ForEach(TaskLoadText.choices, id: \.self) { Text(TaskLoadText.choiceName($0)).tag($0) }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsListDefault(list.id))
+                    FormChoiceRow(verbatim: list.name, selection: loadDefault(of: list.id), options: TaskLoadText.choices,
+                                  name: TaskLoadText.choiceName)
+                        .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsListDefault(list.id))
                 }
             } header: {
                 Text("Standard-Anspruch je Liste").foregroundStyle(.secondaryText)

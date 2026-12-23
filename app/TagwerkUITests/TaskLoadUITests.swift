@@ -108,7 +108,7 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         scrollTo(localList)
         localList.tap()
         onScreen(label: "Hoch").tap()
-        eventually("The default of the list \"Lokal\" did not change to \"Hoch\"") { localList.label.contains("Hoch") }
+        eventually("The default of the list \"Lokal\" did not change to \"Hoch\"") { localList.value as? String == "Hoch" }
 
         openEditorOfNewLocalTask()
         assertCaption("Standard der Liste „Lokal“", "A task of a list with a default")

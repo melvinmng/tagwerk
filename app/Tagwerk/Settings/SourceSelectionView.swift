@@ -33,31 +33,27 @@ struct SourceSelectionView: View {
                 }
             }
             ForEach(onlyActive ? active : available) { item in
-                Button {
+                FormSelectionRow(title: Text(item.title), color: Color(hex: item.colorHex) ?? .accentColor,
+                                 isSelected: current.contains(item.id)) {
                     toggle(item.id)
-                } label: {
-                    HStack {
-                        Circle().fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 10, height: 10)
-                        Text(item.title).foregroundStyle(.primary)
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Spacer()
-                        if current.contains(item.id) {
-                            Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
-                        }
-                    }
                 }
-                .accessibilityAddTraits(current.contains(item.id) ? .isSelected : [])
             }
             if !fixed.isEmpty {
                 Section {
                     ForEach(fixed) { item in
                         if let note = lockedIDs[item.id] {
-                            HStack {
-                                Circle().fill(.secondary.opacity(0.5)).frame(width: 10, height: 10)
-                                Text(item.title)
-                                Spacer()
-                                Text(note).font(.subheadline)
+                            HStack(spacing: 10) {
+                                Image(systemName: "lock.fill")
+                                    .font(.caption)
+                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                    .accessibilityHidden(true)
+                                AdaptiveValueRow {
+                                    Text(item.title).fixedSize(horizontal: false, vertical: true)
+                                } value: {
+                                    Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
+                            .frame(minHeight: 44)
                             .foregroundStyle(.secondaryText)
                             .accessibilityElement(children: .combine)
                         }

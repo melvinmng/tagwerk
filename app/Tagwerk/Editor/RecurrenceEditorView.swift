@@ -237,14 +237,7 @@ struct RecurrenceEditorView: View {
     }
 
     private func optionRow(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).foregroundStyle(.primary)
-                Spacer()
-                if isSelected { Image(systemName: "checkmark").foregroundStyle(.tint) }
-            }
-        }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        FormSelectionRow(title: Text(title), isSelected: isSelected, action: action)
     }
 
     private var usesWeekdayOfMonth: Bool { model.monthOption == .weekdayOfMonth && model.canUseWeekdayOfMonth }

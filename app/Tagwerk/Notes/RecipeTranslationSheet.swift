@@ -21,11 +21,13 @@ struct RecipeTranslationSheet: View {
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                .opaqueNavigationBar()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(isPreview ? "Verwerfen" : "Abbrechen") {
-                            model.cancel()
-                            dismiss()
+                        if isPreview {
+                            Button("Verwerfen", action: cancel)
+                        } else {
+                            SheetToolbarButton(.cancel, action: cancel)
                         }
                     }
                 }
@@ -68,20 +70,18 @@ struct RecipeTranslationSheet: View {
         language == .german ? "Deutsch" : "Englisch"
     }
 
+    private func cancel() {
+        model.cancel()
+        dismiss()
+    }
+
     private var chooser: some View {
         Form {
             Section {
                 ForEach(RecipeLanguage.choices, id: \.self) { language in
-                    Button {
+                    FormSelectionRow(title: Text(Self.name(language)), isSelected: model.target == language) {
                         model.target = language
-                    } label: {
-                        HStack {
-                            Text(Self.name(language)).foregroundStyle(.primary)
-                            Spacer()
-                            if model.target == language { Image(systemName: "checkmark").foregroundStyle(.tint) }
-                        }
                     }
-                    .accessibilityAddTraits(model.target == language ? .isSelected : [])
                 }
             } header: {
                 Text("Übersetzen nach")
@@ -95,9 +95,16 @@ struct RecipeTranslationSheet: View {
             }
             Section {
                 Button(action: tapTranslate) {
-                    Text("Übersetzen").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    Text("Übersetzen")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
+                .primaryFormAction()
+                .tint(Color.primary)
                 .disabled(!environment.ai.isSignedIn)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } footer: {
                 if !environment.ai.isSignedIn { Text("Anmeldung unter Einstellungen › KI").foregroundStyle(.secondaryText) }
             }

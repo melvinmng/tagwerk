@@ -6301,6 +6301,16 @@
         }
       }
     },
+    "Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Variety controls how strongly the planner favors lighter tasks after a focus period. Demanding tasks can still follow one another when time is tight."
+          }
+        }
+      }
+    },
     "Abweichendes Jahr hinzufügen": {
       "localizations": {
         "en": {
@@ -13115,6 +13125,7 @@
       }
     },
     "Der Planer wechselt anspruchsvolle und leichte Aufgaben ab, wenn Zeiten und Fristen es erlauben. Die Fokuslänge sagt, wie lange Anspruchsvolles am Stück sein darf, bevor es Punkte kostet. Zwei anspruchsvolle Aufgaben hintereinander bleiben immer erlaubt.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
