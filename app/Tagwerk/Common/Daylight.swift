@@ -3,9 +3,10 @@ import SwiftUI
 enum Daylight {
     static let gold = Color(red: 1, green: 0.81, blue: 0.56)
     static let ink = Color(red: 0.07, green: 0.10, blue: 0.23)
-    static let night = LinearGradient(colors: [ink, Color(red: 0.16, green: 0.21, blue: 0.4),
-                                                Color(red: 0.16, green: 0.27, blue: 0.37)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let nightStops = [ink, Color(red: 0.16, green: 0.21, blue: 0.4), Color(red: 0.16, green: 0.27, blue: 0.37)]
+    static let night = LinearGradient(colors: nightStops, startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let nightControl = Color.white.opacity(0.10)
+    static let emergency = Color(red: 1, green: 0.75, blue: 0.71)
     static let sunrise = LinearGradient(colors: [gold, Color(red: 1, green: 0.94, blue: 0.82)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing)
 }
@@ -19,10 +20,9 @@ struct DaylightHeader: View {
     var body: some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title).font(.title2.bold())
-                Text(detail).font(.subheadline)
+                WrappingTextLabel(text: title, style: .title2, color: evening ? .white : UIColor(Daylight.ink), bold: true)
+                WrappingTextLabel(text: detail, style: .subheadline, color: evening ? .white : UIColor(Daylight.ink))
             }
-            Spacer(minLength: 0)
             if !textSize.isAccessibilitySize {
                 DaylightScene(evening: evening)
                     .frame(width: 86, height: 66).accessibilityHidden(true)

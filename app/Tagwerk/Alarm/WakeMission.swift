@@ -43,7 +43,7 @@ struct WakeMission: View {
                         }
                         .id(index).id(step.id)
                         if step.kind != .math {
-                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(.bordered)
+                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
                         }
                     } else {
                         Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
@@ -52,7 +52,7 @@ struct WakeMission: View {
                     }
                     if let issue { Text(issue) }
                     if !run.preview && run.plan.options.limit > 0 {
-                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
+                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
                     }
                 }
                 .frame(maxWidth: 480)
@@ -65,11 +65,15 @@ struct WakeMission: View {
             .tint(Daylight.gold)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Notausstieg", role: .destructive) { exiting = true }
-                        .disabled(finishing)
-                        .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
-                            Button("Beenden", role: .destructive) { finish(emergency: true) }
-                        }
+                    Button(role: .destructive) {
+                        exiting = true
+                    } label: {
+                        Text("Notausstieg").foregroundStyle(Daylight.emergency)
+                    }
+                    .disabled(finishing)
+                    .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
+                        Button("Beenden", role: .destructive) { finish(emergency: true) }
+                    }
                 }
             }
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
@@ -123,6 +127,30 @@ struct WakeMission: View {
     }
 }
 
+/// Keep the same contrast throughout the gradient, including in the lower half of a scrolled challenge.
+private struct NightActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Daylight.gold)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 48)
+            .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Daylight.gold.opacity(0.42)))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// A disabled answer has its own subdued fill. The memory pattern must still be legible before taps are allowed.
+private struct NightPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 struct WakePuzzle: View {
     let step: WakeStep
     let pass: () -> Void
@@ -173,7 +201,7 @@ struct WakePuzzle: View {
                         Button { check(sign == (plus ? "+" : "−")) } label: {
                             Text(sign).font(.title.bold()).frame(maxWidth: .infinity, minHeight: 52)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(NightActionStyle())
                         .accessibilityIdentifier("wake.sign." + sign)
                     }
                 }
@@ -244,10 +272,10 @@ struct WakePuzzle: View {
                 Text("Prüfen").font(.headline)
                     .foregroundStyle(answer.isEmpty ? Color.white.opacity(0.84) : Daylight.ink)
                     .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(answer.isEmpty ? Color.white.opacity(0.1) : Daylight.gold, in: Capsule())
+                    .background(answer.isEmpty ? Daylight.nightControl : Daylight.gold, in: Capsule())
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(NightPressStyle())
             .disabled(answer.isEmpty)
         }
     }
@@ -293,7 +321,7 @@ struct WakePuzzle: View {
                             }
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(NightPressStyle())
                     .accessibilityLabel("Feld \(cell + 1)")
                     .accessibilityValue(marked.contains(cell) ? Text("Ausgewählt") : lit ? Text("Gold") : Text(""))
                     .disabled(memory && showing)

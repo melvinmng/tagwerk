@@ -25,6 +25,20 @@ struct TextTonesTests {
         ContrastMath.ratio(over(try tone(name, style), background), background)
     }
 
+    @Test func alarmTextStaysLegibleAcrossTheNightGradient() {
+        let gold = UIColor(Daylight.gold)
+        #expect(ContrastMath.ratio(UIColor(Daylight.ink), gold) >= 4.5)
+        for stop in Daylight.nightStops {
+            let surface = UIColor(stop)
+            let control = Self.over(UIColor(Daylight.nightControl), surface)
+            #expect(ContrastMath.ratio(gold, control) >= 4.5)
+            #expect(ContrastMath.ratio(UIColor(Daylight.emergency), control) >= 4.5)
+            let field = Self.over(UIColor.white.withAlphaComponent(0.12), surface)
+            let prompt = Self.over(UIColor.white.withAlphaComponent(0.82), field)
+            #expect(ContrastMath.ratio(prompt, field) >= 4.5)
+        }
+    }
+
     @Test func allAssets_resolveInBothAppearances() {
         for name in Self.toneNames {
             for style in Self.appearances {

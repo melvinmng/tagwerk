@@ -768,13 +768,15 @@ struct WakeStepEditor: View {
                         .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(step.challengeSummary).font(.title3.bold())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("wake.challenge.summary")
+                        WrappingTextLabel(text: step.challengeSummary, style: .title3,
+                                          identifier: "wake.challenge.summary", bold: true)
                         if let missing = step.missingSetup {
-                            Label(missing, systemImage: "exclamationmark.triangle")
-                                .font(.subheadline).foregroundStyle(.orangeText)
-                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.subheadline).foregroundStyle(.orangeText)
+                                    .accessibilityHidden(true)
+                                WrappingTextLabel(text: missing, style: .subheadline, color: UIColor(Color.orangeText))
+                            }
                         }
                     }
                 }
@@ -803,6 +805,8 @@ struct WakeStepEditor: View {
                 }
                 if let bytes = step.reference, let image = UIImage(data: bytes) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .frame(maxWidth: .infinity)
                 }
             case .code:
                 WakeCaptureButton(title: String(localized: "Code erfassen")) { bytes in
@@ -813,23 +817,45 @@ struct WakeStepEditor: View {
                 if !step.barcode.isEmpty { Text("Code gespeichert") }
             default: EmptyView()
             }
-            Button {
-                var plan = WakePlan()
-                plan.options.steps = [step]
-                preview = WakeRun(plan: plan, preview: true)
-            } label: {
-                Label("Challenge testen", systemImage: "play.fill")
-                    .frame(maxWidth: .infinity, minHeight: 32)
-                    .fixedSize(horizontal: false, vertical: true)
+            Section {
+                Button {
+                    var plan = WakePlan()
+                    plan.options.steps = [step]
+                    preview = WakeRun(plan: plan, preview: true)
+                } label: {
+                    WakeActionLabel(title: String(localized: "Challenge testen"), symbol: "play.fill")
+                }
+                .primaryFormAction()
+                .controlSize(.large)
+                .disabled(!step.ready)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
-            .primaryFormAction()
-            .controlSize(.large)
-            .disabled(!step.ready)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
         }
         .navigationTitle(step.kind.name)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
+    }
+}
+
+/// Use the full line for the action when the symbol and text would compete for space.
+struct WakeActionLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isEnabled) private var enabled
+    let title: String
+    let symbol: String
+    var ink: Color = Color(.systemBackground)
+
+    var body: some View {
+        let foreground = enabled ? ink : Color.primary
+        HStack(spacing: 8) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol).foregroundStyle(foreground)
+            }
+            WrappingTextLabel(text: title, color: UIColor(foreground), compact: true, bold: true, alignment: .center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
     }
 }

@@ -88,11 +88,9 @@ struct WakeCaptureButton: View {
                     camera = true
                 }
             } label: {
-                Label(title, systemImage: "camera")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(onNightBackground ? Daylight.ink : Color.white)
+                WakeActionLabel(title: title, symbol: "camera", ink: onNightBackground ? Daylight.ink : Color(.systemBackground))
             }
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .primaryFormAction().controlSize(.large)
             .disabled(busy)
             .fullScreenCover(isPresented: $camera) {
                 WakeCamera { bytes in

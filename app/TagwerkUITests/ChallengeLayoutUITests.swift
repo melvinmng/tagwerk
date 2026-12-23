@@ -45,7 +45,7 @@ class ChallengeLayoutTestCase: UITestCase {
             XCTAssertLessThanOrEqual(signs[0].frame.maxY, signs[2].frame.minY)
         }
         if prepared { XCTAssertTrue(app.buttons["Kamera öffnen"].firstMatch.exists) }
-        try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)", for: [.textClipped])
+        try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)", for: [.textClipped, .contrast])
     }
 }
 
