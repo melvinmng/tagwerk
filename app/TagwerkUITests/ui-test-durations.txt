@@ -111,3 +111,21 @@ FinanceTasksUITests 150
 
 # Three offline alarm flows, estimated from local runs and the editor on GitHub Actions.
 WakeUITests 165
+
+# Provisional layout weights: 35 s per direct destination, based on the picker classes plus one audit.
+# Multi-page and scrolling flows include time for navigating and checking each stage.
+AgendaLayoutUITests 210
+AgendaToolsLayoutUITests 350
+CaptureToolsLayoutUITests 280
+ImportLayoutUITests 175
+ModuleSettingsLayoutUITests 245
+ModuleToolsLayoutUITests 490
+PhysicalChallengeLayoutUITests 245
+PlanningChoicesUITests 90
+PlanningSettingsLayoutUITests 210
+PluginLayoutUITests 550
+PreferenceSettingsLayoutUITests 245
+PrivacyLayoutUITests 280
+PuzzleLayoutUITests 175
+SetupLayoutUITests 130
+SourceSettingsLayoutUITests 210
