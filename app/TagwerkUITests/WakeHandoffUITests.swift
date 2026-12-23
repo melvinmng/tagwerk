@@ -41,9 +41,11 @@ final class WakeHandoffUITests: UITestCase {
     func testMutedOutputKeepsTheAlarmUntilConfirmationAndCancelsRecovery() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
         tapButton("Ohne Medienlautstärke testen")
-        let warning = app.descendants(matching: .any)["wake.volume.warning"].firstMatch
+        let warnings = app.descendants(matching: .any).matching(identifier: "wake.volume.warning")
+        let warning = warnings.firstMatch
         XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(warning.label.contains("Medienlautstärke auf null"))
+        XCTAssertEqual(warnings.count, 1)
+        XCTAssertEqual(warning.label, "Medienlautstärke auf null. Bitte lauter stellen.")
         let pause = app.buttons["wake.sound.pause"].firstMatch
         eventually(timeout: 12, "The handoff pause did not end at zero volume") { pause.label == "5 s Ruhe" }
         let confirmation = app.buttons["Ich bin wach"].firstMatch

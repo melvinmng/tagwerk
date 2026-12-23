@@ -20,6 +20,8 @@ struct WakeSoundControls: View {
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Daylight.gold)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(warning))
                     .accessibilityIdentifier("wake.volume.warning")
             }
             ViewThatFits(in: .horizontal) {
