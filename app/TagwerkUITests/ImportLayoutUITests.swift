@@ -28,8 +28,10 @@ final class ImportLayoutUITests: UITestCase {
         waitUntilGone(bar)
     }
 
-    private func reviewImport(_ page: String, row: String, title: String) throws {
-        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.\(page)"])
+    private func reviewImport(_ page: String, row: String, title: String, largeText: Bool = false) throws {
+        var arguments = ["-TagwerkUITestScreen", "layout.\(page)"]
+        if largeText { arguments += ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] }
+        launchApp(extraArguments: arguments)
         waitFor("2 · Vorschau")
         let detail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
         scrollTo(detail)
@@ -49,7 +51,7 @@ final class ImportLayoutUITests: UITestCase {
     }
 
     func testBibleStudyWithoutBook() throws {
-        try reviewImport("bookReview", row: "Kein Bibelbuch", title: "Kein Bibelbuch")
+        try reviewImport("bookReview", row: "Kein Bibelbuch", title: "Kein Bibelbuch", largeText: true)
     }
 
     func testImportSummary() throws {

@@ -42,6 +42,7 @@ struct NotionImportView: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
         .onAppear {
             if model == nil {
                 model = NotionImportModel(store: environment.notes, calendar: environment.planning.calendar, fixedTarget: fixedTarget)
@@ -87,7 +88,7 @@ struct NotionImportView: View {
                 Text(Self.stepTitle(step)).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             }
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 6, trailing: 16))
         }
     }
 
@@ -134,39 +135,46 @@ struct NotionImportView: View {
     private func previewSections(_ preview: NotionImportModel.Preview, model: NotionImportModel) -> some View {
         let counts = preview.counts
         Section {
-            LabeledContent(preview.isBibleStudy ? String(localized: "Seiten im Export") : String(localized: "Einträge im Export"), value: "\(preview.foundCount)")
+            countRow(preview.isBibleStudy ? "Seiten im Export" : "Einträge im Export", count: preview.foundCount)
             if let first = preview.firstDay, let last = preview.lastDay {
-                LabeledContent("Zeitraum", value: Self.period(first, last, calendar: environment.planning.calendar))
+                AdaptiveValueRow {
+                    Text("Zeitraum")
+                } value: {
+                    WrappingTextLabel(text: Self.period(first, last, calendar: environment.planning.calendar),
+                                      color: UIColor(Color.secondaryText), compact: true)
+                }
             }
         }
         Section {
-            Text("\(preview.importCount) Änderungen").font(.title3.bold())
+            let changes = preview.importCount == 1
+                ? String(localized: "1 Änderung")
+                : String(localized: "\(preview.importCount) Änderungen")
+            WrappingTextLabel(text: changes, style: .title3, bold: true)
                 .accessibilityAddTraits(.isHeader)
-            LabeledContent("Neu anlegen", value: "\(counts.newCount)")
+            countRow("Neu anlegen", count: counts.newCount)
             if counts.conflictCount > 0 {
                 if preview.conflicts.isEmpty {
-                    LabeledContent(String(localized: "Text an Buchnotizen anhängen"), value: "\(counts.conflictCount)")
+                    countRow("Text an Buchnotizen anhängen", count: counts.conflictCount)
                 } else {
                     NavigationLink {
                         conflictList(preview.conflicts)
                     } label: {
-                        LabeledContent("Text an bestehende Einträge anhängen", value: "\(counts.conflictCount)")
+                        countRow("Text an bestehende Einträge anhängen", count: counts.conflictCount)
                     }
                 }
             }
             if counts.alreadyImportedCount > 0 {
-                LabeledContent("Schon importiert", value: "\(counts.alreadyImportedCount)")
+                countRow("Schon importiert", count: counts.alreadyImportedCount)
             }
             if !preview.leftOutTitles.isEmpty {
                 NavigationLink {
                     leftOutList(preview)
                 } label: {
-                    LabeledContent(preview.isBibleStudy ? String(localized: "Kein Bibelbuch") : String(localized: "Ohne erkennbares Datum"),
-                                   value: "\(preview.leftOutTitles.count)")
+                    countRow(preview.isBibleStudy ? "Kein Bibelbuch" : "Ohne erkennbares Datum", count: preview.leftOutTitles.count)
                 }
             }
         } footer: {
-            Text("Gibt es dafür schon einen Text, wird der importierte Text darunter angehängt, hinter einer Trennlinie. Nichts wird überschrieben.")
+            WrappingTextLabel.footnote("Gibt es dafür schon einen Text, wird der importierte Text darunter angehängt, hinter einer Trennlinie. Nichts wird überschrieben.")
         }
         Section {
             Button(preview.importButtonTitle) { model.runImport() }
@@ -174,6 +182,19 @@ struct NotionImportView: View {
                 .disabled(preview.importCount == 0)
             Button("Anderen Ordner wählen") { isPicking = true }
         }
+    }
+
+    private func countRow(_ title: LocalizedStringResource, count: Int) -> some View {
+        HStack(spacing: 10) {
+            WrappingTextLabel(text: String(localized: title))
+            Text(verbatim: "\(count)")
+                .monospacedDigit()
+                .fontWeight(.medium)
+                .fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(String(count))
     }
 
     /// TB5a: the days whose entry gets the imported text appended, newest first.
@@ -184,7 +205,7 @@ struct NotionImportView: View {
                 ForEach(conflicts) { conflict in
                     let day = Self.dayTitle(conflict.day, calendar: calendar)
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(day).font(.headline)
+                        WrappingTextLabel(text: day, style: .headline)
                         excerpt("In Tagwerk", text: conflict.existingExcerpt, symbol: "doc.text")
                         excerpt("Wird aus Notion angehängt", text: conflict.importedExcerpt, symbol: "text.append")
                     }
@@ -194,19 +215,20 @@ struct NotionImportView: View {
                     .accessibilityValue(Self.excerptLine(conflict))
                 }
             } header: {
-                Text("An diesen Tagen wird der Text aus Notion unter deinem Eintrag angehängt.").textCase(nil)
+                WrappingTextLabel.footnote("An diesen Tagen wird der Text aus Notion unter deinem Eintrag angehängt.")
             }
         }
         .navigationTitle(Self.conflictTitle(conflicts.count))
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func excerpt(_ source: LocalizedStringKey, text: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Label(source, systemImage: symbol).font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
-            Text(text.isEmpty ? String(localized: "kein Text") : text)
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
+    private func excerpt(_ source: LocalizedStringResource, text: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.footnote).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                WrappingTextLabel(text: String(localized: source), style: .footnote, color: UIColor(Color.secondaryText), bold: true)
+            }
+            WrappingTextLabel(text: text.isEmpty ? String(localized: "kein Text") : text, style: .subheadline)
         }
     }
 
@@ -214,10 +236,9 @@ struct NotionImportView: View {
     private func leftOutList(_ preview: NotionImportModel.Preview) -> some View {
         List {
             Section {
-                ForEach(Array(preview.leftOutTitles.enumerated()), id: \.offset) { _, title in Text(title) }
+                ForEach(Array(preview.leftOutTitles.enumerated()), id: \.offset) { _, title in WrappingTextLabel(text: title) }
             } header: {
-                Text(preview.isBibleStudy ? String(localized: "Kein Bibelbuch, nicht importiert") : String(localized: "Ohne erkennbares Datum, nicht importiert"))
-                    .textCase(nil)
+                WrappingTextLabel.footnote(preview.isBibleStudy ? "Kein Bibelbuch, nicht importiert" : "Ohne erkennbares Datum, nicht importiert")
             }
         }
         .navigationTitle(preview.isBibleStudy ? String(localized: "Kein Bibelbuch") : String(localized: "Ohne erkennbares Datum"))
@@ -229,7 +250,12 @@ struct NotionImportView: View {
     private func doneSection(_ summary: NotionImportModel.Summary, model: NotionImportModel) -> some View {
         Group {
             Section {
-                Label(Self.summary(summary), systemImage: "checkmark.circle").foregroundStyle(.greenText)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.greenText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: Self.summary(summary), color: UIColor(Color.greenText), bold: true)
+                }
             }
             Section {
                 Button(model.target == .journal ? "Zum Tagebuch" : "Zu Bible Study") {
