@@ -34,7 +34,7 @@ final class SettingsNavigationUITests: UITestCase {
     /// Types into the search field of the settings tab and returns the hit row that starts with `title`.
     private func searchSettings(for text: String, hit title: String) -> XCUIElement {
         tab("Einstellungen")
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         field.typeText(text)

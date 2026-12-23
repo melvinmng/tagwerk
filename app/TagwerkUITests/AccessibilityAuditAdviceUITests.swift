@@ -92,7 +92,7 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
     func testAuditAdviceListLargestTextAndDark() throws {
         openAdviceSheet()
         openList()
-        let search = app.searchFields.firstMatch
+        let search = adaptiveListSearchField
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout) && search.isHittable)
         try Self.exportLayout(app, screen: "AX5/dark Rat des Tages (Suche)")
         scrollPageClearOfBarEdges()

@@ -26,7 +26,7 @@ final class MainTabLayoutUITests: UITestCase {
             case "Plugins":
                 control = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
             default:
-                control = app.searchFields.firstMatch
+                control = adaptiveListSearchField
             }
             XCTAssertTrue(control.waitForExistence(timeout: Self.timeout))
             XCTAssertTrue(control.isHittable)

@@ -20,7 +20,7 @@ struct SettingsView: View {
         let settings = environment.settings
         NavigationStack(path: Bindable(environment).settingsPath) {
             ScrollViewReader { proxy in
-                Group {
+                VStack(spacing: 0) {
                     if isShowingSearchResults {
                         // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
                         SettingsSearchResults(query: searchText) { hit in
@@ -31,8 +31,7 @@ struct SettingsView: View {
                         settingsForm
                     }
                 }
-                .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
-                            prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Einstellungen durchsuchen"))
+                .adaptiveListSearch(text: $searchText, prompt: Text("Einstellungen durchsuchen"))
                 .scrollEdgeEffectStyle(.hard, for: .top)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)

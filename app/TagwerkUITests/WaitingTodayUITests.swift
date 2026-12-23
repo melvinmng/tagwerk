@@ -188,7 +188,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
     /// Opens the hit of the settings search for `query` that starts with `title`; the list shows the row of the hit.
     private func openSettingsHit(_ query: String, title: String) {
         tab("Einstellungen")
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         field.typeText(query)

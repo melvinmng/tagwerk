@@ -546,6 +546,7 @@ enum AccessibilityID {
     }
 
     enum Common {
+        static let listSearch = "common.listSearch"
         /// The symbol button above the keyboard that closes it.
         static let hideKeyboard = "common.hideKeyboard"
     }

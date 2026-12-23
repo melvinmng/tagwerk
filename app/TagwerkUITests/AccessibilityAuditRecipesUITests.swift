@@ -157,7 +157,7 @@ class RecipeScreensAuditCase: UITestCase {
     /// "Einstellungen" with a search text: the list of hits over the settings.
     func auditSettingsSearch(_ audit: Audit) throws {
         tab("Einstellungen")
-        let field = app.searchFields.firstMatch
+        let field = adaptiveListSearchField
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The settings have no search field")
         field.tap()
         // The return key ends the input and takes the keyboard (with its suggestion bar) off the screen: the audit must see the hits only.
@@ -165,6 +165,13 @@ class RecipeScreensAuditCase: UITestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Spracheingabe und Vorlesen")).firstMatch
             .waitForExistence(timeout: Self.timeout), "The search shows no hit")
         try audit("Einstellungen › Suche")
+        if app.launchArguments.contains("accessibility5") {
+            XCTAssertEqual(field.value as? String, "Stimme")
+            XCTAssertGreaterThan(field.frame.width, app.frame.width * 0.6)
+            tapButton("Suche leeren")
+            eventually("Clearing the search did not restore the placeholder") { field.value as? String != "Stimme" }
+            XCTAssertFalse(app.buttons["Suche leeren"].firstMatch.exists)
+        }
     }
 
     /// Taps a button that can lie below the fold in the large text size: scrolls to it first.

@@ -168,6 +168,13 @@ class UITestCase: XCTestCase {
         return found ?? query.matching(identifier: label).firstMatch
     }
 
+    var adaptiveListSearchField: XCUIElement {
+        if app.launchArguments.contains(where: { $0.hasPrefix("accessibility") }) {
+            return app.descendants(matching: .any)[AccessibilityID.Common.listSearch].firstMatch
+        }
+        return app.searchFields.firstMatch
+    }
+
     /// Scrolls a list or form up until the element exists and is hittable.
     func scrollTo(_ element: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
