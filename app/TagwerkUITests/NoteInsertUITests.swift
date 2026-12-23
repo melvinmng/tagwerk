@@ -162,6 +162,16 @@ final class NoteInsertUITests: UITestCase {
         fillCells(["Firma", "Preis", "Termin", "Möbel-Taxi", "480 €"])
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableNext].isHittable)
         try Self.exportLayout(app, screen: "Notizen › Tabelle")
+        app.buttons["table.rowOptions"].firstMatch.tap()
+        tapButton("Zeile löschen")
+        eventually("The row was not removed") { cells.count == 6 }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout) && undo.isHittable)
+        try Self.exportLayout(app, screen: "Notizen › Tabellenzeile wiederherstellen")
+        undo.tap()
+        eventually("Undo lost the text of the removed row") {
+            cells.count == 9 && self.tableCell(3).value as? String == "Möbel-Taxi"
+        }
         tapTableDone()
         eventually("The table is not in the text: \(editorText ?? "nil")") { editorText?.contains("| Möbel-Taxi ") == true }
         // The columns are padded and a blank line separates the table from the next line.
