@@ -143,8 +143,8 @@ struct CapacityTextTests {
         let withBlock = capacity(blocks: [600..<645])
         #expect(CapacityText.remaining(withBlock) == "7 h 15 frei von 8 h")
         #expect(CapacityText.summaryWithUntimed(withBlock) == "7 h 15 frei von 8 h")
-        #expect(CapacityText.remaining(capacity(dayOff: true, lunch: false)) == "kein Arbeitstag")
-        #expect(CapacityText.summaryWithUntimed(capacity(lunch: false, busy: [530..<1080])) == "0 min frei")
+        #expect(CapacityText.remaining(capacity(lunch: false, dayOff: true)) == "kein Arbeitstag")
+        #expect(CapacityText.summaryWithUntimed(capacity(busy: [530..<1080], lunch: false)) == "0 min frei")
     }
 
     @Test func summaryWithUntimed_joinsBoth() {
