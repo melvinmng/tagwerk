@@ -436,7 +436,7 @@ struct NotesListView: View {
                 Button { lock.afterUnlock(whenConcealed: isConcealed) { deletingForGood = [note.id] } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
             } else {
                 // The trash is the way back, so deleting does not ask; a hidden note asks the device owner first (rule 7).
-                Button { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id) } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
+                Button { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id, undo: environment.undo) } } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
                 if note.kind == .free {
                     Button { lock.afterUnlock(whenConcealed: isConcealed) { movingNoteIDs = [note.id] } } label: { Label("Bewegen", systemImage: "folder") }.tint(.indigo)
                 }
@@ -470,7 +470,7 @@ struct NotesListView: View {
                 if !isConcealed {
                     ShareLink(item: note.text) { Label("Teilen", systemImage: "square.and.arrow.up") }
                 }
-                Button(role: .destructive) { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id) } } label: { Label("Löschen", systemImage: "trash") }
+                Button(role: .destructive) { lock.afterUnlock(whenConcealed: isConcealed) { store.trash(note.id, undo: environment.undo) } } label: { Label("Löschen", systemImage: "trash") }
             }
         }
     }

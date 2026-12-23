@@ -4620,5 +4620,6 @@
   "Abzug für fällige Posten": "Due items deducted",
   "Keine offenen Aufgaben": "No open tasks",
   "Keine passenden Termine": "No matching events",
-  "Spalte %lld": "Column %lld"
+  "Spalte %lld": "Column %lld",
+  "%lld Notizen": "%lld notes"
 }

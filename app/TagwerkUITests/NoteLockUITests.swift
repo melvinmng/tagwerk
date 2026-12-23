@@ -110,6 +110,26 @@ final class NoteLockUITests: NoteLockUITestCase {
         }
     }
 
+    func testFullSwipeAndUndoKeepTheLockAndHideTheTitleInTheNotice() throws {
+        openOwnNotes()
+        lockWithIntro(Self.giftTitle)
+        closeLock(onCard: Self.giftTitle)
+        let note = card(Self.giftTitle)
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        fullSwipeLeft(note)
+        XCTAssertTrue(note.waitForNonExistence(timeout: Self.timeout))
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", Self.giftTitle)).firstMatch.exists)
+        try Self.exportLayout(app, screen: "Notizen › Rückgängig")
+        undo.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        closeLock(onCard: Self.giftTitle)
+        eventually("Undo exposed the locked note preview") {
+            note.label.contains("Gesperrt") && !note.label.contains(Self.giftPreview)
+        }
+    }
+
     /// A locked note in "Zuletzt gelöscht" is listed in Einstellungen › Notizen › Gesperrte Notizen like in the trash list: a tap
     /// does not open the editor, the swipe restores it.
     func testTrashedLockedNoteDoesNotOpenAndCanBeRestored() {

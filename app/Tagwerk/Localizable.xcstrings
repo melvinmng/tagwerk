@@ -2674,6 +2674,16 @@
         }
       }
     },
+    "%lld Notizen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld notes"
+          }
+        }
+      }
+    },
     "%lld Notizen kommen nach „Zuletzt gelöscht“.": {
       "localizations": {
         "en": {

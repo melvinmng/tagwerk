@@ -71,7 +71,7 @@ struct NotesFoldersView: View {
         .confirmationDialog(deleting.map { Self.deleteQuestion(name: $0.name, noteCount: store.notesAffectedByDeleting(folder: $0.id)) } ?? "",
                             isPresented: deletingBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if let deleting { run { try store.deleteFolder(deleting.id) } }
+                if let deleting { run { try store.deleteFolder(deleting.id, undo: environment.undo) } }
             }
             Button("Abbrechen", role: .cancel) {}
         }

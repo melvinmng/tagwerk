@@ -166,7 +166,7 @@ extension NotesListView {
             Button("Löschen", role: .destructive) {
                 let ids = Array(selection)
                 // A hidden note asks the device owner first (rule 7).
-                lock.afterUnlock(whenConcealed: concealed) { for id in ids { store.trash(id) } }
+                lock.afterUnlock(whenConcealed: concealed) { store.trash(ids, undo: environment.undo) }
                 selection = []
             }
             .disabled(selection.isEmpty)
