@@ -147,8 +147,7 @@ struct EventEditSheet: View {
             .onChange(of: draft.isAllDay) { _, allDay in changeAllDay(to: allDay) }
             .navigationTitle(applyToProbe != nil ? "Details" : (existing == nil ? "Neuer Termin" : "Termin bearbeiten"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { dismiss() }

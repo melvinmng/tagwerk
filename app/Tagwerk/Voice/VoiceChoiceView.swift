@@ -73,8 +73,7 @@ struct VoiceChoiceView: View {
         }
         .navigationTitle("Stimme \(languageName)")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
         .task { await refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refresh() } }

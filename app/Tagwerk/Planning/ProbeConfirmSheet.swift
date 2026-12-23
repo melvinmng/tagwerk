@@ -42,8 +42,7 @@ struct ProbeConfirmSheet: View {
             }
             .navigationTitle("Termin eintragen?")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
         }
         // Like a swipe down: nothing is written, the probe stays as it was.
         .interactiveDismissDisabled(model.phase == .writing)

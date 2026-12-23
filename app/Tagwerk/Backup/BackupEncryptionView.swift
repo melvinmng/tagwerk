@@ -56,6 +56,7 @@ struct BackupEncryptionView: View {
                 }
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Verschlüsselung")
         .navigationBarTitleDisplayMode(.inline)
         .task { service.refreshKeyStatus() }
@@ -158,6 +159,7 @@ struct PasswordSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle(purpose == .enable ? "Passwort festlegen" : "Neues Passwort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

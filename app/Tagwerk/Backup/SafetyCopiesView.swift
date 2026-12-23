@@ -34,6 +34,7 @@ struct SafetyCopiesView: View {
                     .foregroundStyle(.secondaryText)
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Sicherheitskopien")
         .navigationBarTitleDisplayMode(.inline)
         .task { reload(service) }

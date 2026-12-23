@@ -173,8 +173,7 @@ struct ProbeCompareSheet: View {
             }
             .navigationTitle(text.compareTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: {

@@ -122,8 +122,7 @@ struct VoiceSettingsView: View {
             }
         }
         .navigationTitle("Spracheingabe und Vorlesen")
-        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
         .task { await refresh() }
         // Voices are downloaded in the iOS settings: the list is read again when the user comes back.
         .onChange(of: scenePhase) { _, phase in

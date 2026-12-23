@@ -233,8 +233,7 @@ struct TaskEditorView: View {
             }
             .navigationTitle("Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             // One dialog for everything asked before saving (effort reach and blocks off the series).
             .confirmationDialog(saveQuestionTitle, isPresented: askingSaveQuestion, titleVisibility: .visible,
                                 presenting: saveQuestion) { question in

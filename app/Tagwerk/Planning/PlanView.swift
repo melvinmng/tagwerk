@@ -151,8 +151,7 @@ struct PlanView: View {
                     .background(Color(.systemBackground))
                     .overlay(alignment: .bottom) { Divider() }
             }
-            .toolbarBackground(Color(.systemBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar(Color(.systemBackground))
             .modifier(notices)
             .navigationTitle("Planen")
             .toolbarTitleDisplayMode(.inline)

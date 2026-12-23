@@ -20,6 +20,7 @@ struct WeekReviewView: View {
             case .next: WeekReviewPagePreview(model: model, weekStart: model.weekStart.adding(days: 7, calendar: model.calendar))
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Wochenrückblick")
         .navigationBarTitleDisplayMode(.inline)
         .animation(.snappy, value: model.review)

@@ -68,8 +68,7 @@ struct ProposalAdjustSheet: View {
             }
             .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .navigationTitle("Vorschlag anpassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

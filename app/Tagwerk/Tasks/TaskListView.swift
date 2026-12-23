@@ -194,8 +194,7 @@ struct TaskListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)
             }

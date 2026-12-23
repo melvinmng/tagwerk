@@ -44,6 +44,7 @@ struct TrendView<Planning: View>: View {
             }
             planning()
         }
+        .opaqueNavigationBar()
         .navigationTitle("Verlauf und Ziele")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.reload() }

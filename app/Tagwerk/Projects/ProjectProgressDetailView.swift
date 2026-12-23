@@ -70,8 +70,7 @@ struct ProjectProgressDetailView: View {
             }
             .listSectionSpacing(.compact)
         }
-        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
         .navigationTitle(reference.title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.load(reference, force: true) }

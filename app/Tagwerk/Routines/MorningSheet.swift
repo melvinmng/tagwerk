@@ -71,6 +71,7 @@ struct MorningSheet: View {
                 if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Tagesstart")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

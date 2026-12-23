@@ -72,8 +72,7 @@ struct EventProbeSheet: View {
             }
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .toolbar {
                 if !isUnavailable {
                     ToolbarItem(placement: .topBarTrailing) {

@@ -50,8 +50,7 @@ struct EntrySheet: View {
             })
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.

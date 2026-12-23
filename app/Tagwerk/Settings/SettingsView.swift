@@ -33,8 +33,7 @@ struct SettingsView: View {
                 }
                 .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
                             prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Einstellungen durchsuchen"))
-                .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
+                .opaqueNavigationBar()
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in

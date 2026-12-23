@@ -37,6 +37,7 @@ struct BackupSettingsView: View {
             automaticSection(service)
             safetyCopySection(service)
         }
+        .opaqueNavigationBar()
         .navigationTitle("Datensicherung")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $isShowingEncryption) { BackupEncryptionView() }

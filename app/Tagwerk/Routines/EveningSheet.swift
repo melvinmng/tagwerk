@@ -143,6 +143,7 @@ struct EveningSheet: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Tagesabschluss")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Abschließen") { note.flush(); model.finishEvening(day) } } }

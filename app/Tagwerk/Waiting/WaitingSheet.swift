@@ -36,8 +36,7 @@ struct WaitingSheet: View {
             }
             .navigationTitle("Warte auf …")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { environment.waiting.sheet = nil }

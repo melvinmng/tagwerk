@@ -114,8 +114,7 @@ struct RestoreComparisonSheet: View {
                 }
                 .padding(16)
             }
-            .toolbarBackground(Color(.systemBackground), for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationTitle("Wiederherstellen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

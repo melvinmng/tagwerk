@@ -49,6 +49,7 @@ struct WeightDetailView: View {
                 measurementSection
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Gewicht")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

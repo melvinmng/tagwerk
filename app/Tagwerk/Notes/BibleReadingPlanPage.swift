@@ -37,8 +37,7 @@ struct BibleReadingPlanPage: View {
             }
         }
         .navigationTitle("Leseplan")
-        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let record { ToolbarItem(placement: .topBarTrailing) { menu(record) } }

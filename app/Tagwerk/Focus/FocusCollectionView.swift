@@ -85,8 +85,7 @@ struct FocusCollectionList: View {
         }
         .navigationTitle("Sammlung")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .opaqueNavigationBar()
     }
 
     private var firstSession: some View {
