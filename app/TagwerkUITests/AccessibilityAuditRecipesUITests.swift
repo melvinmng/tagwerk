@@ -136,6 +136,14 @@ class RecipeScreensAuditCase: UITestCase {
             // the large text size). The audit must not run in between.
             waitUntilGone(app.staticTexts["…"].firstMatch)
         }
+        // The size override has to reach the presented sheet, including the two-line row.
+        if app.launchArguments.contains("accessibility5") {
+            if page.method == SettingsPage.repositoryPicker.method {
+                XCTAssertGreaterThan(app.buttons["beispiel/app"].firstMatch.frame.height, 70)
+            } else if page.method == SettingsPage.projectPicker.method {
+                XCTAssertGreaterThan(app.buttons["Kein Projekt"].firstMatch.frame.height, 70)
+            }
+        }
         try audit(page.report)
     }
 

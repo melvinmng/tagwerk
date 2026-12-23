@@ -16,5 +16,7 @@ private struct FormSheetPresentation: ViewModifier {
 extension View {
     func formSheetPresentation(requiresFullHeight: Bool = false) -> some View {
         modifier(FormSheetPresentation(requiresFullHeight: requiresFullHeight))
+            // A sheet starts a new presentation, outside the test window's SwiftUI environment.
+            .modifier(UITestAppearance())
     }
 }

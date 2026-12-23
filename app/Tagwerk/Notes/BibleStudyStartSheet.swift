@@ -46,7 +46,6 @@ struct BibleStudyStartSheet: View {
             }
         }
         .formSheetPresentation(requiresFullHeight: true)
-        .modifier(UITestAppearance())
     }
 
     private func form(_ model: BibleStudyStartModel) -> some View {

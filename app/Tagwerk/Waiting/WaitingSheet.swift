@@ -51,7 +51,6 @@ struct WaitingSheet: View {
                 }
             }
         }
-        .modifier(UITestAppearance())
         .formSheetPresentation(requiresFullHeight: true)
     }
 }

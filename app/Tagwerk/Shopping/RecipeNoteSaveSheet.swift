@@ -25,7 +25,7 @@ struct RecipeNoteSaveSheet: View {
         NavigationStack {
             RecipeInputView(purpose: .saveOnly, model: nil) { recipe, _, _, reviser in result = Found(recipe: recipe, reviser: reviser) }
                 .navigationTitle("Rezept anlegen")
-                .modifier(LargeTitleAtAccessibilitySizes())
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 }
@@ -38,19 +38,7 @@ struct RecipeNoteSaveSheet: View {
                     }
                 }
         }
-        .presentationDetents([.large])
-        // A sheet does not take the forced text size of the UI test mode from the window; no effect outside that mode.
-        .modifier(UITestAppearance())
-    }
-}
-
-/// The inline title of a navigation bar is cut at accessibility text sizes; the large title wraps. Read where the view is
-/// shown (not in the sheet itself), so the forced size of the UI test mode counts too.
-private struct LargeTitleAtAccessibilitySizes: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    func body(content: Content) -> some View {
-        content.navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .large : .inline)
+        .formSheetPresentation(requiresFullHeight: true)
     }
 }
 

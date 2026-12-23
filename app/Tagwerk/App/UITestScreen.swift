@@ -132,7 +132,7 @@ struct UITestSheets: ViewModifier {
                 RepositoryPickerSheet(repositories: Self.repositories, selected: "beispiel/app",
                                       recent: ["beispiel/app", "beispiel/studium"]) { _ in }
             case .share(let target):
-                ShareImportSheet(item: Self.sharedItem(target))
+                ShareImportSheet(item: Self.sharedItem(target)).modifier(UITestAppearance())
             case .challenge(let kind):
                 ChallengeEditorFixture(kind: kind).modifier(UITestAppearance())
             case .layout(let page):

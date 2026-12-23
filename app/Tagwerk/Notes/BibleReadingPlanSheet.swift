@@ -34,7 +34,6 @@ struct BibleReadingPlanSheet: View {
             .onAppear { if model == nil { model = makeModel() } }
         }
         .formSheetPresentation(requiresFullHeight: true)
-        .modifier(UITestAppearance())
     }
 
     private var calendar: Calendar { environment.planning.calendar }
