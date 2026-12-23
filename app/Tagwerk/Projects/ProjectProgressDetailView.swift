@@ -144,14 +144,13 @@ struct ProjectProgressDetailView: View {
             let periodSummary = ProjectProgressTexts.periodSentence(summary, periodName: choice.periodName(range: range, calendar: calendar))
             VStack(alignment: .leading, spacing: 8) {
                 if source != reference.title {
-                    Label(source, systemImage: ProjectProgressTexts.sourceSymbol(reference.kind))
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    ProjectIndicator(title: source, symbol: ProjectProgressTexts.sourceSymbol(reference.kind))
                 }
                 ProjectFigures(completed: summary.periodCompleted, created: summary.periodCreated)
-                Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(ProjectProgressTexts.isResting(summary.trend) ? Color.orangeText : Color.primary)
-                Text(movement).font(.caption).foregroundStyle(.secondaryText)
+                ProjectIndicator(title: ProjectProgressTexts.trendText(summary.trend),
+                                 symbol: ProjectProgressTexts.trendSymbol(summary.trend),
+                                 color: ProjectProgressTexts.isResting(summary.trend) ? .orangeText : .primary, bold: true)
+                WrappingTextLabel(text: movement, style: .caption1, color: UIColor(Color.secondaryText))
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel([source, periodSummary, ProjectProgressTexts.trendText(summary.trend), movement].joined(separator: ", "))

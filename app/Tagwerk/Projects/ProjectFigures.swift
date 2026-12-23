@@ -17,29 +17,45 @@ struct ProjectFigures: View {
 
     var body: some View {
         let figures = values
-        if typeSize >= .xxLarge {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
-                ForEach(figures.indices, id: \.self) { index in
-                    GridRow(alignment: .firstTextBaseline) {
-                        Text(figures[index].number, format: .number)
-                            .font(.headline.monospacedDigit())
-                        WrappingTextLabel(text: String(localized: figures[index].title), style: .caption1,
-                                          color: UIColor(Color.secondaryText))
-                    }
+        let stacked = typeSize >= .xxLarge
+        let group = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        let pair = stacked
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+        group {
+            ForEach(figures.indices, id: \.self) { index in
+                pair {
+                    WrappingTextLabel(text: figures[index].number.formatted(), style: .title2, compact: true,
+                                      digitWeight: .semibold)
+                        .fixedSize(horizontal: true, vertical: true)
+                    WrappingTextLabel(text: String(localized: figures[index].title), style: .caption1,
+                                      color: UIColor(Color.secondaryText))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-        } else {
-            HStack(alignment: .top, spacing: 12) {
-                ForEach(figures.indices, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(figures[index].number, format: .number)
-                            .font(.title2.weight(.semibold)).monospacedDigit()
-                        Text(figures[index].title).font(.caption).foregroundStyle(.secondaryText)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
+        }
+    }
+}
+
+/// Keep a project source or trend aligned with its icon when the text needs more than one line.
+struct ProjectIndicator: View {
+    let title: String
+    let symbol: String
+    var style: UIFont.TextStyle = .subheadline
+    var color: Color = .secondaryText
+    var bold = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: symbol)
+                .font(style == .caption1 ? .caption : .subheadline)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 24)
+                .foregroundStyle(color)
+                .accessibilityHidden(true)
+            WrappingTextLabel(text: title, style: style, color: UIColor(color), bold: bold)
         }
     }
 }

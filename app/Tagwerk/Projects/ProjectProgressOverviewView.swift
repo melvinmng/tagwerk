@@ -122,18 +122,14 @@ struct ProjectProgressOverviewView: View {
             Text(row.reference.title).font(.body.weight(.semibold))
             let source = ProjectProgressTexts.sourceLabel(row.reference.kind)
             if source != row.reference.title {
-                Label(source, systemImage: ProjectProgressTexts.sourceSymbol(row.reference.kind))
-                    .font(.caption).foregroundStyle(.secondaryText)
+                ProjectIndicator(title: source, symbol: ProjectProgressTexts.sourceSymbol(row.reference.kind), style: .caption1)
             }
             if let summary = row.summary {
                 Text(ProjectProgressTexts.countsText(summary)).font(.subheadline)
                 ProgressView(value: summary.completedShare).accessibilityHidden(true)
-                HStack {
-                    Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
-                        .font(.subheadline)
-                        .foregroundStyle(ProjectProgressTexts.isResting(summary.trend) ? Color.orangeText : Color.primary)
-                    if !typeSize.isAccessibilitySize { Spacer() }
-                }
+                ProjectIndicator(title: ProjectProgressTexts.trendText(summary.trend),
+                                 symbol: ProjectProgressTexts.trendSymbol(summary.trend),
+                                 color: ProjectProgressTexts.isResting(summary.trend) ? .orangeText : .primary)
                 Text(ProjectProgressTexts.movementText(summary.lastMovement, now: now, calendar: calendar))
                     .font(.caption).foregroundStyle(.secondaryText)
                 if case .failed(let failure, _) = row.state {
