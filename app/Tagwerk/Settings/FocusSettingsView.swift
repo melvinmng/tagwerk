@@ -54,7 +54,10 @@ struct FocusSettingsView: View {
                 NavigationLink {
                     FocusCollectionView()
                 } label: {
-                    LabeledContent("Sammlung ansehen", value: FocusTimerText.collectionSummary(collectionSummary))
+                    LabeledContent("Sammlung ansehen") {
+                        Text(verbatim: FocusTimerText.collectionSummary(collectionSummary))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Sammlung")

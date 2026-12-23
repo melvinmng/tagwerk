@@ -36,7 +36,10 @@ struct ShoppingSettingsView: View {
                 NavigationLink {
                     ShoppingCategoriesView(store: environment.shoppingCategories, model: environment.shopping)
                 } label: {
-                    LabeledContent("Kategorien verwalten", value: "\(environment.shoppingCategories.categories().count)")
+                    LabeledContent("Kategorien verwalten") {
+                        Text(verbatim: "\(environment.shoppingCategories.categories().count)")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Kategorien")

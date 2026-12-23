@@ -93,10 +93,16 @@ struct SettingsView: View {
             if expanded == .notifications { notificationsRows }
             Section {
                 NavigationLink(value: SettingsDestination.backup) {
-                    LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
+                    LabeledContent("Datensicherung") {
+                        Text(verbatim: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
                 NavigationLink(value: SettingsDestination.languages) {
-                    LabeledContent("Sprachen", value: LanguageSettingsText.summary(settings.contentLanguages))
+                    LabeledContent("Sprachen") {
+                        Text(verbatim: LanguageSettingsText.summary(settings.contentLanguages))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
             Section {
@@ -170,16 +176,23 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.calendars) {
-                LabeledContent("Kalender", value: summary(settings.selectedCalendarIDs, all: calendars,
-                                                          fallback: CalendarSelection.defaultSelected(calendars)))
+                LabeledContent("Kalender") {
+                    Text(verbatim: summary(settings.selectedCalendarIDs, all: calendars,
+                        fallback: CalendarSelection.defaultSelected(calendars)))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.reminderLists) {
-                LabeledContent("Erinnerungslisten",
-                               value: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
-                                                               shopping: settings.shoppingListID))
+                LabeledContent("Erinnerungslisten") {
+                    Text(verbatim: ReminderListSummary.text(selected: settings.selectedReminderListIDs, lists: reminderLists,
+                        shopping: settings.shoppingListID))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.shopping) {
-                LabeledContent("Einkaufsliste", value: shoppingListSummary)
+                LabeledContent("Einkaufsliste") {
+                    Text(verbatim: shoppingListSummary).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Quellen")
@@ -217,36 +230,56 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.ai) {
-                LabeledContent("KI", value: aiSummary)
+                LabeledContent("KI") { Text(verbatim: aiSummary).foregroundStyle(.secondaryText) }
             }
         }
 
         Section {
             NavigationLink(value: SettingsDestination.capture) {
-                LabeledContent("Erfassen", value: IntakeFormat.goalSummary(
-                    kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
-                    workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+                LabeledContent("Erfassen") {
+                    Text(verbatim: IntakeFormat.goalSummary(
+                        kcal: settings.goalKilocalories, waterMilliliters: settings.goalWaterMilliliters,
+                        workoutMinutesPerWeek: settings.goalWorkoutMinutesPerWeek))
+                        .foregroundStyle(.secondaryText)
+                }
             }
         }
 
         Section {
             NavigationLink(value: SettingsDestination.routines) {
-                LabeledContent("Routinen", value: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
+                LabeledContent("Routinen") {
+                    Text(verbatim: DateText.time(minutes: settings.bedtimeMinutes, calendar: .tagwerk))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.friends) {
-                LabeledContent("Freunde", value: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                LabeledContent("Freunde") {
+                    Text(verbatim: FriendsSettingsView.summary(count: environment.friendsStore.friends().count))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.notes) {
-                LabeledContent("Notizen", value: NotesSettingsView.sortName(settings.noteSortOrder))
+                LabeledContent("Notizen") {
+                    Text(verbatim: NotesSettingsView.sortName(settings.noteSortOrder)).foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.finance) {
-                LabeledContent("Finanzen", value: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+                LabeledContent("Finanzen") {
+                    Text(verbatim: FinanceSettingsView.summary(enabled: settings.financeEnabled))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.focus) {
-                LabeledContent("Fokus-Timer", value: FocusTimerText.settingsSummary(settings.focusTimerSettings))
+                LabeledContent("Fokus-Timer") {
+                    Text(verbatim: FocusTimerText.settingsSummary(settings.focusTimerSettings))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink(value: SettingsDestination.siri) {
-                LabeledContent("Siri & Kurzbefehle", value: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
+                LabeledContent("Siri & Kurzbefehle") {
+                    Text(verbatim: String(localized: "\(SiriPhraseCatalog.shortcutCount) Kurzbefehle"))
+                        .foregroundStyle(.secondaryText)
+                }
             }
         }
     }
@@ -255,9 +288,11 @@ struct SettingsView: View {
         @Bindable var settings = environment.settings
         Section {
             NavigationLink(value: SettingsDestination.reminderDefaults) {
-                LabeledContent("Standard-Erinnerungen",
-                               value: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
-                                                           subject: .task, locale: .current, calendar: .tagwerk))
+                LabeledContent("Standard-Erinnerungen") {
+                    Text(verbatim: ReminderText.summary(settings.reminderDefaults.offsets(for: .localTask, isAllDay: false),
+                        subject: .task, locale: .current, calendar: .tagwerk))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             Toggle("GitHub-Issues", isOn: $settings.githubTaskNotifications)
                 .id(SettingsAnchor.notifications)
@@ -274,7 +309,9 @@ struct SettingsView: View {
             .id(SettingsAnchor.waitingFollowUp)
             .accessibilityIdentifier(AccessibilityID.SettingsWaiting.defaultFollowUp)
             NavigationLink(value: SettingsDestination.quietHours) {
-                LabeledContent("Ruhezeiten", value: QuietHoursSettingsView.summary(settings))
+                LabeledContent("Ruhezeiten") {
+                    Text(verbatim: QuietHoursSettingsView.summary(settings)).foregroundStyle(.secondaryText)
+                }
             }
         } header: {
             Text("Benachrichtigungen")

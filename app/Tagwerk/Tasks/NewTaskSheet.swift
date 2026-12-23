@@ -351,7 +351,10 @@ struct NewTaskSheet: View {
                                       ? String(localized: "Eigene Erinnerungen werden in der Erinnerungen-App gespeichert. Ruhezeiten gelten dafür nicht.") : nil,
                                   quietContext: quietContext(reminders))
         } label: {
-            LabeledContent("Erinnerungen", value: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+            LabeledContent("Erinnerungen") {
+                Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: model.calendar))
+                    .foregroundStyle(.secondaryText)
+            }
         }
     }
 }

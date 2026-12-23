@@ -79,7 +79,9 @@ struct RestoreComparisonSheet: View {
                     Divider()
                     Text("Bleibt erhalten").font(.headline).accessibilityAddTraits(.isHeader)
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
-                        LabeledContent(row.title, value: String(row.device))
+                        LabeledContent(row.title) {
+                            Text(verbatim: String(row.device)).foregroundStyle(.secondaryText)
+                        }
                     }
                     WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub."),
                                       style: .footnote, color: UIColor(Color.secondaryText))

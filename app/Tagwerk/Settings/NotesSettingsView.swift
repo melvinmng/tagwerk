@@ -67,7 +67,9 @@ struct NotesSettingsView: View {
             NavigationLink {
                 LockedNotesView()
             } label: {
-                LabeledContent("Gesperrte Notizen", value: "\(environment.notes.lockedCount)")
+                LabeledContent("Gesperrte Notizen") {
+                    Text(verbatim: "\(environment.notes.lockedCount)").foregroundStyle(.secondaryText)
+                }
             }
             .accessibilityIdentifier("notes.lock.list")
         } header: {

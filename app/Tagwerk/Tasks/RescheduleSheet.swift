@@ -24,7 +24,10 @@ struct RescheduleDateSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.title).font(.headline)
                     if planning, let due = item.due?.startDate(in: calendar) {
-                        LabeledContent("Fälligkeit", value: due.formatted(date: .abbreviated, time: .omitted))
+                        LabeledContent("Fälligkeit") {
+                            Text(verbatim: due.formatted(date: .abbreviated, time: .omitted))
+                                .foregroundStyle(.secondaryText)
+                        }
                     }
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
                         .datePickerStyle(.graphical)

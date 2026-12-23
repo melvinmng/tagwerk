@@ -39,12 +39,21 @@ struct EveningSheet: View {
                                detail: String(localized: "Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))"))
                 Section {
                     if let review {
-                        LabeledContent("Aufgaben erledigt", value: String(localized: "\(review.tasksDone) von \(review.tasksTotal)"))
+                        LabeledContent("Aufgaben erledigt") {
+                            Text(verbatim: String(localized: "\(review.tasksDone) von \(review.tasksTotal)"))
+                                .foregroundStyle(.secondaryText)
+                        }
                         if let habits = review.habits {
-                            LabeledContent("Gewohnheiten", value: String(localized: "\(habits.done) von \(habits.total)"))
+                            LabeledContent("Gewohnheiten") {
+                                Text(verbatim: String(localized: "\(habits.done) von \(habits.total)"))
+                                    .foregroundStyle(.secondaryText)
+                            }
                         }
                         if let focus = review.focus {
-                            LabeledContent("★ Fokus", value: String(localized: "\(focus.done) von \(focus.total)"))
+                            LabeledContent("★ Fokus") {
+                                Text(verbatim: String(localized: "\(focus.done) von \(focus.total)"))
+                                    .foregroundStyle(.secondaryText)
+                            }
                         }
                     } else {
                         ProgressView()

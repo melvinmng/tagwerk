@@ -24,10 +24,16 @@ struct EffortReviewSection: View {
                 EffortGroupRow(group: group, isIndented: true)
             }
             if data.withoutEstimate > 0 {
-                LabeledContent("Ohne Schätzung gemessen", value: "\(data.withoutEstimate)")
+                LabeledContent("Ohne Schätzung gemessen") {
+                    Text(verbatim: "\(data.withoutEstimate)").foregroundStyle(.secondaryText)
+                }
             }
-            LabeledContent("Fokus in dieser Woche", value: CapacityText.duration(data.focusMinutes))
-            LabeledContent("Messungen in dieser Woche", value: "\(data.samplesThisWeek)")
+            LabeledContent("Fokus in dieser Woche") {
+                Text(verbatim: CapacityText.duration(data.focusMinutes)).foregroundStyle(.secondaryText)
+            }
+            LabeledContent("Messungen in dieser Woche") {
+                Text(verbatim: "\(data.samplesThisWeek)").foregroundStyle(.secondaryText)
+            }
         } header: {
             Text("Schätzung und Ist · letzte 8 Wochen").foregroundStyle(.secondaryText)
         } footer: {

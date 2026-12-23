@@ -24,8 +24,10 @@ struct ReminderDefaultsView: View {
                                 ReminderDefaultsKindPage(model: model, kind: kind)
                             }
                         } label: {
-                            LabeledContent(ReminderDefaultsModel.kindTitle(kind),
-                                           value: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
+                            LabeledContent(ReminderDefaultsModel.kindTitle(kind)) {
+                                Text(verbatim: model.rowSummary(for: .init(kind: kind, isAllDay: false)))
+                                    .foregroundStyle(.secondaryText)
+                            }
                         }
                     }
                 } footer: {
@@ -84,7 +86,9 @@ struct ReminderDefaultsKindPage: View {
                         ReminderSelectionPage(model: model.list(slot), subject: kind.subject, defaultSwitchTitle: nil, calendar: .tagwerk)
                             .persistsReminderDefaults(model)
                     } label: {
-                        LabeledContent(ReminderDefaultsModel.slotTitle(slot), value: model.rowSummary(for: slot))
+                        LabeledContent(ReminderDefaultsModel.slotTitle(slot)) {
+                            Text(verbatim: model.rowSummary(for: slot)).foregroundStyle(.secondaryText)
+                        }
                     }
                 }
             } footer: {

@@ -150,7 +150,7 @@ struct EntrySheet: View {
 
         Section {
             if let task = model.linkedTask(eventID: event.id) {
-                LabeledContent(task.title, value: originText(event))
+                LabeledContent(task.title) { Text(verbatim: originText(event)).foregroundStyle(.secondaryText) }
                 if let progress = model.sessionProgress[task.id] {
                     // Mockup FS1: planned time against the effort.
                     Text("\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant")
@@ -597,7 +597,10 @@ struct EntrySheet: View {
             Button {
                 Task { await model.duplicateBlock(event); dismiss() }
             } label: {
-                LabeledContent("Duplizieren", value: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                LabeledContent("Duplizieren") {
+                    Text(verbatim: "\(DateText.time(minutes: target.lowerBound, calendar: model.calendar)) · \(CapacityText.duration(target.count))")
+                        .foregroundStyle(.secondaryText)
+                }
             }
         } else {
             LabeledContent("Duplizieren", value: String(localized: "kein freier Platz mehr"))

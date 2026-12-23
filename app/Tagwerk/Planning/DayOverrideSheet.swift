@@ -35,7 +35,9 @@ struct DayOverrideSheet: View {
                     DatePicker("Ende", selection: $end, displayedComponents: .hourAndMinute)
                     let duration = minutes(end) - minutes(start)
                     if duration > 0 {
-                        LabeledContent("Dauer", value: CapacityText.duration(duration))
+                        LabeledContent("Dauer") {
+                            Text(verbatim: CapacityText.duration(duration)).foregroundStyle(.secondaryText)
+                        }
                     } else {
                         Label("Das Ende muss nach dem Beginn liegen.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.redText)
@@ -98,7 +100,9 @@ struct BlockSheet: View {
                 DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
                 EstimateField(minutes: $minutes)
                 let end = start.addingTimeInterval(TimeInterval(minutes ?? 60) * 60)
-                LabeledContent("Ende", value: end.formatted(date: .abbreviated, time: .shortened))
+                LabeledContent("Ende") {
+                    Text(verbatim: end.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondaryText)
+                }
                 if minutes == nil {
                     Text("Ohne Angabe gelten 60 Minuten.").font(.footnote).foregroundStyle(.secondaryText)
                 }

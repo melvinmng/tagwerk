@@ -12,9 +12,11 @@ struct GitHubSettingsSection: View {
         @Bindable var settings = environment.settings
         Section {
             if environment.isGitHubActive {
-                LabeledContent("Angemeldet als", value: environment.gitHub.login ?? "…")
+                LabeledContent("Angemeldet als") {
+                    Text(verbatim: environment.gitHub.login ?? "…").foregroundStyle(.secondaryText)
+                }
                 NavigationLink(value: SettingsDestination.githubProjects) {
-                    LabeledContent("Projekte", value: projectSummary)
+                    LabeledContent("Projekte") { Text(verbatim: projectSummary).foregroundStyle(.secondaryText) }
                 }
                 NavigationLink("GitHub-Kontakte") { GitHubContactLinksPage() }
                 Button("Abmelden", role: .destructive) {

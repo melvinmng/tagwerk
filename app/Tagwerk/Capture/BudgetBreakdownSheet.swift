@@ -13,10 +13,11 @@ struct BudgetBreakdownSheet: View {
             List {
                 Section {
                     LabeledContent("Aktiv gesamt") {
-                        Text(kcal(breakdown.totalKcal)).monospacedDigit()
+                        Text(kcal(breakdown.totalKcal)).monospacedDigit().foregroundStyle(.secondaryText)
                     }
                     LabeledContent("Anteil") {
                         Text(breakdown.creditPercent == 0 ? String(localized: "aus") : "\(breakdown.creditPercent) %").monospacedDigit()
+                            .foregroundStyle(.secondaryText)
                     }
                     LabeledContent("Angerechnet") {
                         Text(kcal(Double(breakdown.creditedKcal))).font(.headline).monospacedDigit().foregroundStyle(.primary)
@@ -36,6 +37,7 @@ struct BudgetBreakdownSheet: View {
                         ForEach(breakdown.workouts) { workout in
                             LabeledContent {
                                 Text(kcal(workout.kilocalories ?? 0)).monospacedDigit()
+                                    .foregroundStyle(.secondaryText)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(workout.displayName)
@@ -50,10 +52,14 @@ struct BudgetBreakdownSheet: View {
                 if breakdown.everydayKcal != nil || breakdown.gapKcal > 0 {
                     Section {
                         if let everyday = breakdown.everydayKcal {
-                            LabeledContent("Alltag") { Text(kcal(everyday)).monospacedDigit() }
+                            LabeledContent("Alltag") {
+                                Text(kcal(everyday)).monospacedDigit().foregroundStyle(.secondaryText)
+                            }
                         }
                         if breakdown.gapKcal > 0 {
-                            LabeledContent("Eigene Trainings, noch nicht in Health") { Text(kcal(breakdown.gapKcal)).monospacedDigit() }
+                            LabeledContent("Eigene Trainings, noch nicht in Health") {
+                                Text(kcal(breakdown.gapKcal)).monospacedDigit().foregroundStyle(.secondaryText)
+                            }
                         }
                     } footer: {
                         Text("Alltag ist der Rest der Aktivität aus Health ohne die Trainings oben.")

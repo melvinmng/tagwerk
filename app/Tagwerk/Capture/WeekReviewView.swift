@@ -242,10 +242,13 @@ struct WeekReviewView: View {
                     }
                     .accessibilityElement(children: .combine)
                     if let change = figures.change {
-                        LabeledContent("Veränderung zur Vorwoche") { Text(WeightFormat.change(change)).monospacedDigit() }
+                        LabeledContent("Veränderung zur Vorwoche") {
+                            Text(WeightFormat.change(change)).monospacedDigit().foregroundStyle(.secondaryText)
+                        }
                     }
                     LabeledContent("Trend · 4 Wochen") {
                         Text(figures.trendPerWeek.map { WeightFormat.changePerWeek($0) } ?? "–").monospacedDigit()
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if figures.measurementCount > 0, let latest = figures.latest, latest.day >= review.weekStart {
                     VStack(alignment: .leading, spacing: 6) {
@@ -262,6 +265,7 @@ struct WeekReviewView: View {
                 if let target = weight.targetKg {
                     LabeledContent("Zielgewicht") {
                         Text(WeightFormat.targetLine(targetKg: target, remaining: figures.remainingToTarget)).monospacedDigit()
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 NavigationLink {

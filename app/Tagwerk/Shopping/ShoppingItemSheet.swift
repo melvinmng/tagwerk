@@ -29,7 +29,9 @@ struct ShoppingItemSheet: View {
                 Section {
                     TextField("Name", text: $name)
                     if item.hasLongNotes {
-                        LabeledContent("Menge", value: item.quantity ?? "")
+                        LabeledContent("Menge") {
+                            Text(verbatim: item.quantity ?? "").foregroundStyle(.secondaryText)
+                        }
                     } else {
                         TextField("Menge", text: $quantity)
                     }

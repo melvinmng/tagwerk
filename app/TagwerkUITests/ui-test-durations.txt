@@ -129,7 +129,7 @@ PhysicalChallengeLayoutUITests 470
 PlanningChoicesUITests 200
 PlanningSettingsLayoutUITests 230
 PluginLayoutUITests 685
-PreferenceSettingsLayoutUITests 310
+PreferenceSettingsLayoutUITests 355
 PrivacyLayoutUITests 755
 ProposalLayoutUITests 425
 PuzzleLayoutUITests 270

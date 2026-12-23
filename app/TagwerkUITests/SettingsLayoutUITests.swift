@@ -114,6 +114,22 @@ final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
 final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testAi() throws { try inspect(.ai) }
     func testAiVoice() throws { try inspect(.aiVoice) }
+
+    func testVoicePermissionUsesTheAppLanguage() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(SettingsDestination.aiVoice.rawValue)",
+                                   "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
+        XCTAssertTrue(app.navigationBars["Voice input and read-aloud"].waitForExistence(timeout: Self.timeout))
+        // The simulator may already have granted or denied access. Opening settings must never request it.
+        let states = ["Allowed", "Not allowed · Open Settings", "You’ll be asked the first time you speak"]
+        let predicate = NSCompoundPredicate(orPredicateWithSubpredicates: states.map {
+            NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", $0, $0)
+        })
+        let status = app.descendants(matching: .any).matching(predicate).firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: Self.timeout), "The microphone status is missing or untranslated")
+        waitUntilGone(app.staticTexts["…"].firstMatch)
+        try AuditAllowlist.audit(app, screen: "Settings › Voice input and read-aloud", for: [.textClipped])
+    }
+
     func testAiPrivacy() throws {
         try inspect(.aiPrivacy)
         let example = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "„Mit KI planen“")).firstMatch

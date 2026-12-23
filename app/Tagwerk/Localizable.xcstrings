@@ -17446,6 +17446,16 @@
         }
       }
     },
+    "Erlaubt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allowed"
+          }
+        }
+      }
+    },
     "Erledigt": {
       "localizations": {
         "en": {
@@ -29774,6 +29784,16 @@
         }
       }
     },
+    "Nicht erlaubt · Einstellungen öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed · Open Settings"
+          }
+        }
+      }
+    },
     "Nicht erlaubt · Health öffnen": {
       "localizations": {
         "en": {
@@ -41992,6 +42012,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Applied when a time block is planned, including AI suggestions. Existing time blocks stay unchanged."
+          }
+        }
+      }
+    },
+    "Wird beim ersten Sprechen gefragt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll be asked the first time you speak"
           }
         }
       }

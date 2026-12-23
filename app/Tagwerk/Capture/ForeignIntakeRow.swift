@@ -67,7 +67,7 @@ struct ForeignIntakeSheet: View {
     @ViewBuilder
     private func row(_ title: String, _ value: String?, verbatim: Bool = false) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? "–").monospacedDigit()
+            Text(verbatim: value ?? "–").monospacedDigit().foregroundStyle(.secondaryText)
         } label: {
             if verbatim { Text(verbatim: title) } else { Text(LocalizedStringKey(title)) }
         }

@@ -90,7 +90,9 @@ struct TaskEditorView: View {
                         .keyboardDoneButton()
                         .accessibilityIdentifier(AccessibilityID.Tasks.editorTitle)
                     if model.original.id.source == .github {
-                        LabeledContent("Repo", value: model.original.container.name)
+                        LabeledContent("Repo") {
+                            Text(verbatim: model.original.container.name).foregroundStyle(.secondaryText)
+                        }
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
@@ -357,8 +359,10 @@ struct TaskEditorView: View {
                     ReminderSelectionPage(model: reminders.list, subject: .task, calendar: calendar,
                                           footer: remindersFooter(reminders), quietContext: quietContext(reminders))
                 } label: {
-                    LabeledContent("Erinnerungen",
-                                   value: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                    LabeledContent("Erinnerungen") {
+                        Text(verbatim: reminders.list.rowSummary(subject: .task, calendar: calendar))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
             }
         }
@@ -536,7 +540,10 @@ struct TaskEditorView: View {
     @ViewBuilder private var assigneeRow: some View {
         let candidates = model.assigneeCandidates(assignable: assignable)
         if isReadOnly {
-            LabeledContent("Zugewiesen", value: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+            LabeledContent("Zugewiesen") {
+                Text(verbatim: AssigneeSelection.value(selected: model.draft.assignees ?? [], me: model.viewerLogin))
+                    .foregroundStyle(.secondaryText)
+            }
         } else {
             AssigneeSelectionRow(candidates: candidates, me: model.viewerLogin, load: assigneeLoad,
                                  selection: Binding(get: { Set(model.draft.assignees ?? []) },
@@ -668,7 +675,9 @@ struct TaskEditorView: View {
                 ForEach(row.options, id: \.self) { Text($0).tag(Optional($0)) }
             }
         } else {
-            LabeledContent(row.subContainerName, value: row.current ?? "–")
+            LabeledContent(row.subContainerName) {
+                Text(verbatim: row.current ?? "–").foregroundStyle(.secondaryText)
+            }
         }
     }
 

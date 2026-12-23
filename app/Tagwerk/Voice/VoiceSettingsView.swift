@@ -55,7 +55,9 @@ struct VoiceSettingsView: View {
                 WrappingToggle("Mikrofon in Gesprächen", isOn: $settings.voiceInputEnabled)
                 microphoneRow
                 ForEach(VoiceLanguage.allCases, id: \.self) { language in
-                    LabeledContent("Sprachpaket \(LanguageSettingsText.name(language))", value: model.packs[language]?.label ?? "…")
+                    LabeledContent("Sprachpaket \(LanguageSettingsText.name(language))") {
+                        Text(verbatim: model.packs[language]?.label ?? "…").foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Spracheingabe")
@@ -140,15 +142,19 @@ struct VoiceSettingsView: View {
     private var microphoneRow: some View {
         switch model.microphone {
         case .granted:
-            LabeledContent("Mikrofon", value: "Erlaubt")
+            LabeledContent("Mikrofon") { Text("Erlaubt").foregroundStyle(.secondaryText) }
         case .denied:
             Button {
                 if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             } label: {
-                LabeledContent("Mikrofon", value: "Nicht erlaubt · Einstellungen öffnen")
+                LabeledContent("Mikrofon") {
+                    Text("Nicht erlaubt · Einstellungen öffnen").foregroundStyle(.secondaryText)
+                }
             }
         default:
-            LabeledContent("Mikrofon", value: "Wird beim ersten Sprechen gefragt")
+            LabeledContent("Mikrofon") {
+                Text("Wird beim ersten Sprechen gefragt").foregroundStyle(.secondaryText)
+            }
         }
     }
 

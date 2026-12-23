@@ -174,7 +174,7 @@ struct ProjectProgressDetailView: View {
                 .accessibilityValue(summary.open.formatted())
                 .accessibilityIdentifier("project.showOpen")
             } else {
-                LabeledContent("Aktuell offen", value: "0")
+                LabeledContent("Aktuell offen") { Text(verbatim: "0").foregroundStyle(.secondaryText) }
             }
             // Outside the combined element of the figures: it is a link of its own.
             if let load = store.facts(of: reference) { ProjectBoardEntryRow(reference: reference, load: load) }

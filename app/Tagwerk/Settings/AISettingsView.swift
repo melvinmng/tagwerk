@@ -149,8 +149,11 @@ struct AISettingsView: View {
                 Text("Nur im Notfall").tag(AIPlanner.LongerDays.emergencyOnly.rawValue)
             }
             NavigationLink { VoiceSettingsView() } label: {
-                LabeledContent("Spracheingabe und Vorlesen", value: VoiceAvailability.summary(inputEnabled: environment.settings.voiceInputEnabled,
-                                                                            readAloud: environment.settings.voiceReadAloud))
+                LabeledContent("Spracheingabe und Vorlesen") {
+                    Text(verbatim: VoiceAvailability.summary(inputEnabled: environment.settings.voiceInputEnabled,
+                        readAloud: environment.settings.voiceReadAloud))
+                        .foregroundStyle(.secondaryText)
+                }
             }
             NavigationLink("Diagnose") { PlanningDiagnosticsView() }
             if ai.isSignedIn {

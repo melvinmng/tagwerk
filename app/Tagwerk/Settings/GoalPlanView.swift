@@ -88,10 +88,12 @@ struct GoalPlanView: View {
             Section {
                 LabeledContent("Gilt ab") {
                     Text(CaptureText.date(editor.plan.validFrom, calendar: environment.capture.calendar))
+                        .foregroundStyle(.secondaryText)
                 }
                 ForEach(editor.earlierPlanRanges) { earlier in
                     LabeledContent {
                         Text(IntakeFormat.kcal(Double(earlier.plan.kcal), estimated: false)).monospacedDigit()
+                            .foregroundStyle(.secondaryText)
                     } label: {
                         Text("Bis \(CaptureText.date(earlier.lastDay, calendar: environment.capture.calendar))")
                     }

@@ -36,8 +36,8 @@ struct WorkoutSheet: View {
                     .listRowBackground(Color.teal.opacity(0.1))
                     DatePicker("Beginn", selection: $start, in: ...Date())
                     LabeledContent("Ende") {
-                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date) }
-                        Text(end, style: .time).monospacedDigit()
+                        if !Calendar.current.isDate(start, inSameDayAs: end) { Text(end, style: .date).foregroundStyle(.secondaryText) }
+                        Text(end, style: .time).monospacedDigit().foregroundStyle(.secondaryText)
                     }
                     .accessibilityHint("Aus der Dauer berechnet")
                     AdaptiveValueRow {

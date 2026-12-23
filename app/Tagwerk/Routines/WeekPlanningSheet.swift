@@ -151,7 +151,7 @@ struct WeekPlanningSheet: View {
         ForEach(entries.indices, id: \.self) { index in
             let entry = entries[index]
             LabeledContent {
-                Text(Self.dayText(entry.day, calendar: model.calendar)).font(.caption)
+                Text(Self.dayText(entry.day, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
             } label: {
                 Label(entry.title, systemImage: entry.isEvent ? "flag.fill" : "checklist")
             }

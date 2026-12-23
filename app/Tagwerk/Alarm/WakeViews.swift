@@ -685,7 +685,10 @@ struct WakeEditor: View {
             Text("Die Wecklautstärke regelt iOS.").foregroundStyle(.secondaryText)
         }
         Section {
-            LabeledContent("Lautstärke", value: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
+            LabeledContent("Lautstärke") {
+                Text(verbatim: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
+                    .foregroundStyle(.secondaryText)
+            }
             Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
         } header: {

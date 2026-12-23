@@ -4727,5 +4727,8 @@
   "Die letzten %lld Kopien bleiben bis zu %lld Tage im Sicherungsordner.": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days.",
   "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": "Copies on this iPhone stay here until you delete them.",
   "Aufbewahrung": "Retention",
-  "Speichern fehlgeschlagen": "Couldn’t save"
+  "Speichern fehlgeschlagen": "Couldn’t save",
+  "Erlaubt": "Allowed",
+  "Nicht erlaubt · Einstellungen öffnen": "Not allowed · Open Settings",
+  "Wird beim ersten Sprechen gefragt": "You’ll be asked the first time you speak"
 }

@@ -145,7 +145,10 @@ struct ConversationSpikeSection: View {
                                 systemImage: model.isRunning ? "stop.circle.fill" : "waveform.circle.fill")
             }
             if let status = model.status { Text(status).font(.footnote).foregroundStyle(.secondaryText) }
-            if !model.route.isEmpty { LabeledContent("Route", value: model.route).font(.footnote) }
+            if !model.route.isEmpty {
+                LabeledContent("Route") { Text(verbatim: model.route).foregroundStyle(.secondaryText) }
+                    .font(.footnote)
+            }
             ForEach(model.rounds) { round in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Runde \(round.id)").font(.subheadline.weight(.semibold))
