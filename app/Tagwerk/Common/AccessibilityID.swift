@@ -214,6 +214,10 @@ enum AccessibilityID {
         static let editorTitle = "tasks.editorTitle"
     }
 
+    enum SettingsAccess {
+        static let health = "settings.access.health"
+    }
+
     enum SettingsWaiting {
         static let followUpSwitch = "settings.waitingFollowUps"
         static let defaultFollowUp = "settings.waitingDefaultFollowUp"

@@ -29,6 +29,17 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
 }
 
 final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testAccessRowsAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        tab("Einstellungen")
+        let disclosure = app.buttons["Quellen und Zugriff"].firstMatch
+        scrollClearOfTabBar(disclosure).tap()
+        eventually("The access section did not open") { disclosure.value as? String == "Aufgeklappt" }
+        let health = app.descendants(matching: .any).matching(identifier: AccessibilityID.SettingsAccess.health).firstMatch
+        _ = scrollClearOfTabBar(health, maxSwipes: 18)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Einstellungen › Zugriff", for: [.textClipped])
+    }
+
     func testCalendars() throws { try inspect(.calendars) }
     func testReminderLists() throws { try inspect(.reminderLists) }
     func testGithubProjects() throws { try inspect(.githubProjects) }

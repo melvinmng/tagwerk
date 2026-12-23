@@ -349,9 +349,9 @@ struct SettingsView: View {
     /// The "Health" access row; only write access is visible (iOS hides denied reading).
     @ViewBuilder
     private var healthRow: some View {
-        HStack {
-            Text("Health")
-            Spacer()
+        AdaptiveValueRow {
+            Text("Health").accessibilityIdentifier(AccessibilityID.SettingsAccess.health)
+        } value: {
             switch healthAccess {
             case .unavailable:
                 Text("nicht verfügbar").foregroundStyle(.secondaryText)
@@ -378,9 +378,9 @@ struct SettingsView: View {
     @ViewBuilder
     private var stepsRow: some View {
         if stepsAccess == .notAsked, healthAccess.wasAsked {
-            HStack {
+            AdaptiveValueRow {
                 Text("Schritte")
-                Spacer()
+            } value: {
                 Button("Schritte erlauben") {
                     Task {
                         await environment.capture.connectSteps()
@@ -421,9 +421,9 @@ struct SettingsView: View {
     @ViewBuilder
     private func accessRow(_ title: LocalizedStringKey, state: AccessState, settingsURL: String = UIApplication.openSettingsURLString,
                            request: @escaping () async -> Void) -> some View {
-        HStack {
+        AdaptiveValueRow {
             Text(title)
-            Spacer()
+        } value: {
             switch state {
             case .fullAccess:
                 Text("erlaubt").foregroundStyle(.secondaryText)

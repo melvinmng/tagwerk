@@ -138,13 +138,14 @@ struct CaptureView: View {
                 RoutinesSection(model: environment.routines, day: data.day)
                 if data.hasEntries {
                     Section {
-                        HStack {
-                            Text("Einträge")
-                            Spacer()
+                        AdaptiveValueRow {
+                            Text("Einträge").font(.headline)
+                        } value: {
                             Button {
                                 withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
                             } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
                             .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
                             .accessibilityLabel("Tagesprotokoll")
                         }
                         recentEntry(data)
@@ -166,10 +167,12 @@ struct CaptureView: View {
                     // The value is the weight of the latest 7 days, when there is one.
                     Button { showsTrends = true } label: {
                         HStack {
-                            Label("Verlauf und Ziele", systemImage: "chart.line.uptrend.xyaxis")
-                            Spacer()
-                            if let kilograms = model.weightOverview.mean ?? model.weightOverview.latest {
-                                Text(WeightFormat.kilograms(kilograms)).monospacedDigit().foregroundStyle(.secondaryText)
+                            AdaptiveValueRow {
+                                Label("Verlauf und Ziele", systemImage: "chart.line.uptrend.xyaxis")
+                            } value: {
+                                if let kilograms = model.weightOverview.mean ?? model.weightOverview.latest {
+                                    Text(WeightFormat.kilograms(kilograms)).monospacedDigit().foregroundStyle(.secondaryText)
+                                }
                             }
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }
@@ -281,16 +284,18 @@ struct CaptureView: View {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Letzter Eintrag").font(.caption).foregroundStyle(.secondaryText)
-                        Text(title).lineLimit(2)
+                        WrappingRowLayout(spacing: 6) {
+                            Text("Letzter Eintrag")
+                            Text(date, style: .time).monospacedDigit()
+                        }
+                        .font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: title, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                     }
-                    Spacer()
-                    Text(date, style: .time).monospacedDigit()
-                    Image(systemName: "pencil")
+                    Image(systemName: "pencil").accessibilityHidden(true)
                 }
             }
             .accessibilityLabel(Text("Letzten Eintrag bearbeiten"))
-            .accessibilityValue(Text(title))
+            .accessibilityValue([title, CaptureText.time(date, calendar: model.calendar)].joined(separator: ", "))
             .listRowBackground(Color.teal.opacity(0.10))
         }
     }
@@ -328,9 +333,9 @@ struct CaptureView: View {
                         .tint(.primary)
                 }
             } header: {
-                HStack {
+                AdaptiveValueRow {
                     Text("Essen")
-                    Spacer()
+                } value: {
                     // Everything the day counts as eaten, the entries of other apps included.
                     Text(IntakeFormat.kcal(data.figures.totals.kcal, estimated: data.figures.totals.hasEstimate))
                 }
@@ -344,12 +349,14 @@ struct CaptureView: View {
             Section("Trinken") {
                 Button { sheet = .drinks } label: {
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Wasser")
-                            Text(drinkCaption(data)).font(.caption).foregroundStyle(.secondaryText)
+                        AdaptiveValueRow {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Wasser")
+                                Text(drinkCaption(data)).font(.caption).foregroundStyle(.secondaryText)
+                            }
+                        } value: {
+                            Text(IntakeFormat.liters(data.intake.waterMilliliters)).monospacedDigit().foregroundStyle(.secondaryText)
                         }
-                        Spacer()
-                        Text(IntakeFormat.liters(data.intake.waterMilliliters)).foregroundStyle(.secondaryText)
                         Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                 }
@@ -382,9 +389,9 @@ struct CaptureView: View {
                 }
             } header: {
                 // The day's training time, like the calories in the head of "Essen" (ST1).
-                HStack {
+                AdaptiveValueRow {
                     Text("Training")
-                    Spacer()
+                } value: {
                     Text(IntakeFormat.duration(minutes: data.dayMinutes))
                         .accessibilityLabel(IntakeFormat.spokenDuration(minutes: data.dayMinutes))
                 }
@@ -566,23 +573,25 @@ private struct DaySummary: View {
 // MARK: - Rows
 
 struct MealRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let meal: MealValue
     let calendar: Calendar
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        AdaptiveValueRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(meal.title).lineLimit(2)
+                WrappingTextLabel(text: meal.title, lineLimit: typeSize.isAccessibilitySize ? 0 : 3)
                 Text("\(meal.kind.displayName) · \(CaptureText.time(meal.date, calendar: calendar))")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
+        } value: {
+            VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 2) {
                 Text(IntakeFormat.kcal(meal.kcal, estimated: meal.hasEstimate)).monospacedDigit()
                 Text(meal.hasEstimate ? IntakeFormat.shortRange(min: meal.kcalMin, max: meal.kcalMax) : String(localized: "eingetragen"))
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }
+        .multilineTextAlignment(.leading)
     }
 }
 
@@ -591,17 +600,21 @@ struct WorkoutRow: View {
     let calendar: Calendar
 
     var body: some View {
-        HStack {
-            Image(systemName: workout.activity.symbolName).foregroundStyle(.mint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(workout.displayName)
-                Text(caption).font(.caption).foregroundStyle(.secondaryText)
-            }
-            Spacer()
-            if let kilocalories = workout.kilocalories, kilocalories > 0 {
-                Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+        HStack(alignment: .firstTextBaseline) {
+            Image(systemName: workout.activity.symbolName).foregroundStyle(.mint)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 28).accessibilityHidden(true)
+            AdaptiveValueRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(workout.displayName)
+                    Text(caption).font(.caption).foregroundStyle(.secondaryText)
+                }
+            } value: {
+                if let kilocalories = workout.kilocalories, kilocalories > 0 {
+                    Text("\(Int(kilocalories.rounded())) kcal").monospacedDigit().foregroundStyle(.secondaryText)
+                }
             }
         }
+        .multilineTextAlignment(.leading)
     }
 
     private var caption: String {
@@ -618,18 +631,25 @@ private struct HealthCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Mit Apple Health verbinden", systemImage: "heart.fill")
-                .font(.headline)
-                .foregroundStyle(.pink)
+            Label {
+                Text("Mit Apple Health verbinden")
+            } icon: {
+                Image(systemName: "heart.fill").foregroundStyle(.pink)
+            }
+            .font(.headline)
             Text("Tagwerk speichert Mahlzeiten, Wasser, Trainings, Gewicht und Größe zusätzlich in Health und liest Schritte, aktive Energie, Gewicht sowie Trainings der Apple Watch und anderer Apps. iOS fragt einmal nach allem. Deine Einträge bleiben auch ohne Health in Tagwerk.")
                 .font(.subheadline)
-            HStack {
-                Button("Verbinden") { Task { await model.connectHealth() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.pink)
-                Button("Nicht jetzt") { model.dismissHealthCard() }
-                    .buttonStyle(.bordered)
+            PairedActionLayout {
+                Button { Task { await model.connectHealth() } } label: {
+                    Text("Verbinden").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                Button { model.dismissHealthCard() } label: {
+                    Text("Nicht jetzt").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
             }
+            .controlSize(.large)
         }
         .padding(.vertical, 4)
     }

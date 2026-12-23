@@ -46,6 +46,20 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testDailyLogAtLargeText() throws {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        tab("Erfassen")
+        let jump = app.buttons["Tagesprotokoll"].firstMatch
+        _ = scrollClearOfTabBar(jump, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX3-dark-Erfassen-Einträge")
+        jump.tap()
+        let meal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 Brötchen mit Käse")).firstMatch
+        eventually("The daily log did not scroll to the first meal") { meal.exists && meal.isHittable }
+        XCTAssertTrue(meal.label.contains("kcal"), "The estimate must remain associated with the meal")
+        try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Tagesprotokoll", for: [.textClipped])
+    }
+
     func testMealItem() throws { try inspect("mealItem", title: "Muesli", largeText: true) }
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }

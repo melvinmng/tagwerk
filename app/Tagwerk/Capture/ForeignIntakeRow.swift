@@ -8,17 +8,21 @@ struct ForeignIntakeRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Image(systemName: "heart.text.square").foregroundStyle(.pink).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Aus Health · andere Apps")
-                let sources = IntakeFormat.foreignSources(foreign.sources)
-                if !sources.isEmpty { Text(verbatim: sources).font(.caption).foregroundStyle(.secondaryText) }
+            Image(systemName: "heart.text.square").foregroundStyle(.pink)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 28).accessibilityHidden(true)
+            AdaptiveValueRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Aus Health · andere Apps")
+                    let sources = IntakeFormat.foreignSources(foreign.sources)
+                    if !sources.isEmpty { Text(verbatim: sources).font(.caption).foregroundStyle(.secondaryText) }
+                }
+            } value: {
+                // Entries of other apps do not indicate whether they are estimates.
+                Text(foreign.kcal.map { IntakeFormat.kcal($0, estimated: false) } ?? "–").monospacedDigit()
             }
-            Spacer()
-            // Values of other apps carry no "~": Tagwerk does not know whether they are estimates. The source name is the hint.
-            Text(foreign.kcal.map { IntakeFormat.kcal($0, estimated: false) } ?? "–").monospacedDigit()
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
         }
+        .multilineTextAlignment(.leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("foreignIntakeRow")
     }
