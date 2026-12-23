@@ -36961,6 +36961,16 @@
         }
       }
     },
+    "Stufe %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %lld"
+          }
+        }
+      }
+    },
     "Stuhl": {
       "localizations": {
         "en": {

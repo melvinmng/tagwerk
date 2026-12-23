@@ -554,7 +554,9 @@ struct WakeEditor: View {
                 }
             }
             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
-            Button("Keine Challenge", role: .destructive) { removeSteps(plan.options.steps) }
+            Button(role: .destructive) { removeSteps(plan.options.steps) } label: {
+                FormActionLabel("Keine Challenge", systemImage: "minus.circle", destructive: true)
+            }
         }
         .navigationTitle("Challenges")
         .navigationBarTitleDisplayMode(.inline)
@@ -828,11 +830,7 @@ struct WakeStepEditor: View {
                     }
                 }
                 .padding(.vertical, 4)
-                Picker("Schwierigkeit", selection: $step.difficulty) {
-                    ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("wake.challenge.difficulty")
+                difficultyPicker
             } header: {
                 Text("Schwierigkeit").foregroundStyle(.secondaryText)
             }
@@ -886,6 +884,35 @@ struct WakeStepEditor: View {
         .navigationTitle(step.kind.name)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
+    }
+
+    /// The native segmented control keeps its small type and height at accessibility sizes.
+    @ViewBuilder private var difficultyPicker: some View {
+        if typeSize.isAccessibilitySize {
+            HStack(spacing: 5) {
+                ForEach(1...5, id: \.self) { level in
+                    let selected = step.difficulty == level
+                    Button { step.difficulty = level } label: {
+                        Text(String(level))
+                            .font(.body.monospacedDigit().weight(selected ? .bold : .regular))
+                            .foregroundStyle(selected ? Color(.systemBackground) : .primary)
+                            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 48)
+                            .padding(.vertical, 3)
+                            .background(selected ? Color.primary : Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Stufe \(level)"))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("wake.challenge.level.\(level)")
+                }
+            }
+        } else {
+            Picker("Schwierigkeit", selection: $step.difficulty) {
+                ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("wake.challenge.difficulty")
+        }
     }
 }
 

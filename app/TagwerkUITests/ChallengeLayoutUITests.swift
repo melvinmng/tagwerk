@@ -15,9 +15,28 @@ class ChallengeLayoutTestCase: UITestCase {
         }
         // The day/week/month picker can remain in the accessibility tree behind the sheet.
         let difficulty = app.segmentedControls["wake.challenge.difficulty"].firstMatch
-        XCTAssertTrue(difficulty.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(difficulty.isHittable)
-        XCTAssertEqual(difficulty.buttons.count, 5)
+        if largeText {
+            let levels = (1...5).map { app.buttons["wake.challenge.level.\($0)"].firstMatch }
+            scrollTo(levels[0])
+            for i in levels.indices {
+                XCTAssertTrue(levels[i].isHittable)
+                XCTAssertGreaterThanOrEqual(levels[i].frame.width, 44)
+                XCTAssertGreaterThanOrEqual(levels[i].frame.height, 44)
+                if i > 0 { XCTAssertLessThanOrEqual(levels[i - 1].frame.maxX, levels[i].frame.minX) }
+            }
+            XCTAssertTrue(levels[1].isSelected)
+            if kind == "symbol" {
+                let question = app.descendants(matching: .any)["wake.challenge.example"].firstMatch
+                levels[4].tap()
+                eventually("Level 5 did not update the example") { levels[4].isSelected && question.label.contains("58") }
+                levels[1].tap()
+                eventually("Level 2 did not restore the example") { levels[1].isSelected && question.label.contains("19") }
+            }
+        } else {
+            XCTAssertTrue(difficulty.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(difficulty.isHittable)
+            XCTAssertEqual(difficulty.buttons.count, 5)
+        }
         try AuditAllowlist.audit(app, screen: "Wecker › \(kind)", for: [.textClipped])
         if kind == "math" {
             let example = app.descendants(matching: .any)["wake.challenge.example"].firstMatch
@@ -44,9 +63,11 @@ class ChallengeLayoutTestCase: UITestCase {
         }
         XCTAssertTrue(app.buttons["Notausstieg"].firstMatch.isHittable)
         if kind == "symbol" {
-            let signs = ["+", "−", "×", "÷"].map { app.buttons["wake.sign." + $0].firstMatch }
-            for sign in signs {
+            let labels = ["+", "−", "×", "÷"]
+            let signs = labels.map { app.buttons["wake.sign." + $0].firstMatch }
+            for (sign, label) in zip(signs, labels) {
                 XCTAssertTrue(sign.exists)
+                XCTAssertEqual(sign.label, label)
                 XCTAssertGreaterThanOrEqual(sign.frame.width, 44)
                 XCTAssertGreaterThanOrEqual(sign.frame.height, 44)
             }

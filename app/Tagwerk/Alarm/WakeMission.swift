@@ -151,6 +151,19 @@ private struct NightPressStyle: ButtonStyle {
     }
 }
 
+private enum ArithmeticSign: String, CaseIterable {
+    case plus = "+", minus = "−", multiply = "×", divide = "÷"
+
+    var symbol: String {
+        switch self {
+        case .plus: "plus"
+        case .minus: "minus"
+        case .multiply: "multiply"
+        case .divide: "divide"
+        }
+    }
+}
+
 struct WakePuzzle: View {
     let step: WakeStep
     let pass: () -> Void
@@ -195,9 +208,9 @@ struct WakePuzzle: View {
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 4)
                 LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
-                        Button { check(sign == (plus ? "+" : "−")) } label: {
-                            Text(sign)
+                    ForEach(ArithmeticSign.allCases, id: \.self) { sign in
+                        Button { check(sign == (plus ? .plus : .minus)) } label: {
+                            Image(systemName: sign.symbol)
                                 .font(.title.bold())
                                 .foregroundStyle(Daylight.ink)
                                 .frame(maxWidth: .infinity, minHeight: 56)
@@ -206,7 +219,8 @@ struct WakePuzzle: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(NightPressStyle())
-                        .accessibilityIdentifier("wake.sign." + sign)
+                        .accessibilityLabel(Text(verbatim: sign.rawValue))
+                        .accessibilityIdentifier("wake.sign." + sign.rawValue)
                     }
                 }
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
