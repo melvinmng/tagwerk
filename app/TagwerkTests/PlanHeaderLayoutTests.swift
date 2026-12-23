@@ -32,14 +32,14 @@ struct PlanHeaderLayoutTests {
         static let minimumGap: CGFloat = 8
         /// The bar stops growing the text of its items early: the title is as wide at XXXL and at the accessibility sizes as at XXL.
         static let largestTextSize = DynamicTypeSize.xxLarge
-        /// Window widths of the iPhone 17e, 18 Pro and 18 Pro Max.
-        static let windowWidths: [CGFloat] = [390, 402, 440]
+        /// Include narrow phones alongside the three measured widths.
+        static let windowWidths: [CGFloat] = [375, 390, 402, 440]
     }
 
     private enum Language: CaseIterable {
-        case german, english
+        case german = "de_DE", english = "en_US", british = "en_GB"
 
-        var locale: Locale { Locale(identifier: self == .german ? "de_DE" : "en_US") }
+        var locale: Locale { Locale(identifier: rawValue) }
     }
 
     private let calendar = Calendar.tagwerk
@@ -55,43 +55,21 @@ struct PlanHeaderLayoutTests {
 
     private var samples: [Sample] {
         var result: [Sample] = []
-        for offset in 0...6 {
+        for offset in [0, 1, 2, 3, 4, 5, 6, -1, -245, 100] {
             let day = today.adding(days: offset, calendar: calendar)
             result.append(Sample(scope: .day, anchor: day, range: day...day))
         }
-        for offset in 0..<5 {
+        for offset in [0, 1, 2, 3, 4, 6, 8] {
             let first = today.adding(days: -5 + 7 * offset, calendar: calendar)
             result.append(Sample(scope: .week, anchor: first, range: first...first.adding(days: 6, calendar: calendar)))
         }
         // Every month name of the year, including the longest ones.
         for month in 1...12 {
             let first = PlanDay(year: 2026, month: month, day: 1)
-            result.append(Sample(scope: .month, anchor: first, range: first...first))
+            let next = PlanHeaderText.shiftedAnchor(scope: .month, anchor: first, step: 1, calendar: calendar)
+            result.append(Sample(scope: .month, anchor: first, range: first...next.adding(days: -1, calendar: calendar)))
         }
         return result
-    }
-
-    /// The caption above the title in the language of the test: the German one from the header code, the English one from the same
-    /// catalog entries (the header code has no language parameter, and a test run is German).
-    private func caption(_ sample: Sample, _ language: Language) -> String {
-        let german = PlanHeaderText.caption(scope: sample.scope, anchor: sample.anchor, today: today, range: sample.range, calendar: calendar)
-        guard language == .english else { return german }
-        let week = calendar.component(.weekOfYear, from: sample.anchor.startDate(in: calendar))
-        func english(_ key: String.LocalizationValue) -> String { Localized.string(key, in: .english, bundle: .main) }
-        switch sample.scope {
-        case .day:
-            let days = calendar.dateComponents([.day], from: today.startDate(in: calendar), to: sample.anchor.startDate(in: calendar)).day ?? 0
-            let relative = switch days {
-            case 0: english("Heute")
-            case 1: english("Morgen")
-            default: english("In \(days) Tagen")
-            }
-            return "\(relative) · \(english("KW \(week)"))".uppercased()
-        case .week:
-            return english("KW \(week)").uppercased()
-        case .month:
-            return String(sample.anchor.year)
-        }
     }
 
     /// Width of the header button (caption, title and chevron) at the text size the bar uses.
@@ -112,7 +90,10 @@ struct PlanHeaderLayoutTests {
                                                           largeText: size.isAccessibilitySize, availableWidth: available, locale: language.locale,
                                                           width: { PlanHeaderMetrics.titleWidth($0, typeSize: size) })
                 let isCurrent = PlanHeaderText.isCurrent(scope: sample.scope, anchor: sample.anchor, today: today, range: sample.range)
-                let buttonWidth = renderedWidth(caption: caption(sample, language), title: shown, isCurrent: isCurrent, size: size)
+                let full = PlanHeaderText.caption(scope: sample.scope, anchor: sample.anchor, today: today,
+                                                  range: sample.range, calendar: calendar, locale: language.locale)
+                let caption = PlanHeaderText.displayedCaption(full, scope: sample.scope, windowWidth: width, typeSize: size)
+                let buttonWidth = renderedWidth(caption: caption, title: shown, isCurrent: isCurrent, size: size)
                 let gap = (width - RealBar.trailingButtonsWidth(size)) - (RealBar.leadingMargin + buttonWidth)
                 #expect(gap >= RealBar.minimumGap,
                         "\(language) \(size) window \(width) pt \(sample.scope) \(sample.anchor): the title \"\(shown)\" (\(buttonWidth) pt) leaves \(gap) pt to the bar buttons")

@@ -51,6 +51,33 @@ struct PlanHeaderTextTests {
         #expect(caption(.day, PlanDay(year: 2026, month: 11, day: 15)) == "VOR 3 TAGEN · KW 46")
     }
 
+    @Test func distantDatesNameTheYearAndNearbyDatesStayRelativeAcrossNewYear() {
+        let january = PlanDay(year: 2027, month: 1, day: 11)
+        #expect(caption(.day, january) == "2027 · KW 2")
+        #expect(caption(.week, january, range: january...january.adding(days: 6, calendar: calendar)) == "2027 · KW 2")
+        let eve = PlanDay(year: 2026, month: 12, day: 31)
+        let next = eve.adding(days: 1, calendar: calendar)
+        #expect(PlanHeaderText.caption(scope: .day, anchor: next, today: eve, range: next...next, calendar: calendar) == "MORGEN · KW 53")
+    }
+
+    @Test func captionIncludesTheCurrentPeriodInEnglish() {
+        let locale = Locale(identifier: "en_GB")
+        let weekly = PlanHeaderText.caption(scope: .week, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
+        let monthly = PlanHeaderText.caption(scope: .month, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
+        #expect(weekly == "THIS WEEK · W47")
+        #expect(monthly == "THIS MONTH · 2026")
+    }
+
+    @Test func narrowColumnsKeepWholeCaptionFields() {
+        func compact(_ caption: String, _ scope: PlanScope) -> String {
+            PlanHeaderText.displayedCaption(caption, scope: scope, windowWidth: 315, typeSize: .accessibility5)
+        }
+        #expect(compact("YESTERDAY · WEEK 47", .day) == "YESTERDAY")
+        #expect(compact("DIESE WOCHE · KW 47", .week) == "KW 47")
+        #expect(compact("DIESER MONAT · 2026", .month) == "2026")
+        #expect(PlanHeaderText.displayedCaption("HEUTE · KW 47", scope: .day, windowWidth: 390, typeSize: .large) == "HEUTE · KW 47")
+    }
+
     @Test func weekCaption_currentAndOther() {
         #expect(caption(.week, today, range: week) == "DIESE WOCHE · KW 47")
         let next = PlanDay(year: 2026, month: 11, day: 23)...PlanDay(year: 2026, month: 11, day: 29)

@@ -475,7 +475,7 @@
   "Diese Aufgabe wiederholt sich. Titel, Fälligkeit und Priorität gelten für alle Tage.": "This task repeats. Title, due date and priority apply to all days.",
   "Diese Quelle ist nicht verfügbar.": "This source isn’t available.",
   "Diese Termine gibt es nicht.": "These events don’t exist.",
-  "Diese Woche · KW %lld": "This week · week %lld",
+  "Diese Woche · KW %lld": "This week · W%lld",
   "Diesen Termin gibt es nicht mehr.": "This event no longer exists.",
   "Diesen und alle folgenden": "This and all following",
   "Diesen und alle folgenden löschen": "Delete this and all following",

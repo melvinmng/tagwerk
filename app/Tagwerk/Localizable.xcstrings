@@ -15283,7 +15283,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This week · week %lld"
+            "value": "This week · W%lld"
           }
         }
       }
