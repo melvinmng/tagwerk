@@ -133,6 +133,8 @@ struct WakeList: View {
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
         let selected = selection[plan.id] != nil
+        let regular = WakePlan.at(plan.time, on: plan.date)
+        let options = fire.map { plan.editingOccurrence(on: $0).options } ?? plan.options
         return HStack(alignment: .top, spacing: 12) {
             Button {
                 if !selecting { draft = plan }
@@ -140,42 +142,46 @@ struct WakeList: View {
                 else { selection[plan.id] = fire }
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(WakePlan.at(plan.time, on: plan.date), style: .time)
-                        .font(.largeTitle.weight(.semibold)).monospacedDigit()
-                        .minimumScaleFactor(0.7)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(fire ?? regular, style: .time)
+                            .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if selecting {
+                            Spacer(minLength: 0)
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .font(.title2).foregroundStyle(Color.accentColor)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if let fire {
+                        Text(WakeFireText.day(fire, now: now)).font(.subheadline.weight(.medium))
+                        if fire == plan.exception?.date, fire != WakePlan.at(plan.time, on: fire) {
+                            Text("Regulär um \(regular.formatted(date: .omitted, time: .shortened))")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                    } else {
+                        Text("Aus").font(.footnote).foregroundStyle(.secondaryText)
+                    }
                     Text(plan.title).font(.headline)
                     if plan.weekdays.isEmpty {
                         Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
                     } else {
                         WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
                     }
-                    Group {
-                        if let fire {
-                            Text(WakeFireText.detail(fire, now: now))
-                        } else { Text("Aus") }
-                    }
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    if !plan.options.steps.isEmpty {
-                        let names = plan.options.steps.map { step in
+                    if !options.steps.isEmpty {
+                        let names = options.steps.map { step in
                             step.repetitions > 1 ? "\(step.repetitions)× \(step.kind.name)" : step.kind.name
                         }
-                        if plan.options.random && names.count > 1 {
+                        if options.random && names.count > 1 {
                             Label("Zufällig eine von \(names.count) Challenges", systemImage: "shuffle").font(.caption.bold())
                         }
-                        Text(names.joined(separator: plan.options.random ? " / " : " → "))
+                        Text(names.joined(separator: options.random ? " / " : " → "))
                             .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .opacity(fire == nil ? 0.65 : 1)
                 .contentShape(Rectangle())
-                .overlay(alignment: .topTrailing) {
-                    if selecting {
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                            .font(.title2).foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])

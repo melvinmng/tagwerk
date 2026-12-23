@@ -32507,6 +32507,16 @@
         }
       }
     },
+    "Regulär um %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usually at %@"
+          }
+        }
+      }
+    },
     "Rendite je Jahr": {
       "localizations": {
         "en": {
