@@ -66,6 +66,7 @@ struct BibleStudySettingsView: View {
 
         }
         .navigationTitle("Bible Study")
+        .opaqueNavigationBar()
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { time in
             BibleStudyTimeSheet(time: time, isNew: false)
@@ -122,6 +123,27 @@ struct BibleStudySettingsView: View {
     }
 }
 
+extension AppSettings {
+    /// Restore the saved time, not unsaved changes in the picker. Later weekday assignments keep their place.
+    @MainActor
+    func removeBibleStudyTime(_ id: UUID, undo: UndoCenter, locale: Locale) {
+        var times = bibleStudyReminderTimes
+        guard let index = times.firstIndex(where: { $0.id == id }) else { return }
+        let removed = times.remove(at: index)
+        bibleStudyReminderTimes = times
+        undo.showDeletion(BibleStudyReminderTimes.summary(removed, locale: locale)) { [weak self] in
+            guard let self else { return }
+            var current = bibleStudyReminderTimes
+            guard !current.contains(where: { $0.id == id }) else { return }
+            var restored = removed
+            restored.weekdays.subtract(BibleStudyReminderTimes.takenWeekdays(for: removed, in: current))
+            guard !restored.weekdays.isEmpty else { return }
+            current.insert(restored, at: min(index, current.count))
+            bibleStudyReminderTimes = current
+        }
+    }
+}
+
 /// One reminder time: the clock time in steps of five minutes and the weekdays. Days that another time uses are greyed out.
 struct BibleStudyTimeSheet: View {
     let isNew: Bool
@@ -167,7 +189,7 @@ struct BibleStudyTimeSheet: View {
                 if !isNew {
                     Section {
                         Button("Zeit löschen", role: .destructive) {
-                            environment.settings.bibleStudyReminderTimes = others.filter { $0.id != time.id }
+                            environment.settings.removeBibleStudyTime(time.id, undo: environment.undo, locale: locale)
                             dismiss()
                         }
                         .frame(minHeight: 44, alignment: .leading)

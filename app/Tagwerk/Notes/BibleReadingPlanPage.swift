@@ -48,7 +48,7 @@ struct BibleReadingPlanPage: View {
         }
         .confirmationDialog("Leseplan löschen? Sitzungen und Notizen bleiben erhalten.", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Plan löschen", role: .destructive) {
-                if let record { store.deleteReadingPlan(record) }
+                if let record { store.deleteReadingPlan(record, undo: environment.undo) }
                 dismiss()
             }
             Button("Abbrechen", role: .cancel) {}

@@ -224,7 +224,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         }
     }
 
-    func testEndAndDeletePlan() {
+    func testEndAndDeletePlan() throws {
         openOverview()
         tapButton("readingPlan.menu")
         tapButton("Plan beenden")
@@ -241,6 +241,13 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         confirmDelete.tap()
         XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The folder did not come back after deleting the plan")
         eventually("The row does not offer to create a plan again: \(planRow.label)") { planRow.label == "Leseplan anlegen" }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("Undo is missing from the Bible Study folder") { undo.isHittable }
+        try Self.exportLayout(app, screen: "Bible Study › Leseplan gelöscht")
+        undo.tap()
+        eventually("The closed plan was not restored") { planRow.label == "Leseplan" }
+        planRow.tap()
+        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     func testOverviewAudit() throws {
