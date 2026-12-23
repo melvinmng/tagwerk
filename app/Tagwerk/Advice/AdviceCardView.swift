@@ -1,6 +1,29 @@
 import SwiftUI
 import TagwerkCore
 
+/// Standalone reader. A flip from the bottom of a long card reveals the beginning of the other side.
+struct AdviceReadingView: View {
+    let card: AdviceCard
+    let model: AdviceModel
+    var onShowAnswer: () -> Void = {}
+    @State private var isFlipped = false
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                AdviceCardView(card: card, model: model, isFlipped: $isFlipped, onShowAnswer: onShowAnswer)
+                    .padding(18)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    .id(card.number)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .onChange(of: isFlipped) { reader.scrollTo(card.number, anchor: .top) }
+        }
+    }
+}
+
 /// The first section opens the card. The reverse shows the remaining sections in the order of its format.
 ///
 /// The view has no scroll view of its own, so it fits into a form row (morning sheet) as well as into a screen of its own, which
@@ -28,48 +51,55 @@ struct AdviceCardView: View {
 
     // MARK: Faces
 
-    // The texts are direct children of one stack per face (no nested stacks): the accessibility audit reports the texts of nested
-    // stacks as possibly clipped although they are not (measured on the screens of this card).
     private var front: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(model.partText(card)).font(.footnote).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
-            Text(model.positionText(card)).font(.footnote.monospacedDigit()).foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
-            Text(card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 10)
-            if !card.isCarnegie {
-                Text(card.source).font(.subheadline).foregroundStyle(.secondaryText)
-                heading(card.front)
+        VStack(alignment: .leading, spacing: 14) {
+            AdaptiveValueRow {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed.fill")
+                        .foregroundStyle(Color.accentColor)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: card.source, style: .subheadline, bold: true)
+                }
+            } value: {
+                Text(model.positionText(card))
+                    .font(.footnote.monospacedDigit().weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
             }
-            Text(card.front.text).font(.body).foregroundStyle(.secondaryText).fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
+            WrappingTextLabel(text: model.partText(card), style: .footnote, color: UIColor(Color.secondaryText))
+            WrappingTextLabel(text: card.title, style: .title2, bold: true)
+                .accessibilityAddTraits(.isHeader)
+            if !card.isCarnegie { heading(card.front) }
+            WrappingTextLabel(text: card.front.text)
+                .padding(14)
+                .background(Color.accentColor.opacity(0.08), in: .rect(cornerRadius: 14))
             Button { flip(toBack: true) } label: {
-                (card.isCarnegie ? Text("Antwort zeigen") : Text("Mehr dazu")).frame(maxWidth: .infinity, minHeight: 32)
+                (card.isCarnegie ? Text("Antwort zeigen") : Text("Mehr dazu"))
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .padding(.top, 10)
             .accessibilityIdentifier(AccessibilityID.Advice.showAnswer)
         }
     }
 
     private var back: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(card.headline).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingTextLabel(text: card.headline, style: .title3,
+                              identifier: card.isCarnegie ? AccessibilityID.Advice.motto : "advice.headline", bold: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityFocused($isHeadlineFocused)
-                .accessibilityIdentifier(card.isCarnegie ? AccessibilityID.Advice.motto : "advice.headline")
             ForEach(card.back) { section in
                 if section.id != "motto" {
                     heading(section)
-                    Text(section.text).font(.body).fixedSize(horizontal: false, vertical: true)
+                    WrappingTextLabel(text: section.text)
                 }
             }
             Button { flip(toBack: false) } label: {
-                (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück")).frame(maxWidth: .infinity, minHeight: 32)
+                (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück")).frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.bordered)
             .padding(.top, 14)

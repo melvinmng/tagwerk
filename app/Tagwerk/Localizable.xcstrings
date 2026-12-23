@@ -24188,6 +24188,16 @@
         }
       }
     },
+    "Karten suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search cards"
+          }
+        }
+      }
+    },
     "Kategorie": {
       "localizations": {
         "en": {
