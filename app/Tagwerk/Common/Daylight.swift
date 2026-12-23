@@ -5,7 +5,10 @@ enum Daylight {
     static let ink = Color(red: 0.07, green: 0.10, blue: 0.23)
     static let nightStops = [ink, Color(red: 0.16, green: 0.21, blue: 0.4), Color(red: 0.16, green: 0.27, blue: 0.37)]
     static let night = LinearGradient(colors: nightStops, startPoint: .topLeading, endPoint: .bottomTrailing)
-    static let nightControl = Color.white.opacity(0.10)
+    /// Opaque controls keep the same contrast wherever they sit on the night gradient.
+    static let nightControl = Color(red: 0.09, green: 0.14, blue: 0.27)
+    static let nightHint = Color(red: 0.84, green: 0.89, blue: 0.98)
+    static let answerSurface = Color(red: 0.82, green: 0.89, blue: 1)
     static let emergency = Color(red: 1, green: 0.75, blue: 0.71)
     static let sunrise = LinearGradient(colors: [gold, Color(red: 1, green: 0.94, blue: 0.82)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing)

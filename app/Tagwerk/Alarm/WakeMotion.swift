@@ -117,7 +117,14 @@ struct WakeMotion: View {
                 }.font(.system(size: 66)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
                 counter
             }
-            if step.kind == .squat { Text("Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.") }
+            if step.kind == .squat {
+                WrappingTextLabel(
+                    text: String(localized: "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still."),
+                    color: .white, alignment: .center
+                )
+                .padding(14)
+                .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
+            }
             if unavailable { Label("Sensor nicht verfügbar.", systemImage: "exclamationmark.triangle").foregroundStyle(Daylight.gold) }
         }
         .multilineTextAlignment(.center)

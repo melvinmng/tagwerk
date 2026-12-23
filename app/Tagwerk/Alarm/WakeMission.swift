@@ -199,9 +199,15 @@ struct WakePuzzle: View {
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
                         Button { check(sign == (plus ? "+" : "−")) } label: {
-                            Text(sign).font(.title.bold()).frame(maxWidth: .infinity, minHeight: 52)
+                            Text(sign)
+                                .font(.title.bold())
+                                .foregroundStyle(Daylight.ink)
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                                .padding(.vertical, 6)
+                                .background(Daylight.answerSurface, in: RoundedRectangle(cornerRadius: 16))
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(NightActionStyle())
+                        .buttonStyle(NightPressStyle())
                         .accessibilityIdentifier("wake.sign." + sign)
                     }
                 }
@@ -258,11 +264,15 @@ struct WakePuzzle: View {
                 Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
                     .foregroundStyle(Daylight.gold)
             }
-            TextField("Antwort", text: $answer, prompt: Text("Antwort").foregroundStyle(.white.opacity(0.82)))
+            TextField("Antwort", text: $answer, prompt: Text("Antwort").foregroundStyle(Daylight.nightHint))
                 .font(.title2.monospacedDigit()).multilineTextAlignment(.center)
-                .padding().background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .foregroundStyle(.white)
+                .padding()
+                .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
                 .overlay {
-                    if failed { RoundedRectangle(cornerRadius: 16).strokeBorder(Daylight.gold, lineWidth: 2) }
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(failed ? Daylight.gold : Daylight.nightHint.opacity(0.7), lineWidth: failed ? 2 : 1)
+                        .allowsHitTesting(false)
                 }
                 .onChange(of: answer) { _, value in if !value.isEmpty || step.kind == .typing { failed = false } }
                 .textFieldStyle(.plain).autocorrectionDisabled()
@@ -270,7 +280,7 @@ struct WakePuzzle: View {
                 .onSubmit { check(answer == solution) }
             Button { check(answer == solution) } label: {
                 Text("Prüfen").font(.headline)
-                    .foregroundStyle(answer.isEmpty ? Color.white.opacity(0.84) : Daylight.ink)
+                    .foregroundStyle(answer.isEmpty ? Daylight.nightHint : Daylight.ink)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .background(answer.isEmpty ? Daylight.nightControl : Daylight.gold, in: Capsule())
                     .contentShape(Capsule())

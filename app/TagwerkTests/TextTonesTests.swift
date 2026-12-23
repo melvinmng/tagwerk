@@ -33,9 +33,10 @@ struct TextTonesTests {
             let control = Self.over(UIColor(Daylight.nightControl), surface)
             #expect(ContrastMath.ratio(gold, control) >= 4.5)
             #expect(ContrastMath.ratio(UIColor(Daylight.emergency), control) >= 4.5)
-            let field = Self.over(UIColor.white.withAlphaComponent(0.12), surface)
-            let prompt = Self.over(UIColor.white.withAlphaComponent(0.82), field)
-            #expect(ContrastMath.ratio(prompt, field) >= 4.5)
+            #expect(ContrastMath.ratio(UIColor.white, surface) >= 7)
+            #expect(ContrastMath.ratio(UIColor.white, control) >= 7)
+            #expect(ContrastMath.ratio(UIColor(Daylight.nightHint), control) >= 7)
+            #expect(ContrastMath.ratio(UIColor(Daylight.ink), UIColor(Daylight.answerSurface)) >= 7)
         }
     }
 
