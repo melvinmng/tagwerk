@@ -146,6 +146,23 @@ struct GridCollapseLayoutTests {
         #expect(TimelineEntryFit(height: 32, titleLine: 40, detailLine: short.lineHeight).inline)
     }
 
+    @MainActor
+    @Test func timeLineUsesItsMeasuredMinimumBeforeFallingBackToInline() {
+        let minimum = UIFont.systemFont(ofSize: 14)
+        let line = ceil(minimum.lineHeight)
+        let title: CGFloat = 40
+        let height = title + line + 3
+        for size in 15...50 {
+            let preferred = UIFont.systemFont(ofSize: CGFloat(size))
+            let fitted = TimelineEntryFit.detailFont(height: height, titleLine: title, preferred: preferred)
+            #expect(fitted.pointSize >= minimum.pointSize)
+            #expect(ceil(fitted.lineHeight) <= line)
+            #expect(!TimelineEntryFit(height: height, titleLine: title, detailLine: fitted.lineHeight).inline)
+            let shorter = TimelineEntryFit.detailFont(height: height - 1, titleLine: title, preferred: preferred)
+            #expect(TimelineEntryFit(height: height - 1, titleLine: title, detailLine: shorter.lineHeight).inline)
+        }
+    }
+
     @Test func oneQuarterOfAnHour_usesOneVisualLineAndStaysInsideItsSlot() {
         let height = TimelineGridMetrics.quarterHourHeight
         #expect(height * 4 == TimelineGridMetrics.hourHeight)

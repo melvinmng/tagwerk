@@ -38,29 +38,35 @@ struct TimelineEntryFit: Equatable {
         guard height >= TimelineGridMetrics.hourHeight - 1 else { return preferred }
         let available = height - ceil(UIFont.systemFont(ofSize: 14).lineHeight) - 3
         guard ceil(preferred.lineHeight) > available else { return preferred }
-        let minimum = ceil(preferred.pointSize * 0.85)
-        var size = floor(preferred.pointSize * available / preferred.lineHeight)
-        while size >= minimum {
-            let font = UIFont.systemFont(ofSize: size, weight: .semibold)
-            if ceil(font.lineHeight) <= available { return font }
-            size -= 1
-        }
-        return preferred
+        return fittingFont(preferred, weight: .semibold, minimum: preferred.pointSize * 0.85, available: available)
     }
 
     /// On a one-hour block at accessibility sizes a large title and a smaller time often
     /// fit on two lines, even though two full-size lines would overlap the next event.
     static func detailFont(height: CGFloat, titleLine: CGFloat, preferred: UIFont) -> UIFont {
-        let available = height - ceil(titleLine) - 3
-        guard available < ceil(preferred.lineHeight), preferred.pointSize > 14 else { return preferred }
-        var size = floor(preferred.pointSize * available / preferred.lineHeight)
-        while size >= 14 {
-            let font = UIFont.systemFont(ofSize: size)
-            if ceil(font.lineHeight) <= available { return font }
-            size -= 1
+        fittingFont(preferred, weight: .regular, minimum: 14, available: height - ceil(titleLine) - 3)
+    }
+
+    /// Line height is not proportional to point size. In particular, scaling the preferred
+    /// caption can predict 13 pt even when the real 14 pt time label fits exactly.
+    private static func fittingFont(_ preferred: UIFont, weight: UIFont.Weight, minimum: CGFloat, available: CGFloat) -> UIFont {
+        guard ceil(preferred.lineHeight) > available, preferred.pointSize > minimum else { return preferred }
+        let smallest = UIFont.systemFont(ofSize: minimum, weight: weight)
+        guard ceil(smallest.lineHeight) <= available else { return preferred }
+        var result = smallest
+        var low = Int(floor(minimum)) + 1
+        var high = Int(floor(preferred.pointSize))
+        while low <= high {
+            let size = (low + high) / 2
+            let font = UIFont.systemFont(ofSize: CGFloat(size), weight: weight)
+            if ceil(font.lineHeight) <= available {
+                result = font
+                low = size + 1
+            } else {
+                high = size - 1
+            }
         }
-        // A shorter appointment needs an inline time, not a barely legible second line.
-        return preferred
+        return result
     }
 
     init(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat) {
