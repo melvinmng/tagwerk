@@ -28,6 +28,9 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
         openFriends()
         openFriend("Jonas")
         openContactSheet()
+        let kind = app.buttons[AccessibilityID.Friends.contactKind].firstMatch
+        XCTAssertTrue(kind.waitForExistence(timeout: Self.timeout), "The large text layout must offer the full contact kind menu")
+        XCTAssertGreaterThanOrEqual(kind.frame.height, 44)
         try audit("Kontakt festhalten")
     }
 
@@ -35,7 +38,13 @@ final class FriendsLargeTextUITests: FriendsUITestCase {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
+        let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
+        XCTAssertTrue(circle.isHittable)
+        XCTAssertGreaterThan(circle.frame.height, 70, "The circle title and selected value must have separate lines at AX5")
         try audit("Personen übernehmen")
+        let person = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Lea Hoffmann-Berg")).firstMatch
+        scrollTo(person)
+        try Self.exportLayout(app, screen: "AX5/dark Personen übernehmen › Namen")
     }
 
     func testAuditAddSheetLargestTextAndDark() throws {

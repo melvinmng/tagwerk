@@ -4676,5 +4676,8 @@
   "Gewohnheiten auswählen": "Choose habits",
   "Standard-Checkliste einfügen": "Insert default checklist",
   "%lld von %lld ausgewählt": "%lld of %lld selected",
-  "%@ Mio. €": "€%@m"
+  "%@ Mio. €": "€%@m",
+  "1 weitere Person zeigen": "Show 1 more person",
+  "%lld weitere Personen zeigen": "Show %lld more people",
+  "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": "After a meeting or call, Tagwerk reminds you again after the selected interval. For messages, it uses a quarter of that time. You can adjust the interval for each person."
 }

@@ -20,32 +20,49 @@ struct FriendAddSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Vorname", text: $givenName)
-                        .textContentType(.givenName)
-                        .focused($givenNameIsFocused)
-                        .accessibilityIdentifier(AccessibilityID.Friends.addGivenName)
-                    TextField("Nachname (optional)", text: $familyName)
-                        .textContentType(.familyName)
-                        .accessibilityIdentifier(AccessibilityID.Friends.addFamilyName)
+                    WrappingFieldPrompt("Vorname", isEmpty: givenName.isEmpty) {
+                        TextField("", text: $givenName)
+                            .textContentType(.givenName)
+                            .focused($givenNameIsFocused)
+                            .accessibilityIdentifier(AccessibilityID.Friends.addGivenName)
+                    }
+                    WrappingFieldPrompt("Nachname (optional)", isEmpty: familyName.isEmpty) {
+                        TextField("", text: $familyName)
+                            .textContentType(.familyName)
+                            .accessibilityIdentifier(AccessibilityID.Friends.addFamilyName)
+                    }
                 }
-                Section("Kreis") {
+                Section {
                     ForEach(FriendCircle.allCases, id: \.self) { option in
                         let days = environment.settings.friendRhythm.days(circle: option, custom: nil)
                         Button { circle = option } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(FriendText.circleName(option)).foregroundStyle(.primary)
-                                    Text(FriendText.intervalText(days: days)).font(.subheadline).foregroundStyle(.secondaryText)
+                                    WrappingTextLabel(text: FriendText.circleName(option), bold: circle == option)
+                                    WrappingTextLabel(text: FriendText.intervalText(days: days), style: .subheadline,
+                                                      color: UIColor(Color.secondaryText))
                                 }
-                                Spacer()
-                                if circle == option { Image(systemName: "checkmark") }
+                                if circle == option {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundStyle(Color.accentColor)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                        .accessibilityHidden(true)
+                                }
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(FriendText.circleName(option))
+                        .accessibilityValue(FriendText.intervalText(days: days))
                         .accessibilityAddTraits(circle == option ? .isSelected : [])
                         .accessibilityIdentifier(AccessibilityID.Friends.addCircle + "." + option.rawValue)
                     }
+                } header: {
+                    WrappingTextLabel(text: String(localized: "Kreis"), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Neue Person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,5 +77,6 @@ struct FriendAddSheet: View {
             }
             .onAppear { givenNameIsFocused = true }
         }
+        .modifier(UITestAppearance())
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Confirmation after an action (mockup 1A, UNDO-6 G1): the glass sits on the capsule only; the button inside is a tinted
-/// button with a hit area of at least 44 pt, so it never depends on nested glass. The button's ring shows the remaining time.
+/// A solid surface keeps the notice legible over scrolling content. The button has a target
+/// of at least 44 pt and its ring shows the time that remains.
 /// The button undoes the action by default; a notice may give it another title, symbol and hint (e.g. "Auf GitHub öffnen").
 struct UndoCapsuleContent: View {
     let title: String
@@ -42,7 +42,13 @@ struct UndoCapsuleContent: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(Color(uiColor: .separator), lineWidth: 0.5)
+                .allowsHitTesting(false)
+        }
+        .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
         .padding(.horizontal)
         .padding(.bottom, 4)
         .onAppear(perform: startRing)
@@ -65,6 +71,7 @@ struct UndoCapsuleContent: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.title2)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(symbol == "checkmark.circle.fill" ? Color.greenText : Color.primary)
                 .accessibilityHidden(true)
@@ -87,9 +94,13 @@ struct UndoCapsuleContent: View {
                         .rotationEffect(.degrees(-90))
                     Image(systemName: actionSymbol).font(.caption.weight(.bold))
                 }
-                .frame(width: ringSize, height: ringSize)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: min(ringSize, 36), height: min(ringSize, 36))
                 .accessibilityHidden(true)
-                Text(actionTitle).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    Text(actionTitle).font(.body.weight(.semibold)).fixedSize()
+                    Text(actionTitle).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .buttonStyle(UndoCapsuleButtonStyle())
@@ -107,6 +118,7 @@ struct UndoCapsuleButtonStyle: ButtonStyle {
             .foregroundStyle(.primary)
             .padding(.horizontal, 14)
             .frame(minHeight: Self.minimumHeight)
+            .padding(.vertical, 3)
             .background(Color.accentColor.opacity(configuration.isPressed ? 0.30 : 0.18), in: .capsule)
             .contentShape(.capsule)
     }

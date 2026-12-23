@@ -128,8 +128,8 @@ final class FriendsUITests: FriendsUITestCase {
         }
         XCTAssertFalse(row("Nina").exists, "The fourth red person shows before \"weitere zeigen\"")
         let more = app.buttons[AccessibilityID.Friends.showMore]
-        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout), "\"1 weitere zeigen\" is missing")
-        XCTAssertTrue(more.label.hasPrefix("1 weitere"), "The button does not count the hidden person: \(more.label)")
+        XCTAssertTrue(more.waitForExistence(timeout: Self.timeout), "The disclosure for the remaining person is missing")
+        XCTAssertEqual(more.label, "1 weitere Person zeigen")
         more.tap()
         XCTAssertTrue(row("Nina").waitForExistence(timeout: Self.timeout), "Nina did not show after \"weitere zeigen\"")
         XCTAssertFalse(more.exists, "\"weitere zeigen\" stays after it was used")

@@ -466,7 +466,9 @@ extension UITestCase {
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
             let disclosure = app.buttons[group].firstMatch
-            if disclosure.waitForExistence(timeout: Self.timeout), disclosure.value as? String != "Aufgeklappt" {
+            // At larger text sizes the form loads the module group only after scrolling to it.
+            if !(row.exists && row.isHittable) && !(disclosure.exists && disclosure.value as? String == "Aufgeklappt") {
+                scrollClearOfNotice(disclosure, file: file, line: line)
                 disclosure.tap()
                 waitUntilScreenIsStable()
             }

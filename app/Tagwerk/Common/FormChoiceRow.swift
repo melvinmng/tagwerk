@@ -3,10 +3,21 @@ import SwiftUI
 /// A native single-selection menu with a wrapping current value. The picker still supplies
 /// the checkmark and selection semantics even when the value needs its own line.
 struct FormChoiceRow<Option: Hashable>: View {
-    let title: LocalizedStringResource
+    private let title: String
     @Binding var selection: Option
     let options: [Option]
     let name: (Option) -> String
+
+    init(title: LocalizedStringResource, selection: Binding<Option>, options: [Option], name: @escaping (Option) -> String) {
+        self.init(verbatim: String(localized: title), selection: selection, options: options, name: name)
+    }
+
+    init(verbatim title: String, selection: Binding<Option>, options: [Option], name: @escaping (Option) -> String) {
+        self.title = title
+        _selection = selection
+        self.options = options
+        self.name = name
+    }
 
     var body: some View {
         Menu {
@@ -18,7 +29,7 @@ struct FormChoiceRow<Option: Hashable>: View {
             .labelsHidden()
         } label: {
             AdaptiveValueRow {
-                WrappingTextLabel(text: String(localized: title))
+                WrappingTextLabel(text: title)
             } value: {
                 HStack(spacing: 5) {
                     WrappingTextLabel(text: name(selection), color: UIColor(Color.secondaryText), compact: true)

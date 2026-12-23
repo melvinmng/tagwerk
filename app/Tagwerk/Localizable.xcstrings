@@ -4416,6 +4416,16 @@
         }
       }
     },
+    "%lld weitere Personen zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %lld more people"
+          }
+        }
+      }
+    },
     "%lld weitere bis %@": {
       "localizations": {
         "de": {
@@ -4443,6 +4453,7 @@
       }
     },
     "%lld weitere zeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5632,7 +5643,18 @@
         }
       }
     },
+    "1 weitere Person zeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show 1 more person"
+          }
+        }
+      }
+    },
     "1 weitere zeigen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -28575,6 +28597,16 @@
         }
       }
     },
+    "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After a meeting or call, Tagwerk reminds you again after the selected interval. For messages, it uses a quarter of that time. You can adjust the interval for each person."
+          }
+        }
+      }
+    },
     "Nach hinten gestellt, damit eine Aufgabe mit höherem Rang noch Platz findet.": {
       "localizations": {
         "en": {
@@ -34953,6 +34985,7 @@
       }
     },
     "So lange hält ein Treffen oder Telefonat die Person ruhig. Eine Nachricht hält ein Viertel davon. Für einzelne Personen lässt sich ein eigener Rhythmus einstellen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

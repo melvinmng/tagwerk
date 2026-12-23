@@ -40,6 +40,7 @@ struct FriendsListPage: View {
             }
         }
         .navigationTitle("Freunde")
+        .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -84,10 +85,10 @@ struct FriendsListPage: View {
                     ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
                     if !showsAllNow, model.hiddenNowCount > 0 {
                         Button { withAnimation { showsAllNow = true } } label: {
-                            Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
-                                 : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
-                                .font(.body)
-                                .fixedSize(horizontal: false, vertical: true)
+                            let count = model.hiddenNowCount
+                            let label = count == 1 ? String(localized: "1 weitere Person zeigen")
+                                : String(localized: "\(count) weitere Personen zeigen")
+                            FormActionLabel(verbatim: label, systemImage: "chevron.down")
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
