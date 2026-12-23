@@ -106,21 +106,43 @@ struct PlanView: View {
                        moveGroup: { moveGroupNotice }, acceptAll: { acceptAllNotice })
     }
 
-    var body: some View {
-        NavigationStack {
-            Group {
-                switch model.scope {
-                case .day: DayView(model: model, onOpenTask: onOpenTask, onShowTask: onShowTask, onOpenEvent: onOpenEvent,
-                                   onEditRecurring: onEditRecurring, menuActions: menuActions, deadlineActions: deadlineActions)
-                case .week: WeekView(model: model, onOpenTask: onOpenTask, onShowTask: onShowTask, menuActions: menuActions,
-                                     deadlineActions: deadlineActions)
-                case .month:
-                    MonthView(model: model, onSelectDay: { day in
-                        model.scope = .day
-                        model.jump(to: day)
-                    }, onOpenEvent: onOpenEvent, onOpenTask: onOpenTask, deadlineActions: deadlineActions)
+    @ViewBuilder private var scopeContent: some View {
+        switch model.scope {
+        case .day: DayView(model: model, onOpenTask: onOpenTask, onShowTask: onShowTask, onOpenEvent: onOpenEvent,
+                           onEditRecurring: onEditRecurring, menuActions: menuActions, deadlineActions: deadlineActions)
+        case .week: WeekView(model: model, onOpenTask: onOpenTask, onShowTask: onShowTask, menuActions: menuActions,
+                             deadlineActions: deadlineActions)
+        case .month:
+            MonthView(model: model, onSelectDay: { day in
+                model.scope = .day
+                model.jump(to: day)
+            }, onOpenEvent: onOpenEvent, onOpenTask: onOpenTask, deadlineActions: deadlineActions)
+        }
+    }
+
+    @ToolbarContentBuilder private var planningToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            PlanTitleButton(model: model, windowWidth: windowWidth)
+        }
+            .sharedBackgroundVisibility(.hidden)
+        // Search and ＋ share one glass area; the assistant stays apart on the outside.
+        ToolbarItem(placement: .topBarTrailing) { SearchButton() }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button { creatingEvent = true } label: { Label("Neuer Termin", systemImage: "calendar.badge.plus") }
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.menuNewEvent)
+                Button { probe = EventProbeLaunch(draft: model.newEventDraft(on: model.anchor)) } label: {
+                    Label("Termin testen", systemImage: "scope")
                 }
-            }
+                .accessibilityIdentifier(AccessibilityID.EventProbe.menuProbe)
+            } label: { Label("Hinzufügen", systemImage: "plus") }
+                .accessibilityIdentifier(AccessibilityID.EventProbe.plusMenu)
+        }
+        AssistantToolbarItems { .planning(scope: model.scope, anchor: model.anchor) }
+    }
+
+    private var page: some View {
+        scopeContent
             .background(Color(.systemGroupedBackground))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
@@ -135,26 +157,11 @@ struct PlanView: View {
             .toolbarTitleDisplayMode(.inline)
             // The date title replaces the bar title; the tab bar already says "Planen" (mockup PK2).
             .toolbar(removing: .title)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    PlanTitleButton(model: model, windowWidth: windowWidth)
-                }
-                    .sharedBackgroundVisibility(.hidden)
-                // Search and ＋ share one glass area; the assistant stays apart on the outside.
-                ToolbarItem(placement: .topBarTrailing) { SearchButton() }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { creatingEvent = true } label: { Label("Neuer Termin", systemImage: "calendar.badge.plus") }
-                            .accessibilityIdentifier(AccessibilityID.EventProbe.menuNewEvent)
-                        Button { probe = EventProbeLaunch(draft: model.newEventDraft(on: model.anchor)) } label: {
-                            Label("Termin testen", systemImage: "scope")
-                        }
-                        .accessibilityIdentifier(AccessibilityID.EventProbe.menuProbe)
-                    } label: { Label("Hinzufügen", systemImage: "plus") }
-                        .accessibilityIdentifier(AccessibilityID.EventProbe.plusMenu)
-                }
-                AssistantToolbarItems { .planning(scope: model.scope, anchor: model.anchor) }
-            }
+            .toolbar { planningToolbar }
+    }
+
+    private var livePage: some View {
+        page
             .task(id: "\(model.scope)-\(model.anchor)") {
                 // The page previews and the travel times load in the background once the tab is on screen.
                 model.runsBackgroundLoads = true
@@ -170,37 +177,42 @@ struct PlanView: View {
             .onChange(of: model.taskList.items) { _, _ in Task { await model.reload() } }
             // A new, changed or ended waiting mark changes what rests and what is due, without a change of the listed tasks.
             .onChange(of: model.taskList.waitingMarks) { _, _ in Task { await model.reload() } }
-            .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingDecision, titleVisibility: .visible) {
-                Button("Mitverschieben") { Task { await model.resolveBlocks(move: true) } }
-                Button("Blöcke löschen", role: .destructive) { Task { await model.resolveBlocks(move: false) } }
-                Button("Abbrechen", role: .cancel) { model.cancelBlockDecision() }
-            } message: {
-                Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
-            }
-            .confirmationDialog(deleting.map(TaskListView.deleteQuestion) ?? "", isPresented: isDeleting,
-                                titleVisibility: .visible, presenting: deleting) { item in
-                Button(TaskListView.deleteTitle(for: item), role: .destructive) {
-                    Task { await model.taskList.delete(item.id); await model.reload() }
+    }
+
+    var body: some View {
+        NavigationStack {
+            livePage
+                .confirmationDialog("Zeitblöcke mitverschieben?", isPresented: hasPendingDecision, titleVisibility: .visible) {
+                    Button("Mitverschieben") { Task { await model.resolveBlocks(move: true) } }
+                    Button("Blöcke löschen", role: .destructive) { Task { await model.resolveBlocks(move: false) } }
+                    Button("Abbrechen", role: .cancel) { model.cancelBlockDecision() }
+                } message: {
+                    Text("Für diese Aufgabe gibt es geplante Zeitblöcke im Kalender.")
                 }
-            }
-            .sheet(item: $planningDateFor) { item in
-                RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
-                    Task { await model.assign(item.id, to: PlanDay(day)) }
+                .confirmationDialog(deleting.map(TaskListView.deleteQuestion) ?? "", isPresented: isDeleting,
+                                    titleVisibility: .visible, presenting: deleting) { item in
+                    Button(TaskListView.deleteTitle(for: item), role: .destructive) {
+                        Task { await model.taskList.delete(item.id); await model.reload() }
+                    }
                 }
-            }
-            .sheet(item: $dueDateFor) { item in
-                RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
-                    Task { await model.taskList.reschedule(item.id, option: .date(day)) }
+                .sheet(item: $planningDateFor) { item in
+                    RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
+                        Task { await model.assign(item.id, to: PlanDay(day)) }
+                    }
                 }
-            }
-            .sheet(isPresented: $creatingEvent) { NewEventSheet(model: model, day: model.anchor) }
-            .eventProbeSheet(planning: model, launch: $probe)
-            .sheet(item: $preparingDeadline) { deadline in
-                PreparationSheet(deadline: deadline, model: model)
-            }
-            .alert("Hinweis", isPresented: hasError) {
-                Button("OK") { model.clearError(); environment.taskList.clearError() }
-            } message: { Text(model.lastError ?? environment.taskList.lastError ?? "") }
+                .sheet(item: $dueDateFor) { item in
+                    RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
+                        Task { await model.taskList.reschedule(item.id, option: .date(day)) }
+                    }
+                }
+                .sheet(isPresented: $creatingEvent) { NewEventSheet(model: model, day: model.anchor) }
+                .eventProbeSheet(planning: model, launch: $probe)
+                .sheet(item: $preparingDeadline) { deadline in
+                    PreparationSheet(deadline: deadline, model: model)
+                }
+                .alert("Hinweis", isPresented: hasError) {
+                    Button("OK") { model.clearError(); environment.taskList.clearError() }
+                } message: { Text(model.lastError ?? environment.taskList.lastError ?? "") }
         }
     }
 

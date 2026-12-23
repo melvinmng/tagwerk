@@ -7,8 +7,9 @@ struct SearchSnippetLine: View {
     let snippet: SearchMatch.Snippet
 
     var body: some View {
-        (Text(verbatim: "\(SearchTexts.snippetLabel(snippet.field)): ").foregroundStyle(.secondaryText)
-            + Text(SearchTexts.highlighted(snippet.text, ranges: snippet.ranges)))
+        let label = Text(verbatim: "\(SearchTexts.snippetLabel(snippet.field)): ").foregroundStyle(.secondaryText)
+        let match = SearchTexts.highlighted(snippet.text, ranges: snippet.ranges)
+        Text("\(label)\(match)")
             .font(.caption)
             .lineLimit(2)
             .accessibilityHidden(true)

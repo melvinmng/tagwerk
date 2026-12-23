@@ -131,7 +131,9 @@ struct RecognitionSpikeSection: View {
                 ProgressView(value: Double(model.level)).tint(.red)
             }
             if !model.finalText.isEmpty || !model.volatileText.isEmpty {
-                (Text(model.finalText) + Text(model.volatileText.isEmpty ? "" : " " + model.volatileText).foregroundStyle(.secondaryText))
+                let space = model.finalText.isEmpty || model.volatileText.isEmpty ? "" : " "
+                let provisional = Text(verbatim: space + model.volatileText).foregroundStyle(.secondaryText)
+                Text("\(model.finalText)\(provisional)")
                     .textSelection(.enabled)
             }
             if let outcome = model.outcome {

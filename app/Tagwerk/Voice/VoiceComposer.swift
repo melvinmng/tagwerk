@@ -116,8 +116,9 @@ struct VoiceRecordingBar: View {
                 Text(compact || !canSend ? "Sprich jetzt …" : "Sprich jetzt, nichts wird gesendet, bevor du ↑ tippst.")
                     .foregroundStyle(.secondaryText)
             } else {
-                Text(typed) + Text(machine.volatileText.isEmpty ? "" : (typed.isEmpty ? "" : " ") + machine.volatileText)
-                    .foregroundStyle(.secondaryText)
+                let space = typed.isEmpty || machine.volatileText.isEmpty ? "" : " "
+                let provisional = Text(verbatim: space + machine.volatileText).foregroundStyle(.secondaryText)
+                Text("\(typed)\(provisional)")
             }
         }
         .lineLimit(compact ? 2 : 5)

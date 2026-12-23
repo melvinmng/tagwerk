@@ -110,7 +110,7 @@ struct TaskRow: View {
 
     private var titleLine: Text {
         guard let titleText else { return Text(displayTitle) }
-        return Text(issuePrefix) + Text(titleText)
+        return Text("\(issuePrefix)\(titleText)")
     }
 
     /// "#42 " for GitHub issues, otherwise empty.
