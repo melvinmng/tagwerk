@@ -27,9 +27,16 @@ struct BlockDaySheet: View {
             let target = model.movedBlockInterval(block, toStartMinutes: targetElapsedStart, on: targetDay)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(block.title).font(.headline)
-                    Label((target.start..<target.end).formatted(date: .abbreviated, time: .shortened), systemImage: "calendar")
-                    Text(CapacityText.duration(Int(target.duration / 60))).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: block.title, style: .headline)
+                    Label {
+                        WrappingTextLabel(text: (target.start..<target.end).formatted(date: .abbreviated, time: .shortened))
+                    } icon: {
+                        Image(systemName: "calendar")
+                            .foregroundStyle(Color.accentColor)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
+                    WrappingTextLabel(text: CapacityText.duration(Int(target.duration / 60)), style: .subheadline,
+                                      color: UIColor(Color.secondaryText))
                     DatePicker("Tag", selection: $date, displayedComponents: .date)
                         .datePickerStyle(.graphical)
                 }.padding()
@@ -40,11 +47,13 @@ struct BlockDaySheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Verschieben") {
+                    Button("Verschieben", systemImage: "checkmark") {
                         Task { await model.moveBlock(block, toStartMinutes: targetElapsedStart, on: targetDay) }
                         dismiss()
                         onMoved()
                     }
+                    .labelStyle(.iconOnly)
+                    .accessibilityShowsLargeContentViewer()
                 }
             }
         }

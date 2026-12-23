@@ -72,7 +72,17 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
     func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
     func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
-    func testPlanResult() throws { try inspect("planResult", title: "Ergebnis der Planung") }
+    func testPlanResult() throws {
+        try inspect("planResult", title: "Ergebnis der Planung")
+        let title = onScreenElement("suggestion.row")
+        let accept = onScreen(label: "Übernehmen")
+        let dismiss = onScreen(label: "Verwerfen")
+        XCTAssertGreaterThan(title.frame.width, app.frame.width * 0.6)
+        XCTAssertLessThan(title.frame.maxY, min(accept.frame.minY, dismiss.frame.minY))
+        XCTAssertFalse(accept.frame.intersects(dismiss.frame))
+        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
+    }
     func testPlanDiscussion() throws {
         try inspect("planDiscussion", title: "Alle Vorschläge besprechen")
         for text in ["Alles früher am Tag", "Weniger am Abend", "Gleichmäßiger verteilen"] {
@@ -92,7 +102,20 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         }
         try Self.exportLayout(app, screen: "Details › Planung besprechen mit Tastatur")
     }
-    func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }
+    func testWorkingHours() throws {
+        try inspect("workingHours", title: "Arbeitszeit an diesem Tag")
+        let reset = app.buttons["Auf Wochenplan zurücksetzen"].firstMatch
+        XCTAssertTrue(reset.isHittable)
+        XCTAssertLessThanOrEqual(reset.frame.maxY, app.frame.height)
+    }
+
+    func testWorkingHoursLargeText() throws {
+        try inspect("workingHours", title: "Arbeitszeit an diesem Tag", largeText: true)
+        let reset = app.buttons["Auf Wochenplan zurücksetzen"].firstMatch
+        scrollTo(reset)
+        XCTAssertTrue(reset.isHittable)
+        try Self.exportLayout(app, screen: "AX3/dark Arbeitszeit › Zurücksetzen")
+    }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
     func testPrepare() throws {
         try inspect("prepare", title: "Vorbereitung", largeText: true)

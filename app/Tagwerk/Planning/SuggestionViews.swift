@@ -233,13 +233,37 @@ struct SuggestionMenu: View {
     }
 }
 
-/// ✓ and ✕ of a row, each with a 44-pt target (mockup VL1).
+/// Compact checks on the calendar, explicit actions in the results and at larger sizes.
 struct SuggestionButtons: View {
+    let showsTitles: Bool
     var acceptEnabled = true
     let onAccept: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
+        if showsTitles {
+            PairedActionLayout {
+                Button(action: onAccept) {
+                    WrappingTextLabel(text: String(localized: "Übernehmen"), style: .subheadline,
+                                      color: UIColor(Color.assistantAccent), bold: true, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .secondaryFormAction()
+                .tint(Color.assistantAccent)
+                .disabled(!acceptEnabled)
+                Button(action: onDismiss) {
+                    WrappingTextLabel(text: String(localized: "Verwerfen"), style: .subheadline, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .secondaryFormAction()
+                .tint(.primary)
+            }
+        } else {
+            icons
+        }
+    }
+
+    private var icons: some View {
         HStack(spacing: 0) {
             Button(action: onAccept) {
                 Image(systemName: "checkmark.circle.fill").font(.title2).minimumTapTarget()
@@ -259,8 +283,8 @@ struct SuggestionButtons: View {
 
 // MARK: Rows (mockup VL1)
 
-/// A suggestion as a list row, the same in day list, week, month, panel and result sheet: title with
-/// The details open the sheet. Accept and dismiss remain separate controls at any text size.
+/// Shared by the day list, week, month, panel and result sheet. On the result sheet and at
+/// accessibility sizes the actions get their own line so the whole title can use the card width.
 /// Longer days keep their own form (mockup AO1).
 struct SuggestionRow: View {
     @Environment(AppEnvironment.self) private var environment
@@ -274,9 +298,10 @@ struct SuggestionRow: View {
 
     var body: some View {
         let facts = environment.planning.facts(for: suggestion)
-        let stacked = typeSize >= .xxLarge
+        let showsTitles = onOpen != nil || typeSize.isAccessibilitySize
+        let stacked = showsTitles || typeSize >= .xxLarge
         let layout = stacked
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 10))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         layout {
             VStack(alignment: .leading, spacing: 3) {
@@ -291,19 +316,21 @@ struct SuggestionRow: View {
                 }
                 SuggestionStateLabel(suggestion: suggestion)
                 if !suggestion.reason.isEmpty && suggestion.kind != .move {
-                    Text("„\(suggestion.reason)“").font(.caption).foregroundStyle(.secondaryText).lineLimit(stacked ? nil : reasonLines)
+                    WrappingTextLabel(text: String(localized: "„\(suggestion.reason)“"),
+                                      style: showsTitles ? .subheadline : .caption1, color: UIColor(Color.secondaryText),
+                                      lineLimit: stacked ? 0 : reasonLines)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onTapGesture { if let onOpen { onOpen() } else { showsSheet = true } }
-            SuggestionButtons(acceptEnabled: !isWaiting,
+            .onTapGesture(perform: openDetails)
+            SuggestionButtons(showsTitles: showsTitles, acceptEnabled: !isWaiting,
                               onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
                               onDismiss: { Task { await environment.dismissSuggestion(suggestion) } })
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 4)
-        .padding(.vertical, 8)
+        .padding(.leading, 12)
+        .padding(.trailing, showsTitles ? 12 : 4)
+        .padding(.vertical, showsTitles ? 12 : 8)
         .background(suggestion.kind == .move ? Color.clear : Color.assistantAccent.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
         .contextMenu {
@@ -316,6 +343,10 @@ struct SuggestionRow: View {
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
     }
 
+    private func openDetails() {
+        if let onOpen { onOpen() } else { showsSheet = true }
+    }
+
     @ViewBuilder
     private func header(_ facts: SuggestionFacts) -> some View {
         let layout = typeSize.isAccessibilitySize
@@ -323,12 +354,24 @@ struct SuggestionRow: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 4))
         layout {
             if suggestion.kind == .move {
-                Text(suggestion.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                WrappingTextLabel(text: suggestion.title, style: .subheadline, bold: true)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { openDetails() }
             } else {
-                Label(SuggestionText.title(suggestion, calendar: environment.planning.calendar), systemImage: SuggestionText.symbol(suggestion))
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row")
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: SuggestionText.symbol(suggestion))
+                        .font(.subheadline.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.assistantAccent)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: SuggestionText.title(suggestion, calendar: environment.planning.calendar),
+                                      style: onOpen == nil ? .subheadline : .headline,
+                                      color: UIColor(Color.assistantAccent),
+                                      identifier: suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row",
+                                      bold: true)
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { openDetails() }
+                }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let priority = facts.priority { PriorityMark(mark: priority) }

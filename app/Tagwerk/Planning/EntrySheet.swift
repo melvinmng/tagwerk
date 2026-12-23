@@ -515,7 +515,8 @@ struct EntrySheet: View {
             Image(systemName: increasing ? "plus" : "minus")
                 .font(.body.weight(.medium))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .frame(width: 44, height: 44)
+                // Medium sheets scale the content slightly. Keep a full 44 pt hit area on screen.
+                .frame(width: 48, height: 48)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
         }
