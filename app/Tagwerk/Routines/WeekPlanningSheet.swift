@@ -11,22 +11,29 @@ struct WeekPlanningSheet: View {
         _model = State(initialValue: model)
     }
 
+    private var weekTitle: String {
+        let start = model.step == .review || model.step == .reflection ? model.reviewedWeek : model.plannedWeek
+        return WeekReview.title(weekStart: start, calendar: model.calendar)
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
                         StepBar(number: model.stepNumber, count: model.stepCount)
+                        Text(weekTitle).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
                         Text(model.stepTitle).font(.title2.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
                         Text(Self.stepSubtitle(number: model.stepNumber, count: model.stepCount, next: model.nextStepTitle))
                             .font(.subheadline).foregroundStyle(.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityValue(Self.stepText(number: model.stepNumber, count: model.stepCount))
+                    .accessibilityAddTraits(.isHeader)
                 }
                 switch model.step {
                 case .review: reviewSteps
-                case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection)
+                case .reflection: WeekReflectionFields(reflection: Bindable(model.weekReview).reflection, inPlanning: true)
                 case .deadlines: deadlineSteps
                 case .plan: planSteps
                 case .habits: habitSteps
@@ -46,26 +53,22 @@ struct WeekPlanningSheet: View {
     }
 
     private var navigation: some View {
-        VStack(spacing: 6) {
-            if model.step == .reflection {
-                Text("Antworten sind freiwillig und werden beim Verlassen gespeichert.")
-                    .font(.footnote).foregroundStyle(.secondaryText)
+        PairedActionLayout {
+            if !model.isFirstStep {
+                Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
+                    .secondaryFormAction()
             }
-            PairedActionLayout {
-                if !model.isFirstStep {
-                    Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
-                        .secondaryFormAction()
-                }
-                if model.isLastStep {
-                    Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
-                        .primaryFormAction()
-                } else {
-                    Button { model.next() } label: { Text("Weiter").frame(maxWidth: .infinity) }
-                        .primaryFormAction()
-                }
+            if model.isLastStep {
+                Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
+                    .primaryFormAction()
+            } else {
+                Button { model.next() } label: { Text("Weiter").frame(maxWidth: .infinity) }
+                    .primaryFormAction()
             }
         }
-        .padding()
+        .controlSize(.large)
+        .padding(.horizontal)
+        .padding(.vertical, 10)
         .background(.bar)
     }
 
@@ -88,10 +91,10 @@ struct WeekPlanningSheet: View {
         Section {
             if let result = review.review {
                 if result.isEmpty { Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText) }
-                Text("\(result.completedTasks) Aufgaben")
-                Text(IntakeFormat.weekTraining(minutes: result.workoutMinutes, count: result.workoutCount,
-                                               goal: result.goals.workoutMinutesPerWeek))
-                Text(WeekReviewView.waterText(result))
+                Label("\(result.completedTasks) Aufgaben", systemImage: "checkmark.circle")
+                Label(IntakeFormat.weekTraining(minutes: result.workoutMinutes, count: result.workoutCount,
+                                                goal: result.goals.workoutMinutesPerWeek), systemImage: "figure.run")
+                Label(WeekReviewView.waterText(result), systemImage: "drop.fill")
             } else {
                 ProgressView()
             }
@@ -102,8 +105,6 @@ struct WeekPlanningSheet: View {
                     Text(WeekReflectionSections.countText(summary)).monospacedDigit().foregroundStyle(.secondaryText)
                 }
             }
-        } header: {
-            Text("Rückblick · \(review.title)").foregroundStyle(.secondaryText)
         } footer: {
             Text("Hier wird nur gelesen. Nichts davon verlässt dein iPhone.").foregroundStyle(.secondaryText)
         }
@@ -140,7 +141,7 @@ struct WeekPlanningSheet: View {
                 deadlineRows(entries.filter { $0.day >= model.today })
             }
         } header: {
-            Text("Fälligkeiten der neuen Woche").foregroundStyle(.secondaryText)
+            if !overdue.isEmpty { Text(weekTitle).foregroundStyle(.secondaryText) }
         } footer: {
             Text("Aufgaben mit Fälligkeit in dieser Woche oder früher, dazu die Deadlines aus deinen Kalendern.")
                 .foregroundStyle(.secondaryText)
@@ -173,8 +174,6 @@ struct WeekPlanningSheet: View {
                 }
             }
             .tint(.primary)
-        } header: {
-            Text("Woche planen").foregroundStyle(.secondaryText)
         } footer: {
             Text("In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.")
                 .foregroundStyle(.secondaryText)
@@ -192,8 +191,6 @@ struct WeekPlanningSheet: View {
     private var habitSteps: some View {
         Section {
             WeekPlanningChecklist(reflection: Bindable(model.weekReview).reflection)
-        } header: {
-            Text("Neue Woche planen").foregroundStyle(.secondaryText)
         }
         let habits = environment.habits.habits.filter { $0.pausedSince == nil }
         Section {
@@ -228,6 +225,11 @@ struct WeekPlanningSheet: View {
 private struct StepBar: View {
     let number: Int
     let count: Int
+
+    private var weekTitle: String {
+        let start = model.step == .review || model.step == .reflection ? model.reviewedWeek : model.plannedWeek
+        return WeekReview.title(weekStart: start, calendar: model.calendar)
+    }
 
     var body: some View {
         HStack(spacing: 4) {

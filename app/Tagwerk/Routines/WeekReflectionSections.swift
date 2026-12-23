@@ -71,6 +71,7 @@ struct WeekReflectionSections: View {
 /// The "Reflexion" section: the three questions of the original weekly template. Also used by the guided weekly planning.
 struct WeekReflectionFields: View {
     @Binding var reflection: WeekReflection
+    var inPlanning = false
 
     var body: some View {
         Section {
@@ -78,10 +79,13 @@ struct WeekReflectionFields: View {
             question("Belastet mich etwas?", text: $reflection.burdens)
             question("Wie laufen meine Ziele, Projekte und Tasks?", text: $reflection.goalsProgress)
         } header: {
-            Text("Reflexion").foregroundStyle(.secondaryText)
+            if !inPlanning { Text("Reflexion").foregroundStyle(.secondaryText) }
         } footer: {
-            Text("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
-                .foregroundStyle(.secondaryText)
+            if inPlanning {
+                WrappingTextLabel.footnote("Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.")
+            } else {
+                WrappingTextLabel.footnote("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
+            }
         }
     }
 }

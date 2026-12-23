@@ -4728,5 +4728,6 @@
   "Speichern fehlgeschlagen": "Couldn’t save",
   "Erlaubt": "Allowed",
   "Nicht erlaubt · Einstellungen öffnen": "Not allowed · Open Settings",
-  "Wird beim ersten Sprechen gefragt": "You’ll be asked the first time you speak"
+  "Wird beim ersten Sprechen gefragt": "You’ll be asked the first time you speak",
+  "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone."
 }

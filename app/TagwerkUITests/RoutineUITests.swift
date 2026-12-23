@@ -151,5 +151,14 @@ final class RoutineUITests: UITestCase {
         tapButton("Weiter")
         XCTAssertTrue(step("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 2")
+        for number in 3...5 {
+            tapButton("Weiter")
+            XCTAssertTrue(step("Schritt \(number) von 5").waitForExistence(timeout: Self.timeout))
+            try Self.exportLayout(app, screen: "Wochenplanung › Schritt \(number)")
+        }
+        XCTAssertFalse(app.buttons["Weiter"].exists)
+        XCTAssertTrue(app.buttons["Fertig"].isHittable)
+        tapButton("Zurück")
+        XCTAssertTrue(step("Schritt 4 von 5").waitForExistence(timeout: Self.timeout))
     }
 }
