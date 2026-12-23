@@ -40,9 +40,9 @@ struct WrappingTextLabel: UIViewRepresentable {
         label.textColor = color
         label.accessibilityIdentifier = identifier
         label.accessibilityLabel = spokenText
-        // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system size.
-        if let size = UITestMode.dynamicTypeSize {
-            let category = UIContentSizeCategory(size)
+        // The host can override the system size for just this view, including in an extension.
+        let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        if label.traitCollection.preferredContentSizeCategory != category {
             label.traitOverrides.preferredContentSizeCategory = category
             label.font = font(compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
         } else {

@@ -68,7 +68,6 @@ struct ShareView<Model: SharePresentation>: View {
                 }
             }
         }
-        // The return key of the single-line title field; set at the root so it reaches every field of the sheet.
         .submitLabel(.done)
         .task { await model.load() }
     }
@@ -79,8 +78,12 @@ struct ShareView<Model: SharePresentation>: View {
         Form {
             Section {
                 if model.thumbnail != nil || model.hostText != nil || model.hasFiles || model.payload?.mail != nil { preview }
-                TextField("Titel", text: $model.title)
+                TextField(form: "Titel", text: $model.title, axis: .vertical)
                     .font(.headline)
+                    .lineLimit(1...4)
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("Titel")
+                    .accessibilityIdentifier("share.title")
                     .disabled(model.state == .saving)
             }
             Section {
@@ -117,10 +120,14 @@ struct ShareView<Model: SharePresentation>: View {
     private var saveActions: some View {
         VStack(spacing: 6) {
             if dropsFiles {
-                Label("Nicht übernommene Dateien: \(model.fileNames.count)", systemImage: "exclamationmark.triangle")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.orangeText)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.orangeText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Nicht übernommene Dateien: \(model.fileNames.count)"),
+                                      style: .footnote, color: UIColor(Color.orangeText), compact: true, bold: true)
+                }
                 if targets.contains(.note) {
                     Button { model.target = .note } label: {
                         Text("Als Notiz mit Dateien").frame(minHeight: 44)
@@ -232,8 +239,11 @@ struct ShareView<Model: SharePresentation>: View {
         ContentUnavailableView {
             Label("In Tagwerk vorgemerkt", systemImage: "checkmark.circle")
         } description: {
-            Text(Self.name(of: target)).bold()
-            Text("Beim nächsten Öffnen in Tagwerk prüfen und speichern.")
+            VStack(spacing: 6) {
+                WrappingTextLabel(text: Self.name(of: target), bold: true, alignment: .center)
+                WrappingTextLabel(text: String(localized: "Beim nächsten Öffnen in Tagwerk prüfen und speichern."),
+                                  style: .subheadline, color: UIColor(Color.secondaryText), alignment: .center)
+            }
         } actions: {
             Button("Fertig") { model.finish() }.buttonStyle(.borderedProminent)
         }

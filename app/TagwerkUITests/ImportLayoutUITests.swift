@@ -84,6 +84,11 @@ final class ImportLayoutUITests: UITestCase {
         let bar = app.navigationBars["In Tagwerk sichern"].firstMatch
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(bar.buttons["Abbrechen"].firstMatch.isHittable)
+        let title = app.descendants(matching: .any)["share.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(title.isHittable)
+        XCTAssertEqual(title.value as? String, "Meeting agenda and next steps for the spring picnic with the whole team")
+        XCTAssertGreaterThanOrEqual(title.frame.height, 43.5)
         try AuditAllowlist.audit(app, screen: "Teilen › Auswahl", for: [.textClipped])
         for name in ["task", "note", "shopping", "recipe", "mailTask"] {
             let item = app.buttons["share.target." + name].firstMatch
@@ -95,6 +100,9 @@ final class ImportLayoutUITests: UITestCase {
         tapButton("share.save")
         let done = app.buttons["Fertig"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        let instruction = app.staticTexts["Beim nächsten Öffnen in Tagwerk prüfen und speichern."].firstMatch
+        XCTAssertTrue(instruction.exists)
+        XCTAssertLessThanOrEqual(instruction.frame.maxY, done.frame.minY)
         try AuditAllowlist.audit(app, screen: "Teilen › Bestätigung", for: [.textClipped])
         done.tap()
         waitUntilGone(bar)

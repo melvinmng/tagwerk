@@ -135,6 +135,8 @@ targets:
       - TagwerkShare
       - Design/Colors.xcassets
       - path: Tagwerk/Common/TextTones.swift
+      - path: Tagwerk/Common/WrappingFieldPrompt.swift
+      - path: Tagwerk/Common/WrappingTextLabel.swift
     dependencies:
       - package: TagwerkCore
     entitlements:

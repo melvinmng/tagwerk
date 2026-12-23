@@ -18,7 +18,8 @@ private final class PreviewShare: SharePresentation {
     init(page: UITestLayoutPage) {
         let item = page == .shareFiles
             ? SharePayload(kind: .file, title: "Meeting notes", fileNames: ["Discussion and follow-up – December.pdf"])
-            : SharePayload(kind: .text, title: "Meeting agenda", text: "Agenda and follow-up")
+            : SharePayload(kind: .text, title: "Meeting agenda and next steps for the spring picnic with the whole team",
+                           text: "Agenda and follow-up")
         title = item.title
         payload = page == .shareFailure ? nil : item
         state = page == .shareFailure ? .failed("No items were shared.") : .ready
