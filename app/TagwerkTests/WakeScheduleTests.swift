@@ -380,6 +380,36 @@ struct WakeScheduleTests {
         #expect(system.live.isEmpty)
     }
 
+    @Test func backupRepairsAnInvalidTimeWithoutDelayingAnEarlierAlert() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        let id = try #require(run.recoveryID)
+        let deadline = try #require(run.quietUntil)
+        for offset in [-30.0, 3600.0] {
+            system.live[id] = WakeRegistration(schedule: .fixed(deadline.addingTimeInterval(offset)), state: .scheduled)
+            let count = system.writes.count
+            await store.restoreSeries()
+            #expect(system.writes.count == count + 1)
+            #expect(system.writes.last?.id == id)
+            #expect(system.live.count == 1)
+            #expect(system.live[id]?.schedule == .fixed(deadline))
+        }
+        let count = system.writes.count
+        system.live[id] = WakeRegistration(schedule: .fixed(deadline.addingTimeInterval(-2)), state: .scheduled)
+        await store.restoreSeries()
+        #expect(system.writes.count == count)
+        system.live[id] = WakeRegistration(schedule: nil, state: .alerting)
+        await store.restoreSeries()
+        #expect(system.writes.count == count)
+        #expect(await store.finish(run))
+        #expect(system.live.isEmpty)
+    }
+
     @Test func backupReadFailurePreservesTheIntentAndDoesNotDuplicateAnAlert() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         #expect(await open().save(WakePlan(time: 360, date: start)))

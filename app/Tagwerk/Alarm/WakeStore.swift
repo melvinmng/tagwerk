@@ -443,8 +443,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
             // cold start. A terminated process may never have installed it.
             guard installingRecoveryID != id else { return }
             do {
-                if let entry = try system.registrations()[id],
-                   entry.state == .scheduled || entry.state == .alerting {
+                if let entry = try system.registrations()[id], entry.protects(from: clock(), until: date) {
                     recoveryFailed = false
                     return
                 }

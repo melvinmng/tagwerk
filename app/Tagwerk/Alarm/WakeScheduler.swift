@@ -57,6 +57,15 @@ struct WakeRegistration {
     let schedule: Alarm.Schedule?
     let state: Alarm.State
 
+    /// Keep a ringing backup and any earlier one still due. A stale or delayed registration
+    /// with the right identifier must not suppress a repair after a clock change or restart.
+    func protects(from now: Date, until deadline: Date) -> Bool {
+        if state == .alerting { return true }
+        guard state == .scheduled, case .fixed(let fire) = schedule else { return false }
+        // AlarmKit can round to seconds. Do not replace an alarm that is just starting to fire.
+        return fire.timeIntervalSince(now) > -1 && fire.timeIntervalSince(deadline) < 1
+    }
+
     func confirms(_ requested: Alarm.Schedule) -> Bool {
         guard state == .scheduled || state == .alerting else { return false }
         if case .relative(let actual) = schedule, case .relative(let expected) = requested,
