@@ -38,7 +38,15 @@ struct GitHubLoginView: View {
     }
 
     private var loginButton: some View {
-        Button("Mit GitHub anmelden") { Task { await model.start() } }
+        Button {
+            Task { await model.start() }
+        } label: {
+            Text("Mit GitHub anmelden").fontWeight(.semibold)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 34)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 13))
     }
 
     private func open(_ code: DeviceCode) {

@@ -82,6 +82,17 @@ final class SetupLayoutUITests: UITestCase {
             try AuditAllowlist.audit(app, screen: "Einrichtung \(number)", for: [.textClipped])
             let skip = app.buttons["Überspringen"].firstMatch
             scrollTo(skip)
+            if number == 1 {
+                let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alle Schritte")).firstMatch
+                scrollTo(all)
+                all.tap()
+                let lastStep = app.descendants(matching: .any)["setup.overview.6"].firstMatch
+                scrollTo(lastStep)
+                XCTAssertTrue(lastStep.label.contains("Benachrichtigungen"))
+                try Self.exportLayout(app, screen: "Einrichtung › Alle Schritte")
+                all.tap()
+                waitUntilScreenIsStable()
+            }
             skip.tap()
             waitUntilGone(title)
         }
