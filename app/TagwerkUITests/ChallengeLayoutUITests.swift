@@ -1,12 +1,13 @@
 import XCTest
 
-/// Audit each editor with an isolated unsaved step. No sensor, recording or alarm needs to start.
+/// Audit each editor and preview using an unsaved step. No sensor, recording or alarm needs to start.
 class ChallengeLayoutTestCase: UITestCase {
     override var launchesInSetUp: Bool { false }
 
-    func inspect(_ kind: String, requiresSetup: Bool = false, largeText: Bool = false) throws {
+    func inspect(_ kind: String, requiresSetup: Bool = false, largeText: Bool = false, prepared: Bool = false) throws {
         let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
-        launchApp(extraArguments: ["-TagwerkUITestScreen", "challenge.\(kind)"] + appearance)
+        let setup = prepared ? ["-TagwerkUITestChallengeReady"] : []
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "challenge.\(kind)"] + appearance + setup)
         let summary = app.descendants(matching: .any)["wake.challenge.summary"].firstMatch
         guard summary.waitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing challenge summary for \(kind)")
@@ -24,6 +25,25 @@ class ChallengeLayoutTestCase: UITestCase {
         }
         XCTAssertTrue(preview.exists)
         XCTAssertEqual(preview.isEnabled, !requiresSetup)
+        guard !requiresSetup else { return }
+        scrollTo(preview)
+        preview.tap()
+        guard app.navigationBars["Vorschau"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing preview for \(kind)")
+        }
+        XCTAssertTrue(app.buttons["Notausstieg"].firstMatch.isHittable)
+        if kind == "symbol" {
+            let signs = ["+", "−", "×", "÷"].map { app.buttons["wake.sign." + $0].firstMatch }
+            for sign in signs {
+                XCTAssertTrue(sign.exists)
+                XCTAssertGreaterThanOrEqual(sign.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(sign.frame.height, 44)
+            }
+            XCTAssertLessThanOrEqual(signs[0].frame.maxX, signs[1].frame.minX)
+            XCTAssertLessThanOrEqual(signs[0].frame.maxY, signs[2].frame.minY)
+        }
+        if prepared { XCTAssertTrue(app.buttons["Kamera öffnen"].firstMatch.exists) }
+        try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)", for: [.textClipped])
     }
 }
 
@@ -31,7 +51,7 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
     func testColors() throws { try inspect("colors") }
     func testTyping() throws { try inspect("typing", largeText: true) }
     func testMath() throws { try inspect("math") }
-    func testSymbol() throws { try inspect("symbol") }
+    func testSymbol() throws { try inspect("symbol", largeText: true) }
     func testMemory() throws { try inspect("memory") }
 }
 
@@ -42,5 +62,8 @@ final class PhysicalChallengeLayoutUITests: ChallengeLayoutTestCase {
     func testBarcode() throws { try inspect("code", requiresSetup: true) }
     func testReferencePhoto() throws { try inspect("photo", requiresSetup: true) }
     func testObject() throws { try inspect("hunt", requiresSetup: true) }
+    func testBarcodePreview() throws { try inspect("code", largeText: true, prepared: true) }
+    func testPhotoPreview() throws { try inspect("photo", prepared: true) }
+    func testObjectPreview() throws { try inspect("hunt", prepared: true) }
     func testBeat() throws { try inspect("beat", largeText: true) }
 }

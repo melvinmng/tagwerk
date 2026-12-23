@@ -20,14 +20,12 @@ struct WakeMission: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
-                        .multilineTextAlignment(.center)
                     if index < steps.count {
                         let step = steps[index]
-                        Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline)
+                        challengeHeader
                         if steps.count > 12 {
                             ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
-                        } else {
+                        } else if steps.count > 1 {
                             HStack(spacing: 4) {
                                 ForEach(steps.indices, id: \.self) { position in
                                     Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
@@ -47,7 +45,11 @@ struct WakeMission: View {
                         if step.kind != .math {
                             Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(.bordered)
                         }
-                    } else { Button("Ich bin wach") { finish() }.buttonStyle(.borderedProminent) }
+                    } else {
+                        Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+                        Button("Ich bin wach") { finish() }
+                            .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(Daylight.ink)
+                    }
                     if let issue { Text(issue) }
                     if !run.preview && run.plan.options.limit > 0 {
                         Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
@@ -89,6 +91,23 @@ struct WakeMission: View {
         .onDisappear { player?.stop() }
     }
 
+    private var challengeHeader: some View {
+        let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+        let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                progress.fixedSize()
+            }
+            VStack(spacing: 4) {
+                title
+                progress
+            }
+            .multilineTextAlignment(.center)
+        }
+    }
+
     private func finish(snooze: Bool = false, emergency: Bool = false) {
         guard !finishing else { return }
         finishing = true
@@ -120,6 +139,7 @@ struct WakePuzzle: View {
         let objects = HomeObject.allCases.filter { step.targets.contains($0) }
         return objects.isEmpty ? nil : objects[seed % objects.count]
     }
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var level: Int { step.difficulty }
     private var first: Int { left + (level - 1) * 13 }
     private var second: Int { right * level }
@@ -143,12 +163,18 @@ struct WakePuzzle: View {
                 else { input("\(first) × \(right)", solution: String(first * right)) }
             case .symbol:
                 let plus = seed.isMultiple(of: 2)
-                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)").font(.largeTitle.bold()).monospacedDigit()
-                HStack {
+                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)")
+                    .font(.largeTitle.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 4)
+                LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
                         Button { check(sign == (plus ? "+" : "−")) } label: {
                             Text(sign).font(.title.bold()).frame(maxWidth: .infinity, minHeight: 52)
-                        }.buttonStyle(.bordered)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("wake.sign." + sign)
                     }
                 }
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
@@ -170,7 +196,7 @@ struct WakePuzzle: View {
                         Text("\(repetitions) von \(step.captureGoal)").font(.headline.monospacedDigit())
                     }
                 }
-                WakeCaptureButton(title: String(localized: "Kamera öffnen")) { bytes in
+                WakeCaptureButton(title: String(localized: "Kamera öffnen"), onNightBackground: true) { bytes in
                     let goal = target
                     let valid = await Task.detached { [step] in
                         switch step.kind {
@@ -235,11 +261,14 @@ struct WakePuzzle: View {
             if memory && showing {
                 Text("Merke dir die markierten Felder.")
             } else {
-                Text("Noch \(goals.count - marked.count) Felder antippen").font(.headline)
+                let remaining = goals.count - marked.count
+                Text(remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen"))
+                    .font(.headline)
             }
             if !memory {
                 Text("Finde die goldenen Felder.")
                 Toggle("Formhilfe", isOn: $shapeAid)
+                    .toggleStyle(.switch).tint(Daylight.gold)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5)) {
                 ForEach(0..<25, id: \.self) { cell in
@@ -257,7 +286,9 @@ struct WakePuzzle: View {
                                 if marked.contains(cell) { Image(systemName: "checkmark").foregroundStyle(Daylight.ink) }
                                 else if lit && (memory || shapeAid) { Image(systemName: "diamond.fill").foregroundStyle(Daylight.ink) }
                             }
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Feld \(cell + 1)")
                     .accessibilityValue(marked.contains(cell) ? Text("Ausgewählt") : lit ? Text("Gold") : Text(""))
                     .disabled(memory && showing)

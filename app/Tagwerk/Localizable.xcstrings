@@ -29521,6 +29521,16 @@
         }
       }
     },
+    "Noch ein Feld antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap one more tile"
+          }
+        }
+      }
+    },
     "Noch einmal versuchen": {
       "localizations": {
         "en": {

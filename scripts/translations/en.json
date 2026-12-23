@@ -4635,5 +4635,6 @@
   "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.": "The original shopping list is no longer selected or available.",
   "1 wartet": "1 waiting",
   "%lld warten": "%lld waiting",
-  "Liste fehlt": "List missing"
+  "Liste fehlt": "List missing",
+  "Noch ein Feld antippen": "Tap one more tile"
 }

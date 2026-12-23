@@ -139,7 +139,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
     }
 
-    func testFullSwipeRemovesChallengeWithoutConfirmation() {
+    func testFullSwipeRemovesChallengeWithoutConfirmation() throws {
         openEditor()
         for title in ["Rechnen", "Abtippen"] {
             tapFormButton("Challenge hinzufügen")
@@ -150,7 +150,15 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
         fullSwipeLeft(row)
         eventually("A full swipe should remove math without a second tap") { !row.exists }
-        XCTAssertTrue(app.descendants(matching: .any)["wake.row.typing"].firstMatch.exists)
+        let typing = app.descendants(matching: .any)["wake.row.typing"].firstMatch
+        XCTAssertTrue(typing.exists)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.isHittable)
+        try Self.exportLayout(app, screen: "Wecker › Challenge rückgängig")
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThan(row.frame.maxY, typing.frame.maxY)
     }
 
     func testOfflineTypingThenMath() throws {

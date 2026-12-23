@@ -358,9 +358,9 @@ struct WakeEditor: View {
                 if count < 2 { plan.options.random = false }
                 if count == 0 { editingSteps = false }
             }
-            .undoCapsuleHost(.sheet)
             .fullScreenCover(item: $preview) { WakeMission(run: $0) }
         }
+        .undoCapsuleHost(.sheet)
         .onDisappear {
             if let stepUndoID { environment.undo.dismiss(stepUndoID) }
         }

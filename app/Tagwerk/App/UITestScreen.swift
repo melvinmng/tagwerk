@@ -94,7 +94,23 @@ private struct ChallengeEditorFixture: View {
     @State private var step: WakeStep
 
     init(kind: WakeChallenge) {
-        _step = State(initialValue: WakeStep(kind: kind))
+        var initial = WakeStep(kind: kind)
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") {
+            switch kind {
+            case .hunt: initial.targets = [.chair]
+            case .code: initial.barcode = "0123456789012"
+            case .photo:
+                let rect = CGRect(x: 0, y: 0, width: 240, height: 160)
+                initial.reference = UIGraphicsImageRenderer(size: rect.size).pngData { context in
+                    UIColor.systemIndigo.setFill()
+                    context.fill(rect)
+                    UIImage(systemName: "house.fill")?.withTintColor(.white, renderingMode: .alwaysOriginal)
+                        .draw(in: CGRect(x: 76, y: 40, width: 88, height: 80))
+                }
+            default: break
+            }
+        }
+        _step = State(initialValue: initial)
     }
 
     var body: some View {
