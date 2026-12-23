@@ -422,6 +422,17 @@ final class EventProbeUITests: EventProbeUITestCase {
             waitUntilGone(app.keyboards.firstMatch)
         }
         waitUntilScreenIsStable()
+        for (dayID, timeID) in [(AccessibilityID.EventEdit.startDate, AccessibilityID.EventEdit.startTime),
+                                (AccessibilityID.EventEdit.endDate, AccessibilityID.EventEdit.endTime)] {
+            let day = app.buttons[dayID].firstMatch
+            let time = app.buttons[timeID].firstMatch
+            guard day.exists, time.exists else { return XCTFail("Missing schedule control") }
+            XCTAssertEqual(day.frame.midY, time.frame.midY, accuracy: 3)
+            XCTAssertLessThanOrEqual(day.frame.maxX, time.frame.minX)
+            XCTAssertFalse((day.value as? String ?? "").isEmpty)
+            XCTAssertFalse((time.value as? String ?? "").isEmpty)
+            XCTAssertNotEqual(day.label, time.label)
+        }
         // A reminder row can have only its top two points visible at the bottom of the sheet.
         let reminder = app.buttons["15 Minuten vorher"].firstMatch
         if reminder.exists, reminder.frame.minY < app.frame.maxY, reminder.frame.maxY > app.frame.maxY {

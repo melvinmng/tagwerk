@@ -16740,6 +16740,16 @@
         }
       }
     },
+    "Endzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End time"
+          }
+        }
+      }
+    },
     "Enge Freunde": {
       "localizations": {
         "en": {
@@ -36144,6 +36154,16 @@
         }
       }
     },
+    "Startdatum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date"
+          }
+        }
+      }
+    },
     "Starten": {
       "localizations": {
         "en": {
@@ -36200,6 +36220,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Default values as of 2026"
+          }
+        }
+      }
+    },
+    "Startzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start time"
           }
         }
       }

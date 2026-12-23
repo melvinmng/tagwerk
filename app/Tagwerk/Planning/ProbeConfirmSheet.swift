@@ -14,8 +14,6 @@ struct ProbeConfirmSheet: View {
     /// "Termin eintragen" or "Trotzdem eintragen".
     let onWrite: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     private var draft: EventDraft { model.draft }
 
     private var hasConsequences: Bool { result?.impact.hasConsequences ?? false }
@@ -101,29 +99,34 @@ struct ProbeConfirmSheet: View {
 
     private var actionSection: some View {
         Section {
-            if model.canWrite {
-                Button(action: onWrite) {
-                    WrappingTextLabel(text: hasConsequences ? String(localized: "Trotzdem eintragen") : String(localized: "Termin eintragen"),
-                                      style: .headline, color: .systemBackground)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 10) {
+                if model.canWrite {
+                    Button(action: onWrite) {
+                        WrappingTextLabel(text: hasConsequences ? String(localized: "Trotzdem eintragen") : String(localized: "Termin eintragen"),
+                                          style: .headline, color: .systemBackground, alignment: .center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .primaryFormAction()
+                    .tint(Color.primary)
+                    .foregroundStyle(Color(.systemBackground))
+                    .disabled(!canWrite)
+                    .accessibilityLabel(hasConsequences ? "Trotzdem eintragen" : "Termin eintragen")
+                    .accessibilityIdentifier(AccessibilityID.EventProbe.confirmWrite)
+                } else {
+                    WrappingTextLabel(text: String(localized: "Es gibt keinen Kalender, in den Tagwerk eintragen darf."),
+                                      style: .subheadline, identifier: AccessibilityID.EventProbe.noWritableCalendar)
+                }
+                Button(action: onBack) {
+                    WrappingTextLabel(text: String(localized: "Zurück zur Probe"), style: .headline, alignment: .center)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .primaryFormAction()
-                .tint(Color.primary)
-                .foregroundStyle(Color(.systemBackground))
-                .disabled(!canWrite)
-                .accessibilityLabel(hasConsequences ? "Trotzdem eintragen" : "Termin eintragen")
-                .accessibilityIdentifier(AccessibilityID.EventProbe.confirmWrite)
-            } else {
-                WrappingTextLabel(text: String(localized: "Es gibt keinen Kalender, in den Tagwerk eintragen darf."),
-                                  style: .subheadline, identifier: AccessibilityID.EventProbe.noWritableCalendar)
+                .secondaryFormAction()
+                .disabled(model.phase == .writing)
+                .accessibilityIdentifier(AccessibilityID.EventProbe.confirmBack)
             }
-            Button(action: onBack) {
-                Text("Zurück zur Probe").frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .secondaryFormAction()
-            .disabled(model.phase == .writing)
-            .accessibilityIdentifier(AccessibilityID.EventProbe.confirmBack)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
         } footer: {
             WrappingTextLabel(text: String(localized: "Danach kannst du den Termin mit „Rückgängig“ wieder entfernen."), style: .footnote)
         }

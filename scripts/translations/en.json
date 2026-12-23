@@ -4700,5 +4700,8 @@
   "Beginn 15 Minuten früher": "Move start 15 minutes earlier",
   "Beginn 15 Minuten später": "Move start 15 minutes later",
   "Dauer um 15 Minuten kürzen": "Shorten duration by 15 minutes",
-  "Dauer um 15 Minuten verlängern": "Extend duration by 15 minutes"
+  "Dauer um 15 Minuten verlängern": "Extend duration by 15 minutes",
+  "Startdatum": "Start date",
+  "Startzeit": "Start time",
+  "Endzeit": "End time"
 }

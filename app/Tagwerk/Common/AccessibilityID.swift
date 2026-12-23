@@ -129,6 +129,10 @@ enum AccessibilityID {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
         static let location = "eventEdit.location"
+        static let startDate = "eventEdit.startDate"
+        static let startTime = "eventEdit.startTime"
+        static let endDate = "eventEdit.endDate"
+        static let endTime = "eventEdit.endTime"
         /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
         static let checkConsequences = "eventEdit.checkConsequences"
     }
