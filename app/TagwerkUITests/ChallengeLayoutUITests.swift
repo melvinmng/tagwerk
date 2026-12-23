@@ -75,6 +75,16 @@ class ChallengeLayoutTestCase: UITestCase {
             XCTAssertLessThanOrEqual(signs[0].frame.maxY, signs[2].frame.minY)
         }
         if prepared { XCTAssertTrue(app.buttons["Kamera öffnen"].firstMatch.exists) }
+        if kind == "colors" || kind == "memory" {
+            let alternative = app.buttons["Ersatzaufgabe"].firstMatch
+            let pause = app.buttons["wake.sound.pause"].firstMatch
+            XCTAssertTrue(alternative.isHittable && pause.isHittable)
+            XCTAssertGreaterThanOrEqual(alternative.frame.height, 44)
+            XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, pause.frame.minY)
+            if kind == "colors" {
+                XCTAssertTrue(app.staticTexts["Noch 3 goldene Felder antippen"].firstMatch.exists)
+            }
+        }
         try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)", for: [.textClipped, .contrast])
     }
 }

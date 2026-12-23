@@ -30419,12 +30419,32 @@
         }
       }
     },
+    "Noch %lld goldene Felder antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap %lld more gold tiles"
+          }
+        }
+      }
+    },
     "Noch ein Feld antippen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Tap one more tile"
+          }
+        }
+      }
+    },
+    "Noch ein goldenes Feld antippen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap one more gold tile"
           }
         }
       }

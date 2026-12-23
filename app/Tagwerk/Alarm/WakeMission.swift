@@ -23,49 +23,49 @@ struct WakeMission: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    if index < steps.count {
-                        let step = steps[index]
-                        challengeHeader
-                        if steps.count > 12 {
-                            ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
-                        } else if steps.count > 1 {
-                            HStack(spacing: 4) {
-                                ForEach(steps.indices, id: \.self) { position in
-                                    Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
-                                        .frame(height: 5)
-                                }
-                            }.accessibilityHidden(true)
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if index < steps.count {
+                            let step = steps[index]
+                            challengeHeader
+                            if steps.count > 12 {
+                                ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
+                            } else if steps.count > 1 {
+                                HStack(spacing: 4) {
+                                    ForEach(steps.indices, id: \.self) { position in
+                                        Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
+                                            .frame(height: 5)
+                                    }
+                                }.accessibilityHidden(true)
+                            }
+                            Label(step.kind.name, systemImage: step.kind.symbol)
+                                .font(.title2.bold()).multilineTextAlignment(.center)
+                                .accessibilityLabel(step.kind.name)
+                                .accessibilityAddTraits(.isHeader)
+                            WakePuzzle(step: step) {
+                                guard !finishing else { return }
+                                if index + 1 == steps.count { finish() } else { index += 1 }
+                            }
+                            .id(index).id(step.id)
+                            if step.kind != .math {
+                                Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
+                            }
+                        } else {
+                            confirmation
                         }
-                        Label(step.kind.name, systemImage: step.kind.symbol)
-                            .font(.title2.bold()).multilineTextAlignment(.center)
-                            .accessibilityLabel(step.kind.name)
-                            .accessibilityAddTraits(.isHeader)
-                        WakePuzzle(step: step) {
-                            guard !finishing else { return }
-                            if index + 1 == steps.count { finish() } else { index += 1 }
+                        if !run.preview && run.plan.options.limit > 0 {
+                            Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
                         }
-                        .id(index).id(step.id)
-                        if step.kind != .math {
-                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
-                        }
-                    } else {
-                        confirmation
                     }
-                    if !run.preview && run.plan.options.limit > 0 {
-                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
-                    }
+                    .frame(maxWidth: 480)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .disabled(finishing)
                 }
-                .frame(maxWidth: 480)
-                .padding()
-                .frame(maxWidth: .infinity)
-                .disabled(finishing)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+                .scrollDismissesKeyboard(.interactively)
                 WakeSoundControls(ringer: ringer, preview: run.preview)
             }
-            .scrollDismissesKeyboard(.interactively)
             .background(Daylight.night.ignoresSafeArea())
             .tint(Daylight.gold)
             .toolbar {
@@ -377,6 +377,13 @@ struct WakePuzzle: View {
         }
     }
 
+    private func tilePrompt(remaining: Int, memory: Bool) -> String {
+        if memory {
+            return remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen")
+        }
+        return remaining == 1 ? String(localized: "Noch ein goldenes Feld antippen") : String(localized: "Noch \(remaining) goldene Felder antippen")
+    }
+
     private var grid: some View {
         let memory = step.kind == .memory
         let goals = Set(cells.prefix(level + 1))
@@ -384,12 +391,11 @@ struct WakePuzzle: View {
             if memory && showing {
                 Text("Merke dir die markierten Felder.")
             } else {
-                let remaining = goals.count - marked.count
-                Text(remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen"))
+                Text(tilePrompt(remaining: goals.count - marked.count, memory: memory))
                     .font(.headline)
+                    .multilineTextAlignment(.center)
             }
             if !memory {
-                Text("Finde die goldenen Felder.")
                 Toggle("Formhilfe", isOn: $shapeAid)
                     .toggleStyle(.switch).tint(Daylight.gold)
             }
@@ -417,10 +423,12 @@ struct WakePuzzle: View {
                     .disabled(memory && showing)
                 }
             }
-            Label("Auswahl zurückgesetzt. Bitte erneut versuchen.", systemImage: "arrow.counterclockwise")
-                .foregroundStyle(Daylight.gold)
-                .opacity(failed ? 1 : 0)
-                .accessibilityHidden(!failed)
+            .frame(maxWidth: 344)
+            if failed {
+                Label("Auswahl zurückgesetzt. Bitte erneut versuchen.", systemImage: "arrow.counterclockwise")
+                    .foregroundStyle(Daylight.gold)
+                    .multilineTextAlignment(.center)
+            }
         }
         .task {
             try? await Task.sleep(for: .seconds(3))
