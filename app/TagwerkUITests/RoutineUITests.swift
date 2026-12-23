@@ -129,8 +129,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Belastet mich etwas?"].firstMatch.exists)
     }
 
-    /// RO12b: "Überspringen" goes on to the next step; the bar and the heading name it.
-    func testSkipAdvancesWithoutSaving() {
+    func testWeeklyPlanningHasOneForwardAction() {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
@@ -141,7 +140,8 @@ final class RoutineUITests: UITestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
         XCTAssertTrue(step("Schritt 1 von 5").waitForExistence(timeout: Self.timeout))
-        tapButton("Überspringen")
+        XCTAssertFalse(app.buttons["Überspringen"].exists)
+        tapButton("Weiter")
         XCTAssertTrue(step("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
     }
 }

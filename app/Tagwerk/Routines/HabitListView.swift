@@ -11,6 +11,29 @@ struct HabitListView: View {
     var body: some View {
         List {
             Section {
+                let active = model.habits.filter { $0.pausedSince == nil }.count
+                ProgressView(value: Double(active), total: Double(HabitRules.maximumActive)) {
+                    Text("\(active) von \(HabitRules.maximumActive) aktiv")
+                }
+                if !model.canAddHabit {
+                    Menu("Aktive verwalten") {
+                        ForEach(model.habits.filter { $0.pausedSince == nil }) { habit in
+                            Button(habit.name) { sheet = habit }
+                        }
+                    }
+                }
+                Button { creating = true } label: { Label("Gewohnheit anlegen", systemImage: "plus.circle") }
+                    .disabled(!model.canAddHabit)
+                if !model.missingSuggestions.isEmpty {
+                    Button { adoptingSuggestions = true } label: { Label("Vorschlag übernehmen", systemImage: "sparkles") }
+                        .disabled(!model.canAddHabit)
+                }
+            } footer: {
+                if !model.canAddHabit {
+                    Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
+                }
+            }
+            Section {
                 ForEach(model.habits) { habit in
                     Button { sheet = habit } label: {
                         HStack(spacing: 12) {
@@ -29,16 +52,6 @@ struct HabitListView: View {
                     var ids = model.habits.map(\.id)
                     ids.move(fromOffsets: source, toOffset: destination)
                     model.reorder(ids)
-                }
-                Button { creating = true } label: { Label("Gewohnheit anlegen", systemImage: "plus.circle") }
-                    .disabled(!model.canAddHabit)
-                if !model.missingSuggestions.isEmpty {
-                    Button { adoptingSuggestions = true } label: { Label("Vorschlag übernehmen", systemImage: "sparkles") }
-                        .disabled(!model.canAddHabit)
-                }
-            } footer: {
-                if !model.canAddHabit {
-                    Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
                 }
             }
         }

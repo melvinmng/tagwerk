@@ -42,6 +42,16 @@ struct TravelOverrideView: View {
     var body: some View {
         Form {
             Section {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(event.title).font(.headline)
+                    Text(event.start.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondaryText)
+                    if event.isRecurring {
+                        Label("Beim Sichern wählst du, für welche Termine die Änderung gilt.", systemImage: "repeat")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                }
+            }
+            Section {
                 modeRow(String(localized: "Automatisch"), detail: shown.map(TravelText.valueText), selected: mode == .automatic) {
                     mode = .automatic
                 }

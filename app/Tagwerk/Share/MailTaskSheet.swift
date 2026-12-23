@@ -14,6 +14,8 @@ struct MailTaskSheet: View {
     @State private var showsFullBody = false
     @FocusState private var followUpFocused: Bool
 
+    @State private var showsMail = false
+
     private var calendar: Calendar { environment.planning.calendar }
     /// Light purple behind a proposed field; a fill, so it does not carry any text.
     private static let suggestionTint = Color.purple.opacity(0.12)
@@ -61,18 +63,22 @@ struct MailTaskSheet: View {
     /// One section: subject, sender and date, the first lines of the mail, and the button for the summary.
     private var mailCard: some View {
         Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject).font(.headline)
-                if let byline {
-                    Text(byline).font(.subheadline).foregroundStyle(.secondaryText)
-                }
+            DisclosureGroup(isExpanded: $showsMail) {
                 if !model.bodyText.isEmpty { bodyText }
+                summaryControl
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject)
+                        .font(.headline).lineLimit(2)
+                    if let byline {
+                        Text(byline).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(2)
+                    }
+                }
             }
-            summaryControl
         } footer: {
             if case .failed(let message) = model.phase {
                 Text(message).foregroundStyle(.redText)
-            } else if environment.settings.mailSummaryConsent {
+            } else if showsMail && environment.settings.mailSummaryConsent {
                 Text("Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.")
             }
         }

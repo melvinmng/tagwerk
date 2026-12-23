@@ -28,6 +28,7 @@ final class ShoppingModel {
         var raised: [String] = []
         /// Names that could not be written.
         var failed: [String] = []
+        var failedIndices: [Int] = []
         /// Text of the first failure.
         var errorMessage: String?
     }
@@ -180,6 +181,7 @@ final class ShoppingModel {
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
             report.failed = items.map(\.name)
+            report.failedIndices = Array(items.indices)
             report.errorMessage = state == .accessDenied
                 ? TaskListModel.message(for: TaskWriteError.accessDenied)
                 : String(localized: "Es ist keine Einkaufsliste eingerichtet.")
@@ -188,7 +190,7 @@ final class ShoppingModel {
         // The loaded state is carried along item by item, so a name given twice in one input is created once.
         var open = Dictionary(openRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         var completed = Dictionary(completedRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
-        for item in items {
+        for (index, item) in items.enumerated() {
             let key = ShoppingName.key(item.name)
             guard !key.isEmpty else { continue }
             do {
@@ -226,6 +228,7 @@ final class ShoppingModel {
                 }
             } catch {
                 report.failed.append(item.name)
+                report.failedIndices.append(index)
                 if report.errorMessage == nil { report.errorMessage = TaskListModel.message(for: error) }
             }
         }

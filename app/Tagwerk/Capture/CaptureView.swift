@@ -479,8 +479,11 @@ private struct DaySummary: View {
         let totals = data.figures.totals
         switch tile {
         case .water:
-            metric("Wasser", "\(IntakeFormat.liters(totals.waterMilliliters)) / \(IntakeFormat.liters(plan.waterMilliliters))",
-                   progress: Double(totals.waterMilliliters) / Double(max(1, plan.waterMilliliters)), tint: .cyan)
+            let value = "\(IntakeFormat.liters(totals.waterMilliliters)) / \(IntakeFormat.liters(plan.waterMilliliters))"
+            metric("Wasser", value,
+                   progress: Double(totals.waterMilliliters) / Double(max(1, plan.waterMilliliters)), tint: .cyan,
+                   spokenLabel: String(localized: "Wasser"), spokenValue: value)
+                .accessibilityIdentifier(AccessibilityID.Capture.waterMetric)
         case .steps:
             stepsTile
         case .training:

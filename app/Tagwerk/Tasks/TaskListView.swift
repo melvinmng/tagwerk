@@ -263,7 +263,7 @@ struct TaskListView: View {
                 }
             }
             .sheet(item: $planningDateFor) { item in
-                RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
+                RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
                     Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
                 }
             }

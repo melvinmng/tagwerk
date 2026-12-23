@@ -3,13 +3,15 @@ import TagwerkCore
 
 /// Date picker for "Datum wählen …" when moving a task.
 struct RescheduleDateSheet: View {
+    let planning: Bool
     let item: TaskItem
     let calendar: Calendar
     let onPick: (DueDate) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var date: Date
 
-    init(item: TaskItem, calendar: Calendar, now: Date, onPick: @escaping (DueDate) -> Void) {
+    init(item: TaskItem, planning: Bool = false, calendar: Calendar, now: Date, onPick: @escaping (DueDate) -> Void) {
+        self.planning = planning
         self.item = item
         self.calendar = calendar
         self.onPick = onPick
@@ -18,24 +20,35 @@ struct RescheduleDateSheet: View {
 
     var body: some View {
         NavigationStack {
-            DatePicker("Datum", selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .environment(\.calendar, calendar)
-                .padding()
-                .navigationTitle("Verschieben")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(item.title).font(.headline)
+                    if planning, let due = item.due?.startDate(in: calendar) {
+                        LabeledContent("Fälligkeit", value: due.formatted(date: .abbreviated, time: .omitted))
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Fertig") {
-                            onPick(DueDate(date: date, includeTime: false, calendar: calendar))
-                            dismiss()
-                        }
+                    DatePicker("Datum", selection: $date, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                    Text(planning ? String(localized: "Nur der Plantag ändert sich.") : String(localized: "Nur die Fälligkeit ändert sich."))
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                    Button {
+                        onPick(DueDate(date: date, includeTime: false, calendar: calendar))
+                        dismiss()
+                    } label: {
+                        let day = date.formatted(date: .abbreviated, time: .omitted)
+                        Group {
+                            if planning { Text("Für \(day) einplanen") }
+                            else { Text("Fällig am \(day)") }
+                        }.frame(maxWidth: .infinity)
                     }
-                }
+                    .buttonStyle(.borderedProminent)
+                }.padding()
+            }
+            .environment(\.calendar, calendar)
+            .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+            }
         }
-        .presentationDetents([.medium, .large])
     }
 }

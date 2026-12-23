@@ -90,6 +90,16 @@ struct FoodPickerSection: View {
         let allFoods = environment.foods.foods()
         let results = FoodSearch.matching(allFoods, query: query)
         Section {
+            Button("Neues Lebensmittel", systemImage: "plus") { coordinator.startNewFood() }
+                .accessibilityIdentifier(AccessibilityID.Food.newButton)
+            // Always there: a food that is already stored is found without a connection and without the consent.
+            Button("Strichcode scannen", systemImage: "barcode.viewfinder") { coordinator.startScanning() }
+                .accessibilityIdentifier(AccessibilityID.FoodLookup.scanRow)
+            if environment.ai.isSignedIn {
+                Button("Etikett fotografieren", systemImage: "camera") { coordinator.startNewFood(withLabelPhoto: true) }
+            }
+        }
+        Section {
             if results.isEmpty {
                 Text(allFoods.isEmpty ? "Hier erscheinen Lebensmittel, die du anlegst: mit Werten je 100 g, je 100 ml oder je Stück."
                                       : "Kein Lebensmittel passt zu deiner Suche.")
@@ -118,14 +128,6 @@ struct FoodPickerSection: View {
                 }
             }
             onlineSearchRow
-            Button("Neues Lebensmittel", systemImage: "plus") { coordinator.startNewFood() }
-                .accessibilityIdentifier(AccessibilityID.Food.newButton)
-            // Always there: a food that is already stored is found without a connection and without the consent.
-            Button("Strichcode scannen", systemImage: "barcode.viewfinder") { coordinator.startScanning() }
-                .accessibilityIdentifier(AccessibilityID.FoodLookup.scanRow)
-            if environment.ai.isSignedIn {
-                Button("Etikett fotografieren", systemImage: "camera") { coordinator.startNewFood(withLabelPhoto: true) }
-            }
         } footer: {
             Text("Tippe auf ein Lebensmittel und gib die Menge ein. Wische nach links, um es zu bearbeiten oder zu löschen.")
         }

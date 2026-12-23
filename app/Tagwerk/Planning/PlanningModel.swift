@@ -1568,15 +1568,19 @@ final class PlanningModel {
         set { settings.prefersTimelineList = !newValue }
     }
 
-    /// Moves a block to `toStartMinutes` (snapped to 15 min, kept inside the day) on `day`, keeping its length.
-    /// Moving to another day also moves the task's planned day.
-    func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
+    /// Shared by the preview and the write so snapping and day boundaries agree.
+    func movedBlockInterval(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) -> DateInterval {
         let dayStart = day.startDate(in: calendar)
         let length = Int(block.end.timeIntervalSince(block.start) / 60)
         let range = clampedBlock(startMinutes: snapped(minutes: toStartMinutes), duration: length, dayLength: dayLength(day))
         let start = dayStart.addingTimeInterval(TimeInterval(range.lowerBound * 60))
+        return DateInterval(start: start, duration: TimeInterval(range.count * 60))
+    }
+
+    func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
+        let target = movedBlockInterval(block, toStartMinutes: toStartMinutes, on: day)
         do {
-            _ = try calendarStore.moveBlock(id: block.id, to: start, end: start.addingTimeInterval(TimeInterval(range.count * 60)),
+            _ = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
                                             expectedVersion: block.version)
             if PlanDay(date: block.start, calendar: calendar) != day, let taskID = resolvedLinks[block.id]?.taskID
                 ?? block.url.flatMap(TaskLinkURL.parse) {

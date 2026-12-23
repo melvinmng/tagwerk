@@ -141,10 +141,19 @@ struct ShoppingModelTests {
         #expect(store.records.values.first { $0.title == "Hefe" }?.notes == "2")
     }
 
+    @Test func add_reportsFailedPositionsForRetry() async {
+        store.failingSaveIDs = ["milk"]
+        let entries = ShoppingInputParser.entries("2 Milch und 3 Tee, 4 Milch")
+        let report = await model.add(entries.map(\.item))
+        #expect(report.failedIndices.map { entries[$0].source } == ["2 Milch", "4 Milch"])
+        #expect(report.added == ["Tee"])
+    }
+
     @Test func add_listMissing_writesNothing() async {
         store.listInfos.removeAll { $0.id == "shop" }
         await model.reload()
         let report = await model.add([ParsedItem(name: "Kaffee", quantity: nil)])
+        #expect(report.failedIndices == [0])
         #expect(model.state == .listMissing && store.createCount == 0 && report.failed == ["Kaffee"])
         #expect(report.errorMessage != nil)
         #expect(model.openItems.isEmpty && model.completedItems.isEmpty)

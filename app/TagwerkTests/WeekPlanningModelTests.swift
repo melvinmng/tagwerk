@@ -154,6 +154,8 @@ struct WeekPlanningModelTests {
         #expect(model.plannedWeek == PlanDay(year: 2026, month: 11, day: 16))
         #expect(model.deadlineTasks.map(\.title) == ["Überfällig", "Diese Woche"])
         #expect(model.deadlineEvents.map(\.title) == ["Abgabe Bericht", "Klausur"])
+        #expect(model.deadlines.map(\.title) == ["Überfällig", "Abgabe Bericht", "Diese Woche", "Klausur"])
+        #expect(model.deadlines.filter { $0.day < model.today }.map(\.title) == ["Überfällig"])
     }
 
     @Test func weekPlanning_planStep_opensThePlannedWeekInPlanen() async {

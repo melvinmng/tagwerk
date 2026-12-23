@@ -93,7 +93,7 @@ struct LeftoverSheet: View {
             }
             Button { isDeciding = true } label: {
                 optionLabel(title: String(localized: "Einzeln entscheiden"), subtitle: LeftoverSheetText.taskList(tasks.map(\.title)),
-                            symbol: "list.bullet")
+                            symbol: "list.bullet", navigates: true)
             }
         } header: {
             Text(LeftoverSheetText.header(count: tasks.count, minutes: neededMinutes))
@@ -104,7 +104,7 @@ struct LeftoverSheet: View {
         }
     }
 
-    private func optionLabel(title: String, subtitle: String?, symbol: String) -> some View {
+    private func optionLabel(title: String, subtitle: String?, symbol: String, navigates: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
@@ -112,7 +112,12 @@ struct LeftoverSheet: View {
                 if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondaryText) }
             }
             Spacer()
-            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            if navigates {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            } else {
+                Text("\(tasks.count)").font(.headline.monospacedDigit())
+                    .padding(8).background(.tint.opacity(0.12), in: Capsule())
+            }
         }
         .contentShape(Rectangle())
     }

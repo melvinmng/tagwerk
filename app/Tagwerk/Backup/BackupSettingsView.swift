@@ -112,7 +112,10 @@ struct BackupSettingsView: View {
                                value: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
             }
             Button { makeBackup(service) } label: { Label("Jetzt sichern", systemImage: "square.and.arrow.up") }
-            Button { isChoosingFile = true } label: { Label("Wiederherstellen …", systemImage: "arrow.counterclockwise") }
+            Button { isChoosingFile = true } label: {
+                Label("Wiederherstellen", systemImage: "arrow.counterclockwise")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

@@ -40,6 +40,8 @@ struct ProductSearchView: View {
 
     @Environment(AppEnvironment.self) private var environment
     @State private var model: ProductSearchModel?
+    @State private var draft: FoodEditSheet.Seed?
+    @State private var savedDraft = false
     @State private var started = false
     @FocusState private var queryFocused: Bool
 
@@ -57,6 +59,14 @@ struct ProductSearchView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen", action: close) }
+            }
+            .sheet(item: $draft, onDismiss: {
+                if savedDraft { close() }
+            }) { seed in
+                FoodEditSheet(seed: seed) { _ in
+                    savedDraft = true
+                    onFoodSaved()
+                }
             }
             .navigationDestination(for: ProductCandidate.self) { candidate in
                 ProductPreviewView(candidate: candidate, onFoodSaved: {
@@ -119,6 +129,11 @@ struct ProductSearchView: View {
             Section {
                 Text("Nichts gefunden. Versuch andere Wörter oder lege das Lebensmittel selbst an.")
                     .font(.subheadline).foregroundStyle(.secondaryText)
+                Button("„\(model.trimmedQuery)“ anlegen") {
+                    draft = FoodEditSheet.Seed(suggestedName: model.trimmedQuery)
+                }
+                .disabled(model.trimmedQuery.isEmpty)
+                Button("Suche ändern") { queryFocused = true }
             }
         case .results:
             Section {

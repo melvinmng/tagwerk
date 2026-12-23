@@ -15,6 +15,7 @@ final class WeekPlanningModel {
         var id: String { "\(day.dayKey)|\(title)" }
     }
 
+    let today: PlanDay
     let reviewedWeek: PlanDay
     let plannedWeek: PlanDay
     /// The weekly review, moved to the reviewed week: it carries the numbers and the reflection of that week.
@@ -33,6 +34,7 @@ final class WeekPlanningModel {
     init(weekReview: WeekReviewModel, calendar: Calendar = .tagwerk, now: () -> Date = Date.init,
          tasks: @escaping () -> [TaskItem], deadlineEvents: @escaping (ClosedRange<PlanDay>) async -> [DeadlineEvent]) {
         let today = PlanDay(date: now(), calendar: calendar)
+        self.today = today
         self.weekReview = weekReview
         self.calendar = calendar
         self.tasks = tasks
@@ -112,7 +114,21 @@ final class WeekPlanningModel {
         deadlineEvents = await loadDeadlineEvents(range).sorted { ($0.day, $0.title) < ($1.day, $1.title) }
     }
 
-    /// "KI-Wochenplan erstellen" and "Selbst planen": "Planen" in the week view of the planned week.
+    struct Deadline {
+        let title: String
+        let day: PlanDay
+        let isEvent: Bool
+    }
+
+    var deadlines: [Deadline] {
+        let tasks = deadlineTasks.compactMap { task in
+            task.due.map { Deadline(title: task.title, day: PlanDay($0), isEvent: false) }
+        }
+        let events = deadlineEvents.map { Deadline(title: $0.title, day: $0.day, isEvent: true) }
+        return (tasks + events).sorted { $0.day < $1.day }
+    }
+
+    /// Opens the calendar for the planned week.
     func openPlanWeek() {
         saveReflection()
         weekReview.planNextWeek()

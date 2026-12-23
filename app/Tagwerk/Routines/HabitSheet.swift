@@ -28,20 +28,11 @@ struct HabitSheet: View {
                             if value.count > HabitRules.nameLimit { name = String(value.prefix(HabitRules.nameLimit)) }
                         }
                 }
-                Section("Symbol") {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 8) {
-                        ForEach(HabitText.symbols, id: \.self) { candidate in
-                            Button { symbol = candidate } label: {
-                                Image(systemName: candidate)
-                                    .font(.title3)
-                                    .frame(width: 44, height: 44)
-                                    .background(symbol == candidate ? Color.accentColor.opacity(0.2) : Color.clear, in: .rect(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(HabitText.symbolName(candidate))
-                            .accessibilityAddTraits(symbol == candidate ? .isSelected : [])
-                        }
-                    }
+                Section {
+                    ValueStepper("Tage pro Woche", value: $daysPerWeek, in: 1...7) { "\($0)" }
+                    DatePicker("Zählt ab", selection: $start, in: startRange, displayedComponents: .date)
+                } footer: {
+                    Text("7 bedeutet täglich. Quote: erfüllte Tage ÷ Zieltage, höchstens 100 %. Serie bei weniger als 7: Wochen in Folge mit erreichtem Ziel.")
                 }
                 Section {
                     let taken = model.takenSources(excluding: habit?.id)
@@ -66,11 +57,20 @@ struct HabitSheet: View {
                 } footer: {
                     Text(HabitText.sourceFooter)
                 }
-                Section {
-                    ValueStepper("Tage pro Woche", value: $daysPerWeek, in: 1...7) { "\($0)" }
-                    DatePicker("Zählt ab", selection: $start, in: startRange, displayedComponents: .date)
-                } footer: {
-                    Text("7 bedeutet täglich. Quote: erfüllte Tage ÷ Zieltage, höchstens 100 %. Serie bei weniger als 7: Wochen in Folge mit erreichtem Ziel.")
+                Section("Symbol") {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 8) {
+                        ForEach(HabitText.symbols, id: \.self) { candidate in
+                            Button { symbol = candidate } label: {
+                                Image(systemName: candidate)
+                                    .font(.title3)
+                                    .frame(width: 44, height: 44)
+                                    .background(symbol == candidate ? Color.accentColor.opacity(0.2) : Color.clear, in: .rect(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(HabitText.symbolName(candidate))
+                            .accessibilityAddTraits(symbol == candidate ? .isSelected : [])
+                        }
+                    }
                 }
                 if habit != nil {
                     Section {

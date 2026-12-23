@@ -3561,6 +3561,16 @@
         }
       }
     },
+    "%lld hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add %lld"
+          }
+        }
+      }
+    },
     "%lld hinzugefügt": {
       "localizations": {
         "en": {
@@ -3925,6 +3935,16 @@
         }
       }
     },
+    "%lld verarbeitet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld processed"
+          }
+        }
+      }
+    },
     "%lld verschieben · %@ entlastet": {
       "localizations": {
         "de": {
@@ -3979,6 +3999,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld sections read"
+          }
+        }
+      }
+    },
+    "%lld von %lld Artikeln": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld items"
           }
         }
       }
@@ -6116,6 +6146,16 @@
         }
       }
     },
+    "Aktive verwalten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage active habits"
+          }
+        }
+      }
+    },
     "Aktiviere zusätzlich die Sicherung in den Finanzeinstellungen.": {
       "localizations": {
         "en": {
@@ -7985,6 +8025,16 @@
         }
       }
     },
+    "Antworten sind freiwillig und werden beim Verlassen gespeichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answers are optional and saved when you leave this step."
+          }
+        }
+      }
+    },
     "Antworten vorlesen": {
       "localizations": {
         "en": {
@@ -9760,6 +9810,7 @@
       }
     },
     "Beides öffnet „Planen“ in der Woche, die du planst. Den KI-Plan startest du dort mit dem KI-Knopf; von hier wird nichts gesendet.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9795,6 +9846,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "When planning, an expected duration in minutes is also sent for each task, derived from your earlier measurements. The measurements themselves and the labels stay on your iPhone. You can turn this off under Settings › Focus timer."
+          }
+        }
+      }
+    },
+    "Beim Sichern wählst du, für welche Termine die Änderung gilt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you save, choose which events to apply the change to."
           }
         }
       }
@@ -11137,6 +11198,16 @@
         }
       }
     },
+    "Danach im Entwurf · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining in draft · %lld"
+          }
+        }
+      }
+    },
     "Danach kannst du den Termin mit „Rückgängig“ wieder entfernen.": {
       "localizations": {
         "en": {
@@ -11263,6 +11334,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The end isn’t after the start."
+          }
+        }
+      }
+    },
+    "Das Ende muss nach dem Beginn liegen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The end must be after the start."
           }
         }
       }
@@ -15060,6 +15141,16 @@
         }
       }
     },
+    "Ein Strich bedeutet unbekannt, nicht 0.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A dash means unknown, not 0."
+          }
+        }
+      }
+    },
     "Ein Teil der Aktivitätsenergie aus Health erhöht dein Tagesbudget. Geräte schätzen sie eher zu hoch, deshalb zählt voreingestellt die Hälfte. Das Kalorienziel gilt für einen Tag ohne angerechnete Aktivität.": {
       "localizations": {
         "en": {
@@ -18394,6 +18485,16 @@
         }
       }
     },
+    "Fällig am %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due on %@"
+          }
+        }
+      }
+    },
     "Fällig am %@. Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.": {
       "localizations": {
         "en": {
@@ -18410,6 +18511,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due in this period"
+          }
+        }
+      }
+    },
+    "Fälligkeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due date"
           }
         }
       }
@@ -18460,6 +18571,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due date · changes the source"
+          }
+        }
+      }
+    },
+    "Fälligkeit ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change due date"
           }
         }
       }
@@ -18542,6 +18663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Adds an item to the shopping list without opening Tagwerk."
+          }
+        }
+      }
+    },
+    "Für %@ einplanen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule for %@"
           }
         }
       }
@@ -22305,6 +22436,16 @@
         }
       }
     },
+    "In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan manually or start the AI plan in week view. Opening it sends nothing."
+          }
+        }
+      }
+    },
     "In die Sicherung aufnehmen": {
       "localizations": {
         "en": {
@@ -22774,6 +22915,7 @@
       }
     },
     "KI-Wochenplan erstellen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -23600,6 +23742,7 @@
       }
     },
     "Keine Fälligkeiten in der neuen Woche.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -24045,6 +24188,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Keine weiteren Fälligkeiten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No more deadlines."
           }
         }
       }
@@ -26823,6 +26976,16 @@
         }
       }
     },
+    "Mit der Verpackung abgleichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check against the package"
+          }
+        }
+      }
+    },
     "Mit einem Titel rechnet die Probe, was der Termin kostet.": {
       "localizations": {
         "en": {
@@ -29263,6 +29426,26 @@
         }
       }
     },
+    "Nur der Plantag ändert sich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the planned day changes."
+          }
+        }
+      }
+    },
+    "Nur die Fälligkeit ändert sich.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the due date changes."
+          }
+        }
+      }
+    },
     "Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.": {
       "localizations": {
         "en": {
@@ -29722,6 +29905,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No %@"
+          }
+        }
+      }
+    },
+    "Ohne Angabe gelten 60 Minuten.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The default is 60 minutes."
           }
         }
       }
@@ -32968,6 +33161,7 @@
       }
     },
     "Selbst planen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -34990,6 +35184,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Looking for alternatives …"
+          }
+        }
+      }
+    },
+    "Suche ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit search"
           }
         }
       }
@@ -37700,6 +37904,7 @@
       }
     },
     "Vom Etikett gelesen. Bitte vergleiche die Werte mit der Verpackung, bevor du sicherst. Ein leeres Feld ist unbekannt, nicht 0.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39531,6 +39736,7 @@
       }
     },
     "Wiederherstellen …": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39939,6 +40145,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weeks"
+          }
+        }
+      }
+    },
+    "Wochenansicht öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open week view"
           }
         }
       }
@@ -45385,6 +45601,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” alone demands %lld min with a focus length of %lld min."
+          }
+        }
+      }
+    },
+    "„%@“ anlegen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create “%@”"
           }
         }
       }
