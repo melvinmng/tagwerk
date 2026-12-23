@@ -137,11 +137,17 @@ struct VoiceChoiceView: View {
         Button {
             environment.voiceOutput.speakSample(voiceID: voiceID, language: language)
         } label: {
-            Label(isPlaying ? LocalizedStringKey("Stopp") : LocalizedStringKey("Probe"), systemImage: isPlaying ? "stop.fill" : "play.fill")
-                .font(.subheadline.weight(.medium))
-                .frame(minHeight: 32)
+            HStack(spacing: 8) {
+                Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: isPlaying ? String(localized: "Stopp") : String(localized: "Probe"),
+                                  style: .subheadline, color: UIColor(Color.assistantAccent), compact: true, bold: true)
+            }
+            .frame(minHeight: 32)
         }
         .secondaryFormAction()
+        .tint(Color.assistantAccent)
         .accessibilityLabel(isPlaying ? String(localized: "Probe beenden") : sampleLabel(voiceID == nil ? nil : voice))
     }
 

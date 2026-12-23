@@ -7,7 +7,8 @@ import CoreMotion
 extension WakeChallenge {
     var symbol: String {
         switch self {
-        case .colors: "square.grid.3x3.fill"
+        // The system menu reads square.grid.3x3.fill as "Small Grid" in place of the action title.
+        case .colors: "square.grid.3x3.middle.filled"
         case .typing: "keyboard"
         case .math: "plus.forwardslash.minus"
         case .symbol: "questionmark.square"
@@ -621,7 +622,7 @@ struct WakeEditor: View {
                 Label {
                     Text(kind.name)
                 } icon: {
-                    Image(systemName: kind.symbol).accessibilityHidden(true)
+                    Image(systemName: kind.symbol).accessibilityLabel(Text(kind.name))
                 }
             }
             .accessibilityLabel(Text(kind.name))
