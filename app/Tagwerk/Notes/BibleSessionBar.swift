@@ -43,7 +43,8 @@ struct BibleSessionBar: View {
     }
 
     private func running(_ model: BibleSessionEndModel) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let expanded = asking?.sessionID == model.sessionID
+        return VStack(alignment: .leading, spacing: 8) {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 10))
@@ -52,16 +53,25 @@ struct BibleSessionBar: View {
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Abschließen") {
-                    if model.asksForEnd { asking = asking?.sessionID == model.sessionID ? nil : model } else { complete(model) }
+                Button {
+                    if model.asksForEnd { asking = expanded ? nil : model } else { complete(model) }
+                } label: {
+                    if expanded {
+                        Label("Einklappen", systemImage: "chevron.up").labelStyle(.iconOnly)
+                    } else {
+                        Text("Abschließen")
+                    }
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)
                 .layoutPriority(1)
                 .accessibilityIdentifier("bibleSession.complete")
             }
-            if asking?.sessionID == model.sessionID {
-                BibleSessionEndForm(model: model) { complete(model) }
+            if expanded {
+                ViewThatFits(in: .vertical) {
+                    BibleSessionEndForm(model: model) { complete(model) }.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { BibleSessionEndForm(model: model) { complete(model) } }
+                }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -165,8 +175,13 @@ struct BibleSessionEndSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(model.runningTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
+            }
         }
         .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(380), .large])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 }

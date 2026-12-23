@@ -40,6 +40,14 @@ struct NotesListTextTests {
         #expect(footer(note(kind: .morning, dayKey: nil, updated: at(17, 7))) == "Tagesstart · 17.11.")
     }
 
+    @Test func editorSeparatesTheOriginAndDate() {
+        let study = note(kind: .bibleStudy, updated: at(19, 8, 12))
+        let heading = NotesListView.editorHeading(for: study, now: now, calendar: calendar)
+        #expect(heading.title == "Bible Study")
+        #expect(heading.detail == "heute 08:12")
+        #expect(footer(study) == "Bible Study · heute 08:12")
+    }
+
     @Test func lockedPreview_text() {
         #expect(NotesListView.lockedPreview() == "Gesperrt")
     }

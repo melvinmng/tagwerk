@@ -121,6 +121,10 @@ final class NoteLockUITests: NoteLockUITestCase {
         let undo = app.buttons["Rückgängig"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", Self.giftTitle)).firstMatch.exists)
+        let draft = app.textFields["Neue Notiz"].firstMatch.exists
+            ? app.textFields["Neue Notiz"].firstMatch : app.textViews["Neue Notiz"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.timeout) && draft.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, draft.frame.minY)
         try Self.exportLayout(app, screen: "Notizen › Rückgängig")
         undo.tap()
         XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))

@@ -96,6 +96,9 @@ final class BibleStudyUITests: BibleStudyUITestCase {
         let confirm = app.buttons["bibleSession.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "The question \"Bis wohin gelesen?\" did not open")
         XCTAssertTrue(confirm.label.hasPrefix("Abschließen · 4,1–"), "The button names the offered end: \(confirm.label)")
+        let collapse = app.buttons["bibleSession.complete"].firstMatch
+        XCTAssertEqual(collapse.label, "Einklappen")
+        XCTAssertFalse(collapse.frame.intersects(confirm.frame))
         try Self.exportLayout(app, screen: "Bible Study › Abschließen")
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Sitzung abgeschlossen ✓"].waitForExistence(timeout: Self.timeout), "The bar did not confirm the end")

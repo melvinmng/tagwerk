@@ -190,6 +190,7 @@ struct NotesListView: View {
         }
         // The notes chat from this list; not in "Zuletzt gelöscht" and not in a private folder.
         .noteAssistantEntry(NoteAssistantEntry.Target(scope: scope), store: store)
+        .undoCapsuleHost(.sheet)
         .safeAreaInset(edge: .bottom) {
             if allowsCapture, !editMode.isEditing { captureBar }
             if editMode.isEditing && !isTrash && !selection.isEmpty {
@@ -543,10 +544,11 @@ struct NotesListView: View {
                             save(draft, dictated: draftWasDictated)
                         } label: {
                             Image(systemName: "arrow.up.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .touchTargetLabel()
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(Color.accentColor)
-                        .frame(minHeight: 44)
                         .accessibilityLabel("Notiz sichern")
                     }
                 }
@@ -619,26 +621,30 @@ extension NotesListView {
     /// Own notes: when they were changed last ("heute 08:12", "Dienstag" within the last six days, "12. Nov."),
     /// with "· diktiert" for dictated ones. Thought notes: their origin and day ("Tagesabschluss · 18.11.").
     static func footer(for note: NoteRecord, now: Date, calendar: Calendar) -> String {
+        let header = editorHeading(for: note, now: now, calendar: calendar)
+        return note.kind == .free ? header.detail : "\(header.title) · \(header.detail)"
+    }
+
+    /// Keep the origin and date separate in the editor toolbar, while the list still shows a single line.
+    static func editorHeading(for note: NoteRecord, now: Date, calendar: Calendar) -> (title: String, detail: String) {
         switch note.kind {
         case .free:
             let date = relativeDate(note.updatedAt, now: now, calendar: calendar)
-            return note.wasDictated ? String(localized: "\(date) · diktiert") : date
-        case .journal:
+            return (String(localized: "Notiz"), note.wasDictated ? String(localized: "\(date) · diktiert") : date)
+        case .journal, .dream:
             let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            return String(localized: "Tagebuch") + " · " + DateText.numericDay(day, calendar: calendar)
+            let title = note.kind == .journal ? String(localized: "Tagebuch") : String(localized: "Dream Log")
+            return (title, DateText.numericDay(day, calendar: calendar))
         case .bibleStudy:
-            return String(localized: "Bible Study") + " · " + relativeDate(note.updatedAt, now: now, calendar: calendar)
-        case .dream:
-            let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            return String(localized: "Dream Log") + " · " + DateText.numericDay(day, calendar: calendar)
+            return (String(localized: "Bible Study"), relativeDate(note.updatedAt, now: now, calendar: calendar))
         case .morning, .evening:
             let origin = note.kind == .morning ? String(localized: "Tagesstart") : String(localized: "Tagesabschluss")
             let day = note.dayKey.flatMap(NoteDayKey.day) ?? PlanDay(date: note.createdAt, calendar: calendar)
-            let text = "\(origin) · \(DateText.numericDay(day, calendar: calendar))"
+            let date = DateText.numericDay(day, calendar: calendar)
             switch note.derivedActionCount {
-            case ...0: return text
-            case 1: return text + " · " + String(localized: "1 Aufgabe daraus")
-            default: return text + " · " + String(localized: "\(note.derivedActionCount) Aufgaben daraus")
+            case ...0: return (origin, date)
+            case 1: return (origin, date + " · " + String(localized: "1 Aufgabe daraus"))
+            default: return (origin, date + " · " + String(localized: "\(note.derivedActionCount) Aufgaben daraus"))
             }
         }
     }

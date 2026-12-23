@@ -66,7 +66,7 @@ struct NoteEditorView: View {
             if isConcealed {
                 // Nothing of the note is loaded while it is hidden: the text only reaches this page after the unlock.
                 LockedContentView(kind: .note) { _ = await lock.unlock(reason: NoteLock.reason) }
-                    .navigationTitle(title(of: note))
+                    .navigationTitle("Notiz")
                     .navigationBarTitleDisplayMode(.inline)
             } else {
                 editorBody(note)
@@ -84,7 +84,8 @@ struct NoteEditorView: View {
     }
 
     private func editorBody(_ note: NoteRecord?) -> some View {
-        content
+        let heading = note.map { NotesListView.editorHeading(for: $0, now: .now, calendar: environment.planning.calendar) }
+        return content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let note, mode == .view, isRecipeNote(note) {
                     Button {
@@ -96,7 +97,8 @@ struct NoteEditorView: View {
                     }.buttonStyle(.bordered).padding(.horizontal).background(.background)
                 }
             }
-            .navigationTitle(title(of: note))
+            .navigationTitle(heading?.title ?? String(localized: "Notiz"))
+            .navigationSubtitle(heading?.detail ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // The running Bible Study session of this note (BS1b); it takes no space without one.
             .safeAreaInset(edge: .top, spacing: 0) { BibleSessionBar(noteID: noteID, store: store, saveText: saveText) }
@@ -108,7 +110,7 @@ struct NoteEditorView: View {
                     // The page shows; a tap on its text writes. "Fertig" is the way back.
                     if mode == .edit {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Fertig") { finishEditing() }
+                            Button("Fertig", systemImage: "checkmark") { finishEditing() }.labelStyle(.iconOnly)
                         }
                     }
                 } else {
@@ -407,11 +409,5 @@ struct NoteEditorView: View {
     private func gratitude(of note: NoteRecord?) -> [String] {
         guard let note, note.kind == .morning, let day = note.dayKey.flatMap(NoteDayKey.day) else { return [] }
         return environment.routines.value(day).gratitude
-    }
-
-    /// Thought notes name their origin and day; kind and day cannot be changed here.
-    private func title(of note: NoteRecord?) -> String {
-        guard let note, note.kind != .free else { return String(localized: "Notiz") }
-        return NotesListView.footer(for: note, now: .now, calendar: environment.planning.calendar)
     }
 }

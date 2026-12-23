@@ -32,14 +32,8 @@ struct BibleStudyStartSheet: View {
             .navigationTitle("Bible Study starten")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                // The same answer as "Heute nicht" of the reminder: today's reminder goes and does not come back (#306).
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Heute nicht") {
-                        Task { await environment.skipBibleStudyToday() }
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("bibleStudy.skipToday")
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
             }
             .onAppear {
@@ -51,7 +45,8 @@ struct BibleStudyStartSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
     private func form(_ model: BibleStudyStartModel) -> some View {
@@ -80,13 +75,23 @@ struct BibleStudyStartSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { start(selected) } label: {
-                Text(selected.startTitle).frame(maxWidth: .infinity, minHeight: 44)
+            VStack(spacing: 4) {
+                Button { start(selected) } label: {
+                    Text(selected.startTitle).frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("bibleStudy.start")
+                // Skip today's reminder only on explicit request. Closing the sheet leaves it intact.
+                Button {
+                    Task { await environment.skipBibleStudyToday() }
+                    dismiss()
+                } label: {
+                    Text("Heute nicht").frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("bibleStudy.skipToday")
             }
-            .buttonStyle(.borderedProminent)
-            .padding(.horizontal, 16).padding(.vertical, 8)
-            .background(.bar)
-            .accessibilityIdentifier("bibleStudy.start")
+            .padding(.horizontal, 16).padding(.top, 8)
+            .background(Color(.systemGroupedBackground))
         }
     }
 
