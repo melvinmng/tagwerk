@@ -69,7 +69,7 @@ struct VoiceSettingsView: View {
                 Picker("Antworten vorlesen", selection: $settings.voiceReadAloud) {
                     ForEach(ReadAloudPolicy.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                 }
-                Toggle("Änderungen ansagen", isOn: $settings.voiceAnnounceActions)
+                WrappingToggle("Änderungen ansagen", isOn: $settings.voiceAnnounceActions)
                 voiceLink(.german, selection: $settings.voiceGermanVoiceID)
                 voiceLink(.english, selection: $settings.voiceEnglishVoiceID)
                 VStack(alignment: .leading) {

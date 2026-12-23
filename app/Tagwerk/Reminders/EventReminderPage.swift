@@ -18,6 +18,14 @@ struct EventReminderPage: View {
     let title: String
     @Environment(AppEnvironment.self) private var environment
 
+    private func reminderHeader(_ title: LocalizedStringResource, symbol: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(.secondaryText).accessibilityHidden(true)
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
     var body: some View {
         Form {
             VStack(alignment: .leading, spacing: 5) {
@@ -69,13 +77,13 @@ struct EventReminderPage: View {
             ReminderSelectionRows(model: deadline.list, subject: .deadline, calendar: calendar, quietContext: quietContext,
                                   duplicateOffsets: Set(matches.map(\.offset)))
         } header: {
-            Label("Tagwerk-Mitteilungen", systemImage: "bell").foregroundStyle(.secondaryText)
+            reminderHeader("Tagwerk-Mitteilungen", symbol: "bell")
         } footer: {
             let base = String(localized: "Kommen als Mitteilung von Tagwerk. Ruhezeiten und Fokus-Filter gelten.")
             if let note = ReminderSelectionRows.quietNote(model: deadline.list, quietContext: quietContext, calendar: calendar) {
-                Text(base + " " + note).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: base + " " + note, style: .footnote, color: UIColor(Color.secondaryText))
             } else {
-                Text(base).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: base, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
         Section {
@@ -94,10 +102,10 @@ struct EventReminderPage: View {
                 if deadline.calendarAlarms.offsets.isEmpty { Text("Keine").foregroundStyle(.secondaryText) }
             }
         } header: {
-            Label("Hinweise im Kalender (Apple)", systemImage: "alarm").foregroundStyle(.secondaryText)
+            reminderHeader("Hinweise im Kalender (Apple)", symbol: "alarm")
         } footer: {
             if let reason = deadline.calendarAlarmsReadOnlyReason {
-                Text(reason).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: reason, style: .footnote, color: UIColor(Color.secondaryText))
             } else {
                 Text("Gehören zum Kalendertermin und erscheinen auf allen Geräten. Ruhezeiten gelten dafür nicht.")
                     .foregroundStyle(.secondaryText)
@@ -127,10 +135,10 @@ struct EventReminderPage: View {
             }
             if model.calendarAlarms.offsets.isEmpty { Text("Keine").foregroundStyle(.secondaryText) }
         } header: {
-            Label("Hinweise im Kalender (Apple)", systemImage: "alarm").foregroundStyle(.secondaryText)
+            reminderHeader("Hinweise im Kalender (Apple)", symbol: "alarm")
         } footer: {
             if let reason = model.calendarAlarmsReadOnlyReason {
-                Text(reason).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: reason, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
     }
@@ -145,9 +153,9 @@ struct EventReminderPage: View {
                 ReminderSelectionRows(model: notifications.list, subject: .event, defaultSwitchTitle: nil, calendar: calendar,
                                       quietContext: quietContext)
             } header: {
-                Label("Tagwerk-Mitteilungen", systemImage: "bell").foregroundStyle(.secondaryText)
+                reminderHeader("Tagwerk-Mitteilungen", symbol: "bell")
             } footer: {
-                Text(notificationsFooter(for: notifications, quietContext: quietContext)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: notificationsFooter(for: notifications, quietContext: quietContext), style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
     }

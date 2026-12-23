@@ -28,7 +28,7 @@ struct FocusSettingsView: View {
                     Text("Eigene").tag(FocusPreset.custom)
                 }
                 .pickerStyle(.segmented)
-                Toggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
+                WrappingToggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
                 ValueStepper("Fokus", value: $settings.focusWorkMinutes, in: 5...120, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
                 if settings.focusUsesPomodoro {

@@ -68,7 +68,12 @@ final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
 final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testAi() throws { try inspect(.ai) }
     func testAiVoice() throws { try inspect(.aiVoice) }
-    func testAiPrivacy() throws { try inspect(.aiPrivacy) }
+    func testAiPrivacy() throws {
+        try inspect(.aiPrivacy)
+        let example = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "„Mit KI planen“")).firstMatch
+        scrollTo(example)
+        XCTAssertTrue(example.exists, "The notice must refer to the planning action that contacts the assistant")
+    }
     func testSiri() throws { try inspect(.siri) }
     func testFocus() throws { try inspect(.focus) }
     func testReminderDefaults() throws { try inspect(.reminderDefaults) }

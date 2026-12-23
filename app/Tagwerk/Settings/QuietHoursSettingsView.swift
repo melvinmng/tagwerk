@@ -78,8 +78,7 @@ struct QuietHoursSettingsView: View {
                 Text("Fokus-Filter")
                     .foregroundStyle(.secondaryText)
             } footer: {
-                Text("Hält Mitteilungen auch während eines iOS-Fokus zurück, zum Beispiel „Arbeiten“.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Hält Mitteilungen auch während eines iOS-Fokus zurück, zum Beispiel „Arbeiten“.")
             }
         }
         .navigationTitle("Ruhezeiten")

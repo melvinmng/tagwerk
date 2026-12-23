@@ -63,3 +63,21 @@ struct WrappingTextLabel: UIViewRepresentable {
         return CGSize(width: compact ? min(width, ceil(fitted.width)) : width, height: ceil(fitted.height))
     }
 }
+
+/// Keep the entire label legible next to the switch and expose one native toggle to VoiceOver.
+struct WrappingToggle: View {
+    private let title: LocalizedStringResource
+    @Binding private var isOn: Bool
+
+    init(_ title: LocalizedStringResource, isOn: Binding<Bool>) {
+        self.title = title
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            WrappingTextLabel(text: String(localized: title))
+        }
+        .accessibilityLabel(Text(title))
+    }
+}

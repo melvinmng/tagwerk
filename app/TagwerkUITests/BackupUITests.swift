@@ -45,6 +45,9 @@ final class BackupUITests: UITestCase {
         let restore = app.buttons["Wiederherstellen"].firstMatch
         XCTAssertTrue(restore.isHittable)
         XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
+        let inclusion = app.switches["Tagebuch und Bible Study einschließen"].firstMatch
+        XCTAssertTrue(inclusion.isHittable)
+        XCTAssertLessThanOrEqual(inclusion.frame.maxY, app.tabBars.firstMatch.frame.minY)
         try audit("Einstellungen › Datensicherung")
 
         openRow("Was wird gesichert?", in: "Datensicherung")
