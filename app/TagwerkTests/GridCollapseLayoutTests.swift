@@ -35,6 +35,21 @@ struct GridCollapseLayoutTests {
         #expect(detail(width: 45, start: nil) == "11:33–12:03")
     }
 
+    @MainActor
+    @Test func longNarrowEntriesKeepBothEndsOfTheirTimeRange() {
+        let font = UIFont.systemFont(ofSize: 11)
+        func display(_ height: CGFloat, width: CGFloat, start: String, end: String) -> String {
+            let fit = TimelineEntryFit(height: height, titleLine: 15, detailLine: 14)
+            return TimelineEntryFit.visibleDetail(start + "–" + end, suffix: " · Deadline", start: start,
+                                                  width: width, font: font,
+                                                  canWrap: fit.fitsSecondTimeLine(height: height, titleLine: 15, detailLine: 14))
+        }
+        #expect(display(148, width: 48, start: "10:00", end: "12:30") == "10:00–\n12:30")
+        #expect(display(148, width: 72, start: "10:00 AM", end: "12:30 PM") == "10:00 AM–\n12:30 PM")
+        #expect(display(34, width: 48, start: "10:00", end: "10:30") == "10:00")
+        #expect(display(148, width: 30, start: "10:00", end: "12:30") == "10:00")
+    }
+
     @Test func demoOverlap_needsThreeColumns() {
         #expect((columns(for: demoOverlap).max() ?? 0) + 1 == 3)
         #expect(overlapGroups(for: demoOverlap) == [[0, 1, 2]])

@@ -373,6 +373,7 @@ struct CapacityCard: View {
                         }
                     }
                     Image(systemName: "slider.horizontal.3")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .foregroundStyle(.secondaryText)
                         .frame(width: 36, height: 36)
                         .background(.quaternary, in: Circle())

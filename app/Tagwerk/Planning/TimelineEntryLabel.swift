@@ -8,15 +8,28 @@ struct TimelineEntryFit: Equatable {
     let verticalInset: CGFloat
     var inline: Bool { titleLines == 0 }
 
-    /// Prefer a complete time range over a truncated range with the start of a status label.
-    /// A narrow column can still show the start, while VoiceOver keeps the full range.
-    static func visibleDetail(_ detail: String, suffix: String, start: String?, width: CGFloat, font: UIFont) -> String {
-        func fits(_ text: String) -> Bool {
-            ceil((text as NSString).size(withAttributes: [.font: font]).width) + 1 <= width
+    /// Match the visible text's scale limit. A tall, narrow appointment has room for both
+    /// ends of the interval on separate lines, including any AM/PM markers.
+    static func visibleDetail(_ detail: String, suffix: String, start: String?, width: CGFloat,
+                              font: UIFont, canWrap: Bool = false) -> String {
+        func fits(_ text: String, scale: CGFloat = 1) -> Bool {
+            ceil((text as NSString).size(withAttributes: [.font: font]).width * scale) + 1 <= width
         }
         if !suffix.isEmpty && fits(detail + suffix) { return detail + suffix }
-        if let start, !fits(detail) { return start }
-        return detail
+        guard let start, !fits(detail, scale: 0.9) else { return detail }
+        let prefix = start + "–"
+        if canWrap && detail.hasPrefix(prefix) {
+            let end = String(detail.dropFirst(prefix.count))
+            if !end.isEmpty && fits(prefix) && fits(end) { return prefix + "\n" + end }
+        }
+        return start
+    }
+
+    /// The grid cannot grow with the text. Leave room for the title, both insets and line spacing.
+    func fitsSecondTimeLine(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat) -> Bool {
+        guard !inline else { return false }
+        let used = 2 * verticalInset + CGFloat(titleLines) * ceil(titleLine) + 1
+        return used + 2 * ceil(detailLine) + 2 <= height
     }
 
     /// Keep a full-width title in an hour slot even with the largest text setting. A modest
@@ -78,6 +91,7 @@ struct TimelineEntryLabel: View {
         let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
         let small = TimelineEntryFit.detailFont(height: height, titleLine: caption.lineHeight, preferred: preferred)
         let fit = TimelineEntryFit(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
+        let trailing: CGFloat = width < 100 ? 3 : 6
         Group {
             if fit.inline {
                 inline(caption: caption)
@@ -93,15 +107,20 @@ struct TimelineEntryLabel: View {
                         bell
                     }
                     .font(.system(size: caption.pointSize, weight: .semibold))
-                    Text(TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: width - 12, font: small))
-                        .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText).lineLimit(1)
+                    let canWrap = fit.fitsSecondTimeLine(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
+                    let time = TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime,
+                                                             width: width - 6 - trailing, font: small, canWrap: canWrap)
+                    Text(time)
+                        .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText)
+                        .lineLimit(time.contains("\n") ? 2 : 1)
                         .minimumScaleFactor(0.9)
                         .accessibilityLabel(spokenDetail)
                 }
                 .padding(.vertical, fit.verticalInset)
             }
         }
-        .padding(.horizontal, 6)
+        .padding(.leading, 6)
+        .padding(.trailing, trailing)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: fit.inline ? .leading : .topLeading)
     }
 
