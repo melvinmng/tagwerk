@@ -131,7 +131,7 @@ class WatchdogTests(unittest.TestCase):
         self.assertIn("tests: 0 passed, 0 failed", result.stdout)
 
     @staticmethod
-    def test_case_script(*cases):
+    def make_case_script(*cases):
         """A shell script that prints `Test Case` lines: (name, outcome) with outcome "passed", "failed" or "timeout" (a failure that
         comes with the XCTest message for a UI query that the app did not answer)."""
         lines = []
@@ -145,7 +145,7 @@ class WatchdogTests(unittest.TestCase):
 
     def test_testsInARowThatFailWithQueryTimeouts_stopTheRun(self):
         started = time.monotonic()
-        script = self.test_case_script(("testA", "passed"), ("testB", "timeout"), ("testC", "timeout"), ("testD", "timeout"))
+        script = self.make_case_script(("testA", "passed"), ("testB", "timeout"), ("testC", "timeout"), ("testD", "timeout"))
         result = self.run_watchdog(["/bin/sh", "-c", script], "--query-timeout-streak", "3")
         self.assertEqual(result.returncode, 124, result.stdout + result.stderr)
         self.assertLess(time.monotonic() - started, 40)
@@ -155,7 +155,7 @@ class WatchdogTests(unittest.TestCase):
         self.assertTrue((self.diagnostics_folder() / "host.txt").exists())
 
     def test_queryTimeoutStreak_isBrokenByAPassedTestOrAnotherFailure(self):
-        script = self.test_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "passed"), ("t4", "timeout"), ("t5", "timeout"),
+        script = self.make_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "passed"), ("t4", "timeout"), ("t5", "timeout"),
                                        ("t6", "failed"), ("t7", "timeout"), ("t8", "timeout"))
         script = script.replace("; sleep 60", "")
         result = self.run_watchdog(["/bin/sh", "-c", script], "--query-timeout-streak", "3")
@@ -163,7 +163,7 @@ class WatchdogTests(unittest.TestCase):
         self.assertFalse(self.diag.exists())
 
     def test_queryTimeoutStreak_isOffByDefault(self):
-        script = self.test_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "timeout"), ("t4", "timeout")).replace("; sleep 60", "")
+        script = self.make_case_script(("t1", "timeout"), ("t2", "timeout"), ("t3", "timeout"), ("t4", "timeout")).replace("; sleep 60", "")
         result = self.run_watchdog(["/bin/sh", "-c", script])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
