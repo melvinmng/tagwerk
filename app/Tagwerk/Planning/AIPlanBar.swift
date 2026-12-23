@@ -305,6 +305,7 @@ struct PlanResultSheet: View {
                 }
             }
             .navigationTitle("Ergebnis der Planung")
+            .opaqueNavigationBar()
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: PlanSuggestion.self) { suggestion in
                 SuggestionDetail(suggestion: suggestion, onDone: { path.removeAll() })
@@ -333,9 +334,9 @@ struct UnscheduledRow: View {
                 WrappingTextLabel(text: entry.title, style: .headline)
                 let details = [facts.priority?.text, facts.moveTarget?.text, facts.due?.text, facts.effort].compactMap { $0 }
                 if !details.isEmpty {
-                    WrappingTextLabel(text: details.joined(separator: " · "), style: .caption1)
+                    WrappingTextLabel(text: details.joined(separator: " · "), style: .subheadline)
                 }
-                WrappingTextLabel(text: entry.reason, style: .caption1, color: UIColor(named: "TextSecondary") ?? .label)
+                WrappingTextLabel(text: entry.reason, style: .subheadline, color: UIColor(Color.secondaryText))
             }
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
         }

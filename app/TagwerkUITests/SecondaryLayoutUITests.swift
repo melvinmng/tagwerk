@@ -83,6 +83,19 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
         XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
     }
+    func testPlanResultLargeText() throws {
+        try inspect("planResult", title: "Ergebnis der Planung", largeText: true)
+        let accept = app.buttons["Übernehmen"].firstMatch
+        let dismiss = app.buttons["Verwerfen"].firstMatch
+        scrollTo(accept)
+        scrollTo(dismiss)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(accept.isHittable && dismiss.isHittable)
+        XCTAssertLessThan(accept.frame.maxY, dismiss.frame.minY)
+        XCTAssertGreaterThan(dismiss.frame.width, app.frame.width * 0.6)
+        try Self.exportLayout(app, screen: "AX3/dark Ergebnis der Planung › Entscheidungen")
+    }
+
     func testPlanDiscussion() throws {
         try inspect("planDiscussion", title: "Alle Vorschläge besprechen")
         for text in ["Alles früher am Tag", "Weniger am Abend", "Gleichmäßiger verteilen"] {
