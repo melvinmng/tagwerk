@@ -112,14 +112,11 @@ struct BackupSettingsView: View {
                 LabeledContent("Mit Passwort verschlüsseln",
                                value: environment.settings.backupEncryptionEnabled ? String(localized: "Ein") : String(localized: "Aus"))
             }
-            Button { makeBackup(service) } label: { Label("Jetzt sichern", systemImage: "square.and.arrow.up") }
+            Button { makeBackup(service) } label: {
+                FormActionLabel("Jetzt sichern", systemImage: "square.and.arrow.up")
+            }
             Button { isChoosingFile = true } label: {
-                Label {
-                    WrappingTextLabel(text: String(localized: "Wiederherstellen"), color: UIColor(Color.accentColor))
-                } icon: {
-                    Image(systemName: "arrow.counterclockwise")
-                }
-                .frame(minHeight: 44)
+                FormActionLabel("Wiederherstellen", systemImage: "arrow.counterclockwise")
             }
         }
     }
@@ -142,8 +139,7 @@ struct BackupSettingsView: View {
             Text("Automatisch")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Andere Dateien im Ordner rührt Tagwerk nicht an. Gelöscht werden nur ältere Dateien mit dem Namen „Tagwerk-Sicherung-…“.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Andere Dateien im Ordner rührt Tagwerk nicht an. Gelöscht werden nur ältere Dateien mit dem Namen „Tagwerk-Sicherung-…“.")
         }
     }
 
@@ -163,8 +159,8 @@ struct BackupSettingsView: View {
             Text("Inhalt")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text(contentFooter(encrypted: settings.backupEncryptionEnabled))
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: contentFooter(encrypted: settings.backupEncryptionEnabled),
+                              style: .footnote, color: UIColor(Color.secondaryText))
         }
     }
 
@@ -188,8 +184,7 @@ struct BackupSettingsView: View {
             Text("Vor dem Wiederherstellen")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie liegt verborgen im Sicherungsordner, sonst nur auf diesem iPhone.")
-                .foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie liegt verborgen im Sicherungsordner, sonst nur auf diesem iPhone.")
         }
     }
 

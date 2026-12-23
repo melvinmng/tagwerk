@@ -64,6 +64,35 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         try Self.exportLayout(app, screen: "Einstellungen › Sprachauswahl")
     }
     func testBackup() throws { try inspect(.backup) }
+
+    func testBackupActionsAndRetentionAtLargestSize() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.backup", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
+        guard app.navigationBars["Datensicherung"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing backup settings")
+        }
+        let restore = app.buttons["Wiederherstellen"].firstMatch
+        dragUntilClearOfBars(restore, towardsTopWhileAbsent: false, what: "Restore")
+        XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: "AX5/dark Datensicherung › Aktionen", for: [.textClipped])
+
+        let copies = app.cells.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sicherheitskopien'")).firstMatch
+        dragUntilClearOfBars(copies, towardsTopWhileAbsent: false, what: "Safety copies")
+        copies.tap()
+        guard app.navigationBars["Sicherheitskopien"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing safety copies")
+        }
+        let contents = app.descendants(matching: .any)["backup.copies.contents"].firstMatch
+        let retention = app.descendants(matching: .any)["backup.copies.retention"].firstMatch
+        dragUpUntilHittable(contents)
+        XCTAssertTrue(contents.exists && contents.label.contains("Bible Study"))
+        try AuditAllowlist.audit(app, screen: "AX5/dark Sicherheitskopien › Inhalt", for: [.textClipped])
+        dragUntilClearOfBars(retention, towardsTopWhileAbsent: false, what: "Retention policy")
+        XCTAssertLessThanOrEqual(contents.frame.maxY, retention.frame.minY)
+        XCTAssertGreaterThan(retention.frame.height, 44)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX5/dark Sicherheitskopien › Aufbewahrung")
+    }
 }
 
 final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {

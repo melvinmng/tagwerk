@@ -8984,6 +8984,16 @@
         }
       }
     },
+    "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copies on this iPhone stay here until you delete them."
+          }
+        }
+      }
+    },
     "Auf einen Tag einplanen": {
       "localizations": {
         "en": {
@@ -9000,6 +9010,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move to tomorrow"
+          }
+        }
+      }
+    },
+    "Aufbewahrung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retention"
           }
         }
       }
@@ -14881,6 +14901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The chosen voice is no longer on this iPhone. Tagwerk reads with the best downloaded voice."
+          }
+        }
+      }
+    },
+    "Die letzten %lld Kopien bleiben bis zu %lld Tage im Sicherungsordner.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days."
           }
         }
       }
@@ -40028,6 +40058,16 @@
         }
       }
     },
+    "Vor dem Wiederherstellen sichert Tagwerk den aktuellen Stand. Die Kopie enthält immer Tagebuch und Bible Study.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before restoring, Tagwerk saves a copy of the current data. It always includes your journal and Bible Study."
+          }
+        }
+      }
+    },
     "Vor der Schlafzeit": {
       "localizations": {
         "en": {
@@ -40039,6 +40079,7 @@
       }
     },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Die letzten %lld bleiben, höchstens %lld Tage. Sie enthalten immer auch Tagebuch und Bible Study.": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -40055,6 +40096,7 @@
       }
     },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie bleiben, bis du sie löschst, und enthalten immer auch Tagebuch und Bible Study.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

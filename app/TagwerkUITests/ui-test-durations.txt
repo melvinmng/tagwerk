@@ -33,7 +33,7 @@ AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
 AssistantReviseAllUITests 70
-BackupUITests 125
+BackupUITests 145
 BibleReadingPlanLargeTextUITests 250
 BibleReadingPlanProgressUITests 805
 BibleReadingPlanUITests 250
@@ -133,4 +133,4 @@ PrivacyLayoutUITests 755
 ProposalLayoutUITests 425
 PuzzleLayoutUITests 270
 SetupLayoutUITests 130
-SourceSettingsLayoutUITests 290
+SourceSettingsLayoutUITests 390

@@ -22,16 +22,24 @@ struct SafetyCopiesView: View {
         List {
             Section {
                 if copies.isEmpty {
-                    Text("Noch keine Sicherheitskopien.").foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Noch keine Sicherheitskopien."), color: UIColor(Color.secondaryText))
                 }
                 ForEach(copies) { copy in
                     row(copy, service: service)
                 }
-            } header: {
-                Text(headerText).foregroundStyle(.secondaryText).textCase(nil)
             } footer: {
-                Text(locationText)
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: locationText, style: .footnote, color: UIColor(Color.secondaryText))
+            }
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    WrappingTextLabel(text: String(localized: "Vor dem Wiederherstellen sichert Tagwerk den aktuellen Stand. Die Kopie enthält immer Tagebuch und Bible Study."),
+                                      style: .subheadline, identifier: "backup.copies.contents")
+                    WrappingTextLabel(text: retentionText, style: .subheadline, color: UIColor(Color.secondaryText),
+                                      identifier: "backup.copies.retention")
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Aufbewahrung").foregroundStyle(.secondaryText)
             }
         }
         .opaqueNavigationBar()
@@ -78,10 +86,10 @@ struct SafetyCopiesView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var headerText: String {
+    private var retentionText: String {
         isInBackupFolder
-            ? String(localized: "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Die letzten \(BackupRules.keptSafetyCopies) bleiben, höchstens \(BackupRules.safetyCopyRetentionDays) Tage. Sie enthalten immer auch Tagebuch und Bible Study.")
-            : String(localized: "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Sie bleiben, bis du sie löschst, und enthalten immer auch Tagebuch und Bible Study.")
+            ? String(localized: "Die letzten \(BackupRules.keptSafetyCopies) Kopien bleiben bis zu \(BackupRules.safetyCopyRetentionDays) Tage im Sicherungsordner.")
+            : String(localized: "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.")
     }
 
     private func detail(_ copy: SafetyCopy) -> String {

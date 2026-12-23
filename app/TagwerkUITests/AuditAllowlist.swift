@@ -702,17 +702,14 @@ enum AuditAllowlist {
             + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
             + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
         Entry(auditType: .dynamicType, labels: [
-            "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*", "Noch keine Sicherheitskopien\\.", "(?s)Kein Sicherungsordner gewählt\\. .*",
+            "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*",
         ], screens: backupScreens, reason:
-            "Headers, footers and the empty-state row of the backup pages use text styles (`footnote`, body) that scale; the audit still reports "
-            + "a partial lack of support, as it does for the footers of the recipe screens above. Not measured at AX5 for these pages: "
-            + "device test list (Dynamic Type at the largest size on all four pages)."),
+            "The password settings use scalable text styles for the header and the footer. The audit sometimes reports "
+            + "only partial support for Dynamic Type, as it does for the other footers above."),
         Entry(auditType: .textClipped, labels: [
-            "(?s)Gilt für „Jetzt sichern“.*", "(?s)Vor jedem Wiederherstellen legt Tagwerk .*", "(?s)Kein Sicherungsordner gewählt\\. .*",
+            "(?s)Gilt für „Jetzt sichern“.*",
         ], screens: backupScreens, reason:
-            "The audit warns that these texts \"may be clipped at larger Dynamic Type sizes\": a long footer of the password page and the header and "
-            + "footer of the list of safety copies, plain `Text` in a `Section` without a line limit, so they wrap. Not measured at AX5 for these "
-            + "pages: device test list (Dynamic Type at the largest size on all four pages)."),
+            "The long footer of the password page may be reported as clipped at larger sizes. It wraps without a line limit."),
 
         // MARK: Default reminders (KE3b)
         Entry(auditType: .dynamicType, labels: [
