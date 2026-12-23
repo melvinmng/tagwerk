@@ -29,6 +29,11 @@ class SecondaryLayoutTestCase: UITestCase {
         } else if page == "planDiscussion" {
             XCTAssertTrue(app.staticTexts["Complete the quarterly progress report for the entire project"].firstMatch.exists)
         }
+        if page.hasSuffix("Consent") || page == "assistantNotes" {
+            let close = app.buttons["consent.close"].firstMatch
+            XCTAssertTrue(close.isHittable, "The disclosure cannot be dismissed at the top")
+            XCTAssertEqual(close.label, "Schließen")
+        }
         let screen = page.hasPrefix("proposal") ? "Vorschlag › \(page)" : "Details › \(title)"
         try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
     }
@@ -182,7 +187,7 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
     func testMealConsent() throws { try inspect("mealConsent", title: "Mit ChatGPT schätzen") }
     func testLabelConsent() throws { try inspect("labelConsent", title: "Etikett mit ChatGPT lesen") }
-    func testLookupConsent() throws { try inspect("lookupConsent", title: "Online-Suche in Open Food Facts", largeText: true) }
+    func testLookupConsent() throws { try inspect("lookupConsent", title: "Open Food Facts", largeText: true) }
     func testGoalConsent() throws { try inspect("goalConsent", title: "Ziele mit ChatGPT planen") }
 }
 
@@ -379,7 +384,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }
     func testSortConsent() throws { try inspect("sortConsent", title: "Mit ChatGPT sortieren") }
     func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
-    func testMailConsent() throws { try inspect("mailConsent", title: "Mails von ChatGPT zusammenfassen") }
+    func testMailConsent() throws { try inspect("mailConsent", title: "Mail zusammenfassen") }
     func testParked() throws { try inspect("parked", title: "Geteilt") }
 }
 

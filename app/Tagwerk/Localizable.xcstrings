@@ -27422,6 +27422,16 @@
         }
       }
     },
+    "Mail zusammenfassen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Summarise email"
+          }
+        }
+      }
+    },
     "Mail, Teilen, Aufgabenvorschlag": {
       "localizations": {
         "en": {
@@ -31972,6 +31982,16 @@
         }
       }
     },
+    "Open Food Facts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Food Facts"
+          }
+        }
+      }
+    },
     "Open Food Facts bekommt von deinem Anschluss gerade zu viele Anfragen. Warte etwa eine Minute und versuch es noch einmal.": {
       "localizations": {
         "en": {
@@ -33924,6 +33944,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search recipes"
+          }
+        }
+      }
+    },
+    "Rezepte mit ChatGPT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipes with ChatGPT"
           }
         }
       }

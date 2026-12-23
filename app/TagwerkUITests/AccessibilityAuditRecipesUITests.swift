@@ -89,6 +89,7 @@ class RecipeScreensAuditCase: UITestCase {
         try Self.exportLayout(app, screen: "Rezept anlegen › Rezepttext")
         tapScrolling("Rezept holen")
         waitFor("Einverstanden")
+        XCTAssertTrue(app.buttons["consent.close"].firstMatch.isHittable)
         // The decline button is the lowest control of the sheet (below the fold in the large text size): audit only when it exists.
         waitFor("Nicht jetzt")
         try audit("Rezept anlegen (Einwilligung)")

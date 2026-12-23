@@ -135,6 +135,22 @@ final class FoodLookupUITests: UITestCase {
         XCTAssertFalse(app.buttons[AccessibilityID.FoodLookup.agreeButton].firstMatch.exists, "The consent showed for an invalid code")
     }
 
+    func testBarcodeClosingTheDisclosureDoesNotGrantConsent() {
+        openBarcodeSheet()
+        submitBarcode(Self.unknownBarcode)
+        let close = app.buttons["consent.close"].firstMatch
+        guard close.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing close action") }
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        let create = app.buttons[AccessibilityID.FoodLookup.scanCreateFood].firstMatch
+        XCTAssertTrue(create.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.FoodLookup.results].exists)
+        waitUntilGone(close)
+        tapButton(AccessibilityID.FoodLookup.scanAgain)
+        submitBarcode(Self.knownBarcode)
+        XCTAssertTrue(close.waitForExistence(timeout: Self.timeout), "Closing the disclosure must not grant access for the next scan")
+    }
+
     /// A food that carries the code is found without the consent and without a connection: the amount sheet opens straight away.
     func testBarcode_ownFood_opensAmountSheetWithoutConsent() {
         openBarcodeSheet()
