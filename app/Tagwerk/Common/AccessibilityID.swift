@@ -349,6 +349,7 @@ enum AccessibilityID {
     }
 
     enum WeekReview {
+        static let steps = "weekReview.steps"
         /// The link from the weight section of the weekly review to "Verlauf und Ziele".
         static let trendLink = "weekReview.trendLink"
         /// The line under the weight figures when the week holds no measurement.

@@ -50,22 +50,23 @@ final class FriendsManageUITests: FriendsUITestCase {
     func testDetailShowsHistoryAndDeletesAnEntry() {
         openFriends()
         openFriend("Jonas")
-        XCTAssertEqual(historyRows.count, 3, "The history of Jonas does not show his three entries")
-        XCTAssertFalse(app.buttons[AccessibilityID.Friends.detailShowAll].exists, "\"Alle n Einträge\" shows for three entries")
         let before = statusText.label
         XCTAssertTrue(before.contains("vor 3 Wochen"), "The status does not name the last meeting: \(before)")
-        // The newest entry is the meeting three weeks ago.
-        historyRows.firstMatch.swipeLeft()
-        let delete = app.buttons["Löschen"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: Self.timeout), "The swipe offers no \"Löschen\"")
-        delete.tap()
-        eventually("The status did not change after deleting the newest meeting") { self.statusText.label != before }
+        // The reminder actions and note precede the history. Let the list load the entire short history.
+        scrollTo(historyRows.element(boundBy: 2))
+        waitUntilScreenIsStable()
+        XCTAssertEqual(historyRows.count, 3, "The history of Jonas does not show his three entries")
+        XCTAssertFalse(app.buttons[AccessibilityID.Friends.detailShowAll].exists, "\"Alle n Einträge\" shows for three entries")
+        dragUntilClearOfBars(historyRows.firstMatch, towardsTopWhileAbsent: true, what: "The most recent meeting")
+        fullSwipeLeft(historyRows.firstMatch)
+        eventually("The full swipe did not delete just the newest meeting") { self.historyRows.count == 2 && self.undoButton.exists }
+        dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")
         XCTAssertTrue(statusText.label.contains("vor 6 Wochen"), "The status does not name the meeting before: \(statusText.label)")
-        XCTAssertEqual(historyRows.count, 2)
-        tapButton("Rückgängig")
-        eventually("Undo should restore the meeting and the previous status") {
-            self.historyRows.count == 3 && self.statusText.label == before
-        }
+        undoButton.tap()
+        eventually("Undo did not restore the previous status") { self.statusText.label == before }
+        scrollTo(historyRows.element(boundBy: 2))
+        waitUntilScreenIsStable()
+        XCTAssertEqual(historyRows.count, 3, "Undo did not restore the meeting")
     }
 
     func testCustomRhythmChangesTheLamp() {

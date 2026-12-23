@@ -120,7 +120,7 @@ struct CaptureView: View {
             .allowsHitTesting(false)
     }
 
-    /// Quick entry and the latest editable record precede the daily totals.
+    /// Keep the updated totals in view when a meal or a preset drink is logged.
     private func dayList(_ data: CaptureDay) -> some View {
         ScrollViewReader { proxy in
             List {
@@ -136,6 +136,9 @@ struct CaptureView: View {
                     }
                 }
                 RoutinesSection(model: environment.routines, day: data.day)
+                Section {
+                    DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
+                }
                 if data.hasEntries {
                     Section {
                         HStack {
@@ -149,9 +152,6 @@ struct CaptureView: View {
                         }
                         recentEntry(data)
                     }
-                }
-                Section {
-                    DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
                 }
                 if model.showsHealthCard {
                     Section { HealthCard(model: model) }

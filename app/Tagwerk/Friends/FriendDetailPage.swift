@@ -220,6 +220,8 @@ struct FriendDetailPage: View {
                         if !row.note.isEmpty { Text(row.note).font(.subheadline).foregroundStyle(.secondaryText) }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .swipeActions(edge: .trailing) {
                     Button(role: .destructive) { environment.friendsStore.deleteContact(row.id, undo: environment.undo) } label: {
