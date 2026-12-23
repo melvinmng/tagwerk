@@ -461,14 +461,23 @@ struct EntrySheet: View {
     // MARK: Helpers
 
     private func stepRow(_ title: String, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            Button { step(-15) } label: { Image(systemName: "minus") }
+        let controls = HStack(spacing: 8) {
+            Button { step(-15) } label: { Image(systemName: "minus").frame(minWidth: 24, minHeight: 28) }
                 .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten früher oder kürzer")
             Text(value).monospacedDigit().frame(minWidth: 64)
-            Button { step(15) } label: { Image(systemName: "plus") }
+            Button { step(15) } label: { Image(systemName: "plus").frame(minWidth: 24, minHeight: 28) }
                 .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten später oder länger")
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 8)
+                controls
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                controls
+            }
         }
     }
 
@@ -537,14 +546,21 @@ struct TaskLinkPicker: View {
     @State private var search = ""
 
     var body: some View {
-        List(filtered) { task in
-            Button(task.title) {
+        let items = filtered
+        List(items) { task in
+            Button {
                 Task {
                     await model.link(eventID: eventID, to: task.id)
                     onDone()
                 }
-            }
+            } label: { TaskChoiceLabel(task: task, symbol: "link") }
             .foregroundStyle(.primary)
+        }
+        .overlay {
+            if items.isEmpty {
+                if search.isEmpty { ContentUnavailableView("Keine offenen Aufgaben", systemImage: "checkmark.circle") }
+                else { ContentUnavailableView.search(text: search) }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .searchable(text: $search, prompt: "Aufgabe suchen")
@@ -555,5 +571,29 @@ struct TaskLinkPicker: View {
         let open = sortedTasks(model.taskList.items.filter { !$0.isCompleted }, calendar: model.calendar)
         guard !search.isEmpty else { return open }
         return open.filter { $0.title.localizedCaseInsensitiveContains(search) }
+    }
+}
+
+/// Include the source when several lists or projects have identically named tasks.
+struct TaskChoiceLabel: View {
+    let task: TaskItem
+    let symbol: String
+
+    var body: some View {
+        let path = ([task.container.name] + task.subContainers.map(\.name)).filter { !$0.isEmpty }.joined(separator: " · ")
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.title)
+                if !path.isEmpty { Text(path).font(.caption).foregroundStyle(.secondaryText) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Image(systemName: symbol).font(.callout).foregroundStyle(.tint).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(task.title)
+        .accessibilityValue(path)
     }
 }

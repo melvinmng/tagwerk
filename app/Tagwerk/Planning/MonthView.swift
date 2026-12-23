@@ -223,10 +223,10 @@ private struct PlanTaskPicker: View {
         NavigationStack {
             let sections = model.unplannedSections(search: search)
             List(sections.dueInRange + sections.other) { task in
-                Button(task.title) {
+                Button {
                     Task { await model.assign(task.id, to: day) }
                     dismiss()
-                }
+                } label: { TaskChoiceLabel(task: task, symbol: "calendar.badge.plus") }
                 .foregroundStyle(.primary)
             }
             .overlay {

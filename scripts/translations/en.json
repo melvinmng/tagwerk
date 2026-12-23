@@ -4617,5 +4617,7 @@
   "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.": "Check your GitHub sign-in and project permissions.",
   "Erwartete Einnahmen": "Expected income",
   "Schätzung in 12 Monaten: %@": "12-month estimate: %@",
-  "Abzug für fällige Posten": "Due items deducted"
+  "Abzug für fällige Posten": "Due items deducted",
+  "Keine offenen Aufgaben": "No open tasks",
+  "Keine passenden Termine": "No matching events"
 }

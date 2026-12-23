@@ -165,12 +165,19 @@ private struct MarkReassignSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(filtered) { event in
+            let items = filtered
+            List(items) { event in
                 Button {
                     Task { await model.reassignMark(orphan, to: event) }
                     dismiss()
                 } label: { EventPickRow(event: event, model: model) }
                     .foregroundStyle(.primary)
+            }
+            .overlay {
+                if items.isEmpty {
+                    if search.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
+                    else { ContentUnavailableView.search(text: search) }
+                }
             }
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $search, prompt: "Termin suchen")
@@ -244,13 +251,14 @@ struct EventPickRow: View {
         let text = DeadlineText(calendar: model.calendar)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(event.title + (event.isRecurring ? " ↻" : "")).lineLimit(2)
+                Text(event.title + (event.isRecurring ? " ↻" : "")).fixedSize(horizontal: false, vertical: true)
                 Text(timeText(text) + (model.calendarTitle(event.calendarID).map { " · " + $0 } ?? ""))
                     .font(.caption).foregroundStyle(.secondaryText)
             }
             Spacer()
             if isLinked { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
         }
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
@@ -340,16 +348,22 @@ struct EventLinkPicker: View {
     @State private var candidates: [CalendarEvent] = []
 
     var body: some View {
+        let items = filtered
         List {
             Section(rangeTitle) {
-                ForEach(filtered) { event in
+                ForEach(items) { event in
                     Button { pick(event, linked: linkedIDs.contains(event.id)) } label: {
                         EventPickRow(event: event, model: model, isLinked: linkedIDs.contains(event.id))
                     }
                     .foregroundStyle(.primary)
                 }
-                if filtered.isEmpty { Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText) }
+                if items.isEmpty && search.isEmpty {
+                    Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText)
+                }
             }
+        }
+        .overlay {
+            if items.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .scrollDismissesKeyboard(.interactively)
         .searchable(text: $search, prompt: "Termin suchen")
