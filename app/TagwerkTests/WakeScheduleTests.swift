@@ -13,6 +13,8 @@ private final class WakeTestScheduler: WakeScheduling {
     var omitNextRegistration = false
     var readsFail = false
     var rejectWrites = false
+    var deferred: CheckedContinuation<Void, Never>?
+    var pause = false
 
     func requestAccess() async throws -> Bool {
         accessRequests += 1
@@ -26,6 +28,7 @@ private final class WakeTestScheduler: WakeScheduling {
 
     func schedule(_ ticket: WakeTicket, plan: WakePlan) async throws {
         if rejectWrites { throw WakeScheduleError.unconfirmed }
+        if pause { await withCheckedContinuation { deferred = $0 } }
         writes.append(ticket)
         if omitNextRegistration {
             omitNextRegistration = false
@@ -157,7 +160,11 @@ struct WakeScheduleTests {
         let fired = try #require(system.writes.first)
         system.live.removeAll()
         let atWake = open(after: 3601)
-        await atWake.dismissSimple(fired.id)
+        await atWake.begin(fired.id)
+        let run = try #require(atWake.active)
+        let backup = try #require(system.writes.last)
+        #expect(backup.recovery == true)
+        #expect(await atWake.finish(run))
         let check = try #require(system.writes.last)
         #expect(check.followUp)
         #expect(atWake.nextFollowUp(after: start)?.date == check.date)
@@ -167,12 +174,12 @@ struct WakeScheduleTests {
         system.live.removeAll()
         let beforeCheck = open(after: 3840)
         await beforeCheck.restoreSeries()
-        #expect(system.writes == [fired, check, check])
+        #expect(system.writes == [fired, backup, check, check])
         system.live.removeAll()
         let afterCheck = open(after: 3902)
         await afterCheck.restoreSeries()
         #expect(system.live.isEmpty)
-        #expect(system.writes.count == 3)
+        #expect(system.writes.count == 4)
     }
 
     @Test func snoozeKeepsItsLimitAndCanBeCancelledWithTheOwningPlan() async throws {
@@ -180,7 +187,10 @@ struct WakeScheduleTests {
         let plan = WakePlan(time: 360, weekdays: Set(1...7), options: WakeOptions(snooze: 2, limit: 1))
         let store = open()
         #expect(await store.save(plan))
-        #expect(await store.finish(WakeRun(plan: plan), snooze: true))
+        let alarm = try #require(system.writes.first)
+        await store.begin(alarm.id)
+        let run = try #require(store.active)
+        #expect(await store.finish(run, snooze: true))
         let snooze = try #require(system.writes.last)
         #expect(snooze.followUp)
         #expect(store.nextFollowUp(after: start)?.title == String(localized: "Schlummern"))
@@ -229,6 +239,153 @@ struct WakeScheduleTests {
         await store.restoreSeries()
         #expect(system.writes.count == 2)
         #expect(system.cancellations.isEmpty)
+    }
+
+    @Test func systemStopDoesNotFinishAnAlarmEvenWithoutChallenges() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        let recovery = try #require(system.writes.last)
+        #expect(run.quietUntil == start.addingTimeInterval(3605))
+        #expect(run.recoveryID == recovery.id)
+        #expect(recovery.recovery == true)
+        #expect(recovery.date == run.quietUntil)
+        #expect(!recovery.followUp)
+        await store.begin(source.id)
+        #expect(system.writes.count == 2)
+        // The app was terminated during unlock. The second system stop must find the same run.
+        let restored = open(after: 3606)
+        #expect(restored.active?.id == run.id)
+        system.live.removeAll()
+        await restored.begin(recovery.id)
+        let second = try #require(system.writes.last)
+        #expect(restored.active?.id == run.id)
+        #expect(restored.active?.beganAt == start.addingTimeInterval(3600))
+        #expect(second.id != recovery.id)
+        #expect(second.date == start.addingTimeInterval(3611))
+        restored.playbackChanged(.ready, runID: run.id)
+        #expect(system.live.isEmpty)
+        #expect(restored.active != nil)
+        #expect(await restored.finish(run))
+        #expect(open().active == nil)
+        await restored.begin(second.id)
+        #expect(restored.active == nil)
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func lateRegistrationCannotRingAfterExplicitConfirmation() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        let store = open(after: 3600)
+        system.live.removeAll()
+        system.pause = true
+        let handoff = Task { await store.begin(source.id) }
+        for _ in 0..<100 where system.deferred == nil { await Task.yield() }
+        guard let continuation = system.deferred else {
+            system.pause = false
+            handoff.cancel()
+            Issue.record("The registration did not reach the simulated handoff")
+            return
+        }
+        let run = try #require(store.active)
+        #expect(await store.finish(run, emergency: true))
+        continuation.resume()
+        await handoff.value
+        #expect(system.live.isEmpty)
+        #expect(open().active == nil)
+    }
+
+    @Test func emergencyExitClearsTheRecoveryWithoutSchedulingAnOptionalCheck() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let options = WakeOptions(steps: [WakeStep(kind: .math)], verify: true)
+        #expect(await open().save(WakePlan(time: 360, date: start, options: options)))
+        let alarm = try #require(system.writes.first)
+        let store = open(after: 3600)
+        system.live.removeAll()
+        await store.begin(alarm.id)
+        let run = try #require(store.active)
+        #expect(!run.plan.options.steps.isEmpty)
+        #expect(await store.finish(run, emergency: true))
+        #expect(!system.writes.contains { $0.followUp })
+        #expect(store.active == nil)
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func failedSnoozeKeepsTheAlarmAndChallengeActive() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let options = WakeOptions(steps: [WakeStep(kind: .typing)], limit: 1)
+        #expect(await open().save(WakePlan(time: 360, date: start, options: options)))
+        let alarm = try #require(system.writes.first)
+        let store = open(after: 3600)
+        system.live.removeAll()
+        await store.begin(alarm.id)
+        let run = try #require(store.active)
+        system.rejectWrites = true
+        #expect(await store.finish(run, snooze: true) == false)
+        #expect(store.active?.id == run.id)
+        #expect(store.active?.plan.options.limit == 1)
+        #expect(system.live.count == 1)
+        #expect(store.error != nil)
+        system.rejectWrites = false
+        #expect(await store.finish(run, snooze: true))
+        #expect(system.live.count == 1)
+        #expect(system.writes.last?.followUp == true)
+        #expect(system.writes.last?.override?.limit == 0)
+    }
+
+    @Test func overlappingAlarmsDoNotReplaceAnUnfinishedChallenge() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let setup = open()
+        let first = WakePlan(time: 360, date: start, options: WakeOptions(steps: [.init(kind: .typing)]))
+        let second = WakePlan(time: 361, date: start)
+        #expect(await setup.save(first))
+        #expect(await setup.save(second))
+        let firstTicket = try #require(system.writes.first)
+        let secondTicket = try #require(system.writes.last)
+        system.live.removeAll()
+        let store = open(after: 3661)
+        await store.begin(firstTicket.id)
+        await store.begin(secondTicket.id)
+        let run = try #require(store.active)
+        #expect(run.plan.id == first.id)
+        #expect(await store.finish(run))
+        let next = try #require(store.active)
+        #expect(next.plan.id == second.id)
+        #expect(await store.finish(run) == false)
+        #expect(await store.finish(next))
+        #expect(store.active == nil)
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func previousVersionIsUpgradedOnlyAfterItsReplacementIsConfirmed() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let plan = WakePlan(time: 360, date: start)
+        #expect(await open().save(plan))
+        let old = try #require(system.writes.first)
+        var data = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        var tickets = try #require(data["tickets"] as? [[String: Any]])
+        tickets[0].removeValue(forKey: "deliveryVersion")
+        data["tickets"] = tickets
+        try JSONSerialization.data(withJSONObject: data).write(to: file)
+        let near = open(after: 3550)
+        await near.restoreSeries()
+        #expect(system.writes == [old])
+        let earlier = open()
+        system.rejectWrites = true
+        await earlier.restoreSeries()
+        #expect(system.live[old.id] != nil)
+        system.rejectWrites = false
+        await earlier.restoreSeries()
+        #expect(system.writes.count == 2)
+        #expect(system.live.count == 1)
+        #expect(system.live[old.id] == nil)
+        await earlier.restoreSeries()
+        #expect(system.writes.count == 2)
     }
 
     @Test func validatesClockWeekdaysAndStateInsteadOfTrustingTheIdentifierAlone() throws {

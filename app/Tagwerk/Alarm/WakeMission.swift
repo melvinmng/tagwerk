@@ -9,10 +9,11 @@ struct WakeMission: View {
     @State private var index = 0
     @State private var exiting = false
     @State private var finishing = false
-    @State private var player: AVAudioPlayer?
+    @State private var ringer: WakeRinger
     @State private var issue: String?
     init(run: WakeRun) {
         self.run = run
+        _ringer = State(initialValue: run.preview ? WakeRinger(output: nil) : WakeStore.shared.ringer)
         _steps = State(initialValue: run.plan.options.sequence())
     }
 
@@ -60,6 +61,9 @@ struct WakeMission: View {
                 .frame(maxWidth: .infinity)
                 .disabled(finishing)
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                WakeSoundControls(ringer: ringer, preview: run.preview)
+            }
             .scrollDismissesKeyboard(.interactively)
             .background(Daylight.night.ignoresSafeArea())
             .tint(Daylight.gold)
@@ -81,19 +85,36 @@ struct WakeMission: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
-        .task(id: steps.indices.contains(index) ? steps[index].id : nil) {
-            player?.stop()
-            guard !run.preview, !steps.isEmpty, steps[index].kind != .beat,
-                  let url = Bundle.main.url(forResource: "Dawn", withExtension: "wav"),
-                  let tone = try? AVAudioPlayer(contentsOf: url) else { return }
-            player = tone
-            tone.numberOfLoops = -1
-            tone.volume = Float(run.plan.options.volume)
-            tone.play()
-            if run.plan.options.boost { tone.setVolume(1, fadeDuration: 30) }
+        .onAppear {
+            ringer.start(run, microphone: speaking) { status in
+                WakeStore.shared.playbackChanged(status, runID: run.id)
+            }
         }
-        .onDisappear { player?.stop() }
+        .onChange(of: speaking) { _, value in ringer.setMicrophone(value) }
+        .onDisappear {
+            // Presenting the camera temporarily hides a real challenge.
+            if run.preview { ringer.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.didBecomeInactiveNotification)) { event in
+            let context = event.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+            if context?.interruptionContext != nil { ringer.interruption(began: true) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.resumptionRecommendationNotification)) { _ in
+            if ringer.problem == .interrupted { ringer.interruption(began: false) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { _ in
+            ringer.routeChanged()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
+            ringer.interruption(began: false)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if ringer.problem == .interrupted { ringer.interruption(began: false) }
+            else { ringer.tick() }
+        }
     }
+
+    private var speaking: Bool { steps.indices.contains(index) && steps[index].kind == .beat }
 
     private var challengeHeader: some View {
         let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
@@ -117,8 +138,10 @@ struct WakeMission: View {
         finishing = true
         Task {
             if await WakeStore.shared.finish(run, snooze: snooze, emergency: emergency) {
-                player?.stop()
-                dismiss()
+                if run.preview {
+                    ringer.stop()
+                    if !WakeWindow.shared.closePreview(run.id) { dismiss() }
+                }
             } else {
                 issue = WakeStore.shared.error
                 finishing = false

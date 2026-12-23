@@ -110,7 +110,9 @@ FinanceForecastLargeTextUITests 250
 FinanceTasksUITests 295
 
 # Includes the editor, upcoming dates, and the offline challenge flow.
-WakeUITests 570
+# Includes the tone selector and two confirmation checks, estimated until measured.
+WakeHandoffUITests 120
+WakeUITests 610
 
 # December 23: the expanded layout suite, alarms and long event probes use per-test watchdog timings from
 # 51250176786 and the targeted runs 51246380789, 51252857324, 51257416655, 51272838134, 51286655660 and 51290112748.

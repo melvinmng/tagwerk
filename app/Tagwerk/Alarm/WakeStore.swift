@@ -4,36 +4,40 @@ import SwiftUI
 
 struct WakeIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Wecker öffnen"
-    static let supportedModes: IntentModes = .foreground(.immediate)
+    static let supportedModes: IntentModes = [.background, .foreground(.deferred)]
     static let isDiscoverable = false
     @Parameter(title: "Wecker") var token: String
     init() {}
     init(_ id: UUID) { token = id.uuidString }
     @MainActor func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: token) { WakeStore.shared.begin(id) }
+        if let id = UUID(uuidString: token) { await WakeStore.shared.begin(id) }
         return .result()
     }
 }
 
-/// A system dismissal is sufficient when there is no challenge. The second alarm
-/// is scheduled from the time of dismissal, even if the app was not on screen.
+/// Keep the intent type embedded in existing registrations. A system dismissal can
+/// come from a hardware button, so it must follow the same handoff as a new alarm.
 struct WakeDismissIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Wecker beenden"
-    static let supportedModes: IntentModes = .background
+    static let supportedModes: IntentModes = [.background, .foreground(.deferred)]
     static let isDiscoverable = false
     @Parameter(title: "Wecker") var token: String
     init() {}
     init(_ id: UUID) { token = id.uuidString }
     @MainActor func perform() async throws -> some IntentResult {
-        if let id = UUID(uuidString: token) { await WakeStore.shared.dismissSimple(id) }
+        if let id = UUID(uuidString: token) { await WakeStore.shared.begin(id) }
         return .result()
     }
 }
 
-struct WakeRun: Identifiable {
+struct WakeRun: Identifiable, Codable, Equatable {
     var id = UUID()
     var plan: WakePlan
     var preview = false
+    var sourceID: UUID?
+    var beganAt: Date?
+    var quietUntil: Date?
+    var recoveryID: UUID?
 }
 
 @MainActor @Observable final class WakeStore {
@@ -41,6 +45,7 @@ struct WakeRun: Identifiable {
     private struct State: Codable, Equatable {
         var plans: [WakePlan] = []
         var tickets: [WakeTicket] = []
+        var pending: [WakeRun]?
     }
     private var state = State()
     private let file: URL
@@ -49,7 +54,10 @@ struct WakeRun: Identifiable {
     private(set) var warning: WakeScheduleError?
     private(set) var lastVerified: Date?
     private(set) var busy = false
-    var active: WakeRun?
+    var active: WakeRun? { state.pending?.first }
+    let ringer = WakeRinger(output: AlarmAudioOutput())
+    private var audibleRun: UUID?
+    private(set) var recoveryFailed = false
     var error: String?
     var plans: [WakePlan] { state.plans }
     private var unreadable = false
@@ -268,6 +276,10 @@ struct WakeRun: Identifiable {
                     missing.append(ticket)
                     continue
                 }
+                if existing.requiresUpdate(plan: plan, after: now, current: live[existing.id]) {
+                    missing.append(ticket)
+                    continue
+                }
                 keep.append(existing)
                 do { try await ensureRegistered(existing, for: plan, live: live) }
                 catch { failed = true }
@@ -293,50 +305,132 @@ struct WakeRun: Identifiable {
         try await confirm(ticket, plan: plan)
     }
 
-    func dismissSimple(_ id: UUID) async {
-        guard let ticket = state.tickets.first(where: { $0.id == id }),
-              var plan = plans.first(where: { $0.id == ticket.owner }) else { return }
-        SleepView.endSession()
-        if let options = ticket.override { plan.options = options }
-        if !(await finish(WakeRun(plan: plan))) { active = WakeRun(plan: plan) }
+    /// Stopping the system sound only transfers control. Persist the in-progress
+    /// challenge before requesting foreground presentation, including on a cold launch.
+    func begin(_ id: UUID) async {
+        if unreadable { readPlans() }
+        let now = clock()
+        let deadline = now.addingTimeInterval(WakeSignal.quietDuration)
+        var snapshot = state
+        var pending = snapshot.pending ?? []
+        if let index = pending.firstIndex(where: { $0.recoveryID == id }) {
+            pending[index].recoveryID = nil
+            pending[index].quietUntil = deadline
+            if index == 0 { ringer.silenceBriefly() }
+        } else {
+            guard !pending.contains(where: { $0.sourceID == id }),
+                  let ticket = snapshot.tickets.first(where: { $0.id == id }),
+                  var plan = plans.first(where: { $0.id == ticket.owner && $0.enabled }) else { return }
+            if let options = ticket.override { plan.options = options }
+            if ticket.followUp { snapshot.tickets.removeAll { $0.id == id } }
+            pending.append(WakeRun(plan: plan, sourceID: id, beganAt: now, quietUntil: deadline))
+            SleepView.endSession()
+        }
+        snapshot.pending = pending
+        updatePending(snapshot)
+        if let active { await protect(active.id, until: deadline) }
         await restoreSeries()
     }
 
-    func begin(_ id: UUID) {
-        guard let ticket = state.tickets.first(where: { $0.id == id }),
-              var plan = plans.first(where: { $0.id == ticket.owner }) else { return }
-        if let options = ticket.override { plan.options = options }
-        if ticket.followUp {
-            var copy = state
-            copy.tickets.removeAll { $0.id == id }
-            try? persist(copy)
+    private func updatePending(_ snapshot: State) {
+        do { try persist(snapshot) }
+        catch {
+            // Even a full disk must not prevent presenting or ending an alarm in memory.
+            state = snapshot
+            self.error = error.localizedDescription
         }
-        SleepView.endSession()
-        active = WakeRun(plan: plan)
-        Task { await restoreSeries() }
+    }
+
+    func playbackChanged(_ status: WakeRinger.Status, runID: UUID) {
+        guard active?.id == runID else { return }
+        if status == .ready {
+            audibleRun = runID
+            cancelRecovery()
+        } else {
+            audibleRun = nil
+            let deadline = clock().addingTimeInterval(WakeSignal.quietDuration)
+            Task { await protect(runID, until: deadline) }
+        }
+    }
+
+    /// Keep a single system alert while waiting for unlock or for the audio session.
+    /// This is independent of the user's snooze count and optional wake check.
+    func protect(_ runID: UUID, until date: Date) async {
+        guard let run = active, run.id == runID, audibleRun != runID, run.recoveryID == nil else { return }
+        let ticket = WakeTicket(owner: run.plan.id, date: date, recovery: true)
+        var snapshot = state
+        snapshot.pending?[0].recoveryID = ticket.id
+        updatePending(snapshot)
+        do {
+            try await confirm(ticket, plan: run.plan)
+            // Playback or confirmation may have won the race with AlarmKit.
+            guard active?.id == runID, active?.recoveryID == ticket.id, audibleRun != runID else {
+                try? system.cancel(ticket.id)
+                return
+            }
+            recoveryFailed = false
+        } catch {
+            guard active?.recoveryID == ticket.id else { return }
+            var copy = state
+            copy.pending?[0].recoveryID = nil
+            updatePending(copy)
+            recoveryFailed = true
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func cancelRecovery() {
+        recoveryFailed = false
+        guard let id = active?.recoveryID else { return }
+        do {
+            if try system.registrations()[id] != nil { try system.cancel(id) }
+            var snapshot = state
+            snapshot.pending?[0].recoveryID = nil
+            updatePending(snapshot)
+        } catch {
+            recoveryFailed = true
+            self.error = error.localizedDescription
+        }
     }
 
     func finish(_ run: WakeRun, snooze: Bool = false, emergency: Bool = false) async -> Bool {
-        guard !run.preview, !emergency else { return true }
-        let plan = run.plan
-        let options = plan.options
+        guard !run.preview else { return true }
+        guard active?.id == run.id else { return false }
+        let options = run.plan.options
         var follow = snooze ? options : options.verification
         if snooze {
             guard options.limit > 0 else { return false }
             follow?.limit -= 1
         }
-        guard let follow else { return true }
-        let minutes = snooze ? options.snooze : options.delay
-        let ticket = WakeTicket(owner: plan.id, date: clock().addingTimeInterval(Double(minutes * 60)),
-                                override: follow, followUp: true, snoozed: snooze)
+        var added: WakeTicket?
         do {
-            try await confirm(ticket, plan: plan)
+            if let follow, !emergency {
+                let minutes = snooze ? options.snooze : options.delay
+                let ticket = WakeTicket(owner: run.plan.id, date: clock().addingTimeInterval(Double(minutes * 60)),
+                                        override: follow, followUp: true, snoozed: snooze)
+                try await confirm(ticket, plan: run.plan)
+                added = ticket
+            }
+            guard active?.id == run.id else {
+                if let added { try? system.cancel(added.id) }
+                return false
+            }
+            cancelRecovery()
+            if recoveryFailed && !emergency { throw WakeScheduleError.unconfirmed }
             var copy = state
-            copy.tickets.append(ticket)
-            try persist(copy)
+            if let added { copy.tickets.append(added) }
+            copy.pending?.removeFirst()
+            if copy.pending?.isEmpty == true { copy.pending = nil }
+            if emergency { updatePending(copy) } else { try persist(copy) }
+            ringer.stop()
+            audibleRun = nil
+            recoveryFailed = false
+            if let next = active {
+                await protect(next.id, until: clock().addingTimeInterval(WakeSignal.quietDuration))
+            }
             return true
         } catch {
-            try? system.cancel(ticket.id)
+            if let added { try? system.cancel(added.id) }
             self.error = error.localizedDescription
             return false
         }

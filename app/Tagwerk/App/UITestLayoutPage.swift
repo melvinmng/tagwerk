@@ -9,7 +9,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
-    case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
+    case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule, wakeConfirmation
     case dueDate, planDate, bulkDate, monthTasks, morningRecord, morningGratitude
     case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
@@ -19,6 +19,23 @@ enum UITestLayoutPage: String, CaseIterable {
 }
 
 #if DEBUG && targetEnvironment(simulator)
+/// Keep a draft open behind a silent alarm. Nothing is scheduled on the test device.
+private struct WakeConfirmationFixture: View {
+    @State private var draft = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(form: "Titel", text: $draft)
+                Button("Ablauf testen") {
+                    WakeWindow.shared.show(WakeRun(plan: WakePlan(), preview: true))
+                }
+            }
+            .navigationTitle("Wecker")
+        }
+    }
+}
+
 /// Exercise the real views with a fixed, in-memory item and no automatic confirmations.
 struct UITestLayoutSheet: View {
     @Environment(AppEnvironment.self) private var environment
@@ -188,6 +205,8 @@ struct UITestLayoutSheet: View {
                 RecurrenceEditorView(original: nil, start: planning.today, dueDay: deadline.day,
                                      calendar: planning.calendar, onChange: { _ in }, onMoveDue: { _ in })
             }
+        case .wakeConfirmation:
+            WakeConfirmationFixture()
         case .planResult:
             PlanResultSheet(scope: .day)
         case .planDiscussion:

@@ -13,6 +13,16 @@ struct WakeTicket: Codable, Equatable {
     var override: WakeOptions?
     var followUp = false
     var snoozed: Bool?
+    var recovery: Bool?
+    // Older registrations played the system sound for the default choice and stopped without confirmation.
+    var deliveryVersion: Int? = 1
+
+    func requiresUpdate(plan: WakePlan, after now: Date, current: WakeRegistration?) -> Bool {
+        guard deliveryVersion == nil, !followUp, current?.state == .scheduled,
+              let next = date ?? plan.next(after: now) else { return false }
+        // Never risk an imminent alarm during an application update.
+        return next.timeIntervalSince(now) > 120
+    }
 
     func matches(_ other: Self) -> Bool {
         owner == other.owner && date == other.date && days == other.days &&
@@ -89,10 +99,13 @@ struct SystemWakeScheduler: WakeScheduling {
         let schedule = try ticket.schedule(for: plan)
         let title: LocalizedStringResource = "\(plan.title)"
         let attributes = AlarmAttributes<WakeMetadata>(presentation: .init(alert: .init(title: title)), tintColor: .mint)
-        let needsApp = !options.steps.isEmpty || options.limit > 0 || ticket.followUp
-        let intent: any LiveActivityIntent = needsApp ? WakeIntent(ticket.id) : WakeDismissIntent(ticket.id)
-        let sound: AlertConfiguration.AlertSound = options.sound == 1 && Bundle.main.url(forResource: "Dawn", withExtension: "wav") != nil
-            ? .named("Dawn.wav") : .default
+        let intent = WakeIntent(ticket.id)
+        let sound: AlertConfiguration.AlertSound
+        if let name = ticket.recovery == true ? "Pulse" : options.tone.resource, Bundle.main.url(forResource: name, withExtension: "wav") != nil {
+            sound = .named(name + ".wav")
+        } else {
+            sound = .default
+        }
         let config = AlarmManager.AlarmConfiguration.alarm(schedule: schedule, attributes: attributes, stopIntent: intent, sound: sound)
         let installed = try await AlarmManager.shared.schedule(id: ticket.id, configuration: config)
         guard installed.id == ticket.id,

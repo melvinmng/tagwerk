@@ -4785,5 +4785,20 @@
   "Öffnet das Ergebnis der Planung": "Opens the planning results",
   "iOS hat den Wecker nicht bestätigt. Bitte erneut prüfen.": "iOS hasn’t confirmed this alarm. Check again.",
   "Erneut prüfen": "Check again",
-  "Bei iOS geprüft um %@": "Checked with iOS at %@"
+  "Bei iOS geprüft um %@": "Checked with iOS at %@",
+  "Ansteigend": "Rising",
+  "iOS-Standard": "iOS default",
+  "Startlautstärke": "Starting volume",
+  "Der Ton wird in vier Stufen schneller und kräftiger. Die Lautstärke auf dem Sperrbildschirm regelt iOS.": "The tone gets faster and stronger in four stages. iOS controls the volume on the Lock Screen.",
+  "Weckton in der App": "In-app alarm sound",
+  "Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.": "The tone continues until you confirm or complete the last challenge. Lower the volume for 5 seconds of quiet.",
+  "Ton in %lld s": "Sound in %lld s",
+  "Vorschau · %lld/4": "Preview · %lld/4",
+  "Tonstufe %lld von 4": "Level %lld of 4",
+  "iOS konnte den Ersatzalarm nicht bestätigen.": "iOS couldn’t confirm the backup alarm.",
+  "Medienlautstärke auf null. Bitte lauter stellen.": "Media volume is at zero. Turn it up to hear the alarm.",
+  "Audio unterbrochen. Der Wecker bleibt aktiv.": "Audio interrupted. The alarm is still active.",
+  "Ton nicht verfügbar. Erneuter Versuch läuft.": "Sound unavailable. Retrying.",
+  "Ton an": "Sound on",
+  "5 s Ruhe": "5 s quiet"
 }

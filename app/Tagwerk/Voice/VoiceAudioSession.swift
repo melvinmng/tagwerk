@@ -12,6 +12,10 @@ enum VoiceAudioMode: Equatable, Sendable {
     case speakingAutomatic
     /// Voice mode: one session for the whole conversation, recording and speaking take turns inside it.
     case conversation
+    /// The alarm owns playback, including while its speech challenge borrows the microphone.
+    case alarm, alarmWithSpeech
+
+    var isAlarm: Bool { self == .alarm || self == .alarmWithSpeech }
 }
 
 /// The single owner of `AVAudioSession` for recording and reading aloud.
@@ -43,9 +47,11 @@ final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
         }
     }
 
-    /// Inside a conversation the other modes use the session as it is.
+    /// An alarm takes priority even over a conversation. Its speech challenge must not switch to record-only.
     static func reconfigures(requested: VoiceAudioMode, current: VoiceAudioMode?) -> Bool {
-        current != .conversation || requested == .conversation
+        if requested.isAlarm { return true }
+        if current?.isAlarm == true { return false }
+        return current != .conversation || requested == .conversation
     }
 
     func deactivate(_ mode: VoiceAudioMode) {
@@ -59,6 +65,10 @@ final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     private func configure(_ mode: VoiceAudioMode) throws {
         let session = AVAudioSession.sharedInstance()
         switch mode {
+        case .alarm:
+            try session.setCategory(.playback, mode: .default)
+        case .alarmWithSpeech:
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
         case .recording:
             try session.setCategory(.record, mode: .measurement)
         case .speakingExplicit:

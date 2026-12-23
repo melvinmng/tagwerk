@@ -50,7 +50,8 @@ struct RootView: View {
 
     /// Any sheet over the tabs except the question after the task of a friend was ticked off, which waits for them.
     private var hasOtherOpenSheet: Bool {
-        editingTask != nil || openEvent != nil || recurringEdit != nil || environment.routines.sheet != nil
+        WakeStore.shared.active != nil || editingTask != nil || openEvent != nil || recurringEdit != nil
+            || environment.routines.sheet != nil
             || environment.isSearchPresented || environment.assistant.isPresented || environment.focus.isPresented
             || environment.focus.pendingStart != nil || endingBibleSession != nil
             || environment.goalPlanning.stage != nil || environment.shareInbox.current != nil
@@ -65,9 +66,14 @@ struct RootView: View {
 
     var body: some View {
         tabsWithSheets
-        .fullScreenCover(item: Bindable(WakeStore.shared).active) { WakeMission(run: $0) }
+        .onChange(of: WakeStore.shared.active?.id, initial: true) { _, _ in
+            presentWakeAlarm()
+        }
         .task(id: scenePhase) {
-            if scenePhase == .active { await WakeStore.shared.observeSchedule() }
+            if scenePhase == .active {
+                presentWakeAlarm()
+                await WakeStore.shared.observeSchedule()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             guard scenePhase == .active, !UITestMode.isActive else { return }
@@ -94,6 +100,12 @@ struct RootView: View {
                 await environment.taskList.reload()
             }
         }
+    }
+
+    private func presentWakeAlarm() {
+        let run = WakeStore.shared.active
+        if run != nil && environment.voiceMode.isRunning { environment.voiceMode.end() }
+        WakeWindow.shared.show(run)
     }
 
     private var tabsWithNavigation: some View {

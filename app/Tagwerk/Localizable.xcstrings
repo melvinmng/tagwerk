@@ -5926,6 +5926,16 @@
         }
       }
     },
+    "5 s Ruhe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 s quiet"
+          }
+        }
+      }
+    },
     "7 Tage %lld/%lld": {
       "localizations": {
         "de": {
@@ -8436,6 +8446,16 @@
         }
       }
     },
+    "Ansteigend": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rising"
+          }
+        }
+      }
+    },
     "Anteil": {
       "localizations": {
         "en": {
@@ -8915,6 +8935,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Also save as a recipe note"
+          }
+        }
+      }
+    },
+    "Audio unterbrochen. Der Wecker bleibt aktiv.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio interrupted. The alarm is still active."
           }
         }
       }
@@ -11566,6 +11596,7 @@
       }
     },
     "Challenges in der App": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13500,12 +13531,32 @@
         }
       }
     },
+    "Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tone continues until you confirm or complete the last challenge. Lower the volume for 5 seconds of quiet."
+          }
+        }
+      }
+    },
     "Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Audio is converted to text on your iPhone. Tagwerk only carries out changes once you confirm them."
+          }
+        }
+      }
+    },
+    "Der Ton wird in vier Stufen schneller und kräftiger. Die Lautstärke auf dem Sperrbildschirm regelt iOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The tone gets faster and stronger in four stages. iOS controls the volume on the Lock Screen."
           }
         }
       }
@@ -27783,6 +27834,16 @@
         }
       }
     },
+    "Medienlautstärke auf null. Bitte lauter stellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media volume is at zero. Turn it up to hear the alarm."
+          }
+        }
+      }
+    },
     "Mehr": {
       "localizations": {
         "en": {
@@ -36807,6 +36868,16 @@
         }
       }
     },
+    "Startlautstärke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting volume"
+          }
+        }
+      }
+    },
     "Startwerte, Rechtsstand 2026": {
       "localizations": {
         "en": {
@@ -39033,6 +39104,46 @@
         }
       }
     },
+    "Ton an": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound on"
+          }
+        }
+      }
+    },
+    "Ton in %lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound in %lld s"
+          }
+        }
+      }
+    },
+    "Ton nicht verfügbar. Erneuter Versuch läuft.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound unavailable. Retrying."
+          }
+        }
+      }
+    },
+    "Tonstufe %lld von 4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Level %lld of 4"
+          }
+        }
+      }
+    },
     "Trage deine Konten mit ihrem Stand ein, dann zeigt Tagwerk dein Vermögen.": {
       "localizations": {
         "en": {
@@ -40860,6 +40971,16 @@
         }
       }
     },
+    "Vorschau · %lld/4": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview · %lld/4"
+          }
+        }
+      }
+    },
     "Vorschlag": {
       "localizations": {
         "en": {
@@ -41710,6 +41831,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open alarm"
+          }
+        }
+      }
+    },
+    "Weckton in der App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-app alarm sound"
           }
         }
       }
@@ -45866,6 +45997,16 @@
         }
       }
     },
+    "iOS konnte den Ersatzalarm nicht bestätigen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS couldn’t confirm the backup alarm."
+          }
+        }
+      }
+    },
     "iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.": {
       "localizations": {
         "en": {
@@ -45882,6 +46023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open iOS settings"
+          }
+        }
+      }
+    },
+    "iOS-Standard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS default"
           }
         }
       }

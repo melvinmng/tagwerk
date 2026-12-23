@@ -62,6 +62,26 @@ struct WakeStep: Identifiable, Codable, Equatable {
     }
 }
 
+enum WakeSound: Int, CaseIterable {
+    case rising = 0, dawn = 1, system = 2
+
+    var title: String {
+        switch self {
+        case .rising: String(localized: "Ansteigend")
+        case .dawn: String(localized: "Morgenlicht")
+        case .system: String(localized: "iOS-Standard")
+        }
+    }
+
+    var resource: String? {
+        switch self {
+        case .rising: "Rise"
+        case .dawn: "Dawn"
+        case .system: nil
+        }
+    }
+}
+
 struct WakeOptions: Codable, Equatable {
     var steps: [WakeStep] = []
     var random = false
@@ -70,9 +90,10 @@ struct WakeOptions: Codable, Equatable {
     var verify = false
     var delay = 5
     var verificationStep: WakeStep?
-    var boost = false
+    var boost = true
     var volume = 0.65
-    var sound = 0
+    var sound = WakeSound.rising.rawValue
+    var tone: WakeSound { WakeSound(rawValue: sound) ?? .system }
 
     var ready: Bool {
         steps.allSatisfy(\.ready) && (!verify || verificationStep?.ready != false)

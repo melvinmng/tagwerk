@@ -191,6 +191,25 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
     }
 
+    func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {
+        openEditor()
+        let sound = app.descendants(matching: .any)["wake.sound"].firstMatch
+        scrollTo(sound)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(sound.isHittable)
+        XCTAssertTrue(sound.label.contains("Ansteigend") || (sound.value as? String)?.contains("Ansteigend") == true)
+        try Self.exportLayout(app, screen: "Wecker › Ton")
+        sound.tap()
+        let system = app.buttons["iOS-Standard"].firstMatch
+        XCTAssertTrue(system.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Morgenlicht"].exists)
+        system.tap()
+        eventually("System tone was not selected") {
+            sound.label.contains("iOS-Standard") || (sound.value as? String)?.contains("iOS-Standard") == true
+        }
+        tapButton("Abbrechen")
+    }
+
     func testStandaloneCheckDoesNotRequireFirstStep() {
         openEditor()
         let check = app.switches["Wach-Prüfung"].firstMatch

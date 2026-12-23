@@ -723,21 +723,31 @@ struct WakeEditor: View {
     @ViewBuilder private var sound: some View {
         Section {
             Picker("Ton", selection: $plan.options.sound) {
-                Text("Standard").tag(0)
-                Text("Morgenlicht").tag(1)
+                ForEach(WakeSound.allCases, id: \.rawValue) { tone in
+                    Text(tone.title).tag(tone.rawValue)
+                }
             }
+            .accessibilityIdentifier("wake.sound")
         } footer: {
-            Text("Die Wecklautstärke regelt iOS.").foregroundStyle(.secondaryText)
+            if plan.options.tone == .system {
+                Text("Die Wecklautstärke regelt iOS.").foregroundStyle(.secondaryText)
+            } else {
+                Text("Der Ton wird in vier Stufen schneller und kräftiger. Die Lautstärke auf dem Sperrbildschirm regelt iOS.")
+                    .foregroundStyle(.secondaryText)
+            }
         }
         Section {
-            LabeledContent("Lautstärke") {
+            LabeledContent(plan.options.boost ? String(localized: "Startlautstärke") : String(localized: "Lautstärke")) {
                 Text(verbatim: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
                     .foregroundStyle(.secondaryText)
             }
-            Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
+            Toggle("Lautstärke steigern", isOn: $plan.options.boost)
         } header: {
-            Text("Challenges in der App").foregroundStyle(.secondaryText)
+            Text("Weckton in der App").foregroundStyle(.secondaryText)
+        } footer: {
+            Text("Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.")
+                .foregroundStyle(.secondaryText)
         }
         Section {
             ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
