@@ -1267,6 +1267,16 @@
         }
       }
     },
+    "%@ · Erinnerungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Reminders"
+          }
+        }
+      }
+    },
     "%@ · Fahrzeit %lld min je Weg": {
       "localizations": {
         "en": {
@@ -8722,6 +8732,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add Item to Shopping List"
+          }
+        }
+      }
+    },
+    "Artikel eingeben und auf Plus tippen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter an item and tap the plus button."
           }
         }
       }
@@ -21332,6 +21352,7 @@
       }
     },
     "Gib unten zum Beispiel „1 l Milch“ ein und tippe auf Plus.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

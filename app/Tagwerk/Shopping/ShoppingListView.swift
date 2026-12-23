@@ -264,21 +264,27 @@ struct ShoppingListView: View {
                         .listRowSeparator(.hidden)
                         .environment(\.defaultMinListRowHeight, 0)
                 }
-                Text("\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                if model.openItems.isEmpty && model.completedItems.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
+                                          style: .footnote, color: UIColor(Color.secondaryText))
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "basket.fill").foregroundStyle(.teal)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                    }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            }
-            if model.openItems.isEmpty && model.completedItems.isEmpty {
-                Section {
-                    VStack(spacing: 12) {
-                        Image(systemName: "basket.fill").font(.largeTitle).foregroundStyle(.teal)
-                        Text("Was fehlt noch?").font(.title2.bold())
-                        Text("Gib unten zum Beispiel „1 l Milch“ ein und tippe auf Plus.")
-                            .multilineTextAlignment(.center).foregroundStyle(.secondaryText)
-                    }.padding()
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+                } else {
+                    Text("\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
                         .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                 }
             }
             ForEach(model.sections) { section in

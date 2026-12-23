@@ -47,6 +47,10 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         openShoppingList()
+        let instruction = app.staticTexts["Artikel eingeben und auf Plus tippen."].firstMatch
+        XCTAssertTrue(instruction.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
+                          "The input bar covers the empty list guidance")
         try audit("Einkaufsliste")
 
         try auditBarcodeScan(audit)

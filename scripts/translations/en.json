@@ -4708,5 +4708,7 @@
   "Nur die ersten %lld Zeichen werden gelesen.": "Only the first %lld characters will be read.",
   "Bis zu %lld Zeichen": "Up to %lld characters",
   "kg/Woche": "kg/week",
-  "Vorzeitig beendet": "Ended early"
+  "Vorzeitig beendet": "Ended early",
+  "%@ · Erinnerungen": "%@ · Reminders",
+  "Artikel eingeben und auf Plus tippen.": "Enter an item and tap the plus button."
 }
