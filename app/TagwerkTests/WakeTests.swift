@@ -19,6 +19,18 @@ struct WakeTests {
         return calendar
     }
 
+    @Test func fireLabelsCountCalendarDaysAcrossSpringClockChange() throws {
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 28, hour: 23, minute: 59)))
+        let midnight = calendar.startOfDay(for: now)
+        for (offset, expected) in ["heute", "in 1 Tag", "in 2 Tagen", "in 3 Tagen"].enumerated() {
+            let fire = try #require(calendar.date(byAdding: .day, value: offset, to: midnight))
+            #expect(WakeFireText.day(fire, now: now, calendar: calendar) == expected)
+        }
+        let later = try #require(calendar.date(byAdding: .day, value: 4, to: midnight))
+        let style = Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
+        #expect(WakeFireText.day(later, now: now, calendar: calendar) == later.formatted(style))
+    }
+
     @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {
         let start = Date.now
         let plan = WakePlan()

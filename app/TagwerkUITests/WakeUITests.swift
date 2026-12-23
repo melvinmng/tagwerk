@@ -6,7 +6,10 @@ final class WakeUITests: UITestCase {
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
         XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
         alarm.tap()
-        tapButton("Neuer Wecker")
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
     }
 

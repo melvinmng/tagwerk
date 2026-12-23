@@ -4,19 +4,34 @@ import Speech
 import AVFoundation
 import CoreMotion
 
+enum WakeFireText {
+    static func day(_ fire: Date, now: Date, calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: fire)).day
+        if let days, (0...3).contains(days) {
+            return days == 0 ? String(localized: "heute") : String(localized: "in \(days) Tagen")
+        }
+        return fire.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
+    }
+
+    static func detail(_ fire: Date, now: Date) -> String {
+        day(fire, now: now) + " · " + fire.formatted(date: .omitted, time: .shortened)
+    }
+}
+
 struct WakeCard: View {
     var body: some View {
-        TimelineView(.everyMinute) { _ in
-            card
+        TimelineView(.everyMinute) { context in
+            card(at: context.date)
         }
     }
 
-    private var card: some View {
+    private func card(at now: Date) -> some View {
         VStack(alignment: .leading) {
             Label("Wecker", systemImage: "alarm").font(.headline)
             if let (plan, fire) = WakeStore.shared.next() {
                 Text(fire, style: .time).font(.largeTitle).monospacedDigit()
-                Text(fire.formatted(date: .abbreviated, time: .omitted) + " · " + plan.title).font(.subheadline)
+                Text(WakeFireText.day(fire, now: now) + " · " + plan.title).font(.subheadline)
             } else if WakeStore.shared.error != nil {
                 Label("Wecker prüfen", systemImage: "exclamationmark.triangle").font(.subheadline)
             } else {
@@ -48,7 +63,7 @@ struct WakeList: View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
         return List {
             if let fire = entries.first?.fire, !selecting {
-                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: fire.formatted(date: .abbreviated, time: .shortened))
+                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.detail(fire, now: now))
                     .font(.subheadline)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -58,10 +73,10 @@ struct WakeList: View {
                     let plan = entry.plan
                     let fire = entry.fire
                     if selecting {
-                        alarmRow(plan, fire: fire)
+                        alarmRow(plan, fire: fire, now: now)
                             .disabled(fire == nil)
                     } else {
-                        alarmRow(plan, fire: fire)
+                        alarmRow(plan, fire: fire, now: now)
                             .contextMenu {
                                 if let fire {
                                     Button("Nächsten Alarm überspringen", systemImage: "forward.end") {
@@ -100,9 +115,14 @@ struct WakeList: View {
                     Button("Überspringen") { skip(selection) }
                         .disabled(selection.isEmpty || store.busy)
                 }
-            } else if entries.first?.fire != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Auswählen") { selecting = true }
+            } else {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if entries.first?.fire != nil {
+                        Button("Auswählen") { selecting = true }
+                    }
+                    Button("Neuer Wecker", systemImage: "plus") { draft = WakePlan() }
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier("wake.add")
                 }
             }
         }
@@ -113,7 +133,7 @@ struct WakeList: View {
         .sheet(item: $draft) { WakeEditor(plan: $0) }
     }
 
-    private func alarmRow(_ plan: WakePlan, fire: Date?) -> some View {
+    private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
         let selected = selection[plan.id] != nil
         return HStack(alignment: .top, spacing: 12) {
             Button {
@@ -133,7 +153,7 @@ struct WakeList: View {
                     }
                     Group {
                         if let fire {
-                            Text(fire.formatted(date: .abbreviated, time: .shortened))
+                            Text(WakeFireText.detail(fire, now: now))
                         } else { Text("Aus") }
                     }
                     .font(.footnote).foregroundStyle(.secondaryText)
@@ -355,7 +375,13 @@ struct WakeEditor: View {
             }
         } footer: {
             if once { Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.") }
-            else if let next = plan.next(after: .now) { Text(next.formatted()) }
+            else {
+                TimelineView(.everyMinute) { context in
+                    if let next = plan.next(after: context.date) {
+                        Text(WakeFireText.detail(next, now: context.date))
+                    }
+                }
+            }
         }
     }
 
