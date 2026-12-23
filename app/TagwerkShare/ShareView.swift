@@ -18,7 +18,7 @@ protocol SharePresentation: AnyObject, Observable {
     var target: ShareTarget { get set }
     var title: String { get set }
     func load() async
-    func save() async
+    func save(confirmationDuration: Duration) async
     func cancel()
     func finish()
 }
@@ -35,6 +35,7 @@ extension SharePresentation {
 struct ShareView<Model: SharePresentation>: View {
     @Bindable var model: Model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
@@ -136,7 +137,8 @@ struct ShareView<Model: SharePresentation>: View {
                 }
             }
             Button {
-                Task { await model.save() }
+                let extraTime = dynamicTypeSize.isAccessibilitySize || voiceOver
+                Task { await model.save(confirmationDuration: .seconds(extraTime ? 8 : 2)) }
             } label: {
                 Group {
                     if model.state == .saving { ProgressView() }
@@ -236,16 +238,30 @@ struct ShareView<Model: SharePresentation>: View {
     // MARK: Confirmation
 
     private func confirmation(for target: ShareTarget) -> some View {
-        ContentUnavailableView {
-            Label("In Tagwerk vorgemerkt", systemImage: "checkmark.circle")
-        } description: {
-            VStack(spacing: 6) {
-                WrappingTextLabel(text: Self.name(of: target), bold: true, alignment: .center)
-                WrappingTextLabel(text: String(localized: "Beim nächsten Öffnen in Tagwerk prüfen und speichern."),
-                                  style: .subheadline, color: UIColor(Color.secondaryText), alignment: .center)
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(spacing: 16) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 46))
+                        .foregroundStyle(.greenText)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 6) {
+                        WrappingTextLabel(text: String(localized: "In Tagwerk vorgemerkt"),
+                                          style: .title2, bold: true, alignment: .center)
+                            .accessibilityAddTraits(.isHeader)
+                        WrappingTextLabel(text: Self.name(of: target), bold: true, alignment: .center)
+                        WrappingTextLabel(text: String(localized: "Beim nächsten Öffnen in Tagwerk prüfen und speichern."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText), alignment: .center)
+                    }
+                    Button("Fertig") { model.finish() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                }
+                .frame(maxWidth: 420)
+                .padding(20)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
-        } actions: {
-            Button("Fertig") { model.finish() }.buttonStyle(.borderedProminent)
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 

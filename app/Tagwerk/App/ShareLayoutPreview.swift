@@ -26,7 +26,7 @@ private final class PreviewShare: SharePresentation {
     }
 
     func load() async {}
-    func save() async {
+    func save(confirmationDuration: Duration) async {
         if canSave { state = .saved(target) }
     }
     func cancel() { closed = true }

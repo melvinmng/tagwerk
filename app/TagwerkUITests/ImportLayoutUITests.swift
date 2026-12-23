@@ -98,14 +98,22 @@ final class ImportLayoutUITests: UITestCase {
             eventually("The selected share target did not change") { item.isSelected }
         }
         tapButton("share.save")
+        try checkShareConfirmation(screen: "Teilen › Bestätigung")
+        waitUntilGone(bar)
+    }
+
+    private func checkShareConfirmation(screen: String) throws {
         let done = app.buttons["Fertig"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
         let instruction = app.staticTexts["Beim nächsten Öffnen in Tagwerk prüfen und speichern."].firstMatch
-        XCTAssertTrue(instruction.exists)
+        let heading = app.staticTexts["In Tagwerk vorgemerkt"].firstMatch
+        XCTAssertTrue(heading.exists && instruction.exists)
+        XCTAssertLessThanOrEqual(heading.frame.maxY, instruction.frame.minY)
+        scrollTo(done)
         XCTAssertLessThanOrEqual(instruction.frame.maxY, done.frame.minY)
-        try AuditAllowlist.audit(app, screen: "Teilen › Bestätigung", for: [.textClipped])
+        XCTAssertGreaterThanOrEqual(done.frame.height, 43.5)
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
         done.tap()
-        waitUntilGone(bar)
     }
 
     func testShareExtensionFilesAtLargeText() throws {
@@ -125,6 +133,9 @@ final class ImportLayoutUITests: UITestCase {
         }
         XCTAssertTrue(app.buttons["share.target.note"].firstMatch.isSelected)
         try Self.exportLayout(app, screen: "AX3/dark Teilen › Mit Dateien")
+        withoutFiles.tap()
+        try checkShareConfirmation(screen: "AX3/dark Teilen › Bestätigung")
+        waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
     }
 
     func testShareExtensionError() throws {

@@ -69,7 +69,7 @@ final class ShareModel: SharePresentation {
 
     // MARK: Saving
 
-    func save() async {
+    func save(confirmationDuration: Duration) async {
         guard canSave, let payload, let extracted else { return }
         guard let directory = inboxDirectory() else {
             state = .failed(String(localized: "Tagwerk kann gerade nichts übernehmen."))
@@ -89,8 +89,8 @@ final class ShareModel: SharePresentation {
             try inbox.write(item, copying: sources)
             try? FileManager.default.removeItem(at: extracted.directory)
             state = .saved(target)
-            // Two lines of confirmation need a moment; a tap closes the sheet earlier.
-            try? await Task.sleep(for: .seconds(2))
+            // Allow time for reading the result with VoiceOver or larger text. A tap still closes it immediately.
+            try? await Task.sleep(for: confirmationDuration)
             finish()
         } catch {
             // Nothing can be saved from this state again (`canSave` needs `.ready`), so the copied files must not stay behind.
