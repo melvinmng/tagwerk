@@ -50,7 +50,7 @@ struct AIPlanBar: View {
 
     /// The idle period action is its own surface. Only messages and multi-row results need a panel.
     private var isPeriodPanel: Bool {
-        scope != .day && (!environment.ai.isSignedIn || planner.state != .idle || planner.notice != nil || !batches.isEmpty)
+        scope != .day && environment.ai.isSignedIn && (planner.state != .idle || planner.notice != nil || !batches.isEmpty)
     }
 
     private var statusLayout: AnyLayout {
@@ -65,21 +65,10 @@ struct AIPlanBar: View {
             Button {
                 environment.openSettings(.ai)
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(.assistantAccent)
-                        .accessibilityHidden(true)
-                    WrappingTextLabel(text: String(localized: "Für die KI-Planung anmelden"),
-                                      style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+                PlanningChoiceLabel(title: String(localized: "Für die KI-Planung anmelden"),
+                                    symbol: "sparkles", ink: .assistantAccent)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlanningChoiceStyle(tone: .assistant))
             .accessibilityLabel("Für die KI-Planung anmelden")
             .accessibilityHint("Öffnet die KI-Einstellungen.")
             .accessibilityIdentifier("planning.signIn")

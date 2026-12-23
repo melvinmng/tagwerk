@@ -141,6 +141,10 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         let link = app.buttons["planning.signIn"].firstMatch
         guard revealForTap(link) else { return }
         XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        XCTAssertLessThanOrEqual(abs(planButton.frame.width - link.frame.width), 2)
+        XCTAssertFalse(planButton.frame.intersects(link.frame))
+        let note = element(AccessibilityID.DayPlanner.note)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, max(planButton.frame.maxY, link.frame.maxY) - 1)
         try Self.exportLayout(app, screen: "Planen › Anmeldung")
         link.tap()
         XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))

@@ -101,10 +101,11 @@ struct DayPlanBar: View {
         )
     }
 
-    /// Only the two idle actions share a line. Results, warnings and login guidance get the full width.
+    /// Sign-in is also a single action. Only a running planner, a notice or existing results need a separate section.
     private var canGroupActions: Bool {
-        environment.ai.isSignedIn && environment.planner.state == .idle && environment.planner.notice == nil
-            && !dayPlanner.isPlanning
+        guard !dayPlanner.isPlanning else { return false }
+        guard environment.ai.isSignedIn else { return true }
+        return environment.planner.state == .idle && environment.planner.notice == nil
             && !(pageExtras?.suggestionBatches ?? environment.planning.suggestionBatches).contains { $0.scope == .day && $0.origin == .ai }
     }
 
@@ -156,10 +157,13 @@ struct DayPlanBar: View {
         if !batch.unscheduled.isEmpty {
             Button { showsLeftOut = true } label: {
                 HStack {
-                    Image(systemName: "tray.full").foregroundStyle(.orangeText).accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "tray.full").foregroundStyle(.orangeText).accessibilityHidden(true)
+                    }
                     WrappingTextLabel(text: leftOutText(batch), style: .subheadline)
-                    Spacer(minLength: 0)
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -268,7 +272,8 @@ struct DayPlanBar: View {
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
-                    Text("Rückgängig").frame(minHeight: 32)
+                    Text("Rückgängig")
+                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 32)
                 }
                 .secondaryFormAction()
                 .tint(Color.primary)
@@ -347,7 +352,7 @@ struct DayPlanLeftOutSheet: View {
                                 Button(label) {
                                     Task { await environment.dayPlanner.postpone(entry, from: day) }
                                 }
-                                .buttonStyle(.bordered)
+                                .secondaryFormAction()
                                 .foregroundStyle(.primary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(minHeight: 44)
@@ -364,6 +369,7 @@ struct DayPlanLeftOutSheet: View {
             }
             .navigationTitle("Nicht eingeplant")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .safeAreaInset(edge: .bottom) {
                 Button { dismiss() } label: {
                     Text("Fertig")

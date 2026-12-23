@@ -551,8 +551,14 @@ struct SuggestionDetail: View {
             Button {
                 Task { await environment.acceptSuggestion(current); onDone() }
             } label: {
-                Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles")
-                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
+                HStack(spacing: 6) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: current.isRuleBased ? "checkmark" : "sparkles").accessibilityHidden(true)
+                    }
+                    Text("Übernehmen")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 44)
             }
                 .primaryFormAction()
                 .tint(Color.primary)
