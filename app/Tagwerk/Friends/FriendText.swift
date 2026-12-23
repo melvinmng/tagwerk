@@ -268,6 +268,12 @@ enum FriendText {
         redCount > 0 ? "\(redCount)" : nil
     }
 
+    /// Distinguish the number waiting from the total number of friends on the plugin tile.
+    static func waitingText(count: Int) -> String? {
+        guard count > 0 else { return nil }
+        return count == 1 ? String(localized: "1 wartet") : String(localized: "\(count) warten")
+    }
+
     /// What VoiceOver adds to the subtitle of the row: "4 Personen warten".
     static func entryCountSpoken(redCount: Int) -> String? {
         switch redCount {

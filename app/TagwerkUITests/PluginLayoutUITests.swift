@@ -60,6 +60,10 @@ final class PluginLayoutUITests: UITestCase {
             let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             _ = scrollClearOfTabBar(item, maxSwipes: 16)
             XCTAssertGreaterThanOrEqual(item.frame.height, 44, "Tile too small: \(title)")
+            XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
+            if ["Finanzen", "Bible Study"].contains(title) {
+                try Self.exportLayout(app, screen: "Plugins › \(title) – Liste bei großer Schrift")
+            }
         }
     }
 }

@@ -49,8 +49,9 @@ struct WakeCard: View {
         HStack(spacing: 14) {
             Image(systemName: "alarm.fill")
                 .font(.title2)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(.orangeText)
-                .frame(minWidth: 48, minHeight: 48)
+                .frame(width: 48, height: 48)
                 .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {

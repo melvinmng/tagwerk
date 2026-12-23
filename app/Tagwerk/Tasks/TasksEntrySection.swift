@@ -124,7 +124,7 @@ struct TasksEntrySection: View {
             } label: {
                 entryLabel(symbol: "cart", title: "Einkaufsliste einrichten",
                            subtitle: previousListMissing ? String(localized: "Die bisherige Liste gibt es nicht mehr.") : nil,
-                           trailing: nil)
+                           trailing: previousListMissing ? String(localized: "Liste fehlt") : nil)
             }
         case .list(let subtitle, let openCount):
             Button {
@@ -166,7 +166,7 @@ struct TasksEntrySection: View {
             let notes = environment.notes
             entryLabel(symbol: "note.text", title: "Notizen", tint: .orangeText,
                        subtitle: NotesListView.entrySubtitle(latest: notes.latest, now: .now, calendar: environment.planning.calendar),
-                       trailing: notes.count > 0 ? "\(notes.count)" : nil)
+                       trailing: notes.count > 0 ? "\(notes.count)" : nil, isCount: true)
         }
     }
 
@@ -176,7 +176,8 @@ struct TasksEntrySection: View {
             environment.pluginPath.append(.friends)
         } label: {
             let friends = environment.friends
-            entryLabel(symbol: "person.2", title: "Freunde", tint: .probeText, subtitle: friends.entrySubtitle, trailing: friends.entryCount)
+            entryLabel(symbol: "person.2", title: "Freunde", tint: .probeText, subtitle: friends.entrySubtitle,
+                       trailing: FriendText.waitingText(count: friends.redCount))
         }
         .accessibilityLabel("Freunde")
         .accessibilityValue(environment.friends.entryValue)
@@ -191,7 +192,7 @@ struct TasksEntrySection: View {
             Button {
                 environment.pluginPath.append(.finance(.overview))
             } label: {
-                entryLabel(symbol: "eurosign.circle", title: "Finanzen", tint: .greenText, subtitle: subtitle, trailing: nil)
+                entryLabel(symbol: "eurosign.circle", title: "Finanzen", tint: .greenText, trailing: subtitle)
             }
             .accessibilityLabel("Finanzen")
             .accessibilityValue(subtitle)
@@ -209,7 +210,9 @@ struct TasksEntrySection: View {
             Button {
                 if let running { environment.openBibleSessionNote(running) } else { environment.router.open(.bibleStudyStart) }
             } label: {
-                entryLabel(symbol: "book.pages", title: "Bible Study", tint: .accentColor, subtitle: bibleStudySubtitle(running: running, store: notes), trailing: nil)
+                entryLabel(symbol: "book.pages", title: "Bible Study", tint: .accentColor,
+                           subtitle: bibleStudySubtitle(running: running, store: notes),
+                           trailing: running == nil ? nil : String(localized: "Fortsetzen"))
             }
             .accessibilityIdentifier("tasks.bibleStudy")
         }
@@ -230,36 +233,48 @@ struct TasksEntrySection: View {
 
     /// Counts can be shown at a glance. Personal names and the last note stay out of the visible tile.
     private func entryLabel(symbol: String, title: LocalizedStringKey, tint: Color = .accentColor,
-                            subtitle: String? = nil, trailing: String? = nil) -> some View {
-        let layout = typeSize >= .xxLarge
+                            subtitle: String? = nil, trailing: String? = nil, isCount: Bool = false) -> some View {
+        let isRow = typeSize >= .xxLarge
+        let layout = isRow
             ? AnyLayout(HStackLayout(spacing: 10))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
         return layout {
             HStack(spacing: 6) {
                 Image(systemName: symbol)
                     .font(.body.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .foregroundStyle(tint)
-                    .frame(minWidth: 33, minHeight: 33)
+                    .frame(width: isRow ? 40 : 33, height: isRow ? 40 : 33)
                     .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-                if let trailing, typeSize < .xxLarge {
+                    .accessibilityHidden(true)
+                if let trailing, !isRow {
                     Spacer(minLength: 0)
-                    Text(trailing).font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+                    tileStatus(trailing, isCount: isCount).multilineTextAlignment(.trailing)
                 }
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).fixedSize(horizontal: false, vertical: true)
-                if let trailing, typeSize.isAccessibilitySize {
-                    Text(trailing).font(.caption).monospacedDigit().foregroundStyle(.secondaryText)
+                if let trailing, isRow && !isCount {
+                    tileStatus(trailing, isCount: false)
                 }
             }
-            if let trailing, typeSize >= .xxLarge, !typeSize.isAccessibilitySize {
+            if let trailing, isRow && isCount {
                 Spacer(minLength: 0)
-                Text(trailing).font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+                tileStatus(trailing, isCount: true).fixedSize()
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
+    }
+
+    private func tileStatus(_ text: String, isCount: Bool) -> some View {
+        Text(text)
+            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, isCount ? 7 : 0)
+            .padding(.vertical, isCount ? 3 : 0)
+            .background(Color.secondary.opacity(isCount ? 0.1 : 0), in: Capsule())
     }
 
     private func suggestionCard(listID: String, title: String) -> some View {
