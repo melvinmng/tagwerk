@@ -210,12 +210,12 @@ final class CaptureUITests: UITestCase {
             .waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         onScreen(label: "Wochenrückblick").tap()
         let latest = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung'")).firstMatch
-        eventually("The latest measurement is missing in the weight section") {
-            if !latest.exists { dragPage(towardsTop: false) }
-            return latest.exists
-        }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Für ein 7-Tage-Mittel fehlen Messungen'"))
-            .firstMatch.exists, "The hint about the missing mean is missing")
+        let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Für ein 7-Tage-Mittel fehlen Messungen'")).firstMatch
+        // A List may create its last row while the explanation is still below the viewport.
+        scrollTo(latest, maxSwipes: 12)
+        scrollTo(hint, maxSwipes: 12)
+        XCTAssertTrue(hint.isHittable, "The hint about the missing mean is missing")
+        XCTAssertGreaterThanOrEqual(hint.frame.minY, latest.frame.maxY - 1)
     }
 
     /// Decision LM1b and LM4b: a food with values per 100 g is created, chosen with a typed amount in grams, and its item is exact.

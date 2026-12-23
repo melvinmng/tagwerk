@@ -248,9 +248,12 @@ struct WeekReviewView: View {
                         Text(figures.trendPerWeek.map { WeightFormat.changePerWeek($0) } ?? "–").monospacedDigit()
                     }
                 } else if figures.measurementCount > 0, let latest = figures.latest, latest.day >= review.weekStart {
-                    Text(WeightFormat.latestLine(latest, calendar: model.calendar))
-                    Text("Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: WeightFormat.latestLine(latest, calendar: model.calendar), bold: true)
+                        WrappingTextLabel(text: String(localized: "Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                    }
+                    .accessibilityElement(children: .contain)
                 } else {
                     Text("Kein Gewicht erfasst")
                         .foregroundStyle(.secondaryText)
