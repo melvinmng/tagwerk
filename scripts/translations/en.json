@@ -4650,5 +4650,13 @@
   "%@ frei · zuvor %@ überbucht": "%1$@ free · previously %2$@ overbooked",
   "Zeitblöcke %lld": "Time blocks %lld",
   "Tageszuordnungen %lld": "Day assignments %lld",
-  "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": "Moves %1$lld · Extensions %2$lld · P1 added %3$lld"
+  "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": "Moves %1$lld · Extensions %2$lld · P1 added %3$lld",
+  "%lld gezeigt": "%lld shown",
+  "%lld zusammengefasst": "%lld merged",
+  "%lld per „Zusammenfassen“ ausgeblendet": "%lld hidden by “Merge”",
+  "Abo": "Subscription",
+  "Geburtstage": "Birthdays",
+  "lokal": "local",
+  "sonstiger": "other",
+  "Als Deadline %lld": "Shown as deadlines %lld"
 }

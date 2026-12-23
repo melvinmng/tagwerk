@@ -61,8 +61,15 @@ struct TaskListView: View {
                             withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
                         }
                     } label: {
-                        Label("Wartend · \(waitingCount)", systemImage: "arrow.down.to.line")
-                    }.buttonStyle(.borderless)
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Wartend · \(waitingCount)"),
+                                              color: UIColor(Color.accentColor), bold: true)
+                        } icon: { Image(systemName: "arrow.down.to.line") }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Wartend · \(waitingCount)")
                 }
 
                 ForEach(problemSources, id: \.self) { source in

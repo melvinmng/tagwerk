@@ -72,18 +72,27 @@ struct SourceSelectionView: View {
             if items.isEmpty {
                 switch source {
                 case .calendars:
-                    ContentUnavailableView("Keine Kalender", systemImage: "calendar",
-                                           description: Text("Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App."))
+                    emptySource("Keine Kalender", symbol: "calendar",
+                                detail: "Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App.")
                 case .reminders:
-                    ContentUnavailableView("Keine Erinnerungslisten", systemImage: "checklist",
-                                           description: Text("Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App."))
+                    emptySource("Keine Erinnerungslisten", symbol: "checklist",
+                                detail: "Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App.")
                 case .projects:
-                    ContentUnavailableView("Keine GitHub-Projekte", systemImage: "rectangle.3.group",
-                                           description: Text("Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte."))
+                    emptySource("Keine GitHub-Projekte", symbol: "rectangle.3.group",
+                                detail: "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.")
                 }
             }
         }
         .navigationTitle(title)
+    }
+
+    private func emptySource(_ title: LocalizedStringKey, symbol: String, detail: LocalizedStringResource) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: symbol)
+        } description: {
+            WrappingTextLabel(text: String(localized: detail), color: UIColor(Color.secondaryText), alignment: .center)
+                .frame(maxWidth: 420)
+        }
     }
 
     private var current: Set<String> {

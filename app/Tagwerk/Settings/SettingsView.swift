@@ -55,6 +55,13 @@ struct SettingsView: View {
                 .navigationTitle("Einstellungen")
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
+                        .onAppear {
+                            // A deep link can push a page before the root form has loaded its source lists.
+                            switch destination {
+                            case .deadlineCalendars, .calendars, .reminderLists: loadSources()
+                            default: break
+                            }
+                        }
                 }
                 .assistantToolbarButton { .settings }
                 .task {

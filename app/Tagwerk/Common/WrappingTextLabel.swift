@@ -11,6 +11,11 @@ struct WrappingTextLabel: UIViewRepresentable {
     var compact = false
     var bold = false
     var lineLimit = 0
+    var alignment: NSTextAlignment = .natural
+
+    static func footnote(_ text: LocalizedStringResource) -> Self {
+        Self(text: String(localized: text), style: .footnote, color: UIColor(Color.secondaryText))
+    }
 
     func makeUIView(context: Context) -> UILabel {
         let label = UILabel()
@@ -20,6 +25,7 @@ struct WrappingTextLabel: UIViewRepresentable {
 
     func updateUIView(_ label: UILabel, context: Context) {
         label.numberOfLines = lineLimit
+        label.textAlignment = alignment
         label.lineBreakMode = lineLimit == 0 ? .byWordWrapping : .byTruncatingTail
         label.text = text
         label.textColor = color

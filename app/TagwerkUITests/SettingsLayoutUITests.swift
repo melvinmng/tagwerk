@@ -14,6 +14,13 @@ class SettingsLayoutTestCase: UITestCase {
             return
         }
         if page == .aiVoice { waitUntilGone(app.staticTexts["…"].firstMatch) }
+        switch page {
+        case .deadlineCalendars, .calendars, .reminderLists:
+            let source = page == .reminderLists ? "Demo Aufgaben" : "Demo Uni"
+            let item = app.buttons[source].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: Self.timeout), "Direct navigation did not load the source list")
+        default: break
+        }
         eventually("The back control is not reachable on \(page.rawValue)") { bar.buttons.firstMatch.isHittable }
         try AuditAllowlist.audit(app, screen: "Einstellungen › \(title)", for: [.textClipped])
     }

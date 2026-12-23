@@ -18,8 +18,7 @@ struct TravelSettingsView: View {
                 Toggle("Fahrzeit berücksichtigen", isOn: $settings.travelTimeEnabled)
                 NavigationLink("Mehr dazu") { TravelInfoView() }
             } footer: {
-                Text("Berechnet von Apple Karten. Tagwerk nutzt deinen Standort nicht.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Berechnet von Apple Karten. Tagwerk nutzt deinen Standort nicht.")
             }
             if settings.travelTimeEnabled {
                 if let address {
@@ -33,8 +32,7 @@ struct TravelSettingsView: View {
                     }
                     Toggle("Rückweg anzeigen", isOn: $settings.travelShowsReturn)
                 } footer: {
-                    Text("Verkehrsmittel und Start lassen sich je Termin ändern.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Verkehrsmittel und Start lassen sich je Termin ändern.")
                 }
             }
         }

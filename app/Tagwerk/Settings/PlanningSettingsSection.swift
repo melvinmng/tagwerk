@@ -116,6 +116,8 @@ private struct WeekdayHoursRow: View {
             if let current = hours {
                 HStack {
                     DatePicker("Beginn", selection: time(current.startMinutes) { hours?.startMinutes = $0 }, displayedComponents: .hourAndMinute)
+                    Image(systemName: "arrow.forward").font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondaryText).accessibilityHidden(true)
                     DatePicker("Ende", selection: time(current.endMinutes) { hours?.endMinutes = $0 }, displayedComponents: .hourAndMinute)
                 }
                 .labelsHidden()

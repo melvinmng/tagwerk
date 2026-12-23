@@ -15,9 +15,9 @@ struct CalendarDiagnosticsView: View {
             Section {
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(row.title).font(.headline)
-                            Spacer()
+                        AdaptiveValueRow {
+                            WrappingTextLabel(text: row.title, style: .headline)
+                        } value: {
                             Text(row.isRead ? "wird gelesen" : "nicht ausgewählt")
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(row.isRead ? Color.greenText : Color.orangeText)
@@ -30,13 +30,12 @@ struct CalendarDiagnosticsView: View {
                                     .font(.subheadline)
                             }
                         }
-                        Text(details(row)).font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: details(row), style: .footnote, color: UIColor(Color.secondaryText))
                     }
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.")
             }
             #if DEBUG
             identifierSection
@@ -77,23 +76,23 @@ struct CalendarDiagnosticsView: View {
     #endif
 
     private func details(_ row: CalendarDiagnostic) -> String {
-        var parts = ["\(row.events) Termine", "\(row.shown) gezeigt"]
-        if row.hiddenByMerge > 0 { parts.append("\(row.hiddenByMerge) zusammengefasst") }
-        if row.hiddenByPlaceholderDecision > 0 { parts.append("\(row.hiddenByPlaceholderDecision) per „Zusammenfassen“ ausgeblendet") }
-        if row.shownAsDeadline > 0 { parts.append("\(row.shownAsDeadline) als Deadline") }
-        if row.isDeadlineCalendar { parts.append("Deadline-Kalender") }
+        var parts = [String(localized: "\(row.events) Termine"), String(localized: "\(row.shown) gezeigt")]
+        if row.hiddenByMerge > 0 { parts.append(String(localized: "\(row.hiddenByMerge) zusammengefasst")) }
+        if row.hiddenByPlaceholderDecision > 0 { parts.append(String(localized: "\(row.hiddenByPlaceholderDecision) per „Zusammenfassen“ ausgeblendet")) }
+        if row.shownAsDeadline > 0 { parts.append(String(localized: "Als Deadline \(row.shownAsDeadline)")) }
+        if row.isDeadlineCalendar { parts.append(String(localized: "Deadline-Kalender")) }
         parts.append(kindText(row.kind))
         return parts.joined(separator: " · ")
     }
 
     private func kindText(_ kind: CalendarKind) -> String {
         switch kind {
-        case .subscription: "Abo"
-        case .birthday: "Geburtstage"
-        case .local: "lokal"
+        case .subscription: String(localized: "Abo")
+        case .birthday: String(localized: "Geburtstage")
+        case .local: String(localized: "lokal")
         case .calDAV: "iCloud/CalDAV"
         case .exchange: "Exchange"
-        case .other: "sonstiger"
+        case .other: String(localized: "sonstiger")
         }
     }
 }

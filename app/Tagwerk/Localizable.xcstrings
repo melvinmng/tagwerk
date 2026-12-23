@@ -3621,6 +3621,16 @@
         }
       }
     },
+    "%lld gezeigt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld shown"
+          }
+        }
+      }
+    },
     "%lld h": {
       "localizations": {
         "en": {
@@ -4023,6 +4033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld no longer fit"
+          }
+        }
+      }
+    },
+    "%lld per „Zusammenfassen“ ausgeblendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld hidden by “Merge”"
           }
         }
       }
@@ -4499,6 +4519,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld zusammengefasst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld merged"
           }
         }
       }
@@ -6026,6 +6056,16 @@
         }
       }
     },
+    "Abo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subscription"
+          }
+        }
+      }
+    },
     "Abonnement": {
       "localizations": {
         "en": {
@@ -7137,6 +7177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save as file"
+          }
+        }
+      }
+    },
+    "Als Deadline %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown as deadlines %lld"
           }
         }
       }
@@ -19761,6 +19811,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Birthday tomorrow"
+          }
+        }
+      }
+    },
+    "Geburtstage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birthdays"
           }
         }
       }
@@ -44815,6 +44875,16 @@
         }
       }
     },
+    "lokal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "local"
+          }
+        }
+      }
+    },
     "lokale Aufgaben": {
       "localizations": {
         "en": {
@@ -45658,6 +45728,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "since today"
+          }
+        }
+      }
+    },
+    "sonstiger": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "other"
           }
         }
       }
