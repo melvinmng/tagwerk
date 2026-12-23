@@ -22,21 +22,25 @@ final class ConversationSpikeModel {
     private(set) var isRunning = false
     var language: VoiceLanguage = .german
 
-    private let audio: VoiceAudioSession = SystemVoiceAudioSession.shared
+    private let audio: VoiceAudioSession
     private let speaker = SystemSpeaker()
     private let tone = SystemTonePlayer()
     private var recognizer: AppleSpeechRecognizer?
     private var cancelled = false
+
+    init(audio: VoiceAudioSession = SystemVoiceAudioSession.shared) {
+        self.audio = audio
+    }
 
     func run() async {
         guard !isRunning else { return }
         isRunning = true
         cancelled = false
         rounds = []
+        route = ""
         defer {
             audio.deactivate(.conversation)
             isRunning = false
-            status = cancelled ? "Abgebrochen" : "Fertig"
         }
         do {
             try audio.activate(.conversation)
@@ -64,6 +68,7 @@ final class ConversationSpikeModel {
             rounds.append(round)
             route = Self.describeRoute()
         }
+        status = cancelled ? "Abgebrochen" : "Fertig"
     }
 
     func cancel() {

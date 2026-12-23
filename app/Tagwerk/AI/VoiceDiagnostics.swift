@@ -332,9 +332,9 @@ struct VoiceDiagnosticsView: View {
 
     private func color(_ outcome: VoiceCheck.Outcome) -> Color {
         switch outcome {
-        case .available: .green
-        case .unavailable: .red
-        case .failed: .orange
+        case .available: .greenText
+        case .unavailable: .redText
+        case .failed: .orangeText
         }
     }
 }
