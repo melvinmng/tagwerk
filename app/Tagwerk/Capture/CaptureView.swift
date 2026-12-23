@@ -292,7 +292,7 @@ struct CaptureView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         let time = CaptureText.time(date, calendar: model.calendar)
                         WrappingTextLabel(text: [String(localized: "Letzter Eintrag"), time].joined(separator: " · "),
-                                          style: .caption, color: UIColor(Color.secondaryText))
+                                          style: .caption1, color: UIColor(Color.secondaryText))
                         WrappingTextLabel(text: title, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                     }
                     Image(systemName: "pencil")
