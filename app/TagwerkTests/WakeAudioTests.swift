@@ -32,6 +32,22 @@ private final class WakeTestAudio: WakeAudioOutput {
 
 @MainActor
 struct WakeAudioTests {
+    @Test(arguments: [true, false])
+    func endingSleepCancelsAPendingMicrophoneRequest(granted: Bool) async {
+        let session = SleepSession()
+        session.recording = true
+        await session.begin {
+            #expect(session.busy)
+            session.stop()
+            // No audio device should be used even if a stale permission result gets through.
+            session.recording = false
+            return granted
+        }
+        #expect(!session.busy)
+        #expect(session.error == nil)
+        #expect(session.start == nil)
+    }
+
     @Test func standardTonesAreAudibleFromTheFirstNoteAndGrowStrongerInEveryStage() throws {
         for resource in ["Rise", "Dawn", "Pulse"] {
             let url = try #require(Bundle.main.url(forResource: resource, withExtension: "wav"))
