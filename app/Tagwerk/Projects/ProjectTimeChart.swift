@@ -24,12 +24,16 @@ struct ProjectTimeChart: View {
         .chartXAxis {
             AxisMarks(values: .stride(by: .weekOfYear, count: strideWeeks)) { _ in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits))
+                AxisValueLabel(format: .dateTime.day().month(.defaultDigits)).foregroundStyle(Color.secondaryText)
             }
         }
-        .chartYAxisLabel("Stunden")
+        .chartYAxisLabel { Text("Stunden").foregroundStyle(.secondaryText) }
+        .readableValueAxis()
         .environment(\.calendar, calendar)
-        .frame(height: 200)
+        .chartWithLegend(plotHeight: 176) {
+            ChartLegendEntry(Kind.planned, mark: .bar(.orange))
+            ChartLegendEntry(Kind.invested, mark: .bar(.teal))
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Eingeplante und investierte Zeit je Woche")
         .accessibilityValue(summary)

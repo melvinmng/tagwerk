@@ -39,7 +39,7 @@ BibleReadingPlanProgressUITests 805
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
-CaptureUITests 640
+CaptureUITests 695
 EventReminderUITests 800
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55

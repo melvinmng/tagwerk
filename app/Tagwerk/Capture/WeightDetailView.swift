@@ -28,11 +28,15 @@ struct WeightDetailView: View {
                 if hasChartData {
                     WeightChart(measurements: model.visibleMeasurements, meanLine: model.meanLine, targets: model.targetSegments,
                                 period: model.weightPeriod, calendar: model.calendar, summary: model.weightSummary)
-                    if model.showsBodyFat { BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar) }
                 }
             } footer: {
                 if hasChartData {
                     WrappingTextLabel.footnote("Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.")
+                }
+            }
+            if model.showsBodyFat {
+                Section {
+                    BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar)
                 }
             }
             if model.summary.latest != nil || model.plan.targetWeightKg != nil {

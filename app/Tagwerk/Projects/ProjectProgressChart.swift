@@ -27,15 +27,20 @@ struct ProjectProgressChart: View {
                     .interpolationMethod(.monotone)
             }
         }
-        .chartForegroundStyleScale([Kind.completed: Color.green, Kind.created: Color.blue, Kind.open: Color.secondary])
+        .chartForegroundStyleScale([Kind.completed: Color.green, Kind.created: Color.blue, Kind.open: Color.secondaryText])
         .chartXAxis {
             AxisMarks(values: .stride(by: .weekOfYear, count: strideWeeks)) { _ in
                 AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits))
+                AxisValueLabel(format: .dateTime.day().month(.defaultDigits)).foregroundStyle(Color.secondaryText)
             }
         }
+        .readableValueAxis()
         .environment(\.calendar, calendar)
-        .frame(height: 200)
+        .chartWithLegend(plotHeight: 176) {
+            ChartLegendEntry(Kind.completed, mark: .bar(.green))
+            ChartLegendEntry(Kind.created, mark: .bar(.blue))
+            ChartLegendEntry(Kind.open, mark: .dashedLine)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Erledigt und neu je Woche")
         .accessibilityValue(summary)

@@ -5,7 +5,8 @@ final class CaptureUITests: UITestCase {
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
         let large = name.contains("NutrientCard") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
-        return Self.morningClockArguments + large
+        let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
+        return Self.morningClockArguments + large + history
     }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
@@ -262,6 +263,25 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Einzelmessung")
+    }
+
+    func testWeightAndBodyFatKeepTheirOwnChartAndUnit() throws {
+        tab("Erfassen")
+        captureButton("Verlauf und Ziele").tap()
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
+        scrollTo(weight)
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
+        let chart = app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch
+        XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(chart.label, "Gewicht")
+        let bodyFat = app.descendants(matching: .any)[AccessibilityID.Trend.bodyFatChart].firstMatch
+        scrollTo(bodyFat)
+        XCTAssertEqual(bodyFat.label, "Körperfett")
+        XCTAssertTrue((bodyFat.value as? String)?.contains("%") == true)
+        XCTAssertGreaterThan(bodyFat.frame.minY, chart.frame.maxY)
+        try AuditAllowlist.audit(app, screen: "Erfassen › Gewicht und Körperfett", for: [.textClipped])
     }
 
     private func openWeightHistory(fromEmptyReview: Bool) throws {

@@ -35,19 +35,31 @@ struct IntakeChart: View {
                 }
             }
         }
-        .chartForegroundStyleScale([Kind.eaten: Color.green, Kind.over: Color.orange, Kind.budget: Color.secondary])
+        .chartForegroundStyleScale([Kind.eaten: Color.green, Kind.over: Color.orange, Kind.budget: Color.secondaryText])
         .chartXAxis {
             switch period {
-            case .week: AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.short)) }
-            case .month: AxisMarks(values: .stride(by: .day, count: 7)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits))
-            }
-            case .year: AxisMarks(values: .stride(by: .month, count: 2)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)) }
+            case .week:
+                AxisMarks(values: .stride(by: .day)) { _ in
+                    AxisValueLabel(format: .dateTime.weekday(.short)).foregroundStyle(Color.secondaryText)
+                }
+            case .month:
+                AxisMarks(values: .stride(by: .day, count: 7)) { _ in
+                    AxisGridLine()
+                    AxisValueLabel(format: .dateTime.day().month(.defaultDigits)).foregroundStyle(Color.secondaryText)
+                }
+            case .year:
+                AxisMarks(values: .stride(by: .month, count: 2)) { _ in
+                    AxisValueLabel(format: .dateTime.month(.abbreviated)).foregroundStyle(Color.secondaryText)
+                }
             }
         }
+        .readableValueAxis()
         .environment(\.calendar, calendar)
-        .frame(height: 180)
+        .chartWithLegend(plotHeight: 156) {
+            ChartLegendEntry(Kind.eaten, mark: .bar(.green))
+            ChartLegendEntry(Kind.over, mark: .bar(.orange))
+            ChartLegendEntry(Kind.budget, mark: .dashedLine)
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Kalorien")
         .accessibilityValue(summary)

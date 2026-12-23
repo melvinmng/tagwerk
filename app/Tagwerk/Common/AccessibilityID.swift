@@ -358,6 +358,8 @@ enum AccessibilityID {
         static let entry = "trend.entry"
         static let period = "trend.period"
         static let weightRow = "trend.weightRow"
+        static let weightChart = "trend.weightChart"
+        static let bodyFatChart = "trend.bodyFatChart"
     }
 
     enum WeekReview {

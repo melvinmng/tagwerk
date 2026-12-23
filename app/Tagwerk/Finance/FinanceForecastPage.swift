@@ -102,20 +102,12 @@ struct FinanceForecastPage: View {
 
     private func legend(margin: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            legendItem(String(localized: "Gerechnet aus Posten"), symbol: "line.diagonal")
-            legendItem(String(localized: "Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))"), symbol: "rectangle.fill")
-            legendItem(String(localized: "Einmalposten"), symbol: "diamond.fill")
-            legendItem(String(localized: "Puffer"), symbol: "minus")
+            ChartLegendEntry(String(localized: "Gerechnet aus Posten"), mark: .line)
+            ChartLegendEntry(String(localized: "Spanne der Schätzung (±\((Decimal(margin) / 100).formatted(.percent)))"), mark: .band)
+            ChartLegendEntry(String(localized: "Einmalposten"), mark: .diamond)
+            ChartLegendEntry(String(localized: "Puffer"), mark: .dashedLine)
         }
         .font(.footnote)
-        .foregroundStyle(.secondaryText)
-    }
-
-    private func legendItem(_ text: String, symbol: String) -> some View {
-        HStack(alignment: .top) {
-            Image(systemName: symbol).accessibilityHidden(true)
-            WrappingTextLabel(text: text, style: .footnote)
-        }
     }
 }
 
