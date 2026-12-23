@@ -25,6 +25,17 @@ struct ReminderRestorationTests {
         #expect(reminder.alarms?.map(\.relativeOffset) == [-1200])
     }
 
+    @Test func absoluteAlarmWithoutDueDateKeepsItsTime() {
+        let date = Date(timeIntervalSince1970: 1_790_000_000)
+        let item = ReminderRecord(id: "original", title: "Coffee", notes: nil, due: nil, ekPriority: 1,
+                                  isCompleted: false, listID: "shop", lastModified: nil, alarms: [.absolute(date)])
+        let reminder = EKReminder(eventStore: EKEventStore())
+        EventKitGateway.applyRestoredFields(item, to: reminder, calendar: calendar)
+        #expect(reminder.dueDateComponents == nil)
+        #expect(reminder.alarms?.count == 1)
+        #expect(reminder.alarms?.first?.absoluteDate == date)
+    }
+
     @Test func restorationDoesNotInventADueTimeAlarm() {
         let item = ReminderRecord(id: "original", title: "Oats", notes: nil,
                                   due: DueDate(year: 2026, month: 4, day: 15, hour: 11),

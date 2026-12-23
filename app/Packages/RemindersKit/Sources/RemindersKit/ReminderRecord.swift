@@ -16,10 +16,9 @@ public struct ReminderRecord: Sendable, Equatable {
     public var recurrence: Recurrence?
     /// Creation date as reported by the store; read-only, never written back.
     public var createdAt: Date?
-    /// Completion date as reported by the store; read-only, never written back.
+    /// Read-only during ordinary edits. Undo can restore the original completion date after deletion.
     public var completedAt: Date?
-    /// Time alarms of the reminder, relative to its due date; read-only here, changed only through
-    /// `ReminderStore.setAlarms` and `removeAlarms`.
+    /// Alarms relative to the due date or at a fixed time. Restored after deletion, otherwise edited separately.
     public var alarms: [ReminderOffset]
 
     public init(id: String, title: String, notes: String?, due: DueDate?, ekPriority: Int,
