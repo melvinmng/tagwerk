@@ -57,13 +57,18 @@ struct WakeCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Wecker").font(.headline)
-                if let (plan, fire) = WakeStore.shared.next() {
+                let next = WakeStore.shared.next()
+                let follow = WakeStore.shared.nextFollowUp(after: now)
+                if WakeStore.shared.warning != nil {
+                    Label("Wecker prüfen", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.orangeText)
+                } else if let follow, follow.date < (next?.1 ?? .distantFuture) {
+                    Text(follow.date, style: .time).font(.title.bold()).monospacedDigit()
+                    Text(follow.title).font(.subheadline).foregroundStyle(.secondaryText)
+                } else if let (plan, fire) = next {
                     Text(fire, style: .time).font(.title.bold()).monospacedDigit()
                     Text(WakeFireText.day(fire, now: now) + " · " + plan.title)
                         .font(.subheadline).foregroundStyle(.secondaryText)
-                } else if WakeStore.shared.error != nil {
-                    Label("Wecker prüfen", systemImage: "exclamationmark.triangle")
-                        .font(.subheadline).foregroundStyle(.orangeText)
                 } else {
                     Text(WakeStore.shared.plans.isEmpty ? String(localized: "Ersten Wecker einrichten") : String(localized: "Kein Alarm geplant"))
                         .font(.subheadline).foregroundStyle(.secondaryText)
@@ -76,6 +81,7 @@ struct WakeCard: View {
 
 struct WakeList: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
     @State private var draft: WakePlan?
     @State private var selecting = false
     @State private var selection: [UUID: Date] = [:]
@@ -92,12 +98,36 @@ struct WakeList: View {
 
     private func alarmList(at now: Date) -> some View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
+        let follow = store.nextFollowUp(after: now)
+        let regular = entries.first?.fire
         return List {
-            if let fire = entries.first?.fire, !selecting {
-                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.detail(fire, now: now))
-                    .font(.subheadline)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+            if let warning = store.warning {
+                Section {
+                    Label {
+                        WrappingTextLabel(text: warning.localizedDescription, color: UIColor(Color.orangeText), bold: true)
+                    } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orangeText) }
+                    if warning == .permission {
+                        Button("Einstellungen öffnen") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                        }
+                    } else {
+                        Button("Erneut prüfen") { Task { await store.restoreSeries() } }
+                            .disabled(store.busy)
+                    }
+                }
+            } else if !selecting, regular != nil || follow != nil {
+                Section {
+                    if let follow, follow.date < (regular ?? .distantFuture) {
+                        DaylightHeader(title: follow.title, detail: WakeFireText.detail(follow.date, now: now))
+                    } else if let regular {
+                        DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.detail(regular, now: now))
+                    }
+                } footer: {
+                    if let checked = store.lastVerified {
+                        Label("Bei iOS geprüft um \(checked.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
             }
             ForEach(entries) { entry in
                 Section {
@@ -158,7 +188,9 @@ struct WakeList: View {
                 }
                 .accessibilityLabel("Schlaf & Geräusche")
             }
-            if let error = store.error { Text(error) }
+            if let error = store.error, error != store.warning?.localizedDescription {
+                Text(error).foregroundStyle(.redText)
+            }
         }
         .navigationTitle("Wecker")
         .toolbar {
@@ -372,14 +404,21 @@ struct WakeEditor: View {
                 missions
                 check
                 sound
-                if let issue { Text(issue) }
                 if !once && store.plans.contains(where: { $0.id == plan.id }) {
                     Button("Wecker löschen", role: .destructive) { deleting = true }
                         .confirmationDialog("Wecker löschen?", isPresented: $deleting) {
-                            Button("Löschen", role: .destructive) { Task { if await store.delete(plan.id, undo: environment.undo) { dismiss() } } }
+                            Button("Löschen", role: .destructive) {
+                                Task {
+                                    if await store.delete(plan.id, undo: environment.undo) { dismiss() }
+                                    else { issue = store.error }
+                                }
+                            }
                         }
                 }
             }
+            .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
+                get: { issue != nil }, set: { if !$0 { issue = nil } }
+            )) { Button("OK") {} } message: { Text(issue ?? "") }
             .navigationTitle(once ? Text("Nur morgen") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
@@ -479,6 +518,7 @@ struct WakeEditor: View {
 
     private func setWeekdays(_ days: Set<Int>) {
         plan.weekdays = days
+        if days.isEmpty { plan.exception = nil }
         plan.skippedDays?.removeAll { !days.contains(Calendar.current.component(.weekday, from: $0)) }
         if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
             plan.exception = nil

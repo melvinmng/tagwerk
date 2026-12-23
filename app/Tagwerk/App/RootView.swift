@@ -67,7 +67,11 @@ struct RootView: View {
         tabsWithSheets
         .fullScreenCover(item: Bindable(WakeStore.shared).active) { WakeMission(run: $0) }
         .task(id: scenePhase) {
-            if scenePhase == .active { await WakeStore.shared.restoreSeries() }
+            if scenePhase == .active { await WakeStore.shared.observeSchedule() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            guard scenePhase == .active, !UITestMode.isActive else { return }
+            Task { await WakeStore.shared.restoreSeries() }
         }
         .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
         .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in

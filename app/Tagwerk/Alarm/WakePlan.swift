@@ -161,7 +161,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func occurrence(on day: Date, calendar: Calendar = .current) -> Date? {
         guard enabled else { return nil }
         if !weekdays.isEmpty, skippedDays?.contains(where: { calendar.isDate($0, inSameDayAs: day) }) == true { return nil }
-        if let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
+        if !weekdays.isEmpty, let exception, calendar.isDate(exception.date, inSameDayAs: day) { return exception.date }
         let applies = weekdays.isEmpty ? calendar.isDate(date, inSameDayAs: day) : weekdays.contains(calendar.component(.weekday, from: day))
         return applies ? Self.at(time, on: day, calendar: calendar) : nil
     }
@@ -181,7 +181,7 @@ struct WakePlan: Identifiable, Codable, Equatable {
     func editingOccurrence(on day: Date) -> WakePlan {
         var draft = self
         draft.date = day
-        if let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
+        if !weekdays.isEmpty, let exception, Calendar.current.isDate(exception.date, inSameDayAs: day) {
             draft.time = Calendar.current.component(.hour, from: exception.date) * 60 + Calendar.current.component(.minute, from: exception.date)
             draft.options = exception.options
         }

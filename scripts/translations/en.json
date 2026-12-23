@@ -4782,5 +4782,8 @@
   "Verschiebt die Aufgaben und ihre Zeitblöcke zurück": "Moves the tasks and their time blocks back",
   "Stellt den Plan vor der Übernahme wieder her": "Restores the plan from before you applied the suggestions",
   "Stellt die gelöschten Daten wieder her": "Restores the deleted data",
-  "Öffnet das Ergebnis der Planung": "Opens the planning results"
+  "Öffnet das Ergebnis der Planung": "Opens the planning results",
+  "iOS hat den Wecker nicht bestätigt. Bitte erneut prüfen.": "iOS hasn’t confirmed this alarm. Check again.",
+  "Erneut prüfen": "Check again",
+  "Bei iOS geprüft um %@": "Checked with iOS at %@"
 }

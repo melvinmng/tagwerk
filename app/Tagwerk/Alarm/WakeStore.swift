@@ -1,9 +1,6 @@
 @preconcurrency import AlarmKit
-import ActivityKit
 import AppIntents
 import SwiftUI
-
-private struct WakeMetadata: AlarmMetadata {}
 
 struct WakeIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Wecker öffnen"
@@ -41,40 +38,65 @@ struct WakeRun: Identifiable {
 
 @MainActor @Observable final class WakeStore {
     static let shared = WakeStore()
-    private struct Ticket: Codable {
-        var id = UUID()
-        var owner: UUID
-        var date: Date?
-        var days: Set<Int> = []
-        var override: WakeOptions?
-        var followUp = false
-    }
-    private struct State: Codable {
+    private struct State: Codable, Equatable {
         var plans: [WakePlan] = []
-        var tickets: [Ticket] = []
+        var tickets: [WakeTicket] = []
     }
     private var state = State()
-    private let file = URL.applicationSupportDirectory.appending(path: "wake-plans.json")
+    private let file: URL
+    private let system: any WakeScheduling
+    private let clock: () -> Date
+    private(set) var warning: WakeScheduleError?
+    private(set) var lastVerified: Date?
     private(set) var busy = false
     var active: WakeRun?
     var error: String?
     var plans: [WakePlan] { state.plans }
     private var unreadable = false
 
-    private init() {
-        if FileManager.default.fileExists(atPath: file.path) {
-            do { state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file)) }
-            catch { unreadable = true; self.error = error.localizedDescription }
+    init(file: URL = URL.applicationSupportDirectory.appending(path: "wake-plans.json"),
+         system: any WakeScheduling = SystemWakeScheduler(), clock: @escaping () -> Date = { .now }) {
+        self.file = file
+        self.system = system
+        self.clock = clock
+        readPlans()
+    }
+
+    private func readPlans() {
+        do {
+            let data = try Data(contentsOf: file)
+            state = try JSONDecoder().decode(State.self, from: data)
+            unreadable = false
+            error = nil
+        } catch CocoaError.fileReadNoSuchFile where !unreadable {
+            // No saved alarms yet.
+        } catch {
+            unreadable = true
+            self.error = error.localizedDescription
+            warning = .unconfirmed
         }
     }
 
     func next(on day: Date? = nil) -> (WakePlan, Date)? {
-        plans.compactMap { plan -> (WakePlan, Date)? in
+        let now = clock()
+        return plans.compactMap { plan -> (WakePlan, Date)? in
             let fire: Date?
-            if let day { fire = plan.occurrence(on: day) } else { fire = plan.next(after: .now) }
-            guard let fire, fire > .now else { return nil }
+            if let day { fire = plan.occurrence(on: day) } else { fire = plan.next(after: now) }
+            guard let fire, fire > now else { return nil }
             return (plan, fire)
         }.min { $0.1 < $1.1 }
+    }
+
+    func nextFollowUp(after now: Date) -> (title: String, date: Date)? {
+        let earliest = state.tickets.filter {
+            $0.followUp && ($0.date ?? .distantPast) > now
+        }.min { ($0.date ?? .distantFuture) < ($1.date ?? .distantFuture) }
+        guard let earliest, let date = earliest.date else { return nil }
+        switch earliest.snoozed {
+        case true?: return (String(localized: "Schlummern"), date)
+        case false?: return (String(localized: "Wach-Prüfung"), date)
+        case nil: return (String(localized: "Nächster Alarm"), date)
+        }
     }
 
     private func persist(_ snapshot: State) throws {
@@ -84,55 +106,69 @@ struct WakeRun: Identifiable {
         state = snapshot
     }
 
-    private func tickets(_ plan: WakePlan) -> [Ticket] {
+    private func tickets(_ plan: WakePlan, after now: Date) -> [WakeTicket] {
         guard plan.enabled else { return [] }
         if plan.weekdays.isEmpty {
-            return [Ticket(owner: plan.id, date: WakePlan.at(plan.time, on: plan.date))]
+            let fire = WakePlan.at(plan.time, on: plan.date)
+            return fire > now ? [WakeTicket(owner: plan.id, date: fire)] : []
         }
-        let schedule = plan.bridge(after: .now)
+        let schedule = plan.bridge(after: now)
         var result = schedule.fixed.map { fire in
-            Ticket(owner: plan.id, date: fire, override: plan.exception?.date == fire ? plan.exception?.options : nil)
+            WakeTicket(owner: plan.id, date: fire, override: plan.exception?.date == fire ? plan.exception?.options : nil)
         }
-        if !schedule.weekly.isEmpty { result.append(Ticket(owner: plan.id, days: schedule.weekly)) }
+        if !schedule.weekly.isEmpty { result.append(WakeTicket(owner: plan.id, days: schedule.weekly)) }
         return result
-    }
-
-    private func install(_ ticket: Ticket, plan: WakePlan) async throws {
-        let options = ticket.override ?? plan.options
-        let schedule: Alarm.Schedule
-        if let date = ticket.date {
-            guard date > .now else { throw CocoaError(.fileWriteInvalidFileName) }
-            schedule = .fixed(date)
-        } else {
-            let days: [Locale.Weekday] = [.sunday,.monday,.tuesday,.wednesday,.thursday,.friday,.saturday]
-            schedule = .relative(.init(time: .init(hour: plan.time / 60, minute: plan.time % 60),
-                                       repeats: .weekly(ticket.days.sorted().map { days[$0 - 1] })))
-        }
-        let title: LocalizedStringResource = "\(plan.title)"
-        let attributes = AlarmAttributes<WakeMetadata>(presentation: .init(alert: .init(title: title)), tintColor: .mint)
-        let needsApp = !options.steps.isEmpty || options.limit > 0 || ticket.followUp
-        let intent: any LiveActivityIntent = needsApp ? WakeIntent(ticket.id) : WakeDismissIntent(ticket.id)
-        let sound: AlertConfiguration.AlertSound = options.sound == 0 ? .default : .named("Dawn.wav")
-        let config = AlarmManager.AlarmConfiguration.alarm(schedule: schedule, attributes: attributes, stopIntent: intent, sound: sound)
-        _ = try await AlarmManager.shared.schedule(id: ticket.id, configuration: config)
     }
 
     @discardableResult
     func save(_ plan: WakePlan, delete: Bool = false) async -> Bool {
-        guard !busy else { return false }
+        guard !busy else { error = String(localized: "Bitte erneut versuchen."); return false }
         busy = true
         defer { busy = false }
         error = nil
-        var added: [Ticket] = []
-        var removed: [Ticket] = []
         do {
-            let newTickets = delete ? [] : tickets(plan)
-            if !newTickets.isEmpty {
-                guard try await AlarmManager.shared.requestAuthorization() == .authorized else {
-                    error = String(localized: "Bitte Wecker in den iOS-Einstellungen erlauben.")
-                    return false
-                }
+            guard !unreadable else { throw CocoaError(.fileReadCorruptFile) }
+            let requested = delete ? [] : tickets(plan, after: clock())
+            if plan.enabled && !delete {
+                guard !requested.isEmpty else { throw WakeScheduleError.expired }
+                guard try await system.requestAccess() else { throw WakeScheduleError.permission }
             }
+            try await replace(plan, with: requested, delete: delete)
+            await reconcile()
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            if !unreadable { await reconcile() }
+            return false
+        }
+    }
+
+    /// The new alarm must appear in the system schedule before we give up the old one.
+    private func confirm(_ ticket: WakeTicket, plan: WakePlan) async throws {
+        if let date = ticket.date, date <= clock() { throw WakeScheduleError.expired }
+        try await system.schedule(ticket, plan: plan)
+        do {
+            let expected = try ticket.schedule(for: plan)
+            guard try system.registrations()[ticket.id]?.confirms(expected) == true else {
+                throw WakeScheduleError.unconfirmed
+            }
+        } catch {
+            try? system.cancel(ticket.id)
+            throw error
+        }
+    }
+
+    private func replace(_ plan: WakePlan, with requested: [WakeTicket], delete: Bool = false,
+                         keeping retained: [WakeTicket] = []) async throws {
+        let retainedIDs = Set(retained.map(\.id))
+        var added: [WakeTicket] = []
+        var removed: [WakeTicket] = []
+        do {
+            for ticket in requested {
+                try await confirm(ticket, plan: plan)
+                added.append(ticket)
+            }
+            // Read state after the awaits, since a stop intent can add a follow-up in the meantime.
             var copy = state
             if delete {
                 copy.plans.removeAll { $0.id == plan.id }
@@ -141,29 +177,25 @@ struct WakeRun: Identifiable {
             } else {
                 copy.plans.append(plan)
             }
-            let old = state.tickets.filter { $0.owner == plan.id && (!$0.followUp || delete || !plan.enabled) }
-            for ticket in newTickets {
-                try await install(ticket, plan: plan)
-                added.append(ticket)
+            let old = copy.tickets.filter {
+                $0.owner == plan.id && !retainedIDs.contains($0.id) && (!$0.followUp || delete || !plan.enabled)
             }
             if !old.isEmpty {
-                let live = try Set(AlarmManager.shared.alarms.map(\.id))
-                for ticket in old where live.contains(ticket.id) {
-                    try AlarmManager.shared.cancel(id: ticket.id)
+                let live = try system.registrations()
+                for ticket in old where live[ticket.id] != nil {
+                    try system.cancel(ticket.id)
                     removed.append(ticket)
                 }
             }
             copy.tickets.removeAll { ticket in old.contains { $0.id == ticket.id } }
             copy.tickets += added
-            try persist(copy)
-            return true
+            if copy != state { try persist(copy) }
         } catch {
-            for ticket in added { try? AlarmManager.shared.cancel(id: ticket.id) }
+            for ticket in added { try? system.cancel(ticket.id) }
             if let previous = plans.first(where: { $0.id == plan.id }) {
-                for ticket in removed { try? await install(ticket, plan: previous) }
+                for ticket in removed { try? await confirm(ticket, plan: previous) }
             }
-            self.error = error.localizedDescription
-            return false
+            throw error
         }
     }
 
@@ -172,7 +204,9 @@ struct WakeRun: Identifiable {
         undo.showDeletion(original.title) { [self] in
             Task {
                 guard !self.plans.contains(where: { $0.id == id }) else { return }
-                if !(await self.save(original)), self.error == nil {
+                var restored = original
+                if restored.weekdays.isEmpty && restored.next(after: self.clock()) == nil { restored.enabled = false }
+                if !(await self.save(restored)), self.error == nil {
                     self.error = String(localized: "Bitte erneut versuchen.")
                 }
             }
@@ -180,16 +214,83 @@ struct WakeRun: Identifiable {
         return true
     }
 
+    /// Observe external changes while the scene stays active. The stream can report
+    /// our own writes too, so validate the current system snapshot before a repair.
+    func observeSchedule() async {
+        guard !UITestMode.isActive, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        await restoreSeries()
+        for await _ in AlarmManager.shared.alarmUpdates {
+            if Task.isCancelled { return }
+            if warning == nil { await restoreSeries() }
+        }
+    }
+
+    /// Never prompt for access on launch. A failed read is not an empty schedule.
     func restoreSeries() async {
         guard !busy else { return }
-        let today = Calendar.current.startOfDay(for: .now)
-        for original in plans {
+        busy = true
+        defer { busy = false }
+        if unreadable { readPlans() }
+        guard !unreadable else { return }
+        await reconcile()
+    }
+
+    private func reconcile() async {
+        let now = clock()
+        let today = Calendar.current.startOfDay(for: now)
+        let due = plans.filter { plan in
+            plan.enabled && (plan.next(after: now) != nil || state.tickets.contains {
+                $0.owner == plan.id && $0.followUp && ($0.date ?? .distantPast) > now
+            })
+        }
+        lastVerified = nil
+        guard !due.isEmpty else { warning = nil; return }
+        guard system.authorized else { warning = .permission; return }
+        let live: [UUID: WakeRegistration]
+        do { live = try system.registrations() }
+        catch { warning = .unconfirmed; return }
+        var failed = false
+        for original in due {
             var plan = original
             if let special = plan.exception, special.date < today { plan.exception = nil }
             plan.skippedDays?.removeAll { $0 < today }
             if plan.skippedDays?.isEmpty == true { plan.skippedDays = nil }
-            if plan != original { await save(plan) }
+            let owned = state.tickets.filter { $0.owner == plan.id }
+            // A firing alarm can disappear from AlarmKit before its intent arrives.
+            // Keep its local mapping today, even when it is no longer a future occurrence.
+            var keep = owned.filter { ticket in
+                !ticket.followUp && (live[ticket.id]?.state == .alerting ||
+                    ticket.date.map { $0 >= today && $0 <= now } == true)
+            }
+            var missing: [WakeTicket] = []
+            for ticket in tickets(plan, after: now) {
+                guard let existing = owned.first(where: { $0.matches(ticket) }) else {
+                    missing.append(ticket)
+                    continue
+                }
+                keep.append(existing)
+                do { try await ensureRegistered(existing, for: plan, live: live) }
+                catch { failed = true }
+            }
+            // Snooze and verification are single occurrences, independent of the weekly rule.
+            for ticket in owned where ticket.followUp && (ticket.date ?? .distantPast) > now {
+                do { try await ensureRegistered(ticket, for: plan, live: live) }
+                catch { failed = true }
+            }
+            if plan != original || !missing.isEmpty || owned.contains(where: { !$0.followUp && !keep.contains($0) }) {
+                do { try await replace(plan, with: missing, keeping: keep) }
+                catch { failed = true }
+            }
         }
+        warning = failed ? .unconfirmed : nil
+        if !failed { lastVerified = clock() }
+    }
+
+    private func ensureRegistered(_ ticket: WakeTicket, for plan: WakePlan, live: [UUID: WakeRegistration]) async throws {
+        let expected = try ticket.schedule(for: plan)
+        if let entry = live[ticket.id], entry.state == .alerting || entry.confirms(expected) { return }
+        // Reuse the identifier. A delayed or duplicated update must never add a second alarm.
+        try await confirm(ticket, plan: plan)
     }
 
     func dismissSimple(_ id: UUID) async {
@@ -220,18 +321,22 @@ struct WakeRun: Identifiable {
         let plan = run.plan
         let options = plan.options
         var follow = snooze ? options : options.verification
-        if snooze { follow?.limit -= 1 }
+        if snooze {
+            guard options.limit > 0 else { return false }
+            follow?.limit -= 1
+        }
         guard let follow else { return true }
         let minutes = snooze ? options.snooze : options.delay
-        let ticket = Ticket(owner: plan.id, date: Date.now.addingTimeInterval(Double(minutes * 60)), override: follow, followUp: true)
+        let ticket = WakeTicket(owner: plan.id, date: clock().addingTimeInterval(Double(minutes * 60)),
+                                override: follow, followUp: true, snoozed: snooze)
         do {
-            try await install(ticket, plan: plan)
+            try await confirm(ticket, plan: plan)
             var copy = state
             copy.tickets.append(ticket)
             try persist(copy)
             return true
         } catch {
-            try? AlarmManager.shared.cancel(id: ticket.id)
+            try? system.cancel(ticket.id)
             self.error = error.localizedDescription
             return false
         }

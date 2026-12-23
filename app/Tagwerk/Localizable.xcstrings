@@ -10374,6 +10374,16 @@
         }
       }
     },
+    "Bei iOS geprüft um %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checked with iOS at %@"
+          }
+        }
+      }
+    },
     "Bei iOS-Fokus zurückhalten": {
       "localizations": {
         "en": {
@@ -17799,6 +17809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reload"
+          }
+        }
+      }
+    },
+    "Erneut prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
           }
         }
       }
@@ -45832,6 +45852,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud, location, backup"
+          }
+        }
+      }
+    },
+    "iOS hat den Wecker nicht bestätigt. Bitte erneut prüfen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOS hasn’t confirmed this alarm. Check again."
           }
         }
       }
