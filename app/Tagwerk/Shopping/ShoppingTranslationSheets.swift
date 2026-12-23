@@ -210,7 +210,7 @@ struct ShoppingTranslationResultSheet: View {
             place: .shopping,
             quickReplies: [String(localized: "Britisches Englisch"), String(localized: "Markennamen lassen")],
             placeholder: "Zur Übersetzung etwas sagen …",
-            footer: Text("Senden gibt die Namen deiner offenen Artikel, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit."),
+            footer: "Senden gibt die Namen deiner offenen Artikel, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit.",
             focusLabel: { String(localized: "Zu: \($0.oldName)") }, onSend: { message in Task { await draft.send(message) } })
     }
 

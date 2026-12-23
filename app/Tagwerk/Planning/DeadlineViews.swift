@@ -349,7 +349,7 @@ struct EventLinkPicker: View {
     var body: some View {
         let items = filtered
         List {
-            Section(rangeTitle) {
+            Section {
                 ForEach(items) { event in
                     Button { pick(event, linked: linkedIDs.contains(event.id)) } label: {
                         EventPickRow(event: event, model: model, isLinked: linkedIDs.contains(event.id))
@@ -359,6 +359,8 @@ struct EventLinkPicker: View {
                 if items.isEmpty && search.isEmpty {
                     Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText)
                 }
+            } header: {
+                WrappingTextLabel(text: rangeTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             }
         }
         .overlay {
@@ -367,6 +369,7 @@ struct EventLinkPicker: View {
         .scrollDismissesKeyboard(.interactively)
         .searchable(text: $search, prompt: "Termin suchen")
         .navigationTitle("Termin wählen")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: model.days) { refreshChoices() }
         .confirmationDialog(askingSeries.map { String(localized: "„\($0.title)“ wiederholt sich") } ?? "",
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),

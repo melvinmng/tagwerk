@@ -665,7 +665,7 @@ struct SuggestionConversation: View {
         } header: {
             Label("Mit ChatGPT besprechen", systemImage: "sparkles")
         } footer: {
-            Text("Senden gibt diesen Vorschlag, die übrigen der Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.")
+            WrappingTextLabel.footnote("Senden gibt diesen Vorschlag, die übrigen der Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.")
         }
         .alert("Als Vorgabe merken", isPresented: Binding(get: { rule != nil }, set: { if !$0 { rule = nil } })) {
             TextField("Vorgabe", text: Binding(get: { rule ?? "" }, set: { rule = $0 }))

@@ -162,7 +162,7 @@ struct ShoppingSortResultSheet: View {
             place: .shopping,
             quickReplies: [String(localized: "Keine neuen Kategorien"), String(localized: "Gröber einteilen")],
             placeholder: "Zur Einteilung etwas sagen …",
-            footer: Text("Senden gibt die Namen deiner offenen Artikel und deiner Kategorien, den Vorschlag mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit."),
+            footer: "Senden gibt die Namen deiner offenen Artikel und deiner Kategorien, den Vorschlag mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit.",
             focusLabel: { String(localized: "Zu: \($0.itemName)") }, onSend: { message in Task { await draft.send(message) } })
     }
 

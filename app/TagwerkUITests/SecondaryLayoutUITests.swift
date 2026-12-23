@@ -46,7 +46,25 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
     func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
     func testPlanResult() throws { try inspect("planResult", title: "Ergebnis der Planung") }
-    func testPlanDiscussion() throws { try inspect("planDiscussion", title: "Alle Vorschläge besprechen") }
+    func testPlanDiscussion() throws {
+        try inspect("planDiscussion", title: "Alle Vorschläge besprechen")
+        for text in ["Alles früher am Tag", "Weniger am Abend", "Gleichmäßiger verteilen"] {
+            let option = app.buttons[text].firstMatch
+            XCTAssertTrue(option.isHittable)
+            XCTAssertGreaterThanOrEqual(option.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(option.frame.maxX, app.frame.maxX)
+        }
+        let message = app.textFields["followUp.message"].firstMatch
+        let send = app.buttons["followUp.send"].firstMatch
+        XCTAssertFalse(send.isEnabled)
+        message.tap()
+        message.typeText("Bitte erst ab 10 Uhr")
+        eventually("Keep the send action above the keyboard") {
+            let keyboard = self.app.keyboards.firstMatch
+            return keyboard.exists && send.isHittable && send.isEnabled && send.frame.maxY <= keyboard.frame.minY
+        }
+        try Self.exportLayout(app, screen: "Details › Planung besprechen mit Tastatur")
+    }
     func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
     func testPrepare() throws { try inspect("prepare", title: "Vorbereitung", largeText: true) }

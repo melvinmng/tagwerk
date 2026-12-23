@@ -100,7 +100,7 @@ struct ProposalAdjustSheet: View {
             FollowUpBar(availability: availability, state: followUp.state, place: .chat,
                         quickReplies: CardReviser.quickReplies(for: call.name),
                         placeholder: "ChatGPT sagen, was anders sein soll …",
-                        footer: Text("Senden gibt diesen Vorschlag mit deinen Änderungen und deiner Nachricht an ChatGPT. Die anderen Karten bleiben, wie sie sind."),
+                        footer: "Senden gibt diesen Vorschlag mit deinen Änderungen und deiner Nachricht an ChatGPT. Die anderen Karten bleiben, wie sie sind.",
                         isFocused: $focused, sendIdentity: call.id, onSend: { send($0) },
                         onRetry: { send(followUp.lastMessage) }) {
                 if !followUp.reply.isEmpty || showsAnswer {

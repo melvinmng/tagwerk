@@ -532,9 +532,9 @@ struct MealSheet: View {
     /// The input line below the items. What goes out is named in its note: the description and the photo while the sheet holds
     /// them, the items with the changes of the user, the message. Health values, goals and earlier meals never go.
     private var followUpSection: some View {
-        let footer = draft.estimatedAt != nil && existing == nil && photoJPEG != nil
-            ? Text("Senden gibt deine Beschreibung, das Foto, die Posten mit deinen Änderungen und deine Nachricht an ChatGPT. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit.")
-            : Text("Senden gibt die Posten mit deinen Änderungen und deine Nachricht an ChatGPT, dazu deine Beschreibung, solange sie hier steht. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit.")
+        let footer: LocalizedStringResource = draft.estimatedAt != nil && existing == nil && photoJPEG != nil
+            ? "Senden gibt deine Beschreibung, das Foto, die Posten mit deinen Änderungen und deine Nachricht an ChatGPT. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit."
+            : "Senden gibt die Posten mit deinen Änderungen und deine Nachricht an ChatGPT, dazu deine Beschreibung, solange sie hier steht. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit."
         return PreviewFollowUpSection(
             model: followUp, availability: followUpAvailability, place: .meal,
             quickReplies: [String(localized: "Größere Portion"), String(localized: "Kleinere Portion"), String(localized: "Genauer aufteilen")],

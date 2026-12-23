@@ -399,7 +399,7 @@ struct NoteField: View {
         return Section {
             FollowUpBar(availability: availability, state: suggestions.followUpState, place: .notes,
                         quickReplies: NoteSuggestionModel.quickReplies, placeholder: "Zu den Vorschlägen etwas sagen …",
-                        footer: Text("Senden gibt diese Notiz, die offenen Vorschläge mit deinen Änderungen und deine Nachricht an ChatGPT."),
+                        footer: "Senden gibt diese Notiz, die offenen Vorschläge mit deinen Änderungen und deine Nachricht an ChatGPT.",
                         isFocused: $followUpFocused, onSend: { reviseSuggestions($0) },
                         onRetry: { reviseSuggestions(suggestions.followUpLastMessage) }) {
                 if !suggestions.followUpReply.isEmpty {

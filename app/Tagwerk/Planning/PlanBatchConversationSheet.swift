@@ -43,13 +43,13 @@ struct PlanBatchConversationSheet: View {
                     Section {
                         FollowUpBar(availability: environment.ai.isSignedIn ? .available : .hidden, state: state, place: .planning,
                                     quickReplies: Self.quickReplies, placeholder: "Zu allen Vorschlägen etwas sagen …",
-                                    footer: Text("Senden gibt alle Vorschläge dieser Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT."),
+                                    footer: "Senden gibt alle Vorschläge dieser Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.",
                                     isFocused: $focused, onSend: { message in Task { await planner.revise(batch: batch, comment: message) } },
                                     onRetry: { if let last = lastMessage { Task { await planner.revise(batch: batch, comment: last) } } }) {
                             exchange(batch)
                         }
                     } header: {
-                        Label("Mit ChatGPT besprechen", systemImage: "sparkles")
+                        Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(.assistantAccent)
                     }
                 } else {
                     Text("Die Planung gibt es nicht mehr.").foregroundStyle(.secondaryText)

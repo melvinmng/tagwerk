@@ -139,7 +139,7 @@ struct MailTaskSheet: View {
             FollowUpBar(availability: availability, state: model.followUpState, place: .chat,
                         quickReplies: [String(localized: "Kürzer"), String(localized: "Frist prüfen"), String(localized: "Auf Deutsch")],
                         placeholder: "Zum Vorschlag etwas sagen …",
-                        footer: Text("Senden gibt Betreff, Absendername und Text der Mail, die Aufgabe mit deinen Änderungen und deine Nachricht an ChatGPT. Adressen gehen nicht mit."),
+                        footer: "Senden gibt Betreff, Absendername und Text der Mail, die Aufgabe mit deinen Änderungen und deine Nachricht an ChatGPT. Adressen gehen nicht mit.",
                         isFocused: $followUpFocused, onSend: { message in Task { await model.revise(message) } },
                         onRetry: { Task { await model.revise(model.lastFollowUpMessage) } }) {
                 if !model.followUpReply.isEmpty {
