@@ -7,8 +7,9 @@ struct WaitingBadgeLabel: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Image(systemName: "hourglass").imageScale(.small)
-            Text(badge.text)
+            Image(systemName: "hourglass").imageScale(.small).accessibilityHidden(true)
+            WrappingTextLabel(text: badge.text, style: .caption1,
+                              color: UIColor(badge.isDue ? Color.orangeText : Color.secondaryText), compact: true)
         }
         .foregroundStyle(badge.isDue ? Color.orangeText : Color.secondaryText)
     }

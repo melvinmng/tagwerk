@@ -24,7 +24,8 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertFalse(cancel.frame.intersects(confirm.frame))
         }
         if target == "task" || target == "mailTask" {
-            let field = app.textViews["Titel"].firstMatch
+            let titleField = app.textFields["Titel"].firstMatch
+            let field = titleField.exists ? titleField : app.textViews["Titel"].firstMatch
             guard field.waitForExistence(timeout: Self.timeout) else {
                 return XCTFail("Missing multiline title in shared task")
             }

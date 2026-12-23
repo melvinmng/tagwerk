@@ -230,7 +230,10 @@ struct TaskEditorView: View {
                 labelText = (model.draft.labels ?? []).joined(separator: ", ")
                 refreshPlanningState()
             }
+            .navigationTitle("Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             // One dialog for everything asked before saving (effort reach and blocks off the series).
             .confirmationDialog(saveQuestionTitle, isPresented: askingSaveQuestion, titleVisibility: .visible,
                                 presenting: saveQuestion) { question in

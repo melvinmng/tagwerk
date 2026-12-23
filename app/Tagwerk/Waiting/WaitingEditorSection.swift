@@ -9,15 +9,9 @@ struct WaitingEditorSection: View {
 
     var body: some View {
         Section {
-            HStack(spacing: 12) {
-                WrappingTextLabel(text: String(localized: "Wartet"))
-                    .accessibilityHidden(true)
-                Toggle("Wartet", isOn: $isOn)
-                    .disabled(entry.isGitHubFollowUp)
-                    .labelsHidden()
-                    .accessibilityLabel("Wartet")
-                    .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
-            }
+            WrappingToggle("Wartet", isOn: $isOn)
+                .disabled(entry.isGitHubFollowUp)
+                .accessibilityIdentifier(AccessibilityID.Waiting.editorToggle)
         } header: {
             Text("Warte auf · nur in Tagwerk").foregroundStyle(.secondaryText)
         }
@@ -26,7 +20,7 @@ struct WaitingEditorSection: View {
             WaitingPlanningSection(model: entry)
             Section {
                 WrappingTextLabel(text: entry.footer, style: .footnote,
-                                  color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
+                                  color: UIColor(Color.secondaryText))
             }
         }
     }

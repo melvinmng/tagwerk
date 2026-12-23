@@ -131,6 +131,9 @@ final class WaitingManageUITests: WaitingUITestCase {
         openEditor(of: "Bericht überarbeiten")
         turnWaitingSwitchOn()
         positionWaitingEditorForAudit()
+        XCTAssertTrue(app.navigationBars["Aufgabe"].firstMatch.exists)
+        XCTAssertEqual(waitingToggle.label, "Wartet")
+        XCTAssertEqual(app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch.label, "Name")
         try audit("Aufgabe bearbeiten (Warte auf)")
     }
 
