@@ -128,6 +128,25 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     }
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
+
+    func testFocusWeekKeepsDailyTargetsAndIdentifiesEarlySessions() throws {
+        try inspect("focusWeek", title: "Sammlung", largeText: true)
+        let days = (0..<7).map { app.buttons["focus.collection.day.\($0)"].firstMatch }
+        for (index, day) in days.enumerated() {
+            guard day.exists else { return XCTFail("Missing day \(index)") }
+            XCTAssertGreaterThanOrEqual(day.frame.width, 43.5)
+            if index > 0 { XCTAssertLessThanOrEqual(days[index - 1].frame.maxX, day.frame.minX + 0.5) }
+        }
+        let first = days[0]
+        XCTAssertTrue(first.label.contains("2 Bausteine"))
+        XCTAssertTrue(first.label.contains("1 vorzeitig beendet"))
+        first.tap()
+        let summary = app.staticTexts["focus.collection.summary"].firstMatch
+        scrollTo(summary)
+        XCTAssertEqual(summary.label, first.label)
+        XCTAssertTrue(summary.label.contains("35 Minuten Fokus"))
+        try Self.exportLayout(app, screen: "AX3/dark Fokus › Tagesdetails")
+    }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
     func testGitHubContacts() throws {

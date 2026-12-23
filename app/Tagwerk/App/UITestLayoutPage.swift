@@ -14,7 +14,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case journalReview, bookReview, importSummary
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
-    case shoppingChanges, table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
+    case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
 }
 
@@ -236,6 +236,16 @@ struct UITestLayoutSheet: View {
             TableEditorSheet(table: table, onCancel: {}, onDone: { _ in })
         case .collection:
             NavigationStack { FocusCollectionView() }
+        case .focusWeek:
+            let calendar = Calendar.tagwerk
+            let monday = calendar.dateInterval(of: .weekOfYear, for: planning.now())?.start ?? planning.now()
+            let sessions: [(Date, FocusRewardPiece, Int)] = [
+                (monday.addingTimeInterval(10 * 3600), .completed(.three), 25 * 60),
+                (monday.addingTimeInterval(11 * 3600), .endedEarly(.two), 10 * 60),
+                (monday.addingTimeInterval(34 * 3600), .completed(.four), 50 * 60),
+                (monday.addingTimeInterval(83 * 3600), .completed(.five), 90 * 60)
+            ]
+            NavigationStack { FocusCollectionList(weeks: FocusCollection.weeks(sessions: sessions, calendar: calendar)) }
         case .filters:
             NavigationStack { FocusFilterGuideView() }
         case .calculator:

@@ -40439,6 +40439,16 @@
         }
       }
     },
+    "Vorzeitig beendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended early"
+          }
+        }
+      }
+    },
     "Vorzeitig beendet, Stufe %lld": {
       "extractionState": "stale",
       "localizations": {
@@ -47980,6 +47990,7 @@
       }
     },
     "■ Fokus · ⬚ Vorzeitig beendet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
