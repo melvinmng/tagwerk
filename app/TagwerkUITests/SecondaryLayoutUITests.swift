@@ -164,7 +164,14 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
     }
     func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
-    func testLinkDeadline() throws { try inspect("linkDeadline", title: "Deadline wählen") }
+    func testLinkDeadline() throws {
+        try inspect("linkDeadline", title: "Deadline wählen")
+        let picker = app.navigationBars["Deadline wählen"].firstMatch
+        let cancel = picker.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.isHittable, "The deadline picker must have a way back without linking an event")
+        cancel.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: Self.timeout))
+    }
     func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
     func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
     func testRecurrence() throws {

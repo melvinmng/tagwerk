@@ -140,6 +140,18 @@ final class FriendsManageUITests: FriendsUITestCase {
         openAddMenu(AccessibilityID.Friends.addFromContacts)
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
         try audit("Personen übernehmen")
+        let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
+        XCTAssertEqual(circle.value as? String, "Freunde · alle 4 Wochen")
+        circle.tap()
+        let close = app.buttons["Enge Freunde · alle 2 Wochen"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: Self.timeout))
+        close.tap()
+        eventually("The import must show the rhythm of the new circle before saving") {
+            circle.value as? String == "Enge Freunde · alle 2 Wochen"
+        }
+        try Self.exportLayout(app, screen: "Personen übernehmen › Kreis geändert")
+        app.buttons[AccessibilityID.Friends.importCancel].firstMatch.tap()
+        XCTAssertTrue(circle.waitForNonExistence(timeout: Self.timeout))
     }
 
     func testAddSheetAudit() throws {

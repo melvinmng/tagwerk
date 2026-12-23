@@ -151,7 +151,7 @@ struct UITestLayoutSheet: View {
         case .linkEvent:
             NavigationStack { EventLinkPicker(deadline: deadline, model: planning) }
         case .linkDeadline:
-            NavigationStack { DeadlinePicker(event: event, model: planning) {} }
+            DeadlinePickerSheet(event: event, model: planning)
         case .linkTask:
             NavigationStack { TaskLinkPicker(model: planning, eventID: event.id) {} }
         case .recurringEffort:
