@@ -103,7 +103,7 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanWithoutReadingDayCannotBeSaved() {
         openCreateSheet()
         for weekday in 1...7 {
-            let button = app.buttons["readingPlan.setup.weekday.\(weekday)"].firstMatch
+            let button = app.switches["readingPlan.setup.weekday.\(weekday)"].firstMatch
             scrollTo(button)
             button.tap()
         }

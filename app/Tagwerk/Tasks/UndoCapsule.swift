@@ -20,11 +20,12 @@ struct UndoCapsuleContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption) private var ringSize: CGFloat = 26
     @State private var remaining: CGFloat = 1
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if dynamicTypeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 10) {
                     label
                     if showsAction { actionButton }
@@ -64,8 +65,9 @@ struct UndoCapsuleContent: View {
         HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.title2)
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.black, .green)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(symbol == "checkmark.circle.fill" ? Color.greenText : Color.primary)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(caption).font(.caption).foregroundStyle(.secondaryText)
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -85,12 +87,13 @@ struct UndoCapsuleContent: View {
                         .rotationEffect(.degrees(-90))
                     Image(systemName: actionSymbol).font(.caption.weight(.bold))
                 }
-                .frame(width: 26, height: 26)
+                .frame(width: ringSize, height: ringSize)
                 .accessibilityHidden(true)
-                Text(actionTitle).fontWeight(.semibold)
+                Text(actionTitle).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
             }
         }
         .buttonStyle(UndoCapsuleButtonStyle())
+        .layoutPriority(1)
         .accessibilityHint(Text(actionHint))
     }
 }

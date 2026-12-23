@@ -179,31 +179,9 @@ struct BibleReadingPlanSheet: View {
 
     /// Seven buttons Monday to Sunday, laid out like the reminder times of Bible Study.
     private func weekdayButtons(_ model: BibleReadingPlanSetupModel) -> some View {
-        let names = BibleStudyReminderTimes.weekdayNames(Set(1...7), locale: locale)
-        let fullNames = fullWeekdayNames
-        return HStack(spacing: 4) {
-            ForEach(Array(BibleStudyReminderTimes.weekdaysFromMonday.enumerated()), id: \.element) { index, weekday in
-                let isOn = model.weekdays.contains(weekday)
-                Button { model.toggle(weekday: weekday) } label: {
-                    Text(names[index])
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(isOn ? Color.accentColor.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(fullNames[weekday - 1])
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-                .accessibilityIdentifier("readingPlan.setup.weekday.\(weekday)")
-            }
+        WeekdayStrip(calendar: WeekdayStrip.mondayFirst, selected: model.weekdays, identifierPrefix: "readingPlan.setup.weekday") {
+            model.toggle(weekday: $0)
         }
-    }
-
-    /// The written-out weekday names by `Calendar` weekday (index 0 = Sunday).
-    private var fullWeekdayNames: [String] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = locale
-        return calendar.weekdaySymbols
     }
 
     private func resultRow(_ model: BibleReadingPlanSetupModel) -> some View {

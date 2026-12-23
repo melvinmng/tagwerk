@@ -237,6 +237,15 @@ struct FocusRing: View {
     let isPaused: Bool
     let endsAt: String?
     let diameter: Double
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private var status: some View {
+        if isPaused {
+            Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
+        } else if let endsAt {
+            Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        }
+    }
 
     private var fraction: Double {
         guard phaseSeconds > 0 else { return 0 }
@@ -244,27 +253,26 @@ struct FocusRing: View {
     }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 4) {
-                Text(FocusTimerText.clock(remainingSeconds))
-                    .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if isPaused {
-                    Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
-                } else if let endsAt {
-                    Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 4) {
+                    Text(FocusTimerText.clock(remainingSeconds))
+                        .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    if !typeSize.isAccessibilitySize { status }
                 }
+                .padding(.horizontal, 24)
             }
-            .padding(.horizontal, 24)
+            .frame(width: diameter, height: diameter)
+            .padding(7)
+            if typeSize.isAccessibilitySize { status }
         }
-        .frame(width: diameter, height: diameter)
-        .padding(7)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(FocusTimerText.spoken(remainingSeconds)))
         .accessibilityValue(Text(isPaused ? String(localized: "Pausiert") : endsAt ?? ""))

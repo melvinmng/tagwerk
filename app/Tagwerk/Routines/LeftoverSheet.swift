@@ -128,7 +128,7 @@ struct LeftoverSheet: View {
         Section {
             ForEach(tasks) { task in
                 HStack {
-                    Text(task.title).lineLimit(2)
+                    Text(task.title).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Menu {
                         if let next = planning.nextPlanDay {
@@ -139,7 +139,7 @@ struct LeftoverSheet: View {
                         Button("Datum …", systemImage: "calendar") { pickingDateFor = DateTarget(taskID: task.id) }
                         Button("Erledigt", systemImage: "checkmark.circle") { Task { await taskList.complete(task.id); await planning.reload() } }
                     } label: {
-                        Image(systemName: "ellipsis.circle").font(.title3)
+                        Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget()
                     }
                     .accessibilityLabel("Verschieben")
                 }

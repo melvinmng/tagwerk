@@ -86,7 +86,7 @@ struct BibleStudySettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(BibleStudySuggestionText.title(suggestion, locale: locale)).font(.body.weight(.semibold))
                         Text(BibleStudySuggestionText.reason(suggestion, locale: locale)).font(.footnote).foregroundStyle(.secondaryText)
-                        HStack(spacing: 8) {
+                        ProjectBoardFlowLayout(spacing: 8) {
                             Button("Nicht jetzt") { environment.snoozeBibleStudySuggestion() }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 44)
@@ -215,24 +215,9 @@ struct BibleStudyTimeSheet: View {
     }
 
     private func weekdayButtons(taken: Set<Int>) -> some View {
-        let names = BibleStudyReminderTimes.weekdayNames(Set(1...7), locale: locale)
-        return HStack(spacing: 4) {
-            ForEach(Array(BibleStudyReminderTimes.weekdaysFromMonday.enumerated()), id: \.element) { index, weekday in
-                let isTaken = taken.contains(weekday)
-                let isOn = time.weekdays.contains(weekday) && !isTaken
-                Button {
-                    if isOn { time.weekdays.remove(weekday) } else { time.weekdays.insert(weekday) }
-                } label: {
-                    Text(names[index])
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(isOn ? Color.accentColor.opacity(0.25) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.plain)
-                .disabled(isTaken)
-                .foregroundStyle(isTaken ? Color.secondaryText : Color.primary)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
+        WeekdayStrip(calendar: WeekdayStrip.mondayFirst, selected: time.weekdays.subtracting(taken),
+                     unavailable: taken, identifierPrefix: "bibleStudy.reminder.weekday") { weekday in
+            if time.weekdays.contains(weekday) { time.weekdays.remove(weekday) } else { time.weekdays.insert(weekday) }
         }
     }
 }

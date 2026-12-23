@@ -52,7 +52,7 @@ struct FocusStartSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     VStack(alignment: .leading, spacing: 12) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], alignment: .leading, spacing: 10) {
+                        ProjectBoardFlowLayout(spacing: 10) {
                             ForEach(FocusStart.presets, id: \.self) { minutes in
                                 capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
                             }
@@ -69,17 +69,22 @@ struct FocusStartSheet: View {
                         }
                     }
                     Toggle(String(localized: "Pomodoro (\(FocusTimerText.pomodoroSummary(base)))"), isOn: $usesPomodoro)
-                    Button(action: start) {
-                        Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
                     NavigationLink { FocusSettingsView() } label: {
                         Text("Fokus-Einstellungen").frame(maxWidth: .infinity)
                     }
                 }
                 .padding()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button(action: start) {
+                    Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
             .navigationTitle("Fokus starten")
             .navigationBarTitleDisplayMode(.inline)
@@ -106,13 +111,17 @@ struct FocusStartSheet: View {
         Button(action: action) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .frame(minHeight: 44)
-                .background(Capsule().fill(isSelected ? Color.accentColor : Color(.secondarySystemFill)))
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .foregroundStyle(.primary)
+                .background(isSelected ? Color.accentColor.opacity(0.14) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16))
+                .overlay {
+                    if isSelected { RoundedRectangle(cornerRadius: 16).strokeBorder(.tint, lineWidth: 2) }
+                }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

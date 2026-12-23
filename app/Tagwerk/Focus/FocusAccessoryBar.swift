@@ -23,7 +23,7 @@ struct FocusAccessoryBar: View {
 
     private func bar(session: FocusTimerModel.Session, snapshot: FocusTimerSnapshot) -> some View {
         let isBreak = snapshot.phase.isBreak
-        let tint: Color = isBreak ? .green : .accentColor
+        let tint: Color = isBreak ? .greenText : .accentColor
         let isCompact = placement == .inline
         let title = isBreak ? FocusTimerText.phaseName(snapshot.phase) : (session.title.isEmpty ? String(localized: "Fokus") : session.title)
         let fraction = snapshot.phaseSeconds > 0 ? min(1, max(0, Double(snapshot.remainingSeconds) / Double(snapshot.phaseSeconds))) : 0
@@ -42,6 +42,8 @@ struct FocusAccessoryBar: View {
             Text(snapshot.phase == .finished ? FocusTimerText.phaseName(.finished) : FocusTimerText.clock(snapshot.remainingSeconds))
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .layoutPriority(1)
             if !isCompact && snapshot.phase != .finished {
                 Button {

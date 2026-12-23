@@ -11,6 +11,7 @@ struct BibleSessionBar: View {
     let saveText: () -> Void
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var asking: BibleSessionEndModel?
     @State private var showsDone = false
     /// The learned reminder time offered once after a completed session (BS8, BE3b).
@@ -43,15 +44,20 @@ struct BibleSessionBar: View {
 
     private func running(_ model: BibleSessionEndModel) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 10))
+            layout {
                 Label(model.runningTitle, systemImage: "book.pages")
                     .font(.subheadline.weight(.semibold))
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Abschließen") {
                     if model.asksForEnd { asking = asking?.sessionID == model.sessionID ? nil : model } else { complete(model) }
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)
+                .layoutPriority(1)
                 .accessibilityIdentifier("bibleSession.complete")
             }
             if asking?.sessionID == model.sessionID {
@@ -88,7 +94,7 @@ struct BibleSessionBar: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Erinnerung", systemImage: "bell").font(.subheadline.weight(.semibold))
             Text(BibleStudySuggestionText.card(item, locale: locale)).font(.subheadline)
-            HStack(spacing: 8) {
+            ProjectBoardFlowLayout(spacing: 8) {
                 Button("Nicht jetzt") {
                     environment.snoozeBibleStudySuggestion()
                     suggestion = nil
