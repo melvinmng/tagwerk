@@ -228,7 +228,7 @@ struct RecipeInputView: View {
 
     private var sources: [Source] { choice != nil || purpose == .shopping ? Source.allCases : [.text, .photo, .link] }
 
-    /// The source is set already (shared item, recipe note): only the buttons stay.
+    /// A shared item or recipe note already determines the source.
     private var hasPresetSource: Bool { !RecipeInputRules.showsSourceInput(hasStart: start != nil, hasChoice: choice != nil) }
 
     private var purposeButtons: [RecipeInputRules.PurposeButton] {
@@ -383,16 +383,34 @@ struct RecipeInputView: View {
         }
     }
 
-    /// The line that names the source when it is set already: a shared link, text or photos, or a recipe note.
+    /// Preview only content already on this device. A shared link is never fetched just to draw the sheet.
     private var presetSourceSection: some View {
         Section {
-            HStack(spacing: 12) {
-                Image(systemName: presetSourceSymbol)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(Color.accentColor)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: presetSourceSymbol)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: presetSourceText, style: .subheadline, bold: true)
+                }
+                if source == .text, !recipeText.isEmpty {
+                    WrappingTextLabel(text: RecipeInputRules.sharedTextPreview(recipeText),
+                                      identifier: AccessibilityID.Shopping.recipeExcerpt)
+                        .privacySensitive()
+                } else if source == .photo, !photos.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), alignment: .leading)], alignment: .leading) {
+                        ForEach(photos) { photo in
+                            Image(uiImage: photo.image).resizable().scaledToFill()
+                                .frame(width: 68, height: 76)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                    }
+                    .privacySensitive()
                     .accessibilityHidden(true)
-                WrappingTextLabel(text: presetSourceText)
+                }
             }
+            .padding(.vertical, 4)
         }
     }
 

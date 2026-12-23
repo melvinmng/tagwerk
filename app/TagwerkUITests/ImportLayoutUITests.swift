@@ -33,6 +33,14 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertEqual(field.value as? String, "Planning the spring picnic with the whole team")
             XCTAssertGreaterThan(field.frame.height, 35)
         }
+        if target == "recipe" {
+            let excerpt = app.staticTexts[AccessibilityID.Shopping.recipeExcerpt]
+            let list = app.buttons[AccessibilityID.Shopping.recipeToList]
+            XCTAssertTrue(excerpt.waitForExistence(timeout: Self.timeout))
+            XCTAssertTrue(excerpt.label.contains("2 apples") && excerpt.label.contains("2 bananas"))
+            XCTAssertTrue(list.isHittable && app.buttons[AccessibilityID.Shopping.recipeSaveOnly].isHittable)
+            XCTAssertLessThanOrEqual(excerpt.frame.maxY, list.frame.minY)
+        }
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
         cancel.tap()
         waitUntilGone(bar)

@@ -193,6 +193,7 @@ enum AccessibilityID {
         /// The two buttons that end the recipe input: "Zutaten auf die Einkaufsliste" and "Nur als Rezept speichern".
         static let recipeToList = "shopping.recipeToList"
         static let recipeSaveOnly = "shopping.recipeSaveOnly"
+        static let recipeExcerpt = "shopping.recipeExcerpt"
     }
 
     enum TaskLoad {
