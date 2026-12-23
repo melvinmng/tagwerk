@@ -875,7 +875,7 @@ struct MealItemEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         onSave(Self.updated(item, name: name, amount: amount, kcal: kcal, protein: protein, carbs: carbs, fat: fat,
                                             nutrients: nutrients))
                         dismiss()

@@ -64,7 +64,7 @@ struct ReminderOffsetPicker: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Hinzufügen") {
+                SheetToolbarButton(.add) {
                     onAdd(offset)
                     dismiss()
                 }

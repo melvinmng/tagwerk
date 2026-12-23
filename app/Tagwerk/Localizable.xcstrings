@@ -46311,6 +46311,16 @@
         }
       }
     },
+    "z. B. Privat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Personal"
+          }
+        }
+      }
+    },
     "zu Fuß": {
       "localizations": {
         "en": {

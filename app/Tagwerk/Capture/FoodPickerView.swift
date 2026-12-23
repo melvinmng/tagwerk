@@ -213,7 +213,7 @@ struct FoodAmountSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Hinzufügen") {
+                    SheetToolbarButton(.add) {
                         if let item { onAdd(item) }
                     }
                     .disabled(item == nil)

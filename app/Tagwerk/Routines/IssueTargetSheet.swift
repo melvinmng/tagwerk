@@ -140,7 +140,7 @@ struct IssueTargetSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         if let result = model.result { onApply(result.repository, result.projectIDs, result.assignees) }
                         dismiss()
                     }

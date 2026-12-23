@@ -155,7 +155,13 @@ private struct AddCalendarSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Kalendername", text: $name)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Kalendername")
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityHidden(true)
+                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat"))
+                        .accessibilityLabel("Kalendername")
+                }
                 if accounts.isEmpty {
                     Text("Keine Kalenderquelle verfügbar").foregroundStyle(.secondaryText)
                 } else {
@@ -175,7 +181,7 @@ private struct AddCalendarSheet: View {
                     SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen") {
+                    SheetToolbarButton(.create) {
                         guard let accountID else { return }
                         do {
                             try create(name, accountID)

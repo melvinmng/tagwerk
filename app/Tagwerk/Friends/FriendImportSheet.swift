@@ -55,7 +55,7 @@ struct FriendImportSheet: View {
                     SheetToolbarButton(.cancel, action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.importCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { onConfirm(circle) }
+                    SheetToolbarButton(.apply) { onConfirm(circle) }
                         .disabled(picked.contacts.isEmpty)
                         .accessibilityIdentifier(AccessibilityID.Friends.importConfirm)
                 }

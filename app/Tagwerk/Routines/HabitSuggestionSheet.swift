@@ -44,7 +44,7 @@ struct HabitSuggestionSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         model.adopt(chosen)
                         dismiss()
                     }
