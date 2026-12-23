@@ -14,11 +14,11 @@ struct NoteAssistantConsentSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Damit der Assistent deine Notizen finden, lesen, überarbeiten, anlegen und löschen kann, sendet Tagwerk Notizen an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
-                    point("paperplane", "**Gesendet wird:** die Titel deiner Notizen, kurze Ausschnitte zu Suchtreffern und der Text der Notizen, um die es im Gespräch geht, mit den Namen ihrer Anhänge.")
-                    point("sparkles", "**Gilt überall beim Assistenten:** in diesem Notiz-Chat und für die Suche des Assistenten in allen anderen Gesprächen.")
-                    point("lock", "**Nie gesendet werden:** \(NoteToolAccess.listText(privateFolderNames)), gelöschte Notizen und die Anhänge selbst.")
-                    point("checkmark.circle", "**Nichts ändert sich ohne dich:** Jede Änderung, jede neue Notiz und jedes Löschen bestätigst du einzeln.")
-                    point("hand.tap", "**Nur im Gespräch:** Ohne deine Nachricht an den Assistenten verlässt nichts das iPhone. Gelesene Notiztexte gelten nur für das laufende Gespräch und werden nicht im Verlauf gespeichert; die Antworten des Assistenten schon.")
+                    DisclosurePoint("paperplane", "**Gesendet wird:** die Titel deiner Notizen, kurze Ausschnitte zu Suchtreffern und der Text der Notizen, um die es im Gespräch geht, mit den Namen ihrer Anhänge.")
+                    DisclosurePoint("sparkles", "**Gilt überall beim Assistenten:** in diesem Notiz-Chat und für die Suche des Assistenten in allen anderen Gesprächen.")
+                    DisclosurePoint("lock", "**Nie gesendet werden:** \(NoteToolAccess.listText(privateFolderNames)), gelöschte Notizen und die Anhänge selbst.")
+                    DisclosurePoint("checkmark.circle", "**Nichts ändert sich ohne dich:** Jede Änderung, jede neue Notiz und jedes Löschen bestätigst du einzeln.")
+                    DisclosurePoint("hand.tap", "**Nur im Gespräch:** Ohne deine Nachricht an den Assistenten verlässt nichts das iPhone. Gelesene Notiztexte gelten nur für das laufende Gespräch und werden nicht im Verlauf gespeichert; die Antworten des Assistenten schon.")
                     VStack(spacing: 10) {
                         Button(action: onAgree) {
                             Text("Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
@@ -32,6 +32,7 @@ struct NoteAssistantConsentSheet: View {
                         .font(.footnote).foregroundStyle(.secondaryText)
                         .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .navigationTitle("Notizen mit ChatGPT")
@@ -39,12 +40,5 @@ struct NoteAssistantConsentSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled()
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
-        }
     }
 }

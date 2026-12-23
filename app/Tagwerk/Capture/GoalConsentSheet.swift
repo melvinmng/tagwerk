@@ -12,10 +12,10 @@ struct GoalConsentSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
-                    point("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.")
-                    point("heart.slash", "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.")
-                    point("hand.tap", "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.")
-                    point("cross.case", "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.")
+                    DisclosurePoint("paperplane", "**Gesendet werden** nur die Angaben, die du vor jedem Gespräch auswählst: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Durchschnittswerte enthalten auch Einträge anderer Apps aus Health, wenn du sie mitzählen lässt.")
+                    DisclosurePoint("heart.slash", "**Nicht gesendet werden** einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine.")
+                    DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Ziele planen“ verlässt nichts davon das iPhone.")
+                    DisclosurePoint("cross.case", "**Keine medizinische Beratung:** Vorschläge sind Schätzungen. Bei Erkrankungen, Schwangerschaft oder Essstörungen sprich mit einer Ärztin oder einem Arzt.")
                     Text("Wie OpenAI die gesendeten Daten behandelt, richtet sich nach den Einstellungen deines ChatGPT-Kontos.")
                         .font(.footnote).foregroundStyle(.secondaryText)
                     VStack(spacing: 10) {
@@ -32,6 +32,7 @@ struct GoalConsentSheet: View {
                         .font(.footnote).foregroundStyle(.secondaryText)
                         .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .navigationTitle("Ziele mit ChatGPT planen")
@@ -39,12 +40,5 @@ struct GoalConsentSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled()
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
-        }
     }
 }
