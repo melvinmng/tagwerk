@@ -137,7 +137,16 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     func testRecipeNotes() throws { try inspect("recipeNotes", title: "Andere Notiz wählen", largeText: true) }
     func testBibleTime() throws { try inspect("bibleTime", title: "Zeit", largeText: true) }
     func testIngredient() throws { try inspect("ingredient", title: "Zutat", largeText: true) }
-    func testBibleBook() throws { try inspect("bibleBook", title: "Buch") }
+    func testBibleBook() throws {
+        try inspect("bibleBook", title: "Buch")
+        let search = app.searchFields.firstMatch
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing book search") }
+        search.tap()
+        search.typeText("Offb")
+        XCTAssertTrue(app.buttons["Offenbarung"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["1. Mose"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "Bible Study › Buchsuche")
+    }
     func testVoiceDiagnostics() throws { try inspect("voiceDiagnostics", title: "Sprachdienste") }
 }
 

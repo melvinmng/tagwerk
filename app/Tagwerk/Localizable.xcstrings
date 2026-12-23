@@ -11270,6 +11270,7 @@
       }
     },
     "Buch suchen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

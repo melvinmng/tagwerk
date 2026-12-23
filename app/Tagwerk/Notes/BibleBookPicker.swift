@@ -15,10 +15,10 @@ struct BibleBookPicker: View {
             section("Altes Testament", books.filter(\.isOldTestament))
             section("Neues Testament", books.filter { !$0.isOldTestament })
             if books.isEmpty {
-                Text("Kein Buch gefunden.").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Kein Buch gefunden."), color: UIColor(Color.secondaryText))
             }
         }
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buch suchen")
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .navigationTitle("Buch")
@@ -34,14 +34,13 @@ struct BibleBookPicker: View {
                         onSelect(book)
                     } label: {
                         HStack {
-                            Text(book.name(locale: locale))
-                            Spacer()
+                            WrappingTextLabel(text: book.name(locale: locale))
                             if book == selected { Image(systemName: "checkmark").accessibilityHidden(true) }
                         }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
-                    .tint(.primary)
+                    .accessibilityLabel(Text(book.name(locale: locale)))
                     .accessibilityAddTraits(book == selected ? .isSelected : [])
                 }
             }

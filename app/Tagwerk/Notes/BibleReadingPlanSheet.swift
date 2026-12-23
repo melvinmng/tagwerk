@@ -26,14 +26,15 @@ struct BibleReadingPlanSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(editing == nil ? "Anlegen" : "Sichern") { save() }
+                    SheetToolbarButton(editing == nil ? .create : .save) { save() }
                         .disabled(!(model?.canSave ?? false))
                         .accessibilityIdentifier("readingPlan.setup.save")
                 }
             }
             .onAppear { if model == nil { model = makeModel() } }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
+        .modifier(UITestAppearance())
     }
 
     private var calendar: Calendar { environment.planning.calendar }
@@ -63,9 +64,15 @@ struct BibleReadingPlanSheet: View {
             }
             if !model.isEditing {
                 Section {
-                    DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("readingPlan.setup.start")
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: String(localized: "Beginn"))
+                            .accessibilityHidden(true)
+                    } value: {
+                        DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
+                            .labelsHidden()
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("readingPlan.setup.start")
+                    }
                 }
             }
             paceSection(model)
@@ -75,16 +82,22 @@ struct BibleReadingPlanSheet: View {
     private func bookSection(_ model: BibleReadingPlanSetupModel) -> some View {
         Section {
             Button { isPickingBook = true } label: {
-                HStack {
-                    Text("Buch")
-                    Spacer()
-                    Text(model.book.name(locale: locale)).foregroundStyle(.tint)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: String(localized: "Buch"))
+                } value: {
+                    HStack(spacing: 8) {
+                        WrappingTextLabel(text: model.book.name(locale: locale), color: UIColor(Color.accentColor), compact: true)
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .tint(.primary)
+            .accessibilityLabel("Buch")
+            .accessibilityValue(model.book.name(locale: locale))
             .accessibilityIdentifier("readingPlan.setup.book")
             .navigationDestination(isPresented: $isPickingBook) {
                 BibleBookPicker(selected: model.book) {
@@ -107,8 +120,6 @@ struct BibleReadingPlanSheet: View {
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("readingPlan.setup.toChapter")
             }
-        } header: {
-            Text("Buch")
         }
     }
 
@@ -154,14 +165,15 @@ struct BibleReadingPlanSheet: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if model.weekdays.isEmpty {
-                    Text("Wähle mindestens einen Lesetag.").accessibilityIdentifier("readingPlan.setup.noWeekday")
+                    WrappingTextLabel(text: String(localized: "Wähle mindestens einen Lesetag."), style: .footnote,
+                                      color: UIColor(Color.redText), identifier: "readingPlan.setup.noWeekday")
                 } else {
-                    Text("Lesetage: An den anderen Tagen steht kein Abschnitt an.")
+                    WrappingTextLabel.footnote("Lesetage: An den anderen Tagen steht kein Abschnitt an.")
                 }
                 if model.unit == .verses {
-                    Text("Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.")
+                    WrappingTextLabel.footnote("Jedes Kapitel wird in gleich große Teile geteilt; ein Abschnitt reicht nie über ein Kapitelende.")
                 }
-                Text("Bleibt auf deinem iPhone und geht nie an ChatGPT.")
+                WrappingTextLabel.footnote("Bleibt auf deinem iPhone und geht nie an ChatGPT.")
             }
         }
     }
@@ -185,15 +197,17 @@ struct BibleReadingPlanSheet: View {
     }
 
     private func resultRow(_ model: BibleReadingPlanSetupModel) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Ergebnis").font(.caption).foregroundStyle(.secondaryText)
-            Text(model.summary).font(.title3.weight(.semibold)).accessibilityIdentifier("readingPlan.setup.summary")
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingTextLabel(text: String(localized: "Ergebnis"), style: .subheadline, color: UIColor(Color.secondaryText))
+                .accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: model.summary, style: .title3, identifier: "readingPlan.setup.summary", bold: true)
             if let detail = model.detail {
-                Text(detail).font(.subheadline).foregroundStyle(.secondaryText).accessibilityIdentifier("readingPlan.setup.detail")
+                WrappingTextLabel(text: detail, style: .subheadline, color: UIColor(Color.secondaryText),
+                                  identifier: "readingPlan.setup.detail")
             }
         }
-        .frame(minHeight: 44, alignment: .leading)
-        .listRowBackground(Color.teal.opacity(0.10))
+        .padding(.vertical, 4)
+        .listRowBackground(Color.accentColor.opacity(0.08))
     }
 
     private func startDateBinding(_ model: BibleReadingPlanSetupModel) -> Binding<Date> {
