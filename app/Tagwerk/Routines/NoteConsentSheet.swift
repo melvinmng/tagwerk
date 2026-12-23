@@ -20,7 +20,7 @@ struct NoteConsentSheet: View {
                         Button(action: onAgree) {
                             Text("Einverstanden und Vorschläge holen").fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
                         Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }

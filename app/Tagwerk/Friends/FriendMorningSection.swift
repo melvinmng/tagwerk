@@ -65,13 +65,13 @@ struct FriendMorningSection: View {
             } label: {
                 Text("Als Aufgabe übernehmen").multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .disabled(isAdopting)
             .accessibilityIdentifier(AccessibilityID.Friends.morningAdopt)
             Button { model.postpone(id) } label: {
                 Text("Später").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .accessibilityIdentifier(AccessibilityID.Friends.morningLater)
         }
     }

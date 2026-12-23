@@ -45,8 +45,8 @@ struct BibleStudyStartSheet: View {
                 }
             }
         }
-        .presentationDetents([.large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .formSheetPresentation(requiresFullHeight: true)
+        .modifier(UITestAppearance())
     }
 
     private func form(_ model: BibleStudyStartModel) -> some View {
@@ -77,9 +77,10 @@ struct BibleStudyStartSheet: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 4) {
                 Button { start(selected) } label: {
-                    Text(selected.startTitle).frame(maxWidth: .infinity, minHeight: 44)
+                    BibleSessionStartLabel(place: selected.startPlace)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
+                .accessibilityLabel(selected.startTitle)
                 .accessibilityIdentifier("bibleStudy.start")
                 // Skip today's reminder only on explicit request. Closing the sheet leaves it intact.
                 Button {
@@ -275,5 +276,27 @@ struct BibleStudyStartSheet: View {
     /// "19.11.2026", fixed so the section titles of a note read alike whatever the language was when they were written.
     static func dateText(_ day: PlanDay) -> String {
         BibleStudyTemplate.dateText(day)
+    }
+}
+
+/// Keep the action and the passage together without letting long free-form passages fill the sheet.
+struct BibleSessionStartLabel: View {
+    let place: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text("Sitzung starten · \(place)").fixedSize()
+            VStack(spacing: 3) {
+                Text("Sitzung starten")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(place)
+                    .font(.subheadline)
+                    .lineLimit(2)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Sitzung starten · \(place)")
     }
 }

@@ -113,7 +113,7 @@ struct ProbeConfirmSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .tint(Color.primary)
                 .foregroundStyle(Color(.systemBackground))
                 .disabled(!canWrite)
@@ -126,7 +126,7 @@ struct ProbeConfirmSheet: View {
             Button(action: onBack) {
                 Text("Zurück zur Probe").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .disabled(model.phase == .writing)
             .accessibilityIdentifier(AccessibilityID.EventProbe.confirmBack)
         } footer: {

@@ -160,7 +160,7 @@ struct SleepView: View {
                             if session.busy { ProgressView() }
                             Text("Schlafzeit starten")
                         }.frame(maxWidth: .infinity)
-                    }.buttonStyle(.borderedProminent).controlSize(.large)
+                    }.primaryFormAction().controlSize(.large)
                 }
             } footer: {
                 WrappingTextLabel(

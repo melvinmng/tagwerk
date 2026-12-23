@@ -258,7 +258,7 @@ struct EventProbeSheet: View {
             } label: {
                 Text("Übernehmen …").frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .tint(Color.primary)
             .foregroundStyle(Color(.systemBackground))
             .disabled(!canAccept)

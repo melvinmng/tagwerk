@@ -149,7 +149,7 @@ struct BibleSessionEndForm: View {
             Button(action: onConfirm) {
                 Text(model.confirmTitle).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .accessibilityIdentifier("bibleSession.confirm")
         }
     }

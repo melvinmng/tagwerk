@@ -274,14 +274,20 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
 
     func testCreatePlanAuditLargestTextAndDark() throws {
         openCreateSheet()
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
         try audit("Bible Study › Leseplan anlegen")
+        scrollTo(summary)
+        XCTAssertTrue(summary.isHittable, "The result line must be visible")
+        try audit("Bible Study › Leseplan anlegen › Ergebnis")
     }
 
     func testStartSheetWithPlanAuditLargestTextAndDark() throws {
         openStartSheetFromFolder()
         XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
+        let start = app.buttons["bibleStudy.start"].firstMatch
+        XCTAssertTrue(start.isHittable)
+        XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1–25")
+        XCTAssertFalse(start.frame.intersects(app.buttons["bibleStudy.skipToday"].firstMatch.frame))
         try audit("Bible Study starten (Leseplan)")
     }
 

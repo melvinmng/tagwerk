@@ -37,6 +37,8 @@ struct BibleReadingPlanPage: View {
             }
         }
         .navigationTitle("Leseplan")
+        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
             if let record { ToolbarItem(placement: .topBarTrailing) { menu(record) } }
@@ -120,7 +122,7 @@ struct BibleReadingPlanPage: View {
             Text(BibleReadingPlanText.backlog(readingDays: days)).font(.subheadline).foregroundStyle(.secondaryText)
             if let record = store.activeReadingPlan {
                 Button("Ab heute neu verteilen") { store.redistributeReadingPlan(record, today: today) }
-                    .buttonStyle(.bordered)
+                    .secondaryFormAction()
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("readingPlan.redistribute")
             }
@@ -134,27 +136,27 @@ struct BibleReadingPlanPage: View {
                     Button { environment.openBibleSessionNote(running) } label: {
                         Text("Sitzung fortsetzen").frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .accessibilityIdentifier("readingPlan.startSession")
                 } else {
                     Button { isStartingSession = true } label: {
                         let place = "\(book.name(locale: locale)) \(next.passage.text())"
-                        Text("Sitzung starten · \(place)").frame(maxWidth: .infinity, minHeight: 44)
+                        BibleSessionStartLabel(place: place)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .accessibilityIdentifier("readingPlan.startSession")
                 }
             }
-            .padding(.horizontal).padding(.vertical, 8).background(.bar)
+            .padding(.horizontal).padding(.vertical, 8).background(Color(.systemGroupedBackground))
         } else if !record.isActive {
             VStack {
                 Button { isCreating = true } label: {
                     Text("Neuen Leseplan anlegen").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .accessibilityIdentifier("readingPlan.create")
             }
-            .padding(.horizontal).padding(.vertical, 8).background(.bar)
+            .padding(.horizontal).padding(.vertical, 8).background(Color(.systemGroupedBackground))
         }
     }
 

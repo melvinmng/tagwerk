@@ -43,7 +43,7 @@ struct RescheduleDateSheet: View {
                         else { Text("Fällig am \(day)") }
                     }.frame(maxWidth: .infinity, minHeight: 32)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
                 .background(.bar)

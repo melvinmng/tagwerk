@@ -20,7 +20,7 @@ struct MailSummaryConsentSheet: View {
                         Button(action: onAgree) {
                             Text("Einverstanden und zusammenfassen").fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
                         Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }

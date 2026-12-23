@@ -98,7 +98,7 @@ struct RestoreComparisonSheet: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .frame(maxWidth: .infinity, minHeight: 44)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .primaryFormAction()
                             .accessibilityIdentifier("restore.protect")
                         }
                         .padding(12)
@@ -108,7 +108,7 @@ struct RestoreComparisonSheet: View {
                         Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.bordered)
+                    .secondaryFormAction()
                     .tint(.redText)
                     .accessibilityIdentifier("restore.replace")
                 }

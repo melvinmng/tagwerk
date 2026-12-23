@@ -45,8 +45,7 @@ struct GitHubLoginView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 13))
+        .primaryFormAction()
     }
 
     private func open(_ code: DeviceCode) {

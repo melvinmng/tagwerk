@@ -25,7 +25,7 @@ struct MealConsentSheet: View {
                             Text(purpose == .estimate ? "Einverstanden und schätzen" : "Einverstanden und Etikett lesen")
                                 .fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
                         Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }

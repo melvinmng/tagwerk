@@ -22,7 +22,7 @@ struct GoalConsentSheet: View {
                         Button(action: onAgree) {
                             Text("Einverstanden und weiter").fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
                         .accessibilityIdentifier(AccessibilityID.GoalPlanning.consentAgree)
                         Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)

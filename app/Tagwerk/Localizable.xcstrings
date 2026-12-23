@@ -35117,6 +35117,16 @@
         }
       }
     },
+    "Sitzung starten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start session"
+          }
+        }
+      }
+    },
     "Sitzung starten · %@": {
       "localizations": {
         "en": {

@@ -26,7 +26,7 @@ struct FinanceIntroSheet: View {
                     Button(action: onDone) {
                         Text("Verstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     .accessibilityIdentifier(AccessibilityID.Finance.introDone)
                 }

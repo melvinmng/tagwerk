@@ -54,14 +54,14 @@ struct WeekPlanningSheet: View {
             PairedActionLayout {
                 if !model.isFirstStep {
                     Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
+                        .secondaryFormAction()
                 }
                 if model.isLastStep {
                     Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                 } else {
                     Button { model.next() } label: { Text("Weiter").frame(maxWidth: .infinity) }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                 }
             }
         }

@@ -106,7 +106,7 @@ struct RecipeConsentView: View {
                     Button(action: onAgree) {
                         Text("Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                 }
@@ -368,7 +368,7 @@ struct RecipeInputView: View {
             Button { tapRead(.shopping) } label: {
                 Text("Zutaten auf die Einkaufsliste").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!button.isEnabled)
             .accessibilityIdentifier(AccessibilityID.Shopping.recipeToList)
@@ -376,7 +376,7 @@ struct RecipeInputView: View {
             Button { tapRead(.saveOnly) } label: {
                 Text("Nur als Rezept speichern").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .controlSize(.large)
             .disabled(!button.isEnabled)
             .accessibilityIdentifier(AccessibilityID.Shopping.recipeSaveOnly)
@@ -821,7 +821,7 @@ struct RecipeResultView: View {
             Button(action: add) {
                 Text(Self.addTitle(count: selected.count)).fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!Self.canAdd(base: baseServings, selectedCount: selected.count) || isAdding)
             .padding()

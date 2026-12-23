@@ -152,7 +152,7 @@ struct RecipeNoteSaveView: View {
             Button(action: save) {
                 Text("Rezept speichern").fontWeight(.semibold).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!Self.canSave(title: title) || isSaving)
             .padding()

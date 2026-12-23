@@ -74,7 +74,7 @@ struct FoodLookupConsentSheet: View {
                             } label: {
                                 Text(startsSearch ? "Einverstanden und suchen" : "Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .primaryFormAction()
                             .controlSize(.large)
                             .disabled(!model.canAgree)
                             .accessibilityIdentifier(AccessibilityID.FoodLookup.agreeButton)

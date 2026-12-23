@@ -26,7 +26,7 @@ struct NoteLockIntroSheet: View {
                     Button { Task { await onLock() } } label: {
                         Text(Self.lockTitle(environment.noteLock.biometry)).fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     .disabled(!environment.noteLock.canAuthenticate)
                     .accessibilityIdentifier("lock.intro.confirm")

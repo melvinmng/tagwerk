@@ -36,7 +36,7 @@ struct ShoppingSortConsentSheet: View {
                             Text(purpose == .sort ? "Einverstanden und sortieren" : "Einverstanden und übersetzen")
                                 .fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
                         Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }

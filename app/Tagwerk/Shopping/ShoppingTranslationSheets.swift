@@ -53,8 +53,7 @@ struct ShoppingTranslationCard: View {
             .font(.subheadline.weight(.semibold))
             .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .primaryFormAction()
         .disabled(!isSignedIn)
     }
 
@@ -65,8 +64,7 @@ struct ShoppingTranslationCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .secondaryFormAction()
     }
 }
 

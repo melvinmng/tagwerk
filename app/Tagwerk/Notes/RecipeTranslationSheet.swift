@@ -166,7 +166,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Original ersetzen").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     Button {
                         if let copy = model.saveCopy() {
@@ -176,7 +176,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Als Kopie sichern").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .secondaryFormAction()
                     .controlSize(.large)
                 }
                 .padding(16)

@@ -79,7 +79,7 @@ struct AdviceCardView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .accessibilityIdentifier(AccessibilityID.Advice.showAnswer)
         }
     }
@@ -101,7 +101,7 @@ struct AdviceCardView: View {
             Button { flip(toBack: false) } label: {
                 (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück")).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             .padding(.top, 14)
             .accessibilityIdentifier(AccessibilityID.Advice.hideAnswer)
         }

@@ -498,7 +498,7 @@ struct SuggestionDetail: View {
             Button(role: .destructive) {
                 Task { await environment.dismissSuggestion(current); onDone() }
             } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.bordered)
+                .secondaryFormAction()
                 .foregroundStyle(.redText)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
             Button {
@@ -507,7 +507,7 @@ struct SuggestionDetail: View {
                 Label("Übernehmen", systemImage: current.isRuleBased ? "checkmark" : "sparkles")
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
             }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .tint(Color.primary)
                 .foregroundStyle(Color(.systemBackground))
                 .disabled(isWaiting)

@@ -166,14 +166,14 @@ struct NoteChangeSheet: View {
             } label: {
                 Text("Verwerfen").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
+            .secondaryFormAction()
             Button(role: card.isDestructive ? .destructive : nil) {
                 dismiss()
                 onConfirm()
             } label: {
                 Text(card.confirmTitle ?? String(localized: "Bestätigen")).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .tint(card.isDestructive ? .red : nil)
         }
         .padding()

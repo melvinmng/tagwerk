@@ -171,7 +171,7 @@ struct AIPlanBar: View {
                 Label("Alle übernehmen (\(suggestions.count))", systemImage: "checkmark")
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             PairedActionLayout {
                 Button("Neu planen") { start() }
                     .buttonStyle(PlanningChoiceStyle())

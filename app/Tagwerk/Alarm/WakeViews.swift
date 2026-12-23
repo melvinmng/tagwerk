@@ -822,7 +822,7 @@ struct WakeStepEditor: View {
                     .frame(maxWidth: .infinity, minHeight: 32)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .controlSize(.large)
             .disabled(!step.ready)
             .listRowBackground(Color.clear)
