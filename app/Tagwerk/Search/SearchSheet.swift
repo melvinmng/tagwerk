@@ -69,6 +69,7 @@ struct SearchSheet: View {
                 resultsList(reader)
             }
         }
+        .modifier(UITestAppearance())
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.retryCalendarAccess() }
@@ -325,6 +326,13 @@ struct SearchSheet: View {
         .keepsKeyboardOnTap()
     }
 
+    /// A horizontal scroll view in a safe area inset can otherwise claim the entire results area.
+    private var filterHeight: CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        return max(44, ceil(font.lineHeight) + 12)
+    }
+
     private func filterMarks(_ reader: ScrollViewProxy) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
@@ -336,6 +344,8 @@ struct SearchSheet: View {
                         }
                     }
                 }
+                .frame(height: filterHeight)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 if model.results.sections.count > 1 { jumpMenu(reader) }
             }
             if model.filter != .events {
@@ -362,10 +372,9 @@ struct SearchSheet: View {
     private func markButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             WrappingTextLabel(text: title, style: .subheadline, compact: true, bold: isSelected)
-                .fixedSize(horizontal: true, vertical: false)
+                .fixedSize()
                 .padding(.horizontal, 14)
-                .padding(.vertical, 4)
-                .frame(minHeight: 44)
+                .frame(height: filterHeight)
                 .background(isSelected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground), in: Capsule())
                 .overlay {
                     if isSelected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) }

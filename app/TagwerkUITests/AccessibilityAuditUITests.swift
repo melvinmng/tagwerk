@@ -94,6 +94,13 @@ final class AccessibilityAuditUITests: UITestCase {
         // The return key closes the keyboard, so its suggestion bar is not part of the audit.
         openSearch(typing: "Pretest\n")
         waitFor("Pretest vorbereiten", timeout: 20)
+        let filter = app.buttons["Alle"].firstMatch
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Pretest vorbereiten")].firstMatch
+        eventually("The first result is hidden behind the filter bar") { hit.exists && hit.isHittable }
+        XCTAssertTrue(filter.isHittable)
+        XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)
+        XCTAssertLessThan(filter.frame.height, 60)
+        XCTAssertGreaterThanOrEqual(hit.frame.minY, filter.frame.maxY)
         try audit("Suche")
     }
 }
