@@ -25,13 +25,20 @@ struct RoutineCard: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 8))
         return layout {
-            Label {
-                Text(overview.isEmpty ? String(localized: "Tagesstart") : String(localized: "Tagesstart · \(overview)"))
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "sun.max.fill").foregroundStyle(.orange)
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "sun.max.fill")
+                    .foregroundStyle(.orange)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    WrappingTextLabel(text: String(localized: "Tagesstart"), style: .subheadline, bold: true)
+                    if !overview.isEmpty {
+                        WrappingTextLabel(text: overview, style: .footnote, color: UIColor(Color.secondaryText))
+                    }
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(overview.isEmpty ? String(localized: "Tagesstart") : String(localized: "Tagesstart · \(overview)"))
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
                 Button("Starten") { model.openStart() }

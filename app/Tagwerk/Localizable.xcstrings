@@ -5917,6 +5917,7 @@
       }
     },
     "Abend-Checkliste · Schlafzeit %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

@@ -614,7 +614,16 @@ struct WakeEditor: View {
 
     private func challengeChoices(_ kinds: [WakeChallenge]) -> some View {
         ForEach(kinds) { kind in
-            Button(kind.name, systemImage: kind.symbol) { plan.options.steps.append(WakeStep(kind: kind)) }
+            Button {
+                plan.options.steps.append(WakeStep(kind: kind))
+            } label: {
+                Label {
+                    Text(kind.name)
+                } icon: {
+                    Image(systemName: kind.symbol).accessibilityHidden(true)
+                }
+            }
+            .accessibilityLabel(Text(kind.name))
         }
     }
 

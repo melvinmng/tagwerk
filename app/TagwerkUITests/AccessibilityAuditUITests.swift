@@ -324,7 +324,9 @@ class EveningAuditCase: UITestCase {
         }
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling")
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
-        waitFor("Unerledigt von heute")
+        let leftovers = app.staticTexts["Unerledigt von heute"].firstMatch
+        scrollTo(leftovers, maxSwipes: 16)
+        waitUntilScreenIsStable()
         try audit(screen)
     }
 }

@@ -47,6 +47,13 @@ final class WakeUITests: UITestCase {
             weekdays.allSatisfy { $0.value as? String == "0" }
         }
         tapFormButton("Challenge hinzufügen")
+        let menuLabels = ["Rechnen", "Fehlendes Zeichen", "Abtippen", "Merken", "Farbkacheln",
+                          "Schritte", "Kniebeugen", "Schütteln", "Gegenstand finden", "Vergleichsfoto",
+                          "QR- oder Strichcode", "Im Takt sprechen"]
+        XCTAssertTrue(app.buttons["Rechnen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        let titles = Set(app.buttons.allElementsBoundByIndex.map(\.label))
+        XCTAssertEqual(titles.intersection(menuLabels), Set(menuLabels))
+        try Self.exportLayout(app, screen: "Wecker › Challenge auswählen")
         tapButton("Rechnen")
         tapFormButton("wake.step.math")
         XCTAssertTrue(app.navigationBars["Rechnen"].waitForExistence(timeout: Self.timeout))

@@ -35,6 +35,8 @@ struct EveningSheet: View {
         let reminding = model.settings.eveningRemindersEnabled ? Set(RoutineSchedule.reminderItems(items).map(\.id)) : []
         NavigationStack {
             Form {
+                DaylightHeader(evening: true, title: String(localized: "Abendroutine"),
+                               detail: String(localized: "Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))"))
                 Section {
                     if let review {
                         LabeledContent("Aufgaben erledigt", value: String(localized: "\(review.tasksDone) von \(review.tasksTotal)"))
@@ -51,20 +53,21 @@ struct EveningSheet: View {
                     Text("Heute")
                         .foregroundStyle(.secondaryText)
                 } footer: {
-                    Text(RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today))
-                        .foregroundStyle(.secondaryText)
-                }
-
-                if !items.isEmpty {
-                    let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
-                    DaylightHeader(evening: true, title: String(localized: "Abendroutine"),
-                                   detail: String(localized: "\(done) von \(items.count) erledigt"))
-                    ProgressView(value: Double(done), total: Double(items.count)).tint(.indigo)
+                    WrappingTextLabel(text: RoutinesModel.reviewFooter(review?.gitHub ?? .notConnected, isToday: day == model.today),
+                                      style: .footnote, color: UIColor(Color.secondaryText))
                 }
 
                 Section {
                     if items.isEmpty {
-                        Text("Punkte in den Einstellungen anlegen").foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: String(localized: "Punkte in den Einstellungen anlegen"),
+                                          color: UIColor(Color.secondaryText))
+                    } else {
+                        let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(done) von \(items.count) erledigt").font(.subheadline.weight(.medium))
+                            ProgressView(value: Double(done), total: Double(items.count)).tint(.indigo)
+                                .accessibilityHidden(true)
+                        }
                     }
                     ForEach(items) { item in
                         let isChecked = value.checkedItemIDs.contains(item.id)
@@ -78,7 +81,7 @@ struct EveningSheet: View {
                         .accessibilityValue(isChecked ? String(localized: "erledigt") : String(localized: "offen"))
                     }
                 } header: {
-                    Text("Abend-Checkliste · Schlafzeit \(DateText.time(minutes: model.settings.bedtimeMinutes, calendar: model.calendar))")
+                    Text("Abend-Checkliste")
                         .foregroundStyle(.secondaryText)
                 } footer: {
                     if !items.isEmpty {
