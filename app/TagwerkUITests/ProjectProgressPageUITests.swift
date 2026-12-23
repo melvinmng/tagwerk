@@ -11,7 +11,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
 
     /// The demo project has planned blocks, focus sessions and a completion with a cut block (see `ProjectProgressSources.demo`):
     /// planned 7 h, invested 4 h, estimates of three open items 7 h 30 min.
-    func testProjectPageShowsPlannedAndInvestedTime() {
+    func testProjectPageShowsPlannedAndInvestedTime() throws {
         openOverview()
         openProject("Beispiel-Projekt")
         scrollTo(timeRow("planned"), what: "The planned time")
@@ -19,6 +19,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         XCTAssertEqual(timeRow("invested").value as? String, "4 h", "invested time")
         XCTAssertTrue((timeRow("estimate").value as? String)?.contains("7 h 30 min") ?? false, "open estimates")
         XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeChart].firstMatch.exists, "The time chart is missing")
+        try Self.exportLayout(app, screen: "Projekte › Zeitverlauf")
         // The demo records lie in the last three weeks: a longer period shows the same time.
         // The picker lies above the section: drag back to the top of the page, where it sits clear of the navigation bar.
         for _ in 0..<8 { dragPage(towardsTop: true) }
@@ -33,7 +34,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
 
     /// The demo log of "Beispiel-Projekt" (see `ProjectProgressSources.demo`): four status changes (two of them Ready to In progress),
     /// one reopening, one change of the due date and two moves of the planned day; "In progress" 4 days, "Review" 2 days.
-    func testProjectPageShowsTheStatusHistoryWithItsNote() {
+    func testProjectPageShowsTheStatusHistoryWithItsNote() throws {
         openOverview()
         openProject("Beispiel-Projekt")
         scrollTo(statusRow("changes"), what: "The count of status changes")
@@ -43,6 +44,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         XCTAssertEqual(statusRow("duration.In progress").value as? String, "4 Tage")
         XCTAssertEqual(statusRow("duration.Review").value as? String, "2 Tage")
         scrollTo(statusRow("reopened"), what: "The reopen count")
+        try Self.exportLayout(app, screen: "Projekte › Statusverlauf")
         XCTAssertEqual(statusRow("reopened").value as? String, "1")
         XCTAssertEqual(statusRow("dueDates").value as? String, "1")
         XCTAssertEqual(statusRow("planDays").value as? String, "2")
@@ -60,7 +62,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         XCTAssertFalse(statusRow("changes").exists, "A project without log entries shows no counts")
     }
 
-    func testProjectWithoutRecordedTimeSaysSoInsteadOfZero() {
+    func testProjectWithoutRecordedTimeSaysSoInsteadOfZero() throws {
         openOverview()
         openProject("Studium")
         scrollTo(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeEmpty].firstMatch, what: "The note about missing time data")
@@ -68,6 +70,7 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         XCTAssertEqual(timeRow("invested").value as? String, "–")
         XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.timeChart].firstMatch.exists,
                        "A chart of nothing is no information")
+        try Self.exportLayout(app, screen: "Projekte › Ohne Zeitdaten")
     }
 
     func testPeriodPickerChangesThePeriod() {
@@ -80,11 +83,12 @@ final class ProjectProgressPageUITests: ProjectProgressUITestCase {
         waitForText(containing: "im letzten Jahr")
     }
 
-    func testFreePeriodOffersTwoDates() {
+    func testFreePeriodOffersTwoDates() throws {
         openOverview()
         openProject("Beispiel-Projekt")
         selectSegment("Frei")
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: Self.timeout), "The free period has no date pickers")
         XCTAssertGreaterThanOrEqual(app.datePickers.count, 2)
+        try Self.exportLayout(app, screen: "Projekte › Freier Zeitraum")
     }
 }

@@ -53,12 +53,14 @@ final class BibleStudyTasksUITests: BibleStudyUITestCase {
     }
 
     /// #307: the long press on a checkbox of the page creates a task; the line gets the marker "→ Aufgabe" once the task exists.
-    func testLongPressOnCheckboxCreatesTask() {
+    func testLongPressOnCheckboxCreatesTask() throws {
         startSessionWithCheckbox()
         XCTAssertFalse(pageText("→ Aufgabe").exists)
         askForTaskOnFirstCheckbox()
+        try Self.exportLayout(app, screen: "Bible Study › Aufgabe aus der Checkliste")
         tapButton("Hinzufügen")
         XCTAssertTrue(pageText("→ Aufgabe").waitForExistence(timeout: Self.pageTimeout), "The line was not marked")
+        try Self.exportLayout(app, screen: "Bible Study › Verknüpfte Aufgabe")
     }
 
     /// Cancelling the sheet creates nothing and leaves the line without the marker.

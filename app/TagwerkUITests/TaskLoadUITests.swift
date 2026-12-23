@@ -65,7 +65,7 @@ class TaskLoadUITestCase: UITestCase {
 final class TaskLoadUITests: TaskLoadUITestCase {
     // MARK: Editor
 
-    func testEditorOffersFourChoicesAndNamesTheSource() {
+    func testEditorOffersFourChoicesAndNamesTheSource() throws {
         openEditorOfNewLocalTask()
         for name in ["none", "low", "medium", "high"] { XCTAssertTrue(option(name).exists, "The choice \(name) is missing") }
         assertCaption("keine Angabe", "A new task has no rating")
@@ -74,6 +74,7 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         option("high").tap()
         assertCaption("von dir gesetzt", "After choosing \"Hoch\"")
         XCTAssertTrue(option("high").isSelected && !option("none").isSelected, "The selection did not move to \"Hoch\"")
+        try Self.exportLayout(app, screen: "Aufgaben › Aufwand und Quelle")
 
         option("none").tap()
         assertCaption("keine Angabe", "\"Keine Angabe\" takes the rating off again")
