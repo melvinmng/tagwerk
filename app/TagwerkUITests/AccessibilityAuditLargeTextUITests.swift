@@ -1,6 +1,6 @@
 import XCTest
 
-/// Audit in the largest text size (AX5) and in dark mode, on the four core screens only (the audit is slow).
+/// Audit in the largest text size (AX5) and in dark mode, with fresh launches for the scanner and project pages.
 /// Checked: clipped text and contrast. The Dynamic Type check is left to the default-size audit: it switches the system text
 /// size itself, so with the size forced inside the app it would report every text as unsupported.
 final class AccessibilityAuditLargeTextUITests: UITestCase {
@@ -52,9 +52,13 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
                           "The input bar covers the empty list guidance")
         try audit("Einkaufsliste")
+    }
 
+    func testAuditMealAndBarcodeLargestTextAndDark() throws {
         try auditBarcodeScan(audit)
+    }
 
+    func testAuditProjectProgressLargestTextAndDark() throws {
         try auditProjectProgress(audit)
     }
 }

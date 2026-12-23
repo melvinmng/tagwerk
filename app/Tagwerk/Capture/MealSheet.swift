@@ -125,7 +125,6 @@ struct MealSheet: View {
                 }
             }
         }
-        .modifier(UITestAppearance())
     }
 
     // MARK: Input
@@ -142,12 +141,16 @@ struct MealSheet: View {
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                         : AnyLayout(HStackLayout(spacing: 8))
                     layout {
-                        TextField(photo == nil ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“", text: $text, axis: .vertical)
-                            .focused($textFocused)
-                            .keyboardDoneButton(focus: $textFocused)
-                            .lineLimit(1...4)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .disabled(phase == .estimating)
+                        let prompt: LocalizedStringResource = photo == nil
+                            ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“"
+                        WrappingFieldPrompt(prompt, isEmpty: text.isEmpty) {
+                            TextField("", text: $text, axis: .vertical)
+                                .focused($textFocused)
+                                .keyboardDoneButton(focus: $textFocused)
+                                .lineLimit(1...4)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .disabled(phase == .estimating)
+                        }
                         HStack(spacing: 6) {
                             if isSignedIn || typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             if environment.settings.voiceInputEnabled, let voice, phase != .estimating {

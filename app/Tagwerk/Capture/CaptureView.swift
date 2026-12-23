@@ -97,7 +97,10 @@ struct CaptureView: View {
                 switch sheet {
                 case .newMeal(let text):
                     MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
-                case .meal(let meal): MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                        .modifier(UITestAppearance())
+                case .meal(let meal):
+                    MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                        .modifier(UITestAppearance())
                 case .drinks: DrinkSheet(model: model)
                 case .drink(let drink):
                     DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }

@@ -116,7 +116,22 @@ extension UITestCase {
         let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
         dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
         meal.tap()
-        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch)
+        let mealTitle = app.navigationBars["Essen"].staticTexts["Essen"].firstMatch
+        XCTAssertTrue(mealTitle.waitForExistence(timeout: Self.timeout))
+        // The keyboard, including its first-use typing hint, covers the starting point of a page drag.
+        // Tapping the sheet title dismisses it without changing the draft or selecting a segment.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: Self.timeout))
+        let typingHint = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "sliding your finger across the letters")).firstMatch
+        if typingHint.exists {
+            onScreen(label: "Continue").tap()
+            waitUntilGone(typingHint)
+        }
+        mealTitle.tap()
+        waitUntilGone(app.keyboards.firstMatch)
+        waitUntilScreenIsStable()
+        try AuditAllowlist.audit(app, screen: app.launchArguments.contains("accessibility5") ? "AX5/dark Essen" : "Essen",
+                                 for: [.textClipped])
+        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
         selectSegment("Meine Lebensmittel")
         let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Strichcode scannen is missing")
