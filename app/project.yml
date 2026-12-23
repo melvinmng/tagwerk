@@ -183,6 +183,7 @@ targets:
     sources:
       - TagwerkUITests
       - path: Tagwerk/Common/AccessibilityID.swift
+      - path: Tagwerk/Settings/SettingsDestination.swift
     dependencies:
       - target: Tagwerk
     settings:

@@ -22,8 +22,10 @@ struct UITestModeTests {
     @Test func screenArgument_namesTheKnownScreens() {
         let names = ["settings.languages", "settings.ai.voice", "settings.capture", "settings.shopping", "settings.siri",
                      "settings.finance", "github.repositoryPicker", "github.projectPicker"]
-        #expect(UITestScreen.allCases.map(\.rawValue) == names)
-        for name in names {
+        let allNames = UITestScreen.allCases.map(\.rawValue)
+        #expect(Set(names).isSubset(of: Set(allNames)))
+        #expect(Set(allNames).count == SettingsDestination.allCases.count + 2)
+        for name in allNames {
             let screen = UITestScreen.named(in: ["-TagwerkUITest", UITestMode.screenArgument, name])
             #expect(screen?.rawValue == name)
         }
@@ -45,17 +47,21 @@ struct UITestModeTests {
     @Test func pickerScreens_areSheetsWithoutASettingsPage() {
         #expect(UITestScreen.githubRepositoryPicker.isPickerSheet && UITestScreen.githubProjectPicker.isPickerSheet)
         #expect(UITestScreen.githubRepositoryPicker.settingsPath.isEmpty)
-        #expect(!UITestScreen.settingsSiri.isPickerSheet)
+        #expect(!UITestScreen.settings(.siri).isPickerSheet)
     }
 
     @Test func settingsScreens_openTheirPageOnTheSettingsStack() {
-        #expect(UITestScreen.settingsLanguages.settingsPath == [.languages])
+        for page in SettingsDestination.allCases {
+            let screen = UITestScreen(rawValue: "settings.\(page.rawValue)")
+            #expect(screen?.settingsPath == page.path)
+        }
+        #expect(UITestScreen.settings(.languages).settingsPath == [.languages])
         // The voice settings sit one level below "KI".
-        #expect(UITestScreen.settingsAIVoice.settingsPath == [.ai, .aiVoice])
-        #expect(UITestScreen.settingsCapture.settingsPath == [.capture])
-        #expect(UITestScreen.settingsShopping.settingsPath == [.shopping])
-        #expect(UITestScreen.settingsSiri.settingsPath == [.siri])
-        #expect(UITestScreen.settingsFinance.settingsPath == [.finance])
+        #expect(UITestScreen.settings(.aiVoice).settingsPath == [.ai, .aiVoice])
+        #expect(UITestScreen.settings(.capture).settingsPath == [.capture])
+        #expect(UITestScreen.settings(.shopping).settingsPath == [.shopping])
+        #expect(UITestScreen.settings(.siri).settingsPath == [.siri])
+        #expect(UITestScreen.settings(.finance).settingsPath == [.finance])
     }
 
     // MARK: Pinned clock (-TagwerkUITestNow)

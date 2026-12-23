@@ -8349,6 +8349,16 @@
         }
       }
     },
+    "Arbeitszeit, Tagesplaner und Pausen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours, day planner and breaks"
+          }
+        }
+      }
+    },
     "Arbeitszeit, Wochentage, Arbeitsbeginn, Feierabend, Wochenplan": {
       "localizations": {
         "en": {
@@ -16694,6 +16704,16 @@
         }
       }
     },
+    "Erinnerungen und Ruhezeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reminders and quiet hours"
+          }
+        }
+      }
+    },
     "Erinnerungen und lokale Aufgaben": {
       "localizations": {
         "en": {
@@ -16869,6 +16889,7 @@
       }
     },
     "Erlaube den Zugriff unter „Zugriff“.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -23374,6 +23395,16 @@
         }
       }
     },
+    "KI, Erfassen, Routinen und Plugins": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI, logging, routines and plugins"
+          }
+        }
+      }
+    },
     "KI-Wochenplan erstellen": {
       "extractionState": "stale",
       "localizations": {
@@ -23441,6 +23472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create “Tagwerk” calendar"
+          }
+        }
+      }
+    },
+    "Kalender, Listen, GitHub und Berechtigungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendars, lists, GitHub and permissions"
           }
         }
       }
@@ -24231,6 +24272,16 @@
         }
       }
     },
+    "Keine Erinnerungslisten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No reminder lists"
+          }
+        }
+      }
+    },
     "Keine Fahrzeit für diesen Termin": {
       "localizations": {
         "en": {
@@ -24258,6 +24309,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing is due in the new week."
+          }
+        }
+      }
+    },
+    "Keine GitHub-Projekte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No GitHub projects"
+          }
+        }
+      }
+    },
+    "Keine Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendars"
           }
         }
       }
@@ -32119,12 +32190,42 @@
         }
       }
     },
+    "Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check calendar access and your calendars in the Calendar app."
+          }
+        }
+      }
+    },
+    "Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Reminders access and your lists in the Reminders app."
+          }
+        }
+      }
+    },
     "Prüfe die Beträge, Prozentsätze und die Laufzeit.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Check the amounts, percentages, and term."
+          }
+        }
+      }
+    },
+    "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your GitHub sign-in and project permissions."
           }
         }
       }

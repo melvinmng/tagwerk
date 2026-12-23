@@ -1,0 +1,58 @@
+import XCTest
+
+/// The settings index, the launch route and these tests all use the same destinations.
+/// A fresh process per page avoids carrying search, sheet or navigation state into the next audit.
+class SettingsLayoutTestCase: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
+    func inspect(_ page: SettingsDestination) throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "settings.\(page.rawValue)"])
+        let title = String(localized: page.title)
+        let bar = app.navigationBars[title].firstMatch
+        guard bar.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing settings page \(page.rawValue) with title \(title)")
+            return
+        }
+        if page == .aiVoice { waitUntilGone(app.staticTexts["…"].firstMatch) }
+        eventually("The back control is not reachable on \(page.rawValue)") { bar.buttons.firstMatch.isHittable }
+        try AuditAllowlist.audit(app, screen: "Einstellungen › \(title)", for: [.textClipped])
+    }
+}
+
+final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testWorkSchedule() throws { try inspect(.workSchedule) }
+    func testDeadlineCalendars() throws { try inspect(.deadlineCalendars) }
+    func testTravel() throws { try inspect(.travel) }
+    func testMergeRules() throws { try inspect(.mergeRules) }
+    func testCalendarDiagnostics() throws { try inspect(.calendarDiagnostics) }
+    func testDayPlanner() throws { try inspect(.dayPlanner) }
+}
+
+final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testCalendars() throws { try inspect(.calendars) }
+    func testReminderLists() throws { try inspect(.reminderLists) }
+    func testGithubProjects() throws { try inspect(.githubProjects) }
+    func testShopping() throws { try inspect(.shopping) }
+    func testLanguages() throws { try inspect(.languages) }
+    func testBackup() throws { try inspect(.backup) }
+}
+
+final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testCapture() throws { try inspect(.capture) }
+    func testRoutines() throws { try inspect(.routines) }
+    func testBibleStudy() throws { try inspect(.bibleStudy) }
+    func testHabits() throws { try inspect(.habits) }
+    func testNotes() throws { try inspect(.notes) }
+    func testFriends() throws { try inspect(.friends) }
+    func testFinance() throws { try inspect(.finance) }
+}
+
+final class PreferenceSettingsLayoutUITests: SettingsLayoutTestCase {
+    func testAi() throws { try inspect(.ai) }
+    func testAiVoice() throws { try inspect(.aiVoice) }
+    func testAiPrivacy() throws { try inspect(.aiPrivacy) }
+    func testSiri() throws { try inspect(.siri) }
+    func testFocus() throws { try inspect(.focus) }
+    func testReminderDefaults() throws { try inspect(.reminderDefaults) }
+    func testQuietHours() throws { try inspect(.quietHours) }
+}

@@ -7,8 +7,7 @@ struct PluginHome: View {
         NavigationStack(path: Bindable(environment).pluginPath) {
             List {
                 NavigationLink { WakeList() } label: { WakeCard() }
-                    .listRowBackground(LinearGradient(colors: [.purple.opacity(0.16), .orange.opacity(0.22)],
-                                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .listRowBackground(Color(.secondarySystemGroupedBackground))
                 TasksEntrySection(plugins: true)
             }
             .navigationTitle("Plugins")

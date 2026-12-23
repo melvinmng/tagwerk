@@ -5,15 +5,27 @@ import SwiftUI
 /// Screens the UI test mode can open at launch with `-TagwerkUITestScreen <name>`, so an audit does not have to scroll to a
 /// settings page row by row. The names are stable identifiers of the tests, not routes of the app: the argument is only read in
 /// debug builds for the simulator (`UITestMode.screen`), so no `tagwerk://` link and no release build can reach it.
-enum UITestScreen: String, CaseIterable {
-    case settingsLanguages = "settings.languages"
-    case settingsAIVoice = "settings.ai.voice"
-    case settingsCapture = "settings.capture"
-    case settingsShopping = "settings.shopping"
-    case settingsSiri = "settings.siri"
-    case settingsFinance = "settings.finance"
-    case githubRepositoryPicker = "github.repositoryPicker"
-    case githubProjectPicker = "github.projectPicker"
+enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
+    case settings(SettingsDestination)
+    case githubRepositoryPicker
+    case githubProjectPicker
+
+    static var allCases: [UITestScreen] {
+        SettingsDestination.allCases.map(Self.settings) + [.githubRepositoryPicker, .githubProjectPicker]
+    }
+
+    var rawValue: String {
+        switch self {
+        case .settings(let page): "settings.\(page.rawValue)"
+        case .githubRepositoryPicker: "github.repositoryPicker"
+        case .githubProjectPicker: "github.projectPicker"
+        }
+    }
+
+    init?(rawValue: String) {
+        guard let screen = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = screen
+    }
 
     /// The screen named by the value after `-TagwerkUITestScreen` in `arguments`; `nil` without the argument, without a value
     /// and for a name that is not listed (the app then starts on its first screen, and the test that asked fails on the missing page).
@@ -25,12 +37,7 @@ enum UITestScreen: String, CaseIterable {
     /// The pages pushed onto the stack of the "Einstellungen" tab, outermost first.
     var settingsPath: [SettingsDestination] {
         switch self {
-        case .settingsLanguages: [.languages]
-        case .settingsAIVoice: [.ai, .aiVoice]
-        case .settingsCapture: [.capture]
-        case .settingsShopping: [.shopping]
-        case .settingsSiri: [.siri]
-        case .settingsFinance: [.finance]
+        case .settings(let destination): destination.path
         case .githubRepositoryPicker, .githubProjectPicker: []
         }
     }

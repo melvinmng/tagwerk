@@ -4604,5 +4604,15 @@
   "Arbeitszeit vorbei": "Working hours over",
   "Ganzer Tag: %@ frei": "Full day: %@ free",
   "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen.": "Tap to preview. Confirm to add it to your plan.",
-  "Keine ungeplanten Aufgaben": "No unplanned tasks"
+  "Keine ungeplanten Aufgaben": "No unplanned tasks",
+  "Arbeitszeit, Tagesplaner und Pausen": "Working hours, day planner and breaks",
+  "Kalender, Listen, GitHub und Berechtigungen": "Calendars, lists, GitHub and permissions",
+  "KI, Erfassen, Routinen und Plugins": "AI, logging, routines and plugins",
+  "Erinnerungen und Ruhezeiten": "Reminders and quiet hours",
+  "Keine Kalender": "No calendars",
+  "Keine Erinnerungslisten": "No reminder lists",
+  "Keine GitHub-Projekte": "No GitHub projects",
+  "Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App.": "Check calendar access and your calendars in the Calendar app.",
+  "Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App.": "Check Reminders access and your lists in the Reminders app.",
+  "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.": "Check your GitHub sign-in and project permissions."
 }

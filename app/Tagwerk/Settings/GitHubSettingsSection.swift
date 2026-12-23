@@ -53,7 +53,7 @@ struct GitHubProjectsPage: View {
         @Bindable var settings = environment.settings
         SourceSelectionView(title: "Projekte", items: projectItems,
                             defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
-                            selection: $settings.selectedProjectIDs)
+                            selection: $settings.selectedProjectIDs, source: .projects)
     }
 
     private var projectItems: [ListInfo] {

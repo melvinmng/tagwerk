@@ -27,19 +27,29 @@ struct WakeCard: View {
     }
 
     private func card(at now: Date) -> some View {
-        VStack(alignment: .leading) {
-            Label("Wecker", systemImage: "alarm").font(.headline)
-            if let (plan, fire) = WakeStore.shared.next() {
-                Text(fire, style: .time).font(.largeTitle).monospacedDigit()
-                Text(WakeFireText.day(fire, now: now) + " · " + plan.title).font(.subheadline)
-            } else if WakeStore.shared.error != nil {
-                Label("Wecker prüfen", systemImage: "exclamationmark.triangle").font(.subheadline)
-            } else {
-                Text(WakeStore.shared.plans.isEmpty ? String(localized: "Ersten Wecker einrichten") : String(localized: "Kein Alarm geplant"))
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+        HStack(spacing: 14) {
+            Image(systemName: "alarm.fill")
+                .font(.title2)
+                .foregroundStyle(.orangeText)
+                .frame(minWidth: 48, minHeight: 48)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 15))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Wecker").font(.headline)
+                if let (plan, fire) = WakeStore.shared.next() {
+                    Text(fire, style: .time).font(.title.bold()).monospacedDigit()
+                    Text(WakeFireText.day(fire, now: now) + " · " + plan.title)
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                } else if WakeStore.shared.error != nil {
+                    Label("Wecker prüfen", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline).foregroundStyle(.orangeText)
+                } else {
+                    Text(WakeStore.shared.plans.isEmpty ? String(localized: "Ersten Wecker einrichten") : String(localized: "Kein Alarm geplant"))
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 }
 

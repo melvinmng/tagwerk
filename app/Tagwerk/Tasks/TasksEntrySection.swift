@@ -59,8 +59,8 @@ struct TasksEntrySection: View {
         if plugins {
             Section("Alltag") {
                 tiles {
-                    Button { environment.routines.openStart() } label: { Label("Tagesstart", systemImage: "sunrise") }
-                    Button { environment.routines.openEvening() } label: { Label("Tagesabschluss", systemImage: "moon") }
+                    Button { environment.routines.openStart() } label: { entryLabel(symbol: "sunrise", title: "Tagesstart", tint: .orangeText) }
+                    Button { environment.routines.openEvening() } label: { entryLabel(symbol: "moon", title: "Tagesabschluss", tint: .accentColor) }
                 }
             }
             Section("Organisation") {
@@ -71,7 +71,7 @@ struct TasksEntrySection: View {
                         if let folder = environment.notes.folder(role: .recipes) {
                             environment.pluginPath.append(.notesFolder(.folder(folder.id)))
                         }
-                    } label: { Label("Rezepte", systemImage: "fork.knife") }
+                    } label: { entryLabel(symbol: "fork.knife", title: "Rezepte", tint: .orangeText) }
                     if case .suggestion = entryState { EmptyView() } else { shoppingRow }
                     financeRow
                 }
@@ -83,7 +83,7 @@ struct TasksEntrySection: View {
                     Button {
                         let folder = environment.notes.ensureJournalFolder()
                         environment.pluginPath.append(.notesFolder(.folder(folder.id)))
-                    } label: { Label("Journal", systemImage: "book.closed") }
+                    } label: { entryLabel(symbol: "book.closed", title: "Journal", tint: .probeText) }
                     bibleStudyRow
                 }
             }
@@ -93,7 +93,10 @@ struct TasksEntrySection: View {
     }
 
     private func tiles<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 290 : 145), spacing: 10)], spacing: 10) {
+        let columns = typeSize >= .xxLarge
+            ? [GridItem(.flexible())]
+            : [GridItem(.adaptive(minimum: 145), spacing: 10)]
+        LazyVGrid(columns: columns, spacing: 10) {
             content()
         }
         .buttonStyle(PluginTile())
@@ -127,7 +130,7 @@ struct TasksEntrySection: View {
             Button {
                 environment.pluginPath.append(.shopping)
             } label: {
-                entryLabel(symbol: "cart", title: "Einkaufsliste", subtitle: subtitle,
+                entryLabel(symbol: "cart", title: "Einkaufsliste", tint: .greenText, subtitle: subtitle,
                            trailing: openCount > 0 ? String(localized: "\(openCount) offen") : nil)
             }
         }
@@ -161,7 +164,7 @@ struct TasksEntrySection: View {
             environment.pluginPath.append(.notes)
         } label: {
             let notes = environment.notes
-            entryLabel(symbol: "note.text", title: "Notizen",
+            entryLabel(symbol: "note.text", title: "Notizen", tint: .orangeText,
                        subtitle: NotesListView.entrySubtitle(latest: notes.latest, now: .now, calendar: environment.planning.calendar),
                        trailing: notes.count > 0 ? "\(notes.count)" : nil)
         }
@@ -173,7 +176,7 @@ struct TasksEntrySection: View {
             environment.pluginPath.append(.friends)
         } label: {
             let friends = environment.friends
-            entryLabel(symbol: "person.2", title: "Freunde", subtitle: friends.entrySubtitle, trailing: friends.entryCount)
+            entryLabel(symbol: "person.2", title: "Freunde", tint: .probeText, subtitle: friends.entrySubtitle, trailing: friends.entryCount)
         }
         .accessibilityLabel("Freunde")
         .accessibilityValue(environment.friends.entryValue)
@@ -188,7 +191,7 @@ struct TasksEntrySection: View {
             Button {
                 environment.pluginPath.append(.finance(.overview))
             } label: {
-                entryLabel(symbol: "eurosign.circle", title: "Finanzen", subtitle: subtitle, trailing: nil)
+                entryLabel(symbol: "eurosign.circle", title: "Finanzen", tint: .greenText, subtitle: subtitle, trailing: nil)
             }
             .accessibilityLabel("Finanzen")
             .accessibilityValue(subtitle)
@@ -206,7 +209,7 @@ struct TasksEntrySection: View {
             Button {
                 if let running { environment.openBibleSessionNote(running) } else { environment.router.open(.bibleStudyStart) }
             } label: {
-                entryLabel(symbol: "book.pages", title: "Bible Study", subtitle: bibleStudySubtitle(running: running, store: notes), trailing: nil)
+                entryLabel(symbol: "book.pages", title: "Bible Study", tint: .accentColor, subtitle: bibleStudySubtitle(running: running, store: notes), trailing: nil)
             }
             .accessibilityIdentifier("tasks.bibleStudy")
         }
@@ -225,21 +228,49 @@ struct TasksEntrySection: View {
         return String(localized: "Zuletzt: \(NotesListView.sessionTitle(last))")
     }
 
-    private func entryLabel(symbol: String, title: LocalizedStringKey, subtitle: String?, trailing: String?) -> some View {
-        Label(title, systemImage: symbol)
-            .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
+    /// Counts can be shown at a glance. Personal names and the last note stay out of the visible tile.
+    private func entryLabel(symbol: String, title: LocalizedStringKey, tint: Color = .accentColor,
+                            subtitle: String? = nil, trailing: String? = nil) -> some View {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(HStackLayout(spacing: 10))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+        return layout {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(tint)
+                    .frame(minWidth: 33, minHeight: 33)
+                    .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                if let trailing, typeSize < .xxLarge {
+                    Spacer(minLength: 0)
+                    Text(trailing).font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+                }
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).fixedSize(horizontal: false, vertical: true)
+                if let trailing, typeSize.isAccessibilitySize {
+                    Text(trailing).font(.caption).monospacedDigit().foregroundStyle(.secondaryText)
+                }
+            }
+            if let trailing, typeSize >= .xxLarge, !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+                Text(trailing).font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondaryText)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue([subtitle, trailing].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func suggestionCard(listID: String, title: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Liste „\(title)“ als Einkaufsliste verwenden?", systemImage: "cart").font(.headline)
             Text(Self.suggestionText(openCount: suggestedOpenCount)).font(.subheadline).foregroundStyle(.secondaryText)
-            HStack {
+            ProjectBoardFlowLayout(spacing: 8) {
                 Button("Verwenden") { Task { await environment.setShoppingList(listID) } }
                     .buttonStyle(.borderedProminent)
                 Button("Andere Liste …") { environment.pluginPath.append(.shoppingSettings) }
                     .buttonStyle(.bordered)
-                Spacer()
                 Button("Nicht jetzt") { environment.settings.shoppingSuggestionDismissed = true }
                     .buttonStyle(.borderless)
             }
@@ -267,8 +298,8 @@ private struct PluginTile: ButtonStyle {
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.primary)
             .multilineTextAlignment(.leading)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
             .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())

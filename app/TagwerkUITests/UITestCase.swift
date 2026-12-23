@@ -427,7 +427,7 @@ extension UITestCase {
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Shopping list entry missing", file: file, line: line)
+        scrollTo(entry, maxSwipes: 16, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout),
                       "Shopping list did not open", file: file, line: line)
@@ -474,7 +474,7 @@ extension UITestCase {
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Notes entry missing", file: file, line: line)
+        scrollTo(entry, maxSwipes: 16, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }
