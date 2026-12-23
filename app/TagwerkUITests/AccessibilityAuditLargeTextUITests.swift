@@ -51,6 +51,9 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         XCTAssertTrue(instruction.waitForExistence(timeout: Self.timeout))
         XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
                           "The input bar covers the empty list guidance")
+        let source = app.staticTexts["shopping.source"].firstMatch
+        XCTAssertTrue(source.isHittable)
+        XCTAssertLessThanOrEqual(source.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY + 1)
         let plus = app.buttons["shopping.add"].firstMatch
         XCTAssertTrue(plus.exists && !plus.isEnabled)
         XCTAssertGreaterThanOrEqual(plus.frame.height, 44)

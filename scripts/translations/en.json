@@ -4773,5 +4773,7 @@
   "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT.": "You’ll send the pending suggestions and your changes to ChatGPT.",
   "Vorschlag · noch nicht ausgeführt": "Suggestion · not yet applied",
   "Zuordnung bearbeiten": "Edit assignment",
-  "%@ Fokus": "%@ of focus"
+  "%@ Fokus": "%@ of focus",
+  "Notiz ohne Vorlage": "Note without a template",
+  "Notiz ohne Sitzung": "Note outside a session"
 }

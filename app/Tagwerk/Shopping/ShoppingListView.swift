@@ -267,26 +267,27 @@ struct ShoppingListView: View {
                         .environment(\.defaultMinListRowHeight, 0)
                 }
                 if model.openItems.isEmpty && model.completedItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
-                                          style: .footnote, color: UIColor(Color.secondaryText))
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: "basket.fill").foregroundStyle(.teal)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center, spacing: 10) {
+                            Image(systemName: "basket.fill")
+                                .font(.title3)
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .foregroundStyle(.teal)
                                 .accessibilityHidden(true)
                             WrappingTextLabel(text: String(localized: "Was fehlt noch?"), style: .headline)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         WrappingTextLabel(text: String(localized: "Artikel eingeben und auf Plus tippen."),
                                           style: .subheadline, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel(text: String(localized: "\(model.listTitle ?? "") · Erinnerungen"),
+                                          style: .footnote, color: UIColor(Color.secondaryText), identifier: "shopping.source")
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+                    .listRowInsets(EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18))
                 } else {
                     WrappingTextLabel(text: String(localized: "\(model.openItems.count) offen · Liste „\(model.listTitle ?? "")“ in Erinnerungen"),
-                                      style: .subheadline, color: UIColor(Color.secondaryText))
+                                      style: .subheadline, color: UIColor(Color.secondaryText), identifier: "shopping.source")
                         .listRowBackground(Color.clear)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
             }
             ForEach(model.sections) { section in

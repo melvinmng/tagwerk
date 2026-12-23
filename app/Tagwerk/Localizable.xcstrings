@@ -30806,6 +30806,26 @@
         }
       }
     },
+    "Notiz ohne Sitzung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note outside a session"
+          }
+        }
+      }
+    },
+    "Notiz ohne Vorlage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note without a template"
+          }
+        }
+      }
+    },
     "Notiz sichern": {
       "localizations": {
         "en": {

@@ -54,6 +54,8 @@ final class PluginLayoutUITests: UITestCase {
     func testNotes() throws { try inspect("Notizen") }
     func testRecipes() throws {
         try inspect("Rezepte")
+        XCTAssertTrue(app.buttons["Neues Rezept"].firstMatch.isHittable)
+        assertTemplateFreeCapture()
         let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
         XCTAssertTrue(recipe.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(recipe.label.contains("4 Portionen · 5 Zutaten · 2 Schritte"))
@@ -80,13 +82,30 @@ final class PluginLayoutUITests: UITestCase {
     func testJournal() throws {
         try inspect("Journal", title: "Tagebuch mit Gott")
         XCTAssertTrue(app.buttons["Heute schreiben"].firstMatch.isHittable)
+        assertTemplateFreeCapture()
         XCTAssertTrue(app.staticTexts["Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet."].firstMatch.exists)
     }
+
+    private func assertTemplateFreeCapture() {
+        let field = app.descendants(matching: .any)["Notiz ohne Vorlage"].firstMatch
+        guard field.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing free note field") }
+        XCTAssertTrue(field.isHittable)
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.tabBars.firstMatch.frame.minY + 1)
+    }
+
     func testBibleStudy() throws { try inspect("Bible Study", title: "Bible Study starten") }
 
     func testShopping() throws {
         try open("Einkaufsliste")
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout))
+        let source = app.staticTexts["shopping.source"].firstMatch
+        let heading = app.staticTexts["Was fehlt noch?"].firstMatch
+        let guidance = app.staticTexts["Artikel eingeben und auf Plus tippen."].firstMatch
+        guard source.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing shopping list name") }
+        XCTAssertTrue(source.label.hasPrefix("Demo Einkauf"))
+        XCTAssertLessThanOrEqual(heading.frame.maxY, guidance.frame.minY)
+        XCTAssertLessThanOrEqual(guidance.frame.maxY, source.frame.minY)
+        XCTAssertLessThanOrEqual(source.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY)
         try AuditAllowlist.audit(app, screen: "Plugins › Einkaufsliste", for: [.textClipped])
     }
 

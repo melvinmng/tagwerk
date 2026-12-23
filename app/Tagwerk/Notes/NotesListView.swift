@@ -551,6 +551,15 @@ struct NotesListView: View {
 
     // MARK: Quick capture
 
+    /// The top action opens a template or session. Quick capture always creates a free note.
+    private var capturePrompt: LocalizedStringResource {
+        switch folderRole {
+        case .journal, .recipes: "Notiz ohne Vorlage"
+        case .bibleStudy: "Notiz ohne Sitzung"
+        default: "Neue Notiz"
+        }
+    }
+
     private var captureBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let voice { VoiceNoticeRow(voice: voice) }
@@ -558,7 +567,7 @@ struct NotesListView: View {
                 VoiceRecordingBar(voice: voice)
             } else {
                 HStack(alignment: .bottom, spacing: 4) {
-                    WrappingFieldPrompt("Neue Notiz", isEmpty: draft.isEmpty) {
+                    WrappingFieldPrompt(capturePrompt, isEmpty: draft.isEmpty) {
                         TextField("", text: $draft, axis: .vertical)
                             .lineLimit(1...5)
                             .padding(.vertical, 8)
