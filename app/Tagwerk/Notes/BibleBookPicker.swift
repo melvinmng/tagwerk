@@ -28,7 +28,7 @@ struct BibleBookPicker: View {
     @ViewBuilder
     private func section(_ title: LocalizedStringKey, _ books: [BibleBook]) -> some View {
         if !books.isEmpty {
-            Section(title) {
+            Section {
                 ForEach(books) { book in
                     Button {
                         onSelect(book)
@@ -43,6 +43,8 @@ struct BibleBookPicker: View {
                     .accessibilityLabel(Text(book.name(locale: locale)))
                     .accessibilityAddTraits(book == selected ? .isSelected : [])
                 }
+            } header: {
+                Text(title).foregroundStyle(.secondaryText)
             }
         }
     }

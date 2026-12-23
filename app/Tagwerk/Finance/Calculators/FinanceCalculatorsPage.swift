@@ -9,16 +9,18 @@ struct FinanceCalculatorsPage: View {
         let saved = store.calculations()
 
         List {
-            Section("Rechner") {
+            Section {
                 ForEach(FinanceCalculationKind.allCases, id: \.self) { kind in
                     Button { open(kind) } label: {
                         FormActionLabel(verbatim: kind.title, systemImage: kind.symbol)
                     }
                     .accessibilityIdentifier("financeCalculator.open.\(kind.rawValue)")
                 }
+            } header: {
+                Text("Rechner").foregroundStyle(.secondaryText)
             }
 
-            Section("Gespeichert") {
+            Section {
                 if saved.isEmpty {
                     Text("Noch keine gespeicherten Rechnungen").foregroundStyle(.secondaryText)
                 }
@@ -40,6 +42,8 @@ struct FinanceCalculatorsPage: View {
                         }
                     }
                 }
+            } header: {
+                Text("Gespeichert").foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Rechner")

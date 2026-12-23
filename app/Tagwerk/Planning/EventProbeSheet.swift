@@ -144,7 +144,7 @@ struct EventProbeSheet: View {
             travelRow
         } footer: {
             if case .editing = model.phase {
-                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.")
+                Text("Mit einem Titel rechnet die Probe, was der Termin kostet.").foregroundStyle(.secondaryText)
             }
         }
     }

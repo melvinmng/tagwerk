@@ -80,7 +80,7 @@ struct ProbeConfirmSheet: View {
             .accessibilityIdentifier(AccessibilityID.EventProbe.confirmCalendar)
         } footer: {
             if result?.impact.days.contains(where: { $0.notes.contains(.isDeadline) }) == true {
-                Text(EventProbeText.deadlineCalendarNote)
+                Text(EventProbeText.deadlineCalendarNote).foregroundStyle(.secondaryText)
             }
         }
     }

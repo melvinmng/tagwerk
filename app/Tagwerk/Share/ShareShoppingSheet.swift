@@ -54,17 +54,20 @@ struct ShareShoppingSheet: View {
                         .frame(minHeight: 120)
                         .keyboardDoneButton()
                 } header: {
-                    Text("Artikel, einer pro Zeile")
+                    Text("Artikel, einer pro Zeile").foregroundStyle(.secondaryText)
                 } footer: {
                     if !hasList {
                         Text("Richte zuerst unter Einstellungen › Einkaufsliste eine Liste ein.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 if !batch.isEmpty {
-                    Section("Wird hinzugefügt") {
+                    Section {
                         ForEach(batch.indices, id: \.self) { index in
                             Text(ShoppingInput.chipTitle(batch[index].item))
                         }
+                    } header: {
+                        Text("Wird hinzugefügt").foregroundStyle(.secondaryText)
                     }
                 }
             }

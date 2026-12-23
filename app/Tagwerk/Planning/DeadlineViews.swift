@@ -188,7 +188,7 @@ private struct MarkReassignSheet: View {
                 Section {
                     WrappingTextLabel(text: orphan.title, style: .headline, identifier: "deadline.original")
                 } header: {
-                    Text("Bisherige Deadline")
+                    Text("Bisherige Deadline").foregroundStyle(.secondaryText)
                 }
                 Section {
                     if items.isEmpty {
@@ -203,7 +203,7 @@ private struct MarkReassignSheet: View {
                             .foregroundStyle(.primary)
                     }
                 } header: {
-                    Text("Neuer Termin")
+                    Text("Neuer Termin").foregroundStyle(.secondaryText)
                 }
             }
             .opaqueNavigationBar()
@@ -329,8 +329,10 @@ struct PreparationSection: View {
             NavigationLink("Termin zuordnen …") { EventLinkPicker(deadline: deadline, model: model) }
         } header: {
             Text(DeadlineText(calendar: model.calendar).preparation(summary) ?? String(localized: "Zugeordnete Termine"))
+                .foregroundStyle(.secondaryText)
         } footer: {
             Text("Die Termine bleiben in ihren Kalendern und zählen wie bisher als belegte Zeit.")
+                .foregroundStyle(.secondaryText)
         }
     }
 }

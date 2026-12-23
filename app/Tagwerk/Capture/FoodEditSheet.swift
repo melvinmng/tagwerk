@@ -125,6 +125,7 @@ struct FoodEditSheet: View {
                     }
                 } footer: {
                     Text("Die Werte unten gelten für diese Menge. Beim Erfassen gibst du Gramm, Milliliter oder Stück ein.")
+                        .foregroundStyle(.secondaryText)
                 }
 
                 labelSection
@@ -158,10 +159,11 @@ struct FoodEditSheet: View {
                         }
                     }
                 } header: {
-                    Text("Werte")
+                    Text("Werte").foregroundStyle(.secondaryText)
                 } footer: {
                     if !readFromLabel {
                         Text("Nur Kalorien sind nötig. Ein leeres Feld ist unbekannt, nicht 0, und wird nicht nach Health geschrieben.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
 
@@ -285,6 +287,7 @@ struct FoodEditSheet: View {
                 }
             } footer: {
                 Text("Das Foto wird verkleinert und ohne Ortsangabe an ChatGPT gesendet und nicht in Tagwerk gespeichert. Die gelesenen Werte füllen die Felder; gesichert wird erst, wenn du auf „Sichern“ tippst.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

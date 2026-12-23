@@ -179,7 +179,7 @@ struct ProbeDeadlinesSection: View {
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                Text("War schon gefährdet")
+                Text("War schon gefährdet").foregroundStyle(.secondaryText)
             }
         }
     }

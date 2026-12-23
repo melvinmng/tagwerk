@@ -29,9 +29,10 @@ struct BudgetBreakdownSheet: View {
                     }
                 } footer: {
                     Text("Die Aktivität ist ein Schätzwert deiner Geräte. Den Anteil, der dein Tagesbudget erhöht, änderst du unter Einstellungen › Erfassen.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if !breakdown.workouts.isEmpty {
-                    Section("Trainings") {
+                    Section {
                         ForEach(breakdown.workouts) { workout in
                             LabeledContent {
                                 Text(kcal(workout.kilocalories ?? 0)).monospacedDigit()
@@ -42,6 +43,8 @@ struct BudgetBreakdownSheet: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Trainings").foregroundStyle(.secondaryText)
                     }
                 }
                 if breakdown.everydayKcal != nil || breakdown.gapKcal > 0 {
@@ -54,6 +57,7 @@ struct BudgetBreakdownSheet: View {
                         }
                     } footer: {
                         Text("Alltag ist der Rest der Aktivität aus Health ohne die Trainings oben.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }

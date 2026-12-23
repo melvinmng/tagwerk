@@ -114,6 +114,7 @@ struct NotionImportView: View {
                 Text(model.target == .journal
                      ? "Importiert werden die Seiten, die in Notion zu „Tagebuch mit Gott“ gehören. Der Text bleibt auf deinem iPhone."
                      : "Importiert werden die Seiten, die in Notion zu „Bible Studies“ gehören, je Bibelbuch eine Notiz. Sitzungen lassen sich daraus nicht ableiten. Der Text bleibt auf deinem iPhone.")
+                    .foregroundStyle(.secondaryText)
             }
             Section {
                 Button { isPicking = true } label: { Label("Ordner wählen", systemImage: "folder") }

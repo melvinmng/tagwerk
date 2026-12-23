@@ -43,6 +43,7 @@ struct WeightDetailView: View {
                     Button("Gewicht aus Health lesen") { Task { await model.capture.allowBodyAccess(); await model.reload() } }
                 } footer: {
                     Text("Tagwerk liest dann Messungen anderer Apps, zum Beispiel einer Waage. iOS teilt Tagwerk nicht mit, ob du das Lesen erlaubt hast; ohne Erlaubnis sieht es so aus, als gäbe es keine fremden Messungen.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             if model.summary.latest != nil {
@@ -124,9 +125,10 @@ struct WeightDetailView: View {
                 .font(.subheadline)
             }
         } header: {
-            Text("Kennzahlen")
+            Text("Kennzahlen").foregroundStyle(.secondaryText)
         } footer: {
             Text("„Seit Start“ vergleicht das heutige Mittel mit dem ersten Mittel, das es gibt. Tagwerk gibt keine medizinische Beratung.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -161,10 +163,11 @@ struct WeightDetailView: View {
                 }
             }
         } header: {
-            Text("Messungen")
+            Text("Messungen").foregroundStyle(.secondaryText)
         } footer: {
             if model.measurementList.contains(where: { !$0.isOwn }) {
                 Text("Messungen anderer Apps änderst oder löschst du in der App, die sie geschrieben hat.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

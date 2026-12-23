@@ -146,6 +146,7 @@ struct WakeList: View {
             } footer: {
                 if selecting {
                     Text("Pro Wecker wird nur der nächste Alarm übersprungen. Einmalige Wecker werden ausgeschaltet.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             if !selecting {
@@ -334,7 +335,7 @@ struct TomorrowAlarm: View {
             }
             .accessibilityIdentifier("wake.tomorrow")
         } header: {
-            if next != nil { Text("Wecker für morgen") }
+            if next != nil { Text("Wecker für morgen").foregroundStyle(.secondaryText) }
         }
         .sheet(item: $draft) { WakeEditor(plan: $0, once: true).modifier(UITestAppearance()) }
     }
@@ -451,11 +452,12 @@ struct WakeEditor: View {
                 }
             }
         } footer: {
-            if once { Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.") }
-            else {
+            if once {
+                Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.").foregroundStyle(.secondaryText)
+            } else {
                 TimelineView(.everyMinute) { context in
                     if let next = plan.next(after: context.date) {
-                        Text(WakeFireText.detail(next, now: context.date))
+                        Text(WakeFireText.detail(next, now: context.date)).foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -512,7 +514,7 @@ struct WakeEditor: View {
             if !plan.options.ready { Text("Bitte alle Challenges einrichten.") }
         } header: {
             HStack {
-                Text("Challenges")
+                Text("Challenges").foregroundStyle(.secondaryText)
                 Spacer()
                 if !plan.options.steps.isEmpty {
                     Button("Bearbeiten") { editingSteps = true }.textCase(nil)
@@ -668,7 +670,9 @@ struct WakeEditor: View {
                     NavigationLink { WakeStepEditor(step: step) } label: { Text(step.wrappedValue.kind.name) }
                 }
             }
-        } footer: { Text("Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.") }
+        } footer: {
+            Text("Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.").foregroundStyle(.secondaryText)
+        }
     }
 
     @ViewBuilder private var sound: some View {
@@ -678,12 +682,14 @@ struct WakeEditor: View {
                 Text("Morgenlicht").tag(1)
             }
         } footer: {
-            Text("Die Wecklautstärke regelt iOS.")
+            Text("Die Wecklautstärke regelt iOS.").foregroundStyle(.secondaryText)
         }
-        Section("Challenges in der App") {
+        Section {
             LabeledContent("Lautstärke", value: plan.options.volume.formatted(.percent.precision(.fractionLength(0))))
             Toggle("Lautstärke steigern", isOn: $plan.options.boost)
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
+        } header: {
+            Text("Challenges in der App").foregroundStyle(.secondaryText)
         }
         Section {
             ValueStepper("Schlummern", value: $plan.options.limit, in: 0...5, display: { "\($0)×" })
@@ -794,7 +800,7 @@ struct WakeStepEditor: View {
     @State private var preview: WakeRun?
     var body: some View {
         Form {
-            Section("Schwierigkeit") {
+            Section {
                 let layout = typeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                     : AnyLayout(HStackLayout(spacing: 12))
@@ -824,17 +830,21 @@ struct WakeStepEditor: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("wake.challenge.difficulty")
+            } header: {
+                Text("Schwierigkeit").foregroundStyle(.secondaryText)
             }
             ValueStepper("Wiederholungen", value: $step.repetitions, in: 1...20, display: { String($0) })
             switch step.kind {
             case .hunt:
-                Section("Bei mir verfügbar") {
+                Section {
                     if WakeVision.available.isEmpty { Text("Objekterkennung nicht verfügbar.") }
                     ForEach(WakeVision.available) { target in
                         Toggle(target.name, isOn: Binding(get: { step.targets.contains(target) }, set: {
                             if $0 { step.targets.insert(target) } else { step.targets.remove(target) }
                         }))
                     }
+                } header: {
+                    Text("Bei mir verfügbar").foregroundStyle(.secondaryText)
                 }
             case .photo:
                 WakeCaptureButton(title: String(localized: "Vergleichsfoto aufnehmen")) { bytes in

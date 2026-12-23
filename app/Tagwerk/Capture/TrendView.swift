@@ -40,7 +40,7 @@ struct TrendView<Planning: View>: View {
                 meanRow("Wasser", value: model.means.water.map { IntakeFormat.liters(Int($0.rounded())) },
                         goal: IntakeFormat.liters(model.plan.waterMilliliters))
             } header: {
-                Text("Tagesmittel")
+                Text("Tagesmittel").foregroundStyle(.secondaryText)
             }
             planning()
         }

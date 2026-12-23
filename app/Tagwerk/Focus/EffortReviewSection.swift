@@ -29,9 +29,10 @@ struct EffortReviewSection: View {
             LabeledContent("Fokus in dieser Woche", value: CapacityText.duration(data.focusMinutes))
             LabeledContent("Messungen in dieser Woche", value: "\(data.samplesThisWeek)")
         } header: {
-            Text("Schätzung und Ist · letzte 8 Wochen")
+            Text("Schätzung und Ist · letzte 8 Wochen").foregroundStyle(.secondaryText)
         } footer: {
             Text("Gemessen über Zeitblöcke; Fokus-Timer zählt nur außerhalb der Blöcke, letzte 8 Wochen.")
+                .foregroundStyle(.secondaryText)
         }
     }
 

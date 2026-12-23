@@ -34,7 +34,7 @@ struct ShoppingItemSheet: View {
                         TextField("Menge", text: $quantity)
                     }
                 } footer: {
-                    if item.hasLongNotes { Text("Längere Notiz, in Erinnerungen bearbeiten") }
+                    if item.hasLongNotes { Text("Längere Notiz, in Erinnerungen bearbeiten").foregroundStyle(.secondaryText) }
                 }
                 Section {
                     Picker("Kategorie", selection: $categoryID) {

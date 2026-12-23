@@ -61,7 +61,7 @@ struct WaitingPlanningSection: View {
 
     var body: some View {
         if model.showsPlanning {
-            Section("Planung") {
+            Section {
                 if let planned = model.plannedDaysText {
                     Label(planned, systemImage: "calendar.badge.minus")
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetPlanning)
@@ -70,6 +70,8 @@ struct WaitingPlanningSection: View {
                     Toggle(blocks, isOn: $model.deleteFutureBlocks)
                         .accessibilityIdentifier(AccessibilityID.Waiting.sheetFutureBlocks)
                 }
+            } header: {
+                Text("Planung").foregroundStyle(.secondaryText)
             }
         }
     }

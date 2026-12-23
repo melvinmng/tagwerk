@@ -41,6 +41,7 @@ struct DrinkSheet: View {
                     }.buttonStyle(.borderedProminent).controlSize(.large)
                 } footer: {
                     Text("Die Knöpfe im Tab erfassen sofort. Getränke mit Kalorien trägst du unter „Essen“ ein.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if !model.drinks.isEmpty {
                     Section {
@@ -61,8 +62,9 @@ struct DrinkSheet: View {
                         }
                     } header: {
                         Text("Wasser · \(IntakeFormat.liters(model.intake.waterMilliliters))")
+                            .foregroundStyle(.secondaryText)
                     } footer: {
-                        Text("Wische einen Eintrag nach links, um ihn zu löschen.")
+                        Text("Wische einen Eintrag nach links, um ihn zu löschen.").foregroundStyle(.secondaryText)
                     }
                 }
             }

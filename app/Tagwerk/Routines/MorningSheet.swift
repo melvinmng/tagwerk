@@ -142,7 +142,7 @@ struct MorningSheet: View {
             .tint(.primary)
             .accessibilityIdentifier(AccessibilityID.Capture.morningWeight)
         } header: {
-            Text("Körper")
+            Text("Körper").foregroundStyle(.secondaryText)
         }
     }
 
@@ -162,7 +162,7 @@ struct MorningSheet: View {
             AdviceCardView(card: card, model: environment.advice, isFlipped: $isAdviceFlipped, onShowAnswer: { environment.advice.markSeen() })
                 .padding(.vertical, 4)
         } header: {
-            Text("Rat des Tages")
+            Text("Rat des Tages").foregroundStyle(.secondaryText)
         }
     }
 

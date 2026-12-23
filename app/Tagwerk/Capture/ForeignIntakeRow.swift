@@ -47,9 +47,10 @@ struct ForeignIntakeSheet: View {
                     row("Wasser", foreign.waterMilliliters.map { IntakeFormat.liters(Int($0.rounded())) })
                 } header: {
                     let sources = IntakeFormat.foreignSources(foreign.sources)
-                    if sources.isEmpty { Text("Aus Health · andere Apps") } else { Text(verbatim: sources) }
+                    if sources.isEmpty { Text("Aus Health · andere Apps").foregroundStyle(.secondaryText) } else { Text(verbatim: sources).foregroundStyle(.secondaryText) }
                 } footer: {
                     Text("Tagwerk liest dafür Ernährungseinträge aus Health, die nicht von Tagwerk stammen. iOS teilt Tagwerk nicht mit, ob du das Lesen erlaubt hast; ohne Erlaubnis sieht es so aus, als gäbe es keine fremden Einträge. Prüfen kannst du es in Health › Teilen › Apps › Tagwerk. Ein Strich heißt: kein Wert bekannt.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Aus Health · andere Apps")

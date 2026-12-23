@@ -104,9 +104,9 @@ struct ProductSearchView: View {
             .accessibilityIdentifier(AccessibilityID.FoodLookup.searchButton)
         } footer: {
             if let blocker = model.blocker, blocker != .queryTooShort || !model.trimmedQuery.isEmpty {
-                Text(blocker.message)
+                Text(blocker.message).foregroundStyle(.secondaryText)
             } else {
-                Text("Gesucht wird nur, wenn du auf „Suchen“ tippst.")
+                Text("Gesucht wird nur, wenn du auf „Suchen“ tippst.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -217,7 +217,7 @@ struct ProductPreviewView: View {
                         value.map { IntakeFormat.nutrient(nutrient, sum: NutrientSum(value: $0, known: 1, total: 1)) })
                 }
             } header: {
-                Text(verbatim: candidate.food.reference.text())
+                Text(verbatim: candidate.food.reference.text()).foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if candidate.valuesPerServingOnly {
@@ -225,6 +225,7 @@ struct ProductPreviewView: View {
                     }
                     Text("Bitte mit der Verpackung vergleichen: Die Werte stammen aus einer offenen Datenbank und können fehlen oder falsch sein.")
                 }
+                .foregroundStyle(.secondaryText)
             }
             Section {
                 Button("Als Lebensmittel speichern") { edit = preview.takeOverSeed(retrievedOn: Date()) }
@@ -235,6 +236,7 @@ struct ProductPreviewView: View {
                 }
             } footer: {
                 Text("Das Produkt kommt als eigener Eintrag in „Meine Lebensmittel“, mit Hinweis auf die Quelle. Erst dort wählst du eine Menge.")
+                    .foregroundStyle(.secondaryText)
             }
             Section { ProductAttribution() }
         }

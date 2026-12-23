@@ -23,17 +23,20 @@ struct HabitSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
+                Section {
                     TextField("Name", text: $name)
                         .onChange(of: name) { _, value in
                             if value.count > HabitRules.nameLimit { name = String(value.prefix(HabitRules.nameLimit)) }
                         }
+                } header: {
+                    Text("Name").foregroundStyle(.secondaryText)
                 }
                 Section {
                     ValueStepper("Tage pro Woche", value: $daysPerWeek, in: 1...7) { "\($0)" }
                     DatePicker("Zählt ab", selection: $start, in: startRange, displayedComponents: .date)
                 } footer: {
                     Text("7 bedeutet täglich. Quote: erfüllte Tage ÷ Zieltage, höchstens 100 %. Serie bei weniger als 7: Wochen in Folge mit erreichtem Ziel.")
+                        .foregroundStyle(.secondaryText)
                 }
                 Section {
                     let taken = model.takenSources(excluding: habit?.id)
@@ -54,11 +57,11 @@ struct HabitSheet: View {
                         .disabled(taken.contains(candidate))
                     }
                 } header: {
-                    Text("Erfüllt durch")
+                    Text("Erfüllt durch").foregroundStyle(.secondaryText)
                 } footer: {
-                    Text(HabitText.sourceFooter)
+                    Text(HabitText.sourceFooter).foregroundStyle(.secondaryText)
                 }
-                Section("Symbol") {
+                Section {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 8) {
                         ForEach(HabitText.symbols, id: \.self) { candidate in
                             Button { symbol = candidate } label: {
@@ -72,6 +75,8 @@ struct HabitSheet: View {
                             .accessibilityAddTraits(symbol == candidate ? .isSelected : [])
                         }
                     }
+                } header: {
+                    Text("Symbol").foregroundStyle(.secondaryText)
                 }
                 if habit != nil {
                     Section {
@@ -79,10 +84,12 @@ struct HabitSheet: View {
                         Button("Gewohnheit löschen", role: .destructive) { confirmsDeletion = true }
                     } footer: {
                         Text("Pausierte Tage zählen weder in die Quote noch brechen sie eine Serie.")
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if !model.canAddHabit {
                     Section {} footer: {
                         Text("Höchstens \(HabitRules.maximumActive) aktive Gewohnheiten. Pausiere oder lösche eine, um eine neue anzulegen.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }

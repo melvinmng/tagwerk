@@ -42,7 +42,7 @@ struct TomorrowSection: View {
                 Button("Erneut versuchen") { Task { await load() } }.buttonStyle(.borderless)
             }
         } header: {
-            Text("Morgen").accessibilityIdentifier("routine.tomorrow")
+            Text("Morgen").accessibilityIdentifier("routine.tomorrow").foregroundStyle(.secondaryText)
         }
         .task(id: day) { await load() }
     }

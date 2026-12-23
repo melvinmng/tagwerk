@@ -114,7 +114,7 @@ struct EntrySheet: View {
                     change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
                 }
             } footer: {
-                if let reason = lockReason(event) { Text(reason) }
+                if let reason = lockReason(event) { Text(reason).foregroundStyle(.secondaryText) }
             }
         }
 
@@ -135,6 +135,7 @@ struct EntrySheet: View {
             .pickerStyle(.segmented)
         } footer: {
             Text("„Frei“ gilt nur in Tagwerk: Der Termin bleibt im Kalender, zählt aber nicht zur belegten Zeit.")
+                .foregroundStyle(.secondaryText)
         }
 
         deadlineSection(event)
@@ -147,7 +148,7 @@ struct EntrySheet: View {
             preparationTargetSection(event)
         }
 
-        Section("Aufgabe") {
+        Section {
             if let task = model.linkedTask(eventID: event.id) {
                 LabeledContent(task.title, value: originText(event))
                 if let progress = model.sessionProgress[task.id] {
@@ -166,6 +167,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Mit Aufgabe verknüpfen …") { TaskLinkPicker(model: model, eventID: event.id) { dismiss() } }
             }
+        } header: {
+            Text("Aufgabe").foregroundStyle(.secondaryText)
         }
 
         if !event.mergedCalendarIDs.isEmpty {
@@ -175,9 +178,10 @@ struct EntrySheet: View {
                     dismiss()
                 }
             } header: {
-                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern")
+                Text("In \(event.mergedCalendarIDs.count + 1) Kalendern").foregroundStyle(.secondaryText)
             } footer: {
                 Text("Zusammengefasst auf deinen Wunsch; gezeigt wird die Kopie mit den meisten Angaben.")
+                    .foregroundStyle(.secondaryText)
             }
         }
 
@@ -353,10 +357,11 @@ struct EntrySheet: View {
                 .tint(.red)
             }
         } header: {
-            Text("Deadline")
+            Text("Deadline").foregroundStyle(.secondaryText)
         } footer: {
             if !model.isInDeadlineCalendar(event) {
                 Text("Gilt nur in Tagwerk. Der Kalender „\(calendarName)“ bleibt unverändert.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .seriesMarkQuestion(isPresented: $askingMarkSeries, event: event, model: model)
@@ -376,7 +381,7 @@ struct EntrySheet: View {
     /// For an ordinary event: the deadline it prepares for, or "Zu Deadline zuordnen …".
     @ViewBuilder
     private func preparationTargetSection(_ event: CalendarEvent) -> some View {
-        Section("Vorbereitung") {
+        Section {
             if let target = model.preparationTarget(forEventID: event.id) ?? model.deadlineMarks.preparationTarget(for: event) {
                 let text = DeadlineText(calendar: model.calendar)
                 Label(text.preparationMark(target, today: model.today), systemImage: "link")
@@ -394,6 +399,8 @@ struct EntrySheet: View {
             } else {
                 NavigationLink("Zu Deadline zuordnen …") { DeadlinePicker(event: event, model: model) {} }
             }
+        } header: {
+            Text("Vorbereitung").foregroundStyle(.secondaryText)
         }
     }
 
@@ -454,7 +461,7 @@ struct EntrySheet: View {
             ValueStepper("Dauer", value: lunchDuration(range, on: day), in: 15...max(15, 24 * 60 - range.lowerBound), step: 15,
                          kind: .durationMinutes, unit: "min", appliesWhileTyping: false, display: CapacityText.duration)
         } footer: {
-            Text("Änderungen gelten nur für diesen Tag.")
+            Text("Änderungen gelten nur für diesen Tag.").foregroundStyle(.secondaryText)
         }
         Section {
             if model.hasOwnLunch(on: day) {

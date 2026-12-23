@@ -458,7 +458,7 @@ struct LoanScheduleView: View {
                 FinanceResultAmount("Getilgt im Jahr", value: year.principal, key: "yearPrincipal.\(year.year)")
                 ForEach(year.months, id: \.month) { FinanceLoanMonthRow(row: $0) }
             } header: {
-                Text("Jahr \(year.year)")
+                Text("Jahr \(year.year)").foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Tilgungsplan")

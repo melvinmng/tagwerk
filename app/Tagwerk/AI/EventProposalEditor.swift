@@ -210,7 +210,7 @@ private struct EventProposalFields: View {
                     .keyboardDoneButton()
                 TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
             } footer: {
-                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.") }
+                if isUpdate { Text("Felder, die du nicht änderst, bleiben unverändert.").foregroundStyle(.secondaryText) }
             }
         case .timeBlock:
             Section {

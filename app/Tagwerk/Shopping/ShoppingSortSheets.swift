@@ -69,7 +69,7 @@ struct ShoppingSortResultSheet: View {
                     Text("ChatGPT schlägt keine andere Einteilung vor.").foregroundStyle(.secondaryText)
                 }
                 if !draft.newCategories.isEmpty {
-                    Section("Neue Kategorien") {
+                    Section {
                         ForEach(draft.newCategories, id: \.self) { name in
                             checkRow(isOn: !draft.deselectedCategories.contains(name)) {
                                 WrappingTextLabel(text: String(localized: "Neue Kategorie „\(name)“ anlegen"))
@@ -77,10 +77,12 @@ struct ShoppingSortResultSheet: View {
                                 draft.toggleCategory(name)
                             }
                         }
+                    } header: {
+                        Text("Neue Kategorien").foregroundStyle(.secondaryText)
                     }
                 }
                 if !draft.changes.isEmpty {
-                    Section("Änderungen") {
+                    Section {
                         ForEach(draft.changes) { change in
                             let categoryOff = draft.deselectedCategories.contains(change.toCategory)
                             VStack(alignment: .leading, spacing: 4) {
@@ -110,6 +112,8 @@ struct ShoppingSortResultSheet: View {
                                 }
                             }
                         }
+                    } header: {
+                        Text("Änderungen").foregroundStyle(.secondaryText)
                     }
                 }
                 if draft.hasFollowUp { followUpSection }

@@ -126,6 +126,7 @@ struct NewTaskSheet: View {
                         Label(remindersError, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                     } footer: {
                         Text("Die Aufgabe ist angelegt. Die Erinnerungen kannst du im Editor setzen.")
+                            .foregroundStyle(.secondaryText)
                     }
                 } else if let saveError {
                     Section {
@@ -186,9 +187,9 @@ struct NewTaskSheet: View {
                         }
                     } footer: {
                         if let gitHubError {
-                            Text(gitHubError)
+                            Text(gitHubError).foregroundStyle(.secondaryText)
                         } else {
-                            Text(gitHubFooter)
+                            Text(gitHubFooter).foregroundStyle(.secondaryText)
                         }
                     }
                     .task(id: target) { await loadCatalog() }
@@ -231,6 +232,7 @@ struct NewTaskSheet: View {
                 } footer: {
                     if target == .reminders, recurrence != nil {
                         Text("Wird als Regel in Erinnerungen gespeichert und ist dort ebenfalls sichtbar.")
+                            .foregroundStyle(.secondaryText)
                     } else if target == .local, recurrence != nil {
                         Text("Nur in Tagwerk. Beim Abhaken rückt die Aufgabe auf den nächsten Termin.")
                     }

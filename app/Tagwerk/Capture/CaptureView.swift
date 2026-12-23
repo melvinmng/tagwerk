@@ -137,6 +137,7 @@ struct CaptureView: View {
                     if !data.hasEntries {
                         Text(data.day == model.today ? "Noch nichts erfasst. Tippe oben auf Essen, Trinken oder Training."
                                                      : "An diesem Tag ist nichts erfasst.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 RoutinesSection(model: environment.routines, day: data.day)
@@ -344,6 +345,7 @@ struct CaptureView: View {
                     // Everything the day counts as eaten, the entries of other apps included.
                     Text(IntakeFormat.kcal(data.figures.totals.kcal, estimated: data.figures.totals.hasEstimate))
                 }
+                .foregroundStyle(.secondaryText)
             }
         }
     }
@@ -351,7 +353,7 @@ struct CaptureView: View {
     @ViewBuilder
     private func drinkSection(_ data: CaptureDay) -> some View {
         if !data.drinks.isEmpty {
-            Section("Trinken") {
+            Section {
                 Button { sheet = .drinks } label: {
                     HStack {
                         AdaptiveValueRow {
@@ -366,6 +368,8 @@ struct CaptureView: View {
                     }
                 }
                 .tint(.primary)
+            } header: {
+                Text("Trinken").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -400,9 +404,11 @@ struct CaptureView: View {
                     Text(IntakeFormat.duration(minutes: data.dayMinutes))
                         .accessibilityLabel(IntakeFormat.spokenDuration(minutes: data.dayMinutes))
                 }
+                .foregroundStyle(.secondaryText)
             } footer: {
                 if data.workouts.contains(where: { !$0.isOwn }) {
                     Text("Trainings aus Health änderst oder löschst du in der App „Fitness“ oder „Health“.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
         }

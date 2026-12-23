@@ -83,10 +83,11 @@ struct RecurrenceEditorView: View {
             }
             .accessibilityElement(children: .combine)
         } header: {
-            Text("Regel")
+            Text("Regel").foregroundStyle(.secondaryText)
         } footer: {
             if model.isUnsupportedOriginal && !model.isChanged {
                 Text("Tagwerk kann diese Regel nicht darstellen und reserviert nur am nächsten Fälligkeitstag. Solange hier nichts gewählt wird, bleibt die Regel in Erinnerungen genau so, wie sie ist. Eine Auswahl ersetzt sie vollständig.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }
@@ -104,7 +105,7 @@ struct RecurrenceEditorView: View {
             if model.isNever || model.frequency == nil {
                 EmptyView()
             } else {
-                Text("Wochentag und Tag des Monats kommen vom Fälligkeitsdatum.")
+                Text("Wochentag und Tag des Monats kommen vom Fälligkeitsdatum.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -123,7 +124,7 @@ struct RecurrenceEditorView: View {
             if model.frequency == .month { monthOptions }
         } footer: {
             if model.skipsShortMonths {
-                Text("Monate ohne den \(model.monthDay). werden übersprungen.")
+                Text("Monate ohne den \(model.monthDay). werden übersprungen.").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -144,7 +145,7 @@ struct RecurrenceEditorView: View {
     }
 
     private var endSection: some View {
-        Section("Ende") {
+        Section {
             Picker("Ende", selection: endKind) {
                 Text("Nie").tag(RecurrenceEditorModel.EndKind.never)
                 Text("Bis Datum").tag(RecurrenceEditorModel.EndKind.date)
@@ -159,6 +160,8 @@ struct RecurrenceEditorView: View {
             if model.endKind == .count {
                 ValueStepper("Anzahl", value: count, in: 1...999) { String(localized: "\($0) Mal") }
             }
+        } header: {
+            Text("Ende").foregroundStyle(.secondaryText)
         }
     }
 
@@ -197,8 +200,9 @@ struct RecurrenceEditorView: View {
         } footer: {
             if dueDay == nil {
                 Text("Fällig am \(longDay(model.start)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
+                    .foregroundStyle(.secondaryText)
             } else {
-                Text("Gilt ab \(longDay(model.start)).")
+                Text("Gilt ab \(longDay(model.start)).").foregroundStyle(.secondaryText)
             }
         }
     }

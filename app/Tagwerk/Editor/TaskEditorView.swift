@@ -407,7 +407,7 @@ struct TaskEditorView: View {
             }
             .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         } header: {
-            Text("Kommentar")
+            Text("Kommentar").foregroundStyle(.secondaryText)
         }
     }
 
@@ -652,10 +652,10 @@ struct TaskEditorView: View {
                     statusRow(row)
                 }
             } header: {
-                Text("Status")
+                Text("Status").foregroundStyle(.secondaryText)
             } footer: {
                 if model.statusRows.count > 1 {
-                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.")
+                    Text("Der Status gilt je Projekt, unabhängig von „Ändern in“.").foregroundStyle(.secondaryText)
                 }
             }
         }

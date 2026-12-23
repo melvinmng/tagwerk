@@ -159,7 +159,7 @@ struct ConversationSpikeSection: View {
                 }
             }
         } header: {
-            Text("Sprechmodus auf dem iPhone")
+            Text("Sprechmodus auf dem iPhone").foregroundStyle(.secondaryText)
         } footer: {
             WrappingTextLabel.footnote("Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.")
         }

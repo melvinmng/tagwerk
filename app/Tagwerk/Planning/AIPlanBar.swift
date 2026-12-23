@@ -273,28 +273,34 @@ struct PlanResultSheet: View {
             List {
                 let suggestions = batches.flatMap(\.suggestions)
                 if !suggestions.isEmpty {
-                    Section("Vorschläge") {
+                    Section {
                         ForEach(suggestions) { suggestion in
                             SuggestionRow(suggestion: suggestion, onOpen: { path.append(suggestion) }, reasonLines: 3)
                                 .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
                         }
+                    } header: {
+                        Text("Vorschläge").foregroundStyle(.secondaryText)
                     }
                 }
                 let unscheduled = batches.flatMap(\.unscheduled)
                 if !unscheduled.isEmpty {
-                    Section("Nicht eingeplant") {
+                    Section {
                         ForEach(unscheduled, id: \.taskKey) { entry in
                             Button { open(entry) } label: { UnscheduledRow(entry: entry) }
                                 .buttonStyle(.plain)
                         }
+                    } header: {
+                        Text("Nicht eingeplant").foregroundStyle(.secondaryText)
                     }
                 }
                 let risks = batches.flatMap(\.risks)
                 if !risks.isEmpty {
-                    Section("Risiken") {
+                    Section {
                         ForEach(risks, id: \.self) { risk in
                             Label(risk, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
                         }
+                    } header: {
+                        Text("Risiken").foregroundStyle(.secondaryText)
                     }
                 }
             }

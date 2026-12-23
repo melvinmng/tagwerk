@@ -37,7 +37,7 @@ struct FocusCaptureSection: View {
                 LabeledContent("Sammlung", value: FocusTimerText.collectionSummary(summary))
             }
         } header: {
-            Text("Fokus-Timer")
+            Text("Fokus-Timer").foregroundStyle(.secondaryText)
         }
     }
 

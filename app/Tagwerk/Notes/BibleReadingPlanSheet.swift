@@ -57,7 +57,7 @@ struct BibleReadingPlanSheet: View {
     private func form(_ model: BibleReadingPlanSetupModel) -> some View {
         Form {
             if model.isEditing {
-                Section { Text(model.scopeText).frame(minHeight: 44, alignment: .leading) } header: { Text("Buch") }
+                Section { Text(model.scopeText).frame(minHeight: 44, alignment: .leading) } header: { Text("Buch").foregroundStyle(.secondaryText) }
             } else {
                 bookSection(model)
             }
@@ -160,7 +160,7 @@ struct BibleReadingPlanSheet: View {
             weekdayButtons(model)
             resultRow(model)
         } header: {
-            Text("Pensum")
+            Text("Pensum").foregroundStyle(.secondaryText)
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if model.weekdays.isEmpty {

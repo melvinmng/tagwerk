@@ -65,6 +65,7 @@ struct TravelOverrideView: View {
                 modeRow(String(localized: "Keine"), detail: nil, selected: mode == .none) { mode = .none }
             } footer: {
                 Text("Automatisch berechnet Apple Karten die Fahrzeit. „Keine“ und eine feste Dauer gelten nur in Tagwerk, auch ohne Netz, und haben Vorrang.")
+                    .foregroundStyle(.secondaryText)
             }
             if mode == .automatic {
                 Section {
@@ -75,7 +76,7 @@ struct TravelOverrideView: View {
                         }
                     }
                 } header: {
-                    Text("Verkehrsmittel")
+                    Text("Verkehrsmittel").foregroundStyle(.secondaryText)
                 }
                 Section {
                     optionRow(TravelText.startRule(shown?.origin ?? .home), selected: start == nil) { start = nil }
@@ -83,7 +84,7 @@ struct TravelOverrideView: View {
                     optionRow(String(localized: "Vorheriger Termin"), selected: start == .previousEvent,
                               isEnabled: hasPreviousPlace || start == .previousEvent) { start = .previousEvent }
                 } header: {
-                    Text("Start")
+                    Text("Start").foregroundStyle(.secondaryText)
                 }
             }
         }

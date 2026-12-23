@@ -149,7 +149,7 @@ struct RecognitionSpikeSection: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text("Erkennung auf dem iPhone")
+            Text("Erkennung auf dem iPhone").foregroundStyle(.secondaryText)
         } footer: {
             WrappingTextLabel.footnote("Erkennt Sprache auf dem iPhone, ohne Ton zu senden. Lädt beim ersten Mal das Sprachpaket.")
         }

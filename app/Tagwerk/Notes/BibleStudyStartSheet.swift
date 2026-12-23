@@ -101,7 +101,7 @@ struct BibleStudyStartSheet: View {
             chips(model)
             if let notice = model.finishedNotice { Text(notice).font(.footnote).foregroundStyle(.secondaryText) }
         } header: {
-            Text("Buch")
+            Text("Buch").foregroundStyle(.secondaryText)
         }
         Section {
             if model.usesFreeText {
@@ -115,9 +115,9 @@ struct BibleStudyStartSheet: View {
             Button(model.usesFreeText ? "Räder zeigen" : "Stelle frei eingeben") { model.usesFreeText.toggle() }
                 .frame(minHeight: 44, alignment: .leading)
         } header: {
-            Text("Stelle")
+            Text("Stelle").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Geht nie an ChatGPT.")
+            Text("Geht nie an ChatGPT.").foregroundStyle(.secondaryText)
         }
     }
 
@@ -154,7 +154,7 @@ struct BibleStudyStartSheet: View {
             .accessibilityAddTraits(model.isPlanSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityIdentifier("readingPlan.start.card")
         } header: {
-            Text("Leseplan")
+            Text("Leseplan").foregroundStyle(.secondaryText)
         }
     }
 

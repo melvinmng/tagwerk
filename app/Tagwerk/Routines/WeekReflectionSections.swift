@@ -25,7 +25,7 @@ struct WeekReflectionSections: View {
                 .accessibilityElement(children: .combine)
             }
         } header: {
-            Text("Gewohnheiten")
+            Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
 
         WeekReflectionFields(reflection: $model.reflection)
@@ -57,7 +57,7 @@ struct WeekReflectionSections: View {
             }
             .tint(.primary)
         } header: {
-            Text("Neue Woche planen")
+            Text("Neue Woche planen").foregroundStyle(.secondaryText)
         }
     }
 
@@ -78,9 +78,10 @@ struct WeekReflectionFields: View {
             question("Belastet mich etwas?", text: $reflection.burdens)
             question("Wie laufen meine Ziele, Projekte und Tasks?", text: $reflection.goalsProgress)
         } header: {
-            Text("Reflexion")
+            Text("Reflexion").foregroundStyle(.secondaryText)
         } footer: {
             Text("Alle Felder sind freiwillig. Die Reflexion liegt nur auf diesem iPhone.")
+                .foregroundStyle(.secondaryText)
         }
     }
 }

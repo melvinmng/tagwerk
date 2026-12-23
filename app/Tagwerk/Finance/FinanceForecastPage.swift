@@ -142,6 +142,7 @@ struct FinanceForecastTable: View {
             } header: {
                 Text(verbatim: FinanceText.monthName(month.month, calendar: calendar))
                     .accessibilityIdentifier("financeForecast.month.\(index + 1)")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

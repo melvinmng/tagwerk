@@ -132,7 +132,9 @@ struct SearchSheet: View {
                 }
                 if model.results.isEmpty, model.eventState != .loading { noResults }
                 if model.eventState == .loading, model.filter != .tasks {
-                    Section { SearchLoadingRow() } header: { Text(SearchTexts.header(.upcomingEvents, count: nil)) }
+                    Section { SearchLoadingRow() } header: {
+                        Text(SearchTexts.header(.upcomingEvents, count: nil)).foregroundStyle(.secondaryText)
+                    }
                 }
                 ForEach(displayedKinds, id: \.self) { kind in
                     sectionView(kind).id(kind)
@@ -454,6 +456,7 @@ struct SearchSheet: View {
                                             calendar: calendar))
                 }
             }
+            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -527,8 +530,9 @@ struct SearchSheet: View {
             Text(SearchTexts.header(kind, count: section?.rows.count))
                 .accessibilityLabel(SearchTexts.headerAccessibility(kind, count: section?.rows.count))
                 .accessibilityAddTraits(.isHeader)
+                .foregroundStyle(.secondaryText)
         } footer: {
-            sectionFooter(kind)
+            sectionFooter(kind).foregroundStyle(.secondaryText)
         }
     }
 

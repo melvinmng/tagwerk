@@ -103,9 +103,9 @@ struct WeekPlanningSheet: View {
                 }
             }
         } header: {
-            Text("Rückblick · \(review.title)")
+            Text("Rückblick · \(review.title)").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Hier wird nur gelesen. Nichts davon verlässt dein iPhone.")
+            Text("Hier wird nur gelesen. Nichts davon verlässt dein iPhone.").foregroundStyle(.secondaryText)
         }
         Section {
             Button {
@@ -129,7 +129,9 @@ struct WeekPlanningSheet: View {
         let entries = model.deadlines
         let overdue = entries.filter { $0.day < model.today }
         if !overdue.isEmpty {
-            Section("Überfällig") { deadlineRows(overdue) }
+            Section { deadlineRows(overdue) } header: {
+                Text("Überfällig").foregroundStyle(.secondaryText)
+            }
         }
         Section {
             if entries.count == overdue.count {
@@ -138,9 +140,10 @@ struct WeekPlanningSheet: View {
                 deadlineRows(entries.filter { $0.day >= model.today })
             }
         } header: {
-            Text("Fälligkeiten der neuen Woche")
+            Text("Fälligkeiten der neuen Woche").foregroundStyle(.secondaryText)
         } footer: {
             Text("Aufgaben mit Fälligkeit in dieser Woche oder früher, dazu die Deadlines aus deinen Kalendern.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -171,9 +174,10 @@ struct WeekPlanningSheet: View {
             }
             .tint(.primary)
         } header: {
-            Text("Woche planen")
+            Text("Woche planen").foregroundStyle(.secondaryText)
         } footer: {
             Text("In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -189,7 +193,7 @@ struct WeekPlanningSheet: View {
         Section {
             WeekPlanningChecklist(reflection: Bindable(model.weekReview).reflection)
         } header: {
-            Text("Neue Woche planen")
+            Text("Neue Woche planen").foregroundStyle(.secondaryText)
         }
         let habits = environment.habits.habits.filter { $0.pausedSince == nil }
         Section {
@@ -197,7 +201,7 @@ struct WeekPlanningSheet: View {
             ForEach(habits) { habit in Label(habit.name, systemImage: habit.symbol) }
             NavigationLink("Gewohnheiten bearbeiten") { HabitListView(model: environment.habits) }
         } header: {
-            Text("Gewohnheiten")
+            Text("Gewohnheiten").foregroundStyle(.secondaryText)
         }
     }
 

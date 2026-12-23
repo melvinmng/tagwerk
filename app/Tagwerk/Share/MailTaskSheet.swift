@@ -148,7 +148,7 @@ struct MailTaskSheet: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles") }
+            if availability != .hidden { AssistantDiscussionHeading() }
         }
     }
 
@@ -170,7 +170,7 @@ struct MailTaskSheet: View {
                 Text(reference).font(.footnote).foregroundStyle(.secondaryText)
             }
         } header: {
-            Text("Aufgabe")
+            Text("Aufgabe").foregroundStyle(.secondaryText)
         }
     }
 
@@ -203,6 +203,7 @@ struct MailTaskSheet: View {
         } footer: {
             if !model.suggestedFields.isEmpty {
                 Text("✦ Vorschlag von ChatGPT. Ändern oder so lassen; gesichert wird erst im nächsten Schritt.")
+                    .foregroundStyle(.secondaryText)
             }
         }
     }

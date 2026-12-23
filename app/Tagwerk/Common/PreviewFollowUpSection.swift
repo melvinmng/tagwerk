@@ -1,6 +1,22 @@
 import SwiftUI
 import TagwerkCore
 
+/// The same heading precedes a follow-up in cards, proposals, mail and notes.
+struct AssistantDiscussionHeading: View {
+    var body: some View {
+        Label {
+            WrappingTextLabel(text: String(localized: "Mit ChatGPT besprechen"), style: .subheadline,
+                              color: UIColor(Color.secondaryText), bold: true)
+        } icon: {
+            Image(systemName: "sparkles")
+                .foregroundStyle(Color.assistantAccent)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// The block "Mit ChatGPT besprechen" of a preview sheet (plan ki-vorschlaege-anpassen, strand D): the follow-up bar with the
 /// sentence of the last answer, "Rückgängig", a note about items of the user that an answer overwrote, and the chip that says
 /// what the message is about. The sheet gives it the model and what "Senden" does; it never sends by itself.
@@ -38,7 +54,7 @@ struct PreviewFollowUpSection<Item: Identifiable & Equatable & Sendable>: View w
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(Color.secondaryText) }
+            if availability != .hidden { AssistantDiscussionHeading() }
         } footer: {
             // The footer of the section, not a row, in the tone of the other secondary texts (the system grey is too light in the light appearance).
             if availability != .hidden { WrappingTextLabel.footnote(footer) }

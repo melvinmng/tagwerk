@@ -124,16 +124,18 @@ private struct ShoppingProposalFields: View {
             }
             .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
-            Text("Hinzufügen")
+            Text("Hinzufügen").foregroundStyle(.secondaryText)
         } footer: {
-            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.") }
+            if editor.additions.count >= ShoppingProposalEditor.maximum { Text("Höchstens 30 Artikel je Aufruf.").foregroundStyle(.secondaryText) }
         }
         if !editor.checkOffs.isEmpty {
-            Section("Abhaken") {
+            Section {
                 ForEach($editor.checkOffs) { $item in
                     Toggle(isOn: $item.isOn) { WrappingTextLabel(text: item.name) }
                         .accessibilityLabel(item.name)
                 }
+            } header: {
+                Text("Abhaken").foregroundStyle(.secondaryText)
             }
         }
     }

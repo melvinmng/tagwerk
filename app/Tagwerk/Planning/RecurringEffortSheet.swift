@@ -29,7 +29,7 @@ struct RecurringEffortSheet: View {
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    Text(effectText)
+                    Text(effectText).foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Aufwand")

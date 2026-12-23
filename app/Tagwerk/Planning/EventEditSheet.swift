@@ -114,6 +114,7 @@ struct EventEditSheet: View {
                         Button("Wiederholung und Teilnehmende …") { openSystemEditor() }
                     } footer: {
                         Text("Wiederholung, Teilnehmende und Hinweise stellst du in Apples Termin-Editor ein.")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
                 Section {
@@ -141,6 +142,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Hinweise im Kalender"), style: .headline).accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text("iOS meldet diese Hinweise selbst, auch in Apple Kalender. Ruhezeiten gelten dafür nicht.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .scrollDismissesKeyboard(.interactively)

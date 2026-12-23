@@ -297,12 +297,12 @@ struct VoiceDiagnosticsView: View {
                 .accessibilityLabel(model.isRunning ? Text("Prüfe …") : Text("Sprachdienste prüfen"))
                 .disabled(model.isRunning)
             } header: {
-                Text("Online-Sprachdienste")
+                Text("Online-Sprachdienste").foregroundStyle(.secondaryText)
             } footer: {
                 WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
             }
             if !model.checks.isEmpty {
-                Section("Ergebnis") {
+                Section {
                     ForEach(model.checks) { check in
                         VStack(alignment: .leading, spacing: 4) {
                             Label(check.title, systemImage: icon(check.outcome))
@@ -314,6 +314,8 @@ struct VoiceDiagnosticsView: View {
                             }
                         }
                     }
+                } header: {
+                    Text("Ergebnis").foregroundStyle(.secondaryText)
                 }
             }
         }

@@ -55,7 +55,7 @@ struct ReminderOffsetPicker: View {
             Section {
                 Text(preview)
             } header: {
-                Text("Vorschau")
+                Text("Vorschau").foregroundStyle(.secondaryText)
             } footer: {
                 if let storedNote { Text(storedNote).foregroundStyle(Color.orangeText) }
             }

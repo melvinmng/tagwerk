@@ -443,8 +443,10 @@ struct SuggestionDetail: View {
             if current.isRuleBased {
                 rulesReason(current)
             } else if !current.reason.isEmpty {
-                Section("Begründung") {
+                Section {
                     Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.assistantAccent)
+                } header: {
+                    Text("Begründung").foregroundStyle(.secondaryText)
                 }
             }
             if current.kind != .dayChange, live != nil {
@@ -457,9 +459,11 @@ struct SuggestionDetail: View {
             } footer: {
                 if current.isRuleBased {
                     Text("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                        .foregroundStyle(.secondaryText)
                 } else {
                     Text(isWaiting ? "Übernimm zuerst die längere Arbeitszeit."
                          : "Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -593,6 +597,7 @@ struct SuggestionMoveSection: View {
             Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
                  ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
                  : "Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+                .foregroundStyle(.secondaryText)
         }
     }
 
@@ -663,7 +668,7 @@ struct SuggestionConversation: View {
                 }
             }
         } header: {
-            Label("Mit ChatGPT besprechen", systemImage: "sparkles")
+            AssistantDiscussionHeading()
         } footer: {
             WrappingTextLabel.footnote("Senden gibt diesen Vorschlag, die übrigen der Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.")
         }

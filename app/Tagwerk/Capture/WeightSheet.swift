@@ -58,6 +58,7 @@ struct WeightSheet: View {
                     }
                 } footer: {
                     Text("Für den Verlauf zählt die früheste Messung des Tages. Weitere Messungen am selben Tag bleiben in der Liste.")
+                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Gewicht")

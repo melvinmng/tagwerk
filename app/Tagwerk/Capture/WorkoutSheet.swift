@@ -55,6 +55,7 @@ struct WorkoutSheet: View {
                     }
                 } footer: {
                     Text("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
+                        .foregroundStyle(.secondaryText)
                 }
                 if let warning = model.overlapWarning(start: start, minutes: minutes) {
                     Section {

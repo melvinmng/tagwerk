@@ -83,8 +83,8 @@ struct ShareNoteSheet: View {
                             Label(file.name, systemImage: UTType(file.typeIdentifier)?.conforms(to: .image) == true ? "photo" : "doc")
                         }
                     } header: {
-                        if destination == nil { Text("Anhänge") }
-                        else { Text("Fehlende Anhänge") }
+                        if destination == nil { Text("Anhänge").foregroundStyle(.secondaryText) }
+                        else { Text("Fehlende Anhänge").foregroundStyle(.secondaryText) }
                     }
                 }
             }

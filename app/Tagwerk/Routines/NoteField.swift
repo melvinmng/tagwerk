@@ -408,7 +408,7 @@ struct NoteField: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(.secondaryText) }
+            if availability != .hidden { AssistantDiscussionHeading() }
         }
     }
 

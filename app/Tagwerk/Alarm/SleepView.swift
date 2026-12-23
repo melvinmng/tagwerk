@@ -170,7 +170,7 @@ struct SleepView: View {
             }
             .disabled(session.busy)
             if !session.nights.isEmpty {
-                Section("Verlauf") {
+                Section {
                     ForEach(session.nights) { night in
                         nightRow(night, scale: scale)
                     }.onDelete { offsets in
@@ -178,6 +178,8 @@ struct SleepView: View {
                         environment.undo.removeRows(offsets, from: $session.nights,
                                                     title: session.nights[index].start.formatted(date: .abbreviated, time: .shortened))
                     }
+                } header: {
+                    Text("Verlauf").foregroundStyle(.secondaryText)
                 }
             }
         }

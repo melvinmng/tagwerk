@@ -70,7 +70,7 @@ struct PlannedSection: View {
                 FormActionLabel("Zeitblock hinzufügen", systemImage: "plus.circle")
             }
         } header: {
-            Text("Geplant")
+            Text("Geplant").foregroundStyle(.secondaryText)
         } footer: {
             WrappingTextLabel.footnote("Gilt mit „Sichern“. Der Arbeitstag ändert nur die Planung in Tagwerk, nicht die Fälligkeit.")
         }

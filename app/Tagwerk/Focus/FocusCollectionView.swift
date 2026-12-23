@@ -78,8 +78,9 @@ struct FocusCollectionList: View {
                     }
                 } header: {
                     Text(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
+                        .foregroundStyle(.secondaryText)
                 } footer: {
-                    Text(FocusTimerText.collectionSummary(week.summary))
+                    Text(FocusTimerText.collectionSummary(week.summary)).foregroundStyle(.secondaryText)
                 }
             }
         }
