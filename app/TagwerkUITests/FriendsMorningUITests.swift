@@ -88,7 +88,7 @@ class FriendsMorningTestCase: FriendsUITestCase {
 }
 
 final class FriendsMorningUITests: FriendsMorningTestCase {
-    func testMorningSuggestsOneFriend() {
+    func testMorningSuggestsOneFriend() throws {
         openMorningSheet()
         scrollToSuggestion()
         XCTAssertTrue(app.staticTexts["Heute melden bei"].exists, "The section has no heading")
@@ -99,6 +99,8 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         // The suggestion row can already be visible while the footer has not been built yet.
         scrollTo(text(containing: "Legt „Bei Jonas melden“"))
         scrollTo(text(containing: "3 weitere warten in „Freunde“"))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Tagesstart › Kontakt als Aufgabe")
     }
 
     func testAdoptCreatesTaskForToday() {

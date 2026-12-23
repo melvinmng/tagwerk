@@ -47,7 +47,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertFalse(element(AccessibilityID.Finance.staleHint).exists, "The notice about old balances shows for fresh balances")
     }
 
-    func testAddAccountWithFirstBalance() {
+    func testAddAccountWithFirstBalance() throws {
         openFinance()
         let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
@@ -62,6 +62,8 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         eventually("The net worth does not include the new balance") { self.netWorthLabel().hasPrefix("23.084") }
         let row = element(AccessibilityID.Finance.accountRow("Bausparer"))
         scrollTo(row, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Finanzen › Konto hinzugefügt")
         XCTAssertTrue(row.label.hasPrefix("Bausparer, 1.234,56"), "The row does not read the first balance: \(row.label)")
     }
 

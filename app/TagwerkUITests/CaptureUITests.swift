@@ -159,12 +159,14 @@ final class CaptureUITests: UITestCase {
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
     }
 
-    func testWeeklyStepsShowTheConnectedDailyAverage() {
+    func testWeeklyStepsShowTheConnectedDailyAverage() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
         XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
         let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
         scrollTo(steps, maxSwipes: 18)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Erfassen › Wochenrückblick › Schritte")
         XCTAssertTrue(steps.label.contains("pro Tag"), "Missing step average: \(steps.label)")
     }
 
