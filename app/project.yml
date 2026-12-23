@@ -38,6 +38,8 @@ targets:
     sources:
       - Tagwerk
       - Design/Colors.xcassets
+      # The simulator can exercise the extension's real form without reading an extension context.
+      - path: TagwerkShare/ShareView.swift
     dependencies:
       - package: TagwerkCore
       - package: SecureStore
@@ -94,6 +96,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TAGWERK_BUNDLE_ID)
+        "EXCLUDED_SOURCE_FILE_NAMES[sdk=iphoneos*]": "$(inherited) ShareView.swift"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

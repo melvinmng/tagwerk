@@ -121,7 +121,7 @@ WakeUITests 570
 AgendaLayoutUITests 305
 AgendaToolsLayoutUITests 965
 CaptureToolsLayoutUITests 490
-ImportLayoutUITests 450
+ImportLayoutUITests 610
 MainTabLayoutUITests 145
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 780

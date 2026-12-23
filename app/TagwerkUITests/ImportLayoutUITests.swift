@@ -70,6 +70,57 @@ final class ImportLayoutUITests: UITestCase {
         try AuditAllowlist.audit(app, screen: "Notion › Ergebnis", for: [.textClipped])
     }
 
+    func testTextInShareExtension() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareText"])
+        let bar = app.navigationBars["In Tagwerk sichern"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(bar.buttons["Abbrechen"].firstMatch.isHittable)
+        try AuditAllowlist.audit(app, screen: "Teilen › Auswahl", for: [.textClipped])
+        for name in ["task", "note", "shopping", "recipe", "mailTask"] {
+            let item = app.buttons["share.target." + name].firstMatch
+            scrollTo(item)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 43.5)
+            item.tap()
+            eventually("The selected share target did not change") { item.isSelected }
+        }
+        tapButton("share.save")
+        let done = app.buttons["Fertig"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Teilen › Bestätigung", for: [.textClipped])
+        done.tap()
+        waitUntilGone(bar)
+    }
+
+    func testShareExtensionFilesAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFiles", "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        let withoutFiles = app.buttons["share.save"].firstMatch
+        XCTAssertTrue(app.navigationBars["In Tagwerk sichern"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Dateien", for: [.textClipped])
+        scrollTo(withoutFiles, maxSwipes: 16)
+        XCTAssertEqual(withoutFiles.label, "Ohne Dateien sichern")
+        let keep = app.buttons["Als Notiz mit Dateien"].firstMatch
+        XCTAssertTrue(keep.isHittable)
+        XCTAssertLessThanOrEqual(keep.frame.maxY, withoutFiles.frame.minY)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Dateiwarnung")
+        keep.tap()
+        eventually("The note still warns that the files will be dropped") {
+            withoutFiles.exists && withoutFiles.label == "Sichern" && withoutFiles.isHittable && !keep.exists
+        }
+        XCTAssertTrue(app.buttons["share.target.note"].firstMatch.isSelected)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Mit Dateien")
+    }
+
+    func testShareExtensionError() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.shareFailure", "-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"])
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertFalse(app.buttons["share.save"].exists)
+        try AuditAllowlist.audit(app, screen: "AX5/dark Teilen › Fehler", for: [.textClipped])
+        cancel.tap()
+        waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
+    }
+
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
     func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }

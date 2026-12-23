@@ -1,9 +1,39 @@
+import Observation
 import SwiftUI
 import TagwerkCore
 
+enum SharePresentationState: Equatable {
+    case loading, ready, saving
+    case saved(ShareTarget)
+    case failed(String)
+}
+
+/// Only the extension handles providers and the inbox. The same view can display an in-memory share.
+@MainActor
+protocol SharePresentation: AnyObject, Observable {
+    var state: SharePresentationState { get }
+    var payload: SharePayload? { get }
+    var thumbnail: UIImage? { get }
+    var fileNames: [String] { get }
+    var target: ShareTarget { get set }
+    var title: String { get set }
+    func load() async
+    func save() async
+    func cancel()
+    func finish()
+}
+
+extension SharePresentation {
+    var hasFiles: Bool { !fileNames.isEmpty }
+    var hasText: Bool { !(payload?.text ?? "").isEmpty }
+    var hasURL: Bool { payload?.url != nil }
+    var hostText: String? { payload?.url?.host(percentEncoded: false) }
+    var canSave: Bool { state == .ready && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+
 /// The sheet of the share extension: choose where the item goes, check its title, then save it for the app.
-struct ShareView: View {
-    @Bindable var model: ShareModel
+struct ShareView<Model: SharePresentation>: View {
+    @Bindable var model: Model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
@@ -30,7 +60,10 @@ struct ShareView: View {
             .toolbar {
                 if model.state == .ready {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { model.cancel() }
+                        Button { model.cancel() } label: {
+                            Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
+                        }
+                        .accessibilityShowsLargeContentViewer()
                     }
                 }
             }
@@ -108,6 +141,7 @@ struct ShareView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!model.canSave)
+            .accessibilityIdentifier("share.save")
         }
         .disabled(model.state == .saving)
     }
@@ -140,14 +174,22 @@ struct ShareView: View {
             let wide = dynamicTypeSize >= .xxLarge
             let layout = wide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 4))
             layout {
-                Image(systemName: ShareSheetText.symbol(for: target)).font(.title3)
+                Image(systemName: ShareSheetText.symbol(for: target))
+                    .font(.title3)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
                 Text(Self.name(of: target))
                     .font(wide ? .body.weight(.medium) : .caption.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(wide ? .leading : .center)
                 if wide {
                     Spacer(minLength: 0)
-                    if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(Color.accentColor)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                    }
                 }
             }
             .padding(.horizontal, wide ? 12 : 4)
@@ -166,6 +208,7 @@ struct ShareView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.name(of: target))
+        .accessibilityIdentifier("share.target." + target.rawValue)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

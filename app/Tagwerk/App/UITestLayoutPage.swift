@@ -11,7 +11,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
-    case journalReview, bookReview, importSummary
+    case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
@@ -302,6 +302,8 @@ struct UITestLayoutSheet: View {
             MailSummaryConsentSheet(onAgree: {}, onDecline: {})
         case .parked:
             ParkedShareSheet()
+        case .shareText, .shareFiles, .shareFailure:
+            ShareLayoutPreview(page: page)
         }
     }
 }

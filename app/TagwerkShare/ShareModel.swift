@@ -8,17 +8,8 @@ import UIKit
 /// the item into the inbox of the App Group. The text goes along unchanged. It makes no network call and reads neither the keychain nor the store.
 @MainActor
 @Observable
-final class ShareModel {
-    enum State: Equatable {
-        case loading
-        case ready
-        case saving
-        /// Carries the target, so the confirmation can name where the item went.
-        case saved(ShareTarget)
-        case failed(String)
-    }
-
-    private(set) var state: State = .loading
+final class ShareModel: SharePresentation {
+    private(set) var state: SharePresentationState = .loading
     private(set) var payload: SharePayload?
     private(set) var thumbnail: UIImage?
     var target: ShareTarget = .task
@@ -43,13 +34,7 @@ final class ShareModel {
         return ShareInbox.defaultDirectory(in: container)
     }
 
-    /// What the share contains, for the hints of the chosen target (`ShareSheetText.hints`).
-    var hasFiles: Bool { !(extracted?.files.isEmpty ?? true) }
-    var hasText: Bool { !(payload?.text ?? "").isEmpty }
-    var hasURL: Bool { payload?.url != nil }
     var fileNames: [String] { extracted?.files.map(\.name) ?? [] }
-    var hostText: String? { payload?.url?.host(percentEncoded: false) }
-    var canSave: Bool { state == .ready && !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     // MARK: Loading
 
