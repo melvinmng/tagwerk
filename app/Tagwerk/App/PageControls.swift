@@ -76,14 +76,9 @@ struct PageTitleLabel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The caption ("SA. 21. NOV. · KW 47") is wider than the space next to the arrows at the accessibility
-            // sizes, so it wraps there instead of being cut off; at the other sizes it stays on one line.
-            Text(caption)
+            periodCaption
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isCurrent ? Color.accentColor : Color.secondaryText)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
-                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 // Like the caption, the title wraps at the accessibility sizes: "7.–13. Dez." in the weekly review stays truncated even at 80 %
                 // next to the arrows (frame 141 × 52 pt in AX5, collect runs of 2026-12-13). Below them it keeps one line that may shrink.
@@ -95,6 +90,27 @@ struct PageTitleLabel: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .accessibilityHidden(true)
             }
+        }
+    }
+
+    /// At large sizes, wrap before the week as a whole, leaving no separator or week number on its own.
+    @ViewBuilder private var periodCaption: some View {
+        if typeSize.isAccessibilitySize, let separator = caption.range(of: " · ", options: .backwards) {
+            ViewThatFits(in: .horizontal) {
+                Text(caption).fixedSize()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(String(caption[..<separator.lowerBound]))
+                    Text(String(caption[separator.upperBound...]))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caption)
+        } else {
+            Text(caption)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
     }
 }
