@@ -51,7 +51,24 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
-    func testWeekAndMonth() throws { try checkPeriods(prefix: "") }
+    func testWeekAndMonth() throws {
+        try checkPeriods(prefix: "")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Aktionstag des Teams")).firstMatch
+        let drawer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ungeplant")).firstMatch
+        let tabs = app.tabBars.firstMatch
+        let scopes = app.segmentedControls.firstMatch
+        guard reveal(event, bounds: {
+            (scopes.frame.maxY, drawer.exists ? drawer.frame.minY : tabs.frame.minY)
+        }) else { return }
+        XCTAssertTrue(event.label.contains("Ganztägig"))
+        XCTAssertGreaterThanOrEqual(event.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Monatsdetails")
+        event.tap()
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Planen › Ganztägiger Termin")
+    }
+
     func testLargeTextWeekAndMonth() throws { try checkPeriods(prefix: "AX3/dark ") }
 
     private func checkPeriods(prefix: String) throws {

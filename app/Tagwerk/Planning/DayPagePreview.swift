@@ -63,9 +63,7 @@ struct WeekPagePreview: View {
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
         VStack(alignment: .leading, spacing: 8) {
             ForEach(content.allDay) { event in
-                TimelineLine(time: "", title: event.title, detail: String(localized: "Ganztägig"), color: event.isBusy ? .blue : .gray) {
-                    EmptyView()
-                }
+                TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
             }
             ForEach(content.timed) { entry in
                 if let taskID = entry.taskID {

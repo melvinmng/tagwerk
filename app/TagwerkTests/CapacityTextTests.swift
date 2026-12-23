@@ -55,7 +55,7 @@ struct CapacityTextTests {
     @Test func explanation_namesEveryDeduction() {
         // Event 10:00–11:00 with buffer 80 min, trip 30 min, block 14:00–15:00; 30 min of tasks without a time are no deduction.
         let value = capacity(busy: [600..<660], travel: [840..<870], blocks: [900..<960], untimed: 30)
-        #expect(line(value) == "9:00–18:00 · 1 h Pause · 1 h 20 Termine · 30 min Fahrzeit · 1 h eingeplant")
+        #expect(line(value) == "9:00–18:00 · 1 h Pause · 1 h 20 min Termine · 30 min Fahrzeit · 1 h eingeplant")
     }
 
     @Test func explanation_leavesOutPartsWithoutMinutes() {
@@ -81,7 +81,7 @@ struct CapacityTextTests {
         #expect(CapacityText.summary(reportedDay(now: 804)) == "6 h 40 frei von 6 h 40")
         #expect(CapacityText.remaining(reportedDay(now: 804)) == "3 h 50 noch frei")
         #expect(CapacityText.explanation(reportedDay(), hours: WorkHours(startMinutes: 540, endMinutes: 1080), clock: clock)
-                == "9:00–18:00 · 1 h Pause · 1 h 20 Termine")
+                == "9:00–18:00 · 1 h Pause · 1 h 20 min Termine")
     }
 
     @Test func summary_dayOffWithUntimedTasksOnly_isNoWorkday() {

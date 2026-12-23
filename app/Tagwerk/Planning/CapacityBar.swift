@@ -45,7 +45,8 @@ enum CapacityText {
         }
 
         func label(_ capacity: DayCapacity) -> String {
-            let time = CapacityText.duration(minutes(capacity))
+            // The number before the noun is a duration, not a count of events.
+            let time = IntakeFormat.duration(minutes: minutes(capacity))
             return switch self {
             case .lunch: String(localized: "\(time) Pause")
             case .events: String(localized: "\(time) Termine")

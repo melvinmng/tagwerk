@@ -152,15 +152,19 @@ private struct MonthDayDetail: View {
                     .deadlineInteractions(deadline, model: model, actions: deadlineActions)
             }
             ForEach(content.allDay) { event in
-                Button { onOpenEvent(event) } label: { eventLabel(event) }
-                    .buttonStyle(.plain)
+                Button { onOpenEvent(event) } label: {
+                    TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             ForEach(content.timed) { entry in
                 if let deadline = entry.deadline {
-                    eventLabel(entry.event, deadline: deadline)
+                    timedEventLabel(entry.event, deadline: deadline)
                         .deadlineInteractions(deadline, model: model, actions: deadlineActions)
                 } else {
-                    Button { onOpenEvent(entry.event) } label: { eventLabel(entry.event) }
+                    Button { onOpenEvent(entry.event) } label: { timedEventLabel(entry.event) }
                         .buttonStyle(.plain)
                 }
             }
@@ -186,12 +190,12 @@ private struct MonthDayDetail: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func eventLabel(_ event: CalendarEvent, deadline: ImportantDeadline? = nil) -> some View {
+    private func timedEventLabel(_ event: CalendarEvent, deadline: ImportantDeadline? = nil) -> some View {
         let layout = typeSize >= .xxLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return layout {
-            Text(event.isAllDay ? String(localized: "ganztägig") : event.start.formatted(date: .omitted, time: .shortened))
+            Text(event.start.formatted(date: .omitted, time: .shortened))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: 64, alignment: .leading)

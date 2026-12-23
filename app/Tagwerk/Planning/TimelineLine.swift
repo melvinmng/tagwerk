@@ -67,6 +67,13 @@ struct TimelineLine<Accessory: View>: View {
 }
 
 extension TimelineLine where Accessory == EmptyView {
+    /// Share the same full-width title and availability detail in both period views and while paging.
+    init(allDay event: CalendarEvent, reminderMark: EventReminderMark? = nil) {
+        let detail = event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")]
+        self.init(time: "", title: event.title, detail: detail.joined(separator: " · "),
+                  color: event.isBusy ? .blue : .gray, reminderMark: reminderMark) { EmptyView() }
+    }
+
     init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
         self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
                   isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }

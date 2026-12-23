@@ -433,7 +433,12 @@ struct TimelineCanvas: View {
                                height: entryHeight, width: max(0, columnWidth - focusInset))
             .padding(.trailing, focusInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(style.color.opacity(style.isFree ? 0.08 : 0.24), in: RoundedRectangle(cornerRadius: 7))
+            // Separate adjoining events of the same colour without reducing the tap target or shifting the time axis.
+            .background {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(style.color.opacity(style.isFree ? 0.08 : 0.24))
+                    .padding(.bottom, 1)
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: 7)
                     // The selection keeps priority; a running entry has the same 2-pt frame in its colour (PL2b).
@@ -444,6 +449,7 @@ struct TimelineCanvas: View {
             .overlay(alignment: .leading) {
                 Rectangle().fill(style.isFree ? Color.secondary : style.color).frame(width: 3)
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7))
+                    .padding(.bottom, 1)
             }
             .opacity(selectingIDs != nil && !style.isSelectable ? 0.45 : 1)
             .contentShape(Rectangle())
