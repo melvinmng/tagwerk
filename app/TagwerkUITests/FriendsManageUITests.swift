@@ -277,7 +277,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         eventually("David is not yellow with a rhythm of six weeks") { self.row("David").label.contains("Bald melden") }
     }
 
-    func testDeleteAllFriends() {
+    func testDeleteAllFriends() throws {
         openFriendsSettings()
         let deleteAll = app.buttons[AccessibilityID.Friends.settingsDeleteAll]
         scrollTo(deleteAll)
@@ -286,9 +286,19 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout), "Deleting everybody does not ask first")
         confirm.tap()
         eventually("The button stays on after everybody is gone") { !deleteAll.isEnabled }
+        XCTAssertTrue(undoButton.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undoButton.isHittable)
+        try Self.exportLayout(app, screen: "Einstellungen › Freunde › Alle gelöscht")
         tab("Plugins")
         XCTAssertTrue(entryRow.waitForExistence(timeout: Self.timeout), "The row \"Freunde\" is missing")
         eventually("The row \"Freunde\" still names people") { self.entryValue == "Freunde hinzufügen" }
+        undoButton.tap()
+        eventually("The plugin did not show the restored friends") { self.entryValue.contains("4 Personen warten") }
+        scrollClearOfNotice(entryRow)
+        entryRow.tap()
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
+        openFriend("Jonas")
+        XCTAssertTrue(statusText.label.contains("vor 3 Wochen"), "Undo must restore the meeting history too")
     }
 
     func testFriendsSettingsAudit() throws {

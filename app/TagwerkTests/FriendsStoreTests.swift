@@ -309,6 +309,46 @@ struct FriendsStoreTests {
         #expect(try context.fetchCount(FetchDescriptor<FriendSuggestionDismissal>()) == 0)
     }
 
+    @Test func undoDeleteAllRestoresTheWholeSelectionWithoutReplacingNewPeople() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let jonas = try addJonas().id
+        let lea = try #require(store.addFriend(givenName: "Lea", circle: .friends)).id
+        store.setNote(jonas, "Call after the workshop")
+        store.setTaskKey("local:workshop", for: jonas)
+        store.setCustomInterval(lea, days: 16)
+        store.setPaused(lea, true)
+        let meeting = try #require(store.logContact(friendID: jonas, day: ago(3), kind: .met, note: "Workshop")).id
+        store.dismissSuggestion(eventKey: "event", friendID: lea, start: clock.now)
+        let before = store.friends().map(FriendBackup.init)
+        store.deleteAll(undo: undo)
+        #expect(store.friends().isEmpty)
+        #expect(store.contacts(of: jonas).isEmpty)
+        #expect(store.dismissedPairs().isEmpty)
+        #expect(undo.notice?.title == "2 Personen")
+        let newID = try #require(store.addFriend(givenName: "Mia", circle: .close)).id
+        undo.perform()
+        #expect(store.friends().filter { $0.id != newID }.map(FriendBackup.init) == before)
+        #expect(store.friend(newID)?.displayName == "Mia")
+        #expect(store.contacts(of: jonas).map(\.id) == [meeting])
+        #expect(store.contacts(of: jonas).first?.note == "Workshop")
+        #expect(store.dismissedPairs() == [FriendEventPair(eventKey: "event", friendID: lea)])
+        #expect(undo.notice == nil)
+    }
+
+    @Test func undoDoesNotDuplicateAReimportedContactOrRestoreOrphanHistory() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.importContacts([PickedContact(identifier: "sample", givenName: "Sam")], circle: .friends)
+        let id = try #require(store.friends().first).id
+        store.logContact(friendID: id, day: today, kind: .called)
+        store.dismissSuggestion(eventKey: "event", friendID: id, start: clock.now)
+        store.deleteFriend(id, undo: undo)
+        store.importContacts([PickedContact(identifier: "sample", givenName: "Alex")], circle: .close)
+        undo.perform()
+        #expect(store.friends().map(\.displayName) == ["Alex"])
+        #expect(store.contacts(of: id).isEmpty)
+        #expect(store.dismissedPairs().isEmpty)
+    }
+
     @Test func dismissals_storeAndPrune() throws {
         let friend = try addJonas()
         let old = clock.now.addingTimeInterval(-20 * 86_400)
