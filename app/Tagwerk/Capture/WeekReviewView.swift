@@ -139,10 +139,14 @@ struct WeekReviewView: View {
     }
 
     private func header(_ title: LocalizedStringResource, _ review: WeekReview) -> some View {
-        HStack {
+        AdaptiveValueRow {
             WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
-            if review.isCurrentWeek { Text("bisher").foregroundStyle(.secondaryText) }
+        } value: {
+            if review.isCurrentWeek {
+                WrappingTextLabel(text: String(localized: "bisher"), style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
         }
+        .textCase(nil)
         .accessibilityAddTraits(.isHeader)
     }
 

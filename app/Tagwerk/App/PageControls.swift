@@ -92,6 +92,8 @@ struct PageTitleLabel: View {
                     .minimumScaleFactor(titleScales && !typeSize.isAccessibilitySize ? 0.8 : 1)
                     .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
                 Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
             }
         }
     }

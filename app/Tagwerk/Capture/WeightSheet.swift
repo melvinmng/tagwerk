@@ -11,6 +11,7 @@ struct WeightSheet: View {
     var onSaved: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var kilograms: Double
     @State private var date: Date
     @State private var tracksBodyFat: Bool
@@ -64,9 +65,13 @@ struct WeightSheet: View {
             .navigationTitle("Gewicht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("\(WeightFormat.kilograms(kilograms)) sichern", action: save).accessibilityIdentifier(AccessibilityID.Capture.weightSave)
+                    Button("\(WeightFormat.kilograms(kilograms)) sichern", systemImage: "checkmark", action: save)
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier(AccessibilityID.Capture.weightSave)
                 }
             }
             .task {
@@ -76,7 +81,8 @@ struct WeightSheet: View {
                 if kilograms == prefilled { kilograms = known }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents(typeSize >= .xxLarge || model.settings.bodyFatEnabled ? [.large] : [.medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
     private func save() {

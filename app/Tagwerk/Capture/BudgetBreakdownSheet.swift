@@ -5,6 +5,7 @@ import TagwerkCore
 struct BudgetBreakdownSheet: View {
     let model: CaptureModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let data = model.current
@@ -15,12 +16,20 @@ struct BudgetBreakdownSheet: View {
                     LabeledContent("Aktiv gesamt") {
                         Text(kcal(breakdown.totalKcal)).monospacedDigit()
                     }
+                    LabeledContent("Anteil") {
+                        Text(breakdown.creditPercent == 0 ? String(localized: "aus") : "\(breakdown.creditPercent) %").monospacedDigit()
+                    }
+                    LabeledContent("Angerechnet") {
+                        Text(kcal(Double(breakdown.creditedKcal))).font(.headline).monospacedDigit().foregroundStyle(.primary)
+                    }
                     if !breakdown.isFromHealth {
                         Text(breakdown.gapKcal > 0
                              ? "Health liefert keine Aktivität. Es zählen nur Trainings aus Tagwerk."
                              : "Health liefert keine Aktivität. Ohne Erlaubnis oder ohne Daten bleibt dieser Wert leer.")
                             .font(.subheadline).foregroundStyle(.secondaryText)
                     }
+                } footer: {
+                    Text("Die Aktivität ist ein Schätzwert deiner Geräte. Den Anteil, der dein Tagesbudget erhöht, änderst du unter Einstellungen › Erfassen.")
                 }
                 if !breakdown.workouts.isEmpty {
                     Section("Trainings") {
@@ -48,14 +57,6 @@ struct BudgetBreakdownSheet: View {
                         Text("Alltag ist der Rest der Aktivität aus Health ohne die Trainings oben.")
                     }
                 }
-                Section {
-                    LabeledContent("Anteil") {
-                        Text(breakdown.creditPercent == 0 ? String(localized: "aus") : "\(breakdown.creditPercent) %").monospacedDigit()
-                    }
-                    LabeledContent("Angerechnet") { Text(kcal(Double(breakdown.creditedKcal))).monospacedDigit().fontWeight(.semibold) }
-                } footer: {
-                    Text("Die Aktivität ist ein Schätzwert deiner Geräte. Den Anteil, der dein Tagesbudget erhöht, änderst du unter Einstellungen › Erfassen.")
-                }
             }
             .navigationTitle(title(for: data.day))
             .navigationBarTitleDisplayMode(.inline)
@@ -64,7 +65,8 @@ struct BudgetBreakdownSheet: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.Capture.breakdown)
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
     }
 
     private func title(for day: PlanDay) -> String {

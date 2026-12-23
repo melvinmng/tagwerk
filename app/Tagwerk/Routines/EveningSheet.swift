@@ -281,28 +281,35 @@ struct RoutinesSection: View {
     let model: RoutinesModel
     let day: PlanDay
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     var body: some View {
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
-        layout {
-            Button { model.openStart(day) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Tagesstart", systemImage: "sun.max")
-                    Text(model.captureStartDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
-                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
-                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain)
-            Button { model.openEvening(day) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Tagesabschluss", systemImage: "bed.double")
-                    Text(model.captureEveningDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
-                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
-                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain)
+        PairedActionLayout {
+            routine("Tagesstart", symbol: "sun.max", detail: model.captureStartDetail(day)) { model.openStart(day) }
+            routine("Tagesabschluss", symbol: "bed.double", detail: model.captureEveningDetail(day)) { model.openEvening(day) }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
+    }
+
+    private func routine(_ title: LocalizedStringResource, symbol: String, detail: String,
+                         action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Image(systemName: symbol).foregroundStyle(.tint)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
+                    Text(title).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline.weight(.semibold))
+                Text(detail).font(.footnote).foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, minHeight: 44, maxHeight: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 

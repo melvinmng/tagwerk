@@ -137,13 +137,18 @@ struct MealSheet: View {
                     // ↑ estimates right away when signed in; a tap on the text only fills the field.
                     VoiceRecordingBar(voice: voice, compact: true, canSend: isSignedIn)
                 } else {
-                    VStack(alignment: .leading, spacing: 6) {
+                    let layout = isSignedIn || typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    layout {
                         TextField(photo == nil ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“", text: $text, axis: .vertical)
                             .focused($textFocused)
                             .keyboardDoneButton(focus: $textFocused)
                             .lineLimit(1...4)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .disabled(phase == .estimating)
                         HStack(spacing: 6) {
+                            if isSignedIn || typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                             if environment.settings.voiceInputEnabled, let voice, phase != .estimating {
                                 VoiceMicrophoneButton(voice: voice, isEnabled: true,
                                                       language: environment.settings.dictationLanguage(at: .meal))

@@ -286,12 +286,13 @@ struct CaptureView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         WrappingRowLayout(spacing: 6) {
                             Text("Letzter Eintrag")
-                            Text(date, style: .time).monospacedDigit()
+                            Text(date, style: .time).monospacedDigit().fixedSize(horizontal: true, vertical: false)
                         }
                         .font(.caption).foregroundStyle(.secondaryText)
                         WrappingTextLabel(text: title, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                     }
-                    Image(systemName: "pencil").accessibilityHidden(true)
+                    Image(systemName: "pencil")
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                 }
             }
             .accessibilityLabel(Text("Letzten Eintrag bearbeiten"))

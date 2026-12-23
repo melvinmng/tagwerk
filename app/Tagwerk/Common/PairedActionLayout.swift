@@ -24,6 +24,9 @@ struct PairedActionLayout: Layout {
             frames.append(CGRect(x: x, y: y, width: column, height: height))
             bottom = max(bottom, y + height)
         }
+        if paired {
+            for index in frames.indices { frames[index].size.height = bottom }
+        }
         return (CGSize(width: available, height: bottom), frames)
     }
 

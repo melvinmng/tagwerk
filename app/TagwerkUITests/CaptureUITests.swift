@@ -22,6 +22,15 @@ final class CaptureUITests: UITestCase {
         // The demo data adds meals depending on the time of day, so the checks compare with the value before.
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
         let kcalBefore = budgetLine.label
+        let start = captureButton("Tagesstart").frame
+        let evening = captureButton("Tagesabschluss").frame
+        XCTAssertFalse(start.intersects(evening))
+        if start.maxX <= evening.minX {
+            XCTAssertEqual(start.minY, evening.minY, accuracy: 1)
+            XCTAssertEqual(start.height, evening.height, accuracy: 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(evening.minY, start.maxY)
+        }
         try Self.exportLayout(app, screen: "Erfassen › Übersicht")
         onScreen(label: "Essen").tap()
 
@@ -98,9 +107,8 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Aktiv heute"].waitForExistence(timeout: Self.timeout), "The breakdown did not open")
         try Self.exportLayout(app, screen: "Erfassen › Aktiv heute")
         let credited = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Angerechnet'")).firstMatch
-        // The sheet opens at half height and its list builds the rows lazily, so the last section is reached by scrolling.
-        scrollTo(credited)
-        XCTAssertTrue(credited.exists, "The credited row is missing")
+        XCTAssertTrue(credited.waitForExistence(timeout: Self.timeout) && credited.isHittable,
+                      "The opening summary should show how much activity counts toward the daily budget")
     }
 
     /// Decision NU3b: calories and macros are visible, the further nutrients fold out; an empty field stays unknown.
