@@ -37210,6 +37210,7 @@
       }
     },
     "Tagesstart · %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

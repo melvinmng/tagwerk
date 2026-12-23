@@ -37,8 +37,7 @@ struct RoutineCard: View {
                     }
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(overview.isEmpty ? String(localized: "Tagesstart") : String(localized: "Tagesstart · \(overview)"))
+            .accessibilityElement(children: .combine)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
                 Button("Starten") { model.openStart() }

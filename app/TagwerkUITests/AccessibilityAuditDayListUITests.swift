@@ -87,7 +87,9 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
     func testAuditDayListSchedule() throws {
         showDayList()
         alignSchedule()
-        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Seminar")).firstMatch
+        // The upcoming event card also says "Seminar"; only the schedule row includes its end.
+        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                      "Seminar", "bis 12:30")).firstMatch
         dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row")
         waitUntilScreenIsStable()
         let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
@@ -96,7 +98,12 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         // Check both with the visible schedule settled between them.
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all.subtracting(.dynamicType))
         waitUntilScreenIsStable()
-        XCTAssertTrue(isClearOfBars(seminar))
+        // The text-clipping pass also resizes text and can move the list anchor on return.
+        if !isClearOfBars(seminar) || seminar.frame.minY < controlRowBottom {
+            alignSchedule()
+            dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row after the size change")
+        }
+        XCTAssertTrue(isClearOfBars(seminar) && seminar.frame.minY >= controlRowBottom)
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .dynamicType)
     }
 
@@ -136,7 +143,11 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         let lunch = app.buttons["planning.list.lunch"].firstMatch
         dragUntilClearOfBars(lunch, towardsTopWhileAbsent: false, what: "Lunch break")
         waitUntilScreenIsStable()
-        scrollPageClearOfBarEdges(tallestElement: app.frame.height / 2, topOverlayBottom: controlRowBottom)
+        // Place the lunch row itself. Nudging the page for unrelated edge rows can scroll it entirely off screen.
+        let top = controlRowBottom
+        let available = app.tabBars.firstMatch.frame.minY - top
+        let anchor = top + max(12, (available - lunch.frame.height) / 2)
+        dragPage(toPlace: lunch, atTopBelowNavigationBar: anchor - app.navigationBars.firstMatch.frame.maxY)
         XCTAssertTrue(isClearOfBars(lunch) && lunch.frame.minY >= controlRowBottom, "The lunch break is outside the visible schedule")
         XCTAssertTrue(lunch.label.contains("Mittagspause"))
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Mittagspause)", for: [.textClipped, .contrast])

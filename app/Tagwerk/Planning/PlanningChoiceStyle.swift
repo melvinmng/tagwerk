@@ -36,3 +36,21 @@ struct PlanningChoiceStyle: ButtonStyle {
             .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
     }
 }
+
+/// The label reports its natural width to the paired layout and wraps without clipping in a column.
+struct PlanningChoiceLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    let symbol: String
+    var ink: Color = .primary
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol).accessibilityHidden(true)
+            }
+            WrappingTextLabel(text: title, style: .subheadline, color: UIColor(ink),
+                              compact: true, bold: true, alignment: .center)
+        }
+    }
+}

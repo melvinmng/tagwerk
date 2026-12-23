@@ -189,15 +189,7 @@ struct AIPlanBar: View {
                                                leftCount: planning.leftovers(on: day).count,
                                                calendar: planning.calendar)
             Button(action: start) {
-                if scope == .day {
-                    Label(title, systemImage: "sparkles")
-                } else {
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                        WrappingTextLabel(text: title, style: .subheadline, color: UIColor(Color.assistantAccent),
-                                          compact: true, bold: true, alignment: .center)
-                    }
-                }
+                PlanningChoiceLabel(title: title, symbol: "sparkles", ink: .assistantAccent)
             }
             .buttonStyle(PlanningChoiceStyle(tone: .assistant))
             .accessibilityLabel(title)

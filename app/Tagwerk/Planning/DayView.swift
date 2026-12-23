@@ -262,10 +262,15 @@ struct DayView: View {
         let rows = model.timelineWithGaps(for: plan)
         return List {
             Section {
-                summary(plan)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                // Keep the summary together as in the grid. A text-size change must resize
+                // the later cards even when the first one grows beyond the viewport.
+                VStack(alignment: .leading, spacing: 12) {
+                    summary(plan)
+                }
+                .buttonStyle(.borderless)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             Section {
                 let nowIndex = nowTick >= 0 ? model.nowRowIndex(in: rows, on: plan.day) : nil

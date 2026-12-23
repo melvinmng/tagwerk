@@ -118,7 +118,7 @@ struct DayPlanBar: View {
             Button {
                 Task { await propose() }
             } label: {
-                Label("Tag planen", systemImage: "calendar.badge.clock")
+                PlanningChoiceLabel(title: String(localized: "Tag planen"), symbol: "calendar.badge.clock")
             }
             .buttonStyle(PlanningChoiceStyle())
             .disabled(dayPlanner.isUndoing)
