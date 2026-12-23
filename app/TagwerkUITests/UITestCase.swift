@@ -495,6 +495,29 @@ extension UITestCase {
         }
     }
 
+    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
+    func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
+                bounds: () -> (CGFloat, CGFloat)) -> Bool {
+        guard target.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing control: \(target)", file: file, line: line)
+            return false
+        }
+        for step in 0...16 {
+            let (upperEdge, lowerEdge) = bounds()
+            let top = upperEdge + 8
+            let bottom = lowerEdge - 8
+            let frame = target.frame
+            if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
+            guard step < 16 else {
+                XCTFail("Control \(frame) not reachable between \(top) and \(bottom)", file: file, line: line)
+                return false
+            }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        return false
+    }
+
     /// Plugins › Notizen.
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)

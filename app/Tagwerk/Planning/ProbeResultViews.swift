@@ -19,13 +19,17 @@ struct ProbeSummarySection: View {
     var body: some View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                if impact.hasConsequences {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orangeText).accessibilityHidden(true)
-                } else if isDayOffOnly {
-                    Image(systemName: "info.circle.fill").foregroundStyle(Color.secondaryText).accessibilityHidden(true)
-                } else {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.greenText).accessibilityHidden(true)
+                Group {
+                    if impact.hasConsequences {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.orangeText)
+                    } else if isDayOffOnly {
+                        Image(systemName: "info.circle.fill").foregroundStyle(Color.secondaryText)
+                    } else {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.greenText)
+                    }
                 }
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     WrappingTextLabel(text: headline, style: .headline, identifier: AccessibilityID.EventProbe.summary)
                         .accessibilityAddTraits(.isHeader)

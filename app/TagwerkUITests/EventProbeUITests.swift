@@ -70,7 +70,7 @@ class EventProbeUITestCase: UITestCase {
     /// The sheet is open and has computed (the sentence that names the result is there).
     func waitForResult(file: StaticString = #filePath, line: UInt = #line) {
         waitForProbe(file: file, line: line)
-        if sizeArguments.contains("accessibility5") { revealResultRow(summary) }
+        if sizeArguments.contains("accessibility5") { revealHeading(summary, file: file, line: line) }
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout * 2), "The probe showed no result", file: file, line: line)
     }
 
@@ -89,6 +89,16 @@ class EventProbeUITestCase: UITestCase {
                         withVelocity: .slow, thenHoldForDuration: 0.25)
             waitUntilScreenIsStable()
         }
+    }
+
+    /// The form creates these rows lazily. Move the entire heading above the pinned confirmation bar before auditing.
+    func revealHeading(_ heading: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        revealResultRow(heading)
+        let note = app.staticTexts[AccessibilityID.EventProbe.acceptNote].firstMatch
+        guard note.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing confirmation note", file: file, line: line)
+        }
+        _ = reveal(heading, file: file, line: line) { (sheetBar.frame.maxY, note.frame.minY) }
     }
 
     func element(containing text: String) -> XCUIElement {
@@ -486,12 +496,23 @@ final class EventProbeLargeTextUITests: EventProbeUITestCase {
     func testProbeCompareAuditLargestTextAndDark() throws {
         openProbeAlternativesComparison()
         try audit("Terminprobe › Alternativen vergleichen")
+        let choices = app.buttons.matching(identifier: AccessibilityID.EventProbe.Alternatives.comparisonChoice)
+        guard choices.count == 2 else { return XCTFail("Both time alternatives must be reachable") }
+        let first = choices.element(boundBy: 0)
+        let second = choices.element(boundBy: 1)
+        scrollTo(first)
+        XCTAssertGreaterThan(first.frame.width, app.frame.width / 2)
+        XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
+        try Self.exportLayout(app, screen: "AX5/dark Terminprobe › Erste Alternative")
+        scrollTo(second)
+        XCTAssertTrue(second.isHittable)
+        try Self.exportLayout(app, screen: "AX5/dark Terminprobe › Zweite Alternative")
     }
 
     func testProbeNoAlternativeAuditLargestTextAndDark() throws {
         waitForResult()
         let title = app.staticTexts["Keine Alternative gefunden"].firstMatch
-        revealResultRow(title)
+        revealHeading(title)
         XCTAssertTrue(title.isHittable, "The empty search result is outside the visible form")
         try audit("Terminprobe › Keine Alternative gefunden")
     }

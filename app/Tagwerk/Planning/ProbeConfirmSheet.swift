@@ -44,6 +44,8 @@ struct ProbeConfirmSheet: View {
             }
             .navigationTitle("Termin eintragen?")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         }
         // Like a swipe down: nothing is written, the probe stays as it was.
         .interactiveDismissDisabled(model.phase == .writing)
@@ -75,20 +77,8 @@ struct ProbeConfirmSheet: View {
     private var calendarSection: some View {
         Section {
             let calendars = model.planning.writableCalendars
-            Menu {
-                Picker("Kalender", selection: Bindable(model).draft.calendarID) {
-                    ForEach(calendars) { calendar in Text(calendar.title).tag(calendar.id) }
-                }
-            } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    WrappingTextLabel(text: String(localized: "Kalender"), style: .subheadline)
-                    if let selected = calendars.first(where: { $0.id == draft.calendarID }) {
-                        Label {
-                            WrappingTextLabel(text: selected.title)
-                        } icon: { Image(systemName: "chevron.up.chevron.down") }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            FormChoiceRow(title: "Kalender", selection: Bindable(model).draft.calendarID, options: calendars.map(\.id)) { id in
+                calendars.first { $0.id == id }?.title ?? String(localized: "Keine")
             }
             .accessibilityIdentifier(AccessibilityID.EventProbe.confirmCalendar)
         } footer: {
