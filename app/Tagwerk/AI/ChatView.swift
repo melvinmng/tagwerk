@@ -37,7 +37,6 @@ struct ChatView: View {
                         .background(.bar)
                 } else {
                     contextChip
-                    if !environment.ai.isSignedIn { signInPanel }
                     messages
                     composer
                 }
@@ -125,8 +124,10 @@ struct ChatView: View {
                 }
             Text("Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.")
                 .font(.footnote).foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
         }
-        .padding()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical)
     }
 
     private var showsMicrophone: Bool { environment.settings.voiceInputEnabled }
@@ -235,6 +236,7 @@ struct ChatView: View {
                 // The saved history is only shortened when the user clears the chat, so a long chat lays out every row; that
                 // costs layout time on open, which is accepted over a chat that can lose its newest card.
                 VStack(alignment: .leading, spacing: 10) {
+                    if !environment.ai.isSignedIn { signInPanel }
                     if conversation?.truncatedNotice == true {
                         Text("Ältere Nachrichten werden nicht mehr mitgeschickt.")
                             .font(.caption).foregroundStyle(.secondaryText).frame(maxWidth: .infinity)
@@ -262,10 +264,11 @@ struct ChatView: View {
                         ProgressView().frame(maxWidth: .infinity, alignment: .leading).id("streaming")
                     }
                     if case .failed(let error) = conversation?.state {
-                        HStack {
-                            Label(error.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
-                            Spacer()
+                        WrappingRowLayout(spacing: 8) {
+                            Label(error.userMessage, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orangeText).fixedSize(horizontal: false, vertical: true)
                             Button("Erneut versuchen") { Task { await assistant.retry() } }
+                                .frame(minHeight: 44)
                         }
                         .font(.subheadline)
                     }
@@ -273,9 +276,17 @@ struct ChatView: View {
                         Text("Der Assistent hat zu viele Schritte gebraucht und angehalten. Formuliere die Bitte genauer.")
                             .font(.caption).foregroundStyle(.secondaryText)
                     }
+                    // A long explanation must scroll with the conversation, leaving the input reachable.
+                    if explainingVoiceMode {
+                        VoiceModeExplanation(onStart: startVoiceMode, onCancel: { explainingVoiceMode = false })
+                            .id("voiceExplanation")
+                    }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal)
+            }
+            .onChange(of: explainingVoiceMode) { _, visible in
+                if visible { proxy.scrollTo("voiceExplanation", anchor: .top) }
             }
             .onChange(of: conversation?.messages.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: conversation?.streamingText) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
@@ -390,9 +401,6 @@ struct ChatView: View {
             }
             if assistant.composesRevision, let pending = conversation?.pendingActions, !pending.isEmpty {
                 revisionChip(count: pending.count)
-            }
-            if explainingVoiceMode {
-                VoiceModeExplanation(onStart: startVoiceMode, onCancel: { explainingVoiceMode = false })
             }
             if let voice { VoiceNoticeRow(voice: voice) }
             if let voice, voice.isRecording {

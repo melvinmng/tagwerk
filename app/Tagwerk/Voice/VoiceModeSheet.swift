@@ -61,14 +61,18 @@ struct VoiceModePanel: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        return layout {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Sprechmodus", systemImage: "sparkles").font(.headline)
                 Text(contextText).font(.caption).foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            Button("Beenden") { mode.end() }.buttonStyle(.bordered).layoutPriority(1)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Button("Beenden") { mode.end() }
+                .buttonStyle(.bordered).frame(minHeight: 44).layoutPriority(1)
         }
     }
 
@@ -234,15 +238,21 @@ struct VoiceModeExplanation: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Sprechmodus", systemImage: "waveform").font(.subheadline.weight(.semibold))
+            Label("Sprechmodus", systemImage: "waveform")
+                .font(.headline).foregroundStyle(.assistantAccent)
             Text("Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Mit „Pausieren und prüfen“ stoppst du den Versand und öffnest den Entwurf. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.")
                 .font(.footnote).foregroundStyle(.secondaryText)
             Text("Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.")
                 .font(.footnote).foregroundStyle(.secondaryText)
-            HStack {
-                Button("Abbrechen", action: onCancel).buttonStyle(.bordered)
-                Spacer()
-                Button("Starten", action: onStart).buttonStyle(.borderedProminent)
+            PairedActionLayout {
+                Button(action: onCancel) {
+                    Text("Abbrechen").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.bordered)
+                Button(action: onStart) {
+                    Text("Starten").frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(12)

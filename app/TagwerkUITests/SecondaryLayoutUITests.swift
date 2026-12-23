@@ -81,6 +81,37 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
+    private func openChat(signedIn: Bool) {
+        let demo = signedIn ? ["-TagwerkDemoAI"] : []
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] + demo)
+        tab("Aufgaben")
+        onScreen(label: "Assistent").tap()
+        XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testChatBeforeSigningIn() throws {
+        openChat(signedIn: false)
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Datenschutzhinweis"].firstMatch.isHittable)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Chat › Vor der Anmeldung", for: [.textClipped])
+    }
+
+    func testVoiceIntroductionKeepsTheChatFieldReachable() throws {
+        openChat(signedIn: true)
+        onScreen(label: "Sprechmodus starten").tap()
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus")
+        scrollTo(cancel)
+        XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus-Aktionen")
+        cancel.tap()
+        waitUntilGone(cancel)
+        XCTAssertTrue(app.buttons["Sprechmodus starten"].firstMatch.isHittable)
+    }
+
     func testNoteChange() throws { try inspect("noteChange", title: "Reading list", largeText: true) }
     func testMoveNotes() throws { try inspect("moveNotes", title: "Bewegen nach") }
     func testRecipeLanguage() throws { try inspect("recipeLanguage", title: "Rezept übersetzen") }
