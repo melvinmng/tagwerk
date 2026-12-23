@@ -69,7 +69,6 @@ struct SearchSheet: View {
                 resultsList(reader)
             }
         }
-        .modifier(UITestAppearance())
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.retryCalendarAccess() }
@@ -293,7 +292,9 @@ struct SearchSheet: View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
+                    }
                     TextField("Suchen", text: $model.text)
                         .focused($fieldFocused)
                         .autocorrectionDisabled()
@@ -303,6 +304,7 @@ struct SearchSheet: View {
                     if !model.text.isEmpty {
                         Button { model.text = "" } label: {
                             Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                 .frame(minWidth: 44, minHeight: 44)
                         }
                         .buttonStyle(.plain)
@@ -314,7 +316,10 @@ struct SearchSheet: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                 if typeSize.isAccessibilitySize {
                     Button { dismiss() } label: {
-                        Label("Abbrechen", systemImage: "chevron.down.circle").labelStyle(.iconOnly).minimumTapTarget()
+                        Label("Abbrechen", systemImage: "chevron.down.circle")
+                            .labelStyle(.iconOnly)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .minimumTapTarget()
                     }
                     .accessibilityShowsLargeContentViewer()
                 } else {

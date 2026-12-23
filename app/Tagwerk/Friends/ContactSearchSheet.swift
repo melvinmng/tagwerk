@@ -151,7 +151,6 @@ struct ContactSearchSheet<Fallback: View>: View {
                 .contactAccessPicker(isPresented: $manageAccess) { _ in Task { await load() } }
                 .task { await load() }
             }
-            .modifier(UITestAppearance())
         }
     }
 

@@ -157,6 +157,7 @@ struct RootView: View {
         .uiTestSheets()
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: focusPresented) {
             FocusTimerView()
@@ -200,6 +201,7 @@ struct RootView: View {
                                 environment.closeSearch()
                                 environment.openFriend(item.id)
                             })
+                    .modifier(UITestAppearance())
             }
         }
         .background(KeyboardDismissalInstaller())

@@ -121,7 +121,6 @@ struct FriendContactSheet: View {
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
-        .modifier(UITestAppearance())
     }
 
     private var cannotSave: Bool {

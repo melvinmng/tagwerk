@@ -93,8 +93,6 @@ struct ChatView: View {
                 }
             }
         }
-        // A sheet does not take the forced text size of the UI test mode from the window; no effect outside that mode.
-        .modifier(UITestAppearance())
     }
 
     // MARK: Voice

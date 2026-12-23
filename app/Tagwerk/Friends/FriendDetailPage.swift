@@ -37,11 +37,13 @@ struct FriendDetailPage: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsPicker, onDismiss: refreshAfterPicker) {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
     }
 

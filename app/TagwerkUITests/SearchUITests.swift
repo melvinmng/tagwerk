@@ -9,6 +9,12 @@ final class SearchUITests: UITestCase {
         openSearch(typing: "Karteikarten\n")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         eventually("No result fits below the large filters") { hit.exists && hit.isHittable }
+        let query = app.textFields["Suchen"].firstMatch
+        XCTAssertEqual(query.value as? String, "Karteikarten")
+        XCTAssertGreaterThan(query.frame.width, app.frame.width / 2, "The cancel button squeezed out the query")
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertLessThanOrEqual(query.frame.maxX, cancel.frame.minX)
         let filter = app.buttons["Alle"].firstMatch
         XCTAssertTrue(filter.isHittable)
         XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)

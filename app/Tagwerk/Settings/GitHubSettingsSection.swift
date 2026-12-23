@@ -202,6 +202,7 @@ private struct GitHubContactLinkPage: View {
                     environment.settings.gitHubContactLinks[handle] = link
                 } onCancel: { showsPicker = false }
             }
+            .modifier(UITestAppearance())
         }
     }
 

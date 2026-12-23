@@ -58,6 +58,7 @@ struct FriendsListPage: View {
             ContactSearchSheet(onFinish: finishPicking) {
                 ContactPickerView(onFinish: finishPicking)
             }
+            .modifier(UITestAppearance())
         }
         .sheet(isPresented: $showsAddSheet) {
             FriendAddSheet(onSave: { given, family, circle in
@@ -67,6 +68,7 @@ struct FriendsListPage: View {
         }
         .sheet(item: $contactTarget) { target in
             FriendContactSheet(friendID: target.id, today: environment.friends.today)
+                .modifier(UITestAppearance())
         }
         .sheet(item: $importDraft) { draft in
             FriendImportSheet(picked: draft.picked, onConfirm: { circle in confirmImport(draft, circle: circle) },
