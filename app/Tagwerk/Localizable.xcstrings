@@ -34772,6 +34772,16 @@
         }
       }
     },
+    "Spalte %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Column %lld"
+          }
+        }
+      }
+    },
     "Spalte %lld ⌄": {
       "localizations": {
         "en": {

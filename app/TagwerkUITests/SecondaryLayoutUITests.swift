@@ -46,6 +46,13 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testTableKeepsNextCellVisible() throws {
+        try inspect("table", title: "Tabelle", largeText: true)
+        let next = app.buttons[AccessibilityID.NoteEditor.tableNext]
+        XCTAssertTrue(next.isHittable)
+        XCTAssertGreaterThanOrEqual(next.frame.width, 44)
+    }
+
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }

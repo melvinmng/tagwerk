@@ -143,7 +143,7 @@ final class NoteInsertUITests: UITestCase {
         eventually("The table sheet did not close") { !done.exists }
     }
 
-    func testNewTableFromInsertMenu() {
+    func testNewTableFromInsertMenu() throws {
         openDemoNoteForWriting()
         app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
         tapButton("Tabelle")
@@ -151,6 +151,8 @@ final class NoteInsertUITests: UITestCase {
         // A new table has three columns, a header row and two rows.
         XCTAssertEqual(app.textFields.count, 9, "A new table does not have three columns and three rows")
         fillCells(["Firma", "Preis", "Termin", "Möbel-Taxi", "480 €"])
+        XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableNext].isHittable)
+        try Self.exportLayout(app, screen: "Notizen › Tabelle")
         tapTableDone()
         eventually("The table is not in the text: \(editorText ?? "nil")") { editorText?.contains("| Möbel-Taxi ") == true }
         // The columns are padded and a blank line separates the table from the next line.

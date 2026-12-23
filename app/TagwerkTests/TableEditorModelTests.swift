@@ -102,4 +102,10 @@ struct TableEditorModelTests {
         #expect(TableEditorSheet.columnWidth(columns: 8, available: 392) == TableEditorSheet.minimumColumnWidth)
         #expect(TableEditorSheet.columnWidth(columns: 1, available: 0) == TableEditorSheet.minimumColumnWidth)
     }
+
+    @Test func largeTextColumnWidth_growsUpToOneCompleteColumn() {
+        #expect(TableEditorSheet.columnWidth(columns: 3, available: 392, scaledMinimum: 180) == 180)
+        #expect(TableEditorSheet.columnWidth(columns: 8, available: 320, scaledMinimum: 400) == 288)
+        #expect(TableEditorSheet.columnWidth(columns: 8, available: 320, scaledMinimum: 72) == 96)
+    }
 }

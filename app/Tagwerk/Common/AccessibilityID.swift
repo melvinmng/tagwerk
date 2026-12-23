@@ -424,6 +424,7 @@ enum AccessibilityID {
         static let drawingEdit = "noteEditor.drawingEdit"
         /// "Fertig" of the table editor sheet.
         static let tableDone = "noteEditor.tableDone"
+        static let tableNext = "noteEditor.tableNext"
         /// The table button of the bar above the keyboard, shown while the cursor is in a table.
         static let tableButton = "noteEditor.tableButton"
         /// "Als Aufgabe" of the bar above the keyboard in a Bible Study note.

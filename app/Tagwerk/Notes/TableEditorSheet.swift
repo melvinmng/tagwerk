@@ -127,6 +127,7 @@ struct TableEditorSheet: View {
 
     @State private var model: TableEditorModel
     @FocusState private var focusedCell: Cell?
+    @ScaledMetric(relativeTo: .body) private var scaledColumnWidth: CGFloat = 96
 
     private struct Cell: Hashable {
         let row: Int
@@ -145,7 +146,8 @@ struct TableEditorSheet: View {
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
-                let columnWidth = Self.columnWidth(columns: model.table.columnCount, available: proxy.size.width)
+                let columnWidth = Self.columnWidth(columns: model.table.columnCount, available: proxy.size.width,
+                                                   scaledMinimum: scaledColumnWidth)
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 12) {
                         ScrollView(.horizontal) { grid(columnWidth: columnWidth) }
@@ -176,9 +178,10 @@ struct TableEditorSheet: View {
         }
     }
 
-    /// The width of a column: the columns share the available width, but none gets narrower than the minimum.
-    static func columnWidth(columns: Int, available: CGFloat) -> CGFloat {
-        max(minimumColumnWidth, (available - 32) / CGFloat(max(columns, 1)))
+    /// Keep a full column in view even if the preferred text size would make it wider than the sheet.
+    static func columnWidth(columns: Int, available: CGFloat, scaledMinimum: CGFloat = 0) -> CGFloat {
+        let viewport = max(minimumColumnWidth, available - 32)
+        return max(minimumColumnWidth, min(viewport, scaledMinimum), viewport / CGFloat(max(columns, 1)))
     }
 
     private func grid(columnWidth: CGFloat) -> some View {
@@ -219,18 +222,25 @@ struct TableEditorSheet: View {
 
     // MARK: Bar above the keyboard
 
-    /// The buttons fit side by side at the usual text sizes, with "Weiter" at the right; at larger sizes the bar scrolls sideways
-    /// like the bar of the note editor instead of clipping its buttons.
+    /// Keep the next cell action reachable while the row and column tools scroll.
     private var bar: some View {
-        ViewThatFits(in: .horizontal) {
-            barContent(fillsWidth: true)
-            ScrollView(.horizontal, showsIndicators: false) { barContent(fillsWidth: false) }
+        HStack(spacing: 0) {
+            ScrollView(.horizontal) { editingTools }
+            Divider().frame(height: 28)
+            Button { model.advance() } label: {
+                Label("Weiter", systemImage: "arrow.right.to.line")
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .frame(minWidth: 48, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier(AccessibilityID.NoteEditor.tableNext)
         }
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func barContent(fillsWidth: Bool) -> some View {
+    private var editingTools: some View {
         HStack(spacing: 0) {
             Menu {
                 Button { model.insertRowAbove() } label: { Label("Zeile darüber einfügen", systemImage: "arrow.up.to.line") }
@@ -257,15 +267,20 @@ struct TableEditorSheet: View {
                 let name = model.text(row: 0, column: model.focus.column)
                 VStack(alignment: .leading) {
                     Text("Spalte \(model.focus.column + 1) ⌄")
-                    if !name.isEmpty { Text(name).font(.caption).lineLimit(1).frame(maxWidth: 140) }
-                }.frame(minHeight: 44).padding(.horizontal, 8)
+                    if !name.isEmpty {
+                        Text(name).font(.caption).lineLimit(1).truncationMode(.middle).frame(maxWidth: 140, alignment: .leading)
+                    }
+                }
+                .frame(minHeight: 44).padding(.horizontal, 8)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Spalte \(model.focus.column + 1)")
+                .accessibilityValue(name)
             }
             Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
             Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .disabled(!model.canAddColumn)
-            if fillsWidth { Spacer(minLength: 0) }
-            Button { model.advance() } label: { Label("Weiter", systemImage: "arrow.right.to.line").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
         }
+        .font(.subheadline)
         .padding(.horizontal, 8)
     }
 }
