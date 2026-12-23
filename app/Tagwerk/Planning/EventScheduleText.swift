@@ -23,7 +23,7 @@ struct EventScheduleText {
             let to = DateText.time(end, calendar: calendar, locale: locale)
             if calendar.isDate(start, inSameDayAs: end) {
                 date = first
-                time = "\(from)–\(to)"
+                time = String(localized: "\(from)–\(to)")
             } else {
                 date = "\(first) · \(from)"
                 let destination = "\(end.formatted(dateStyle)) · \(to)"
