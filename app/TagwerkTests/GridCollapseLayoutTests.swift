@@ -89,6 +89,21 @@ struct GridCollapseLayoutTests {
         }
     }
 
+    @MainActor
+    @Test func largeEventTitlesKeepTheWholeWidthWhenTheTimeFitsBelow() {
+        let font = UIFont.systemFont(ofSize: 30)
+        let preferred = TimelineEntryFit.detailFont(height: 124, titleLine: 40, preferred: font)
+        #expect(preferred.pointSize == font.pointSize)
+        let hour = TimelineGridMetrics.hourHeight - 1
+        let fitted = TimelineEntryFit.detailFont(height: hour, titleLine: 40, preferred: font)
+        #expect(fitted.pointSize >= 14)
+        #expect(fitted.pointSize < font.pointSize)
+        #expect(40 + ceil(fitted.lineHeight) + 3 <= hour)
+        #expect(TimelineEntryFit(height: hour, titleLine: 40, detailLine: fitted.lineHeight).titleLines == 1)
+        let short = TimelineEntryFit.detailFont(height: 32, titleLine: 40, preferred: font)
+        #expect(TimelineEntryFit(height: 32, titleLine: 40, detailLine: short.lineHeight).inline)
+    }
+
     @Test func oneQuarterOfAnHour_usesOneVisualLineAndStaysInsideItsSlot() {
         let height = TimelineGridMetrics.quarterHourHeight
         #expect(height * 4 == TimelineGridMetrics.hourHeight)
@@ -102,10 +117,11 @@ struct GridCollapseLayoutTests {
     func entryLabelsOnlyUseCompleteLines(size: UIContentSizeCategory) {
         let traits = UITraitCollection(preferredContentSizeCategory: size)
         let title = ceil(UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits).lineHeight)
-        let detail = ceil(UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits).lineHeight)
+        let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
         var previousLines = 0
         for quarters in 1...8 {
             let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let detail = ceil(TimelineEntryFit.detailFont(height: height, titleLine: title, preferred: preferred).lineHeight)
             let fit = TimelineEntryFit(height: height, titleLine: title, detailLine: detail)
             #expect(fit.titleLines >= previousLines)
             #expect((0...6).contains(fit.verticalInset))

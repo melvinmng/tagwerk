@@ -19,6 +19,21 @@ struct TimelineEntryFit: Equatable {
         return detail
     }
 
+    /// On a one-hour block at accessibility sizes a large title and a smaller time often
+    /// fit on two lines, even though two full-size lines would overlap the next event.
+    static func detailFont(height: CGFloat, titleLine: CGFloat, preferred: UIFont) -> UIFont {
+        let available = height - ceil(titleLine) - 3
+        guard available < ceil(preferred.lineHeight), preferred.pointSize > 14 else { return preferred }
+        var size = floor(preferred.pointSize * available / preferred.lineHeight)
+        while size >= 14 {
+            let font = UIFont.systemFont(ofSize: size)
+            if ceil(font.lineHeight) <= available { return font }
+            size -= 1
+        }
+        // A shorter appointment needs an inline time, not a barely legible second line.
+        return preferred
+    }
+
     init(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat) {
         let line = max(1, ceil(titleLine))
         let detail = ceil(detailLine) + 1
@@ -43,7 +58,8 @@ struct TimelineEntryLabel: View {
     var body: some View {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
         let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
-        let small = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        let small = TimelineEntryFit.detailFont(height: height, titleLine: caption.lineHeight, preferred: preferred)
         let fit = TimelineEntryFit(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
         Group {
             if fit.inline {
@@ -57,7 +73,7 @@ struct TimelineEntryLabel: View {
                     }
                     .font(.caption.weight(.semibold))
                     Text(TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: width - 12, font: small))
-                        .font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
+                        .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText).lineLimit(1)
                         .minimumScaleFactor(0.9)
                         .accessibilityLabel(spokenDetail)
                 }
@@ -81,7 +97,7 @@ struct TimelineEntryLabel: View {
         let showDetail = width >= 168
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
             selection
-            Text(title).lineLimit(1)
+            Text(title).lineLimit(1).minimumScaleFactor(0.9)
             bell
             if showDetail {
                 Spacer(minLength: 0)
