@@ -34,11 +34,9 @@ struct ReminderOffsetPicker: View {
     var body: some View {
         Form {
             Section {
-                Picker("Art", selection: $mode.animation()) {
-                    Text("Vorher").tag(Mode.before)
-                    Text("Zu einer Uhrzeit").tag(Mode.atTime)
+                AdaptiveSegments(title: "Art", selection: $mode.animation(), options: [.before, .atTime]) {
+                    $0 == .before ? Text("Vorher") : Text("Zu einer Uhrzeit")
                 }
-                .pickerStyle(.segmented)
                 switch mode {
                 case .before:
                     ValueStepper("Menge", value: $amount, in: 0...ReminderOffset.maximumAmount) { "\($0)" }

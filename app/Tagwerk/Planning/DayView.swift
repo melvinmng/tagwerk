@@ -232,10 +232,12 @@ struct DayView: View {
                 model.showsHourGrid = showsGrid
             } label: {
                 Image(systemName: showsGrid ? "list.bullet" : "calendar.day.timeline.left")
+                    .font(.body.weight(.medium))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .touchTargetLabel()
             }
             .accessibilityLabel(showsGrid ? "Als Liste zeigen" : "Als Stundenraster zeigen")
+            .accessibilityShowsLargeContentViewer()
         }
     }
 

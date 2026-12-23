@@ -285,6 +285,19 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
 
     func testCreatePlanAuditLargestTextAndDark() throws {
         openCreateSheet()
+        let range = app.buttons["Kapitel von–bis"].firstMatch
+        guard range.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing chapter range") }
+        let whole = app.buttons["Ganzes Buch"].firstMatch
+        XCTAssertTrue(whole.isSelected)
+        XCTAssertGreaterThanOrEqual(range.frame.height, 44)
+        XCTAssertFalse(range.frame.intersects(whole.frame))
+        selectSegment("Kapitel von–bis")
+        XCTAssertTrue(app.buttons["readingPlan.setup.fromChapter"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX5/dark Bible Study › Kapitelbereich")
+        selectSegment("Ganzes Buch")
+        waitUntilGone(app.buttons["readingPlan.setup.fromChapter"].firstMatch)
+        waitUntilScreenIsStable()
         try audit("Bible Study › Leseplan anlegen")
         scrollTo(summary)
         XCTAssertTrue(summary.isHittable, "The result line must be visible")
@@ -295,6 +308,11 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
         openStartSheetFromFolder()
         XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
+        let plan = app.buttons["Leseplan"].firstMatch
+        let custom = app.buttons["Eigene Stelle"].firstMatch
+        XCTAssertTrue(plan.isSelected && custom.isHittable)
+        XCTAssertFalse(plan.frame.intersects(custom.frame))
+        XCTAssertGreaterThanOrEqual(custom.frame.height, 44)
         let start = app.buttons["bibleStudy.start"].firstMatch
         XCTAssertTrue(start.isHittable)
         XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1–25")

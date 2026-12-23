@@ -32,7 +32,7 @@ class DayPlannerUITestCase: UITestCase {
     /// Keep the entire target between those controls and the floating task panel before tapping.
     func revealForTap(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
-        let scopes = app.segmentedControls.firstMatch
+        let scopes = app.buttons[english ? "Day" : "Tag"].firstMatch
         let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
         let tabBar = app.tabBars.firstMatch
         return reveal(target, file: file, line: line) {

@@ -177,10 +177,9 @@ struct PlanControlRow: View {
         let separate = !current && (typeSize.isAccessibilitySize || (width > 0 && width < 360))
         let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
         layout {
-            Picker("Ansicht", selection: $model.scope) {
-                ForEach(PlanScope.allCases, id: \.self) { Text($0.title).tag($0) }
+            AdaptiveSegments(title: "Ansicht", selection: $model.scope, options: PlanScope.allCases, pinned: true) {
+                Text($0.title)
             }
-            .pickerStyle(.segmented)
             HStack(spacing: 8) {
                 if !current { PageTodayButton { model.showToday() }.fixedSize() }
                 if separate { Spacer(minLength: 0) }

@@ -112,13 +112,14 @@ struct RecurrenceEditorView: View {
 
     private var frequencySection: some View {
         Section {
-            Picker("Häufigkeit", selection: frequency) {
-                Text("Tag").tag(RecurrenceEditorModel.Frequency.day)
-                Text("Woche").tag(RecurrenceEditorModel.Frequency.week)
-                Text("Monat").tag(RecurrenceEditorModel.Frequency.month)
-                Text("Jahr").tag(RecurrenceEditorModel.Frequency.year)
+            AdaptiveSegments(title: "Häufigkeit", selection: frequency, options: RecurrenceEditorModel.Frequency.allCases) {
+                switch $0 {
+                case .day: Text("Tag")
+                case .week: Text("Woche")
+                case .month: Text("Monat")
+                case .year: Text("Jahr")
+                }
             }
-            .pickerStyle(.segmented)
             ValueStepper("Intervall", value: interval, in: model.intervalRange, display: intervalText)
             if model.frequency == .week { weekdayButtons }
             if model.frequency == .month { monthOptions }
@@ -146,12 +147,13 @@ struct RecurrenceEditorView: View {
 
     private var endSection: some View {
         Section {
-            Picker("Ende", selection: endKind) {
-                Text("Nie").tag(RecurrenceEditorModel.EndKind.never)
-                Text("Bis Datum").tag(RecurrenceEditorModel.EndKind.date)
-                Text("Nach Anzahl").tag(RecurrenceEditorModel.EndKind.count)
+            AdaptiveSegments(title: "Ende", selection: endKind, options: RecurrenceEditorModel.EndKind.allCases) {
+                switch $0 {
+                case .never: Text("Nie")
+                case .date: Text("Bis Datum")
+                case .count: Text("Nach Anzahl")
+                }
             }
-            .pickerStyle(.segmented)
             if model.endKind == .date {
                 DatePicker("Bis", selection: endDate, in: model.start.startDate(in: calendar)..., displayedComponents: .date)
                     .environment(\.calendar, calendar)

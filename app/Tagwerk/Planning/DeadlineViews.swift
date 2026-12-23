@@ -144,7 +144,7 @@ struct OrphanedMarkRow: View {
             }
             WrappingTextLabel(text: text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)),
                               style: .footnote, color: UIColor(Color.secondaryText))
-            PairedActionLayout {
+            ActionGridLayout {
                 Button {
                     if orphan.candidate != nil {
                         Task { await model.adoptCandidate(orphan) }

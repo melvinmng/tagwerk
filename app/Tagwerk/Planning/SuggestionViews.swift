@@ -242,7 +242,7 @@ struct SuggestionButtons: View {
 
     var body: some View {
         if showsTitles {
-            PairedActionLayout {
+            ActionGridLayout {
                 Button(action: onAccept) {
                     WrappingTextLabel(text: String(localized: "Übernehmen"), style: .subheadline,
                                       color: UIColor(Color.assistantAccent), bold: true, alignment: .center)

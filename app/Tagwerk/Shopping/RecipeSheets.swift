@@ -250,17 +250,14 @@ struct RecipeInputView: View {
                 presetSourceSection
             } else {
                 Section {
-                    Picker("Quelle", selection: $source) {
-                        ForEach(sources) { source in
-                            switch source {
-                            case .text: Text("Text").tag(source)
-                            case .photo: Text("Foto").tag(source)
-                            case .link: Text("Link").tag(source)
-                            case .note: Text("Notiz").tag(source)
-                            }
+                    AdaptiveSegments(title: "Quelle", selection: $source, options: sources) {
+                        switch $0 {
+                        case .text: Text("Text")
+                        case .photo: Text("Foto")
+                        case .link: Text("Link")
+                        case .note: Text("Notiz")
                         }
                     }
-                    .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }

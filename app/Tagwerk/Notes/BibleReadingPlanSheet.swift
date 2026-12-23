@@ -7,7 +7,6 @@ struct BibleReadingPlanSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let store: NoteStore
     var editing: BibleReadingPlanRecord?
     /// Called with the id of the plan after it was saved.
@@ -93,18 +92,14 @@ struct BibleReadingPlanSheet: View {
             }
             scopePicker(model)
             if !model.usesWholeBook {
-                Picker("Von Kapitel", selection: Binding(get: { model.fromChapter }, set: { model.setFromChapter($0) })) {
-                    ForEach(1...max(model.chapterCount, 1), id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("readingPlan.setup.fromChapter")
-                Picker("Bis Kapitel", selection: Binding(get: { model.toChapter }, set: { model.setToChapter($0) })) {
-                    ForEach(model.fromChapter...max(model.chapterCount, model.fromChapter), id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.menu)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("readingPlan.setup.toChapter")
+                FormChoiceRow(title: "Von Kapitel",
+                              selection: Binding(get: { model.fromChapter }, set: { model.setFromChapter($0) }),
+                              options: Array(1...max(model.chapterCount, 1))) { String($0) }
+                    .accessibilityIdentifier("readingPlan.setup.fromChapter")
+                FormChoiceRow(title: "Bis Kapitel",
+                              selection: Binding(get: { model.toChapter }, set: { model.setToChapter($0) }),
+                              options: Array(model.fromChapter...max(model.chapterCount, model.fromChapter))) { String($0) }
+                    .accessibilityIdentifier("readingPlan.setup.toChapter")
             }
             AdaptiveValueRow {
                 WrappingTextLabel(text: String(localized: "Beginn"))
@@ -118,26 +113,13 @@ struct BibleReadingPlanSheet: View {
         }
     }
 
-    /// A segmented control with long texts is cut off at the accessibility sizes (an audit finding), so it becomes a menu there.
     @ViewBuilder private func scopePicker(_ model: BibleReadingPlanSetupModel) -> some View {
         let binding = Binding(get: { model.usesWholeBook }, set: { model.usesWholeBook = $0 })
-        if dynamicTypeSize.isAccessibilitySize {
-            Picker("Umfang", selection: binding) {
-                Text("Ganzes Buch").tag(true)
-                Text("Kapitel von–bis").tag(false)
-            }
-            .pickerStyle(.menu)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("readingPlan.setup.scope")
-        } else {
-            Picker("Umfang", selection: binding) {
-                Text("Ganzes Buch").tag(true)
-                Text("Kapitel von–bis").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("readingPlan.setup.scope")
+        AdaptiveSegments(title: "Umfang", selection: binding, options: [true, false]) {
+            $0 ? Text("Ganzes Buch") : Text("Kapitel von–bis")
         }
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("readingPlan.setup.scope")
     }
 
     private func paceSection(_ model: BibleReadingPlanSetupModel) -> some View {
@@ -175,11 +157,9 @@ struct BibleReadingPlanSheet: View {
 
     @ViewBuilder private func unitPicker(_ model: BibleReadingPlanSetupModel) -> some View {
         let binding = Binding(get: { model.unit }, set: { model.unit = $0 })
-        Picker("Einteilung", selection: binding) {
-            Text("Kapitel").tag(BibleReadingUnit.chapters)
-            Text("Verse").tag(BibleReadingUnit.verses)
+        AdaptiveSegments(title: "Einteilung", selection: binding, options: [.chapters, .verses]) {
+            $0 == .chapters ? Text("Kapitel") : Text("Verse")
         }
-        .pickerStyle(.segmented)
         .frame(minHeight: 44)
         .accessibilityIdentifier("readingPlan.setup.unit")
     }

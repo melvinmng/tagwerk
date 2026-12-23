@@ -139,6 +139,8 @@ struct BibleReadingPlanPage: View {
                         Text("Sitzung fortsetzen").frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .primaryFormAction()
+                    .tint(Color.primary)
+                    .foregroundStyle(Color(.systemBackground))
                     .accessibilityIdentifier("readingPlan.startSession")
                 } else {
                     Button { isStartingSession = true } label: {
@@ -146,6 +148,8 @@ struct BibleReadingPlanPage: View {
                         BibleSessionStartLabel(place: place)
                     }
                     .primaryFormAction()
+                    .tint(Color.primary)
+                    .foregroundStyle(Color(.systemBackground))
                     .accessibilityIdentifier("readingPlan.startSession")
                 }
             }
@@ -156,6 +160,8 @@ struct BibleReadingPlanPage: View {
                     Text("Neuen Leseplan anlegen").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .primaryFormAction()
+                .tint(Color.primary)
+                .foregroundStyle(Color(.systemBackground))
                 .accessibilityIdentifier("readingPlan.create")
             }
             .padding(.horizontal).padding(.vertical, 8).background(Color(.systemGroupedBackground))

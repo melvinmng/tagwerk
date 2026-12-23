@@ -285,7 +285,7 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
     func testAuditDayListFollowUpLargestTextAndDark() throws {
         showDayList()
         let nextDay = app.buttons["Nächster Tag"].firstMatch
-        let scopes = app.segmentedControls.firstMatch
+        let scopes = app.buttons["Tag"].firstMatch
         let controlRowBottom = max(nextDay.frame.maxY, scopes.frame.maxY)
         scrollThroughList(to: followUpHeader)
         waitUntilScreenIsStable()

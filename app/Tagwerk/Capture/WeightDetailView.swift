@@ -16,13 +16,16 @@ struct WeightDetailView: View {
     var body: some View {
         List {
             Section {
-                Picker("Zeitraum", selection: Binding(get: { model.weightPeriod }, set: { model.selectWeightPeriod($0) })) {
-                    Text("Woche").tag(WeightPeriod.week)
-                    Text("Monat").tag(WeightPeriod.month)
-                    Text("3 Monate").tag(WeightPeriod.threeMonths)
-                    Text("Jahr").tag(WeightPeriod.year)
+                AdaptiveSegments(title: "Zeitraum",
+                                 selection: Binding(get: { model.weightPeriod }, set: { model.selectWeightPeriod($0) }),
+                                 options: WeightPeriod.allCases) {
+                    switch $0 {
+                    case .week: Text("Woche")
+                    case .month: Text("Monat")
+                    case .threeMonths: Text("3 Monate")
+                    case .year: Text("Jahr")
+                    }
                 }
-                .pickerStyle(.segmented)
                 .listRowSeparator(.hidden, edges: .bottom)
                 headline
                 if hasChartData {

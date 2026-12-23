@@ -175,7 +175,7 @@ struct AIPlanBar: View {
                     .frame(maxWidth: .infinity, minHeight: 32)
             }
             .primaryFormAction()
-            PairedActionLayout {
+            ActionGridLayout {
                 Button("Neu planen") { start() }
                     .buttonStyle(PlanningChoiceStyle())
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {

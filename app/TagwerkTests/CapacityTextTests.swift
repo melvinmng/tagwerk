@@ -33,10 +33,20 @@ struct CapacityTextTests {
         #expect(CapacityText.deductions(capacity(lunch: false)).isEmpty)
     }
 
+    @Test func largerChoicesKeepRowsBalanced() {
+        let widths: [CGFloat] = [58, 68, 61, 70]
+        #expect(ActionGridLayout.columns(width: 298, gap: 6, idealWidths: widths) == 4)
+        #expect(ActionGridLayout.columns(width: 297, gap: 6, idealWidths: widths) == 2)
+        #expect(ActionGridLayout.columns(width: 146, gap: 6, idealWidths: widths) == 2)
+        #expect(ActionGridLayout.columns(width: 145, gap: 6, idealWidths: widths) == 1)
+        #expect(ActionGridLayout.columns(width: 210, gap: 6, idealWidths: [58, 68, 70]) == 1)
+        #expect(ActionGridLayout.columns(width: 0, gap: 6, idealWidths: []) == 1)
+    }
+
     @Test func planningControlsShareARowOnlyWhenBothFit() {
-        #expect(PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [130, 146]))
-        #expect(!PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [90, 150]))
-        #expect(!PairedActionLayout.fitsSideBySide(width: 320, gap: 8, idealWidths: [120]))
+        #expect(ActionGridLayout.columns(width: 300, gap: 8, idealWidths: [130, 146]) == 2)
+        #expect(ActionGridLayout.columns(width: 300, gap: 8, idealWidths: [90, 150]) == 1)
+        #expect(ActionGridLayout.columns(width: 320, gap: 8, idealWidths: [120]) == 1)
     }
 
     /// The day of the 28 Nov report: appointment 12:00–14:00, lunch, six tasks without effort and without a time block.

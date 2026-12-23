@@ -128,11 +128,9 @@ struct RecipeTranslationSheet: View {
     private func preview(original: String, translated: String) -> some View {
         ScrollView {
             VStack(spacing: 0) {
-                Picker("Ansicht", selection: $showsOriginal) {
-                    Text("Übersetzung").tag(false)
-                    Text("Original").tag(true)
+                AdaptiveSegments(title: "Ansicht", selection: $showsOriginal, options: [false, true]) {
+                    $0 ? Text("Original") : Text("Übersetzung")
                 }
-                .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 if showsOriginal {

@@ -82,7 +82,7 @@ struct DayPlanBar: View {
     private func planningChoices(showNote: Bool) -> some View {
         let grouped = canGroupActions
         let layout = grouped && !typeSize.isAccessibilitySize
-            ? AnyLayout(PairedActionLayout())
+            ? AnyLayout(ActionGridLayout())
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
         return VStack(alignment: .leading, spacing: 6) {
             layout {
@@ -195,7 +195,7 @@ struct DayPlanBar: View {
 
     @ViewBuilder
     private func previewButtons(_ batch: SuggestionBatch, blocks: Int) -> some View {
-        PairedActionLayout {
+        ActionGridLayout {
             Button {
                 Task { await apply() }
             } label: {

@@ -263,11 +263,9 @@ struct MealSheet: View {
     @ViewBuilder
     private var listSections: some View {
         Section {
-            Picker("Quelle", selection: $listMode) {
-                Text("Zuletzt").tag(ListMode.recent)
-                Text("Meine Lebensmittel").tag(ListMode.foods)
+            AdaptiveSegments(title: "Quelle", selection: $listMode, options: ListMode.allCases) {
+                $0 == .recent ? Text("Zuletzt") : Text("Meine Lebensmittel")
             }
-            .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityIdentifier("meal.listMode")
         }

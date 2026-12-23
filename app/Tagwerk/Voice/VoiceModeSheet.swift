@@ -244,7 +244,7 @@ struct VoiceModeExplanation: View {
                 .font(.footnote).foregroundStyle(.secondaryText)
             Text("Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.")
                 .font(.footnote).foregroundStyle(.secondaryText)
-            PairedActionLayout {
+            ActionGridLayout {
                 Button(action: onCancel) {
                     Text("Abbrechen").frame(maxWidth: .infinity, minHeight: 32)
                 }

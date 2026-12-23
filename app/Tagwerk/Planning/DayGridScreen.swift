@@ -87,10 +87,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     } label: {
                         if typeSize.isAccessibilitySize {
                             let title: LocalizedStringKey = selection == nil ? "Auswählen" : "Fertig"
-                            Label(title, systemImage: selection == nil ? "checklist" : "checkmark")
+                            Label(title, systemImage: selection == nil ? "checkmark.circle" : "checkmark.circle.fill")
                                 .labelStyle(.iconOnly)
+                                .font(.body.weight(.medium))
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                .minimumTapTarget()
+                                .touchTargetLabel()
+                                .accessibilityShowsLargeContentViewer()
                         } else {
                             (selection == nil ? Text("Auswählen") : Text("Fertig")).touchTargetLabel()
                         }

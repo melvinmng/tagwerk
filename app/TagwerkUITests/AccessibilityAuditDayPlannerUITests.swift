@@ -14,7 +14,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
         let tick = app.staticTexts["08:00"].firstMatch
         guard panel.exists, tick.exists else { return }
-        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
         for _ in 0..<6 {
             let frame = action.frame
             // Center the panel edge between the half-hour marker and the next tick.
@@ -50,7 +50,7 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
             previous = frame
         }
         guard let (hour, delta) = target else { return }
-        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+        let top = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
         guard action.frame.minY + delta > top + 8 else { return }
         dragPageSlowly(by: delta)
         waitUntilScreenIsStable()

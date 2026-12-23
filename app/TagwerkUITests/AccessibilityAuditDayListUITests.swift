@@ -31,7 +31,7 @@ class DayListAuditCase: UITestCase {
     }
 
     var controlRowBottom: CGFloat {
-        max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+        max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
     }
 
     /// The toolbar includes a second row. Align the schedule header below both rows so the last

@@ -11,12 +11,15 @@ struct TrendView<Planning: View>: View {
     var body: some View {
         List {
             Section {
-                Picker("Zeitraum", selection: Binding(get: { model.period }, set: { period in Task { await model.select(period) } })) {
-                    Text("Woche").tag(TrendPeriod.week)
-                    Text("Monat").tag(TrendPeriod.month)
-                    Text("Jahr").tag(TrendPeriod.year)
+                AdaptiveSegments(title: "Zeitraum",
+                                 selection: Binding(get: { model.period }, set: { period in Task { await model.select(period) } }),
+                                 options: TrendPeriod.allCases) {
+                    switch $0 {
+                    case .week: Text("Woche")
+                    case .month: Text("Monat")
+                    case .year: Text("Jahr")
+                    }
                 }
-                .pickerStyle(.segmented)
                 .accessibilityIdentifier(AccessibilityID.Trend.period)
                 .listRowSeparator(.hidden, edges: .bottom)
                 intakeHead

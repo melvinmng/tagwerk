@@ -381,7 +381,7 @@ struct ChatView: View {
                 // Guarded cards (assignments) are confirmed one by one and are not part of the count.
                 let batch = assistant.batchConfirmable.count
                 let confirmsAll = pending.count > 1 && batch > 1
-                PairedActionLayout {
+                ActionGridLayout {
                     reviseAllButton(count: pending.count)
                     if confirmsAll { confirmAllButton(batch) }
                 }

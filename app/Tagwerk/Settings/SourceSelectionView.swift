@@ -24,10 +24,9 @@ struct SourceSelectionView: View {
             if !available.isEmpty {
                 Section {
                     Text("\(active.count) von \(available.count) aktiv").font(.headline)
-                    Picker("Anzeige", selection: $onlyActive) {
-                        Text("Alle").tag(false)
-                        Text("Aktiv").tag(true)
-                    }.pickerStyle(.segmented)
+                    AdaptiveSegments(title: "Anzeige", selection: $onlyActive, options: [false, true]) {
+                        $0 ? Text("Aktiv") : Text("Alle")
+                    }
                     if onlyActive && active.isEmpty {
                         Button("Alle anzeigen") { onlyActive = false }
                     }

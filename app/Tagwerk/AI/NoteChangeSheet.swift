@@ -31,10 +31,9 @@ struct NoteChangeSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 if case .update = detail {
-                    Picker("Ansicht", selection: $view) {
-                        ForEach(Perspective.allCases) { Text($0.label).tag($0) }
+                    AdaptiveSegments(title: "Ansicht", selection: $view, options: Perspective.allCases, pinned: true) {
+                        Text($0.label)
                     }
-                    .pickerStyle(.segmented)
                     .padding([.horizontal, .top])
                 }
                 ScrollView {
@@ -159,7 +158,7 @@ struct NoteChangeSheet: View {
     }
 
     private var buttons: some View {
-        PairedActionLayout {
+        ActionGridLayout {
             Button {
                 dismiss()
                 onDecline()

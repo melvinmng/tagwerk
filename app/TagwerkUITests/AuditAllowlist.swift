@@ -1088,7 +1088,11 @@ enum AuditAllowlist {
             }
             let arrows = frames(of: app.buttons.matching(NSPredicate(format: "label IN %@", ["Vorheriger Tag", "Nächster Tag"])))
             if !arrows.isEmpty {
-                let all = arrows + frames(of: app.segmentedControls)
+                let segments = frames(of: app.segmentedControls)
+                let choices = segments.isEmpty
+                    ? frames(of: app.buttons.matching(NSPredicate(format: "label IN %@", ["Tag", "Woche", "Monat"])))
+                    : segments
+                let all = arrows + choices
                 let row = all.dropFirst().reduce(all[0]) { $0.union($1) }
                 result.bars.append(SystemBarOverlap.Bar(name: "control row", frame: CGRect(x: 0, y: navigationBar.frame.maxY, width: result.screen.width,
                                                                                     height: row.maxY - navigationBar.frame.maxY)))

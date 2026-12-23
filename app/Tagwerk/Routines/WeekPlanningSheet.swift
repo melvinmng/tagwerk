@@ -53,7 +53,7 @@ struct WeekPlanningSheet: View {
     }
 
     private var navigation: some View {
-        PairedActionLayout {
+        ActionGridLayout {
             if !model.isFirstStep {
                 Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
                     .secondaryFormAction()

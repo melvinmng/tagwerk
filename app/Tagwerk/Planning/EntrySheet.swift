@@ -128,11 +128,11 @@ struct EntrySheet: View {
         }
 
         Section {
-            Picker("Zählt als", selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) })) {
-                Text("Belegt").tag(true)
-                Text("Frei").tag(false)
+            AdaptiveSegments(title: "Zählt als",
+                             selection: Binding(get: { event.isBusy }, set: { busy in setAvailability(event, free: !busy) }),
+                             options: [true, false]) {
+                $0 ? Text("Belegt") : Text("Frei")
             }
-            .pickerStyle(.segmented)
         } footer: {
             Text("„Frei“ gilt nur in Tagwerk: Der Termin bleibt im Kalender, zählt aber nicht zur belegten Zeit.")
                 .foregroundStyle(.secondaryText)

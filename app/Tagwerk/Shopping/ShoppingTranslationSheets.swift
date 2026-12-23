@@ -17,7 +17,7 @@ struct ShoppingTranslationCard: View {
                 .accessibilityAddTraits(.isHeader)
             WrappingTextLabel(text: offer.message ?? Self.text(language: offer.language, count: offer.openCount),
                               style: .subheadline, color: UIColor(Color.secondaryText))
-            PairedActionLayout {
+            ActionGridLayout {
                 translateButton
                 keepButton
             }

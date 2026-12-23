@@ -99,11 +99,9 @@ struct NotionImportView: View {
             if model.showsTargetChoice {
                 Section {
                     @Bindable var model = model
-                    Picker("Importieren", selection: $model.target) {
-                        Text("Tagebuch mit Gott").tag(NotionImportTarget.journal)
-                        Text("Bible Study").tag(NotionImportTarget.bibleStudy)
+                    AdaptiveSegments(title: "Importieren", selection: $model.target, options: [.journal, .bibleStudy]) {
+                        $0 == .journal ? Text("Tagebuch mit Gott") : Text("Bible Study")
                     }
-                    .pickerStyle(.segmented)
                 }
             }
             Section {

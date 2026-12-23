@@ -134,12 +134,9 @@ struct NewTaskSheet: View {
                     }
                 }
                 if targets.count > 1 {
-                    Picker("Anlegen als", selection: $target) {
-                        ForEach(targets, id: \.self) { source in
-                            Text(label(for: source)).tag(source)
-                        }
+                    AdaptiveSegments(title: "Anlegen als", selection: $target, options: targets) {
+                        Text(label(for: $0))
                     }
-                    .pickerStyle(.segmented)
                 }
 
                 Section {

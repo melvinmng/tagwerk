@@ -302,7 +302,7 @@ struct RoutinesSection: View {
     let day: PlanDay
 
     var body: some View {
-        PairedActionLayout {
+        ActionGridLayout {
             routine("Tagesstart", symbol: "sun.max", detail: model.captureStartDetail(day)) { model.openStart(day) }
             routine("Tagesabschluss", symbol: "bed.double", detail: model.captureEveningDetail(day)) { model.openEvening(day) }
         }

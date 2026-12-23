@@ -648,7 +648,7 @@ private struct HealthCard: View {
             .font(.headline)
             Text("Tagwerk speichert Mahlzeiten, Wasser, Trainings, Gewicht und Größe zusätzlich in Health und liest Schritte, aktive Energie, Gewicht sowie Trainings der Apple Watch und anderer Apps. iOS fragt einmal nach allem. Deine Einträge bleiben auch ohne Health in Tagwerk.")
                 .font(.subheadline)
-            PairedActionLayout {
+            ActionGridLayout {
                 Button { Task { await model.connectHealth() } } label: {
                     Text("Verbinden").frame(maxWidth: .infinity)
                 }
