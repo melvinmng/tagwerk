@@ -54,7 +54,7 @@ struct CollapsedGroupBlock: View {
 
     var body: some View {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
-        let fit = CollapsedGroupFit(height: height, caption: .preferredFont(forTextStyle: .caption1, compatibleWith: traits))
+        let fit = CollapsedGroupFit(height: height - 1, caption: .preferredFont(forTextStyle: .caption1, compatibleWith: traits))
         let shownTitles = Self.visibleTitles(titles, slots: fit.slots)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 1) {
@@ -94,6 +94,8 @@ struct CollapsedGroupBlock: View {
             }
             .contentShape(Rectangle())
             .clipShape(RoundedRectangle(cornerRadius: 7))
+            .padding(.bottom, 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -155,7 +157,8 @@ struct CollapsedGroupList: View {
                         .accessibilityElement(children: .combine)
                     }
                 } footer: {
-                    Text("Zum Verschieben den Eintrag öffnen.")
+                    WrappingTextLabel(text: String(localized: "Zum Verschieben den Eintrag öffnen."),
+                                      style: .footnote, color: UIColor(Color.secondaryText))
                 }
             }
             .navigationTitle("\(rows.count) Termine")
@@ -164,7 +167,7 @@ struct CollapsedGroupList: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize || rows.count > 3 ? [.large] : [.medium, .large])
     }
 }
 

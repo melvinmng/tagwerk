@@ -358,7 +358,7 @@ struct WakeEditor: View {
                 if count < 2 { plan.options.random = false }
                 if count == 0 { editingSteps = false }
             }
-            .fullScreenCover(item: $preview) { WakeMission(run: $0) }
+            .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
         }
         .undoCapsuleHost(.sheet)
         .onDisappear {
@@ -713,7 +713,9 @@ struct WakeStepEditor: View {
                 .padding(.vertical, 4)
                 Picker("Schwierigkeit", selection: $step.difficulty) {
                     ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
-                }.pickerStyle(.segmented)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("wake.challenge.difficulty")
             }
             ValueStepper("Wiederholungen", value: $step.repetitions, in: 1...20, display: { String($0) })
             switch step.kind {
@@ -760,6 +762,6 @@ struct WakeStepEditor: View {
         }
         .navigationTitle(step.kind.name)
         .navigationBarTitleDisplayMode(.inline)
-        .fullScreenCover(item: $preview) { WakeMission(run: $0) }
+        .fullScreenCover(item: $preview) { WakeMission(run: $0).modifier(UITestAppearance()) }
     }
 }

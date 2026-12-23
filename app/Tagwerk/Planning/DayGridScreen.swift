@@ -392,7 +392,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         } label: {
             HStack(spacing: 6) {
                 WrappingRowLayout(spacing: 8) {
-                    Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+                    Text("Ohne Uhrzeit")
+                        .font(typeSize.isAccessibilitySize ? .footnote.weight(.semibold) : .subheadline.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     if compactPanel {
                         if !overdueToday.isEmpty {
                             overdueCount
@@ -407,7 +409,9 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
+                Image(systemName: panelExpanded ? "chevron.down" : "chevron.up")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.secondaryText)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 6)

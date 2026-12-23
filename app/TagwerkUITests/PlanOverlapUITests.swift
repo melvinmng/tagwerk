@@ -50,15 +50,18 @@ final class PlanOverlapUITests: UITestCase {
         XCTAssertEqual(block.frame.height, next.frame.height * 4, accuracy: 2)
         try Self.exportLayout(app, screen: "overlap-timeline-large")
         block.tap()
-        XCTAssertTrue(app.staticTexts["Zum Verschieben den Eintrag öffnen."].waitForExistence(timeout: Self.timeout), "The list does not open")
+        let list = app.navigationBars["3 Termine"]
+        XCTAssertTrue(list.waitForExistence(timeout: Self.timeout), "The list does not open")
+        // The original group is also a button and its label contains all three titles.
         for title in titles {
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.exists, "\(title) is not in the list")
+            scrollTo(button(startingWith: title + ", "))
         }
+        scrollTo(app.staticTexts["Zum Verschieben den Eintrag öffnen."])
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "overlap-list-large")
         // A row closes the list and opens the entry (after the sheet has gone).
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Zahnarzt Kontrolle")).firstMatch.tap()
-        waitUntilGone(app.staticTexts["Zum Verschieben den Eintrag öffnen."])
+        button(startingWith: "Zahnarzt Kontrolle, ").tap()
+        waitUntilGone(list)
         XCTAssertTrue(app.textFields["Zahnarzt Kontrolle"].waitForExistence(timeout: Self.timeout)
                       || app.staticTexts["Zahnarzt Kontrolle"].waitForExistence(timeout: Self.timeout), "The entry does not open")
     }

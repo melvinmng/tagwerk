@@ -139,7 +139,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         let context = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Notizen · ohne")).firstMatch
         XCTAssertTrue(context.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
-        let input = app.textFields["Nachricht …"].firstMatch
+        let input = app.textFields["chat.composer"].firstMatch
         eventually("The message field is not reachable") { input.exists && input.isHittable }
         input.tap()
         let keyboard = app.keyboards.firstMatch
@@ -147,7 +147,8 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         input.typeText("Test")
         let send = app.buttons["Senden"].firstMatch
         eventually("The keyboard covers the note composer") {
-            input.isHittable && send.isHittable && input.frame.maxY <= keyboard.frame.minY + 1
+            input.value as? String == "Test" && input.isHittable && send.isHittable
+                && max(input.frame.maxY, send.frame.maxY) <= keyboard.frame.minY + 1
         }
         try Self.exportLayout(app, screen: "AX3-dark-Notizen-Chat-Tastatur")
     }

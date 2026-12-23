@@ -147,6 +147,7 @@ struct TimelineCanvas: View {
                         onTap(entry)
                     }
                 }
+                .modifier(UITestAppearance())
             }
             .sheet(item: $openSuggestion) { suggestion in SuggestionSheet(suggestion: suggestion).modifier(UITestAppearance()) }
             .sheet(item: $editingTask) { TaskEditorSheet(task: $0) }

@@ -405,6 +405,8 @@ struct ChatView: View {
                         TextField("Nachricht …", text: $draft, axis: .vertical)
                             .lineLimit(1...(typeSize.isAccessibilitySize ? 3 : 5))
                             .focused($composing)
+                            .accessibilityLabel("Nachricht …")
+                            .accessibilityIdentifier("chat.composer")
                             .padding(.vertical, 8)
                             .frame(minHeight: 44)
                         if showsMicrophone, let voice {

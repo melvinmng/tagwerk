@@ -13,8 +13,10 @@ class ChallengeLayoutTestCase: UITestCase {
             XCTFail("Missing challenge summary for \(kind)")
             return
         }
-        let difficulty = app.segmentedControls.firstMatch
+        // The day/week/month picker can remain in the accessibility tree behind the sheet.
+        let difficulty = app.segmentedControls["wake.challenge.difficulty"].firstMatch
         XCTAssertTrue(difficulty.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(difficulty.isHittable)
         XCTAssertEqual(difficulty.buttons.count, 5)
         try AuditAllowlist.audit(app, screen: "Wecker › \(kind)", for: [.textClipped])
         let preview = app.buttons["Challenge testen"].firstMatch

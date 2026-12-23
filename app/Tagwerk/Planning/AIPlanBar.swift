@@ -230,7 +230,7 @@ struct AIPlanBar: View {
     }
 
     /// The button that starts planning: a whole sentence per scope, so that translations can inflect it.
-    static func planTitle(_ scope: PlanScope) -> String {
+    nonisolated static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
         case .day: String(localized: "Mit KI planen")
         case .week: String(localized: "Woche mit KI planen")
