@@ -33,7 +33,7 @@ struct FinanceBalancesSheet: View {
                     ForEach(lines) { line in
                         VStack(alignment: .leading, spacing: 4) {
                             MoneyField(title: Text(verbatim: line.name), text: binding(for: line.id), allowsNegative: true,
-                                       prompt: String(localized: "unverändert"),
+                                       prompt: String(localized: "unverändert"), showsCurrencyWithPrompt: false,
                                        identifier: AccessibilityID.Finance.balancesField(line.name))
                             if let newValue = MoneyField.cents(from: texts[line.id] ?? "", allowsNegative: true) {
                                 preview(line, cents: newValue)

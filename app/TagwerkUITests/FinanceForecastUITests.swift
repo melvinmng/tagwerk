@@ -92,6 +92,9 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         add.tap()
         let title = app.textFields["financeRecurring.title"]
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        let adjustment = app.textFields["financeRecurring.adjustment"]
+        XCTAssertTrue(adjustment.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(adjustment.label, "Jährliche Anpassung")
         try AuditAllowlist.audit(app, screen: "Finanzen › Neuer Posten", for: [.textClipped])
         title.tap()
         title.typeText("Versicherung")

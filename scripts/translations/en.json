@@ -4729,5 +4729,7 @@
   "Erlaubt": "Allowed",
   "Nicht erlaubt · Einstellungen öffnen": "Not allowed · Open Settings",
   "Wird beim ersten Sprechen gefragt": "You’ll be asked the first time you speak",
-  "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone."
+  "Freiwillig. Beim Verlassen speichert Tagwerk deine Antworten nur auf diesem iPhone.": "Answers are optional. When you leave this step, Tagwerk saves them only on this iPhone.",
+  "Jährliche Anpassung": "Annual adjustment",
+  "Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.": "The forecast is based on your entries. The range is an estimate, not a statistical measure. It widens as differences add up from month to month."
 }

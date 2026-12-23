@@ -33,7 +33,7 @@ struct FinanceForecastPage: View {
                         legend(margin: snapshot.input.marginPercent)
                     }
                 } footer: {
-                    WrappingTextLabel(text: String(localized: "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert."), style: .footnote)
+                    WrappingTextLabel.footnote("Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.")
                 }
 
                 if showTable { FinanceForecastTable(months: snapshot.forecast.months, calendar: model.calendar) }
@@ -125,12 +125,13 @@ struct FinanceForecastTable: View {
                 amount("Einmalposten", month.plannedNet)
                 amount("Variable Ausgaben (≈ geschätzt)", month.variable)
                 amount("Mitte (≈ geschätzt)", month.middle)
-                AdaptiveValueRow {
-                    Text("Spanne der Schätzung").foregroundStyle(.secondaryText)
-                } value: {
-                    Text("\(FinanceText.forecastAmount(month.lower)) bis \(FinanceText.forecastAmount(month.upper))")
-                        .monospacedDigit()
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Spanne der Schätzung").font(.subheadline).foregroundStyle(.secondaryText)
+                    let lower = FinanceText.forecastAmount(month.lower)
+                    let upper = FinanceText.forecastAmount(month.upper)
+                    WrappingTextLabel(text: String(localized: "\(lower) bis \(upper)"), digitWeight: .medium)
                 }
+                .accessibilityElement(children: .combine)
             } header: {
                 Text(verbatim: FinanceText.monthName(month.month, calendar: calendar))
                     .accessibilityIdentifier("financeForecast.month.\(index + 1)")

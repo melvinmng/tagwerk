@@ -8153,6 +8153,7 @@
       }
     },
     "Anpassung je Jahr in %": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14140,6 +14141,7 @@
       }
     },
     "Die Linie folgt aus deinen Posten. Die Spanne ist eine Schätzung und kein statistisches Maß; sie wächst mit jedem Monat, weil sich eine falsche Schätzung aufsummiert.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14337,6 +14339,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This planning no longer exists."
+          }
+        }
+      }
+    },
+    "Die Prognose beruht auf deinen Posten. Die Spanne ist eine Schätzung, kein statistisches Maß. Sie wächst, weil sich Abweichungen von Monat zu Monat summieren.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The forecast is based on your entries. The range is an estimate, not a statistical measure. It widens as differences add up from month to month."
           }
         }
       }
@@ -24044,6 +24056,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yearly"
+          }
+        }
+      }
+    },
+    "Jährliche Anpassung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annual adjustment"
           }
         }
       }
@@ -46169,6 +46191,7 @@
       }
     },
     "nächste Fälligkeit: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

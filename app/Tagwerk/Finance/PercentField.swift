@@ -73,6 +73,7 @@ struct PercentField: View {
                 .frame(minHeight: 44)
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
+                .accessibilityLabel(title)
                 .accessibilityIdentifier(identifier)
             Text(verbatim: "%").foregroundStyle(.secondaryText).accessibilityHidden(true)
         }

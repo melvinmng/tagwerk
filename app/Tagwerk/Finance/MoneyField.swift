@@ -11,6 +11,7 @@ struct MoneyField: View {
     var allowsNegative = false
     /// What an empty field shows; "0,00" without a value.
     var prompt: String?
+    var showsCurrencyWithPrompt = true
     var identifier: String
     var locale: Locale = .current
 
@@ -81,7 +82,9 @@ struct MoneyField: View {
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
                 .accessibilityIdentifier(identifier)
-            Text(verbatim: "€").foregroundStyle(.secondaryText).accessibilityHidden(true)
+            if showsCurrencyWithPrompt || isFocused || !text.isEmpty {
+                Text(verbatim: "€").foregroundStyle(.secondaryText).accessibilityHidden(true)
+            }
         }
     }
 

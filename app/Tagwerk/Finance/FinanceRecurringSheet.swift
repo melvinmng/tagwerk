@@ -86,9 +86,10 @@ struct FinanceRecurringSheet: View {
                     if hasCancellation {
                         DatePicker("Kündbar bis", selection: $cancellation, displayedComponents: .date)
                     }
-                    TextField("Anpassung je Jahr in %", text: $adjustment)
-                        .keyboardType(.numbersAndPunctuation)
-                    if !adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && adjustmentBasisPoints == nil {
+                    PercentField(title: Text("Jährliche Anpassung"), text: $adjustment,
+                                 identifier: "financeRecurring.adjustment", allowsNegative: true)
+                    if !adjustment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       !PercentField.isInvalid(adjustment), adjustmentBasisPoints == nil {
                         Text("Gib eine Anpassung von −100 % bis 100 % mit bis zu zwei Nachkommastellen ein.")
                             .foregroundStyle(.redText)
                     }
