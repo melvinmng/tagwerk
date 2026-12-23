@@ -35,7 +35,8 @@ struct PairedActionLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrangement(width: bounds.width, subviews: subviews).frames
+        // Preserve the measured row count even if the frame has been rounded to the pixel grid.
+        let frames = arrangement(width: proposal.width, subviews: subviews).frames
         for (view, frame) in zip(subviews, frames) {
             view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
                        proposal: ProposedViewSize(frame.size))
