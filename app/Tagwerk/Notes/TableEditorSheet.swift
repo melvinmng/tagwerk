@@ -239,6 +239,8 @@ struct TableEditorSheet: View {
                     SheetToolbarButton(.done) { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
                 }
             }
+            // Reserve both rows on the same scroll surface so the table tools remain above the keyboard.
+            .undoCapsuleHost(.sheet)
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
             .onAppear { focusedCell = Cell(row: model.focus.row, column: model.focus.column) }
             // The model moves the cursor (Weiter, a new row); a tap on a cell moves it the other way.
@@ -249,7 +251,6 @@ struct TableEditorSheet: View {
                 if let cell { model.focus = (cell.row, cell.column) }
             }
         }
-        .undoCapsuleHost(.sheet)
         .onDisappear { model.finishRemoval() }
     }
 

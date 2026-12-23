@@ -52,6 +52,23 @@ final class PluginLayoutUITests: UITestCase {
         XCTAssertTrue(recipe.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(recipe.label.contains("4 Portionen · 5 Zutaten · 2 Schritte"))
     }
+
+    func testLargeTextRecipeSearch() throws {
+        try open("Rezepte")
+        XCTAssertTrue(app.navigationBars["Rezepte"].waitForExistence(timeout: Self.timeout))
+        let field = adaptiveListSearchField
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        field.tap()
+        field.typeText("Zitronensorbet\n")
+        let empty = app.staticTexts["Keine Rezepte gefunden."].firstMatch
+        scrollTo(empty)
+        try Self.exportLayout(app, screen: "Rezepte › Keine Treffer bei großer Schrift")
+        tapButton("Suche leeren")
+        let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
+        scrollTo(recipe)
+        XCTAssertFalse(empty.exists)
+    }
+
     func testFinance() throws { try inspect("Finanzen") }
     func testFriends() throws { try inspect("Freunde") }
     func testJournal() throws {

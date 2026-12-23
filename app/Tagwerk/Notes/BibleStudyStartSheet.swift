@@ -181,7 +181,7 @@ struct BibleStudyStartSheet: View {
                 .onChange(of: model.book, initial: true) { _, book in reader.scrollTo(book.id, anchor: .center) }
             }
             Button { isPickingBook = true } label: {
-                Label("Anderes …", systemImage: "books.vertical").frame(minHeight: 44)
+                FormActionLabel("Anderes …", systemImage: "books.vertical")
             }
             .buttonStyle(.borderless)
         }

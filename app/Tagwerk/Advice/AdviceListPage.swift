@@ -47,7 +47,7 @@ struct AdviceListPage: View {
         .overlay {
             if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
-        .adaptiveListSearch(text: $query, prompt: Text("Titel, Abschnitt oder Quelle"))
+        .adaptiveListSearch(text: $query, prompt: Text("Titel, Abschnitt oder Quelle"), shortPrompt: true)
         .opaqueNavigationBar()
         .scrollEdgeEffectStyle(.hard, for: .top)
         .navigationTitle(Text("Alle \(model.deck.count) Karten"))

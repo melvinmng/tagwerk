@@ -178,6 +178,11 @@ final class NoteInsertUITests: UITestCase {
         eventually("The row was not removed") { cells.count == 6 }
         let undo = app.buttons["Rückgängig"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout) && undo.isHittable)
+        waitUntilScreenIsStable()
+        let next = app.buttons[AccessibilityID.NoteEditor.tableNext].firstMatch
+        let rows = app.buttons["table.rowOptions"].firstMatch
+        XCTAssertTrue(next.isHittable && rows.isHittable && undo.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, min(rows.frame.minY, next.frame.minY))
         try Self.exportLayout(app, screen: "Notizen › Tabellenzeile wiederherstellen")
         undo.tap()
         eventually("Undo lost the text of the removed row") {

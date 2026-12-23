@@ -22504,6 +22504,46 @@
         }
       }
     },
+    "Hier erscheinen deine Gedanken aus dem Tagesabschluss.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your evening reflections appear here."
+          }
+        }
+      }
+    },
+    "Hier erscheinen die Träume, die du im Tagesstart festhältst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dreams you record during your morning routine appear here."
+          }
+        }
+      }
+    },
+    "Hier findest du deine gespeicherten Rezepte.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your saved recipes appear here."
+          }
+        }
+      }
+    },
+    "Hier siehst du deine Morgennotizen und wofür du dankbar bist.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your morning reflections and gratitude entries appear here."
+          }
+        }
+      }
+    },
     "Hier steht, was Tagwerk in Health schreiben darf. „Nicht erlaubt“ ändert nur die Health-App, unter Profil › Apps › Tagwerk; solange es fehlt, bleibt der Eintrag in Tagwerk und wird nicht nach Health übertragen. Ob das Lesen erlaubt ist, zeigt iOS nicht an.": {
       "localizations": {
         "en": {
@@ -25166,6 +25206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No rules"
+          }
+        }
+      }
+    },
+    "Keine Rezepte gefunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recipes found."
           }
         }
       }
@@ -33868,6 +33918,16 @@
         }
       }
     },
+    "Rezepte durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search recipes"
+          }
+        }
+      }
+    },
     "Rezepte mit ChatGPT lesen": {
       "extractionState": "stale",
       "localizations": {
@@ -37209,6 +37269,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Journal"
+          }
+        }
+      }
+    },
+    "Tagebuch durchsuchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search journal"
           }
         }
       }

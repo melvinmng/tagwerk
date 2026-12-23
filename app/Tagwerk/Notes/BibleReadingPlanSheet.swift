@@ -61,19 +61,6 @@ struct BibleReadingPlanSheet: View {
             } else {
                 bookSection(model)
             }
-            if !model.isEditing {
-                Section {
-                    AdaptiveValueRow {
-                        WrappingTextLabel(text: String(localized: "Beginn"))
-                            .accessibilityHidden(true)
-                    } value: {
-                        DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
-                            .labelsHidden()
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("readingPlan.setup.start")
-                    }
-                }
-            }
             paceSection(model)
         }
     }
@@ -118,6 +105,15 @@ struct BibleReadingPlanSheet: View {
                 .pickerStyle(.menu)
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("readingPlan.setup.toChapter")
+            }
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Beginn"))
+                    .accessibilityHidden(true)
+            } value: {
+                DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
+                    .labelsHidden()
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("readingPlan.setup.start")
             }
         }
     }

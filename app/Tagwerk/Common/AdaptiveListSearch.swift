@@ -2,8 +2,8 @@ import SwiftUI
 
 extension View {
     /// At accessibility sizes the navigation drawer reserves most of its width for the cancel and clear controls.
-    func adaptiveListSearch(text: Binding<String>, prompt: Text) -> some View {
-        modifier(AdaptiveListSearch(query: text, prompt: prompt))
+    func adaptiveListSearch(text: Binding<String>, prompt: Text, shortPrompt: Bool = false) -> some View {
+        modifier(AdaptiveListSearch(query: text, prompt: prompt, shortPrompt: shortPrompt))
     }
 }
 
@@ -11,6 +11,7 @@ private struct AdaptiveListSearch: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var query: String
     let prompt: Text
+    let shortPrompt: Bool
     @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
@@ -55,7 +56,8 @@ private struct AdaptiveListSearch: ViewModifier {
                 .background(Color(.systemGroupedBackground))
             }
         } else {
-            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                               prompt: shortPrompt ? Text("Suchen") : prompt)
         }
     }
 }
