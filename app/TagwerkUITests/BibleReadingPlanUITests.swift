@@ -115,9 +115,17 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanAudit() throws {
         openCreateSheet()
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
-        let date = app.datePickers["readingPlan.setup.start"].firstMatch
-        XCTAssertTrue(date.isHittable)
-        XCTAssertEqual(date.label, "Beginn")
+        // The compact control exposes a separate title, a DatePicker container and
+        // a native date button. Verify the actual controls together in the same row.
+        let row = app.cells.containing(.datePicker, identifier: "readingPlan.setup.start").firstMatch
+        let date = row.datePickers["readingPlan.setup.start"].firstMatch
+        let caption = row.staticTexts["Beginn"].firstMatch
+        let button = date.buttons.firstMatch
+        XCTAssertTrue(date.isHittable && caption.isHittable && button.isHittable)
+        XCTAssertEqual(caption.label, "Beginn")
+        XCTAssertFalse(button.label.isEmpty)
+        XCTAssertFalse((button.value as? String ?? "").isEmpty)
+        XCTAssertFalse(caption.frame.intersects(button.frame))
         for (index, label) in ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"].enumerated() {
             let day = app.switches["readingPlan.setup.weekday.\(index + 1)"].firstMatch
             XCTAssertTrue(day.isHittable)

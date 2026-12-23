@@ -192,5 +192,8 @@ final class WaitingManageUITests: WaitingUITestCase {
         scrollPageClearOfBarEdges(keepingVisible: reminder)
         XCTAssertTrue(isClearOfBars(reminder))
         try audit("Aufgaben")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(reminder), "The font change scrolled away from the detached reminder")
+        XCTAssertTrue(isClearOfBars(app.buttons[AccessibilityID.Waiting.removeDetached("Steuerbescheid abwarten")].firstMatch))
     }
 }

@@ -14,19 +14,29 @@ struct NowLineTextTests {
     let english = Locale(identifier: "en_US")
 
     @MainActor @Test func resizingKeepsTheOriginalScheduleRowOnlyOnTheSameDay() {
-        let anchor = DayListAnchor()
+        let anchor = ListReadingAnchor<PlanDay>()
         let today = PlanDay(year: 2026, month: 12, day: 23)
         let next = PlanDay(year: 2026, month: 12, day: 24)
         anchor.record("seminar", on: today, at: .large, visible: true)
         anchor.record("lunch", on: today, at: .large, visible: true)
         anchor.record("seminar", on: today, at: .large, visible: false)
         anchor.record("later", on: today, at: .accessibility2, visible: true)
-        #expect(anchor.take(on: today, from: .large) == "lunch")
+        #expect(anchor.take(on: today, from: .large) == AnyHashable("lunch"))
         #expect(anchor.take(on: today, from: .large) == nil)
         #expect(anchor.take(on: next, from: .accessibility2) == nil)
         anchor.record("lunch", on: today, at: .large, visible: true)
         anchor.record("lunch", on: today, at: .large, visible: false)
         #expect(anchor.take(on: today, from: .large) == nil)
+    }
+
+    @MainActor @Test func listAnchorKeepsDistinctIDsAndIgnoresAnotherFilter() {
+        let anchor = ListReadingAnchor<String>()
+        let id = UUID()
+        anchor.record(id, on: "all", at: .small, visible: true)
+        anchor.record(id.uuidString, on: "all", at: .small, visible: false)
+        #expect(anchor.take(on: "all", from: .small) == AnyHashable(id))
+        anchor.record(id, on: "local", at: .large, visible: true)
+        #expect(anchor.take(on: "all", from: .large) == nil)
     }
 
     @Test func time_german_usesTwentyFourHours() {

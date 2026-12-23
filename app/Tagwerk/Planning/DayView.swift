@@ -29,7 +29,7 @@ struct DayView: View {
     @State private var previewOffset: CGFloat = 0
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
-    @State private var readingAnchor = DayListAnchor()
+    @State private var readingAnchor = ListReadingAnchor<PlanDay>()
     @State private var overviewDay: PlanDay?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -280,12 +280,12 @@ struct DayView: View {
                 if rows.isEmpty { Text("Keine Termine").foregroundStyle(.secondaryText) }
                 ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
-                        .modifier(ScheduleReadingPosition(day: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                 }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
                 ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
-                        .modifier(ScheduleReadingPosition(day: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
                 }
                 // Open AI suggestions in list mode (mockup W3).
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in

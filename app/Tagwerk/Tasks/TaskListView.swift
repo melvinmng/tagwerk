@@ -13,6 +13,7 @@ struct TaskListView: View {
     @State private var showsParkedShares = false
     @State private var clipboardMail: ClipboardMail?
     @State private var showsEmptyClipboard = false
+    @State private var readingAnchor = ListReadingAnchor<TaskFilter>()
     @State private var reschedulingItem: TaskItem?
     /// The task whose follow-up date is being moved ("Nachfassen" swipe action).
     @State private var movingFollowUp: TaskItem?
@@ -151,7 +152,8 @@ struct TaskListView: View {
                             row(item, section: section)
                         }
                     } header: {
-                        Text(section.title).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: section.title, style: .subheadline,
+                                          color: UIColor(Color.secondaryText), bold: true)
                     }
                 }
 
@@ -168,10 +170,12 @@ struct TaskListView: View {
                         WaitingSectionHeader(count: waitingCount, isExpanded: waitingExpanded) {
                             withAnimation { environment.settings.waitingSectionExpanded.toggle() }
                         }
+                        .modifier(ListReadingRow(scope: model.filter, rowID: Self.waitingAnchor, anchor: readingAnchor))
                         .id(Self.waitingAnchor)
                     }
                 }
             }
+            .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy))
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
             .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
@@ -313,6 +317,7 @@ struct TaskListView: View {
     private func detachedRow(_ mark: WaitingMarkValue) -> some View {
         DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
                            onRemove: { environment.waiting.removeDetached(mark) })
+            .modifier(ListReadingRow(scope: model.filter, rowID: mark.taskKey, anchor: readingAnchor))
     }
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
@@ -322,6 +327,7 @@ struct TaskListView: View {
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item)) {
             if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
         }
+        .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
         .id(item.id)
         .listRowBackground(model.highlightedTaskID == item.id ? Color.accentColor.opacity(0.25) : nil)

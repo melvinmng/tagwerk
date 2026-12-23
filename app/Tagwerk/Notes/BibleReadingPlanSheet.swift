@@ -101,9 +101,12 @@ struct BibleReadingPlanSheet: View {
                               options: Array(model.fromChapter...max(model.chapterCount, model.fromChapter))) { String($0) }
                     .accessibilityIdentifier("readingPlan.setup.toChapter")
             }
-            DatePicker("Beginn", selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("readingPlan.setup.start")
+            DatePicker(selection: startDateBinding(model), in: today.startDate(in: calendar)..., displayedComponents: .date) {
+                WrappingTextLabel(text: String(localized: "Beginn"), compact: true)
+            }
+            .accessibilityLabel("Beginn")
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("readingPlan.setup.start")
         }
     }
 

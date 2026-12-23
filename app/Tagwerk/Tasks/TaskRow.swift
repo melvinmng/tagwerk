@@ -72,8 +72,8 @@ struct TaskRow: View {
             if let due = item.due, !(waiting != nil && waitingLeads) {
                 HStack(spacing: 4) {
                     if isRecurring { recurrenceMark }
-                    Text(DueText.text(due, now: now, calendar: calendar))
-                        .foregroundStyle(dueColor)
+                    WrappingTextLabel(text: DueText.text(due, now: now, calendar: calendar), style: .caption1,
+                                      color: UIColor(dueColor), compact: true)
                 }
             } else if isRecurring {
                 recurrenceMark
@@ -82,7 +82,7 @@ struct TaskRow: View {
                 Circle()
                     .fill(Color(hex: item.container.colorHex) ?? .accentColor)
                     .frame(width: 7, height: 7)
-                Text(item.container.name)
+                WrappingTextLabel(text: item.container.name, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
             }
             if let progress {
                 Label(TaskRowText.statusText(progress), systemImage: "circle.lefthalf.filled")
@@ -109,9 +109,7 @@ struct TaskRow: View {
 
     @ViewBuilder private var priorityMark: some View {
         if let priority = item.priority {
-            Text(priority.label)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.primary)
+            WrappingTextLabel(text: priority.label, style: .caption2, compact: true, bold: true)
                 .fixedSize()
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
@@ -119,9 +117,12 @@ struct TaskRow: View {
         }
     }
 
-    private var titleLine: Text {
-        guard let titleText else { return Text(displayTitle) }
-        return Text("\(issuePrefix)\(titleText)")
+    @ViewBuilder private var titleLine: some View {
+        if let titleText {
+            Text("\(issuePrefix)\(titleText)")
+        } else {
+            WrappingTextLabel(text: displayTitle)
+        }
     }
 
     /// "#42 " for GitHub issues, otherwise empty.
