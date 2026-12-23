@@ -17,6 +17,28 @@ struct CapacityTextTests {
         return TagwerkCore.capacity(input)
     }
 
+    @Test func windowDoesNotRepeatTheFreeTimeBeforeWork() {
+        let hours = WorkHours(startMinutes: 540, endMinutes: 1080)
+        #expect(CapacityText.workWindow(capacity(now: 200), hours: hours, isAfterWork: false, clock: clock) == "9:00–18:00")
+        #expect(CapacityText.workWindow(capacity(now: 660), hours: hours, isAfterWork: false, clock: clock)
+                == "9:00–18:00 · Ganzer Tag: 8 h frei")
+        #expect(CapacityText.workWindow(capacity(now: 1081), hours: hours, isAfterWork: true, clock: clock)
+                == "9:00–18:00 · Arbeitszeit vorbei · Ganzer Tag: 8 h frei")
+    }
+
+    @Test func daySegmentsAndFreeTimeFillTheWindowExactlyOnce() {
+        let day = capacity(busy: [640..<780], travel: [730..<860], blocks: [800..<910, 870..<930], untimed: 40, count: 2)
+        let occupied = CapacityText.deductions(day).reduce(0) { $0 + $1.minutes(day) }
+        #expect(occupied + day.freeMinutes == day.breakdown.windowMinutes)
+        #expect(CapacityText.deductions(capacity(lunch: false)).isEmpty)
+    }
+
+    @Test func planningControlsShareARowOnlyWhenBothFit() {
+        #expect(PlanningActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [130, 146]))
+        #expect(!PlanningActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [90, 150]))
+        #expect(!PlanningActionLayout.fitsSideBySide(width: 320, gap: 8, idealWidths: [120]))
+    }
+
     /// The day of the 28 Nov report: appointment 12:00–14:00, lunch, six tasks without effort and without a time block.
     private func reportedDay(now: Int? = nil) -> DayCapacity {
         capacity(busy: [720..<840], untimed: 180, count: 6, estimated: 6, now: now)

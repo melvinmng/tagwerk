@@ -33,8 +33,10 @@ struct DayPlanBar: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let batch {
                     preview(batch)
+                    AIPlanBar(scope: .day)
                 } else if let status = dayPlanner.status(on: plan.day, in: plan) {
                     applied(status)
+                    AIPlanBar(scope: .day)
                 } else {
                     idle
                 }
@@ -45,6 +47,8 @@ struct DayPlanBar: View {
                     DayPlanLeftOutSheet(day: plan.day, batchID: batch.id).modifier(UITestAppearance())
                 }
             }
+        } else {
+            AIPlanBar(scope: .day)
         }
     }
 
@@ -68,14 +72,29 @@ struct DayPlanBar: View {
             if let notice = dayPlanner.notice {
                 Text(notice).foregroundStyle(.orangeText)
             }
-            planControl
-            if !dayPlanner.isPlanning {
-                WrappingTextLabel(
-                    text: String(localized: "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest."),
-                    style: .caption1, color: UIColor(Color.secondaryText), identifier: AccessibilityID.DayPlanner.note
-                )
+            let paired = canPairActions
+            let layout = paired ? AnyLayout(PlanningActionLayout()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            layout {
+                planControl
+                if !paired && !dayPlanner.isPlanning { planningNote }
+                AIPlanBar(scope: .day)
             }
+            if paired { planningNote }
         }
+    }
+
+    private var planningNote: some View {
+        WrappingTextLabel(
+            text: String(localized: "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen."),
+            style: .caption1, color: UIColor(Color.secondaryText), identifier: AccessibilityID.DayPlanner.note
+        )
+    }
+
+    /// Only the two idle actions share a line. Results, warnings and login guidance get the full width.
+    private var canPairActions: Bool {
+        environment.ai.isSignedIn && environment.planner.state == .idle && environment.planner.notice == nil
+            && !dayPlanner.isPlanning && !typeSize.isAccessibilitySize
+            && !environment.planning.suggestionBatches.contains { $0.scope == .day && $0.origin == .ai }
     }
 
     @ViewBuilder private var planControl: some View {
@@ -88,11 +107,9 @@ struct DayPlanBar: View {
             Button {
                 Task { await propose() }
             } label: {
-                Label {
-                    WrappingTextLabel(text: String(localized: "Tag planen"), style: .subheadline, color: .tintColor, compact: true)
-                } icon: { Image(systemName: "slider.horizontal.3") }
+                Label("Tag planen", systemImage: "calendar.badge.clock")
             }
-            .buttonStyle(PlanActionStyle())
+            .buttonStyle(PlanningChoiceStyle())
             .disabled(dayPlanner.isUndoing)
             .accessibilityLabel("Tag planen")
             .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)

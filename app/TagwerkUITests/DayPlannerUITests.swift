@@ -293,3 +293,36 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertTrue(after.label.contains("10:00"), "The locked appointment moved by applying: \(after.label)")
     }
 }
+
+/// The two planning choices are independent controls above the schedule. Neither starts a plan on appearance.
+final class PlanningChoicesUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        Self.plannerDayArguments + ["-TagwerkDemoAI"] +
+            (name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : [])
+    }
+
+    func testPlanningChoicesDoNotOverlap() { checkChoices(stacked: false) }
+    func testLargeTextStacksPlanningChoices() { checkChoices(stacked: true) }
+
+    private func checkChoices(stacked: Bool) {
+        openPlannerDay()
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        guard assistant.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing assistant planning control")
+            return
+        }
+        guard revealForTap(planButton) else { return }
+        let ruleFrame = planButton.frame
+        let assistantFrame = assistant.frame
+        XCTAssertGreaterThanOrEqual(ruleFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(assistantFrame.height, 44)
+        XCTAssertFalse(ruleFrame.intersects(assistantFrame))
+        if stacked {
+            XCTAssertGreaterThanOrEqual(assistantFrame.minY, ruleFrame.maxY)
+        } else {
+            XCTAssertEqual(ruleFrame.midY, assistantFrame.midY, accuracy: 2)
+        }
+        XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists)
+        XCTAssertTrue(element(AccessibilityID.DayPlanner.note).exists)
+    }
+}

@@ -8328,7 +8328,18 @@
         }
       }
     },
+    "Arbeitszeit vorbei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working hours over"
+          }
+        }
+      }
+    },
     "Arbeitszeit vorbei · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19399,6 +19410,16 @@
         }
       }
     },
+    "Ganzer Tag: %@ frei": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full day: %@ free"
+          }
+        }
+      }
+    },
     "Ganzes Buch": {
       "localizations": {
         "en": {
@@ -19904,6 +19925,7 @@
       }
     },
     "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -24676,6 +24698,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No suitable alternative in this proposal."
+          }
+        }
+      }
+    },
+    "Keine ungeplanten Aufgaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No unplanned tasks"
           }
         }
       }
@@ -37327,6 +37359,16 @@
         }
       }
     },
+    "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to preview. Confirm to add it to your plan."
+          }
+        }
+      }
+    },
     "Tisch": {
       "localizations": {
         "en": {
@@ -42989,6 +43031,7 @@
       }
     },
     "ab %@ bis %@ · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -43015,6 +43058,7 @@
       }
     },
     "ab jetzt · %@ bis %@ · ganzer Tag %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {

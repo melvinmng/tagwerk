@@ -31,18 +31,57 @@ enum CapacityText {
         return String(localized: "\(duration(capacity.freeMinutes)) frei von \(duration(capacity.availableMinutes))")
     }
 
-    /// What the number counts, as one line: "9:00–18:00 · 1 h Pause · 2 h 20 Termine · 30 min Fahrzeit · 3 h 50 eingeplant".
-    /// Only the parts that occur on the day are named; effort that recurring tasks merely reserve is no part of it.
-    /// `nil` on a day off. `clock` formats minutes since midnight as a time of day.
+    /// One segment for each deduction. The unused part of the track is the free time of the whole day.
+    enum Deduction: CaseIterable {
+        case lunch, events, travel, blocks
+
+        func minutes(_ capacity: DayCapacity) -> Int {
+            switch self {
+            case .lunch: capacity.breakdown.lunchMinutes
+            case .events: capacity.breakdown.eventMinutes
+            case .travel: capacity.breakdown.travelMinutes
+            case .blocks: capacity.plannedMinutes
+            }
+        }
+
+        func label(_ capacity: DayCapacity) -> String {
+            let time = CapacityText.duration(minutes(capacity))
+            return switch self {
+            case .lunch: String(localized: "\(time) Pause")
+            case .events: String(localized: "\(time) Termine")
+            case .travel: String(localized: "\(time) Fahrzeit")
+            case .blocks: String(localized: "\(time) eingeplant")
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .lunch: .orange
+            case .events: .accentColor
+            case .travel: .teal
+            case .blocks: .green
+            }
+        }
+    }
+
+    static func deductions(_ capacity: DayCapacity) -> [Deduction] {
+        Deduction.allCases.filter { $0.minutes(capacity) > 0 }
+    }
+
     static func explanation(_ capacity: DayCapacity, hours: WorkHours?, clock: (Int) -> String) -> String? {
         guard !capacity.isDayOff, let hours else { return nil }
-        let parts = capacity.breakdown
-        var line = ["\(clock(hours.startMinutes))–\(clock(hours.endMinutes))"]
-        if parts.lunchMinutes > 0 { line.append(String(localized: "\(duration(parts.lunchMinutes)) Pause")) }
-        if parts.eventMinutes > 0 { line.append(String(localized: "\(duration(parts.eventMinutes)) Termine")) }
-        if parts.travelMinutes > 0 { line.append(String(localized: "\(duration(parts.travelMinutes)) Fahrzeit")) }
-        if capacity.plannedMinutes > 0 { line.append(String(localized: "\(duration(capacity.plannedMinutes)) eingeplant")) }
-        return line.joined(separator: " · ")
+        let window = "\(clock(hours.startMinutes))–\(clock(hours.endMinutes))"
+        return ([window] + deductions(capacity).map { $0.label(capacity) }).joined(separator: " · ")
+    }
+
+    /// The headline already gives the remaining time. Repeat the total only when it differs.
+    static func workWindow(_ capacity: DayCapacity, hours: WorkHours, isAfterWork: Bool, clock: (Int) -> String) -> String {
+        var parts = ["\(clock(hours.startMinutes))–\(clock(hours.endMinutes))"]
+        if isAfterWork { parts.append(String(localized: "Arbeitszeit vorbei")) }
+        if let remaining = capacity.remainingMinutes, remaining != capacity.freeMinutes {
+            parts.append(String(localized: "Ganzer Tag: \(duration(capacity.freeMinutes)) frei"))
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Hint line under the explanation: the tasks of the day without a time block, their effort and whether they fit into
@@ -101,6 +140,38 @@ enum CapacityText {
         case (0, _): return String(localized: "\(rest) min")
         case (_, 0): return String(localized: "\(hours) h")
         default: return String(localized: "\(hours) h \(String(format: "%02d", rest))")
+        }
+    }
+}
+
+/// The denominator is the entire work window. Lunch, appointments, travel and blocks never overlap here.
+struct DayCapacityBreakdown: View {
+    let capacity: DayCapacity
+
+    var body: some View {
+        let segments = CapacityText.deductions(capacity)
+        let total = capacity.breakdown.windowMinutes
+        if total > 0 && !segments.isEmpty {
+            GeometryReader { proxy in
+                HStack(spacing: 0) {
+                    ForEach(segments, id: \.self) { part in
+                        part.color.frame(width: proxy.size.width * CGFloat(part.minutes(capacity)) / CGFloat(total))
+                    }
+                }
+            }
+            .frame(height: 7)
+            .background(.quaternary)
+            .clipShape(Capsule())
+            .accessibilityHidden(true)
+            ProjectBoardFlowLayout(spacing: 8) {
+                ForEach(segments, id: \.self) { part in
+                    HStack(spacing: 4) {
+                        Circle().fill(part.color).frame(width: 7, height: 7).accessibilityHidden(true)
+                        Text(part.label(capacity)).font(.caption).foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
         }
     }
 }

@@ -13,19 +13,32 @@ struct MonthPagePreview: View {
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 4) {
-            ForEach(DateText.shortStandaloneWeekdaySymbols(calendar: model.calendar), id: \.self) {
-                Text($0).font(.caption2).foregroundStyle(.secondaryText)
-            }
+            MonthWeekdayLabels(calendar: model.calendar)
             ForEach(PlanningModel.monthGridDays(anchor: anchor, calendar: model.calendar), id: \.self) { day in
                 Text("\(day.day)")
                     .font(.callout.weight(day == model.today ? .bold : .regular))
                     .foregroundStyle(day.month == anchor.month ? Color.primary : Color.secondaryText)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(day == model.today ? Color.accentColor : .clear, lineWidth: 2))
-                    .opacity(day.month == anchor.month ? 1 : 0.45)
+                    .lineLimit(1).minimumScaleFactor(0.65)
             }
         }
         .padding(.horizontal)
         .accessibilityHidden(true)
+    }
+}
+
+struct MonthWeekdayLabels: View {
+    let calendar: Calendar
+
+    var body: some View {
+        let short = DateText.shortStandaloneWeekdaySymbols(calendar: calendar)
+        let full = DateText.fullWeekdaySymbols(calendar: calendar)
+        ForEach(short.indices, id: \.self) { index in
+            Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+                .font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityLabel(full[index])
+        }
     }
 }

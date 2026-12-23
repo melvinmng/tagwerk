@@ -142,36 +142,34 @@ struct AIPlanBar: View {
         if suggestions.contains(where: { $0.kind == .dayChange }) {
             Text("„Alle übernehmen“ übernimmt zuerst die längere Arbeitszeit.").font(.caption).foregroundStyle(.secondaryText)
         }
-        HStack(spacing: 10) {
-            if !suggestions.isEmpty {
-                Button {
-                    Task { await planner.acceptAll(scope: scope) }
-                } label: {
-                    Label("Alle übernehmen (\(suggestions.count))", systemImage: "sparkles")
-                }
-                .buttonStyle(.borderedProminent)
+        if !suggestions.isEmpty {
+            Button {
+                Task { await planner.acceptAll(scope: scope) }
+            } label: {
+                Label("Alle übernehmen (\(suggestions.count))", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            PlanningActionLayout {
                 Button("Neu planen") { start() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(PlanningChoiceStyle())
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {
                     Button("Alle Vorschläge besprechen") { discussedBatch = batch.id }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(PlanningChoiceStyle(assistant: true))
                 }
-            } else if retry {
-                Button("Erneut versuchen") { Task { await planner.retry() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.assistantAccent)
-            } else {
-                Button {
-                    start()
-                } label: {
-                    Label(DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
-                                                 leftCount: planning.leftovers(on: planning.anchor).count,
-                                                 calendar: planning.calendar),
-                          systemImage: "sparkles")
-                }
-                .buttonStyle(.bordered)
-                .tint(.assistantAccent)
             }
+        } else if retry {
+            Button("Erneut versuchen") { Task { await planner.retry() } }
+                .buttonStyle(.borderedProminent)
+        } else {
+            Button(action: start) {
+                Label(DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
+                                             leftCount: planning.leftovers(on: planning.anchor).count,
+                                             calendar: planning.calendar),
+                      systemImage: "sparkles")
+            }
+            .buttonStyle(PlanningChoiceStyle(assistant: true))
+            .accessibilityIdentifier("planning.assistant.\(scope.rawValue)")
         }
     }
 

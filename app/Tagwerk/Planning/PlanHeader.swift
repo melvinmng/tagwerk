@@ -169,17 +169,24 @@ struct PlanTitleButton: View {
 /// Control row below the bar (PK2): Tag / Woche / Monat, "Heute" while another period is shown, arrows.
 struct PlanControlRow: View {
     @Bindable var model: PlanningModel
+    let width: CGFloat
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let current = PlanHeaderText.isCurrent(scope: model.scope, anchor: model.anchor, today: model.today, range: model.range)
-        HStack(spacing: 8) {
+        let separate = !current && (typeSize.isAccessibilitySize || (width > 0 && width < 360))
+        let layout = separate ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Picker("Ansicht", selection: $model.scope) {
                 ForEach(PlanScope.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            if !current { PageTodayButton { model.showToday() } }
-            PageArrowCapsule(backLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: -1),
-                             forwardLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: 1)) { model.step($0.step) }
+            HStack(spacing: 8) {
+                if !current { PageTodayButton { model.showToday() }.fixedSize() }
+                if separate { Spacer(minLength: 0) }
+                PageArrowCapsule(backLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: -1),
+                                 forwardLabel: PlanHeaderText.stepLabel(scope: model.scope, direction: 1)) { model.step($0.step) }
+            }
         }
         .padding(.horizontal)
         .padding(.bottom, 6)

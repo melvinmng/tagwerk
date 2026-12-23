@@ -122,7 +122,13 @@ struct PlanView: View {
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
-            .safeAreaBar(edge: .top) { PlanControlRow(model: model) }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                PlanControlRow(model: model, width: windowWidth)
+                    .background(Color(.systemBackground))
+                    .overlay(alignment: .bottom) { Divider() }
+            }
+            .toolbarBackground(Color(.systemBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .modifier(notices)
             .navigationTitle("Planen")
             .toolbarTitleDisplayMode(.inline)

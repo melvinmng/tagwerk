@@ -5,6 +5,7 @@ import TagwerkCore
 /// all-day events on top, the timed events and time blocks in order, planned tasks without a time and deadlines; drop targets.
 struct WeekView: View {
     @Bindable var model: PlanningModel
+    @State private var drawerHandleHeight: CGFloat = 58
     let onOpenTask: (TaskID) -> Void
     let onShowTask: (TaskID) -> Void
     let menuActions: (TaskItem) -> TaskMenuActions
@@ -52,7 +53,7 @@ struct WeekView: View {
                 AIPlanBar(scope: .week)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -94,23 +95,12 @@ struct WeekView: View {
                     }
                     if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty && plan.suggestions.isEmpty
                         && incomingMoves(to: plan.day).isEmpty {
-                        Text(targetedDay == plan.day ? "Hier ablegen" : "–").foregroundStyle(.secondaryText).font(.caption)
+                        Text(targetedDay == plan.day ? "Hier ablegen" : "Nichts geplant")
+                            .foregroundStyle(.secondaryText).font(.subheadline)
                     }
                 } header: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(plan.day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day()))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(plan.day == model.today ? Color.accentColor : .primary)
-                            Spacer()
-                            Text(CapacityText.summaryWithUntimed(plan.capacity))
-                                .font(.caption)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
-                        }
-                        CapacityBar(capacity: plan.capacity)
-                    }
-                    .textCase(nil)
+                    WeekDayHeader(plan: plan, calendar: model.calendar, isToday: plan.day == model.today)
+                        .textCase(nil)
                 }
                 .dropDestination(for: String.self) { keys, _ in
                     let ids = keys.compactMap(TaskID.init(key:))
@@ -121,9 +111,10 @@ struct WeekView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: model.unplanned.isEmpty ? 0 : 56) }
-        .overlay(alignment: .bottom) { UnplannedDrawer(model: model) }
-        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: model.unplanned.isEmpty ? 0 : drawerHandleHeight + 8)
+        }
+        .overlay(alignment: .bottom) { UnplannedDrawer(model: model, handleHeight: $drawerHandleHeight) }
     }
 
     // MARK: Rows
@@ -181,5 +172,37 @@ struct DeadlineLine: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Keep the date legible next to long capacity and overload summaries, also while paging.
+struct WeekDayHeader: View {
+    let plan: DayPlan
+    let calendar: Calendar
+    let isToday: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stacked = typeSize.isAccessibilitySize || plan.capacity.untimedCount > 0
+        VStack(alignment: .leading, spacing: 5) {
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+            layout {
+                Text(plan.day.startDate(in: calendar).formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isToday ? Color.accentColor : Color.primary)
+                    .fixedSize(horizontal: !stacked, vertical: true)
+                if !stacked { Spacer(minLength: 0) }
+                Text(CapacityText.summaryWithUntimed(plan.capacity))
+                    .font(.caption)
+                    .multilineTextAlignment(stacked ? .leading : .trailing)
+                    .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if plan.capacity.plannedMinutes > 0 { CapacityBar(capacity: plan.capacity) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

@@ -4600,5 +4600,9 @@
   "Auf %@ legen": "Move to %@",
   "Daten und Freigaben": "Data and permissions",
   "Aufgaben und Planung": "Tasks and planning",
-  "Geteilte Mails": "Shared emails"
+  "Geteilte Mails": "Shared emails",
+  "Arbeitszeit vorbei": "Working hours over",
+  "Ganzer Tag: %@ frei": "Full day: %@ free",
+  "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen.": "Tap to preview. Confirm to add it to your plan.",
+  "Keine ungeplanten Aufgaben": "No unplanned tasks"
 }

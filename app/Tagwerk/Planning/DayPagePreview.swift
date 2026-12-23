@@ -42,15 +42,7 @@ struct WeekPagePreview: View {
                 }
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(plan.day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day()))
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(CapacityText.summaryWithUntimed(plan.capacity)).font(.caption)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
-                        }
-                        CapacityBar(capacity: plan.capacity)
+                        WeekDayHeader(plan: plan, calendar: model.calendar, isToday: plan.day == model.today)
                         weekRows(of: plan)
                     }
                 }

@@ -64,6 +64,17 @@ struct UnplannedDrawerRequestTests {
         #expect(planning.unplannedDrawerRequestIsOpen)
     }
 
+    @Test func drawerFitsViewportAndReservesSpaceForLargeLabels() {
+        for available: CGFloat in [155, 290, 420, 890] {
+            for handle: CGFloat in [58, 112, 165] {
+                let heights = UnplannedDrawer.Height.allCases.map { $0.points(available: available, handle: handle) }
+                #expect(heights == heights.sorted())
+                #expect(heights.first == min(handle, available))
+                #expect(heights.allSatisfy { $0 <= available })
+            }
+        }
+    }
+
     @Test func drawerHeight_opensACollapsedDrawer_andLeavesAnOpenOneAlone() {
         #expect(UnplannedDrawer.Height.collapsed.afterRequest == .medium)
         #expect(UnplannedDrawer.Height.medium.afterRequest == .medium)

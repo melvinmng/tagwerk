@@ -43,6 +43,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var scrollFrame: CGRect = .zero
     @State private var panelHeaderMinY: CGFloat = .greatestFiniteMagnitude
     @State private var panelBodyHeight: CGFloat = 0
+    @State private var panelTitleHeight: CGFloat = 52
     @State private var scrollPosition = ScrollPosition()
     /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
@@ -102,7 +103,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
         .onScrollPhaseChange { _, phase in if phase == .interacting { userScrolled = true } }
-        .contentMargins(.bottom, 80, for: .scrollContent)  // room for the collapsed panel
+        .contentMargins(.bottom, max(80, panelTitleHeight + 20), for: .scrollContent)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
         .scrollDisabled(isDragging || taskDrag != nil)
         .onChange(of: isDragging || taskDrag != nil) { _, locked in isLocked.wrappedValue = locked }
@@ -312,6 +313,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             let dragging = taskDrag != nil
             VStack(spacing: 0) {
                 panelHeader(planned)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelTitleHeight = $0 }
                 if panelExpanded {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
@@ -373,24 +375,29 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 Image(systemName: panelExpanded ? "chevron.down" : "chevron.up").foregroundStyle(.secondaryText)
             }
             .padding(.horizontal, 14)
+            .padding(.vertical, 6)
             .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("planning.day.untimed")
+        .accessibilityValue(panelExpanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
     }
 
     @ViewBuilder
     private func panelHeaderLabels(count: Int, minutes: Int) -> some View {
+        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+        if count > 0 {
+            Text(minutes > 0 ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
+                .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
+        }
         if !toSchedule.isEmpty {
             let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
             Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
         }
-        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
-        Text(toSchedule.isEmpty ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
-            .font(.subheadline).foregroundStyle(.secondaryText)
         if !openToday.isEmpty {
-            Text(toSchedule.isEmpty ? "+\(openToday.count) offen" : "+\(openToday.count)").font(.caption).foregroundStyle(.secondaryText)
+            Text("\(openToday.count) offen").font(.caption).foregroundStyle(.secondaryText)
         }
         if !followUps.isEmpty {
             Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
@@ -594,15 +601,14 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             Text(events.isEmpty ? "Termine antippen, um sie auszuwählen"
                  : "\(events.count) ausgewählt · „Frei“ gibt \(CapacityText.duration(model.freedMinutes(of: events, in: plan))) frei")
                 .font(.subheadline)
-            HStack {
+            ProjectBoardFlowLayout(spacing: 8) {
                 Button("Alle Termine") { selection = Set(plan.events.filter { !$0.isAllDay }.map(\.id)) }
-                Spacer()
                 Button("Belegt") { askOrApplyFree(free: false) }.buttonStyle(.bordered).disabled(events.isEmpty)
                 Button("Auf Frei setzen") { askOrApplyFree(free: true) }.buttonStyle(.borderedProminent).disabled(events.isEmpty)
             }
         }
         .padding(12)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func askOrApplyFree(free: Bool) {
@@ -624,24 +630,25 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     // MARK: Lunch bar (L1) and merge suggestions (M1)
 
     private var lunchBar: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 6) {
             let range = changedLunch ?? model.lunch(on: plan.day)
             Text(DayPanelText.lunchLine(range, day: plan.day, today: model.today, calendar: model.calendar))
                 .font(.subheadline)
-            Spacer()
-            Button("Für alle Tage") {
-                Task { await model.applyLunchToAllDays(from: plan.day) }
-                withAnimation { lunchChanged = false }
+            ProjectBoardFlowLayout(spacing: 8) {
+                Button("Für alle Tage") {
+                    Task { await model.applyLunchToAllDays(from: plan.day) }
+                    withAnimation { lunchChanged = false }
+                }
+                .buttonStyle(.bordered)
+                Button("Widerrufen") {
+                    Task { await model.resetLunch(on: plan.day) }
+                    withAnimation { lunchChanged = false }
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .buttonStyle(.bordered)
-            Button("Widerrufen") {
-                Task { await model.resetLunch(on: plan.day) }
-                withAnimation { lunchChanged = false }
-            }
-            .buttonStyle(.borderedProminent)
         }
         .padding(10)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 16))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         .task(id: lunchChanged) {
             guard lunchChanged else { return }
             try? await Task.sleep(for: .seconds(8))
@@ -665,7 +672,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                    isOn: Binding(get: { alwaysMerge.contains(suggestion.id) },
                                  set: { on in if on { alwaysMerge.insert(suggestion.id) } else { alwaysMerge.remove(suggestion.id) } }))
                 .font(.caption)
-            HStack {
+            ProjectBoardFlowLayout(spacing: 8) {
                 Button("Getrennt lassen") {
                     Task { await model.decideMerge(suggestion, merge: false, always: alwaysMerge.contains(suggestion.id)) }
                 }
