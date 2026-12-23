@@ -114,7 +114,7 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
     func testCalculator() throws { try inspect("calculator", title: "Rechner") }
     func testRecurring() throws { try inspect("recurring", title: "Wiederkehrend") }
-    func testSuggestions() throws { try inspect("suggestions", title: "Vorschlag übernehmen", largeText: true) }
+    func testSuggestions() throws { try inspect("suggestions", title: "Gewohnheiten auswählen", largeText: true) }
     func testCategories() throws { try inspect("categories", title: "Kategorien") }
     func testRecipeNotes() throws { try inspect("recipeNotes", title: "Andere Notiz wählen", largeText: true) }
     func testBibleTime() throws { try inspect("bibleTime", title: "Zeit", largeText: true) }

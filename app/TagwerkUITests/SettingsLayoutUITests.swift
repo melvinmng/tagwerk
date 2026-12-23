@@ -59,7 +59,13 @@ final class ModuleSettingsLayoutUITests: SettingsLayoutTestCase {
     func testCapture() throws { try inspect(.capture) }
     func testRoutines() throws { try inspect(.routines) }
     func testBibleStudy() throws { try inspect(.bibleStudy) }
-    func testHabits() throws { try inspect(.habits) }
+    func testHabits() throws {
+        try inspect(.habits)
+        let choices = app.buttons["Gewohnheiten auswählen"].firstMatch
+        XCTAssertTrue(choices.isHittable)
+        choices.tap()
+        XCTAssertTrue(app.navigationBars["Gewohnheiten auswählen"].waitForExistence(timeout: Self.timeout))
+    }
     func testNotes() throws { try inspect(.notes) }
     func testFriends() throws { try inspect(.friends) }
     func testFinance() throws { try inspect(.finance) }

@@ -4228,6 +4228,16 @@
         }
       }
     },
+    "%lld von %lld ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld selected"
+          }
+        }
+      }
+    },
     "%lld von %lld ausgewählt · %@": {
       "localizations": {
         "en": {
@@ -20977,6 +20987,16 @@
         }
       }
     },
+    "Gewohnheiten auswählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose habits"
+          }
+        }
+      }
+    },
     "Gewohnheiten bearbeiten": {
       "localizations": {
         "en": {
@@ -35768,6 +35788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Default demand per list"
+          }
+        }
+      }
+    },
+    "Standard-Checkliste einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert default checklist"
           }
         }
       }

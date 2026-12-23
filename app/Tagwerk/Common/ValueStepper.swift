@@ -93,12 +93,13 @@ struct ValueStepper: View {
         VStack(alignment: .leading, spacing: 4) {
             rowLayout {
                 WrappingTextLabel(text: String(localized: title), compact: true)
-                Spacer(minLength: 8)
+                if !stacksControls { Spacer(minLength: 4) }
                 HStack(spacing: 4) {
                     valueView
                     stepButton("minus", direction: -1, label: "Weniger").disabled(value <= range.lowerBound)
                     stepButton("plus", direction: 1, label: "Mehr").disabled(value >= range.upperBound)
                 }
+                .layoutPriority(1)
             }
             if let hint = model.hint {
                 Text(hint).font(.footnote).foregroundStyle(.secondaryText)
@@ -118,9 +119,11 @@ struct ValueStepper: View {
         }
     }
 
-    /// Title and controls side by side, one below the other at accessibility text sizes so nothing is cut off.
+    /// Keep a number with its unit and let the title use the full row at larger text sizes.
+    private var stacksControls: Bool { prominent || dynamicTypeSize >= .xxLarge }
+
     private var rowLayout: AnyLayout {
-        prominent || dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout())
+        stacksControls ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))
     }
 
     @ViewBuilder private var valueView: some View {
@@ -148,7 +151,7 @@ struct ValueStepper: View {
                 }
                     .allowsHitTesting(false)
                     .padding(.horizontal, 6)
-                    .frame(minWidth: 44, minHeight: 36)
+                    .frame(minWidth: 44, minHeight: 44)
                     .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
                     .contentShape(Rectangle())
             }
@@ -161,7 +164,7 @@ struct ValueStepper: View {
             step(direction)
         } label: {
             Image(systemName: symbol)
-                .frame(width: 44, height: 36)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

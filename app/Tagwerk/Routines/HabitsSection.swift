@@ -20,7 +20,7 @@ struct HabitsSection: View {
         let counter = shownCounter(rows)
         Section {
             if model.habits.isEmpty {
-                Button { creating = true } label: { Label("Gewohnheit anlegen", systemImage: "plus.circle") }
+                Button { creating = true } label: { FormActionLabel("Gewohnheit anlegen", systemImage: "plus.circle") }
             } else if rows.isEmpty {
                 Text("An diesem Tag ist keine Gewohnheit aktiv.").foregroundStyle(.secondaryText)
             }

@@ -5,7 +5,6 @@ import TagwerkCore
 /// weekdays, like the alarms of the clock app.
 struct BibleStudySettingsView: View {
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @State private var editing: BibleStudyReminderTime?
     @State private var isAdding = false
@@ -15,11 +14,14 @@ struct BibleStudySettingsView: View {
         let times = settings.bibleStudyReminderTimes
         Form {
             Section {
-                Picker("Bible Study anbieten", selection: $settings.bibleStudyOffer) {
-                    Text("Im Tagesabschluss").tag(BibleStudyOffer.evening)
-                    Text("Im Tagesstart").tag(BibleStudyOffer.morning)
-                    Text("In beiden").tag(BibleStudyOffer.both)
-                    Text("Nirgends").tag(BibleStudyOffer.never)
+                FormChoiceRow(title: "Bible Study anbieten", selection: $settings.bibleStudyOffer,
+                              options: BibleStudyOffer.allCases) { offer in
+                    switch offer {
+                    case .evening: String(localized: "Im Tagesabschluss")
+                    case .morning: String(localized: "Im Tagesstart")
+                    case .both: String(localized: "In beiden")
+                    case .never: String(localized: "Nirgends")
+                    }
                 }
             } footer: {
                 Text("Wo die Zeile „Bible Study starten“ in den Routinen steht. Das Tagebuch steht im Tagesabschluss.")
@@ -27,7 +29,7 @@ struct BibleStudySettingsView: View {
 
             Section {
                 Toggle("Erinnerung", isOn: reminderBinding)
-                if settings.bibleStudyReminderEnabled, environment.routineNotifications.authorization != .authorized { notificationHint }
+                if settings.bibleStudyReminderEnabled, environment.routineNotifications.authorization != .authorized { RoutineNotificationHint() }
             } footer: {
                 Text("Übernommene Zeiten ändern sich nicht von selbst. Entfällt an Tagen mit abgeschlossener Sitzung. Tagwerk plant die Erinnerung für die nächsten 3 Tage und füllt sie nach, sobald du die App öffnest.")
             }
@@ -117,25 +119,6 @@ struct BibleStudySettingsView: View {
                 await environment.routineNotifications.reschedule()
             }
         })
-    }
-
-    @ViewBuilder
-    private var notificationHint: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Mitteilungen sind für Tagwerk nicht erlaubt. Ohne Erlaubnis erinnert nur die Zeile in „Planen“.", systemImage: "bell.slash")
-                .font(.footnote).foregroundStyle(.secondaryText)
-            Button(environment.routineNotifications.authorization == .notDetermined ? "Mitteilungen erlauben" : "Mitteilungen in den Einstellungen") {
-                if environment.routineNotifications.authorization == .notDetermined {
-                    Task {
-                        await environment.notifications.requestAuthorization()
-                        await environment.routineNotifications.reschedule()
-                    }
-                } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                    openURL(url)
-                }
-            }
-            .frame(minHeight: 44, alignment: .leading)
-        }
     }
 }
 
