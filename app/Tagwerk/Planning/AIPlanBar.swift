@@ -177,7 +177,7 @@ struct AIPlanBar: View {
                     .buttonStyle(PlanningChoiceStyle())
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {
                     Button("Alle Vorschläge besprechen") { discussedBatch = batch.id }
-                        .buttonStyle(PlanningChoiceStyle(assistant: true))
+                        .buttonStyle(PlanningChoiceStyle(tone: .assistant))
                 }
             }
         } else if retry {
@@ -195,11 +195,11 @@ struct AIPlanBar: View {
                     HStack(spacing: 8) {
                         Image(systemName: "sparkles")
                         WrappingTextLabel(text: title, style: .subheadline, color: UIColor(Color.assistantAccent),
-                                          compact: true, bold: true)
+                                          compact: true, bold: true, alignment: .center)
                     }
                 }
             }
-            .buttonStyle(PlanningChoiceStyle(assistant: true))
+            .buttonStyle(PlanningChoiceStyle(tone: .assistant))
             .accessibilityLabel(title)
             .accessibilityIdentifier("planning.assistant.\(scope.rawValue)")
         }

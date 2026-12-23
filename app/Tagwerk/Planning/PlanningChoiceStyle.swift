@@ -2,11 +2,28 @@ import SwiftUI
 
 struct PlanningChoiceStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    var assistant = false
+    enum Tone { case standard, assistant, prominent }
+
+    var tone: Tone = .standard
+
+    private var ink: Color {
+        switch tone {
+        case .standard: .primary
+        case .assistant: .assistantAccent
+        case .prominent: Color(.systemBackground)
+        }
+    }
+
+    private var surface: Color {
+        switch tone {
+        case .standard: Color.secondary.opacity(0.13)
+        case .assistant: Color.assistantAccent.opacity(0.12)
+        case .prominent: .primary
+        }
+    }
 
     func makeBody(configuration: Configuration) -> some View {
-        let ink = assistant ? Color.assistantAccent : Color.primary
-        return configuration.label
+        configuration.label
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -14,8 +31,7 @@ struct PlanningChoiceStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background((assistant ? ink : Color.secondary).opacity(assistant ? 0.12 : 0.13),
-                        in: RoundedRectangle(cornerRadius: 13))
+            .background(surface, in: RoundedRectangle(cornerRadius: 13))
             .contentShape(Rectangle())
             .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
     }

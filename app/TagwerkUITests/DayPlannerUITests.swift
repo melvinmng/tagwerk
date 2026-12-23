@@ -297,6 +297,24 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: "Planen › Morgen")
     }
 
+    func testPlanningChoicesStayTogetherAfterApplying() throws {
+        openPlannerDay()
+        planTheDay()
+        let discard = app.buttons[AccessibilityID.DayPlanner.discard].firstMatch
+        guard revealForTap(applyButton) else { return }
+        XCTAssertEqual(applyButton.frame.width, discard.frame.width, accuracy: 2)
+        XCTAssertFalse(applyButton.frame.intersects(discard.frame))
+        try Self.exportLayout(app, screen: "Planen › Anwenden und Verwerfen")
+        applyThePlan()
+        guard revealForTap(planButton) else { return }
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        XCTAssertTrue(assistant.isHittable)
+        XCTAssertEqual(planButton.frame.midY, assistant.frame.midY, accuracy: 2)
+        XCTAssertEqual(planButton.frame.width, assistant.frame.width, accuracy: 2)
+        XCTAssertLessThanOrEqual(undoButton.frame.maxY, planButton.frame.minY)
+        try Self.exportLayout(app, screen: "Planen › Planung nach Übernahme")
+    }
+
     func testLargeTextStacksPlanningChoices() throws { try checkChoices(stacked: true) }
 
     func testEnglishDarkModeOnACrowdedDay() throws { try checkChoices(stacked: false) }
