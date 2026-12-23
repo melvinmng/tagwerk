@@ -241,8 +241,43 @@ extension WakeStep {
         }
     }
 
+    /// Both the fixed example in the editor and each random puzzle use these operands.
+    func calculation(left: Int, right: Int) -> (prompt: String, answer: String) {
+        let first = left + (difficulty - 1) * 13
+        if difficulty < 4 {
+            let second = right * difficulty
+            return ("\(first) + \(second)", String(first + second))
+        }
+        return ("\(first) × \(right)", String(first * right))
+    }
+
+    func missingSign(left: Int, right: Int, plus: Bool) -> String {
+        let first = left + (difficulty - 1) * 13
+        let second = right * difficulty
+        return String(localized: "\(first)  ?  \(second) = \(plus ? first + second : first - second)")
+    }
+
+    var challengeExample: String? {
+        switch kind {
+        case .math:
+            let question = calculation(left: 6, right: 7).prompt
+            return String(localized: "Beispiel · \(question) = ?")
+        case .symbol:
+            let question = missingSign(left: 6, right: 7, plus: true)
+            return String(localized: "Beispiel · \(question)")
+        case .memory: return String(localized: "Merke dir die markierten Felder.")
+        case .colors: return String(localized: "Finde die goldenen Felder.")
+        default: return nil
+        }
+    }
+
     var phrase: String {
-        ["Guten Morgen", "Heute starte ich wach", "Der Tag beginnt mit Licht", "Ich nehme mir heute Zeit für mich",
-         "Mit einem klaren Kopf beginne ich diesen neuen Tag"][difficulty - 1]
+        switch difficulty {
+        case 1: String(localized: "Guten Morgen")
+        case 2: String(localized: "Heute starte ich wach")
+        case 3: String(localized: "Der Tag beginnt mit Licht")
+        case 4: String(localized: "Ich nehme mir heute Zeit für mich")
+        default: String(localized: "Mit einem klaren Kopf beginne ich diesen neuen Tag")
+        }
     }
 }

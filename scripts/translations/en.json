@@ -4714,5 +4714,11 @@
   "Deadline-Markierung entfernt": "Deadline flag removed",
   "Markierung und Zuordnungen wiederherstellen": "Restore the flag and linked events",
   "Bisherige Deadline": "Previous deadline",
-  "In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.": "In the app, you choose the duration before starting. Siri, Control Center and Shortcuts always use the values above."
+  "In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.": "In the app, you choose the duration before starting. Siri, Control Center and Shortcuts always use the values above.",
+  "Beispiel · %@ = ?": "Example · %@ = ?",
+  "Beispiel · %@": "Example · %@",
+  "Heute starte ich wach": "I am awake and ready",
+  "Der Tag beginnt mit Licht": "The day begins with light",
+  "Ich nehme mir heute Zeit für mich": "I will make time for myself today",
+  "Mit einem klaren Kopf beginne ich diesen neuen Tag": "I am starting this new day with a clear mind"
 }

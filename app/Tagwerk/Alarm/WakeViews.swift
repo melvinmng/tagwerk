@@ -752,6 +752,42 @@ enum WakeRequirements {
     }
 }
 
+/// Tile challenges show the actual grid size and the number of targets. The positions are illustrative.
+private struct WakeChallengeIllustration: View {
+    let step: WakeStep
+
+    var body: some View {
+        if step.kind == .colors || step.kind == .memory {
+            let count = step.difficulty + 1
+            let memory = step.kind == .memory
+            Canvas { context, size in
+                let targets = [3, 10, 17, 9, 21, 12].prefix(count)
+                let pitch = size.width / 5
+                for cell in 0..<25 {
+                    let center = CGPoint(x: (CGFloat(cell % 5) + 0.5) * pitch,
+                                         y: (CGFloat(cell / 5) + 0.5) * pitch)
+                    let bounds = CGRect(x: center.x - pitch / 2, y: center.y - pitch / 2, width: pitch, height: pitch)
+                    let tile = Path(roundedRect: bounds.insetBy(dx: 1, dy: 1), cornerRadius: 1.5)
+                    let active = targets.contains(cell)
+                    context.fill(tile, with: .color(active ? Daylight.gold : .white.opacity(0.23)))
+                    if active && memory {
+                        context.fill(Path(ellipseIn: bounds.insetBy(dx: 3, dy: 3)), with: .color(Daylight.ink))
+                    }
+                }
+            }
+            .frame(width: 45, height: 45)
+            .padding(7)
+            .background(Daylight.night, in: RoundedRectangle(cornerRadius: 14))
+        } else {
+            Image(systemName: step.kind.symbol)
+                .font(.title2.weight(.semibold))
+                .frame(minWidth: 48, minHeight: 48)
+                .foregroundStyle(Color.accentColor)
+                .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
+}
+
 struct WakeStepEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var step: WakeStep
@@ -763,15 +799,15 @@ struct WakeStepEditor: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                     : AnyLayout(HStackLayout(spacing: 12))
                 layout {
-                    Image(systemName: step.kind.symbol)
-                        .font(.title2.weight(.semibold))
-                        .frame(minWidth: 48, minHeight: 48)
-                        .foregroundStyle(Color.accentColor)
-                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                    WakeChallengeIllustration(step: step)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 5) {
                         WrappingTextLabel(text: step.challengeSummary, style: .title3,
                                           identifier: "wake.challenge.summary", bold: true)
+                        if let example = step.challengeExample {
+                            WrappingTextLabel(text: example, style: .subheadline, color: UIColor(Color.secondaryText),
+                                              identifier: "wake.challenge.example")
+                        }
                         if let missing = step.missingSetup {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Image(systemName: "exclamationmark.triangle")

@@ -169,8 +169,6 @@ struct WakePuzzle: View {
     }
     @Environment(\.dynamicTypeSize) private var typeSize
     private var level: Int { step.difficulty }
-    private var first: Int { left + (level - 1) * 13 }
-    private var second: Int { right * level }
     @State private var shapeAid = false
 
     private var correction: String {
@@ -187,11 +185,11 @@ struct WakePuzzle: View {
             case .colors, .memory: grid
             case .typing: input(step.phrase, solution: step.phrase)
             case .math:
-                if level < 4 { input("\(first) + \(second)", solution: String(first + second)) }
-                else { input("\(first) × \(right)", solution: String(first * right)) }
+                let question = step.calculation(left: left, right: right)
+                input(question.prompt, solution: question.answer)
             case .symbol:
                 let plus = seed.isMultiple(of: 2)
-                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)")
+                Text(step.missingSign(left: left, right: right, plus: plus))
                     .font(.largeTitle.bold()).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.5)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility2)

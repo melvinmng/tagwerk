@@ -19,6 +19,15 @@ class ChallengeLayoutTestCase: UITestCase {
         XCTAssertTrue(difficulty.isHittable)
         XCTAssertEqual(difficulty.buttons.count, 5)
         try AuditAllowlist.audit(app, screen: "Wecker › \(kind)", for: [.textClipped])
+        if kind == "math" {
+            let example = app.descendants(matching: .any)["wake.challenge.example"].firstMatch
+            XCTAssertTrue(example.waitForExistence(timeout: Self.timeout))
+            difficulty.buttons["4"].firstMatch.tap()
+            eventually("The editor should show multiplication on level 4") { example.label.contains("45 × 7") }
+            try Self.exportLayout(app, screen: "Wecker › Rechnen · Stufe 4")
+            difficulty.buttons["2"].firstMatch.tap()
+            eventually("The editor should return to addition on level 2") { example.label.contains("19 + 14") }
+        }
         let preview = app.buttons["Challenge testen"].firstMatch
         for _ in 0..<8 {
             if preview.exists && preview.frame.midY < app.frame.maxY { break }
@@ -55,6 +64,23 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
     func testMath() throws { try inspect("math") }
     func testSymbol() throws { try inspect("symbol", largeText: true) }
     func testMemory() throws { try inspect("memory") }
+
+    func testEnglishTypingShowsTheSelectedPhraseInThePreview() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "challenge.typing", "-AppleLanguages", "(en)", "-AppleLocale", "en_GB"])
+        let difficulty = app.segmentedControls["wake.challenge.difficulty"].firstMatch
+        guard difficulty.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing difficulty picker") }
+        difficulty.buttons["5"].firstMatch.tap()
+        let phrase = "I am starting this new day with a clear mind"
+        let summary = app.descendants(matching: .any)["wake.challenge.summary"].firstMatch
+        eventually("Missing English typing prompt") { summary.exists && summary.label == phrase }
+        try AuditAllowlist.audit(app, screen: "Alarms › Typing · Level 5", for: [.textClipped])
+        let preview = app.buttons["Try challenge"].firstMatch
+        scrollTo(preview)
+        preview.tap()
+        XCTAssertTrue(app.navigationBars["Preview"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts[phrase].firstMatch.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Alarms › Preview › Typing · Level 5", for: [.textClipped, .contrast])
+    }
 }
 
 final class PhysicalChallengeLayoutUITests: ChallengeLayoutTestCase {

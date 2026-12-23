@@ -20,6 +20,19 @@ struct WakeTests {
         }
     }
 
+    @Test(arguments: 1...5) func calculationExamplesMatchAlarmPuzzles(level: Int) throws {
+        let step = WakeStep(kind: .math, difficulty: level)
+        let example = try #require(step.challengeExample)
+        let question = step.calculation(left: 6, right: 7)
+        #expect(question.prompt == ["6 + 7", "19 + 14", "32 + 21", "45 × 7", "58 × 7"][level - 1])
+        #expect(question.answer == ["13", "33", "53", "315", "406"][level - 1])
+        #expect(example.contains(question.prompt))
+        let sign = WakeStep(kind: .symbol, difficulty: level)
+        let signExample = try #require(sign.challengeExample)
+        #expect(signExample.contains(sign.missingSign(left: 6, right: 7, plus: true)))
+        #expect(sign.missingSign(left: 6, right: 7, plus: false).hasSuffix("= \([-1, 5, 11, 17, 23][level - 1])"))
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!

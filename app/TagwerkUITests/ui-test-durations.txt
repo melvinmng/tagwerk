@@ -131,6 +131,6 @@ PluginLayoutUITests 685
 PreferenceSettingsLayoutUITests 310
 PrivacyLayoutUITests 755
 ProposalLayoutUITests 425
-PuzzleLayoutUITests 225
+PuzzleLayoutUITests 270
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 290

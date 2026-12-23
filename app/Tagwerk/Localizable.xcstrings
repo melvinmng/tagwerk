@@ -10360,6 +10360,26 @@
         }
       }
     },
+    "Beispiel · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · %@"
+          }
+        }
+      }
+    },
+    "Beispiel · %@ = ?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example · %@ = ?"
+          }
+        }
+      }
+    },
     "Beispiele in Minuten": {
       "localizations": {
         "en": {
@@ -13159,6 +13179,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The search text needs at least two characters."
+          }
+        }
+      }
+    },
+    "Der Tag beginnt mit Licht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The day begins with light"
           }
         }
       }
@@ -22325,6 +22355,16 @@
         }
       }
     },
+    "Heute starte ich wach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am awake and ready"
+          }
+        }
+      }
+    },
     "Heute telefoniert": {
       "localizations": {
         "en": {
@@ -22738,6 +22778,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "I would like to discuss how my progress has been since my last goals and whether they still fit."
+          }
+        }
+      }
+    },
+    "Ich nehme mir heute Zeit für mich": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I will make time for myself today"
           }
         }
       }
@@ -28291,6 +28341,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "With a title, the probe calculates what the event costs."
+          }
+        }
+      }
+    },
+    "Mit einem klaren Kopf beginne ich diesen neuen Tag": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am starting this new day with a clear mind"
           }
         }
       }
