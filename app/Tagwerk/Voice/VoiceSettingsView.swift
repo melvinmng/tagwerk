@@ -122,6 +122,7 @@ struct VoiceSettingsView: View {
             }
         }
         .navigationTitle("Spracheingabe und Vorlesen")
+        .navigationBarTitleDisplayMode(.inline)
         .opaqueNavigationBar()
         .task { await refresh() }
         // Voices are downloaded in the iOS settings: the list is read again when the user comes back.

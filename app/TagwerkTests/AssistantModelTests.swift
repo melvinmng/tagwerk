@@ -490,11 +490,16 @@ struct AssistantGitHubCardTests {
         #expect(nobody.change.hasSuffix("Not assigned to anyone"))
     }
 
-    @Test func describe_otherSources_stayAsBefore() async {
+    @Test func describe_otherSourcesShowTheDestinationInTheChosenLanguage() async {
         let model = await make()
         let local = ToolCall(id: "c1", name: "create_task", arguments: Data(
             #"{"title":"Neu","due":null,"priority":"P2","minutes":null,"notes":null,"source":"local","repository":null,"project_ids":null,"assignees":null}"#.utf8))
-        #expect(model.describe(local).change == "Neue Aufgabe · local · P2")
+        #expect(model.describe(local).change == "Neue Aufgabe · Lokal · P2")
+        #expect(model.describe(local, language: .english).change == "New task · Local · P2")
+        let reminders = ToolCall(id: "c2", name: "create_task", arguments: Data(
+            #"{"title":"Test","source":"reminders"}"#.utf8))
+        #expect(model.describe(reminders).change == "Neue Aufgabe · Erinnerungen")
+        #expect(model.describe(reminders, language: .english).change == "New task · Reminders")
     }
 
     @Test func assignsBeyondMe_onlyForIssuesWithOthersOrNoOne() {

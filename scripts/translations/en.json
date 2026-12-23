@@ -4713,5 +4713,6 @@
   "Öffnet die KI-Einstellungen.": "Opens AI settings.",
   "Deadline-Markierung entfernt": "Deadline flag removed",
   "Markierung und Zuordnungen wiederherstellen": "Restore the flag and linked events",
-  "Bisherige Deadline": "Previous deadline"
+  "Bisherige Deadline": "Previous deadline",
+  "In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.": "In the app, you choose the duration before starting. Siri, Control Center and Shortcuts always use the values above."
 }
