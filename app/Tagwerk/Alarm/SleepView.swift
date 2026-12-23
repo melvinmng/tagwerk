@@ -135,8 +135,18 @@ struct SleepView: View {
                     Button("Aufzeichnung beenden") { session.stop() }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                 } else {
-                    Toggle(isOn: $session.sound) { Label("Regenrauschen", systemImage: "cloud.rain") }
-                    Toggle(isOn: $session.recording) { Label("Schnarchen erkennen", systemImage: "waveform") }
+                    Toggle(isOn: $session.sound) {
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Regenrauschen"))
+                        } icon: { Image(systemName: "cloud.rain") }
+                    }
+                    .accessibilityLabel("Regenrauschen")
+                    Toggle(isOn: $session.recording) {
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Schnarchen erkennen"))
+                        } icon: { Image(systemName: "waveform") }
+                    }
+                    .accessibilityLabel("Schnarchen erkennen")
                     if let error = session.error {
                         Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
                         if session.recording && AVAudioApplication.shared.recordPermission == .denied {
@@ -153,7 +163,10 @@ struct SleepView: View {
                     }.buttonStyle(.borderedProminent).controlSize(.large)
                 }
             } footer: {
-                Text("Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert.")
+                WrappingTextLabel(
+                    text: String(localized: "Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert."),
+                    style: .footnote, color: UIColor(Color.secondaryText)
+                )
             }
             .disabled(session.busy)
             if !session.nights.isEmpty {

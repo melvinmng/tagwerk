@@ -4640,5 +4640,7 @@
   "%@%@": "%1$@%2$@",
   "Mit KI planen · %lld von heute": "Plan with AI · %lld from today",
   "Woche mit KI planen": "Plan week with AI",
-  "Monat mit KI planen": "Plan month with AI"
+  "Monat mit KI planen": "Plan month with AI",
+  "Uhrzeit, Wiederholung und Challenges": "Time, repeat and challenges",
+  "Einmalig · %@": "One time · %@"
 }

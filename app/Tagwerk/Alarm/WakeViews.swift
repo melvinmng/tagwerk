@@ -122,7 +122,25 @@ struct WakeList: View {
             }
             Section {
                 if !selecting {
-                    Button { draft = WakePlan() } label: { Label("Neuer Wecker", systemImage: "plus") }
+                    if entries.isEmpty {
+                        Button { draft = WakePlan() } label: {
+                            DaylightHeader(title: String(localized: "Neuer Wecker"),
+                                           detail: String(localized: "Uhrzeit, Wiederholung und Challenges"))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Neuer Wecker")
+                        .accessibilityHint("Uhrzeit, Wiederholung und Challenges")
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                    } else {
+                        Button { draft = WakePlan() } label: {
+                            Label {
+                                WrappingTextLabel(text: String(localized: "Neuer Wecker"), color: UIColor(Color.accentColor))
+                            } icon: { Image(systemName: "plus") }
+                        }
+                        .accessibilityLabel("Neuer Wecker")
+                    }
                 }
             } footer: {
                 if selecting {
@@ -131,7 +149,12 @@ struct WakeList: View {
             }
             if !selecting {
                 TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
-                NavigationLink("Schlaf & Geräusche") { SleepView() }
+                NavigationLink { SleepView() } label: {
+                    Label {
+                        WrappingTextLabel(text: String(localized: "Schlaf & Geräusche"))
+                    } icon: { Image(systemName: "moon.stars.fill") }
+                }
+                .accessibilityLabel("Schlaf & Geräusche")
             }
             if let error = store.error { Text(error) }
         }
@@ -158,7 +181,7 @@ struct WakeList: View {
         .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
             get: { alarmFailure != nil }, set: { if !$0 { alarmFailure = nil } }
         )) { Button("OK") {} } message: { Text(alarmFailure ?? "") }
-        .sheet(item: $draft) { WakeEditor(plan: $0) }
+        .sheet(item: $draft) { WakeEditor(plan: $0).modifier(UITestAppearance()) }
     }
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
@@ -277,8 +300,8 @@ struct TomorrowAlarm: View {
     let day: Date
     @State private var draft: WakePlan?
     var body: some View {
-        Section("Wecker für morgen") {
-            let next = WakeStore.shared.next(on: day)
+        let next = WakeStore.shared.next(on: day)
+        Section {
             Button {
                 draft = next?.0.editingOccurrence(on: day) ?? WakePlan(date: day)
             } label: {
@@ -293,10 +316,25 @@ struct TomorrowAlarm: View {
                         Image(systemName: "pencil").accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
-                } else { Label("Wecker hinzufügen", systemImage: "alarm") }
+                } else {
+                    let date = day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            WrappingTextLabel(text: String(localized: "Wecker für morgen"), color: UIColor(Color.accentColor), bold: true)
+                            WrappingTextLabel(text: String(localized: "Einmalig · \(date)"), style: .subheadline,
+                                              color: UIColor(Color.secondaryText))
+                        }
+                        .padding(.vertical, 4)
+                    } icon: { Image(systemName: "sunrise.fill") }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Wecker für morgen")
+                    .accessibilityValue(Text("Einmalig · \(date)"))
+                }
             }
+        } header: {
+            if next != nil { Text("Wecker für morgen") }
         }
-        .sheet(item: $draft) { WakeEditor(plan: $0, once: true) }
+        .sheet(item: $draft) { WakeEditor(plan: $0, once: true).modifier(UITestAppearance()) }
     }
 }
 
@@ -484,11 +522,32 @@ struct WakeEditor: View {
     private var stepList: some View {
         List {
             ForEach(plan.options.steps) { step in
-                LabeledContent(step.kind.name, value: "\(step.repetitions)×")
-                    .accessibilityIdentifier("wake.row.\(step.kind.rawValue)")
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        deleteChallenge(step)
+                HStack(spacing: 12) {
+                    if !textSize.isAccessibilitySize {
+                        Image(systemName: step.kind.symbol)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 40, height: 40)
+                            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                            .accessibilityHidden(true)
                     }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(step.kind.name).font(.headline)
+                        Text(step.missingSetup ?? step.challengeSummary)
+                            .font(.subheadline)
+                            .foregroundStyle(step.missingSetup == nil ? Color.secondaryText : Color.orangeText)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Text("\(step.repetitions)×").font(.subheadline.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(.secondaryText).fixedSize()
+                }
+                .padding(.vertical, 5)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("wake.row.\(step.kind.rawValue)")
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    deleteChallenge(step)
+                }
             }
             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
             Button("Keine Challenge", role: .destructive) { removeSteps(plan.options.steps) }

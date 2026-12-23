@@ -230,7 +230,7 @@ struct WakePuzzle: View {
                 Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
                     .foregroundStyle(Daylight.gold)
             }
-            TextField("Antwort", text: $answer)
+            TextField("Antwort", text: $answer, prompt: Text("Antwort").foregroundStyle(.white.opacity(0.82)))
                 .font(.title2.monospacedDigit()).multilineTextAlignment(.center)
                 .padding().background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
                 .overlay {
@@ -241,9 +241,14 @@ struct WakePuzzle: View {
                 .keyboardType(step.kind == .math ? .numberPad : .default)
                 .onSubmit { check(answer == solution) }
             Button { check(answer == solution) } label: {
-                Text("Prüfen").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.borderedProminent).foregroundStyle(Daylight.ink)
-                .disabled(answer.isEmpty)
+                Text("Prüfen").font(.headline)
+                    .foregroundStyle(answer.isEmpty ? Color.white.opacity(0.84) : Daylight.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(answer.isEmpty ? Color.white.opacity(0.1) : Daylight.gold, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(answer.isEmpty)
         }
     }
 

@@ -29,6 +29,13 @@ final class PluginLayoutUITests: UITestCase {
 
     func testAlarmAndSleep() throws {
         try inspect("Wecker")
+        XCTAssertTrue(app.buttons["wake.add"].firstMatch.isHittable)
+        tapButton("Wecker für morgen")
+        let tomorrow = app.navigationBars["Nur morgen"]
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Nur morgen")
+        tomorrow.buttons["Abbrechen"].tap()
+        waitUntilGone(tomorrow)
         let sleep = app.buttons["Schlaf & Geräusche"].firstMatch
         scrollTo(sleep)
         sleep.tap()

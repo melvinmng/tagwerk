@@ -16001,6 +16001,16 @@
         }
       }
     },
+    "Einmalig · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One time · %@"
+          }
+        }
+      }
+    },
     "Einmalposten": {
       "localizations": {
         "en": {
@@ -38193,6 +38203,16 @@
         }
       }
     },
+    "Uhrzeit, Wiederholung und Challenges": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time, repeat and challenges"
+          }
+        }
+      }
+    },
     "Ultra": {
       "localizations": {
         "en": {
@@ -40270,6 +40290,7 @@
       }
     },
     "Wecker hinzufügen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

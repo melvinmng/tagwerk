@@ -4,7 +4,7 @@ enum Daylight {
     static let gold = Color(red: 1, green: 0.81, blue: 0.56)
     static let ink = Color(red: 0.07, green: 0.10, blue: 0.23)
     static let night = LinearGradient(colors: [ink, Color(red: 0.16, green: 0.21, blue: 0.4),
-                                                Color(red: 0.34, green: 0.20, blue: 0.34)],
+                                                Color(red: 0.16, green: 0.27, blue: 0.37)],
                                       startPoint: .topLeading, endPoint: .bottomTrailing)
     static let sunrise = LinearGradient(colors: [gold, Color(red: 1, green: 0.94, blue: 0.82)],
                                         startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -60,7 +60,9 @@ private struct DaylightScene: View {
                     hill.addLine(to: CGPoint(x: size.width, y: size.height))
                     hill.addLine(to: CGPoint(x: 0, y: size.height))
                     hill.closeSubpath()
-                    let colors: [Color] = evening ? [.indigo, .purple, Daylight.ink] : [.orange, .pink, Daylight.ink]
+                    let colors: [Color] = evening
+                        ? [Color(red: 0.45, green: 0.55, blue: 0.82), Color(red: 0.25, green: 0.38, blue: 0.66), Daylight.ink]
+                        : [.orange, Color(red: 0.78, green: 0.37, blue: 0.16), Daylight.ink]
                     context.fill(hill, with: .color(colors[layer].opacity(0.75)))
                 }
             }
