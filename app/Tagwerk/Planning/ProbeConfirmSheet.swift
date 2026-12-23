@@ -6,6 +6,7 @@ import TagwerkCore
 /// in words. The button here is the only place that writes, and it asks the model to check the calendar once more before it does
 /// (`EventProbeModel.confirmAccept`). There is no "Verwerfen" here: "Zurück zur Probe" closes only this sheet.
 struct ProbeConfirmSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: EventProbeModel
     let result: ProbeResult?
     let calendar: Calendar
@@ -52,7 +53,12 @@ struct ProbeConfirmSheet: View {
 
     private var eventSection: some View {
         Section {
-            Label {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "calendar.badge.plus")
+                        .foregroundStyle(Color.probeText)
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     let schedule = EventScheduleText(start: draft.start, end: draft.end, allDay: draft.isAllDay, calendar: calendar)
                     WrappingTextLabel(text: draft.title, style: .headline)
@@ -62,11 +68,6 @@ struct ProbeConfirmSheet: View {
                         WrappingTextLabel(text: place, style: .subheadline, color: UIColor(Color.secondaryText))
                     }
                 }
-            } icon: {
-                Image(systemName: "calendar.badge.plus")
-                    .foregroundStyle(Color.probeText)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityHidden(true)
             }
         }
     }

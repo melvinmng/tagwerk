@@ -120,8 +120,12 @@ struct EventProbeAlternativesText {
     /// "Frei an dem Tag 4 h 35 → 3 h 45" for the day of the draft; `nil` when the day is not in the impact.
     func freeTimeChange(_ impact: ProbeImpact, on day: PlanDay) -> String? {
         guard let entry = impact.days.first(where: { $0.day == day }) else { return nil }
-        let before = CapacityText.duration(max(0, entry.before.freeMinutes))
-        let after = CapacityText.duration(max(0, entry.after.freeMinutes))
+        // A time can wrap onto the next line, but its hour or minute unit must follow the number.
+        func duration(_ minutes: Int) -> String {
+            CapacityText.duration(max(0, minutes)).replacingOccurrences(of: " ", with: "\u{00a0}")
+        }
+        let before = duration(entry.before.freeMinutes)
+        let after = duration(entry.after.freeMinutes)
         return String(localized: "Frei an dem Tag \(before) → \(after)")
     }
 
