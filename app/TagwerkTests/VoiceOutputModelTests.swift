@@ -81,6 +81,33 @@ struct VoiceOutputModelTests {
         #expect(model.speakingID == VoiceOutputModel.sampleID(voiceID: nil))
     }
 
+    @Test func aLateActivationCannotStartAStoppedOrReplacedSample() {
+        let model = makeModel()
+        audio.delaysReading = true
+        model.speakSample(voiceID: nil, language: .german)
+        model.stop()
+        model.speakSample(voiceID: nil, language: .german)
+        audio.pendingReadings.removeFirst()()
+        #expect(speaker.spoken.isEmpty)
+        audio.pendingReadings.removeFirst()()
+        #expect(speaker.spoken.count == 1)
+        model.stop()
+        #expect(audio.currentMode == nil)
+    }
+
+    @Test func anAlarmRetainsPlaybackWhenTheVoiceSampleIsStillPreparing() throws {
+        let model = makeModel()
+        audio.delaysReading = true
+        var endings: [VoiceOutputModel.Ending] = []
+        model.speak(id: "late", text: "Test", explicit: true, fallback: .english) { endings.append($0) }
+        try audio.activate(.alarm)
+        audio.pendingReadings.removeFirst()()
+        #expect(speaker.spoken.isEmpty)
+        #expect(audio.currentMode == .alarm)
+        #expect(model.speakingID == nil)
+        #expect(endings == [.notSpoken])
+    }
+
     @Test func sample_secondTapOnTheSameRowStops() {
         let model = makeModel()
         model.speakSample(voiceID: "de.default", language: .german)

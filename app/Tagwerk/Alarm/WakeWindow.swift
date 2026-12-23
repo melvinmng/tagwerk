@@ -69,7 +69,10 @@ struct WakePresentation: ViewModifier {
 
     private func presentWakeAlarm() {
         let run = WakeStore.shared.active
-        if run != nil && environment.voiceMode.isRunning { environment.voiceMode.end() }
+        if run != nil {
+            if environment.voiceMode.isRunning { environment.voiceMode.end() }
+            environment.voiceOutput.stop()
+        }
         WakeWindow.shared.show(run)
     }
 }

@@ -27,6 +27,9 @@ protocol VoiceAudioSession: AnyObject, Sendable {
     func activate(_ mode: VoiceAudioMode) throws
     /// Deactivates only when `mode` is still the active one.
     func deactivate(_ mode: VoiceAudioMode)
+    /// Keep a sample's start, stop and replacement in the same order as the user's taps.
+    @MainActor func prepareReading(_ mode: VoiceAudioMode, ready: @escaping @MainActor @Sendable (Bool) -> Void)
+    func endReading(_ mode: VoiceAudioMode)
 }
 
 extension VoiceAudioSession {
@@ -36,15 +39,35 @@ extension VoiceAudioSession {
 final class SystemVoiceAudioSession: VoiceAudioSession, @unchecked Sendable {
     static let shared = SystemVoiceAudioSession()
     private let mode = Mutex<VoiceAudioMode?>(nil)
+    private let readingQueue = DispatchQueue(label: "local.tagwerk.voice.reading", qos: .userInitiated)
 
     var currentMode: VoiceAudioMode? { mode.withLock { $0 } }
 
     func activate(_ mode: VoiceAudioMode) throws {
+        _ = try activate(mode, forReading: false)
+    }
+
+    private func activate(_ mode: VoiceAudioMode, forReading: Bool) throws -> Bool {
         try self.mode.withLock { current in
-            guard Self.reconfigures(requested: mode, current: current) else { return }
+            // A recording or alarm may have started while this sample was queued.
+            if forReading, current == .recording || current?.isAlarm == true { return false }
+            guard Self.reconfigures(requested: mode, current: current) else { return true }
             try configure(mode)
             current = mode
+            return true
         }
+    }
+
+    @MainActor
+    func prepareReading(_ mode: VoiceAudioMode, ready: @escaping @MainActor @Sendable (Bool) -> Void) {
+        readingQueue.async { [self] in
+            let activated = (try? activate(mode, forReading: true)) == true
+            DispatchQueue.main.async { ready(activated) }
+        }
+    }
+
+    func endReading(_ mode: VoiceAudioMode) {
+        readingQueue.async { [self] in deactivate(mode) }
     }
 
     /// An alarm takes priority even over a conversation. Its speech challenge must not switch to record-only.
