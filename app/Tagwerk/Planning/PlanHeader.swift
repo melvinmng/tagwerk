@@ -53,7 +53,10 @@ enum PlanHeaderText {
                 // A cross-year interval can include two four-digit years even when the style only asks for day and month.
                 var compact = Date.FormatStyle.dateTime.day().month(.defaultDigits).locale(locale)
                 compact.timeZone = calendar.timeZone
-                candidates.append("\(first.formatted(compact))–\(last.formatted(compact))")
+                let interval = "\(first.formatted(compact))–\(last.formatted(compact))"
+                candidates.append(interval)
+                // Some locales keep zero padding even with default digits. Preserve field order and separators.
+                candidates.append(interval.replacing(/\b0(?=[1-9])/, with: ""))
             }
         case .month:
             candidates.append(start.formatted(.dateTime.month(.abbreviated).locale(locale)))

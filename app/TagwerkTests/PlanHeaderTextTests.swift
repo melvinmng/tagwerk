@@ -22,6 +22,18 @@ struct PlanHeaderTextTests {
         #expect(PlanHeaderText.titleCandidates(scope: .month, anchor: today, range: week, calendar: calendar) == ["November", "Nov"])
     }
 
+    @Test func compactNewYearWeekPreservesTheLocalDateOrder() {
+        let start = PlanDay(year: 2026, month: 12, day: 28)
+        let range = start...start.adding(days: 6, calendar: calendar)
+        func narrowTitle(_ locale: String) -> String {
+            PlanHeaderText.displayedTitle(scope: .week, anchor: start, range: range, calendar: calendar,
+                                          largeText: true, availableWidth: 90, locale: Locale(identifier: locale),
+                                          width: tenPerCharacter)
+        }
+        #expect(narrowTitle("en_GB") == "28/12–3/1")
+        #expect(narrowTitle("en_US") == "12/28–1/3")
+    }
+
     @Test func displayedTitle_isFixedPerScopeAndShortWithLargeText() {
         let thursday = PlanDay(year: 2026, month: 11, day: 19)
         func shown(_ scope: PlanScope, large: Bool) -> String {
