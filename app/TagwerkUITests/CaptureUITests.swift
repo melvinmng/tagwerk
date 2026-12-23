@@ -3,7 +3,10 @@ import XCTest
 final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        let large = name.contains("NutrientCard") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        return Self.morningClockArguments + large
+    }
 
     /// The budget line of the day head, one element: "Noch etwa 1.480 Kilokalorien: Ziel 2.300, plus 260 aktiv, minus etwa 1.340 gegessen".
     private var budgetLine: XCUIElement {
@@ -175,6 +178,32 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         tapButton("Rückgängig")
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
+    }
+
+    func testNutrientCardKeepsAmountsAndDisclosureAccessible() throws {
+        tab("Erfassen")
+        let toggle = app.buttons["nutrientCard.toggle"].firstMatch
+        dragUpUntilHittable(toggle)
+        guard toggle.exists && toggle.isHittable else { return XCTFail("Missing nutrient disclosure") }
+        let target = app.frame.height * 0.32
+        for _ in 0..<2 where abs(toggle.frame.midY - target) > 40 {
+            dragPageSlowly(by: target - toggle.frame.midY)
+            waitUntilScreenIsStable()
+        }
+        let initialLabel = toggle.label
+        XCTAssertTrue(["Mehr", "Weniger"].contains(initialLabel))
+        let alternate = initialLabel == "Mehr" ? "Weniger" : "Mehr"
+        let carbs = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Kohlenhydrate'")).firstMatch
+        for label in [initialLabel, alternate] {
+            eventually("Nutrient card did not reach \(label)") { toggle.exists && toggle.label == label }
+            waitUntilScreenIsStable()
+            XCTAssertTrue(isClearOfBars(toggle))
+            XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+            XCTAssertTrue(carbs.exists && carbs.isHittable)
+            try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
+            toggle.tap()
+        }
+        eventually("Nutrient disclosure did not return to its initial state") { toggle.label == initialLabel }
     }
 
     func testWeeklyStepsShowTheConnectedDailyAverage() throws {

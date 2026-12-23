@@ -197,9 +197,8 @@ struct WeekReviewView: View {
                 macroRow("Kohlenhydrate", mean: review.averageCarbs, days: review.carbsDays, goal: review.averageGoalCarbs, review: review)
                 macroRow("Fett", mean: review.averageFat, days: review.fatDays, goal: review.averageGoalFat, review: review)
                 ForEach(nutrients, id: \.self) { nutrient in
-                    LabeledContent(nutrient.displayName) {
-                        Text(Self.nutrientText(nutrient, review: review)).monospacedDigit()
-                    }
+                    NutrientAmountLabel(title: nutrient.displayName, value: Self.nutrientText(nutrient, review: review))
+                        .accessibilityElement(children: .combine)
                 }
             } header: { header("Nährwerte", review) } footer: {
                 Text("Tagesmittel aus den Tagen, an denen der Wert bekannt ist. Mahlzeiten ohne Angabe fehlen in der Summe, das Mittel liegt dann eher zu niedrig.").foregroundStyle(.secondaryText)
@@ -207,10 +206,10 @@ struct WeekReviewView: View {
         }
     }
 
-    private func macroRow(_ title: LocalizedStringKey, mean: Double?, days: Int, goal: Int?, review: WeekReview) -> some View {
-        LabeledContent(title) {
-            Text(IntakeFormat.weekMacro(mean: mean, days: days, goal: goal, estimated: review.hasEstimate)).monospacedDigit()
-        }
+    private func macroRow(_ title: LocalizedStringResource, mean: Double?, days: Int, goal: Int?, review: WeekReview) -> some View {
+        let value = IntakeFormat.weekMacro(mean: mean, days: days, goal: goal, estimated: review.hasEstimate)
+        return NutrientAmountLabel(title: String(localized: title), value: value)
+            .accessibilityElement(children: .combine)
     }
 
     /// "Ø 22 / 30 g an 3 Tagen", or "–" when no day knows the value (never 0).

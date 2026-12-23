@@ -12,15 +12,24 @@ struct NutrientCardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            AdaptiveValueRow {
                 Text("Nährwerte").font(.headline)
-                Spacer()
+            } value: {
                 if hasFurtherRows {
-                    Button(expanded ? "Weniger" : "Mehr") { withAnimation(.snappy) { expanded.toggle() } }
+                    Button {
+                        withAnimation(.snappy) { expanded.toggle() }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(expanded ? String(localized: "Weniger") : String(localized: "Mehr"))
+                            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                                .font(.caption.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
                         .font(.subheadline)
-                        // Borderless: only the button reacts, not the whole card row.
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("nutrientCard.toggle")
+                        .minimumTapTarget()
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("nutrientCard.toggle")
                 }
             }
             ForEach(shownRows) { row in
@@ -34,15 +43,8 @@ struct NutrientCardView: View {
 
     private func bar(_ row: NutrientRow) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(verbatim: row.title).font(.subheadline)
-                Spacer(minLength: 8)
-                Text(verbatim: row.valueText)
-                    .font(.subheadline).monospacedDigit()
-                    .foregroundStyle(row.isOverLimit ? Color.orangeText : Color.secondaryText)
-                    .multilineTextAlignment(.trailing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            NutrientAmountLabel(title: row.title, value: row.valueText, isOverLimit: row.isOverLimit)
+                .font(.subheadline)
             if let progress = row.progress {
                 ProgressView(value: min(1, max(0, progress))).tint(row.isOverLimit ? .orange : Self.tint(row.kind))
             }
@@ -65,5 +67,33 @@ struct NutrientCardView: View {
             case .salt: .gray
             }
         }
+    }
+}
+
+/// Keep the measurement, goal and unit together when the name needs more room.
+struct NutrientAmountLabel: View {
+    let title: String
+    let value: String
+    var isOverLimit = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(verbatim: title).fixedSize()
+                Spacer(minLength: 12)
+                amount.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: title)
+                amount
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var amount: some View {
+        Text(verbatim: value).monospacedDigit()
+            .foregroundStyle(isOverLimit ? Color.orangeText : Color.secondaryText)
     }
 }
