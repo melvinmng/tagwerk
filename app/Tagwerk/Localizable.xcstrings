@@ -1261,6 +1261,7 @@
       }
     },
     "%@ · abgewählt, bleibt „%@“": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -1288,6 +1289,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · next %2$@"
+          }
+        }
+      }
+    },
+    "%@ · archiviert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · archived"
           }
         }
       }
@@ -6005,6 +6016,16 @@
         }
       }
     },
+    "Abweichendes Jahr hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a year with a different amount"
+          }
+        }
+      }
+    },
     "Addition": {
       "localizations": {
         "en": {
@@ -6573,7 +6594,18 @@
         }
       }
     },
+    "Alle Jahre anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all years"
+          }
+        }
+      }
+    },
     "Alle Monate": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7284,6 +7316,16 @@
         }
       }
     },
+    "Andere Kategorie wählen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose another category"
+          }
+        }
+      }
+    },
     "Andere Liste wählen": {
       "localizations": {
         "en": {
@@ -7741,6 +7783,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sign in under Settings › AI"
+          }
+        }
+      }
+    },
+    "Annahme verwenden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use assumption"
           }
         }
       }
@@ -10628,6 +10680,16 @@
         }
       }
     },
+    "Bleibt unverändert · Vorschlag „%@“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unchanged · Suggested “%@”"
+          }
+        }
+      }
+    },
     "Blockende": {
       "localizations": {
         "en": {
@@ -12349,6 +12411,7 @@
       }
     },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12359,6 +12422,7 @@
       }
     },
     "Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn später ändern.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14547,6 +14611,16 @@
         }
       }
     },
+    "Dieser Ordner selbst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder itself"
+          }
+        }
+      }
+    },
     "Dieser Stand lässt sich danach nicht mehr zurückholen.": {
       "localizations": {
         "en": {
@@ -15091,6 +15165,16 @@
         }
       }
     },
+    "Eigener Unterordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subfolder of this folder"
+          }
+        }
+      }
+    },
     "Ein": {
       "localizations": {
         "en": {
@@ -15187,6 +15271,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Another day turns the block into a move. It stays a suggestion until you accept it."
+          }
+        }
+      }
+    },
+    "Ein eigener Betrag ersetzt auch den Restwert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A custom amount also replaces the residual value."
           }
         }
       }
@@ -15327,6 +15421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear text"
+          }
+        }
+      }
+    },
+    "Eingaben prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check inputs"
           }
         }
       }
@@ -16856,6 +16960,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fallback voice"
+          }
+        }
+      }
+    },
+    "Ersetzt am %@ · %@ → %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces balance on %@ · %@ → %@"
           }
         }
       }
@@ -19662,6 +19776,16 @@
         }
       }
     },
+    "Geschlossen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        }
+      }
+    },
     "Geschlossen (nicht geplant): %@": {
       "localizations": {
         "en": {
@@ -20324,6 +20448,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the proposal is changed. It is carried out only when you confirm the card."
+          }
+        }
+      }
+    },
+    "Geöffnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
           }
         }
       }
@@ -22290,6 +22424,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show in Plan"
+          }
+        }
+      }
+    },
+    "In Prognose einbeziehen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include in forecast"
           }
         }
       }
@@ -27723,6 +27867,16 @@
         }
       }
     },
+    "Nachtrag am %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backdated balance on %@ · %@"
+          }
+        }
+      }
+    },
     "Name": {
       "localizations": {
         "en": {
@@ -28133,6 +28287,16 @@
         }
       }
     },
+    "Neuer Stand am %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New balance on %@ · %@"
+          }
+        }
+      }
+    },
     "Neuer Termin": {
       "localizations": {
         "en": {
@@ -28269,6 +28433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not applied"
+          }
+        }
+      }
+    },
+    "Nicht berücksichtigt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluded"
           }
         }
       }
@@ -28728,6 +28902,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No balance yet"
+          }
+        }
+      }
+    },
+    "Noch kein aktives Konto zum Verknüpfen. Du kannst den Betrag manuell eintragen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active account to link yet. You can enter the amount manually."
           }
         }
       }
@@ -29295,6 +29479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter number"
+          }
+        }
+      }
+    },
+    "Nur Abweichungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overrides only"
           }
         }
       }
@@ -30410,6 +30604,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Folder not found."
+          }
+        }
+      }
+    },
+    "Ordner nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder unavailable"
+          }
+        }
+      }
+    },
+    "Ordner oder Pfad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Folder or path"
           }
         }
       }
@@ -34426,6 +34640,16 @@
         }
       }
     },
+    "Stand vom %@ bleibt %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The balance on %@ remains %@."
+          }
+        }
+      }
+    },
     "Stand von %@ geladen": {
       "localizations": {
         "en": {
@@ -35234,6 +35458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Symbol"
+          }
+        }
+      }
+    },
+    "Systemordner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System folder"
           }
         }
       }
@@ -36528,6 +36762,26 @@
         }
       }
     },
+    "Tilgungsplan öffnen · %lld Monate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open repayment schedule · %lld months"
+          }
+        }
+      }
+    },
+    "Tilgungsplan öffnen · 1 Monat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open repayment schedule · 1 month"
+          }
+        }
+      }
+    },
     "Timer, Dauer": {
       "localizations": {
         "en": {
@@ -36821,6 +37075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meeting with %@ logged for today."
+          }
+        }
+      }
+    },
+    "Treffen prüfen · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review meetings · %lld"
           }
         }
       }
@@ -40850,6 +41114,16 @@
         }
       }
     },
+    "Ziel in 600 Monaten nicht erreicht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal not reached within 600 months"
+          }
+        }
+      }
+    },
     "Ziel ohne weitere Raten erreicht.": {
       "localizations": {
         "en": {
@@ -41156,6 +41430,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "At a time of day"
+          }
+        }
+      }
+    },
+    "Zu viele Ordnerebenen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many folder levels"
           }
         }
       }
@@ -44574,6 +44858,7 @@
       }
     },
     "wie angenommen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -45657,12 +45942,32 @@
         }
       }
     },
+    "„%@“ bleibt unverändert, Vorschlag „%@“, nicht ausgewählt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” stays unchanged, suggested “%@”, not selected"
+          }
+        }
+      }
+    },
     "„%@“ endgültig löschen?": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Delete “%@” permanently?"
+          }
+        }
+      }
+    },
+    "„%@“ ist abgewählt. Der Artikel bleibt unverändert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” is deselected. The item will stay unchanged."
           }
         }
       }

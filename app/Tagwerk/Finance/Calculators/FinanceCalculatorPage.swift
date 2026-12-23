@@ -26,19 +26,46 @@ struct FinanceCalculatorPage: View {
 
     var body: some View {
         let current = evaluation
-        Form {
-            if showsUnreadableNotice {
-                Label("Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.",
-                      systemImage: "exclamationmark.triangle")
+        let calculated = (try? current.get()).flatMap { try? $0.calculate() }
+        ScrollViewReader { reader in
+            Form {
+                if showsUnreadableNotice {
+                    Label("Diese gespeicherte Rechnung kann nicht geladen werden. Die Felder wurden neu geöffnet.",
+                          systemImage: "exclamationmark.triangle")
+                }
+                Section { inputFields } header: { Text("Annahmen").foregroundStyle(Color.primary) }
+                Section { results(current, calculated: calculated) } header: {
+                    Text("Ergebnis").foregroundStyle(Color.primary)
+                }
+                .id("calculatorDetails")
+                if case .success(let parameters) = current {
+                    Section { FinanceFormulaSection(parameters: parameters) }
+                }
+                Section {
+                    WrappingTextLabel(text: String(localized: "Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung."),
+                                      style: .footnote)
+                }
             }
-            Section { inputFields } header: { Text("Annahmen").foregroundStyle(Color.primary) }
-            Section { results(current) } header: { Text("Ergebnis").foregroundStyle(Color.primary) }
-            if case .success(let parameters) = current {
-                Section { FinanceFormulaSection(parameters: parameters) }
-            }
-            Section {
-                WrappingTextLabel(text: String(localized: "Rechenbeispiel zu deinen Annahmen, keine Anlage-, Steuer- oder Rechtsberatung."),
-                                  style: .footnote)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    withAnimation { reader.scrollTo("calculatorDetails", anchor: .top) }
+                } label: {
+                    HStack {
+                        summary(current, calculated: calculated)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.down")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("financeCalculator.summary")
+                .background(.bar)
             }
         }
         .navigationTitle(kind.title)
@@ -112,7 +139,8 @@ struct FinanceCalculatorPage: View {
             percent(.discountRate)
             Toggle("Je Jahr eintragen", isOn: $draft.usesAnnualPayments)
             if draft.usesAnnualPayments, let years = Int(draft.fields[.years, default: ""]), (1...40).contains(years) {
-                CashFlowSeriesEditor(years: years, annualPayments: $draft.annualPayments)
+                CashFlowSeriesEditor(years: years, surplus: draft.fields[.surplus] ?? "",
+                                     residual: draft.fields[.residual] ?? "", annualPayments: $draft.annualPayments)
             }
         case .purchasingPower:
             money(.amount)
@@ -121,12 +149,42 @@ struct FinanceCalculatorPage: View {
         }
     }
 
-    @ViewBuilder private func results(_ result: Result<FinanceCalculatorParameters, FinanceCalculatorInputIssue>) -> some View {
+    @ViewBuilder private func summary(_ input: Result<FinanceCalculatorParameters, FinanceCalculatorInputIssue>,
+                                      calculated: FinanceCalculatorResult?) -> some View {
+        if let calculated {
+            switch calculated {
+            case .savingsPlan(let plan):
+                LabeledContent("Endwert", value: FinanceText.calculatorMoney(plan.futureValue))
+            case .requiredRate(.reachedWithoutRates), .requiredMonths(.some(0)):
+                Text("Ziel ohne weitere Raten erreicht.")
+            case .requiredRate(.rate(let rate)):
+                LabeledContent("Nötige Monatsrate", value: FinanceText.calculatorMoney(rate))
+            case .requiredMonths(.some(let months)):
+                LabeledContent("Nötige Dauer", value: FinanceText.duration(months))
+            case .requiredMonths(.none):
+                Text("Ziel in 600 Monaten nicht erreicht")
+            case .loan(let loan):
+                LabeledContent("Monatsrate", value: FinanceText.calculatorMoney(loan.monthlyPayment))
+            case .investment(let investment):
+                LabeledContent("Kapitalwert", value: FinanceText.calculatorMoney(investment.netPresentValue))
+            case .purchasingPower(let value, _):
+                LabeledContent("Kaufkraft in heutigen Euro", value: FinanceText.calculatorMoney(value))
+            }
+        } else if case .failure(let issue) = input {
+            Text("Eingaben prüfen")
+                .accessibilityHint(FinanceText.calculatorIssue(issue, kind: kind))
+        } else {
+            Text("Prüfe die Beträge, Prozentsätze und die Laufzeit.")
+        }
+    }
+
+    @ViewBuilder private func results(_ result: Result<FinanceCalculatorParameters, FinanceCalculatorInputIssue>,
+                                      calculated: FinanceCalculatorResult?) -> some View {
         switch result {
         case .failure(let issue):
             WrappingTextLabel(text: FinanceText.calculatorIssue(issue, kind: kind), identifier: "financeCalculator.inputIssue")
         case .success(let parameters):
-            if let calculated = try? parameters.calculate() {
+            if let calculated {
                 resultValues(calculated, parameters: parameters)
             } else {
                 Text("Prüfe die Beträge, Prozentsätze und die Laufzeit.")
@@ -180,11 +238,14 @@ struct FinanceCalculatorPage: View {
         }
         if !result.rows.isEmpty {
             DisclosureGroup("Tilgungsplan") {
-                ForEach(result.rows.prefix(12), id: \.month) { FinanceLoanMonthRow(row: $0) }
-                Button("Alle Monate") {
+                Button {
                     environment.pluginPath.append(.finance(.loanSchedule(result.rows)))
+                } label: {
+                    if result.rows.count == 1 { Text("Tilgungsplan öffnen · 1 Monat") }
+                    else { Text("Tilgungsplan öffnen · \(result.rows.count) Monate") }
                 }
                 .accessibilityIdentifier("financeCalculator.loanSchedule")
+                if let first = result.rows.first { FinanceLoanMonthRow(row: first) }
             }
         }
     }
@@ -298,16 +359,58 @@ struct FinanceResultAmount: View {
 
 struct CashFlowSeriesEditor: View {
     let years: Int
+    let surplus: String
+    let residual: String
     @Binding var annualPayments: [Int: String]
+    @State private var added: Set<Int> = []
+    @State private var showsAll = false
+
+    private func amount(_ value: String) -> Int? {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0 : MoneyField.cents(from: value, allowsNegative: true)
+    }
+
+    private func placeholder(_ year: Int) -> String {
+        guard let base = amount(surplus), let extra = amount(year == years ? residual : "") else { return "–" }
+        let total = base.addingReportingOverflow(extra)
+        return total.overflow ? "–" : FinanceText.fieldText(total.partialValue)
+    }
 
     var body: some View {
-        Text("Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.")
-            .font(.footnote).foregroundStyle(.secondaryText)
-        ForEach(1...years, id: \.self) { year in
-            MoneyField(title: Text("Jahr \(year)"), text: Binding(get: { annualPayments[year, default: ""] },
-                                                                 set: { annualPayments[year] = $0 }),
-                       allowsNegative: true, prompt: String(localized: "wie angenommen"),
-                       identifier: "financeCalculator.cashFlow.\(year)")
+        let all = Array(1...years)
+        let active = all.filter { added.contains($0) || !(annualPayments[$0] ?? "").isEmpty }
+        let available = all.filter { !active.contains($0) }
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent("Jahresüberschuss", value: amount(surplus).map { FinanceText.amount($0) } ?? "–")
+            LabeledContent("Restwert", value: amount(residual).map { FinanceText.amount($0) } ?? "–")
+            Text("Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.")
+                .font(.footnote).foregroundStyle(.secondaryText)
+        }
+        if !showsAll && !available.isEmpty {
+            Menu("Abweichendes Jahr hinzufügen") {
+                ForEach(available, id: \.self) { year in
+                    Button("Jahr \(year)") { added.insert(year) }
+                }
+            }
+        }
+        Button { showsAll.toggle() } label: {
+            if showsAll { Label("Nur Abweichungen", systemImage: "chevron.up") }
+            else { Label("Alle Jahre anzeigen", systemImage: "chevron.down") }
+        }
+        ForEach(showsAll ? all : active, id: \.self) { year in
+            VStack(alignment: .leading, spacing: 5) {
+                MoneyField(title: Text("Jahr \(year)"), text: Binding(get: { annualPayments[year, default: ""] },
+                                                                     set: { added.insert(year); annualPayments[year] = $0 }),
+                           allowsNegative: true, prompt: placeholder(year), identifier: "financeCalculator.cashFlow.\(year)")
+                if year == years {
+                    Text("Ein eigener Betrag ersetzt auch den Restwert.").font(.footnote).foregroundStyle(.secondaryText)
+                }
+                if active.contains(year) {
+                    Button("Annahme verwenden") {
+                        annualPayments.removeValue(forKey: year)
+                        added.remove(year)
+                    }.buttonStyle(.borderless)
+                }
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ struct FriendDetailPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var contactTarget: FriendContactTarget?
+    @State private var showsRhythm = false
     @State private var showsAllEntries = false
     @State private var note = ""
     @State private var loadedNote = false
@@ -50,6 +51,7 @@ struct FriendDetailPage: View {
     private func page(_ data: FriendDetailData) -> some View {
         List {
             header(data)
+            if showsRhythm { rhythmSection(data) }
             Section {
                 TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
                     .lineLimit(1...(noteIsFocused ? 8 : 2))
@@ -70,7 +72,6 @@ struct FriendDetailPage: View {
             }
             reminderSection(data)
             historySection
-            rhythmSection(data)
             birthdaySection(data)
             Section {
                 if data.isFromContacts {
@@ -114,11 +115,19 @@ struct FriendDetailPage: View {
                 FriendAvatar(thumbnail: data.thumbnail, name: data.name, size: 64)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(data.name).font(.title3.weight(.semibold))
-                    Text(data.circleLine).font(.subheadline).foregroundStyle(.secondaryText)
                     FriendLampBadge(level: data.level)
                 }
             }
             .accessibilityElement(children: .combine)
+            Button { showsRhythm.toggle() } label: {
+                HStack {
+                    Text(data.circleLine)
+                    Spacer()
+                    Image(systemName: showsRhythm ? "chevron.up" : "chevron.down")
+                }
+            }
+            .accessibilityIdentifier("friends.editRhythm")
+            .accessibilityValue(showsRhythm ? Text("Geöffnet") : Text("Geschlossen"))
             Text(data.statusLine)
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)

@@ -52,14 +52,14 @@ struct RecipeNoteSection: View {
 
     var body: some View {
         let recipes = RecipeNoteSource.recipeNotes(in: store)
-        let selectedOther = selectedID.flatMap { id in recipes.contains { $0.id == id } ? nil : entry(for: id) }
+        let selected = selectedID.flatMap { entry(for: $0) }
         Section {
-            if recipes.isEmpty, selectedOther == nil {
+            if let selected { row(selected) }
+            Button { showsOthers = true } label: { Label("Andere Notiz wählen …", systemImage: "note.text") }
+            if recipes.isEmpty, selected == nil {
                 Text("Im Ordner „Rezepte“ ist noch keine Notiz.").foregroundStyle(.secondaryText)
             }
-            ForEach(recipes) { row($0) }
-            if let selectedOther { row(selectedOther) }
-            Button { showsOthers = true } label: { Label("Andere Notiz wählen …", systemImage: "note.text") }
+            ForEach(recipes.filter { $0.id != selected?.id }) { row($0) }
         } header: {
             Text("Notiz")
                 .foregroundStyle(.secondaryText)

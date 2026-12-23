@@ -104,6 +104,10 @@ struct ShoppingSortResultSheet: View {
                                     draft.toggleItem(change.id)
                                 }
                                 .disabled(categoryOff)
+                                if categoryOff {
+                                    Text("„\(change.toCategory)“ ist abgewählt. Der Artikel bleibt unverändert.")
+                                        .font(.footnote).foregroundStyle(.secondaryText)
+                                }
                                 // Below the name, so the name keeps the width of the row at large text sizes.
                                 HStack(spacing: 8) {
                                     Spacer(minLength: 0)
@@ -144,9 +148,14 @@ struct ShoppingSortResultSheet: View {
                 ForEach(draft.categoryChoices, id: \.self) { Text($0).tag($0) }
             }
         } label: {
-            Image(systemName: "folder").minimumTapTarget()
+            if draft.deselectedCategories.contains(change.toCategory) {
+                Label("Andere Kategorie wählen", systemImage: "folder").minimumTapTarget()
+            } else {
+                Image(systemName: "folder").minimumTapTarget()
+            }
         }
-        .accessibilityLabel("Kategorie wählen")
+        .accessibilityLabel(draft.deselectedCategories.contains(change.toCategory)
+                             ? Text("Andere Kategorie wählen") : Text("Kategorie wählen"))
         .accessibilityValue(change.toCategory)
     }
 

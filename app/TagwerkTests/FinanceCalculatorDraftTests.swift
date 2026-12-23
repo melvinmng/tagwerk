@@ -51,6 +51,24 @@ struct FinanceCalculatorDraftTests {
         }
     }
 
+    @Test func annualOverrideDistinguishesZeroFromAnEmptyFinalYear() throws {
+        var draft = FinanceCalculatorDraft(kind: .investment)
+        draft.fields = [.purchase: "10000", .surplus: "2000", .years: "3", .residual: "5000", .discountRate: "4"]
+        draft.usesAnnualPayments = true
+        draft.annualPayments = [2: "0", 3: ""]
+        guard case let .investment(defaults) = try draft.parameters(locale: german) else {
+            Issue.record("Expected annual investment input")
+            return
+        }
+        #expect(defaults.input.cashFlows == [-10000, 2000, 0, 7000])
+        draft.annualPayments[3] = "0"
+        guard case let .investment(edited) = try draft.parameters(locale: german) else {
+            Issue.record("Expected annual investment input")
+            return
+        }
+        #expect(edited.input.cashFlows == [-10000, 2000, 0, 0])
+    }
+
     @Test func investmentUsesOverridesOnlyInAnnualModeAndLimitsTheDuration() throws {
         var draft = FinanceCalculatorDraft(kind: .investment)
         draft.fields = [.purchase: "10.000", .surplus: "3.000", .years: "4", .residual: "0", .discountRate: "4"]

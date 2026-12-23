@@ -26,16 +26,29 @@ struct FinanceGoalSheet: View {
                 TextField("Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
                 MoneyField(title: Text("Zielbetrag"), text: $target, identifier: "financeGoal.target")
                 DatePicker("Zieltag", selection: $targetDate, displayedComponents: .date)
-                Toggle("Stand eines Kontos zählt", isOn: $usesAccount)
-                if usesAccount {
+                let accounts = model.store.accounts()
+                let linked = draft.accountID.flatMap { id in
+                    model.store.accounts(includingArchived: true).first { $0.id == id && $0.isArchived }
+                }
+                if !accounts.isEmpty || linked != nil {
+                    Toggle("Stand eines Kontos zählt", isOn: $usesAccount)
+                }
+                if usesAccount && (!accounts.isEmpty || linked != nil) {
                     Picker("Konto", selection: $draft.accountID) {
                         Text("Konto auswählen").tag(nil as UUID?)
-                        ForEach(model.store.accounts(), id: \.id) { account in
+                        if let linked {
+                            Text("\(linked.name) · archiviert").tag(Optional(linked.id))
+                        }
+                        ForEach(accounts, id: \.id) { account in
                             Text(verbatim: account.name).tag(Optional(account.id))
                         }
                     }
                 } else {
                     MoneyField(title: Text("Bisher gespart"), text: $saved, identifier: "financeGoal.saved")
+                }
+                if accounts.isEmpty && linked == nil {
+                    Text("Noch kein aktives Konto zum Verknüpfen. Du kannst den Betrag manuell eintragen.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
                 }
             }
             .environment(\.calendar, model.calendar)
@@ -51,7 +64,7 @@ struct FinanceGoalSheet: View {
                 target = FinanceText.fieldText(record.targetCents)
                 saved = FinanceText.fieldText(record.savedCents)
                 if let day = NoteDayKey.day(record.targetDayKey) { targetDate = day.startDate(in: model.calendar) }
-                usesAccount = draft.accountID != nil
+                usesAccount = model.store.accounts(includingArchived: true).contains { $0.id == draft.accountID }
             }
         }
         .modifier(UITestAppearance())

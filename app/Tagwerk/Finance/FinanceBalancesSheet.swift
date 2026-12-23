@@ -36,16 +36,11 @@ struct FinanceBalancesSheet: View {
                                        prompt: String(localized: "unverändert"),
                                        identifier: AccessibilityID.Finance.balancesField(line.name))
                             if let newValue = MoneyField.cents(from: texts[line.id] ?? "", allowsNegative: true) {
-                                HStack {
-                                    if let previous = line.balanceCents {
-                                        Text(FinanceText.amount(previous))
-                                        Image(systemName: "arrow.right")
-                                    }
-                                    Text(FinanceText.amount(newValue)).bold()
-                                }.monospacedDigit().foregroundStyle(.blue)
+                                preview(line, cents: newValue)
+                            } else {
+                                Text(lastBalance(line, calendar: model.calendar))
+                                    .font(.caption).foregroundStyle(.secondaryText)
                             }
-                            Text(lastBalance(line, calendar: model.calendar))
-                                .font(.caption).foregroundStyle(.secondaryText)
                         }
                     }
                 } footer: {
@@ -64,6 +59,28 @@ struct FinanceBalancesSheet: View {
             }
         }
         .modifier(UITestAppearance())
+    }
+
+    @ViewBuilder private func preview(_ line: FinanceModel.AccountLine, cents: Int) -> some View {
+        let model = environment.finance
+        let chosen = PlanDay(date: day, calendar: model.calendar)
+        let date = day.formatted(date: .abbreviated, time: .omitted)
+        VStack(alignment: .leading, spacing: 4) {
+            if let previous = model.balanceCents(for: line.id, on: chosen) {
+                Text("Ersetzt am \(date) · \(FinanceText.amount(previous)) → \(FinanceText.amount(cents))")
+            } else if chosen < model.store.today {
+                Text("Nachtrag am \(date) · \(FinanceText.amount(cents))")
+            } else {
+                Text("Neuer Stand am \(date) · \(FinanceText.amount(cents))")
+            }
+            if let latest = line.balanceDay, let amount = line.balanceCents, latest > chosen {
+                let later = latest.startDate(in: model.calendar).formatted(date: .abbreviated, time: .omitted)
+                Text("Stand vom \(later) bleibt \(FinanceText.amount(amount)).").foregroundStyle(.secondaryText)
+            } else if let latest = line.balanceDay, latest < chosen {
+                Text(lastBalance(line, calendar: model.calendar)).foregroundStyle(.secondaryText)
+            }
+        }
+        .font(.subheadline).monospacedDigit()
     }
 
     private func binding(for id: UUID) -> Binding<String> {

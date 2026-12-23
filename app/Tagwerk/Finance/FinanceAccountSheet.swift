@@ -34,6 +34,17 @@ struct FinanceAccountSheet: View {
                     }
                     .pickerStyle(.menu)
                     .accessibilityIdentifier(AccessibilityID.Finance.accountKind)
+                }
+                if accountID == nil {
+                    Section {
+                        MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
+                                   identifier: AccessibilityID.Finance.accountFirstBalance)
+                    } footer: {
+                        WrappingTextLabel(text: String(localized: "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein."), style: .footnote, color: UIColor(Color.secondaryText))
+                    }
+                }
+
+                Section {
                     Toggle("Zählt als liquide", isOn: Binding(get: { countsAsLiquid }, set: { countsAsLiquid = $0; liquidTouched = true }))
                         .accessibilityIdentifier(AccessibilityID.Finance.accountLiquid)
                 } footer: {
@@ -46,15 +57,6 @@ struct FinanceAccountSheet: View {
                         .accessibilityIdentifier(AccessibilityID.Finance.accountNote)
                 } footer: {
                     WrappingTextLabel(text: String(localized: "Ohne IBAN und ohne Namen der Bank: Tagwerk braucht beides nicht."), style: .footnote, color: UIColor(Color.secondaryText))
-                }
-
-                if accountID == nil {
-                    Section {
-                        MoneyField(title: Text("Erster Stand"), text: $firstBalance, allowsNegative: true,
-                                   identifier: AccessibilityID.Finance.accountFirstBalance)
-                    } footer: {
-                        WrappingTextLabel(text: String(localized: "Optional. Der Stand gilt für heute; Schulden trägst du als negativen Betrag ein."), style: .footnote, color: UIColor(Color.secondaryText))
-                    }
                 }
             }
             .scrollDismissesKeyboard(.interactively)

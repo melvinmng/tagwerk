@@ -98,6 +98,11 @@ final class FinanceModel {
         let balanceDay: PlanDay?
     }
 
+    func balanceCents(for accountID: UUID, on day: PlanDay) -> Int? {
+        let key = NoteDayKey.string(day)
+        return store.balances(of: accountID).first { $0.dayKey == key }?.amountCents
+    }
+
     /// The accounts that are not archived, with their latest balances, in the order of the list.
     var accountLines: [AccountLine] {
         store.accounts().map { account in

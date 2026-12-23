@@ -142,6 +142,16 @@ struct FinanceModelTests {
         return ids
     }
 
+    @Test func balanceComparisonUsesOnlyTheSelectedDay() throws {
+        let account = try #require(store.addAccount(name: "Alltag", kind: .checking))
+        let earlier = today.adding(days: -2, calendar: calendar)
+        store.setBalance(accountID: account.id, day: today, cents: 124000)
+        #expect(model.balanceCents(for: account.id, on: earlier) == nil)
+        store.setBalance(accountID: account.id, day: earlier, cents: 95000)
+        #expect(model.balanceCents(for: account.id, on: earlier) == 95000)
+        #expect(model.accountLines.first?.balanceCents == 124000)
+    }
+
     @Test func netWorth_sumsLatestBalances_liabilitiesNegative() {
         addDemoAccounts()
         #expect(model.netWorthCents == 2_185_018)

@@ -70,6 +70,9 @@ final class FriendsManageUITests: FriendsUITestCase {
         scrollTo(lea)
         XCTAssertTrue(lea.label.contains("Bald melden"), "Lea does not start yellow: \(lea.label)")
         lea.tap()
+        let edit = app.buttons["friends.editRhythm"]
+        XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout))
+        edit.tap()
         let toggle = app.switches[AccessibilityID.Friends.detailCustomToggle]
         scrollTo(toggle)
         // The element spans the row; only the switch at its trailing edge toggles.
