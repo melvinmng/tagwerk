@@ -132,7 +132,16 @@ final class TaskFlowUITests: UITestCase {
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        let mode = app.switches[AccessibilityID.Focus.pomodoro].firstMatch
+        let custom = app.buttons[AccessibilityID.Focus.customDuration].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(custom.exists)
         try Self.exportLayout(app, screen: "Fokus › Starten")
+        tapSettingsSwitch(mode)
+        XCTAssertTrue(custom.waitForExistence(timeout: Self.timeout) && custom.isEnabled)
+        try Self.exportLayout(app, screen: "Fokus › Dauer")
+        tapSettingsSwitch(mode)
+        waitUntilGone(custom)
         start.tap()
 
         // The task list behind the sheet has its own "Erledigt" buttons, so the sheet's buttons are found by identifier.

@@ -19,6 +19,8 @@ enum AccessibilityID {
         /// "Starten" of the start sheet. The day start card of "Planen" has a button "Starten" too (shown in the morning), so tests
         /// find the sheet's button by identifier.
         static let startSheetStart = "focus.startSheet.start"
+        static let pomodoro = "focus.startSheet.pomodoro"
+        static let customDuration = "focus.startSheet.customDuration"
     }
 
     enum Advice {
