@@ -386,7 +386,13 @@ struct RecipeInputView: View {
     /// The line that names the source when it is set already: a shared link, text or photos, or a recipe note.
     private var presetSourceSection: some View {
         Section {
-            Label(presetSourceText, systemImage: presetSourceSymbol)
+            HStack(spacing: 12) {
+                Image(systemName: presetSourceSymbol)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: presetSourceText)
+            }
         }
     }
 

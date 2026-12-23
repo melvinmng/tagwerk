@@ -23,6 +23,14 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertEqual(confirm.label, actionName)
             XCTAssertFalse(cancel.frame.intersects(confirm.frame))
         }
+        if target == "task" || target == "mailTask" {
+            let field = app.textViews["Titel"].firstMatch
+            guard field.waitForExistence(timeout: Self.timeout) else {
+                return XCTFail("Missing multiline title in shared task")
+            }
+            XCTAssertEqual(field.value as? String, "Planning the spring picnic with the whole team")
+            XCTAssertGreaterThan(field.frame.height, 35)
+        }
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
         cancel.tap()
         waitUntilGone(bar)
