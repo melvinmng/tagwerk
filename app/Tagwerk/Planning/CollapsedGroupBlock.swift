@@ -131,7 +131,6 @@ struct CollapsedGroupList: View {
     let rows: [CollapsedGroupRow]
     let onOpen: (DayEntry) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -167,7 +166,7 @@ struct CollapsedGroupList: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize || rows.count > 3 ? [.large] : [.medium, .large])
+        .formSheetPresentation(requiresFullHeight: rows.count > 3)
     }
 }
 

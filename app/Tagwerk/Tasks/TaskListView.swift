@@ -562,7 +562,7 @@ struct TaskListView: View {
                 }
                 .frame(idealWidth: 340, idealHeight: 360)
                 .presentationCompactAdaptation(.sheet)
-                .presentationDetents([.medium, .large])
+                .formSheetPresentation()
             }
         }
     }
@@ -709,7 +709,6 @@ enum BulkDateTarget: Identifiable {
 
 /// Picks one date for a selection of tasks (planned day or due date).
 struct BulkDateSheet: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let calendar: Calendar
     let onPick: (Date) -> Void
@@ -737,6 +736,6 @@ struct BulkDateSheet: View {
                 }
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .formSheetPresentation()
     }
 }

@@ -4,7 +4,6 @@ import TagwerkCore
 /// A sheet with the folder tree to pick a destination for notes or for a folder. `nil` stands for "Notizen".
 struct NoteFolderPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     let store: NoteStore
     let title: LocalizedStringKey
@@ -61,8 +60,7 @@ struct NoteFolderPickerSheet: View {
                 }
             }
         }
-        .presentationBackground(Color(.systemGroupedBackground))
-        .presentationDetents(typeSize >= .xxLarge || nodes.count > 5 ? [.large] : [.medium, .large])
+        .formSheetPresentation(requiresFullHeight: nodes.count > 5)
     }
 
     static func path(_ folder: NoteFolderInfo, in folders: [UUID: NoteFolderInfo]) -> String {

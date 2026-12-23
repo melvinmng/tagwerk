@@ -11,7 +11,6 @@ struct WeightSheet: View {
     var onSaved: () -> Void = {}
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var kilograms: Double
     @State private var date: Date
     @State private var tracksBodyFat: Bool
@@ -81,8 +80,7 @@ struct WeightSheet: View {
                 if kilograms == prefilled { kilograms = known }
             }
         }
-        .presentationDetents(typeSize >= .xxLarge || model.settings.bodyFatEnabled ? [.large] : [.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .formSheetPresentation(requiresFullHeight: model.settings.bodyFatEnabled)
     }
 
     private func save() {

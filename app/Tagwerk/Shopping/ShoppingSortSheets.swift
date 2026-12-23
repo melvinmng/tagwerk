@@ -128,7 +128,7 @@ struct ShoppingSortResultSheet: View {
             }
             .onDisappear { draft.followUp.discard() }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     /// The category of one row: the categories of the list, the fixed section and the proposed new ones (AN9a).

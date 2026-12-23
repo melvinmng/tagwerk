@@ -86,8 +86,7 @@ struct FocusStartSheet: View {
                 }
             }
         }
-        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .formSheetPresentation()
     }
 
     private var rounds: some View {

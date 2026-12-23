@@ -56,7 +56,7 @@ struct ForeignIntakeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func grams(_ value: Double?, digits: Int = 0) -> String? {

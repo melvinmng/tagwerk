@@ -94,7 +94,6 @@ struct DrinkSheet: View {
 }
 
 struct DrinkEditSheet: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State var drink: DrinkValue
     let onSave: (DrinkValue) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -117,6 +116,6 @@ struct DrinkEditSheet: View {
                 }
             }
         }
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .formSheetPresentation()
     }
 }

@@ -56,7 +56,7 @@ struct EntrySheet: View {
         .undoCapsuleHost(.sheet)
         // Unsaved changes of the page "Erinnerungen" would be lost or written without the question for a series.
         .interactiveDismissDisabled(eventReminders?.hasChanges == true)
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     /// The entry as the model shows it now (times change while the sheet is open).

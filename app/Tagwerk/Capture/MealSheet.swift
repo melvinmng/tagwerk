@@ -884,7 +884,7 @@ struct MealItemEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func row(_ title: LocalizedStringResource, _ unit: String, _ value: Binding<Double?>) -> some View {

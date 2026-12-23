@@ -5,7 +5,6 @@ import TagwerkCore
 struct ShoppingItemSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     let model: ShoppingModel
     let item: ShoppingItem
     /// Reports the text of a write error to the page.
@@ -71,8 +70,7 @@ struct ShoppingItemSheet: View {
                 }
             }
         }
-        .presentationBackground(Color(.systemGroupedBackground))
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .formSheetPresentation()
     }
 
     private func save() {

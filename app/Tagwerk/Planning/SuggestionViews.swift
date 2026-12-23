@@ -379,6 +379,7 @@ struct SuggestionSheet: View {
                 .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } } }
         }
         .presentationDetents(typeSize.isAccessibilitySize || suggestion.isRuleBased ? [.large] : [.fraction(0.3), .medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }
 }

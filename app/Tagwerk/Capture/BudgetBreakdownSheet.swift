@@ -5,7 +5,6 @@ import TagwerkCore
 struct BudgetBreakdownSheet: View {
     let model: CaptureModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let data = model.current
@@ -65,8 +64,7 @@ struct BudgetBreakdownSheet: View {
             }
         }
         .accessibilityIdentifier(AccessibilityID.Capture.breakdown)
-        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
-        .presentationBackground(Color(.systemGroupedBackground))
+        .formSheetPresentation()
     }
 
     private func title(for day: PlanDay) -> String {

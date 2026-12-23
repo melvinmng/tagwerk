@@ -125,7 +125,7 @@ struct ShoppingTranslationResultSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private var translationNotice: some View {

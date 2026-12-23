@@ -8,7 +8,6 @@ struct RecipeRowEditor: View {
     let categories: [String]
     let onSave: (RecipeRow) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name: String
     @State private var category: String
 
@@ -58,7 +57,6 @@ struct RecipeRowEditor: View {
                 }
             }
         }
-        .presentationBackground(Color(.systemGroupedBackground))
-        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
+        .formSheetPresentation()
     }
 }

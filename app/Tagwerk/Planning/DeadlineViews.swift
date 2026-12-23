@@ -330,7 +330,7 @@ struct PreparationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }
 

@@ -46,7 +46,7 @@ struct RecurringEffortSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private var effectText: String {

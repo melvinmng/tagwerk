@@ -221,7 +221,7 @@ struct FoodAmountSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }
 

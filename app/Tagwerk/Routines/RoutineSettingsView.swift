@@ -218,7 +218,6 @@ struct ChecklistItemSheet: View {
     let bedtimeMinutes: Int
     let isNew: Bool
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var item: ChecklistItem
     @State private var remindsMe: Bool
     @State private var refused = false
@@ -281,8 +280,7 @@ struct ChecklistItemSheet: View {
                 item.offsetMinutes = reminds ? (item.offsetMinutes ?? 30) : nil
             }
         }
-        .presentationBackground(Color(.systemGroupedBackground))
-        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
+        .formSheetPresentation()
     }
 
     private func save() {

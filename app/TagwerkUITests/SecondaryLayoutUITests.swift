@@ -21,7 +21,11 @@ class SecondaryLayoutTestCase: UITestCase {
             return
         }
         if page == "planResult" {
-            XCTAssertTrue(app.descendants(matching: .any)["suggestion.row"].firstMatch.waitForExistence(timeout: Self.timeout))
+            // The same suggestion is also on the calendar underneath the sheet.
+            let rows = app.descendants(matching: .any).matching(identifier: "suggestion.row")
+            eventually("The planning result did not show the open suggestion") {
+                rows.allElementsBoundByIndex.contains { $0.isHittable && $0.label.contains("quarterly progress report") }
+            }
         } else if page == "planDiscussion" {
             XCTAssertTrue(app.staticTexts["Complete the quarterly progress report for the entire project"].firstMatch.exists)
         }

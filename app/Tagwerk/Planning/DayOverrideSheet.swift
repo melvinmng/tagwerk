@@ -62,7 +62,7 @@ struct DayOverrideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func minutes(_ date: Date) -> Int {
@@ -116,6 +116,6 @@ struct BlockSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }

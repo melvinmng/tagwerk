@@ -29,7 +29,7 @@ struct UITestLayoutSheet: View {
         let block = PlanSuggestion(id: UUID(), kind: .block, taskKey: "local:example-report",
                                    title: "Complete the quarterly progress report for the entire project",
                                    day: planning.today, startMinutes: 13 * 60, minutes: 60,
-                                   reason: "The next open hour before the review.", reasonCode: "firstFit", load: .high)
+                                   reason: "The next open hour before the review.")
         let remaining = UnscheduledTask(taskKey: "local:example-review", title: "Prepare slides for the review",
                                         reason: "No time left before the meeting.", code: "takenByHigherRank")
         let batch = SuggestionBatch(id: batchID, scope: .day, days: [planning.today], createdAt: planning.now(),

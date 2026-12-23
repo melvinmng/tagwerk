@@ -67,6 +67,6 @@ struct ParkedShareSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }
