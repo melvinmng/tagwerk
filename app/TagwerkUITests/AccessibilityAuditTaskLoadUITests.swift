@@ -41,5 +41,16 @@ final class AccessibilityAuditTaskLoadLargeTextUITests: TaskLoadAuditCase {
     }
 
     func testAuditDayPlannerSettingsLargestTextAndDark() throws { try auditSettingsPage(audit) }
-    func testAuditTaskEditorLargestTextAndDark() throws { try auditEditor(audit) }
+    func testAuditTaskEditorLargestTextAndDark() throws {
+        try auditEditor(audit)
+        let quarter = app.buttons[AccessibilityID.TaskLoad.estimate(15)].firstMatch
+        dragUntilClearOfBars(quarter, towardsTopWhileAbsent: true, what: "Quarter-hour preset")
+        let half = app.buttons[AccessibilityID.TaskLoad.estimate(30)].firstMatch
+        XCTAssertTrue(half.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(quarter.frame.height, half.frame.height, accuracy: 1, "The unit should stay next to the number")
+        XCTAssertFalse(quarter.frame.intersects(half.frame))
+        try audit("Aufgaben › Aufwand")
+        quarter.tap()
+        eventually("The estimate was not applied") { quarter.isSelected }
+    }
 }

@@ -243,13 +243,14 @@ struct NewTaskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if remindersError != nil {
-                        Button("Fertig") { dismiss() }
+                        Button("Fertig", systemImage: "checkmark") { dismiss() }.labelStyle(.iconOnly)
                     } else {
-                        Button("Hinzufügen") { Task { await save() } }
+                        Button("Hinzufügen", systemImage: "checkmark") { Task { await save() } }
+                            .labelStyle(.iconOnly)
                             .disabled(!canSave)
                     }
                 }

@@ -190,6 +190,7 @@ enum AccessibilityID {
     }
 
     enum TaskLoad {
+        static func estimate(_ minutes: Int?) -> String { "task.estimate.\(minutes ?? 0)" }
         /// The row "Anspruch" of the task editor and the text next to its title that says where the value comes from.
         static let row = "taskLoad.row"
         static let caption = "taskLoad.caption"

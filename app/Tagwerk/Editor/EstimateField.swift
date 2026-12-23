@@ -4,6 +4,7 @@ import SwiftUI
 struct EstimateField: View {
     @Binding var minutes: Int?
     @Environment(\.dynamicTypeSize) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var quickWidth: CGFloat = 82
     @FocusState private var isTyping: Bool
     @State private var input = EstimateInput(minutes: nil)
 
@@ -33,7 +34,7 @@ struct EstimateField: View {
                 .background(.quaternary, in: Capsule())
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: size.isAccessibilitySize ? 150 : 84), spacing: 8)], spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: min(quickWidth, 220)), spacing: 8)], spacing: 6) {
                 quickButton(title: String(localized: "Kein"), spoken: String(localized: "Kein Aufwand"), value: nil)
                 ForEach(EstimateHours.quickValues, id: \.self) { hours in
                     quickButton(title: EstimateHours.text(minutes: Int(hours * 60)),
@@ -57,6 +58,7 @@ struct EstimateField: View {
             input.step(direction)
         } label: {
             Image(systemName: symbol)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -71,20 +73,24 @@ struct EstimateField: View {
     }
 
     private func quickButton(title: String, spoken: String, value: Int?) -> some View {
-        Button { input.choose(value) } label: {
-            Text(title).font(.subheadline.weight(.medium))
-                .frame(maxWidth: .infinity, minHeight: 32)
+        let selected = input.minutes == value
+        return Button { input.choose(value) } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .fixedSize(horizontal: false, vertical: true)
+                .background(selected ? Color.accentColor.opacity(0.13) : Color(.tertiarySystemFill), in: Capsule())
+                .overlay {
+                    if selected { Capsule().strokeBorder(Color.accentColor, lineWidth: 2) }
+                }
+                .contentShape(Capsule())
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
-        .tint(input.minutes == value ? .accentColor : .secondary)
-        .overlay {
-            if input.minutes == value {
-                Capsule().strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false)
-            }
-        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.TaskLoad.estimate(value))
         .accessibilityLabel(spoken)
-        .accessibilityAddTraits(input.minutes == value ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
