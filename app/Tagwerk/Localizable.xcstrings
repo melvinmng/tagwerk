@@ -35770,6 +35770,16 @@
         }
       }
     },
+    "Spalte hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add column"
+          }
+        }
+      }
+    },
     "Spalte links einfügen": {
       "localizations": {
         "en": {
@@ -42774,6 +42784,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Insert row above"
+          }
+        }
+      }
+    },
+    "Zeile hinzufügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add row"
           }
         }
       }

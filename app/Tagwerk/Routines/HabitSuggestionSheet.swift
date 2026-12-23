@@ -5,6 +5,7 @@ import TagwerkCore
 /// source serves one habit and at most `HabitRules.maximumActive` habits are active; what does not fit is said before.
 struct HabitSuggestionSheet: View {
     let model: HabitsModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.dismiss) private var dismiss
     @State private var suggestions: [HabitSuggestion] = []
     @State private var selected: Set<String> = []
@@ -25,18 +26,24 @@ struct HabitSuggestionSheet: View {
                                     .foregroundStyle(selected.contains(suggestion.key) ? Color.accentColor : Color.secondaryText)
                                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                     .accessibilityHidden(true)
-                                Image(systemName: suggestion.symbol)
-                                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                                    .frame(width: 30)
-                                    .foregroundStyle(.secondaryText)
-                                    .accessibilityHidden(true)
+                                if !typeSize.isAccessibilitySize {
+                                    Image(systemName: suggestion.symbol)
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(width: 23, height: 23)
+                                        .frame(width: 28)
+                                        .foregroundStyle(.secondaryText)
+                                        .accessibilityHidden(true)
+                                }
                                 VStack(alignment: .leading, spacing: 2) {
                                     WrappingTextLabel(text: suggestion.name)
-                                    if let note = note(for: suggestion, in: plan) {
+                                    if let note = note(for: suggestion, in: plan), note != suggestion.name {
                                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                                     }
                                 }
                             }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected.contains(suggestion.key) ? .isSelected : [])

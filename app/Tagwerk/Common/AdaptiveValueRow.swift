@@ -19,20 +19,20 @@ struct AdaptiveValueRow<Detail: View, Value: View>: View {
 /// Keep the original controls alive when a change to the value or window width changes the direction.
 struct AdaptiveValueLayout: Layout {
     let typeSize: DynamicTypeSize
-    private let gap: CGFloat = 10
+    private static let gap: CGFloat = 10
 
     func requiresStack(width: CGFloat?, idealWidths: [CGFloat]) -> Bool {
         if typeSize >= .xxLarge { return true }
         guard let width, idealWidths.count > 1 else { return false }
-        let needed = idealWidths.reduce(0, +) + gap * CGFloat(idealWidths.count - 1)
+        let needed = idealWidths.reduce(0, +) + Self.gap * CGFloat(idealWidths.count - 1)
         return needed > width
     }
 
     private func stack(for proposal: ProposedViewSize, subviews: Subviews) -> AnyLayout {
-        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let widths = typeSize >= .xxLarge ? [] : subviews.map { $0.sizeThatFits(.unspecified).width }
         return requiresStack(width: proposal.width, idealWidths: widths)
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5))
-            : AnyLayout(HStackLayout(spacing: gap))
+            : AnyLayout(HStackLayout(spacing: Self.gap))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

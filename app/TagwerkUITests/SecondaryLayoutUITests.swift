@@ -197,7 +197,15 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try inspect("table", title: "Tabelle", largeText: true)
         let next = app.buttons[AccessibilityID.NoteEditor.tableNext]
         XCTAssertTrue(next.isHittable)
-        XCTAssertGreaterThanOrEqual(next.frame.width, 44)
+        let tools = ["table.rowOptions", "table.columnOptions", "Zeile hinzufügen", "Spalte hinzufügen"].map {
+            app.buttons[$0].firstMatch
+        } + [next]
+        for (index, tool) in tools.enumerated() {
+            XCTAssertTrue(tool.isHittable)
+            XCTAssertGreaterThanOrEqual(tool.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(tool.frame.height, 44)
+            if index > 0 { XCTAssertLessThanOrEqual(tools[index - 1].frame.maxX, tool.frame.minX + 0.5) }
+        }
         let header = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 0)].firstMatch
         XCTAssertEqual(header.value as? String, "Long column title for a narrow screen")
         XCTAssertGreaterThan(header.frame.height, 60, "The header has no room to wrap")
@@ -213,6 +221,10 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         }
         XCTAssertEqual(price.value as? String, "Price")
         try Self.exportLayout(app, screen: "Details › Tabelle nach Spaltenwechsel")
+        tapButton("Spalte hinzufügen")
+        let added = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 3)].firstMatch
+        eventually("Adding a column did not reveal the new header") { added.exists && added.isHittable }
+        XCTAssertTrue(next.isHittable)
     }
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }

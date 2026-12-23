@@ -16,8 +16,6 @@ struct FinanceCalculatorsPage: View {
                     }
                     .accessibilityIdentifier("financeCalculator.open.\(kind.rawValue)")
                 }
-            } header: {
-                Text("Rechner").foregroundStyle(.secondaryText)
             }
 
             Section {
