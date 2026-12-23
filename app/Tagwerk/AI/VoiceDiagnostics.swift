@@ -285,6 +285,8 @@ struct VoiceDiagnosticsView: View {
             ConversationSpikeSection()
             RecognitionSpikeSection()
             Section {
+                WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
+                    .accessibilityIdentifier("voiceDiagnostics.disclosure")
                 Button {
                     Task { await model.run(client: client) }
                 } label: {
@@ -295,11 +297,12 @@ struct VoiceDiagnosticsView: View {
                     }
                 }
                 .accessibilityLabel(model.isRunning ? Text("Prüfe …") : Text("Sprachdienste prüfen"))
+                .accessibilityIdentifier("voiceDiagnostics.testOnline")
                 .disabled(model.isRunning)
             } header: {
-                Text("Online-Sprachdienste").foregroundStyle(.secondaryText)
-            } footer: {
-                WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
+                WrappingTextLabel(text: String(localized: "Online-Sprachdienste"), style: .headline,
+                                  color: UIColor(Color.secondaryText))
+                    .accessibilityAddTraits(.isHeader)
             }
             if !model.checks.isEmpty {
                 Section {

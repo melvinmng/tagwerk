@@ -398,11 +398,24 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testVoiceDiagnostics() throws {
         try inspect("voiceDiagnostics", title: "Sprachdienste")
-        let online = app.buttons["Sprachdienste prüfen"].firstMatch
+        let online = app.buttons["voiceDiagnostics.testOnline"].firstMatch
         scrollTo(online)
         waitUntilScreenIsStable()
         _ = reveal(online) { (app.navigationBars["Sprachdienste"].frame.maxY, app.frame.maxY - 34) }
         XCTAssertTrue(online.isHittable)
+        XCTAssertEqual(online.label, "Sprachdienste prüfen")
+        let microphone = app.descendants(matching: .any)["voiceDiagnostics.mic"].firstMatch
+        let permission = app.descendants(matching: .any)["voiceDiagnostics.speechAuth"].firstMatch
+        let explanation = app.descendants(matching: .any)["voiceDiagnostics.disclosure"].firstMatch
+        for row in [microphone, permission] {
+            XCTAssertTrue(row.exists)
+            XCTAssertFalse(row.label.isEmpty)
+            XCTAssertFalse((row.value as? String ?? "").isEmpty)
+        }
+        XCTAssertTrue(explanation.exists)
+        XCTAssertLessThanOrEqual(microphone.frame.maxY, permission.frame.minY)
+        XCTAssertLessThanOrEqual(permission.frame.maxY, explanation.frame.minY)
+        XCTAssertLessThanOrEqual(explanation.frame.maxY, online.frame.minY)
         try AuditAllowlist.audit(app, screen: "Details › Online-Sprachdienste", for: [.textClipped])
     }
 }

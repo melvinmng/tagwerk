@@ -140,20 +140,34 @@ struct RecognitionSpikeSection: View {
                 Text(outcome + (model.elapsed.map { String(format: " · erster Text nach %.1f s", $0) } ?? ""))
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
-            ForEach(model.rows) { row in
-                AdaptiveValueRow {
-                    WrappingTextLabel(text: row.title, style: .subheadline)
-                } value: {
-                    WrappingTextLabel(text: row.value, style: .subheadline, color: UIColor(Color.secondaryText), compact: true)
-                }
-                .accessibilityElement(children: .combine)
-            }
         } header: {
-            Text("Erkennung auf dem iPhone").foregroundStyle(.secondaryText)
+            WrappingTextLabel(text: String(localized: "Erkennung auf dem iPhone"), style: .headline,
+                              color: UIColor(Color.secondaryText))
+                .accessibilityAddTraits(.isHeader)
         } footer: {
             WrappingTextLabel.footnote("Erkennt Sprache auf dem iPhone, ohne Ton zu senden. Lädt beim ersten Mal das Sprachpaket.")
         }
         .task { await model.refresh() }
         .onDisappear { Task { await model.cancel() } }
+
+        if !model.rows.isEmpty {
+            Section {
+                ForEach(model.rows) { row in
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: row.title, style: .subheadline)
+                    } value: {
+                        WrappingTextLabel(text: row.value, style: .subheadline, color: UIColor(Color.secondaryText), compact: true)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: row.title))
+                    .accessibilityValue(Text(verbatim: row.value))
+                    .accessibilityIdentifier("voiceDiagnostics." + row.id)
+                }
+            } header: {
+                WrappingTextLabel(text: String(localized: "Sprachpakete und Berechtigungen"), style: .headline,
+                                  color: UIColor(Color.secondaryText))
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
     }
 }

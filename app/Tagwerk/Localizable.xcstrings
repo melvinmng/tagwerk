@@ -36358,6 +36358,16 @@
         }
       }
     },
+    "Sprachpakete und Berechtigungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language packs and permissions"
+          }
+        }
+      }
+    },
     "Sprechen": {
       "localizations": {
         "en": {
