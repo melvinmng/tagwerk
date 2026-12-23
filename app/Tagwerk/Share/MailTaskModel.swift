@@ -21,7 +21,7 @@ final class MailTaskModel {
         var due: DueDate?
     }
 
-    /// The characters of the mail the card shows before "mehr".
+    /// Number of characters visible before expanding the message.
     static let previewLength = 160
 
     private(set) var title: String

@@ -10,7 +10,7 @@ struct MailTaskSheet: View {
     let onContinue: () -> Void
     /// Offered by shared items; the clipboard route has nothing to discard.
     var onDiscard: (() -> Void)?
-    /// The mail text is expanded in the card ("mehr").
+    /// Whether the card shows the full message instead of the excerpt.
     @State private var showsFullBody = false
     @FocusState private var followUpFocused: Bool
 

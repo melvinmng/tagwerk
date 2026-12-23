@@ -44620,6 +44620,7 @@
       }
     },
     "mehr": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
