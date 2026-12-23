@@ -46,6 +46,7 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testShoppingChanges() throws { try inspect("shoppingChanges", title: "Vorschlag von ChatGPT") }
     func testTableKeepsNextCellVisible() throws {
         try inspect("table", title: "Tabelle", largeText: true)
         let next = app.buttons[AccessibilityID.NoteEditor.tableNext]

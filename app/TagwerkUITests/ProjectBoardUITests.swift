@@ -57,7 +57,7 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
 
     // MARK: Tests
 
-    func testBoardOpensFromTheProjectPageAndListsTheColumns() {
+    func testBoardOpensFromTheProjectPageAndListsTheColumns() throws {
         openBoard("Beispiel-Projekt")
         for (id, name) in [("noValue", "Ohne Status"), ("option:O_backlog", "Backlog"), (ready, "Ready"), (progress, "In progress"),
                            (blocked, "Blocked"), ("option:O_review", "Review"), (done, "Done")] {
@@ -65,6 +65,7 @@ final class ProjectBoardUITests: ProjectBoardUITestCase {
             XCTAssertEqual(column(id).label, name)
         }
         XCTAssertTrue(column(ready).isSelected, "The first column with cards is not chosen")
+        try Self.exportLayout(app, screen: "Projekte › Board")
         XCTAssertTrue(card("Sprachmodell wechseln").waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(card("Widget-Größen prüfen").exists)
         // One entry is one button: the name is its label and the number its value. There is no second button and no element that reads

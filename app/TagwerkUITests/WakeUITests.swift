@@ -29,12 +29,13 @@ final class WakeUITests: UITestCase {
         button.tap()
     }
 
-    func testOpenAlarmAndConfigureChallengeWithoutScheduling() {
+    func testOpenAlarmAndConfigureChallengeWithoutScheduling() throws {
         openEditor()
         let weekdays = (1...7).map { app.switches["weekday.\($0)"].firstMatch }
         let monday = weekdays[1]
         let daily = app.switches["wake.daily"].firstMatch
         XCTAssertTrue(monday.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Bearbeiten")
         monday.tap()
         eventually("Monday was not selected") { monday.value as? String == "1" }
         daily.tap()
@@ -51,6 +52,8 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Rechnen"].waitForExistence(timeout: Self.timeout))
         app.navigationBars["Rechnen"].buttons.firstMatch.tap()
         tapFormButton("Bearbeiten")
+        XCTAssertTrue(app.navigationBars["Challenges"].waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Challenges")
         tapButton("Keine Challenge")
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
         let check = app.switches["Wach-Prüfung"].firstMatch

@@ -9,7 +9,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
-    case table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
+    case shoppingChanges, table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
 }
 
@@ -105,6 +105,13 @@ struct UITestLayoutSheet: View {
             FoodLookupConsentSheet(onAgree: {}, onDecline: {})
         case .goalConsent:
             GoalConsentSheet(onAgree: {}, onDecline: {})
+        case .shoppingChanges:
+            let change = ShoppingSorter.Change(itemName: "Whole grain bread with sunflower seeds",
+                                               fromCategory: "Other", toCategory: "Bakery")
+            let draft = ShoppingSortDraft(proposal: .init(newCategories: ["Bakery"], changes: [change]),
+                                          request: .init(itemNames: [change.itemName], categoryNames: ["Other"]),
+                                          current: [change.id: change.fromCategory], reviser: nil)
+            ShoppingSortResultSheet(draft: draft, onApply: { _ in }, onDiscard: {})
         case .table:
             let table = MarkdownTable(header: ["Long column title for a narrow screen", "Price", "Date"], rows: [["Train", "25", "Monday"]])
             TableEditorSheet(table: table, onCancel: {}, onDone: { _ in })

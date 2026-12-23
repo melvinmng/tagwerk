@@ -7,7 +7,7 @@ final class FoodLookupUITests: UITestCase {
 
     /// Typing does not search; the tap asks for the consent and the contact address first; after "Einverstanden und suchen" the hits
     /// show, and a hit is taken over as an own food.
-    func testOnlineSearch_consentFirst_thenResults() {
+    func testOnlineSearch_consentFirst_thenResults() throws {
         tab("Erfassen")
         onScreen(label: "Essen").tap()
         selectSegment("Meine Lebensmittel")
@@ -41,10 +41,14 @@ final class FoodLookupUITests: UITestCase {
         let hit = app.descendants(matching: .any).matching(identifier: AccessibilityID.FoodLookup.results)
             .matching(NSPredicate(format: "label CONTAINS 'Demo Skyr natur'")).firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The hits did not show")
+        try Self.exportLayout(app, screen: "Lebensmittel › Online suchen")
         hit.tap()
+        XCTAssertTrue(app.navigationBars["Produkt"].waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Lebensmittel › Produkt")
         tapButton(AccessibilityID.FoodLookup.saveFood)
         // The edit sheet holds the product with its values; saving makes it an own food.
         XCTAssertTrue(app.textFields["Kalorien"].firstMatch.waitForExistence(timeout: Self.timeout), "The food form did not open")
+        try Self.exportLayout(app, screen: "Lebensmittel › Bearbeiten")
         tapButton(AccessibilityID.Food.saveButton)
 
         let food = app.buttons.matching(identifier: AccessibilityID.Food.row)

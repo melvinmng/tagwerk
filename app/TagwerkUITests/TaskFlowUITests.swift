@@ -5,13 +5,14 @@ final class TaskFlowUITests: UITestCase {
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] { Self.morningClockArguments }
 
-    func testCreateEditCompleteUndo() {
+    func testCreateEditCompleteUndo() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
 
         // A local task: no calendar or reminder write, so the list of the demo data stays as it is.
         onScreen(label: "Lokal").tap()
         typeIn("Titel", text: "UI-Test Aufgabe")
+        try Self.exportLayout(app, screen: "Aufgaben › Erstellen")
         tapButton("Hinzufügen")
         let created = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe")]
         // A task without a due date sits at the end of the list, which builds its rows only when scrolled to. The row must lie clear of
@@ -20,6 +21,7 @@ final class TaskFlowUITests: UITestCase {
 
         // Edit: change the title in the editor.
         replaceText(of: app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch, with: "UI-Test Aufgabe geändert")
+        try Self.exportLayout(app, screen: "Aufgaben › Bearbeiten")
         tapButton("Sichern")
         let edited = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Aufgabe geändert")]
         scrollTo(edited)
@@ -117,7 +119,7 @@ final class TaskFlowUITests: UITestCase {
 
     /// The focus sheet of a task offers "Erledigt" while the timer runs (FO1b). Ending within the first minute needs no
     /// question and leaves nothing behind, so the confirmation "Fokus beenden?" is covered by the model tests, not here.
-    func testFocusSheetOffersDoneWhileRunning() {
+    func testFocusSheetOffersDoneWhileRunning() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")
         onScreen(label: "Lokal").tap()
@@ -130,6 +132,7 @@ final class TaskFlowUITests: UITestCase {
         // Found by identifier: in the morning the day start card behind the sheet has its own "Starten".
         let start = app.buttons[AccessibilityID.Focus.startSheetStart]
         XCTAssertTrue(start.waitForExistence(timeout: Self.timeout), "The focus start sheet did not open")
+        try Self.exportLayout(app, screen: "Fokus › Starten")
         start.tap()
 
         // The task list behind the sheet has its own "Erledigt" buttons, so the sheet's buttons are found by identifier.
@@ -141,6 +144,7 @@ final class TaskFlowUITests: UITestCase {
         XCTAssertTrue(onScreen(.staticText, label: "UI-Test Fokus").exists)
 
         // "Erledigt" completes the task during the phase and closes the sheet.
+        try Self.exportLayout(app, screen: "Fokus › Timer")
         done.tap()
         waitUntilGone(app.buttons[AccessibilityID.Focus.pause])
     }
