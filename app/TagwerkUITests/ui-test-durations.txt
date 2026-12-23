@@ -29,6 +29,7 @@ AdviceLawUITests 61
 AdviceUITests 280
 DayPlannerUITests 515
 DayWaitingPreviewUITests 45
+AssistantBatchLayoutUITests 70
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
 AssistantCardUITests 75
