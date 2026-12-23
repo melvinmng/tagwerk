@@ -281,11 +281,13 @@ struct DayView: View {
                 ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .id(row.id)
                 }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
                 ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
                     timelineRow(row, plan: plan, marks: marks)
                         .modifier(ListReadingRow(scope: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                        .id(row.id)
                 }
                 // Open AI suggestions in list mode (mockup W3).
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in

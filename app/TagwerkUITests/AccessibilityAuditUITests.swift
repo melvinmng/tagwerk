@@ -289,12 +289,16 @@ extension UITestCase {
     /// as soon as a sliver of the element shows; a tap then goes to a point the bar covers (measured in the largest text size: a button
     /// of 126 pt with 11 pt in front of the tab bar, a row of 406 pt with its middle behind the navigation bar).
     func isClearOfBars(_ element: XCUIElement) -> Bool {
-        guard element.exists, element.isHittable else { return false }
+        // The list can already expose the frame of a prefetched cell outside the
+        // window. Asking iOS for an activation point there fails the test immediately.
+        guard element.exists else { return false }
+        let frame = element.frame
+        guard !frame.isEmpty, app.frame.intersects(frame) else { return false }
         let navigationBar = app.navigationBars.firstMatch
         let tabBar = app.tabBars.firstMatch
         let top = navigationBar.exists ? navigationBar.frame.maxY : 0
         let bottom = tabBar.exists ? tabBar.frame.minY : app.frame.maxY
-        return element.frame.minY >= top && element.frame.maxY <= bottom
+        return frame.minY >= top && frame.maxY <= bottom && element.isHittable
     }
 
     /// Drags the page in steps of the same length until the whole element lies between the bars (at most 40 steps): down while the

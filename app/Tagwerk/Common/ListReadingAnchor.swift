@@ -2,27 +2,50 @@ import SwiftUI
 
 enum ListReadingAlignment {
     static let row = UnitPoint(x: 0.5, y: 0.33)
-    static let viewport = "readingViewport"
 }
 
-/// The list can report the new row frames before SwiftUI delivers the size change.
-/// Remember the entry at reading height without redrawing the list on every scroll.
+/// Lists recycle their cells while applying new font metrics. Store the visible frames
+/// separately for each size so the first new frame never replaces the previous reading point.
 @MainActor
 final class ListReadingAnchor<Scope: Equatable> {
-    private var entries: [DynamicTypeSize: (scope: Scope, id: AnyHashable)] = [:]
+    var viewport: CGRect = .zero
+    private var entries: [DynamicTypeSize: [AnyHashable: (scope: Scope, frame: CGRect)]] = [:]
 
-    func record(_ id: AnyHashable, on scope: Scope, at size: DynamicTypeSize, visible: Bool) {
-        if visible {
-            entries[size] = (scope, id)
-        } else if entries[size]?.scope == scope, entries[size]?.id == id {
-            entries[size] = nil
+    func record(_ id: AnyHashable, on scope: Scope, at size: DynamicTypeSize, frame: CGRect?) {
+        if let frame, !frame.isEmpty {
+            entries[size, default: [:]][id] = (scope, frame)
+        } else if entries[size]?[id]?.scope == scope {
+            entries[size]?[id] = nil
         }
     }
 
+    /// The point can lie in an inset or on the moving "now" line. Find the nearest
+    /// visible row, but leave the list alone when the reader is outside this section.
     func take(on scope: Scope, from size: DynamicTypeSize) -> AnyHashable? {
-        guard let entry = entries.removeValue(forKey: size), entry.scope == scope else { return nil }
-        return entry.id
+        guard let rows = entries.removeValue(forKey: size), !viewport.isEmpty else { return nil }
+        let point = viewport.minY + viewport.height * ListReadingAlignment.row.y
+        var nearest: AnyHashable?
+        var best = min(72, viewport.height / 5)
+        for (id, row) in rows where row.scope == scope && row.frame.intersects(viewport) {
+            let distance = max(row.frame.minY - point, point - row.frame.maxY, 0)
+            if distance < best {
+                nearest = id
+                best = distance
+            }
+        }
+        return nearest
     }
+
+    func isVisible(_ id: AnyHashable, on scope: Scope, at size: DynamicTypeSize) -> Bool {
+        guard let entry = entries[size]?[id], entry.scope == scope else { return false }
+        let visible = viewport.intersection(entry.frame)
+        return !visible.isNull && visible.height >= min(viewport.height / 2, entry.frame.height)
+    }
+}
+
+private struct ListRowFrame: Equatable {
+    let size: DynamicTypeSize
+    let frame: CGRect
 }
 
 struct ListReadingRow<Scope: Equatable>: ViewModifier {
@@ -34,15 +57,12 @@ struct ListReadingRow<Scope: Equatable>: ViewModifier {
     func body(content: Content) -> some View {
         let category = size
         content
-            .onGeometryChange(for: DynamicTypeSize?.self) { geometry in
-                guard let viewport = geometry.bounds(of: .named(ListReadingAlignment.viewport)) else { return nil }
-                // Include the row insets so the reading point can fall between two labels.
-                let point = viewport.minY + viewport.height * ListReadingAlignment.row.y
-                return (-10..<(geometry.size.height + 10)).contains(point) ? category : nil
-            } action: { match in
-                anchor?.record(rowID, on: scope, at: category, visible: match != nil)
+            .onGeometryChange(for: ListRowFrame.self) { geometry in
+                ListRowFrame(size: category, frame: geometry.frame(in: .global))
+            } action: { measurement in
+                anchor?.record(rowID, on: scope, at: measurement.size, frame: measurement.frame)
             }
-            .onDisappear { anchor?.record(rowID, on: scope, at: category, visible: false) }
+            .onDisappear { anchor?.record(rowID, on: scope, at: category, frame: nil) }
     }
 }
 
@@ -51,13 +71,46 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
     let anchor: ListReadingAnchor<Scope>?
     let proxy: ScrollViewProxy
     @Environment(\.dynamicTypeSize) private var size
+    @State private var target: Target?
+
+    private struct Target: Equatable {
+        let id: AnyHashable
+        let scope: Scope
+        let size: DynamicTypeSize
+    }
 
     func body(content: Content) -> some View {
         content
-            .coordinateSpace(name: ListReadingAlignment.viewport)
-            .onChange(of: size) { previous, _ in
-                guard let id = anchor?.take(on: scope, from: previous) else { return }
-                withAnimation(nil) { proxy.scrollTo(id, anchor: ListReadingAlignment.row) }
+            .onGeometryChange(for: CGRect.self) { geometry in
+                let frame = geometry.frame(in: .global)
+                let insets = geometry.safeAreaInsets
+                return CGRect(x: frame.minX, y: frame.minY + insets.top, width: frame.width,
+                              height: max(0, frame.height - insets.top - insets.bottom))
+            } action: { anchor?.viewport = $0 }
+            .onChange(of: size) { previous, current in
+                target = anchor?.take(on: scope, from: previous).map { Target(id: $0, scope: scope, size: current) }
             }
+            .onChange(of: scope) { target = nil }
+            .onDisappear { target = nil }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { target = nil }
+            }
+            .task(id: target) {
+                guard let target, let anchor, target.scope == scope, target.size == size else { return }
+                // Restore after the new cell layout. A tall off-screen summary can change
+                // the estimated height once more when the list realizes its new cells.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                restore(target)
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+                if !anchor.isVisible(target.id, on: scope, at: size) { restore(target) }
+                if self.target == target { self.target = nil }
+            }
+    }
+
+    private func restore(_ target: Target) {
+        var transaction = Transaction(animation: nil)
+        transaction.scrollContentOffsetAdjustmentBehavior = .disabled
+        withTransaction(transaction) { proxy.scrollTo(target.id, anchor: ListReadingAlignment.row) }
     }
 }
