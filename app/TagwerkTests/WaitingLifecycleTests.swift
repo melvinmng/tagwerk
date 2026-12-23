@@ -112,7 +112,7 @@ struct WaitingLifecycleTests {
         await model.reload(only: [.local])
         #expect(store.mark(for: id("Logo", .local))?.isDetached == true)
         gate.open()
-        await completing.value
+        _ = await completing.value
         // The completion hook removes it for good, detached or not.
         #expect(store.mark(for: id("Logo", .local)) == nil)
         #expect(model.detachedWaitingMarks.isEmpty)

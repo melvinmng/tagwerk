@@ -102,11 +102,8 @@ extension ProjectProgressSources {
                     }
                 case .complete(let id):
                     _ = taskList.takeLastError()  // an older message is not the reason of this move
-                    let completedBefore = taskList.lastCompleted
-                    await taskList.complete(id)
-                    // A repeating task stays open and moves on; both leave `lastCompleted` changed. Nothing changed: it failed, or the
-                    // task is not in the list.
-                    guard let completed = taskList.lastCompleted, completed.id == id, completed != completedBefore else {
+                    // A repeating task advances to its next occurrence. The write result covers both kinds of completion.
+                    guard await taskList.complete(id)?.id == id else {
                         throw ProjectMoveFailure.other(taskList.takeLastError())
                     }
                     _ = taskList.takeLastError()
