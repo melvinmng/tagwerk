@@ -17,7 +17,7 @@
 AccessibilityAuditDayListLargeTextUITests 235
 AccessibilityAuditAdviceUITests 160
 AccessibilityAuditDayListUITests 190
-AccessibilityAuditDayPlannerUITests 200
+AccessibilityAuditDayPlannerUITests 300
 AccessibilityAuditEveningUITests 130
 AccessibilityAuditLargeTextUITests 520
 AccessibilityAuditRecipesUITests 1040
@@ -27,7 +27,7 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
-DayPlannerUITests 300
+DayPlannerUITests 500
 DayWaitingPreviewUITests 45
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
@@ -39,7 +39,7 @@ BibleReadingPlanProgressUITests 805
 BibleReadingPlanUITests 250
 BibleStudyTasksUITests 480
 BibleStudyUITests 445
-CaptureUITests 470
+CaptureUITests 555
 EventReminderUITests 800
 FoodLookupUITests 410
 GitHubProjectPickerUITests 55
@@ -51,21 +51,21 @@ KeyboardDismissalUITests 75
 NoteEditorUITests 395
 NoteInsertUITests 795
 NoteLockDeniedUITests 200
-NoteLockUITests 300
+NoteLockUITests 440
 NotesUITests 240
 NowMarkerUITests 50
 PagedNeighboursAccessibilityUITests 180
-PlanUITests 260
+PlanUITests 355
 ProjectBoardGitHubUITests 290
 ProjectBoardUITests 660
 ProjectProgressPageUITests 530
 ProjectProgressUITests 400
 ReminderDefaultsUITests 215
-RoutineUITests 400
-SearchUITests 170
+RoutineUITests 435
+SearchUITests 245
 SettingsNavigationUITests 150
 ShoppingTranslateUITests 165
-ShoppingUITests 210
+ShoppingUITests 295
 TaskFlowUITests 345
 TaskLoadUITests 375
 UndoCapsuleUITests 330
@@ -82,13 +82,13 @@ ReminderDefaultsLargeTextUITests 70
 TravelContrastUITests 35
 DayGridDragUITests 120
 FriendsUITests 475
-FriendsManageUITests 870
+FriendsManageUITests 1005
 FriendsMorningUITests 450
 FriendsLargeTextUITests 400
 FriendsMorningLargeTextUITests 160
-EventProbeUITests 600
-EventProbeLargeTextUITests 390
-EventProbeAlternativesUITests 250
+EventProbeUITests 1445
+EventProbeLargeTextUITests 580
+EventProbeAlternativesUITests 895
 FriendsEveningUITests 440
 FriendsEveningLargeTextUITests 115
 FriendsCalendarUITests 245
@@ -103,30 +103,33 @@ FinanceLockUITests 250
 FinanceAccountsUITests 700
 FinanceSettingsLockUITests 150
 FinanceLargeTextUITests 250
-FinanceCalculatorUITests 450
+FinanceCalculatorUITests 485
 FinanceCalculatorLargeTextUITests 300
 FinanceForecastUITests 400
 FinanceForecastLargeTextUITests 250
-FinanceTasksUITests 150
+FinanceTasksUITests 295
 
-# Three offline alarm flows, estimated from local runs and the editor on GitHub Actions.
-WakeUITests 165
+# Includes the editor, upcoming dates, and the offline challenge flow.
+WakeUITests 570
 
-# Provisional layout weights: 35 s per direct destination, based on the picker classes plus one audit.
-# Multi-page and scrolling flows include time for navigating and checking each stage.
-AgendaLayoutUITests 210
-AgendaToolsLayoutUITests 350
-CaptureToolsLayoutUITests 280
-ImportLayoutUITests 175
-ModuleSettingsLayoutUITests 245
-ModuleToolsLayoutUITests 490
-PhysicalChallengeLayoutUITests 245
-PlanningChoicesUITests 90
-PlanningSettingsLayoutUITests 210
-PluginLayoutUITests 550
-PreferenceSettingsLayoutUITests 245
-PrivacyLayoutUITests 280
+# December 23: the expanded layout suite, alarms and long event probes use per-test watchdog timings from
+# 51250176786 and the targeted runs 51246380789, 51252857324, 51257416655, 51272838134, 51286655660 and 51290112748.
+# Sum median successful durations without retries. For failed or added cases, allow the observed duration or
+# a typical case in that class. Keep larger existing weights until a second complete run confirms a speedup.
+# Capture and Routine include 60 and 20 s respectively for new detail checks. ProposalLayout is still estimated.
+AgendaLayoutUITests 305
+AgendaToolsLayoutUITests 895
+CaptureToolsLayoutUITests 490
+ImportLayoutUITests 450
+ModuleSettingsLayoutUITests 305
+ModuleToolsLayoutUITests 780
+PhysicalChallengeLayoutUITests 470
+PlanningChoicesUITests 200
+PlanningSettingsLayoutUITests 230
+PluginLayoutUITests 685
+PreferenceSettingsLayoutUITests 310
+PrivacyLayoutUITests 755
 ProposalLayoutUITests 425
-PuzzleLayoutUITests 175
+PuzzleLayoutUITests 225
 SetupLayoutUITests 130
-SourceSettingsLayoutUITests 210
+SourceSettingsLayoutUITests 290
