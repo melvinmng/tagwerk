@@ -61,6 +61,15 @@ struct EventProbeTextTests {
         #expect(ProbeTimeline.visibleMinutes(0..<1440, in: window) == window)
     }
 
+    @Test func hatchingStartsAtTheVisibleEdgeAndLeavesGapsBetweenTripsClear() {
+        let frames = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [880..<960, 730..<800, 800..<830, 600..<700],
+                                                size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(frames == [CGRect(x: 0, y: 0, width: 132, height: 50), CGRect(x: 0, y: 100, width: 132, height: 18)])
+        let pastEdge = ProbeTimeline.overlapRects(visible: 780..<900, drafts: [899..<920],
+                                                  size: CGSize(width: 132, height: 118), hourHeight: 60)
+        #expect(pastEdge.isEmpty)
+    }
+
     // MARK: Summary
 
     @Test func summary_withoutConsequences_saysItFits() {

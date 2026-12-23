@@ -32,6 +32,7 @@ struct ProbeTimeline: View {
 
     private static let hourHeight: CGFloat = 56
     private static let hourLabelWidth: CGFloat = 46
+    private static let minimumHeight: CGFloat = 22
 
     // MARK: Entries
 
@@ -134,8 +135,14 @@ struct ProbeTimeline: View {
 
     private func grid(_ entries: [ProbeTimelineEntry]) -> some View {
         let window = visibleWindow(of: entries)
-        let columns = TagwerkCore.columns(for: entries.map(\.range))
-        let columnCount = max(1, (columns.max() ?? 0) + 1)
+        let shown = entries.filter { $0.range.overlaps(window) }
+        let draftRanges = shown.filter { $0.kind == .draft || $0.kind == .draftTravel }.map(\.range)
+        // Reserve the rendered height of a short block. The overlap hatching still uses the real times.
+        let minimumMinutes = Int(ceil(Self.minimumHeight * 60 / Self.hourHeight))
+        let columns = TimelineColumn.positions(for: shown.map { entry in
+            let visible = entry.range.clamped(to: window)
+            return visible.lowerBound..<max(visible.upperBound, visible.lowerBound + minimumMinutes)
+        })
         let height = CGFloat(window.count) / 60 * Self.hourHeight
         return ZStack(alignment: .topLeading) {
             ForEach(Array(stride(from: window.lowerBound, through: window.upperBound, by: 60)), id: \.self) { minute in
@@ -151,15 +158,15 @@ struct ProbeTimeline: View {
                 .accessibilityHidden(true)
             }
             GeometryReader { proxy in
-                let width = proxy.size.width - Self.hourLabelWidth - 6
-                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                let width = TimelineGridMetrics.entriesWidth(gridWidth: proxy.size.width, scaledLabelWidth: Self.hourLabelWidth)
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
                     if let visible = Self.visibleMinutes(entry.range, in: window) {
-                        let columnWidth = width / CGFloat(columnCount)
-                        let frame = CGRect(x: Self.hourLabelWidth + 6 + columnWidth * CGFloat(columns[index]),
+                        let column = columns[index]
+                        let frame = CGRect(x: Self.hourLabelWidth + TimelineGridMetrics.labelGap + column.offset(in: width),
                                            y: CGFloat(visible.lowerBound - window.lowerBound) / 60 * Self.hourHeight,
-                                           width: columnWidth - 2,
-                                           height: max(22, CGFloat(visible.count) / 60 * Self.hourHeight - 2))
-                        entryView(entry, frame: frame, others: entries)
+                                           width: TimelineGridMetrics.blockWidth(column.width(in: width)),
+                                           height: max(Self.minimumHeight, CGFloat(visible.count) / 60 * Self.hourHeight - 2))
+                        entryView(entry, frame: frame, visible: visible, draftRanges: draftRanges)
                     }
                 }
             }
@@ -167,21 +174,33 @@ struct ProbeTimeline: View {
         .frame(height: height + 8)
     }
 
+    /// Short events have room for one full line. Keep the time available in the spoken label.
+    private func blockText(title: Text, detail: String, isDraft: Bool) -> some View {
+        let heading = title.font(.caption.weight(.semibold)).lineLimit(1)
+        return ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                Text(verbatim: detail)
+                    .font(.caption2)
+                    .foregroundStyle(isDraft ? Color.probeText : Color.secondaryText)
+                    .lineLimit(1)
+            }
+            heading
+        }
+        .foregroundStyle(isDraft ? Color.probeText : Color.primary)
+        .padding(.horizontal, 6).padding(.vertical, 2)
+        .accessibilityHidden(true)
+    }
+
     @ViewBuilder
-    private func entryView(_ entry: ProbeTimelineEntry, frame: CGRect, others: [ProbeTimelineEntry]) -> some View {
+    private func entryView(_ entry: ProbeTimelineEntry, frame: CGRect, visible: Range<Int>, draftRanges: [Range<Int>]) -> some View {
         switch entry.kind {
         case .draft:
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 7).fill(Color("ProbeDraft").opacity(0.18))
                 ProbeHatch(color: Color("ProbeDraft").opacity(0.35), spacing: 7).clipShape(RoundedRectangle(cornerRadius: 7))
                 RoundedRectangle(cornerRadius: 7).strokeBorder(Color("ProbeDraft"), style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Entwurf · \(entry.title)").font(.caption.weight(.semibold)).lineLimit(1)
-                    Text(entry.timeText).font(.caption2).lineLimit(1)
-                }
-                .foregroundStyle(.probeText)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .accessibilityHidden(true)
+                blockText(title: Text("Entwurf · \(entry.title)"), detail: entry.timeText, isDraft: true)
             }
             .frame(width: frame.width, height: frame.height)
             .position(x: frame.midX, y: frame.midY)
@@ -200,22 +219,18 @@ struct ProbeTimeline: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: "\(entry.title), \(entry.timeText)"))
         case .event, .block:
-            let overlap = overlapRect(of: entry, in: frame, others: others)
+            let overlaps = Self.overlapRects(visible: visible, drafts: draftRanges, size: frame.size, hourHeight: Self.hourHeight)
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.14))
-                if let overlap {
+                ForEach(overlaps.indices, id: \.self) { index in
+                    let overlap = overlaps[index]
                     ProbeHatch(color: Color.red.opacity(0.55), spacing: 5)
                         .frame(width: overlap.width, height: overlap.height)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                         .offset(x: overlap.minX, y: overlap.minY)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(entry.title).font(.caption.weight(.semibold)).lineLimit(1)
-                    Text(entry.kind == .block ? String(localized: "Zeitblock") : entry.timeText)
-                        .font(.caption2).foregroundStyle(.secondaryText).lineLimit(1)
-                }
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .accessibilityHidden(true)
+                blockText(title: Text(verbatim: entry.title),
+                          detail: entry.kind == .block ? String(localized: "Zeitblock") : entry.timeText, isDraft: false)
             }
             .frame(width: frame.width, height: frame.height)
             .position(x: frame.midX, y: frame.midY)
@@ -230,20 +245,24 @@ struct ProbeTimeline: View {
         return "\(entry.title), \(kind)\(entry.timeText)"
     }
 
-    /// The part of an entry that lies under the draft or its trips, in the coordinates of the entry.
-    private func overlapRect(of entry: ProbeTimelineEntry, in frame: CGRect, others: [ProbeTimelineEntry]) -> CGRect? {
-        let own = others.filter { $0.kind == .draft || $0.kind == .draftTravel }
-        let lower = own.map { max($0.range.lowerBound, entry.range.lowerBound) }
-        let upper = own.map { min($0.range.upperBound, entry.range.upperBound) }
-        var top: Int?, bottom: Int?
-        for (low, high) in zip(lower, upper) where low < high {
-            top = min(top ?? low, low)
-            bottom = max(bottom ?? high, high)
+    /// Draw only the visible intersections. A long appointment can start hours before the zoomed window.
+    nonisolated static func overlapRects(visible: Range<Int>, drafts: [Range<Int>], size: CGSize, hourHeight: CGFloat) -> [CGRect] {
+        let slices = drafts.compactMap { visibleMinutes($0, in: visible) }.sorted { $0.lowerBound < $1.lowerBound }
+        var merged: [Range<Int>] = []
+        for slice in slices {
+            if let last = merged.last, last.upperBound >= slice.lowerBound {
+                merged[merged.count - 1] = last.lowerBound..<max(last.upperBound, slice.upperBound)
+            } else {
+                merged.append(slice)
+            }
         }
-        guard let top, let bottom else { return nil }
-        let scale = Self.hourHeight / 60
-        let y = CGFloat(top - entry.range.lowerBound) * scale
-        return CGRect(x: 0, y: y, width: frame.width, height: min(frame.height - y, CGFloat(bottom - top) * scale))
+        let scale = hourHeight / 60
+        return merged.compactMap { range in
+            let y = CGFloat(range.lowerBound - visible.lowerBound) * scale
+            let height = min(size.height - y, CGFloat(range.count) * scale)
+            guard height > 0 else { return nil }
+            return CGRect(x: 0, y: y, width: size.width, height: height)
+        }
     }
 
     // MARK: List

@@ -50,6 +50,33 @@ struct GridCollapseLayoutTests {
         #expect(display(148, width: 30, start: "10:00", end: "12:30") == "10:00")
     }
 
+    @Test func staggeredEntriesKeepTheSameColumnBoundariesThroughAnOverlapChain() {
+        // The middle appointment overlaps the first, then two later appointments. Local counts of two
+        // and three would put the end of the first appointment over the start of the middle one.
+        let ranges = [540..<600, 555..<680, 610..<660, 620..<650, 700..<760]
+        let slots = TimelineColumn.positions(for: ranges)
+        #expect(slots[0].width(in: 300) == 100)
+        #expect(slots[1].offset(in: 300) == 100)
+        #expect(slots[4] == .full)
+        for i in ranges.indices {
+            for j in ranges.indices where i < j && ranges[i].overlaps(ranges[j]) {
+                let left = min(slots[i].start, slots[j].start)
+                let first = slots[i].start == left ? slots[i] : slots[j]
+                let second = slots[i].start == left ? slots[j] : slots[i]
+                #expect(first.count == second.count)
+                #expect(first.start + first.span <= second.start)
+            }
+        }
+    }
+
+    @Test func unusedColumnsAreAvailableToShorterEntriesUntilTheNextOccupiedColumn() {
+        let slots = TimelineColumn.positions(for: [570..<720, 600..<630, 605..<615, 630..<660, 720..<735])
+        #expect(slots[3] == TimelineColumn(start: 1, span: 2, count: 3))
+        #expect(slots[3].width(in: 300) == 200)
+        #expect(slots[4] == .full)
+        #expect(TimelineColumn.positions(for: []).isEmpty)
+    }
+
     @Test func demoOverlap_needsThreeColumns() {
         #expect((columns(for: demoOverlap).max() ?? 0) + 1 == 3)
         #expect(overlapGroups(for: demoOverlap) == [[0, 1, 2]])

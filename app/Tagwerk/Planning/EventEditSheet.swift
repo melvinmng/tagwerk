@@ -106,7 +106,17 @@ struct EventEditSheet: View {
                     }
                 } footer: {
                     if !draft.isAllDay {
-                        WrappingTextLabel(text: model.fitText(start: draft.start, end: draft.end, excluding: existing?.id), style: .footnote)
+                        let overlap = model.overlap(start: draft.start, end: draft.end, excluding: existing?.id)
+                        let tone = overlap == .none ? Color.greenText : Color.orangeText
+                        HStack(alignment: .top, spacing: 6) {
+                            Image(systemName: overlap == .none ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(tone)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: overlap.fitText, style: .subheadline, color: UIColor(tone),
+                                              bold: overlap != .none)
+                        }
+                        .padding(.top, 4)
                     }
                 }
                 if applyToProbe == nil {
