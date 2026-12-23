@@ -215,33 +215,56 @@ struct ChecklistItemSheet: View {
         store.checklist().filter { $0.id != item.id && $0.offsetMinutes != nil }.count
     }
 
+    private var reminderTime: String {
+        let minutes = RoutineSchedule.anchorMinutes(bedtimeMinutes: bedtimeMinutes, offsetMinutes: item.offsetMinutes ?? 30)
+        return DateText.time(minutes: minutes, calendar: .tagwerk)
+    }
+
     private var canRemind: Bool { remindsMe || otherReminders < RoutineSchedule.maximumReminders }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Name") {
-                    TextField("Name", text: $item.title)
-                        .onChange(of: item.title) { _, value in
-                            if value.count > RoutineSchedule.titleLimit { item.title = String(value.prefix(RoutineSchedule.titleLimit)) }
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: String(localized: "Name"), style: .subheadline, bold: true)
+                            .accessibilityHidden(true)
+                        WrappingFieldPrompt("Z. B. Tasche packen", isEmpty: item.title.isEmpty) {
+                            TextField("", text: $item.title)
+                                .onChange(of: item.title) { _, value in
+                                    if value.count > RoutineSchedule.titleLimit {
+                                        item.title = String(value.prefix(RoutineSchedule.titleLimit))
+                                    }
+                                }
                         }
+                        .accessibilityLabel("Name")
+                    }
                 }
                 Section {
-                    Toggle("Erinnerung", isOn: $remindsMe).disabled(!canRemind)
+                    Toggle(isOn: $remindsMe) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            WrappingTextLabel(text: String(localized: "Erinnerung"))
+                            if remindsMe {
+                                WrappingTextLabel(text: reminderTime, style: .title3, bold: true)
+                            }
+                        }
+                    }
+                    .accessibilityLabel("Erinnerung")
+                    .accessibilityHint(remindsMe ? reminderTime : "")
+                    .disabled(!canRemind)
                     if remindsMe {
-                        let offset = item.offsetMinutes ?? 30
-                        ValueStepper("Abstand", value: Binding(get: { item.offsetMinutes ?? 30 }, set: { item.offsetMinutes = $0 }),
+                        ValueStepper("Vor der Schlafzeit",
+                                     value: Binding(get: { item.offsetMinutes ?? 30 }, set: { item.offsetMinutes = $0 }),
                                      in: RoutineSchedule.offsetRange, step: RoutineSchedule.offsetStep, kind: .durationMinutes,
-                                     unit: "min") { String(localized: "\($0) min vorher") }
-                        LabeledContent("Uhrzeit", value: DateText.time(
-                            minutes: RoutineSchedule.anchorMinutes(bedtimeMinutes: bedtimeMinutes, offsetMinutes: offset),
-                            calendar: .tagwerk))
+                                     unit: "min") { String(localized: "\($0) min") }
                     }
                 } footer: {
                     if !canRemind {
-                        Text("Höchstens vier Punkte erinnern. Schalte bei einem anderen Punkt die Erinnerung aus.")
+                        WrappingTextLabel.footnote("Höchstens vier Punkte erinnern. Schalte bei einem anderen Punkt die Erinnerung aus.")
                     } else if refused {
-                        Text("Der Punkt konnte nicht gespeichert werden.")
+                        WrappingTextLabel.footnote("Der Punkt konnte nicht gespeichert werden.")
+                    } else if remindsMe {
+                        WrappingTextLabel.footnote("Schlafzeit \(DateText.time(minutes: bedtimeMinutes, calendar: .tagwerk))")
                     }
                 }
             }

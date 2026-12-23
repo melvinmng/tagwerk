@@ -109,6 +109,8 @@ struct PasswordSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var repeated = ""
+    private enum Field { case password, confirmation }
+    @FocusState private var focused: Field?
     @State private var isConfirming = false
     @State private var isWorking = false
 
@@ -116,24 +118,46 @@ struct PasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    passwordField("Passwort", text: $password)
-                    passwordField("Passwort wiederholen", text: $repeated)
-                } footer: {
+                    passwordField("Passwort", text: $password, field: .password)
+                    passwordField("Passwort wiederholen", text: $repeated, field: .confirmation)
                     if let problem {
-                        Text(problem).foregroundStyle(.redText)
-                    } else {
-                        WrappingTextLabel.footnote("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.")
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                            WrappingTextLabel(text: problem, style: .subheadline, color: UIColor(Color.redText))
+                        }
+                        .foregroundStyle(.redText)
                     }
+                } footer: {
+                    WrappingTextLabel.footnote("Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.")
                 }
                 Section {
                     Button {
+                        focused = nil
                         isConfirming = true
                     } label: {
-                        if isWorking { ProgressView() } else { Text(purpose == .enable ? "Verschlüsselung einschalten" : "Passwort festlegen") }
+                        HStack(spacing: 10) {
+                            if isWorking {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "lock.fill").accessibilityHidden(true)
+                            }
+                            WrappingTextLabel(text: actionTitle, color: .label, compact: true, bold: true, alignment: .center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(isValid ? Color.accentColor.opacity(0.16) : Color(.tertiarySystemFill),
+                                    in: RoundedRectangle(cornerRadius: 13))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .disabled(!isValid || isWorking)
+                    .accessibilityLabel(actionTitle)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(purpose == .enable ? "Passwort festlegen" : "Neues Passwort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -149,16 +173,26 @@ struct PasswordSheet: View {
         .interactiveDismissDisabled(isWorking)
     }
 
-    private func passwordField(_ title: LocalizedStringResource, text: Binding<String>) -> some View {
+    private var actionTitle: String {
+        purpose == .enable ? String(localized: "Verschlüsselung einschalten") : String(localized: "Passwort festlegen")
+    }
+
+    private func passwordField(_ title: LocalizedStringResource, text: Binding<String>, field: Field) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
                 .accessibilityHidden(true)
             SecureField("", text: text)
                 .textContentType(.newPassword)
+                .focused($focused, equals: field)
+                .submitLabel(field == .password ? .next : .done)
+                .onSubmit { focused = field == .password ? .confirmation : nil }
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityLabel(Text(title))
+            if field == .password {
+                WrappingTextLabel.footnote("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen")
+            }
         }
         .padding(.vertical, 4)
     }

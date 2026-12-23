@@ -286,8 +286,18 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         try AuditAllowlist.audit(app, screen: "Details › Wiederherstellung vor dem Ersetzen", for: [.textClipped])
     }
 
-    func testBackupPassword() throws { try inspect("backupPassword", title: "Passwort festlegen") }
-    func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort") }
+    func testBackupPassword() throws {
+        try inspect("backupPassword", title: "Passwort festlegen")
+        let password = app.secureTextFields["Passwort"].firstMatch
+        let repeatField = app.secureTextFields["Passwort wiederholen"].firstMatch
+        let action = app.buttons["Verschlüsselung einschalten"].firstMatch
+        XCTAssertTrue(password.isHittable && repeatField.isHittable)
+        XCTAssertLessThanOrEqual(password.frame.maxY, repeatField.frame.minY)
+        scrollTo(action)
+        XCTAssertFalse(action.isEnabled)
+        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+    }
+    func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort", largeText: true) }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
     func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
     func testNoteConsent() throws { try inspect("noteConsent", title: "Notiz mit ChatGPT auswerten") }

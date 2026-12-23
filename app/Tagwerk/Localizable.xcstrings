@@ -3786,6 +3786,7 @@
       }
     },
     "%lld min vorher": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6240,6 +6241,7 @@
       "shouldTranslate": false
     },
     "Abstand": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10564,6 +10566,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bed"
+          }
+        }
+      }
+    },
+    "Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep your password in a safe place. Tagwerk does not know it and cannot reset it."
           }
         }
       }
@@ -27749,7 +27761,18 @@
         }
       }
     },
+    "Mindestens %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At least %lld characters"
+          }
+        }
+      }
+    },
     "Mindestens %lld Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39873,6 +39896,16 @@
         }
       }
     },
+    "Vor der Schlafzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before bedtime"
+          }
+        }
+      }
+    },
     "Vor jedem Wiederherstellen legt Tagwerk eine Kopie des bisherigen Stands an. Die letzten %lld bleiben, höchstens %lld Tage. Sie enthalten immer auch Tagebuch und Bible Study.": {
       "localizations": {
         "de": {
@@ -42275,6 +42308,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Z to A"
+          }
+        }
+      }
+    },
+    "Z. B. Tasche packen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E.g. pack my bag"
           }
         }
       }
