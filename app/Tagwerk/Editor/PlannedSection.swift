@@ -91,7 +91,7 @@ struct PlannedSection: View {
             WrappingTextLabel(text: String(localized: title), style: .headline, compact: true)
             WrappingTextLabel(text: endText, style: .subheadline, color: UIColor(Color.secondaryText), compact: true)
         }
-        DatePicker(selection: start, displayedComponents: [.date, .hourAndMinute]) { Text(title) }
+        FormDateTimePicker(title: title, selection: start)
             .labelsHidden()
             .environment(\.calendar, calendar)
             .environment(\.timeZone, calendar.timeZone)

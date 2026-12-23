@@ -335,9 +335,25 @@ final class ProposalLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertGreaterThan(field.frame.height, 45, file: file, line: line)
     }
 
+    private func checkMomentPosition(file: StaticString = #filePath, line: UInt = #line) {
+        let date = app.descendants(matching: .any)["moment.date"].firstMatch
+        let time = app.descendants(matching: .any)["moment.time"].firstMatch
+        guard date.waitForExistence(timeout: Self.timeout), time.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing date or time control", file: file, line: line)
+        }
+        let dayFrame = date.frame
+        let timeFrame = time.frame
+        XCTAssertFalse(dayFrame.intersects(timeFrame), file: file, line: line)
+        XCTAssertLessThanOrEqual(max(dayFrame.maxX, timeFrame.maxX), app.frame.maxX, file: file, line: line)
+        if timeFrame.minY >= dayFrame.maxY {
+            XCTAssertEqual(dayFrame.minX, timeFrame.minX, accuracy: 2, file: file, line: line)
+        }
+    }
+
     func testTask() throws {
         try inspect("proposalTask", title: "Vorschlag anpassen", largeText: true)
         checkField("proposal.title", contains: "project group")
+        checkMomentPosition()
         let priority = app.buttons["Priorität"].firstMatch
         scrollTo(priority)
         XCTAssertEqual(priority.value as? String, "P2")
@@ -347,6 +363,7 @@ final class ProposalLayoutUITests: SecondaryLayoutTestCase {
     func testEvent() throws {
         try inspect("proposalEvent", title: "Vorschlag anpassen", largeText: true)
         checkField("proposal.title", contains: "workshop")
+        checkMomentPosition()
         let calendar = app.buttons["Kalender"].firstMatch
         scrollTo(calendar)
         XCTAssertEqual(calendar.value as? String, "Standard")

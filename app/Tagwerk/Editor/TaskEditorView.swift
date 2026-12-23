@@ -327,7 +327,7 @@ struct TaskEditorView: View {
         Toggle("Fällig", isOn: hasDue.animation())
         if let due = model.draft.due {
             if model.supportsDueTime { Toggle("Uhrzeit", isOn: hasTime) }
-            DatePicker("Datum", selection: dueDate, displayedComponents: due.hasTime ? [.date, .hourAndMinute] : [.date])
+            FormDateTimePicker(title: "Datum", selection: dueDate, includesTime: due.hasTime)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
         }

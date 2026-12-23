@@ -1291,6 +1291,16 @@
         }
       }
     },
+    "%@ · Uhrzeit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Time"
+          }
+        }
+      }
+    },
     "%@ · Zuhause gesetzt": {
       "localizations": {
         "en": {

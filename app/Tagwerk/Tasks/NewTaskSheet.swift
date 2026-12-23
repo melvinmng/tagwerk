@@ -221,8 +221,7 @@ struct NewTaskSheet: View {
                     Toggle("Fällig", isOn: $hasDue.animation())
                     if hasDue {
                         if target != .github { Toggle("Uhrzeit", isOn: $hasTime) }
-                        DatePicker("Datum", selection: $dueDate,
-                                   displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
+                        FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime)
                             .environment(\.calendar, model.calendar)
                             .environment(\.timeZone, model.calendar.timeZone)
                     }

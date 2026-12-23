@@ -46,8 +46,7 @@ struct WeightSheet: View {
                     .padding(.vertical, 8)
                     .listRowBackground(Color.teal.opacity(0.10))
                     .accessibilityIdentifier(AccessibilityID.Capture.weightField)
-                    DatePicker("Zeitpunkt", selection: $date, in: ...Date.now.addingTimeInterval(60),
-                               displayedComponents: [.date, .hourAndMinute])
+                    FormDateTimePicker(title: "Zeitpunkt", selection: $date, latest: Date.now.addingTimeInterval(60))
                     if model.settings.bodyFatEnabled {
                         Toggle("Körperfett", isOn: $tracksBodyFat)
                         if tracksBodyFat {

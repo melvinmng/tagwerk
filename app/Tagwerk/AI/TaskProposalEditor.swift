@@ -239,7 +239,7 @@ private struct TaskProposalFields: View {
                     get: { due.minutes != nil },
                     set: { isOn in editor.due?.minutes = isOn ? 9 * 60 : nil }))
             }
-            DatePicker("Datum", selection: dueBinding, displayedComponents: due.minutes != nil ? [.date, .hourAndMinute] : [.date])
+            FormDateTimePicker(title: "Datum", selection: dueBinding, includesTime: due.minutes != nil)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
         }

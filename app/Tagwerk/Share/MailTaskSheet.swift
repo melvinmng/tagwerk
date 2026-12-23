@@ -219,10 +219,10 @@ struct MailTaskSheet: View {
     @ViewBuilder
     private var dueDatePicker: some View {
         if let due = model.due {
-            DatePicker("Datum", selection: Binding(
+            FormDateTimePicker(title: "Datum", selection: Binding(
                 get: { due.startDate(in: calendar) },
                 set: { model.editDue(DueDate(date: $0, includeTime: due.hasTime, calendar: calendar)) }),
-                       displayedComponents: due.hasTime ? [.date, .hourAndMinute] : [.date])
+                               includesTime: due.hasTime)
                 .labelsHidden()
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)

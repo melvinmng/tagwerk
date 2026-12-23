@@ -224,7 +224,7 @@ private struct EventProposalFields: View {
 
     /// A start or end: always shown for a new event, behind a switch for a change (`nil` leaves it as it is).
     @ViewBuilder
-    private func momentRows(title: LocalizedStringKey, changeTitle: LocalizedStringResource, moment: Binding<ProposalDue?>, fallback: Int) -> some View {
+    private func momentRows(title: LocalizedStringResource, changeTitle: LocalizedStringResource, moment: Binding<ProposalDue?>, fallback: Int) -> some View {
         if isUpdate {
             WrappingToggle(changeTitle, isOn: Binding(
                 get: { moment.wrappedValue != nil },
