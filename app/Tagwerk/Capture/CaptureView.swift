@@ -94,25 +94,26 @@ struct CaptureView: View {
             .onAppear(perform: applyPrefill)
             .onChange(of: environment.router.capturePrefill) { _, _ in applyPrefill() }
             .sheet(item: $sheet) { sheet in
-                switch sheet {
-                case .newMeal(let text):
-                    MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
-                        .modifier(UITestAppearance())
-                case .meal(let meal):
-                    MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
-                        .modifier(UITestAppearance())
-                case .drinks: DrinkSheet(model: model)
-                case .drink(let drink):
-                    DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
-                case .newWorkout(let activity, let minutes):
-                    WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
-                case .workout(let workout): WorkoutSheet(model: model, existing: workout)
-                case .activeBreakdown: BudgetBreakdownSheet(model: model)
-                case .foreignIntake:
-                    if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
-                case .newWeight: WeightSheet(model: model, existing: nil)
-                case .weight(let weight): WeightSheet(model: model, existing: weight)
+                Group {
+                    switch sheet {
+                    case .newMeal(let text):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: nil, initialText: text)
+                    case .meal(let meal):
+                        MealSheet(model: model, estimator: environment.mealEstimator, existing: meal)
+                    case .drinks: DrinkSheet(model: model)
+                    case .drink(let drink):
+                        DrinkEditSheet(drink: drink) { updated in Task { await model.updateDrink(updated) } }
+                    case .newWorkout(let activity, let minutes):
+                        WorkoutSheet(model: model, existing: nil, initialActivity: activity, initialMinutes: minutes)
+                    case .workout(let workout): WorkoutSheet(model: model, existing: workout)
+                    case .activeBreakdown: BudgetBreakdownSheet(model: model)
+                    case .foreignIntake:
+                        if let foreign = model.current.figures.totals.foreign { ForeignIntakeSheet(foreign: foreign) }
+                    case .newWeight: WeightSheet(model: model, existing: nil)
+                    case .weight(let weight): WeightSheet(model: model, existing: weight)
+                    }
                 }
+                .modifier(UITestAppearance())
             }
         }
     }
@@ -265,7 +266,7 @@ struct CaptureView: View {
             : AnyLayout(VStackLayout(spacing: 4))
         return Button(action: action) {
             layout {
-                Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint).accessibilityHidden(true)
                 Text(title).font(.subheadline.weight(.semibold))
                     .minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
             }

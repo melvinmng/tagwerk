@@ -4,7 +4,7 @@ final class CaptureUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] {
-        let large = name.contains("NutrientCard") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        let large = name.contains("NutrientCard") || name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let history = name.contains("WeightAndBodyFat") ? ["-TagwerkUITestWeightHistory"] : []
         return Self.morningClockArguments + large + history
     }
@@ -75,6 +75,19 @@ final class CaptureUITests: UITestCase {
         eventually("The capsule stayed after \"Rückgängig\"") { self.undoButtons.count == 0 }
         tab("Erfassen")
         eventually("The water value did not return to \(before)") { waterValue == before }
+    }
+
+    func testLargeTextDrinkSheetShowsTheFullAmount() throws {
+        tab("Erfassen")
+        let drink = app.buttons["Trinken"].firstMatch
+        scrollClearOfTabBar(drink).tap()
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        scrollTo(add)
+        XCTAssertTrue(add.isHittable && add.isEnabled)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.minX, 0)
+        XCTAssertLessThanOrEqual(add.frame.maxX, app.frame.width)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Trinken", for: [.textClipped, .contrast])
     }
 
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"

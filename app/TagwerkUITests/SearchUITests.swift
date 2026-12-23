@@ -58,7 +58,28 @@ final class SearchUITests: UITestCase {
     }
 
     func testStartFocusFromSearchHit() {
-        openSearch(typing: "Karteikarten")
+        openFocusFromSearch(largeText: false)
+    }
+
+    func testLargeTextFocusControlsRemainDistinctAfterPausing() throws {
+        openFocusFromSearch(largeText: true)
+        let stop = app.buttons[AccessibilityID.Focus.stop].firstMatch
+        let pause = app.buttons[AccessibilityID.Focus.pause].firstMatch
+        let done = app.buttons[AccessibilityID.Focus.done].firstMatch
+        scrollTo(pause)
+        XCTAssertEqual(pause.label, "Pausieren")
+        pause.tap()
+        eventually("The paused timer did not expose Resume") { pause.label == "Fortsetzen" }
+        scrollTo(done)
+        XCTAssertTrue(stop.exists && pause.exists && done.exists)
+        XCTAssertLessThanOrEqual(stop.frame.maxY, pause.frame.minY)
+        XCTAssertLessThanOrEqual(pause.frame.maxY, done.frame.minY)
+        XCTAssertGreaterThanOrEqual(pause.frame.height, 44)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Fokus › Pause", for: [.textClipped])
+    }
+
+    private func openFocusFromSearch(largeText: Bool) {
+        openSearch(typing: largeText ? "Karteikarten\n" : "Karteikarten")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
         hit.press(forDuration: 1.0)

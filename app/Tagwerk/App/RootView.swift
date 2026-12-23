@@ -161,6 +161,7 @@ struct RootView: View {
         }
         .sheet(isPresented: focusPresented) {
             FocusTimerView()
+                .modifier(UITestAppearance())
         }
         // "Warte auf": the sheet and the questions of the actions hang here, so every place of the app can bring them up (day page,
         // search, editor). The task list shows the question after "Antwort erhalten" on its own row.
@@ -180,6 +181,7 @@ struct RootView: View {
         .sheet(item: startRequest) { request in
             FocusStartSheet(request: request, base: environment.settings.focusTimerSettings,
                             lastMinutes: environment.settings.focusLastStartMinutes)
+                .modifier(UITestAppearance())
         }
         .sheet(isPresented: searchPresented, onDismiss: { environment.closeSearch() }) {
             if let model = environment.activeSearch {
