@@ -28,6 +28,12 @@ class SecondaryLayoutTestCase: UITestCase {
 }
 
 final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testPlanningHistory() throws {
+        try inspect("planningHistory", title: "Diagnose")
+        XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)
+    }
+
+    func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
     func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
     func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
     func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
@@ -62,6 +68,7 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testMealItem() throws { try inspect("mealItem", title: "Muesli", largeText: true) }
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
+    func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }
     func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
     func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
@@ -90,6 +97,8 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     func testSuggestions() throws { try inspect("suggestions", title: "Vorschlag übernehmen", largeText: true) }
     func testCategories() throws { try inspect("categories", title: "Kategorien") }
     func testRecipeNotes() throws { try inspect("recipeNotes", title: "Andere Notiz wählen", largeText: true) }
+    func testBibleTime() throws { try inspect("bibleTime", title: "Zeit", largeText: true) }
+    func testIngredient() throws { try inspect("ingredient", title: "Zutat", largeText: true) }
     func testBibleBook() throws { try inspect("bibleBook", title: "Buch") }
     func testVoiceDiagnostics() throws { try inspect("voiceDiagnostics", title: "Sprachdienste") }
 }
@@ -159,6 +168,22 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testMoveNotes() throws { try inspect("moveNotes", title: "Bewegen nach") }
     func testRecipeLanguage() throws { try inspect("recipeLanguage", title: "Rezept übersetzen") }
     func testChecklist() throws { try inspect("checklist", title: "Neuer Punkt", largeText: true) }
+    func testGitHubSignIn() throws { try inspect("gitHubLogin", title: "GitHub", largeText: true) }
+
+    func testRestoreComparison() throws {
+        try inspect("restoreComparison", title: "Wiederherstellen")
+        let warning = app.descendants(matching: .any)["restore.financeWarning"].firstMatch
+        scrollTo(warning)
+        let protect = app.buttons["restore.protect"].firstMatch
+        scrollTo(protect)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, protect.frame.minY)
+        let replace = app.buttons["restore.replace"].firstMatch
+        scrollTo(replace)
+        XCTAssertLessThanOrEqual(protect.frame.maxY, replace.frame.minY)
+        XCTAssertGreaterThanOrEqual(protect.frame.height, 44)
+        try AuditAllowlist.audit(app, screen: "Details › Wiederherstellung vor dem Ersetzen", for: [.textClipped])
+    }
+
     func testBackupPassword() throws { try inspect("backupPassword", title: "Passwort festlegen") }
     func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort") }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }

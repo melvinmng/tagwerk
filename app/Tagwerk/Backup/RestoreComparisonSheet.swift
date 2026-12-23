@@ -90,8 +90,14 @@ struct RestoreComparisonSheet: View {
                                 .font(.headline).foregroundStyle(.orangeText)
                             Text("Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.")
                                 .accessibilityIdentifier("restore.financeWarning")
-                            Button("Abbrechen und Verschlüsselung öffnen", action: onProtect)
-                                .buttonStyle(.borderedProminent)
+                            Button(action: onProtect) {
+                                Text("Abbrechen und Verschlüsselung öffnen")
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("restore.protect")
                         }
                         .padding(12)
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
@@ -100,8 +106,8 @@ struct RestoreComparisonSheet: View {
                         Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .buttonStyle(.bordered)
+                    .tint(.redText)
                     .accessibilityIdentifier("restore.replace")
                 }
                 .padding(16)

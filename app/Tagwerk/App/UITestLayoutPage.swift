@@ -6,6 +6,7 @@ import TagwerkCore
 
 /// Secondary sheets and pushed pages reached after picking a record or starting a multi-step flow.
 enum UITestLayoutPage: String, CaseIterable {
+    case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
@@ -66,8 +67,44 @@ struct UITestLayoutSheet: View {
                                  layoutPhase: page == .importSummary ? .done(summary) : .preview(review))
     }
 
+    private var restoreComparison: some View {
+        let header = BackupService.Header(format: "tagwerk", schemaVersion: 1, appVersion: "1.0",
+                                          createdAt: "2026-10-12T07:10:00Z", includesPrivateNotes: false, includesFinance: true)
+        let inspection = BackupService.Inspection(header: header, entities: BackupEntities())
+        let device = BackupService.Counts(tasks: 42, notes: 128, habits: 6, meals: 401, friends: 12, privateNotes: 75, finance: 3)
+        return RestoreComparisonSheet(inspection: inspection, device: device, encryptionEnabled: false,
+                                      onReplace: {}, onCancel: {}, onProtect: {})
+    }
+
+    private var history: some View {
+        let run = PlanningRunLog(date: planning.now(), scope: "week", tasksSent: 42, omitted: 8, freeMinutes: 330,
+                                 inputCharacters: 12345, model: "Sample · Extended planning", seconds: 4.3, retried: true,
+                                 blocks: 12, assignments: 8, moves: 3, dayChanges: 1, addedP1: 2,
+                                 violations: ["outsideWindow": 1, "overlap": 2], overbookedBefore: 30)
+        return NavigationStack { PlanningDiagnosticsView(loadRuns: { [run] }, clearRuns: {}) }
+    }
+
     var body: some View {
         switch page {
+        case .planningHistory:
+            history
+        case .restoreComparison:
+            restoreComparison
+        case .gitHubLogin:
+            NavigationStack {
+                Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
+                    .navigationTitle("GitHub")
+            }
+        case .leftovers:
+            LeftoverSheet(planning: planning, taskList: environment.taskList) { _ in }
+        case .waterEdit:
+            DrinkEditSheet(drink: DrinkValue(id: UUID(), date: planning.now(), milliliters: 750)) { _ in }
+        case .bibleTime:
+            BibleStudyTimeSheet(time: BibleStudyReminderTime(minutes: 420, weekdays: [2, 4, 6]), isNew: false)
+        case .ingredient:
+            let item = RecipeImporter.Candidate(name: "Tomatoes", quantity: "500 g", line: IngredientLine.parse("500 g Tomatoes"),
+                                                category: "Produce", alreadyOnList: false)
+            RecipeRowEditor(row: RecipeRow(candidate: item), categories: ["Produce", "Dairy", "Frozen foods"]) { _ in }
         case .workingHours:
             DayOverrideSheet(day: planning.today, calendar: planning.calendar,
                              current: planning.workHours(on: planning.today)) { _ in }

@@ -12,6 +12,19 @@ final class FriendsManageUITests: FriendsUITestCase {
 
     private var statusText: XCUIElement { app.staticTexts[AccessibilityID.Friends.detailStatus] }
 
+    func testContactPickerListsTheDemoContacts() throws {
+        openFriends()
+        let add = app.buttons[AccessibilityID.Friends.addMenu]
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.tap()
+        tapButton(AccessibilityID.Friends.addFromContacts)
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Noah Berg"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Lea Hoffmann-Berg"].firstMatch.exists)
+        try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
+    }
+
     func testAddPersonWithoutContact() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)

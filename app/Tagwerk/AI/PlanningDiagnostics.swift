@@ -51,34 +51,59 @@ final class PlanningDiagnostics {
 
 /// Settings › KI › Diagnose: the logged numbers, newest first.
 struct PlanningDiagnosticsView: View {
+    var loadRuns: @MainActor () -> [PlanningRunLog] = { PlanningDiagnostics.shared.runs }
+    var clearRuns: @MainActor () -> Void = { PlanningDiagnostics.shared.clear() }
     @State private var runs: [PlanningRunLog] = []
 
     var body: some View {
         List {
-            if runs.isEmpty {
-                Text("Noch keine Planung protokolliert.").foregroundStyle(.secondaryText)
-            }
             ForEach(runs.reversed()) { run in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(run.date.formatted(date: .abbreviated, time: .shortened)) · \(run.scope) · \(run.model)")
-                        .font(.subheadline.weight(.semibold))
-                    Text("\(run.tasksSent) Aufgaben gesendet, \(run.omitted) gekürzt · \(run.freeMinutes) min frei · \(run.inputCharacters) Zeichen")
-                    Text("\(String(format: "%.1f", run.seconds)) s\(run.retried ? " · mit Nachfrage" : "") · Überbuchung vorher \(run.overbookedBefore) min")
-                    Text("Vorschläge: \(run.blocks) Blöcke, \(run.assignments) Tage, \(run.moves) verschieben, \(run.dayChanges) länger, \(run.addedP1) P1 ergänzt")
-                    if !run.violations.isEmpty {
-                        Text("Verstöße: " + run.violations.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
-                    }
-                }
-                .font(.caption)
+                Section { PlanningRunRow(run: run) }
+            }
+        }
+        .overlay {
+            if runs.isEmpty {
+                ContentUnavailableView("Noch keine Planung protokolliert.", systemImage: "calendar.badge.clock")
             }
         }
         .navigationTitle("Diagnose")
         .toolbar {
             Button("Leeren", role: .destructive) {
-                PlanningDiagnostics.shared.clear()
+                clearRuns()
                 runs = []
             }
         }
-        .task { runs = PlanningDiagnostics.shared.runs }
+        .task { runs = loadRuns() }
+    }
+}
+
+private struct PlanningRunRow: View {
+    let run: PlanningRunLog
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            AdaptiveValueRow {
+                Label(PlanScope(rawValue: run.scope)?.title ?? run.scope, systemImage: "calendar")
+                    .font(.headline)
+            } value: {
+                Text(run.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+            }
+            WrappingTextLabel(text: run.model, style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(run.tasksSent) Aufgaben gesendet, \(run.omitted) gekürzt · \(run.freeMinutes) min frei · \(run.inputCharacters) Zeichen")
+                Text("\(String(format: "%.1f", run.seconds)) s\(run.retried ? " · mit Nachfrage" : "") · Überbuchung vorher \(run.overbookedBefore) min")
+            }
+            .foregroundStyle(.secondaryText)
+            Text("Vorschläge: \(run.blocks) Blöcke, \(run.assignments) Tage, \(run.moves) verschieben, \(run.dayChanges) länger, \(run.addedP1) P1 ergänzt")
+            if !run.violations.isEmpty {
+                let failures = run.violations.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }
+                Label("Verstöße: " + failures.joined(separator: ", "), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orangeText)
+            }
+        }
+        .font(.subheadline)
+        .monospacedDigit()
+        .padding(.vertical, 4)
     }
 }
