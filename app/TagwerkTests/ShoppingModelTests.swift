@@ -342,17 +342,29 @@ struct ShoppingModelTests {
         #expect(store.records["bananas"]?.title == "Bio-Bananen" && store.records["bananas"]?.notes == "6\nreif")
     }
 
-    @Test func delete_removesTheReminder() async throws {
+    @Test(arguments: ["milk", "bananas", "eggs-new", "eggs-old"])
+    func delete_removesTheReminderAndUndoReloadsItsSection(id: String) async throws {
+        defer { withExtendedLifetime(container) {} }
         await model.reload()
-        let original = try #require(store.records["milk"])
+        let original = try #require(store.records[id])
+        let ids = Set(store.records.keys)
         let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
-        try await model.delete(id: "milk", undo: undo)
-        #expect(store.records["milk"] == nil)
-        #expect(!model.openItems.contains { $0.id == "milk" })
+        try await model.delete(id: id, undo: undo)
+        #expect(store.records[id] == nil)
+        #expect(!(model.openItems + model.completedItems).contains { $0.id == id })
         undo.perform()
-        let restored = try #require(store.records.values.first { $0.title == original.title && $0.listID == original.listID })
+        let refresh = try #require(model.reloadAfterDeletionUndo)
+        await refresh.value
+        let newIDs = Set(store.records.keys).subtracting(ids)
+        #expect(newIDs.count == 1)
+        let newID = try #require(newIDs.first)
+        let restored = try #require(store.records[newID])
+        #expect(restored.listID == original.listID)
+        #expect(restored.title == original.title)
         #expect(restored.notes == original.notes)
-        #expect(!restored.isCompleted)
+        #expect(restored.isCompleted == original.isCompleted)
+        #expect(model.completedItems.contains { $0.id == newID } == original.isCompleted)
+        #expect(model.openItems.contains { $0.id == newID } == !original.isCompleted)
     }
 
     // MARK: Clearing (#156)

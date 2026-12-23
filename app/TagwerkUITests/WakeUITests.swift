@@ -60,13 +60,6 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
-    private func fullSwipeLeft(_ row: XCUIElement) {
-        waitUntilScreenIsStable()
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
-    }
-
     func testDeleteAlarmsByMenuAndFullSwipe() {
         openEditor()
         for useMenu in [true, false] {

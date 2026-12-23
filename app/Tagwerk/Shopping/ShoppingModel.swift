@@ -275,6 +275,8 @@ final class ShoppingModel {
     /// Called when an item was checked off; the app hands the offer to the central capsule (`UndoCenter`), which owns the timer.
     @ObservationIgnored var onUndoOffered: ((UndoOffer) -> Void)?
     @ObservationIgnored private var lastCheckedOff: CheckedOff?
+    /// The undo action is synchronous. Callers that own a short-lived store can await its final refresh before releasing it.
+    @ObservationIgnored private(set) var reloadAfterDeletionUndo: Task<Void, Never>?
     /// The reason "Rückgängig" could not reopen the item; the page shows it and clears it, like the notices of the translation.
     var undoFailure: String?
 
@@ -472,7 +474,10 @@ final class ShoppingModel {
             } catch {
                 undoFailure = TaskListModel.message(for: error)
             }
-            Task { await self.reload() }
+            reloadAfterDeletionUndo = Task { [weak self] in
+                guard let self else { return }
+                await self.reload()
+            }
         }
         await reload()
     }
