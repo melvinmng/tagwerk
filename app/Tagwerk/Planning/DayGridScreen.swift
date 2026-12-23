@@ -346,7 +346,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                                     .padding(.top, 8)
                             }
                             panelSection(String(localized: "Noch einzuplanen"), toSchedule, commit: nil)
-                            panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
+                            panelSection(String(localized: "Geplant ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
                             panelSection(DayWaitingText.followUpTitle, followUps, commit: .assign,
                                          identifier: AccessibilityID.PlanWaiting.followUp, showsFollowUpMenu: true)
@@ -402,6 +402,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             followUpCount
                         } else if !planned.isEmpty {
                             Text(planned.count.formatted()).font(.caption).foregroundStyle(.secondaryText)
+                        } else if !openToday.isEmpty {
+                            dueCount
                         }
                     } else {
                         panelDetails(planned)
@@ -424,6 +426,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
     }
 
+    private var dueCount: some View {
+        Text("\(openToday.count) fällig").font(.caption).foregroundStyle(.secondaryText)
+    }
+
     private var overdueCount: some View {
         Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
     }
@@ -444,8 +450,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             let rest = toSchedule.compactMap { model.sessionProgress[$0.id]?.remaining }.reduce(0, +)
             Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
         }
-        if !openToday.isEmpty {
-            Text("\(openToday.count) fällig").font(.caption).foregroundStyle(.secondaryText)
+        if !openToday.isEmpty && (!compactPanel || !overdueToday.isEmpty || !followUps.isEmpty || !planned.isEmpty) {
+            dueCount
         }
         if !followUps.isEmpty && (!compactPanel || !overdueToday.isEmpty) { followUpCount }
         if !leftovers.isEmpty {
@@ -553,7 +559,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             // Mockup FS1: what is planned against the effort.
             parts.append(String(localized: "\(CapacityText.duration(progress.blocked)) von \(CapacityText.duration(progress.estimate)) eingeplant"))
         } else if let recurring = model.recurringItem(for: task, on: plan.day) {
-            parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert") : "↻")
+            parts.append(recurring.minutes > 0 ? String(localized: "↻ \(CapacityText.duration(recurring.minutes)) reserviert")
+                         : String(localized: "Wiederkehrend"))
         } else {
             parts.append(CapacityText.duration(model.suggestedBlockMinutes(for: task)))
         }

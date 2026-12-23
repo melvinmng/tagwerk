@@ -156,7 +156,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.staticTexts["Rückruf Steuerberater"].firstMatch.exists, "The planned task is gone from the page")
     }
 
-    func testDayGridPanelNamesTheFollowUps() {
+    func testDayGridPanelNamesTheFollowUps() throws {
         waitFor("Sprechstunde")
         alignDayGridToNow()
         let header = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 nachfassen")).firstMatch
@@ -166,6 +166,7 @@ final class WaitingTodayUITests: WaitingTodayUITestCase {
         XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
         XCTAssertTrue(hintLine.exists, "The hint line is not in the panel")
         XCTAssertTrue(hintLine.label.hasPrefix("3 wartende Aufgaben ruhen"), "The hint says: \(hintLine.label)")
+        try Self.exportLayout(app, screen: "Planen › Ohne Uhrzeit › Nachfassen")
     }
 
     func testDormantTasksAreMissingInTheUnplannedDrawer() {
