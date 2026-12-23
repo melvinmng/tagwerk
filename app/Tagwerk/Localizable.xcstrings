@@ -13711,6 +13711,16 @@
         }
       }
     },
+    "Die Kategorie gilt für alle Artikel mit dem Namen „%@“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The category applies to all items named “%@”."
+          }
+        }
+      }
+    },
     "Die Kategorie gilt für jeden Artikel mit diesem Namen.": {
       "localizations": {
         "en": {
@@ -19248,6 +19258,7 @@
       }
     },
     "Für alle Artikel „%@“": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

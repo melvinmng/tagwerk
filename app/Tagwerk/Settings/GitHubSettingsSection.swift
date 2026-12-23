@@ -127,6 +127,7 @@ struct GitHubContactLinksPage: View {
             }
         }
         .navigationTitle("GitHub-Kontakte")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

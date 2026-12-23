@@ -7,6 +7,7 @@ import TagwerkCore
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @State private var calendars: [ListInfo] = []
     @State private var reminderLists: [ListInfo] = []
@@ -30,7 +31,10 @@ struct SettingsView: View {
                         settingsForm
                     }
                 }
-                .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Einstellungen durchsuchen")
+                .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Einstellungen durchsuchen"))
+                .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in

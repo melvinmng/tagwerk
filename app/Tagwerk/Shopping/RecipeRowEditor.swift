@@ -8,6 +8,7 @@ struct RecipeRowEditor: View {
     let categories: [String]
     let onSave: (RecipeRow) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name: String
     @State private var category: String
 
@@ -37,24 +38,28 @@ struct RecipeRowEditor: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
-                    Text("Kategorie")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Kategorie"), style: .subheadline,
+                                      color: UIColor(Color.secondaryText), bold: true)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Zutat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    Button("Übernehmen", systemImage: "checkmark") {
                         onSave(row.edited(name: name, category: category))
                         dismiss()
                     }
+                    .labelStyle(.iconOnly)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
     }
 }

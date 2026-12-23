@@ -81,15 +81,17 @@ struct RestoreComparisonSheet: View {
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
                         LabeledContent(row.title, value: String(row.device))
                     }
-                    Text("Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                    Text(addedLater).font(.subheadline)
+                    WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub."),
+                                      style: .footnote, color: UIColor(Color.secondaryText))
+                    WrappingTextLabel(text: addedLater, style: .subheadline)
                     if warnsAboutFinance {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
                                 .font(.headline).foregroundStyle(.orangeText)
-                            Text("Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.")
-                                .accessibilityIdentifier("restore.financeWarning")
+                            WrappingTextLabel(
+                                text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
+                                identifier: "restore.financeWarning"
+                            )
                             Button(action: onProtect) {
                                 Text("Abbrechen und Verschlüsselung öffnen")
                                     .multilineTextAlignment(.center)

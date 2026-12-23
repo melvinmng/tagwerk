@@ -46,6 +46,7 @@ struct ContactSearchSheet<Fallback: View>: View {
     @ViewBuilder let fallback: () -> Fallback
     @State private var rows: [ContactRow] = []
     @State private var selected = Set<String>()
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var query = ""
     @State private var loading = true
     @State private var limited = false
@@ -66,22 +67,37 @@ struct ContactSearchSheet<Fallback: View>: View {
             NavigationStack {
                 VStack(spacing: 0) {
                     HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                        TextField("Kontakte suchen", text: $query)
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .accessibilityIdentifier("contacts.search")
+                        Image(systemName: "magnifyingglass")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                        ZStack(alignment: .leading) {
+                            if query.isEmpty {
+                                WrappingTextLabel(text: typeSize.isAccessibilitySize ? String(localized: "Suchen") : String(localized: "Kontakte suchen"),
+                                                  color: UIColor(Color.secondaryText))
+                                    .accessibilityHidden(true)
+                                    .allowsHitTesting(false)
+                            }
+                            TextField("", text: $query)
+                                .font(.body)
+                                .frame(minHeight: 44)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                                .accessibilityLabel("Kontakte suchen")
+                                .accessibilityIdentifier("contacts.search")
+                        }
                         if !query.isEmpty {
                             Button { query = "" } label: {
                                 Label("Löschen", systemImage: "xmark.circle.fill")
                                     .labelStyle(.iconOnly).minimumTapTarget()
                             }
-                            .touchTargetInset(vertical: 10)
                             .accessibilityIdentifier("contacts.clear")
                         }
                     }
-                    .padding(12)
-                    .background(.quaternary, in: Capsule())
+                    .padding(.leading, 14)
+                    .padding(.trailing, query.isEmpty ? 14 : 2)
+                    .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 1)
+                    .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 19))
                     .padding(.horizontal)
                     List {
                         if limited {
@@ -135,6 +151,7 @@ struct ContactSearchSheet<Fallback: View>: View {
                 .contactAccessPicker(isPresented: $manageAccess) { _ in Task { await load() } }
                 .task { await load() }
             }
+            .modifier(UITestAppearance())
         }
     }
 
