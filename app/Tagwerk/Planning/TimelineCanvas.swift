@@ -202,7 +202,7 @@ struct TimelineCanvas: View {
                                           menu: editTravel.flatMap { edit in
                                               event.map { event in TravelMenuContext(event: event, model: model) { edit(event) } }
                                           })
-                            .frame(width: columnWidth - 2, height: hitHeight)
+                            .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: hitHeight)
                             .offset(x: labelWidth + TimelineGridMetrics.labelGap + CGFloat(isCollapsed ? 0 : columns[index]) * columnWidth,
                                     y: isReturn ? y(top, shown) : y(top, shown) - hitHeight)
                             // Above the entries: a neighbour with wider columns must not cover the capsule. A selected or moved
@@ -221,7 +221,7 @@ struct TimelineCanvas: View {
                     let columnWidth = width / CGFloat(count)
                     let entryHeight = max(TimelineGridMetrics.quarterHourHeight, height(range.count))
                     entryContent(entry, range: range, columnWidth: columnWidth - 2, entryHeight: entryHeight)
-                        .frame(width: columnWidth - 2, height: entryHeight)
+                        .frame(width: TimelineGridMetrics.blockWidth(columnWidth), height: entryHeight)
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap + CGFloat(columns[index]) * columnWidth, y: y(range.lowerBound, shown))
                         .zIndex(session?.id == entry.id ? 2 : (selectedID == entry.id ? 1 : 0))
                 }
@@ -239,7 +239,7 @@ struct TimelineCanvas: View {
                     if let start = suggestion.previousPosition?.startMinutes, let minutes = suggestion.previousPosition?.minutes {
                         RoundedRectangle(cornerRadius: 7)
                             .strokeBorder(Color.assistantAccent.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
-                            .frame(width: width - 2, height: max(22, height(minutes)))
+                            .frame(width: TimelineGridMetrics.blockWidth(width), height: max(22, height(minutes)))
                             .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(start, shown))
                             .allowsHitTesting(false)
                     }
@@ -254,7 +254,7 @@ struct TimelineCanvas: View {
                                     onOpenTask: model.taskList.items.first { $0.id.key == suggestion.taskKey }.map { task in
                                         { editingTask = task }
                                     })
-                        .frame(width: width - 2, height: max(22, height(range.count)))
+                        .frame(width: TimelineGridMetrics.blockWidth(width), height: max(22, height(range.count)))
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
                         .zIndex(0.5)
                 }
@@ -265,7 +265,7 @@ struct TimelineCanvas: View {
                     Text(verbatim: timeText(range))
                         .font(.caption.bold().monospacedDigit())
                         .padding(.horizontal, 6)
-                        .frame(width: width - 2, height: max(22, height(range.count)), alignment: .topLeading)
+                        .frame(width: TimelineGridMetrics.blockWidth(width), height: max(22, height(range.count)), alignment: .topLeading)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
                         .background(Color.accentColor.opacity(0.35), in: RoundedRectangle(cornerRadius: 7))
                         .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.accentColor, lineWidth: 2))
@@ -395,7 +395,7 @@ struct TimelineCanvas: View {
                                    height: groupHeight) {
             openGroup = CollapsedGroup(rows: rows)
         }
-        .frame(width: width - 2, height: groupHeight)
+        .frame(width: TimelineGridMetrics.blockWidth(width), height: groupHeight)
         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(span.lowerBound, shown))
     }
 
@@ -607,7 +607,7 @@ struct TimelineCanvas: View {
                 Text(timeText(start..<(start + preview.minutes))).font(.caption2).foregroundStyle(.secondaryText)
             }
             .padding(6)
-            .frame(width: width - 2, height: max(18, height(preview.minutes)), alignment: .topLeading)
+            .frame(width: TimelineGridMetrics.blockWidth(width), height: max(18, height(preview.minutes)), alignment: .topLeading)
             .background(Color.green.opacity(0.3), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(.green, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
             .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(start, shown))
@@ -754,6 +754,12 @@ enum TimelineGridMetrics {
 
     /// The width the columns of the entries share: the grid without the (scaled and capped) label column and the gap.
     static func entriesWidth(gridWidth: CGFloat, scaledLabelWidth: CGFloat) -> CGFloat {
-        gridWidth - min(scaledLabelWidth, hourLabelWidthLimit) - labelGap
+        guard gridWidth.isFinite else { return 0 }
+        return max(0, gridWidth - min(scaledLabelWidth, hourLabelWidthLimit) - labelGap)
+    }
+
+    /// The grid can be narrower than the time labels during presentation and keyboard transitions.
+    static func blockWidth(_ columnWidth: CGFloat) -> CGFloat {
+        max(0, columnWidth - 2)
     }
 }

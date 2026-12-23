@@ -55,6 +55,17 @@ struct GridCollapseLayoutTests {
         #expect(!collapses(columnCount: 1, windowWidth: 390, size: size))
     }
 
+    @Test(arguments: [0, 40, 82, 83, 140, CGFloat.infinity])
+    func transientWidthsKeepFiniteEntryFrames(windowWidth: CGFloat) {
+        let available = TimelineGridMetrics.entriesWidth(gridWidth: windowWidth, scaledLabelWidth: 76)
+        #expect(available >= 0 && available.isFinite)
+        for columnCount in 1...4 {
+            let width = TimelineGridMetrics.blockWidth(available / CGFloat(columnCount))
+            #expect(width >= 0 && width <= available)
+        }
+        if windowWidth == 140 { #expect(TimelineGridMetrics.blockWidth(available) == 56) }
+    }
+
     @Test func labelColumn_isCappedSoTheEntriesKeepTheirRoom() {
         // At the largest text size the label column grows to its cap and no further.
         let uncapped = TimelineGridMetrics.entriesWidth(gridWidth: 402, scaledLabelWidth: 500)
