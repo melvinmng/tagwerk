@@ -108,7 +108,7 @@ struct ProjectProgressOverviewView: View {
     }
 
     @ViewBuilder
-    private func rowSection(title: LocalizedStringKey, rows: [Row]) -> some View {
+    private func rowSection(title: LocalizedStringResource, rows: [Row]) -> some View {
         if !rows.isEmpty {
             Section {
                 ForEach(rows) { row in
@@ -124,8 +124,11 @@ struct ProjectProgressOverviewView: View {
     private func rowLabel(_ row: Row) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(row.reference.title).font(.body.weight(.semibold))
-            Label(ProjectProgressTexts.sourceLabel(row.reference.kind), systemImage: ProjectProgressTexts.sourceSymbol(row.reference.kind))
-                .font(.caption).foregroundStyle(.secondaryText)
+            let source = ProjectProgressTexts.sourceLabel(row.reference.kind)
+            if source != row.reference.title {
+                Label(source, systemImage: ProjectProgressTexts.sourceSymbol(row.reference.kind))
+                    .font(.caption).foregroundStyle(.secondaryText)
+            }
             if let summary = row.summary {
                 Text(ProjectProgressTexts.countsText(summary)).font(.subheadline)
                 ProgressView(value: summary.completedShare).accessibilityHidden(true)
@@ -196,9 +199,10 @@ struct ProjectProgressOverviewView: View {
 /// The title of a section of the project progress in the primary text colour: the grey of the system header only nearly reaches the
 /// contrast the audit asks for.
 struct ProgressSectionHeader: View {
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
 
     var body: some View {
-        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).textCase(nil)
+        WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+            .accessibilityAddTraits(.isHeader)
     }
 }

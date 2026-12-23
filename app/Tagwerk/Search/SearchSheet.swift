@@ -321,7 +321,7 @@ struct SearchSheet: View {
         .padding(.horizontal)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(.bar)
+        .background(Color(.systemBackground))
         .keepsKeyboardOnTap()
     }
 
@@ -361,13 +361,19 @@ struct SearchSheet: View {
 
     private func markButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+            WrappingTextLabel(text: title, style: .subheadline, compact: true, bold: isSelected)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 14)
+                .padding(.vertical, 4)
                 .frame(minHeight: 44)
-                .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12), in: Capsule())
+                .background(isSelected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground), in: Capsule())
+                .overlay {
+                    if isSelected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) }
+                }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     static func title(of filter: SearchFilter) -> String {

@@ -7,6 +7,7 @@ import UIKit
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var suggestions: [FriendEventSuggestion] = []
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsSuggestions = false
@@ -126,17 +127,24 @@ struct FriendsListPage: View {
                 friends.first { $0.id == suggestion.friendID }?.displayName
             }
             Section {
+                let reviewTitle = String(localized: "Treffen prüfen · \(suggestions.count)")
                 Button { showsSuggestions.toggle() } label: {
-                    HStack {
+                    HStack(spacing: 10) {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "calendar").foregroundStyle(.tint).accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("Treffen prüfen · \(suggestions.count)", systemImage: "calendar")
+                            WrappingTextLabel(text: reviewTitle, style: .headline)
                             if !showsSuggestions && !names.isEmpty {
-                                Text(names.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                WrappingTextLabel(text: names.joined(separator: " · "), style: .subheadline,
+                                                  color: UIColor(Color.secondaryText))
                             }
                         }
-                        Spacer()
                         Image(systemName: showsSuggestions ? "chevron.up" : "chevron.down")
+                            .font(.caption.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("friends.reviewMeetings")
                 .accessibilityValue(showsSuggestions ? Text("Geöffnet") : Text("Geschlossen"))
