@@ -18,24 +18,37 @@ struct LockedNotesView: View {
             if isHidden {
                 LockedContentView(kind: .folder) { _ = await lock.unlock(reason: NoteLock.reason) }
             } else {
-                List {
-                    let notes = store.notes(.all).filter(\.isLocked) + store.notes(.trash).filter(\.isLocked)
-                    if notes.isEmpty {
-                        Text("Keine gesperrten Notizen.").foregroundStyle(.secondaryText)
-                    }
-                    ForEach(notes, id: \.id) { note in
-                        let title = NoteText.title(note.text)
-                        let shownTitle = title.isEmpty ? String(localized: "Ohne Titel") : title
-                        if note.deletedAt == nil {
-                            NavigationLink {
-                                NoteEditorView(noteID: note.id, store: store, showsAssistant: false)
-                            } label: {
-                                Label(shownTitle, systemImage: "lock")
+                let active = store.notes(.all).filter(\.isLocked)
+                let trash = store.notes(.trash).filter(\.isLocked)
+                if active.isEmpty && trash.isEmpty {
+                    ContentUnavailableView("Keine gesperrten Notizen.", systemImage: "lock.open")
+                } else {
+                    List {
+                        if !active.isEmpty {
+                            Section {
+                                ForEach(active, id: \.id) { note in
+                                    NavigationLink {
+                                        NoteEditorView(noteID: note.id, store: store, showsAssistant: false)
+                                    } label: {
+                                        Label(title(of: note), systemImage: "lock")
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
                             }
-                        } else {
-                            // Like the list "Zuletzt gelöscht": no editor for a trashed note (it would close on the first edit or
-                            // remove the note), but the way back and the final deletion.
-                            trashedRow(note, title: shownTitle, store: store)
+                        }
+                        if !trash.isEmpty {
+                            Section {
+                                ForEach(trash, id: \.id) { note in
+                                    trashedRow(note, store: store)
+                                }
+                            } header: {
+                                Label("Zuletzt gelöscht", systemImage: "trash")
+                                    .foregroundStyle(.secondaryText)
+                                    .accessibilityLabel("Zuletzt gelöscht")
+                                    .accessibilityIdentifier("notes.lock.trash")
+                            } footer: {
+                                WrappingTextLabel.footnote("Wische nach rechts, um eine Notiz wiederherzustellen.")
+                            }
                         }
                     }
                 }
@@ -49,6 +62,7 @@ struct LockedNotesView: View {
         }
         .navigationTitle("Gesperrte Notizen")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .overlay { if lock.protection.isActive, scenePhase != .active { LockCoverView() } }
         .task(id: isHidden) {
             guard isHidden, scenePhase == .active else { return }
@@ -56,8 +70,17 @@ struct LockedNotesView: View {
         }
     }
 
-    private func trashedRow(_ note: NoteRecord, title: String, store: NoteStore) -> some View {
-        Label(title, systemImage: "trash")
+    private func title(of note: NoteRecord) -> String {
+        let title = NoteText.title(note.text)
+        return title.isEmpty ? String(localized: "Ohne Titel") : title
+    }
+
+    // Only the swipe and context actions are available until the note has been restored.
+    private func trashedRow(_ note: NoteRecord, store: NoteStore) -> some View {
+        Text(title(of: note))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
             .swipeActions(edge: .trailing) {
                 Button { deletingForGood = [note.id] } label: { Label("Löschen", systemImage: "trash") }.tint(.red)
             }

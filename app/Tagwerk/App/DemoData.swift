@@ -81,6 +81,10 @@ enum DemoData {
             await environment.capture.reload()
             seedCompletedTasks(environment)
             seedNotes(environment)
+            if case .layout(.morningGratitude) = UITestMode.screen {
+                environment.routines.setGratitude(["An early walk before the rest of the city woke up",
+                                                   "Breakfast with friends", "A quiet evening"], on: environment.planning.today)
+            }
             if UITestMode.isFriendsRequested { seedFriends(environment) }
             if UITestMode.isFinanceRequested {
                 seedFinance(environment)

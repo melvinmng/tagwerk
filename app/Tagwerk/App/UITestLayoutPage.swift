@@ -10,7 +10,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
-    case dueDate, planDate, bulkDate, monthTasks, morningRecord
+    case dueDate, planDate, bulkDate, monthTasks, morningRecord, morningGratitude
     case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
@@ -214,7 +214,7 @@ struct UITestLayoutSheet: View {
             NotionImportView(layoutModel: importModel)
         case .monthTasks:
             PlanTaskPicker(model: planning, day: planning.today)
-        case .morningRecord:
+        case .morningRecord, .morningGratitude:
             NavigationStack { MorningDayView(day: planning.today) }
         case .noteChange:
             let detail = AssistantModel.NoteCardDetail.update(title: "Reading list",

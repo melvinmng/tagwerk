@@ -25010,7 +25010,6 @@
       }
     },
     "Keine Einträge": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -42271,6 +42270,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe an entry left to delete it."
+          }
+        }
+      }
+    },
+    "Wische nach rechts, um eine Notiz wiederherzustellen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe right to restore a note."
           }
         }
       }

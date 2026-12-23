@@ -10,9 +10,22 @@ struct GratitudeCard: View {
     var body: some View {
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Dankbar für").font(.subheadline.weight(.semibold))
+                HStack(spacing: 8) {
+                    Text("Dankbar für").font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
+                }
                 ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
-                    Text("\(index + 1). \(entry)").font(.body)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(verbatim: "\(index + 1).")
+                            .font(.body.monospacedDigit())
+                            .foregroundStyle(.secondaryText)
+                        Text(entry).font(.body).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .foregroundStyle(.primary)

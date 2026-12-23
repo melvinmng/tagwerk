@@ -13,7 +13,9 @@ class SecondaryLayoutTestCase: UITestCase {
         let marker: XCUIElement
         switch page {
         case "monthTasks": marker = app.searchFields.firstMatch
-        case "morningRecord": marker = app.staticTexts["Kein Brain Dump an diesem Tag."].firstMatch
+        case "morningRecord":
+            marker = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Kein Brain Dump an diesem Tag.")).firstMatch
+        case "morningGratitude": marker = app.buttons["notes.gratitudeCard"].firstMatch
         default: marker = app.navigationBars[title].firstMatch
         }
         guard marker.waitForExistence(timeout: Self.timeout) else {
@@ -79,6 +81,14 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
     func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
     func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
+    func testMorningGratitudeAtLargeText() throws {
+        try inspect("morningGratitude", title: "Dankbarkeit im Archiv", largeText: true)
+        let card = app.buttons["notes.gratitudeCard"].firstMatch
+        XCTAssertTrue(card.label.contains("An early walk before the rest of the city woke up"))
+        XCTAssertTrue(card.label.contains("A quiet evening"))
+        XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX)
+        XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX)
+    }
     func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
     func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
     func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
