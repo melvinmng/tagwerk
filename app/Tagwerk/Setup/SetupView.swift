@@ -4,6 +4,8 @@ import UIKit
 
 /// First-launch setup (mockup 4): one step at a time, each can be skipped.
 struct SetupView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption) private var badgeDiameter: CGFloat = 26
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @State private var model: SetupModel
@@ -26,11 +28,18 @@ struct SetupView: View {
                     let steps = SetupStep.allCases
                     let number = (steps.firstIndex(of: step) ?? 0) + 1
                     Section {
-                        ProgressView(value: Double(number), total: Double(steps.count)) {
-                            Text("Schritt \(number) von \(steps.count)").font(.subheadline)
+                        VStack(alignment: .leading, spacing: 12) {
+                            ProgressView(value: Double(number), total: Double(steps.count)) {
+                                Text("Schritt \(number) von \(steps.count)")
+                                    .font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
+                            }
+                            Text(step.title)
+                                .font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("setup.title.\(number)")
+                            Text(step.explanation).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(step.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                        Text(step.explanation)
+                        .padding(.vertical, 8)
+                        .listRowSeparator(.hidden, edges: .bottom)
                         if step == .github {
                             GitHubLoginView(model: loginModel) { model.markSignedIn() }
                         } else if step == .chatGPT {
@@ -120,17 +129,29 @@ struct SetupView: View {
                     Text("\(number)").font(.caption)
                 }
             }
-            .frame(width: 24, height: 24)
-            Text(step.title)
-            Spacer()
-            Group {
-                if step == model.current { Text("Aktuell").bold() }
-                else if model.skipped.contains(step) { Text("Übersprungen") }
-                else if isDone(step) { Text("Erledigt") }
-                else if model.results[step] != nil { Text(step.notDoneLabel) }
-                else { Text("Offen") }
-            }.font(.caption).foregroundStyle(.secondaryText)
+            .frame(width: badgeDiameter, height: badgeDiameter)
+            let stacked = typeSize >= .xxLarge
+            let layout = stacked
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Text(step.title).frame(maxWidth: .infinity, alignment: .leading)
+                stepState(step)
+            }
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stepState(_ step: SetupStep) -> some View {
+        Group {
+            if step == model.current { Text("Aktuell").bold() }
+            else if model.skipped.contains(step) { Text("Übersprungen") }
+            else if isDone(step) { Text("Erledigt") }
+            else if model.results[step] != nil { Text(step.notDoneLabel) }
+            else { Text("Offen") }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondaryText)
     }
 
     private func isDone(_ step: SetupStep) -> Bool {

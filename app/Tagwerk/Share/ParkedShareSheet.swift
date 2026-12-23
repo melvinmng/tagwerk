@@ -30,7 +30,7 @@ struct ParkedShareSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(targetName(item.target)).font(.caption.bold()).foregroundStyle(Color.accentColor)
-                                Text(item.title).font(.headline).lineLimit(2)
+                                Text(item.title).font(.headline).fixedSize(horizontal: false, vertical: true)
                                 if let host = item.url?.host() { Text(host).font(.footnote) }
                                 if !item.files.isEmpty { Text("Anhänge: \(item.files.count)").font(.footnote) }
                                 Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
@@ -40,6 +40,7 @@ struct ParkedShareSheet: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .multilineTextAlignment(.leading)
                         Button(role: .destructive) { model.discard(item.id, undo: environment.undo) } label: {
                             Label("Verwerfen", systemImage: "trash").labelStyle(.iconOnly)
                                 .frame(minWidth: 44, minHeight: 44)

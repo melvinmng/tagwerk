@@ -200,7 +200,7 @@ struct EveningSheet: View {
     private func unplacedRow(_ task: LeftoverSheet.Report.Unplaced) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).lineLimit(2)
+                Text(task.title).fixedSize(horizontal: false, vertical: true)
                 Text(LeftoverSheetText.unplacedReason(due: task.due, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
             }
             Spacer()
@@ -217,7 +217,7 @@ struct EveningSheet: View {
                 }
                 .disabled(task.id.source == .github)
             } label: {
-                Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                Image(systemName: "ellipsis.circle").font(.title3).minimumTapTarget().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Verschieben")
         }

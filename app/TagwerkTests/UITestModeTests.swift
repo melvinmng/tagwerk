@@ -24,7 +24,12 @@ struct UITestModeTests {
                      "settings.finance", "github.repositoryPicker", "github.projectPicker"]
         let allNames = UITestScreen.allCases.map(\.rawValue)
         #expect(Set(names).isSubset(of: Set(allNames)))
-        #expect(Set(allNames).count == SettingsDestination.allCases.count + 2)
+        #expect(Set(allNames).count == SettingsDestination.allCases.count + ShareTarget.allCases.count + 2)
+        for target in ShareTarget.allCases {
+            let screen = UITestScreen.share(target)
+            #expect(screen.settingsPath.isEmpty)
+            #expect(screen.isSheet)
+        }
         for name in allNames {
             let screen = UITestScreen.named(in: ["-TagwerkUITest", UITestMode.screenArgument, name])
             #expect(screen?.rawValue == name)
@@ -45,9 +50,9 @@ struct UITestModeTests {
     }
 
     @Test func pickerScreens_areSheetsWithoutASettingsPage() {
-        #expect(UITestScreen.githubRepositoryPicker.isPickerSheet && UITestScreen.githubProjectPicker.isPickerSheet)
+        #expect(UITestScreen.githubRepositoryPicker.isSheet && UITestScreen.githubProjectPicker.isSheet)
         #expect(UITestScreen.githubRepositoryPicker.settingsPath.isEmpty)
-        #expect(!UITestScreen.settings(.siri).isPickerSheet)
+        #expect(!UITestScreen.settings(.siri).isSheet)
     }
 
     @Test func settingsScreens_openTheirPageOnTheSettingsStack() {

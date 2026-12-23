@@ -5,6 +5,7 @@ import TagwerkCore
 /// The assistant chat sheet (mockup e): context chip, messages, action cards that run only after
 /// "Bestätigen", composer. Errors are rows with "Erneut versuchen", not dialogs.
 struct ChatView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     let assistant: AssistantModel
@@ -176,7 +177,8 @@ struct ChatView: View {
             .font(.caption)
             .foregroundStyle(.secondaryText)
             .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(.thinMaterial, in: Capsule())
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal)
             .padding(.vertical, 6)
             .accessibilityLabel(Self.contextAccessibilityLabel(for: contextText))
     }
@@ -376,15 +378,9 @@ struct ChatView: View {
                 // Guarded cards (assignments) are confirmed one by one and are not part of the count.
                 let batch = assistant.batchConfirmable.count
                 let confirmsAll = pending.count > 1 && batch > 1
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        reviseAllButton(count: pending.count)
-                        if confirmsAll { confirmAllButton(batch) }
-                    }
-                    VStack(spacing: 8) {
-                        reviseAllButton(count: pending.count)
-                        if confirmsAll { confirmAllButton(batch) }
-                    }
+                PairedActionLayout {
+                    reviseAllButton(count: pending.count)
+                    if confirmsAll { confirmAllButton(batch) }
                 }
                 // As before: the note under the buttons names the cards that are confirmed alone, from two open cards on.
                 if pending.count > 1,
@@ -403,20 +399,27 @@ struct ChatView: View {
                 VoiceRecordingBar(voice: voice, canSend: canSend)
             } else {
                 HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Nachricht …", text: $draft, axis: .vertical)
-                        .lineLimit(1...5)
-                        .focused($composing)
-                        .padding(.leading, 12).padding(.trailing, showsMicrophone ? 36 : 12).padding(.vertical, 8)
-                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(alignment: .bottomTrailing) {
-                            if showsMicrophone, let voice {
-                                VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn, language: recognitionLanguage)
-                                    .offset(x: 2, y: 4)
-                            }
+                    HStack(alignment: .bottom, spacing: 4) {
+                        TextField("Nachricht …", text: $draft, axis: .vertical)
+                            .lineLimit(1...(typeSize.isAccessibilitySize ? 3 : 5))
+                            .focused($composing)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 44)
+                        if showsMicrophone, let voice {
+                            VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn, language: recognitionLanguage)
                         }
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, showsMicrophone ? 2 : 12)
+                    .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 19))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 19)
+                            .strokeBorder(composing ? Color.assistantAccent.opacity(0.65) : Color.clear, lineWidth: 1.5)
+                            .allowsHitTesting(false)
+                    }
                     if offersVoiceMode {
                         Button(action: requestVoiceMode) {
-                            Image(systemName: "waveform.circle.fill").font(.title)
+                            Image(systemName: "waveform.circle.fill").font(.title).minimumTapTarget()
                         }
                         .disabled(!canSend)
                         .accessibilityLabel("Sprechmodus starten")
@@ -429,12 +432,13 @@ struct ChatView: View {
                             environment.voiceOutput.stop()
                             Task { await assistant.send(text, spoken: spoken) }
                         } label: {
-                            Image(systemName: "arrow.up.circle.fill").font(.title)
+                            Image(systemName: "arrow.up.circle.fill").font(.title).minimumTapTarget()
                         }
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !canSend)
                         .accessibilityLabel("Senden")
                     }
                 }
+                .tint(.assistantAccent)
             }
         }
         .padding(.horizontal)

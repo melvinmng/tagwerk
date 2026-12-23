@@ -154,7 +154,7 @@ struct RootView: View {
                     .accessibilityIdentifier(AccessibilityID.App.demoReady)
             }
         }
-        .uiTestPickerSheets()
+        .uiTestSheets()
         .sheet(isPresented: assistantPresented) {
             ChatView(assistant: environment.assistant)
         }

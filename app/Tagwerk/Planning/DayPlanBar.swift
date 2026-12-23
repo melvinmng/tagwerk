@@ -73,7 +73,7 @@ struct DayPlanBar: View {
                 Text(notice).foregroundStyle(.orangeText)
             }
             let paired = canPairActions
-            let layout = paired ? AnyLayout(PlanningActionLayout()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            let layout = paired ? AnyLayout(PairedActionLayout()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             layout {
                 planControl
                 if !paired && !dayPlanner.isPlanning { planningNote }

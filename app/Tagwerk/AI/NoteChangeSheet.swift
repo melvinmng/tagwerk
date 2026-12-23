@@ -88,7 +88,7 @@ struct NoteChangeSheet: View {
                     ForEach(run, id: \.self) { index in
                         let line = lines[index]
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(symbol(line.kind)).font(.body.monospaced()).frame(width: 16)
+                            Text(symbol(line.kind)).font(.body.monospaced()).frame(minWidth: 16)
                             Text(line.text.isEmpty ? " " : line.text)
                         }
                         .foregroundStyle(color(line.kind))
@@ -137,8 +137,8 @@ struct NoteChangeSheet: View {
     private func color(_ kind: NoteDiff.Line.Kind) -> Color {
         switch kind {
         case .same: .primary
-        case .added: .green
-        case .removed: .red
+        case .added: .greenText
+        case .removed: .redText
         }
     }
 
@@ -159,18 +159,19 @@ struct NoteChangeSheet: View {
     }
 
     private var buttons: some View {
-        HStack {
-            Button("Verwerfen") {
+        PairedActionLayout {
+            Button {
                 dismiss()
                 onDecline()
+            } label: {
+                Text("Verwerfen").frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
-            Spacer()
             Button(role: card.isDestructive ? .destructive : nil) {
                 dismiss()
                 onConfirm()
             } label: {
-                Text(card.confirmTitle ?? String(localized: "Bestätigen"))
+                Text(card.confirmTitle ?? String(localized: "Bestätigen")).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .tint(card.isDestructive ? .red : nil)

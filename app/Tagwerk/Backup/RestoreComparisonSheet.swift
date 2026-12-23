@@ -63,19 +63,21 @@ struct RestoreComparisonSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(headline).font(.headline)
                     let rows = RestoreComparison.rows(device: device, inspection: inspection)
-                    Text("Wird aus der Sicherung ersetzt").font(.headline)
+                    Text("Wird aus der Sicherung ersetzt").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
                     ForEach(rows.filter { $0.file != nil }, id: \.title) { row in
                         if let count = row.file {
                             LabeledContent(row.title) {
                                 Text("\(row.device) → \(count)").monospacedDigit()
+                                    .foregroundStyle(row.device == count ? Color.secondaryText : Color.primary)
+                                    .fontWeight(row.device == count ? .regular : .semibold)
                                     .accessibilityLabel("Auf dem iPhone \(row.device), in der Sicherung \(count)")
                             }
                         }
                     }
-                    Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
                     Divider()
-                    Text("Bleibt erhalten").font(.headline)
+                    Text("Bleibt erhalten").font(.headline).accessibilityAddTraits(.isHeader)
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
                         LabeledContent(row.title, value: String(row.device))
                     }

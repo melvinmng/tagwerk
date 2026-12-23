@@ -51,15 +51,17 @@ struct WeekPlanningSheet: View {
                 Text("Antworten sind freiwillig und werden beim Verlassen gespeichert.")
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
-            HStack {
+            PairedActionLayout {
                 if !model.isFirstStep {
-                    Button("Zurück") { model.back() }.buttonStyle(.bordered)
+                    Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
                 }
-                Spacer()
                 if model.isLastStep {
-                    Button("Fertig") { finish() }.buttonStyle(.borderedProminent)
+                    Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
                 } else {
-                    Button("Weiter") { model.next() }.buttonStyle(.borderedProminent)
+                    Button { model.next() } label: { Text("Weiter").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
                 }
             }
         }

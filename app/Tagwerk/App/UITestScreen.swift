@@ -1,22 +1,26 @@
 import Foundation
 import GitHubKit
 import SwiftUI
+import TagwerkCore
 
 /// Screens the UI test mode can open at launch with `-TagwerkUITestScreen <name>`, so an audit does not have to scroll to a
 /// settings page row by row. The names are stable identifiers of the tests, not routes of the app: the argument is only read in
 /// debug builds for the simulator (`UITestMode.screen`), so no `tagwerk://` link and no release build can reach it.
 enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     case settings(SettingsDestination)
+    case share(ShareTarget)
     case githubRepositoryPicker
     case githubProjectPicker
 
     static var allCases: [UITestScreen] {
-        SettingsDestination.allCases.map(Self.settings) + [.githubRepositoryPicker, .githubProjectPicker]
+        SettingsDestination.allCases.map(Self.settings) + ShareTarget.allCases.map(Self.share)
+            + [.githubRepositoryPicker, .githubProjectPicker]
     }
 
     var rawValue: String {
         switch self {
         case .settings(let page): "settings.\(page.rawValue)"
+        case .share(let target): "share.\(target.rawValue)"
         case .githubRepositoryPicker: "github.repositoryPicker"
         case .githubProjectPicker: "github.projectPicker"
         }
@@ -38,16 +42,15 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     var settingsPath: [SettingsDestination] {
         switch self {
         case .settings(let destination): destination.path
-        case .githubRepositoryPicker, .githubProjectPicker: []
+        case .share, .githubRepositoryPicker, .githubProjectPicker: []
         }
     }
 
-    /// The screens that are sheets over the tabs (the pickers of a GitHub issue need a catalog from GitHub, which UI tests do not have:
-    /// they show the sheet with invented repositories and projects).
-    var isPickerSheet: Bool {
+    /// The import previews and GitHub pickers use invented content without touching the live inbox or a remote account.
+    var isSheet: Bool {
         switch self {
-        case .githubRepositoryPicker, .githubProjectPicker: true
-        default: false
+        case .share, .githubRepositoryPicker, .githubProjectPicker: true
+        case .settings: false
         }
     }
 }
@@ -63,8 +66,8 @@ extension AppEnvironment {
     /// and the "demo data ready" marker appear in the same update.
     func openUITestScreen() {
         guard let screen = UITestMode.screen else { return }
-        if screen.isPickerSheet {
-            uiTestPickerSheet = screen
+        if screen.isSheet {
+            uiTestSheet = screen
             return
         }
         settingsPath = screen.settingsPath
@@ -81,21 +84,33 @@ extension AppEnvironment {
     }
 }
 
-/// UI test mode only: the picker sheets of a GitHub issue with invented data, opened over the tabs by `-TagwerkUITestScreen`.
-struct UITestPickerSheets: ViewModifier {
+/// UI test mode only: sheets with invented data, opened over the tabs by `-TagwerkUITestScreen`.
+struct UITestSheets: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
 
     func body(content: Content) -> some View {
-        content.sheet(item: Bindable(environment).uiTestPickerSheet) { screen in
+        content.sheet(item: Bindable(environment).uiTestSheet) { screen in
             switch screen {
             case .githubProjectPicker:
                 ProjectPickerSheet(projects: Self.projects, linkedProjectIDs: ["PVT_1"], linkedRepository: "beispiel/app",
                                    initialSelection: ["PVT_1"]) { _ in }
-            default:
+            case .githubRepositoryPicker:
                 RepositoryPickerSheet(repositories: Self.repositories, selected: "beispiel/app",
                                       recent: ["beispiel/app", "beispiel/studium"]) { _ in }
+            case .share(let target):
+                ShareImportSheet(item: Self.sharedItem(target))
+            case .settings:
+                EmptyView()
             }
         }
+    }
+
+    private static func sharedItem(_ target: ShareTarget) -> ShareInboxItem {
+        let title = "Planning the spring picnic with the whole team"
+        let text = "2 apples\n1 l milk\n2 bananas"
+        let mail = MailMessage(subject: title, senderName: "Robin", bodyText: "Please bring the supplies on Friday.")
+        return ShareInboxItem(createdAt: .now, target: target, title: title, text: text,
+                              mail: target == .mailTask ? mail : nil)
     }
 
     private static let repositories: [String] = ["beispiel/app", "beispiel/studium", "beispiel/web"]
@@ -112,10 +127,10 @@ struct UITestPickerSheets: ViewModifier {
 #endif
 
 extension View {
-    /// Adds the picker sheets of the UI test mode; changes nothing outside it.
-    func uiTestPickerSheets() -> some View {
+    /// Adds the sheets of the UI test mode; changes nothing outside it.
+    func uiTestSheets() -> some View {
         #if DEBUG && targetEnvironment(simulator)
-        modifier(UITestPickerSheets())
+        modifier(UITestSheets())
         #else
         self
         #endif

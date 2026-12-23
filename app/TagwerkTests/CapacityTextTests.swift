@@ -34,9 +34,9 @@ struct CapacityTextTests {
     }
 
     @Test func planningControlsShareARowOnlyWhenBothFit() {
-        #expect(PlanningActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [130, 146]))
-        #expect(!PlanningActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [90, 150]))
-        #expect(!PlanningActionLayout.fitsSideBySide(width: 320, gap: 8, idealWidths: [120]))
+        #expect(PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [130, 146]))
+        #expect(!PairedActionLayout.fitsSideBySide(width: 300, gap: 8, idealWidths: [90, 150]))
+        #expect(!PairedActionLayout.fitsSideBySide(width: 320, gap: 8, idealWidths: [120]))
     }
 
     /// The day of the 28 Nov report: appointment 12:00–14:00, lunch, six tasks without effort and without a time block.

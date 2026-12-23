@@ -18895,17 +18895,6 @@
         }
       }
     },
-    "Fällige Posten": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Due items"
-          }
-        }
-      }
-    },
     "Fälligkeit": {
       "localizations": {
         "en": {

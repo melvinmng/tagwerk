@@ -5,6 +5,7 @@ import TagwerkCore
 /// The voice mode inside the chat sheet (mockup SP5a): state line, the last exchange, an open action card,
 /// and "Pause"/"Unterbrechen", "Tippen", "Verlauf". The sheet sits at half height over the calendar.
 struct VoiceModePanel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let assistant: AssistantModel
     let contextText: String
@@ -17,22 +18,31 @@ struct VoiceModePanel: View {
     private var mode: VoiceModeController { environment.voiceMode }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            statusLine
-            if showsExchange {
+        Group {
+            if typeSize.isAccessibilitySize {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        pendingCards
-                        lastExchange
+                    VStack(alignment: .leading, spacing: 12) {
+                        header
+                        statusLine
+                        controls
+                        if showsExchange { exchange }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
                 }
-                .id(assistant.conversation?.pendingActions.first?.id)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                VStack(alignment: .leading, spacing: 12) {
+                    header
+                    statusLine
+                    if showsExchange {
+                        ScrollView { exchange }
+                            .id(assistant.conversation?.pendingActions.first?.id)
+                    }
+                    controls
+                }
+                .padding()
             }
-            controls
         }
-        .padding()
         .accessibilityElement(children: .contain)
         .confirmationDialog("Trotzdem übernehmen?", isPresented: Binding(get: { confirmingGoal != nil }, set: { if !$0 { confirmingGoal = nil } }),
                             titleVisibility: .visible, presenting: confirmingGoal) { call in
@@ -40,6 +50,14 @@ struct VoiceModePanel: View {
         } message: { call in
             Text(assistant.goalCardContent(for: call)?.warning ?? "")
         }
+    }
+
+    private var exchange: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            pendingCards
+            lastExchange
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var header: some View {
@@ -50,7 +68,7 @@ struct VoiceModePanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            Button("Beenden") { mode.end() }.buttonStyle(.bordered)
+            Button("Beenden") { mode.end() }.buttonStyle(.bordered).layoutPriority(1)
         }
     }
 
@@ -71,9 +89,8 @@ struct VoiceModePanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 heardText
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    HStack {
+                    WrappingRowLayout(spacing: 6) {
                         Label("Sendet in \(mode.remaining()) s", systemImage: "timer").font(.subheadline).foregroundStyle(.secondaryText)
-                        Spacer()
                         reviewButton
                     }
                 }
@@ -81,9 +98,8 @@ struct VoiceModePanel: View {
         case .finalizing:
             VStack(alignment: .leading, spacing: 6) {
                 heardText
-                HStack {
+                WrappingRowLayout(spacing: 6) {
                     Label("Sendet …", systemImage: "arrow.up.circle").font(.subheadline).foregroundStyle(.secondaryText)
-                    Spacer()
                     reviewButton
                 }
             }
@@ -95,10 +111,9 @@ struct VoiceModePanel: View {
             status(String(localized: "Gleich hört Tagwerk wieder zu"), symbol: "bell", tint: .secondaryText)
         case .confirming:
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                HStack {
+                WrappingRowLayout(spacing: 6) {
                     Label("Wird in \(mode.remaining()) s ausgeführt", systemImage: "checkmark.circle")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
-                    Spacer()
                     Button("Abbrechen") { mode.cancelConfirmation() }.buttonStyle(.borderedProminent)
                 }
             }
@@ -174,9 +189,8 @@ struct VoiceModePanel: View {
     }
 
     private var controls: some View {
-        HStack(spacing: 12) {
+        WrappingRowLayout(spacing: 8) {
             primaryControl
-            Spacer()
             if !reviewingSpeech {
                 Button { mode.typeInstead() } label: { Label("Tippen", systemImage: "keyboard") }
                     .buttonStyle(.bordered)
