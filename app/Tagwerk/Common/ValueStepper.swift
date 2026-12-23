@@ -82,6 +82,14 @@ struct ValueStepper: View {
     }
 
     private var prominent = false
+    private var showsTitle = true
+
+    /// A switch immediately above this value already names the setting. Keep its name for VoiceOver.
+    func belowNamedSwitch() -> Self {
+        var copy = self
+        copy.showsTitle = false
+        return copy
+    }
 
     func prominentValue() -> Self {
         var copy = self
@@ -92,7 +100,7 @@ struct ValueStepper: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             rowLayout {
-                WrappingTextLabel(text: String(localized: title), compact: true)
+                if showsTitle { WrappingTextLabel(text: String(localized: title), compact: true) }
                 if !stacksControls { Spacer(minLength: 4) }
                 HStack(spacing: 4) {
                     valueView
@@ -125,7 +133,7 @@ struct ValueStepper: View {
     }
 
     /// Keep a number with its unit and let the title use the full row at larger text sizes.
-    private var stacksControls: Bool { prominent || dynamicTypeSize >= .xxLarge }
+    private var stacksControls: Bool { !showsTitle || prominent || dynamicTypeSize >= .xxLarge }
 
     private var rowLayout: AnyLayout {
         stacksControls ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))

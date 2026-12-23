@@ -45326,6 +45326,16 @@
         }
       }
     },
+    "kg/Woche": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kg/week"
+          }
+        }
+      }
+    },
     "kommt %@": {
       "localizations": {
         "en": {

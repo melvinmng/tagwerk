@@ -280,6 +280,7 @@ private struct TaskProposalFields: View {
         if editor.minutes != nil {
             ValueStepper("Aufwand", value: Binding(get: { editor.minutes ?? 30 }, set: { editor.minutes = $0 }),
                          in: 5...960, step: 5, kind: .durationMinutes, display: { CapacityText.duration($0) })
+                .belowNamedSwitch()
         }
     }
 }

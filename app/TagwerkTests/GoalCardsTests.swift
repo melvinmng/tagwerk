@@ -135,6 +135,23 @@ struct GoalCardsTests: GoalChatSuite {
         #expect(arguments["protein_g"] as? Int == 150, "untouched values keep exactly what the call had")
     }
 
+    @Test func goalEditorShowsUnitsWithoutChangingProposedAmounts() throws {
+        let context = ProposalEditorContext(calendar: .current, gitHubDirectory: { nil })
+        let german = Locale(identifier: "de_DE")
+        let nutrition = try #require(GoalProposalEditor(call: call(Self.nutritionCall()), context: context))
+        let activity = try #require(GoalProposalEditor(call: call(Self.activityCall), context: context))
+        let fields = Dictionary(uniqueKeysWithValues: (nutrition.fieldList + activity.fieldList).map { ($0.key, $0.unit) })
+        let original = nutrition.arguments()
+        #expect(fields["kcal"]?.display(1800, locale: german) == IntakeFormat.kcal(1800, estimated: false, locale: german))
+        #expect(fields["protein_g"]?.display(150) == IntakeFormat.grams(150, estimated: false))
+        #expect(fields["water_ml"]?.display(2000).hasSuffix(" ml") == true)
+        #expect(fields["pace_kg_per_week"]?.display(-0.3, locale: german) == WeightFormat.changePerWeek(-0.3, locale: german))
+        #expect(fields["target_weight_kg"]?.display(78.1, locale: german) == "78,1 kg")
+        #expect(fields["steps_per_day"]?.display(9000) == IntakeFormat.steps(9000))
+        #expect(fields["workout_minutes_per_week"]?.display(180).hasSuffix(" min") == true)
+        #expect(nutrition.arguments() == original)
+    }
+
     @Test func cardFollowUp_needsTheGoalConsent() async {
         let (model, tools, _) = await makeModel()
         openGoals(model, tools)

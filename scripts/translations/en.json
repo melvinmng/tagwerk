@@ -4706,5 +4706,6 @@
   "Endzeit": "End time",
   "Zutatenliste oder ganzes Rezept einfügen": "Paste the ingredients or the entire recipe",
   "Nur die ersten %lld Zeichen werden gelesen.": "Only the first %lld characters will be read.",
-  "Bis zu %lld Zeichen": "Up to %lld characters"
+  "Bis zu %lld Zeichen": "Up to %lld characters",
+  "kg/Woche": "kg/week"
 }
