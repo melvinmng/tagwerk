@@ -214,11 +214,11 @@ private struct TaskProposalFields: View {
 
     private var textSection: some View {
         Section {
-            TextField("Titel", text: $editor.title, axis: .vertical)
+            TextField(form: "Titel", text: $editor.title, axis: .vertical)
                 .lineLimit(1...4)
                 .keyboardDoneButton()
                 .accessibilityIdentifier("proposal.title")
-            TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
+            TextField(form: "Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
         }
     }
 

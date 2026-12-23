@@ -28,7 +28,7 @@ struct RecipeRowEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(form: "Name", text: $name)
                 }
                 Section {
                     Picker("Kategorie", selection: $category) {

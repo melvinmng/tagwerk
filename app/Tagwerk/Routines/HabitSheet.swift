@@ -24,7 +24,7 @@ struct HabitSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(form: "Name", text: $name)
                         .onChange(of: name) { _, value in
                             if value.count > HabitRules.nameLimit { name = String(value.prefix(HabitRules.nameLimit)) }
                         }

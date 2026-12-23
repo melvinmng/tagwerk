@@ -55,7 +55,7 @@ struct MorningSheet: View {
                         HStack(spacing: 10) {
                             Text(verbatim: "\(index + 1)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
                                 .accessibilityHidden(true)
-                            TextField("Dankbar für", text: $gratitude[index])
+                            TextField(form: "Dankbar für", text: $gratitude[index])
                         }
                     }
                 } header: {

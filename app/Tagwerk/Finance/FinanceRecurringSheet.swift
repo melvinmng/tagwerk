@@ -43,7 +43,7 @@ struct FinanceRecurringSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financeRecurring.title")
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financeRecurring.title")
                     Picker("Art", selection: $draft.direction) {
                         ForEach(FinanceItemDirection.allCases, id: \.self) { direction in
                             Text(verbatim: direction.forecastTitle).tag(direction)
@@ -96,7 +96,7 @@ struct FinanceRecurringSheet: View {
                 }
                 Section {
                     Toggle("Pausieren", isOn: $paused)
-                    TextField("Notiz", text: $draft.note, axis: .vertical)
+                    TextField(form: "Notiz", text: $draft.note, axis: .vertical)
                 }
                 if let recordID, let record = model.store.recurring().first(where: { $0.id == recordID }) {
                     FinanceCancellationTaskAction(record: record)

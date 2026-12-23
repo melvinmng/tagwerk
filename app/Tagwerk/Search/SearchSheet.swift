@@ -297,7 +297,7 @@ struct SearchSheet: View {
                     if !typeSize.isAccessibilitySize {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
                     }
-                    TextField("Suchen", text: $model.text)
+                    TextField(form: "Suchen", text: $model.text)
                         .focused($fieldFocused)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)

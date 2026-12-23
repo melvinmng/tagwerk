@@ -115,7 +115,7 @@ struct FoodEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(form: "Name", text: $name)
                         .accessibilityIdentifier(AccessibilityID.Food.nameField)
                     Picker("Werte", selection: $referenceKind) {
                         ForEach(ReferenceKind.allCases) { Text($0.title).tag($0) }

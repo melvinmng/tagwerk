@@ -157,14 +157,14 @@ struct MailTaskSheet: View {
     private var taskSection: some View {
         Section {
             suggestionRow(.title) {
-                TextField("Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }), axis: .vertical)
+                TextField(form: "Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }), axis: .vertical)
                     .accessibilityLabel("Titel")
                     .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                     .lineLimit(1...4)
                     .keyboardDoneButton()
             }
             suggestionRow(.notes) {
-                TextField("Notiz", text: Binding(get: { model.notes }, set: { model.editNotes($0) }), axis: .vertical)
+                TextField(form: "Notiz", text: Binding(get: { model.notes }, set: { model.editNotes($0) }), axis: .vertical)
                     .keyboardDoneButton()
             }
             if let reference {

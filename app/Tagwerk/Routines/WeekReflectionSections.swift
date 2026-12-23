@@ -96,7 +96,7 @@ extension WeekReflectionFields {
     private func question(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.subheadline.weight(.semibold))
-            TextField("Antwort", text: text, axis: .vertical).lineLimit(2...8).keyboardDoneButton()
+            TextField(form: "Antwort", text: text, axis: .vertical).lineLimit(2...8).keyboardDoneButton()
                 .accessibilityLabel(title)
         }
     }

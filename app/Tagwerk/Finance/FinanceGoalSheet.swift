@@ -24,7 +24,7 @@ struct FinanceGoalSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financeGoal.title")
                     MoneyField(title: Text("Zielbetrag"), text: $target, identifier: "financeGoal.target")
                     DatePicker("Zieltag", selection: $targetDate, displayedComponents: .date)
                 }

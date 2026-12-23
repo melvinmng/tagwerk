@@ -141,16 +141,16 @@ struct NewTaskSheet: View {
 
                 Section {
                     if hasPrefilledTitle {
-                        TextField("Titel", text: $title, axis: .vertical)
+                        TextField(form: "Titel", text: $title, axis: .vertical)
                             .accessibilityLabel("Titel")
                             .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                             .lineLimit(1...4)
                             .keyboardDoneButton()
                     } else {
-                        TextField("Titel", text: $title)
+                        TextField(form: "Titel", text: $title)
                     }
                     if target != .github {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
 
@@ -242,7 +242,7 @@ struct NewTaskSheet: View {
                 }
                 if target == .github {
                     Section {
-                        TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
+                        TextField(form: "Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
                 }
             }

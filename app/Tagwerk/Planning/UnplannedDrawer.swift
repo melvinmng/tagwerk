@@ -124,7 +124,7 @@ struct UnplannedDrawer: View {
     private var content: some View {
         let sections = model.unplannedSections(search: search)
         return VStack(spacing: 0) {
-            TextField("Ungeplante suchen", text: $search)
+            TextField(form: "Ungeplante suchen", text: $search)
                 .focused($isSearching)
                 .submitLabel(.search)
                 .textFieldStyle(.roundedBorder)

@@ -21,7 +21,7 @@ struct FinancePlannedSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
                     Picker("Art", selection: $draft.direction) {
                         Text("Einnahme").tag(FinanceItemDirection.income)
                         Text("Ausgabe").tag(FinanceItemDirection.expense)
@@ -46,7 +46,7 @@ struct FinancePlannedSheet: View {
                     }
                 }
                 Section {
-                    TextField("Notiz", text: $draft.note, axis: .vertical)
+                    TextField(form: "Notiz", text: $draft.note, axis: .vertical)
                 }
             }
             .environment(\.calendar, model.calendar)

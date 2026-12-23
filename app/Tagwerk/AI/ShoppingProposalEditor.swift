@@ -102,11 +102,11 @@ private struct ShoppingProposalFields: View {
         Section {
             ForEach($editor.additions) { $addition in
                 VStack(alignment: .leading, spacing: 4) {
-                    TextField("Artikel", text: $addition.name, axis: .vertical)
+                    TextField(form: "Artikel", text: $addition.name, axis: .vertical)
                         .lineLimit(1...4)
                         .keyboardDoneButton()
                         .accessibilityIdentifier("proposal.item")
-                    TextField("Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    TextField(form: "Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
                 }
             }
             .onDelete { offsets in

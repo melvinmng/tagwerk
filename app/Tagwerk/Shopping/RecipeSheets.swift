@@ -518,7 +518,7 @@ struct RecipeInputView: View {
 
     private var linkSection: some View {
         Section {
-            TextField("https://…", text: $linkText)
+            TextField(form: "https://…", text: $linkText)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .textInputAutocapitalization(.never)

@@ -303,7 +303,8 @@ struct NoteField: View {
                 // placeholder is a second element for VoiceOver and for the accessibility audit, which reports it as clipped and as
                 // not scaling with the text size; `accessibilityHidden` did not remove it from the tree.
                 TextField(isDreamLog ? "Was hast du geträumt?" : "Brain Dump", text: Bindable(model).text,
-                          selection: Bindable(model).selection, prompt: Text(Self.placeholder(for: model.kind)), axis: .vertical)
+                          selection: Bindable(model).selection, prompt: Text(Self.placeholder(for: model.kind)).foregroundStyle(.secondaryText),
+                          axis: .vertical)
                     .focused($writing)
                     .lineLimit((compact ? 1 : 5)...)
                     .keyboardDoneButton()

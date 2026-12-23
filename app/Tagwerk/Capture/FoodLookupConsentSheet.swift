@@ -56,7 +56,7 @@ struct FoodLookupConsentSheet: View {
             if let model {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Kontaktadresse für Open Food Facts (optional)").font(.subheadline).fontWeight(.semibold)
-                    TextField("E-Mail-Adresse", text: Bindable(model).contact)
+                    TextField(form: "E-Mail-Adresse", text: Bindable(model).contact)
                         .textFieldStyle(.roundedBorder)
                         .keyboardType(.emailAddress)
                         .textContentType(nil)
@@ -92,7 +92,7 @@ struct FoodLookupContactField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            TextField("Kontaktadresse", text: $text)
+            TextField(form: "Kontaktadresse", text: $text)
                 .keyboardType(.emailAddress)
                 .textContentType(nil)
                 .textInputAutocapitalization(.never)

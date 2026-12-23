@@ -411,7 +411,7 @@ struct WakeEditor: View {
     private var schedule: some View {
         Section {
             if !once {
-                TextField("Titel", text: $plan.title)
+                TextField(form: "Titel", text: $plan.title)
                 Toggle("Aktiv", isOn: Binding(
                     get: { plan.enabled },
                     set: { plan = plan.settingEnabled($0, now: .now) }

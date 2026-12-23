@@ -27,13 +27,13 @@ struct ShoppingItemSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(form: "Name", text: $name)
                     if item.hasLongNotes {
                         LabeledContent("Menge") {
                             Text(verbatim: item.quantity ?? "").foregroundStyle(.secondaryText)
                         }
                     } else {
-                        TextField("Menge", text: $quantity)
+                        TextField(form: "Menge", text: $quantity)
                     }
                 } footer: {
                     if item.hasLongNotes { Text("Längere Notiz, in Erinnerungen bearbeiten").foregroundStyle(.secondaryText) }

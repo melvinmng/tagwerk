@@ -332,7 +332,7 @@ struct MealSheet: View {
     private var editForm: some View {
         Form {
             Section {
-                TextField("Name der Mahlzeit", text: $draft.title)
+                TextField(form: "Name der Mahlzeit", text: $draft.title)
                 Picker("Mahlzeit", selection: $draft.kind) {
                     ForEach(MealKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
@@ -926,7 +926,7 @@ struct DecimalField: View {
     }
 
     var body: some View {
-        TextField("–", text: $text)
+        TextField(form: "–", text: $text)
             .keyboardType(.decimalPad)
             .keyboardDoneButton()
             .multilineTextAlignment(.trailing)

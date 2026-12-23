@@ -104,7 +104,7 @@ struct BibleStudyStartSheet: View {
         }
         Section {
             if model.usesFreeText {
-                TextField("Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
+                TextField(form: "Stelle, z. B. 3,21–31", text: Bindable(model).freeText)
                     .autocorrectionDisabled()
                     .frame(minHeight: 44)
             } else {

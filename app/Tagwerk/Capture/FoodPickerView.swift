@@ -244,7 +244,7 @@ struct FoodPickerSheet: View {
             Form {
                 Section {
                     HStack {
-                        TextField("Suchen: Lebensmittel", text: $query)
+                        TextField(form: "Suchen: Lebensmittel", text: $query)
                             .accessibilityIdentifier(AccessibilityID.Food.searchField)
                         // A shortcut to the row "Strichcode scannen" below; the row is the one VoiceOver reads, so the icon is hidden from it.
                         Button { coordinator.startScanning() } label: {

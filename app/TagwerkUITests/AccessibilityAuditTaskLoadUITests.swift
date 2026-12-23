@@ -49,6 +49,12 @@ final class AccessibilityAuditTaskLoadLargeTextUITests: TaskLoadAuditCase {
         XCTAssertTrue(half.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(quarter.frame.height, half.frame.height, accuracy: 1, "The unit should stay next to the number")
         XCTAssertFalse(quarter.frame.intersects(half.frame))
+        let none = app.buttons[AccessibilityID.TaskLoad.estimate(nil)].firstMatch
+        guard none.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing empty estimate") }
+        XCTAssertFalse(none.frame.intersects(quarter.frame))
+        if app.frame.width >= 390 {
+            XCTAssertEqual(none.frame.minY, quarter.frame.minY, accuracy: 1)
+        }
         try audit("Aufgaben › Aufwand")
         quarter.tap()
         eventually("The estimate was not applied") { quarter.isSelected }

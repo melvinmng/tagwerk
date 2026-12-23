@@ -92,7 +92,7 @@ struct ProductSearchView: View {
     private func searchSection(_ model: ProductSearchModel) -> some View {
         @Bindable var model = model
         return Section {
-            TextField("Lebensmittel suchen", text: $model.query)
+            TextField(form: "Lebensmittel suchen", text: $model.query)
                 .focused($queryFocused)
                 .submitLabel(.search)
                 .onSubmit { Task { await model.submit() } }

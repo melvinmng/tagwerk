@@ -86,7 +86,7 @@ struct TaskEditorView: View {
                 }
 
                 Section {
-                    TextField("Titel", text: $model.draft.title, axis: .vertical)
+                    TextField(form: "Titel", text: $model.draft.title, axis: .vertical)
                         .keyboardDoneButton()
                         .accessibilityIdentifier(AccessibilityID.Tasks.editorTitle)
                     if model.original.id.source == .github {
@@ -96,7 +96,7 @@ struct TaskEditorView: View {
                         assigneeRow
                     }
                     if model.isVisible(.labels) {
-                        TextField("Labels (kommagetrennt)", text: $labelText)
+                        TextField(form: "Labels (kommagetrennt)", text: $labelText)
                             .textInputAutocapitalization(.never)
                             .onChange(of: labelText) { _, text in
                                 model.draft.labels = text.split(separator: ",")
@@ -152,7 +152,7 @@ struct TaskEditorView: View {
 
                 if model.isVisible(.notes) {
                     Section {
-                        TextField("Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
+                        TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(3...10).keyboardDoneButton()
                     } header: {
                         WrappingTextLabel(text: model.original.id.source == .github
                             ? String(localized: "Beschreibung (Markdown)") : String(localized: "Notiz"), style: .headline)
@@ -395,7 +395,7 @@ struct TaskEditorView: View {
         Section {
             Text(verbatim: [model.original.container.name, issueTitle].compactMap { $0 }.joined(separator: " · "))
                 .font(.headline)
-            TextField("Kommentar schreiben", text: $model.comment, axis: .vertical)
+            TextField(form: "Kommentar schreiben", text: $model.comment, axis: .vertical)
                 .lineLimit(2...6).keyboardDoneButton().disabled(model.isPostingComment)
             Text("Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.")
                 .font(.footnote).foregroundStyle(.secondaryText)

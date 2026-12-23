@@ -93,8 +93,8 @@ struct EventEditSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
-                    TextField("Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
+                    TextField(form: "Titel", text: $draft.title).accessibilityIdentifier(AccessibilityID.EventEdit.title)
+                    TextField(form: "Ort", text: location).accessibilityIdentifier(AccessibilityID.EventEdit.location)
                     WrappingToggle("Ganztägig", isOn: $draft.isAllDay)
                     eventDate("Beginn", selection: start, isStart: true)
                     eventDate("Ende", selection: $draft.end, isStart: false)
@@ -141,7 +141,7 @@ struct EventEditSheet: View {
                     WrappingTextLabel(text: String(localized: "Abonnierte Kalender, Feiertage und Geburtstage sind schreibgeschützt und fehlen hier."), style: .footnote)
                 }
                 Section {
-                    TextField("Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
+                    TextField(form: "Notiz", text: notes, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
                 } header: {
                     WrappingTextLabel(text: String(localized: "Notiz"), style: .headline).accessibilityAddTraits(.isHeader)
                 }
