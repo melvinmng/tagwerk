@@ -42,6 +42,9 @@ final class BackupUITests: UITestCase {
         // Without a backup folder the automatic backup is off: the card says so and the page names the actions.
         XCTAssertTrue(app.descendants(matching: .any)["backup.statusCard"].waitForExistence(timeout: Self.timeout), "The status card is missing")
         XCTAssertTrue(app.buttons["Jetzt sichern"].exists)
+        let restore = app.buttons["Wiederherstellen"].firstMatch
+        XCTAssertTrue(restore.isHittable)
+        XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
         try audit("Einstellungen › Datensicherung")
 
         openRow("Was wird gesichert?", in: "Datensicherung")

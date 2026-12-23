@@ -113,8 +113,12 @@ struct BackupSettingsView: View {
             }
             Button { makeBackup(service) } label: { Label("Jetzt sichern", systemImage: "square.and.arrow.up") }
             Button { isChoosingFile = true } label: {
-                Label("Wiederherstellen", systemImage: "arrow.counterclockwise")
-                    .fixedSize(horizontal: false, vertical: true)
+                Label {
+                    WrappingTextLabel(text: String(localized: "Wiederherstellen"), color: UIColor(Color.accentColor))
+                } icon: {
+                    Image(systemName: "arrow.counterclockwise")
+                }
+                .frame(minHeight: 44)
             }
         }
     }

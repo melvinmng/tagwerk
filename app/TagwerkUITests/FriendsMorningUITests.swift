@@ -96,9 +96,9 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: AccessibilityID.Friends.morningRow).count, 1,
                        "The morning start suggests more than one person")
         XCTAssertTrue(adoptButton.exists && laterButton.exists, "The section lacks \"Als Aufgabe übernehmen\" or \"Später\"")
-        XCTAssertTrue(text(containing: "Legt „Bei Jonas melden“").waitForExistence(timeout: Self.timeout),
-                      "The footer does not name the task")
-        XCTAssertTrue(text(containing: "3 weitere warten in „Freunde“").exists, "The footer does not count the three others who wait")
+        // The suggestion row can already be visible while the footer has not been built yet.
+        scrollTo(text(containing: "Legt „Bei Jonas melden“"))
+        scrollTo(text(containing: "3 weitere warten in „Freunde“"))
     }
 
     func testAdoptCreatesTaskForToday() {
@@ -120,7 +120,8 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         scrollToSuggestion()
         laterButton.tap()
         eventually("The next red person did not move up") { self.suggestionRow.label.hasPrefix("David Aksoy") }
-        XCTAssertTrue(text(containing: "Legt „Bei David melden“").exists, "The footer still names the first person")
+        scrollTo(text(containing: "Legt „Bei David melden“"))
+        XCTAssertFalse(text(containing: "Legt „Bei Jonas melden“").exists, "The footer still names the first person")
         closeMorningSheet()
         // Jonas is out of "Jetzt melden" for a week and says until when.
         openFriends()

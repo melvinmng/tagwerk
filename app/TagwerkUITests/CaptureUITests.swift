@@ -159,6 +159,15 @@ final class CaptureUITests: UITestCase {
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
     }
 
+    func testWeeklyStepsShowTheConnectedDailyAverage() {
+        tab("Erfassen")
+        onScreen(label: "Wochenrückblick").tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
+        scrollTo(steps, maxSwipes: 18)
+        XCTAssertTrue(steps.label.contains("pro Tag"), "Missing step average: \(steps.label)")
+    }
+
     /// C4: a week without a measurement keeps the weight section with a hint, and the section leads on to "Verlauf und Ziele".
     func testWeekReview_withoutWeight_showsHintAndLinkToTrends() throws {
         tab("Erfassen")
