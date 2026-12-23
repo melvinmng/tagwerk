@@ -78,6 +78,36 @@ struct WakeScheduleTests {
         #expect(WakeTicket(owner: plan.id, date: start).startOfAlert(for: plan, at: now) == now)
     }
 
+    @Test func restoringTheWeeklyScheduleAtMidnightPreservesTheFiringException() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let fire = WakePlan.at(1439, on: start)
+        let options = WakeOptions(steps: [WakeStep(kind: .typing)])
+        let plan = WakePlan(time: 420, weekdays: Set(1...7), exception: .init(date: fire, options: options))
+        #expect(await open().save(plan))
+        let source = try #require(system.writes.first { $0.date == fire })
+        system.live[source.id] = nil
+        let now = fire.addingTimeInterval(75)
+        let elapsed = now.timeIntervalSince(start)
+        let updated = open(after: elapsed)
+        await updated.restoreSeries()
+        #expect(updated.plans.first?.exception == nil)
+        #expect(system.writes.filter { $0.date == fire }.count == 1)
+        #expect(system.live.count == 1)
+        let store = open(after: elapsed)
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        #expect(run.beganAt == fire)
+        #expect(run.plan.options == options)
+        #expect(system.writes.last?.recovery == true)
+        #expect(await store.finish(run))
+        let finished = open(after: elapsed + 1)
+        await finished.begin(source.id)
+        #expect(finished.active == nil)
+        #expect(system.live.count == 1)
+        let weekly = WakeTicket(owner: plan.id, days: plan.weekdays)
+        #expect(try system.live.values.first?.confirms(weekly.schedule(for: plan)) == true)
+    }
+
     @Test func confirmsEditsBeforeRemovingTheOldAlarm() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let store = open()
@@ -297,6 +327,7 @@ struct WakeScheduleTests {
         #expect(await restored.finish(run))
         #expect(open().active == nil)
         await restored.begin(second.id)
+        await restored.begin(source.id)
         #expect(restored.active == nil)
         #expect(system.live.isEmpty)
     }

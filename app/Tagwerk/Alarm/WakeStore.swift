@@ -271,7 +271,10 @@ struct WakeRun: Identifiable, Codable, Equatable {
 
     private func reconcile() async {
         let now = clock()
+        // The schedule can change at midnight while an already firing exception
+        // is still waiting for its stop intent. Retain its lookup across that boundary.
         let today = Calendar.current.startOfDay(for: now)
+        let retainFrom = min(today, now.addingTimeInterval(-3600))
         let due = plans.filter { plan in
             plan.enabled && (plan.next(after: now) != nil || state.tickets.contains {
                 $0.owner == plan.id && $0.followUp && ($0.date ?? .distantPast) > now
@@ -291,10 +294,10 @@ struct WakeRun: Identifiable, Codable, Equatable {
             if plan.skippedDays?.isEmpty == true { plan.skippedDays = nil }
             let owned = state.tickets.filter { $0.owner == plan.id }
             // A firing alarm can disappear from AlarmKit before its intent arrives.
-            // Keep its local mapping today, even when it is no longer a future occurrence.
+            // The retained lookup is never used to reschedule an expired occurrence.
             var keep = owned.filter { ticket in
                 !ticket.followUp && (live[ticket.id]?.state == .alerting ||
-                    ticket.date.map { $0 >= today && $0 <= now } == true)
+                    ticket.date.map { $0 >= retainFrom && $0 <= now } == true)
             }
             var missing: [WakeTicket] = []
             var planFailed = false
@@ -364,7 +367,11 @@ struct WakeRun: Identifiable, Codable, Equatable {
                   let ticket = snapshot.tickets.first(where: { $0.id == id }),
                   var plan = plans.first(where: { $0.id == ticket.owner && $0.enabled }) else { return }
             if let options = ticket.override { plan.options = options }
-            if ticket.followUp { snapshot.tickets.removeAll { $0.id == id } }
+            // Transfer a consumed single occurrence to the pending run exactly once.
+            // A delayed second callback cannot reopen it after explicit confirmation.
+            if ticket.followUp || ticket.date.map({ $0 <= now }) == true {
+                snapshot.tickets.removeAll { $0.id == id }
+            }
             let start = ticket.startOfAlert(for: plan, at: now)
             pending.append(WakeRun(plan: plan, sourceID: id, beganAt: start, quietUntil: deadline))
             SleepView.endSession()
