@@ -8,6 +8,8 @@ private final class WakeTestAudio: WakeAudioOutput {
     var time: TimeInterval = 0
     var outputVolume: Float = 0.8
     var fail = false
+    var rejectMicrophone = false
+    var requestedInputs: [Bool] = []
     var signals: [WakeSignal] = []
     var microphones: [Bool] = []
     var resets = 0
@@ -19,7 +21,8 @@ private final class WakeTestAudio: WakeAudioOutput {
     }
 
     func play(_ signal: WakeSignal, microphone: Bool) throws {
-        if fail { throw CocoaError(.fileReadUnknown) }
+        requestedInputs.append(microphone)
+        if fail || (microphone && rejectMicrophone) { throw CocoaError(.fileReadUnknown) }
         signals.append(signal)
         microphones.append(microphone)
     }
@@ -159,6 +162,27 @@ struct WakeAudioTests {
         ringer.tick()
         #expect(audio.stops == 1)
         #expect(audio.signals.count == 3)
+    }
+
+    @Test func unavailableMicrophoneFallsBackToPlaybackWithoutRestartingTheAlarm() {
+        let audio = WakeTestAudio()
+        let ringer = WakeRinger(output: audio, now: { audio.time })
+        defer { ringer.stop() }
+        var statuses: [WakeRinger.Status] = []
+        audio.rejectMicrophone = true
+        ringer.start(WakeRun(plan: WakePlan()), microphone: true) { statuses.append($0) }
+        #expect(audio.requestedInputs == [true, false])
+        #expect((audio.signals.last?.level ?? 0) > 0)
+        audio.time = 19
+        ringer.tick()
+        #expect(audio.requestedInputs == [true, false, false])
+        #expect(audio.signals.last?.stage == 4)
+        audio.rejectMicrophone = false
+        ringer.setMicrophone(false)
+        ringer.setMicrophone(true)
+        #expect(audio.microphones.last == true)
+        #expect(audio.signals.last?.stage == 4)
+        #expect(statuses == [.ready])
     }
 
     @Test func playbackFailureInterruptionAndZeroVolumeAreReportedAndRetried() {

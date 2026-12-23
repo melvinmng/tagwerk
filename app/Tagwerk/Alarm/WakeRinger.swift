@@ -115,7 +115,14 @@ final class WakeRinger {
         guard let output else { return } // Silent challenge preview.
         if interrupted { report(.interrupted); return }
         do {
-            try output.play(signal, microphone: microphone)
+            do {
+                try output.play(signal, microphone: microphone)
+            } catch where microphone {
+                // A failed recording route must not suspend an otherwise playable alarm.
+                // Keep playback stable until the next speech step requests the input again.
+                try output.play(signal, microphone: false)
+                microphone = false
+            }
             previousVolume = output.outputVolume
             report(output.outputVolume > 0 ? .ready : .zeroVolume)
         } catch {

@@ -96,6 +96,7 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
 
     private enum TapError: Error {
         case invalidAudioFormat
+        case playbackOnly
     }
 
     private let phase = Mutex(Phase.idle)
@@ -221,6 +222,8 @@ final class AppleSpeechRecognizer: SpeechRecognizing, @unchecked Sendable {
         }
         do {
             try audio.activate(.recording)
+            // The alarm may have retained a playback-only route after input setup failed.
+            guard audio.currentMode != .alarm else { throw TapError.playbackOnly }
             try Self.installTap(on: session)
             session.tapInstalled = true
             try session.engine.start()
