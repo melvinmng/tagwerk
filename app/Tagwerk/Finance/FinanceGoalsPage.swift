@@ -30,6 +30,13 @@ struct FinanceGoalsPage: View {
         }
         .navigationTitle("Sparziele")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Sparziel hinzufügen", identifier: "financeGoals.add.toolbar") {
+                    sheet = Sheet(recordID: nil)
+                }
+            }
+        }
         .sheet(item: $sheet) { FinanceGoalSheet(recordID: $0.recordID) }
     }
 

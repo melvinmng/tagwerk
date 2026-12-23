@@ -19,6 +19,11 @@ struct ShoppingCategoriesView: View {
         self.model = model
     }
 
+    private func startAdding() {
+        nameText = ""
+        isAdding = true
+    }
+
     var body: some View {
         let categories = store.categories()
         List {
@@ -46,10 +51,7 @@ struct ShoppingCategoriesView: View {
                 .onDelete { offsets in
                     deleting = offsets.first.flatMap { categories.indices.contains($0) ? categories[$0] : nil }
                 }
-                Button {
-                    nameText = ""
-                    isAdding = true
-                } label: {
+                Button(action: startAdding) {
                     Label("Kategorie hinzufügen", systemImage: "plus")
                 }
                 .moveDisabled(true)
@@ -80,6 +82,13 @@ struct ShoppingCategoriesView: View {
         .environment(\.editMode, .constant(.active))
         .navigationTitle("Kategorien")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Kategorie hinzufügen", identifier: "shoppingCategories.add.toolbar") {
+                    startAdding()
+                }
+            }
+        }
         .task {
             store.seedIfNeeded()
             model.refreshSections()

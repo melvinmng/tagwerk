@@ -49,7 +49,11 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testAddAccountWithFirstBalance() {
         openFinance()
-        openAccountSheet()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout))
         enter("Bausparer", into: app.textFields[AccessibilityID.Finance.accountName])
         enter("1234,56", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
         app.buttons[AccessibilityID.Finance.accountSave].tap()
@@ -60,7 +64,11 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testInvalidAmountIsRejectedWithText() {
         openFinance()
-        openAccountSheet()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout))
         enter("Bausparer", into: app.textFields[AccessibilityID.Finance.accountName])
         enter("12,345", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
         XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout), "The reason is not named in text")

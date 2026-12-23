@@ -92,6 +92,13 @@ struct FinanceOverviewPage: View {
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Konto hinzufügen", identifier: "financeOverview.addAccount.toolbar") {
+                    sheet = .newAccount
+                }
+            }
+        }
         .onChange(of: readyBalanceEntry, initial: true) { _, request in
             guard let request, environment.financeTasks.takeBalanceEntry(request) else { return }
             sheet = .balances

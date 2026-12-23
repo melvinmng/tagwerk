@@ -64,6 +64,13 @@ struct FinanceForecastPage: View {
         .sheet(isPresented: $addsAccount) { FinanceAccountSheet(accountID: nil) }
         .sheet(isPresented: $entersBalances) { FinanceBalancesSheet() }
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Einmalposten hinzufügen", identifier: "financeForecast.addItem.toolbar") {
+                    sheet = PlannedSheet(recordID: nil)
+                }
+            }
+        }
         .sheet(item: $sheet) { FinancePlannedSheet(recordID: $0.recordID) }
     }
 

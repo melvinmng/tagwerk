@@ -120,9 +120,7 @@ struct WakeList: View {
                     if entries.first?.fire != nil {
                         Button("Auswählen") { selecting = true }
                     }
-                    Button("Neuer Wecker", systemImage: "plus") { draft = WakePlan() }
-                        .labelStyle(.iconOnly)
-                        .accessibilityIdentifier("wake.add")
+                    AddToolbarButton(title: "Neuer Wecker", identifier: "wake.add") { draft = WakePlan() }
                 }
             }
         }
