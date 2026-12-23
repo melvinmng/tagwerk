@@ -8,7 +8,7 @@ import TagwerkCore
 enum UITestLayoutPage: String, CaseIterable {
     case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
-    case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict
+    case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
     case journalReview, bookReview, importSummary
@@ -146,6 +146,16 @@ struct UITestLayoutSheet: View {
         case .recurringEffort:
             let item = RecurringItem(taskID: taskID, title: deadline.title, minutes: 45)
             RecurringEffortSheet(item: item, day: planning.today, model: planning)
+        case .orphanedMark:
+            let orphan = OrphanedMark(eventKey: event.id, title: deadline.title, calendarID: event.calendarID,
+                                      start: event.start, isAllDay: false, candidate: nil)
+            NavigationStack {
+                List {
+                    OrphanedMarkRow(orphan: orphan, model: planning)
+                }
+                .navigationTitle("Deadlines")
+                .navigationBarTitleDisplayMode(.inline)
+            }
         case .taskConflict:
             NavigationStack {
                 Form {

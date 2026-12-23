@@ -27,7 +27,7 @@ AccessibilityAuditUITests 765
 # AdviceLawUITests took 60.9 seconds in run 49939377741.
 AdviceLawUITests 61
 AdviceUITests 280
-DayPlannerUITests 500
+DayPlannerUITests 515
 DayWaitingPreviewUITests 45
 AssistantCardFollowUpUITests 65
 AssistantCardLargeTextUITests 55
@@ -116,9 +116,10 @@ WakeUITests 570
 # 51250176786 and the targeted runs 51246380789, 51252857324, 51257416655, 51272838134, 51286655660 and 51290112748.
 # Sum median successful durations without retries. For failed or added cases, allow the observed duration or
 # a typical case in that class. Keep larger existing weights until a second complete run confirms a speedup.
-# Capture and Routine include 60 and 20 s respectively for new detail checks. ProposalLayout is still estimated.
+# Allow 60 s for the extra weight checks, 20 s for the evening agenda, 15 s for sign-in navigation and
+# 70 s for reassigning a missing deadline. ProposalLayout is still estimated.
 AgendaLayoutUITests 305
-AgendaToolsLayoutUITests 895
+AgendaToolsLayoutUITests 965
 CaptureToolsLayoutUITests 490
 ImportLayoutUITests 450
 ModuleSettingsLayoutUITests 305

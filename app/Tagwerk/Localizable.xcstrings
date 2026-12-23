@@ -10947,6 +10947,16 @@
         }
       }
     },
+    "Bisherige Deadline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous deadline"
+          }
+        }
+      }
+    },
     "Bitte Wecker in den iOS-Einstellungen erlauben.": {
       "localizations": {
         "en": {
@@ -46165,6 +46175,7 @@
       }
     },
     "prüfen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

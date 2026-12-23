@@ -45,6 +45,22 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         try Self.exportLayout(app, screen: "Aufgabe › Konflikt › Aktionen")
     }
 
+    func testMissingDeadlineKeepsItsTitleWhenPickingAReplacement() throws {
+        try inspect("orphanedMark", title: "Deadlines", largeText: true)
+        let choose = app.buttons["deadline.reassign"].firstMatch
+        let remove = app.buttons["deadline.removeMark"].firstMatch
+        scrollTo(choose)
+        XCTAssertGreaterThanOrEqual(choose.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
+        XCTAssertFalse(choose.frame.intersects(remove.frame))
+        choose.tap()
+        XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
+        let original = app.staticTexts["deadline.original"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(original.label, "Complete the quarterly progress report for the entire project")
+        try AuditAllowlist.audit(app, screen: "Details › Deadline neu zuordnen", for: [.textClipped])
+    }
+
     func testPlanningHistory() throws {
         try inspect("planningHistory", title: "Diagnose")
         XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)

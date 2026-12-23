@@ -143,7 +143,7 @@ final class PlanUITests: UITestCase {
     }
 
     /// The travel block opens a menu with three actions (PL11b); "Fahrzeit ändern …" opens the page of the event as a sheet.
-    func testTravelMenuOffersThreeActions() {
+    func testTravelMenuOffersThreeActions() throws {
         let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fahrzeit ")).firstMatch
         XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout), "No travel block on screen")
         travel.tap()
@@ -152,6 +152,7 @@ final class PlanUITests: UITestCase {
         }
         app.buttons["Fahrzeit ändern …"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
+        try Self.exportLayout(app, screen: "Planen › Fahrzeit")
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(app.navigationBars["Fahrzeit"])
     }

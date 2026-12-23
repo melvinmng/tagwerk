@@ -135,26 +135,41 @@ struct OrphanedMarkRow: View {
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
         VStack(alignment: .leading, spacing: 6) {
-            Text(orphan.title).font(.subheadline.weight(.semibold))
-            WrappingRowLayout(spacing: 8) {
-                Label("prüfen", systemImage: "exclamationmark.triangle")
-                    .font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-                DeadlineBadge(text: String(localized: "markiert"))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.orangeText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: orphan.title, style: .subheadline, bold: true)
             }
-            Text(text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)))
-                .font(.caption).foregroundStyle(.secondaryText)
-            WrappingRowLayout(spacing: 8) {
-                if let candidate = orphan.candidate {
-                    Button(text.adopt(candidate)) { Task { await model.adoptCandidate(orphan) } }
-                } else {
-                    Button("Termin zuordnen …") { reassigning = true }
+            WrappingTextLabel(text: text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)),
+                              style: .footnote, color: UIColor(Color.secondaryText))
+            PairedActionLayout {
+                Button {
+                    if orphan.candidate != nil {
+                        Task { await model.adoptCandidate(orphan) }
+                    } else {
+                        reassigning = true
+                    }
+                } label: {
+                    let action = orphan.candidate.map { text.adopt($0) } ?? String(localized: "Termin zuordnen …")
+                    WrappingTextLabel(text: action, style: .subheadline, compact: true, bold: true, alignment: .center)
+                        .accessibilityLabel(action)
                 }
-                Button("Entfernen", role: .destructive) { Task { await model.removeOrphanedMark(orphan, undo: environment.undo) } }
+                .buttonStyle(PlanningChoiceStyle())
+                .accessibilityIdentifier("deadline.reassign")
+                Button(role: .destructive) {
+                    Task { await model.removeOrphanedMark(orphan, undo: environment.undo) }
+                } label: {
+                    WrappingTextLabel(text: String(localized: "Markierung entfernen"), style: .subheadline,
+                                      color: UIColor(Color.redText), compact: true, bold: true, alignment: .center)
+                }
+                .buttonStyle(PlanningChoiceStyle())
+                .accessibilityLabel("Markierung entfernen")
+                .accessibilityIdentifier("deadline.removeMark")
             }
-            .buttonStyle(.bordered)
-            .font(.caption)
+            .padding(.top, 4)
         }
-        .sheet(isPresented: $reassigning) { MarkReassignSheet(orphan: orphan, model: model) }
+        .sheet(isPresented: $reassigning) { MarkReassignSheet(orphan: orphan, model: model).modifier(UITestAppearance()) }
     }
 }
 
@@ -168,19 +183,29 @@ private struct MarkReassignSheet: View {
     var body: some View {
         NavigationStack {
             let items = filtered
-            List(items) { event in
-                Button {
-                    Task { await model.reassignMark(orphan, to: event) }
-                    dismiss()
-                } label: { EventPickRow(event: event, model: model) }
-                    .foregroundStyle(.primary)
-            }
-            .overlay {
-                if items.isEmpty {
-                    if search.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
-                    else { ContentUnavailableView.search(text: search) }
+            List {
+                Section {
+                    WrappingTextLabel(text: orphan.title, style: .headline, identifier: "deadline.original")
+                } header: {
+                    Text("Bisherige Deadline")
+                }
+                Section {
+                    if items.isEmpty {
+                        if search.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
+                        else { ContentUnavailableView.search(text: search) }
+                    }
+                    ForEach(items) { event in
+                        Button {
+                            Task { await model.reassignMark(orphan, to: event) }
+                            dismiss()
+                        } label: { EventPickRow(event: event, model: model) }
+                            .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text("Neuer Termin")
                 }
             }
+            .opaqueNavigationBar()
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $search, prompt: "Termin suchen")
             .navigationTitle("Termin wählen")
@@ -253,11 +278,10 @@ struct EventPickRow: View {
         let text = DeadlineText(calendar: model.calendar)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(event.title + (event.isRecurring ? " ↻" : "")).fixedSize(horizontal: false, vertical: true)
-                Text(timeText(text) + (model.calendarTitle(event.calendarID).map { " · " + $0 } ?? ""))
-                    .font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: event.title + (event.isRecurring ? " ↻" : ""))
+                WrappingTextLabel(text: timeText(text) + (model.calendarTitle(event.calendarID).map { " · " + $0 } ?? ""),
+                                  style: .caption1, color: UIColor(Color.secondaryText))
             }
-            Spacer()
             if isLinked { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
         }
         .frame(minHeight: 44)
