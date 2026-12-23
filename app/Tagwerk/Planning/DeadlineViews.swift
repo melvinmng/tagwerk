@@ -78,42 +78,33 @@ extension View {
     }
 }
 
-/// One deadline as a row: flag, title with the mark "markiert", calendar or kind, preparation and distance.
+/// Keep the entire first line available for the title. Dates and calendar names can wrap independently.
 struct DeadlineRowLabel: View {
     let deadline: ImportantDeadline
     let model: PlanningModel
-    var showsDistance = true
     @Environment(\.dayPageExtras) private var pageExtras
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
-        // With accessibility text sizes the distance moves below the title, so the title keeps the full width.
-        let distanceBelow = typeSize.isAccessibilitySize
         let calendarName = deadline.calendarID.flatMap(model.calendarTitle)
         let preparation = (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey]
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: deadline.kind == .epic ? "diamond.fill" : "flag.fill")
-                .foregroundStyle(.red)
-                .font(.caption)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(deadline.title).font(.subheadline.weight(.semibold)).lineLimit(distanceBelow ? nil : 2)
-                    if let badge = text.badge(deadline) { DeadlineBadge(text: badge) }
-                }
-                Text(text.detail(deadline, calendarName: calendarName)).font(.caption).foregroundStyle(.primary)
-                if let line = text.preparation(preparation) {
-                    Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
-                }
-                if showsDistance && distanceBelow {
-                    Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(deadline.title).font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            WrappingRowLayout(spacing: 8) {
+                Text(text.relative(deadline.day, today: model.today))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(deadline.day <= model.today ? Color.redText : Color.primary)
+                Text(text.detail(deadline, calendarName: calendarName)).foregroundStyle(.secondaryText)
+                if let badge = text.badge(deadline) { DeadlineBadge(text: badge) }
             }
-            Spacer()
-            if showsDistance && !distanceBelow {
-                Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+            .font(.caption)
+            if let line = text.preparation(preparation) {
+                Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
             }
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text.accessibilityLabel(deadline, calendarName: calendarName, today: model.today,
                                                     preparation: preparation))
@@ -142,20 +133,15 @@ struct OrphanedMarkRow: View {
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "flag.fill").foregroundStyle(.red).font(.caption)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(orphan.title).font(.subheadline.weight(.semibold))
-                        DeadlineBadge(text: String(localized: "markiert"))
-                    }
-                    Text(text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)))
-                        .font(.caption).foregroundStyle(.secondaryText)
-                }
-                Spacer()
-                Text("prüfen").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+            Text(orphan.title).font(.subheadline.weight(.semibold))
+            WrappingRowLayout(spacing: 8) {
+                Label("prüfen", systemImage: "exclamationmark.triangle")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+                DeadlineBadge(text: String(localized: "markiert"))
             }
-            HStack(spacing: 8) {
+            Text(text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)))
+                .font(.caption).foregroundStyle(.secondaryText)
+            WrappingRowLayout(spacing: 8) {
                 if let candidate = orphan.candidate {
                     Button(text.adopt(candidate)) { Task { await model.adoptCandidate(orphan) } }
                 } else {

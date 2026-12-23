@@ -7,6 +7,7 @@ import TagwerkCore
 struct AIPlanBar: View {
     @Environment(AppEnvironment.self) private var environment
     let scope: PlanScope
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsResult = false
     /// The planning whose suggestions are talked about at once (task E2).
     @State private var discussedBatch: UUID?
@@ -41,6 +42,12 @@ struct AIPlanBar: View {
         }
     }
 
+    private var statusLayout: AnyLayout {
+        typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+    }
+
     @ViewBuilder
     private var content: some View {
         if !environment.ai.isSignedIn {
@@ -50,11 +57,15 @@ struct AIPlanBar: View {
                                   style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
             }
         } else if planner.isPlanning {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
-                Spacer()
-                Button("Abbrechen") { planner.cancel() }
+            statusLayout {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { planner.cancel() } label: {
+                    Text("Abbrechen").frame(minHeight: 44)
+                }
             }
         } else {
             if case .failed(let message) = planner.state {
@@ -108,20 +119,16 @@ struct AIPlanBar: View {
                     .foregroundStyle(.assistantAccent)
             }
         }
-        HStack {
-            if suggestions.isEmpty {
-                Label("Keine Vorschläge", systemImage: "sparkles").foregroundStyle(.secondaryText)
-            } else {
-                Label {
-                    Text(suggestionText)
-                } icon: {
-                    Image(systemName: "sparkles")
-                }
-                .foregroundStyle(.assistantAccent)
+        statusLayout {
+            Label(suggestions.isEmpty ? String(localized: "Keine Vorschläge") : suggestionText, systemImage: "sparkles")
+                .foregroundStyle(suggestions.isEmpty ? Color.secondaryText : Color.assistantAccent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                Task { await planner.dismissAll(scope: scope) }
+            } label: {
+                Text("Verwerfen").frame(minHeight: 44)
             }
-            Spacer()
-            Button("Verwerfen") { Task { await planner.dismissAll(scope: scope) } }
-                .foregroundStyle(.secondaryText)
+            .foregroundStyle(.secondaryText)
         }
         if unscheduledCount + riskCount > 0 {
             Button {
@@ -132,6 +139,8 @@ struct AIPlanBar: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }

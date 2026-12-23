@@ -48,7 +48,10 @@ struct DayPlanBar: View {
                 }
             }
         } else {
-            AIPlanBar(scope: .day)
+            planningChoices
+                .font(.subheadline)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -72,14 +75,23 @@ struct DayPlanBar: View {
             if let notice = dayPlanner.notice {
                 Text(notice).foregroundStyle(.orangeText)
             }
-            let paired = canPairActions
-            let layout = paired ? AnyLayout(PairedActionLayout()) : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            planningChoices
+        }
+    }
+
+    /// Keep the common note below both choices even when they have to stack.
+    private var planningChoices: some View {
+        let grouped = canGroupActions
+        let layout = grouped && !typeSize.isAccessibilitySize
+            ? AnyLayout(PairedActionLayout())
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return VStack(alignment: .leading, spacing: 6) {
             layout {
                 planControl
-                if !paired && !dayPlanner.isPlanning { planningNote }
+                if !grouped && !dayPlanner.isPlanning { planningNote }
                 AIPlanBar(scope: .day)
             }
-            if paired { planningNote }
+            if grouped { planningNote }
         }
     }
 
@@ -91,10 +103,10 @@ struct DayPlanBar: View {
     }
 
     /// Only the two idle actions share a line. Results, warnings and login guidance get the full width.
-    private var canPairActions: Bool {
+    private var canGroupActions: Bool {
         environment.ai.isSignedIn && environment.planner.state == .idle && environment.planner.notice == nil
-            && !dayPlanner.isPlanning && !typeSize.isAccessibilitySize
-            && !environment.planning.suggestionBatches.contains { $0.scope == .day && $0.origin == .ai }
+            && !dayPlanner.isPlanning
+            && !(pageExtras?.suggestionBatches ?? environment.planning.suggestionBatches).contains { $0.scope == .day && $0.origin == .ai }
     }
 
     @ViewBuilder private var planControl: some View {

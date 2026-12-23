@@ -193,33 +193,30 @@ struct PlanControlRow: View {
     }
 }
 
-/// Phase 4 (mockup P1a): calories and water of today in the day view, from the first entry of the day.
+/// Nutrition and habit progress on the current day.
 struct PlanIntakeLine: View {
-    let model: PlanningModel
-    /// The day of the page the line belongs to (a neighbour page is not the model's anchor).
-    var day: PlanDay?
+    let line: String
+    let hasIntake: Bool
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        let intake = environment.capture.planHeaderLine
-        if model.scope == .day, (day ?? model.anchor) == model.today,
-           let line = PlanHeaderText.statusLine(intake: intake, habits: environment.habits.todayCounter) {
-            Button { environment.router.open(.capture) } label: {
-                HStack(spacing: 4) {
-                    // The flame belongs to the nutrition text; the habit counter may stand alone.
-                    if intake != nil { Image(systemName: "flame.fill").foregroundStyle(.orange) }
-                    Text(line).monospacedDigit()
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
-                }
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
-                // The hit area of a button is at least 44 pt high, also for this one-line footnote.
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+        Button { environment.router.open(.capture) } label: {
+            HStack(spacing: 10) {
+                if hasIntake { Image(systemName: "flame.fill").foregroundStyle(.orange) }
+                Text(line).monospacedDigit().multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Öffnet Erfassen")
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Öffnet Erfassen")
     }
 }
 

@@ -29,7 +29,6 @@ struct DayView: View {
     @State private var previewOffset: CGFloat = 0
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
-    @State private var expandedDay: PlanDay?
     @State private var overviewDay: PlanDay?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -149,43 +148,67 @@ struct DayView: View {
             }
             RoutineCard(model: environment.routines, plan: plan)
         }
-        DeadlineCard(model: model, actions: deadlineActions)
+        DeadlineCard(model: model, actions: deadlineActions, day: plan.day)
         let events = model.allDayEvents(for: plan)
         if !events.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Ganztägig", value: String(events.count)).font(.subheadline.bold())
-                ForEach(events.prefix(expandedDay == plan.day ? events.count : 2)) { event in
+            DaySummaryGroup(title: "Ganztägig", icon: "calendar", day: plan.day,
+                            count: events.count, previewCount: min(2, events.count)) { count in
+                ForEach(events.prefix(count)) { event in
                     Button { sheetEntry = .event(event, plan.links[event.id]) } label: {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Image(systemName: event.isBusy ? "circle.fill" : "circle")
+                                .font(.caption2).foregroundStyle(event.isBusy ? Color.blue : Color.secondaryText)
+                                .accessibilityHidden(true)
                             Text(event.title).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
                             if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                                 EventReminderMarkView(mark: mark)
                             }
-                        }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    }.buttonStyle(.plain).contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
-                }
-                if events.count > 2 {
-                    Button(expandedDay == plan.day ? String(localized: "Weniger") : String(localized: "Alle anzeigen")) {
-                        expandedDay = expandedDay == plan.day ? nil : plan.day
-                    }.buttonStyle(.borderless)
+                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { eventMenu(event, taskID: plan.links[event.id]) }
                 }
             }
         }
         DeadlineSuggestionCard(model: model)
-        if today { DayRoutineLinks(model: model, plan: plan) }
         if today {
-            Button {
-                overviewDay = overviewDay == plan.day ? nil : plan.day
-            } label: {
-                Label("Tagesübersicht", systemImage: overviewDay == plan.day ? "chevron.up" : "chevron.down")
-                    .frame(minHeight: 44)
-            }.buttonStyle(.borderless)
-                .accessibilityIdentifier("planning.day.overview")
-                .accessibilityValue(overviewDay == plan.day ? Text("Aufgeklappt") : Text("Eingeklappt"))
+            DayRoutineLinks(model: model, plan: plan)
+            overview(for: plan.day)
         }
-        if !today || overviewDay == plan.day {
-            PlanIntakeLine(model: model, day: plan.day)
-            if today {
+    }
+
+    /// Keep the disclosure out of the timeline when all optional rows are absent.
+    @ViewBuilder private func overview(for day: PlanDay) -> some View {
+        let intake = environment.capture.planHeaderLine
+        let status = PlanHeaderText.statusLine(intake: intake, habits: environment.habits.todayCounter)
+        let hasAdvice = environment.advice.showsPlanRow && environment.advice.todayCard != nil
+        let expanded = overviewDay == day
+        if status != nil || environment.routines.showsWeekPlanningCard || hasAdvice {
+            Button {
+                overviewDay = expanded ? nil : day
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
+                    Text("Tagesübersicht").font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                        .font(.caption.bold()).foregroundStyle(.secondaryText)
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("planning.day.overview")
+            .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
+            if expanded {
+                if let status { PlanIntakeLine(line: status, hasIntake: intake != nil) }
                 WeekPlanningCard(model: environment.routines)
                 AdviceRow(model: environment.advice)
             }
@@ -318,8 +341,7 @@ struct CapacityCard: View {
             }
         }
         .padding(14)
-        // A solid fill instead of a material: the audit measures text on a material against whatever scrolls behind it.
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 
     /// Suggested minutes of the day, counted apart until accepted (mockup V1).
@@ -487,9 +509,13 @@ struct TaskSections: View {
             Section {
                 ForEach(leftovers) { task in commitRow(task, moves: true) }
             } header: {
-                HStack {
+                let stacked = typeSize >= .xxLarge
+                let layout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout())
+                layout {
                     Text("Von heute übrig").foregroundStyle(.secondaryText)
-                    Spacer()
+                    if !stacked { Spacer(minLength: 0) }
                     Button(DayPanelText.moveAllTitle(day: plan.day, today: today, calendar: model.calendar)) {
                         let day = plan.day
                         Task { await model.moveTasks(leftovers.map(\.id), to: day) }
@@ -551,11 +577,11 @@ struct TaskSections: View {
         // title would be squeezed to a few characters per line and cut off.
         let isLarge = typeSize.isAccessibilitySize
         let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        let details = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
         return layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title).lineLimit(isLarge ? nil : 2)
-                details {
+                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title)
+                    .fixedSize(horizontal: false, vertical: true)
+                WrappingRowLayout(spacing: 6) {
                     if let recurring, recurring.minutes > 0 {
                         Text("\(CapacityText.duration(recurring.minutes)) reserviert")
                     } else {
@@ -613,8 +639,8 @@ struct PlannedTaskRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text((isFocus ? "★ " : "") + task.title).lineLimit(2)
-                HStack(spacing: 6) {
+                Text((isFocus ? "★ " : "") + task.title).fixedSize(horizontal: false, vertical: true)
+                WrappingRowLayout(spacing: 6) {
                     Text(EstimateHours.text(minutes: task.estimateMinutes))
                     if isPastDue { Label("nach Fälligkeit", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orangeText) }
                 }

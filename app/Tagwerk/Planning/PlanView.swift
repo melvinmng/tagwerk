@@ -121,6 +121,7 @@ struct PlanView: View {
                     }, onOpenEvent: onOpenEvent, onOpenTask: onOpenTask, deadlineActions: deadlineActions)
                 }
             }
+            .background(Color(.systemGroupedBackground))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {
                 PlanControlRow(model: model, width: windowWidth)

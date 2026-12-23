@@ -323,6 +323,8 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
             XCTAssertEqual(ruleFrame.midY, assistantFrame.midY, accuracy: 2)
         }
         XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists)
-        XCTAssertTrue(element(AccessibilityID.DayPlanner.note).exists)
+        let note = element(AccessibilityID.DayPlanner.note)
+        XCTAssertTrue(note.exists)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, max(ruleFrame.maxY, assistantFrame.maxY) - 1)
     }
 }
