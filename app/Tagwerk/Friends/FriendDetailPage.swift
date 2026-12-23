@@ -4,6 +4,7 @@ import TagwerkCore
 /// The page of one friend: who they are and where the lamp stands, the two ways to write an entry, the history, the note, the circle
 /// and rhythm, and the ways to update or delete the person.
 struct FriendDetailPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let friendID: UUID
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -111,7 +112,10 @@ struct FriendDetailPage: View {
 
     private func header(_ data: FriendDetailData) -> some View {
         Section {
-            HStack(spacing: 16) {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 FriendAvatar(thumbnail: data.thumbnail, name: data.name, size: 64)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(data.name).font(.title3.weight(.semibold))

@@ -451,7 +451,7 @@ struct RecipeInputView: View {
                     Text("Foto \(index + 1)")
                     Spacer()
                     Button { removePhotos(IndexSet(integer: index)) } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText).minimumTapTarget()
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Foto \(index + 1) entfernen")
@@ -609,6 +609,7 @@ struct RecipeInputView: View {
 /// in their own section, start unselected and say what checking them does (EK4b). At the top the question for how many servings
 /// to buy; the amounts follow it, and each amount can be changed with a tap.
 struct RecipeResultView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let result: RecipeImporter.Result
     let fromNote: Bool
@@ -882,34 +883,44 @@ struct RecipeResultView: View {
     private func row(_ row: RecipeRow, _ candidate: RecipeImporter.Candidate) -> some View {
         let isOn = draft.isSelected(row.id)
         let quantity = RecipeImporter.listItem(for: candidate, locale: listLocale).quantity
-        return HStack(alignment: .top, spacing: 0) {
-            Button { draft.toggle(row.id) } label: {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                    .minimumTapTarget()
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+        return layout {
+            HStack(alignment: .top, spacing: 0) {
+                Button { draft.toggle(row.id) } label: {
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
+                        .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)  // inside a list row, default buttons all fire together
+                .accessibilityLabel(candidate.listName)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+                Button { editedRowID = row.id } label: { rowText(candidate, mark: draft.followUp.mark(of: row.id)) }
+                    .buttonStyle(.borderless)
+                    .accessibilityHint("Öffnet die Werte der Zutat")
+                    .multilineTextAlignment(.leading)
             }
-            .buttonStyle(.borderless)  // inside a list row, default buttons all fire together
-            .accessibilityLabel(candidate.listName)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            Button { editedRowID = row.id } label: { rowText(candidate, mark: draft.followUp.mark(of: row.id)) }
+            HStack(spacing: 6) {
+                Button {
+                    quantityDraft = quantity ?? ""
+                    quantityEditID = row.id
+                } label: {
+                    Text(quantity ?? String(localized: "Menge"))
+                        .foregroundStyle(quantity == nil ? AnyShapeStyle(Color.secondaryText) : AnyShapeStyle(.tint))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                 .buttonStyle(.borderless)
-                .accessibilityHint("Öffnet die Werte der Zutat")
-            Button {
-                quantityDraft = quantity ?? ""
-                quantityEditID = row.id
-            } label: {
-                Text(quantity ?? String(localized: "Menge"))
-                    .foregroundStyle(quantity == nil ? AnyShapeStyle(Color.secondaryText) : AnyShapeStyle(.tint))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                .accessibilityLabel(String(localized: "Menge ändern, \(candidate.listName)"))
+                .accessibilityValue(quantity ?? String(localized: "ohne Menge"))
+                if draft.hasFollowUp {
+                    Button("Mit ChatGPT zu dieser Zutat schreiben", systemImage: "sparkles") { draft.followUp.focus = row.id }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                }
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(String(localized: "Menge ändern, \(candidate.listName)"))
-            .accessibilityValue(quantity ?? String(localized: "ohne Menge"))
-            if draft.hasFollowUp {
-                Button("Mit ChatGPT zu dieser Zutat schreiben", systemImage: "sparkles") { draft.followUp.focus = row.id }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
-            }
+            .padding(.leading, stacked ? 44 : 0)
         }
     }
 

@@ -13,7 +13,7 @@ struct FriendRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
             FriendAvatar(thumbnail: data.thumbnail, name: data.name)
             VStack(alignment: .leading, spacing: 4) {
                 Text(data.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
@@ -25,11 +25,11 @@ struct FriendRow: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                         .lineLimit(typeSize.isAccessibilitySize || showsFullHistory ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: showsFullHistory)
+                        .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize || showsFullHistory)
                 }
                 if typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             if !typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
             if showsChevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
         }

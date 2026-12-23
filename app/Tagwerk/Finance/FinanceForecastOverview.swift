@@ -10,35 +10,47 @@ struct FinanceForecastOverviewHead: View {
         let upcoming = upcomingIncome()
         VStack(alignment: .leading, spacing: 8) {
             Text("Frei bis Monatsende").font(.subheadline).foregroundStyle(.secondaryText)
-            Text(verbatim: FinanceText.forecastAmount(free.free))
-                .font(.largeTitle.bold().monospacedDigit())
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(FinanceText.spokenAmount(Int(free.free.cents)))
+            FinanceHeadlineAmount(cents: Int(free.free.cents))
                 .accessibilityIdentifier("financeForecast.freeUntilMonthEnd")
-            Text("nach fälligen Posten (\(FinanceText.forecastAmount(free.due))) und Puffer (\(FinanceText.forecastAmount(free.buffer)))")
-                .font(.footnote).foregroundStyle(.secondaryText)
+            VStack(alignment: .leading, spacing: 4) {
+                LabeledContent("Abzug für fällige Posten", value: FinanceText.forecastAmount(free.due))
+                LabeledContent("Puffer", value: FinanceText.forecastAmount(free.buffer))
+            }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(.secondaryText)
             if !upcoming.isEmpty {
-                Text("Noch erwartet: \(upcoming)")
-                    .font(.footnote).foregroundStyle(.secondaryText)
+                Text("Erwartete Einnahmen")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.top, 4)
+                ForEach(upcoming.indices, id: \.self) { index in
+                    let entry = upcoming[index]
+                    VStack(alignment: .leading, spacing: 2) {
+                        LabeledContent { Text(verbatim: entry.amount).monospacedDigit() } label: { Text(verbatim: entry.title) }
+                            .font(.subheadline)
+                        Text(verbatim: entry.date).font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
             if let last = snapshot.forecast.months.last {
-                Text("In 12 Monaten etwa \(FinanceText.forecastAmount(last.middle, estimate: true)) ≈ geschätzt")
-                    .font(.subheadline)
+                Text("Schätzung in 12 Monaten: \(FinanceText.forecastAmount(last.middle, estimate: true))")
+                    .font(.subheadline.weight(.medium))
+                    .padding(.top, 4)
                 FinanceForecastSparkline(forecast: snapshot.forecast)
             }
         }
         .padding(.vertical, 4)
     }
 
-    private func upcomingIncome() -> String {
+    private func upcomingIncome() -> [(title: String, amount: String, date: String)] {
         let names = model.store.recurring().reduce(into: [UUID: String]()) { $0[$1.id] = $1.title }
         let plannedNames = model.store.plannedItems().reduce(into: [UUID: String]()) { $0[$1.id] = $1.title }
         return snapshot.freeUntilMonthEnd.expectedIncome.map { entry in
             let title = names[entry.itemID] ?? plannedNames[entry.itemID] ?? String(localized: "Einnahme")
             let amount = FinanceText.forecastAmount(entry.amount)
             let date = FinanceText.fullDate(entry.day, calendar: model.calendar)
-            return String(localized: "\(title) \(amount) am \(date)")
-        }.joined(separator: " · ")
+            return (title, amount, date)
+        }
     }
 }
 

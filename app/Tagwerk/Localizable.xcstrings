@@ -59,6 +59,7 @@
       }
     },
     "%@ %@ am %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -6022,6 +6023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add a year with a different amount"
+          }
+        }
+      }
+    },
+    "Abzug für fällige Posten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due items deducted"
           }
         }
       }
@@ -17275,6 +17286,16 @@
         }
       }
     },
+    "Erwartete Einnahmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expected income"
+          }
+        }
+      }
+    },
     "Erweitert": {
       "localizations": {
         "en": {
@@ -18870,6 +18891,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Due in this period"
+          }
+        }
+      }
+    },
+    "Fällige Posten": {
+      "extractionState": "stale",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due items"
           }
         }
       }
@@ -22636,6 +22668,7 @@
       }
     },
     "In 12 Monaten etwa %@ ≈ geschätzt": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29365,6 +29398,7 @@
       }
     },
     "Noch erwartet: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -33787,6 +33821,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Estimate %@"
+          }
+        }
+      }
+    },
+    "Schätzung in 12 Monaten: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "12-month estimate: %@"
           }
         }
       }
@@ -44697,6 +44741,7 @@
       }
     },
     "nach fälligen Posten (%@) und Puffer (%@)": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

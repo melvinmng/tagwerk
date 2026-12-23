@@ -70,9 +70,12 @@ struct ContactSearchSheet<Fallback: View>: View {
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("contacts.search")
                         if !query.isEmpty {
-                            Button("Löschen", systemImage: "xmark.circle.fill") { query = "" }
-                                .labelStyle(.iconOnly)
-                                .accessibilityIdentifier("contacts.clear")
+                            Button { query = "" } label: {
+                                Label("Löschen", systemImage: "xmark.circle.fill")
+                                    .labelStyle(.iconOnly).minimumTapTarget()
+                            }
+                            .touchTargetInset(vertical: 10)
+                            .accessibilityIdentifier("contacts.clear")
                         }
                     }
                     .padding(12)

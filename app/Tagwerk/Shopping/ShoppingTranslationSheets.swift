@@ -57,6 +57,7 @@ struct ShoppingTranslationCard: View {
 
 /// "Übersetzung": every item with its new name below the old one and a check; "Übernehmen" writes the checked ones (mockup SPC2a).
 struct ShoppingTranslationResultSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     let preview: ShoppingTranslationModel.Preview
     let language: VoiceLanguage
@@ -139,24 +140,33 @@ struct ShoppingTranslationResultSheet: View {
 
     private func row(_ change: ShoppingTranslationPlan.Change) -> some View {
         let isOn = !deselected.contains(change.id)
-        return VStack(alignment: .leading, spacing: 4) { Button {
-            draft.toggle(change.id)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(isOn ? change.newName : change.oldName).foregroundStyle(.primary)
-                    Text(isOn ? change.oldName : String(localized: "Bleibt unverändert · Vorschlag „\(change.newName)“"))
-                        .font(.subheadline).foregroundStyle(Color.secondaryText)
+        return VStack(alignment: .leading, spacing: 4) {
+            Button {
+                draft.toggle(change.id)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(isOn ? change.newName : change.oldName).foregroundStyle(.primary)
+                        Text(isOn ? change.oldName : String(localized: "Bleibt unverändert · Vorschlag „\(change.newName)“"))
+                            .font(.subheadline).foregroundStyle(.secondaryText)
+                        if typeSize >= .xxLarge, let quantity = change.quantity {
+                            Text(quantity).font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if typeSize < .xxLarge, let quantity = change.quantity {
+                        Text(quantity).font(.subheadline).foregroundStyle(.secondaryText)
+                    }
                 }
-                Spacer(minLength: 8)
-                if let quantity = change.quantity { Text(quantity).font(.subheadline).foregroundStyle(Color.secondaryText) }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Self.accessibilityLabel(change, isSelected: isOn))
-        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.accessibilityLabel(change, isSelected: isOn))
+            .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             // The name can be typed over by hand (AN9a) and the row can be talked about with ChatGPT. The buttons sit below the
             // name, so the name keeps the width of the row at large text sizes.
             HStack(spacing: 8) {

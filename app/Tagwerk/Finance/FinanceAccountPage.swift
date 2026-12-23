@@ -36,10 +36,7 @@ struct FinanceAccountPage: View {
                                                    calendar: model.calendar))
                         .font(.subheadline).foregroundStyle(.secondaryText)
                     if let latest {
-                        Text(FinanceText.amount(latest.amountCents))
-                            .font(.largeTitle.bold().monospacedDigit())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(FinanceText.spokenAmount(latest.amountCents))
+                        FinanceHeadlineAmount(cents: latest.amountCents)
                     }
                     if !account.note.isEmpty {
                         Text(verbatim: account.note).font(.footnote).foregroundStyle(.secondaryText)
@@ -96,11 +93,11 @@ struct FinanceAccountPage: View {
     private func historyRow(_ balance: FinanceBalanceRecord, model: FinanceModel) -> some View {
         let day = NoteDayKey.day(balance.dayKey)
         let date = day.map { Self.dayText($0, calendar: model.calendar, locale: .current) } ?? balance.dayKey
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         return layout {
             Text(verbatim: date)
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            if typeSize < .xxLarge { Spacer(minLength: 8) }
             Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
