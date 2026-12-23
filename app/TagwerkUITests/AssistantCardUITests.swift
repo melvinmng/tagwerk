@@ -24,6 +24,15 @@ final class AssistantCardUITests: AssistantCardUITestCase {
     /// card is still a proposal (nothing was carried out).
     func testActionCard_adjustButton_opensSheet() throws {
         openProposedCard()
+        waitUntilScreenIsStable()
+        let read = app.buttons["Vorlesen"].firstMatch
+        let copy = app.buttons["Kopieren"].firstMatch
+        for button in [read, copy] {
+            XCTAssertTrue(button.waitForExistence(timeout: Self.timeout))
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+        }
+        XCTAssertFalse(read.frame.intersects(copy.frame))
+        XCTAssertFalse(app.buttons["Alle anpassen …"].firstMatch.exists)
         try Self.exportLayout(app, screen: "Chat › Vorschlag")
         tapButton("Anpassen")
         XCTAssertTrue(app.navigationBars["Vorschlag anpassen"].waitForExistence(timeout: Self.timeout), "The sheet did not open")
@@ -50,19 +59,23 @@ final class AssistantCardUITests: AssistantCardUITestCase {
 final class AssistantCardLargeTextUITests: AssistantCardUITestCase {
     override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestTextSize", "accessibility5"] }
 
-    func testActionCard_threeButtons_wrapInLargestTextSize() {
+    func testActionCard_threeButtons_wrapInLargestTextSize() throws {
         openProposedCard()
         let decline = app.buttons["Verwerfen"].firstMatch
         let adjust = app.buttons["Anpassen"].firstMatch
         let confirm = app.buttons["Bestätigen"].firstMatch
         for button in [decline, adjust, confirm] { XCTAssertTrue(button.waitForExistence(timeout: Self.timeout), "\(button) missing") }
 
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX5-Chat-Vorschlag")
         let screen = app.windows.firstMatch.frame
         for (name, button) in [("Verwerfen", decline), ("Anpassen", adjust), ("Bestätigen", confirm)] {
             XCTAssertGreaterThanOrEqual(button.frame.minX, screen.minX, "\(name) leaves the screen on the left")
             XCTAssertLessThanOrEqual(button.frame.maxX, screen.maxX + 1, "\(name) leaves the screen on the right")
-            XCTAssertGreaterThan(button.frame.width, 0, "\(name) has no width")
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, "\(name) is too narrow")
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(name) is too short")
         }
+        XCTAssertLessThanOrEqual(decline.frame.maxY, adjust.frame.minY + 1)
         // "Bestätigen" in its own row below the other two (they may share a row or wrap themselves).
         XCTAssertGreaterThanOrEqual(confirm.frame.minY, max(decline.frame.maxY, adjust.frame.maxY) - 1,
                                     "\"Bestätigen\" must sit below \"Verwerfen\" and \"Anpassen\" in the largest text size "
@@ -101,13 +114,19 @@ final class AssistantCardFollowUpUITests: AssistantCardUITestCase {
     }
 }
 
-/// "Alle anpassen …": the chip over the input names the reference, "Senden" revises the open cards, the old card stays in the
+/// The chip over the input names the reference, "Senden" revises the open cards, the old card stays in the
 /// chat as "Überarbeitet" and the demo ChatGPT proposes a new one (task B5).
 final class AssistantReviseAllUITests: AssistantCardUITestCase {
-    func testReviseAll_marksOldCardAsRevisedAndProposesNew() {
+    func testReviseAll_marksOldCardAsRevisedAndProposesNew() throws {
         openProposedCard()
-        tapButton("Alle anpassen …")
+        tapButton("Im Chat anpassen …")
         waitFor("Zum offenen Vorschlag")
+        waitUntilScreenIsStable()
+        let cancel = app.buttons["Bezug entfernen"].firstMatch
+        XCTAssertTrue(cancel.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(cancel.frame.width, 44)
+        try Self.exportLayout(app, screen: "Chat › Vorschlag im Chat anpassen")
         let field = app.textFields["Nachricht …"].firstMatch
         field.tap()
         field.typeText("Lieber nächste Woche")
@@ -117,5 +136,38 @@ final class AssistantReviseAllUITests: AssistantCardUITestCase {
         // A new proposal follows; the chip is gone with the send.
         XCTAssertTrue(app.buttons["Bestätigen"].firstMatch.waitForExistence(timeout: 20), "No new proposal after the revision")
         XCTAssertFalse(app.descendants(matching: .any)["Zum offenen Vorschlag"].exists, "The reference must end with the send")
+    }
+}
+
+final class AssistantBatchLayoutUITests: AssistantCardUITestCase {
+    override var extraLaunchArguments: [String] {
+        super.extraLaunchArguments + ["-TagwerkUITestTwoProposals", "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"]
+    }
+
+    func testRemovingRevisionReferenceKeepsBothSuggestionsPending() throws {
+        openProposedCard()
+        let confirm = app.buttons["Alle bestätigen (2)"].firstMatch
+        let revise = app.buttons["Alle anpassen …"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(revise.isHittable)
+        XCTAssertFalse(revise.frame.intersects(confirm.frame))
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Zwei-Vorschläge")
+        revise.tap()
+        waitFor("Zu allen 2 Vorschlägen")
+        let cancel = app.buttons["Bezug entfernen"].firstMatch
+        let input = app.textFields["chat.composer"].firstMatch
+        let keyboard = app.keyboards.firstMatch
+        eventually("The keyboard must leave the revision reference and message field accessible") {
+            keyboard.exists && input.isHittable && cancel.isHittable
+                && cancel.frame.maxY <= input.frame.minY && input.frame.maxY <= keyboard.frame.minY + 1
+        }
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Bezug")
+        cancel.tap()
+        XCTAssertTrue(revise.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(confirm.exists)
+        XCTAssertFalse(cancel.exists)
+        XCTAssertFalse(app.staticTexts["Überarbeitet"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Verworfen"].firstMatch.exists)
     }
 }

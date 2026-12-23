@@ -4759,5 +4759,17 @@
   "1 Warnung": "1 warning",
   "%lld Warnungen": "%lld warnings",
   "1 Aufgabe nicht eingeplant": "1 task not scheduled",
-  "%lld Aufgaben nicht eingeplant": "%lld tasks not scheduled"
+  "%lld Aufgaben nicht eingeplant": "%lld tasks not scheduled",
+  "Was möchtest du erreichen?": "What would you like to achieve?",
+  "ChatGPT schlägt Ziele anhand deiner freigegebenen Daten vor. Tagwerk prüft jeden Vorschlag. Du bestätigst jedes Ziel einzeln.": "ChatGPT suggests goals based on the data you shared. Tagwerk checks each suggestion. You confirm each goal separately.",
+  "Was möchtest du in deinen Notizen finden?": "What would you like to find in your notes?",
+  "Du kannst auch Änderungen vorschlagen lassen. Jede Änderung bestätigst du einzeln.": "You can also ask for suggested edits. You confirm each change separately.",
+  "Wobei brauchst du Hilfe?": "What would you like help with?",
+  "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": "This chat has no access to your meal, drink or workout entries. You confirm changes before they take effect.",
+  "Was möchtest du planen?": "What would you like to plan?",
+  "Frag nach deinem Tag oder deinen Aufgaben. Tagwerk übernimmt Änderungen erst, wenn du sie bestätigst.": "Ask about your day or your tasks. Tagwerk only makes changes after you confirm them.",
+  "Im Chat anpassen …": "Revise in chat…",
+  "Du sendest den Vorschlag mit deinen Änderungen an ChatGPT.": "You’ll send the suggestion and your changes to ChatGPT.",
+  "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT.": "You’ll send the pending suggestions and your changes to ChatGPT.",
+  "Vorschlag · noch nicht ausgeführt": "Suggestion · not yet applied"
 }

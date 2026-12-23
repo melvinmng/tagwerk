@@ -11675,6 +11675,16 @@
         }
       }
     },
+    "ChatGPT schlägt Ziele anhand deiner freigegebenen Daten vor. Tagwerk prüft jeden Vorschlag. Du bestätigst jedes Ziel einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT suggests goals based on the data you shared. Tagwerk checks each suggestion. You confirm each goal separately."
+          }
+        }
+      }
+    },
     "ChatGPT schlägt keine andere Einteilung vor.": {
       "localizations": {
         "en": {
@@ -12898,6 +12908,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your first block"
+          }
+        }
+      }
+    },
+    "Deine Einträge zu Essen, Trinken und Training sind in diesem Chat nicht verfügbar. Änderungen bestätigst du vor der Übernahme.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chat has no access to your meal, drink or workout entries. You confirm changes before they take effect."
           }
         }
       }
@@ -15652,6 +15672,16 @@
         }
       }
     },
+    "Du kannst auch Änderungen vorschlagen lassen. Jede Änderung bestätigst du einzeln.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can also ask for suggested edits. You confirm each change separately."
+          }
+        }
+      }
+    },
     "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.": {
       "localizations": {
         "en": {
@@ -15728,6 +15758,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "You can switch it on in the settings."
+          }
+        }
+      }
+    },
+    "Du sendest den Vorschlag mit deinen Änderungen an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll send the suggestion and your changes to ChatGPT."
+          }
+        }
+      }
+    },
+    "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll send the pending suggestions and your changes to ChatGPT."
           }
         }
       }
@@ -19070,7 +19120,18 @@
         }
       }
     },
+    "Frag nach deinem Tag oder deinen Aufgaben. Tagwerk übernimmt Änderungen erst, wenn du sie bestätigst.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask about your day or your tasks. Tagwerk only makes changes after you confirm them."
+          }
+        }
+      }
+    },
     "Frag nach deinem Tag, deinen Aufgaben oder bitte um Änderungen. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19081,6 +19142,7 @@
       }
     },
     "Frag nach deinen Notizen oder bitte um Änderungen. Jede Änderung bestätigst du einzeln.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -23005,6 +23067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The balance may fall below the buffer in %@ (≈ estimated)."
+          }
+        }
+      }
+    },
+    "Im Chat anpassen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revise in chat…"
           }
         }
       }
@@ -34420,6 +34492,7 @@
       }
     },
     "Sag, was du erreichen willst. Der Assistent liest die Daten, die du freigegeben hast, und schlägt Ziele als Karten vor. Tagwerk rechnet jeden Vorschlag gegen; übernommen wird erst, wenn du bestätigst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35207,6 +35280,7 @@
       }
     },
     "Senden gibt die offenen Vorschläge mit deinen Änderungen an ChatGPT; es legt sie überarbeitet neu vor.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40525,6 +40599,7 @@
       }
     },
     "Vorgeschlagene Änderung · noch nicht ausgeführt": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40854,6 +40929,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suggestion · day off · %@"
+          }
+        }
+      }
+    },
+    "Vorschlag · noch nicht ausgeführt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggestion · not yet applied"
           }
         }
       }
@@ -41231,6 +41316,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "What went well?"
+          }
+        }
+      }
+    },
+    "Was möchtest du erreichen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to achieve?"
+          }
+        }
+      }
+    },
+    "Was möchtest du in deinen Notizen finden?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to find in your notes?"
+          }
+        }
+      }
+    },
+    "Was möchtest du planen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like to plan?"
           }
         }
       }
@@ -42424,6 +42539,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Where “Start Bible Study” appears and when Tagwerk reminds you of it. The journal is in the evening wrap-up."
+          }
+        }
+      }
+    },
+    "Wobei brauchst du Hilfe?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What would you like help with?"
           }
         }
       }

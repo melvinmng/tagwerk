@@ -346,6 +346,9 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         let context = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Notizen · ohne")).firstMatch
         XCTAssertTrue(context.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
+        let welcome = waitFor("chat.introduction")
+        XCTAssertTrue(welcome.label.contains("Notizen"))
+        try Self.exportLayout(app, screen: "AX3-dark-Notizen-Chat-Einstieg")
         let input = app.textFields["chat.composer"].firstMatch
         eventually("The message field is not reachable") { input.exists && input.isHittable }
         input.tap()
@@ -376,6 +379,9 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testVoiceIntroductionKeepsTheChatFieldReachable() throws {
         openChat(signedIn: true)
+        let welcome = waitFor("chat.introduction")
+        XCTAssertEqual(welcome.label, "Was möchtest du planen?")
+        try Self.exportLayout(app, screen: "AX3-dark-Aufgaben-Chat-Einstieg")
         let microphone = app.buttons["Sprechen"].firstMatch
         let input = app.textFields["Nachricht …"].firstMatch
         XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
