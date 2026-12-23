@@ -4691,5 +4691,7 @@
   "1 Schritt": "1 step",
   "%lld Schritte": "%lld steps",
   "Karten suchen": "Search cards",
-  "1 Änderung": "1 change"
+  "1 Änderung": "1 change",
+  "Kopfzeile": "Header",
+  "Zeile %lld": "Row %lld"
 }

@@ -51,6 +51,27 @@ final class TableEditorModel {
         }
     }
 
+    /// Soft wrapping does not add a line break to a Markdown row. Return advances as it
+    /// does in a single-line field, while pasted multiline text stays in the same cell.
+    func editCell(_ input: String, row: Int, column: Int) {
+        guard input.contains(where: \.isNewline) else {
+            setText(input, row: row, column: column)
+            return
+        }
+        let previous = text(row: row, column: column)
+        if input.count == previous.count + 1, input.filter({ !$0.isNewline }) == previous {
+            advance(from: row, column: column)
+            return
+        }
+        let value = String(input.map { $0.isNewline ? " " : $0 })
+        setText(value, row: row, column: column)
+    }
+
+    func advance(from row: Int, column: Int) {
+        guard focus == (row, column) else { return }
+        advance()
+    }
+
     /// "Weiter": the next cell, a new row after the last cell.
     func advance() {
         if focus.column < table.columnCount - 1 {
@@ -150,9 +171,14 @@ struct TableEditorSheet: View {
                                                    scaledMinimum: scaledColumnWidth)
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 12) {
-                        ScrollView(.horizontal) { grid(columnWidth: columnWidth) }
-                        Text("Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.")
-                            .font(.footnote).foregroundStyle(.secondaryText).padding(.horizontal, 16)
+                        ScrollViewReader { reader in
+                            ScrollView(.horizontal) { grid(columnWidth: columnWidth) }
+                                .onChange(of: focusedCell) { _, cell in
+                                    if let cell { reader.scrollTo(cell) }
+                                }
+                        }
+                        WrappingTextLabel.footnote("Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.")
+                            .padding(.horizontal, 16)
                     }
                     .padding(.vertical, 12)
                 }
@@ -189,7 +215,9 @@ struct TableEditorSheet: View {
             ForEach(0..<model.rowCount, id: \.self) { row in
                 GridRow {
                     ForEach(0..<model.table.columnCount, id: \.self) { column in
-                        cell(row: row, column: column).frame(width: columnWidth)
+                        cell(row: row, column: column)
+                            .frame(width: columnWidth)
+                            .id(Cell(row: row, column: column))
                     }
                 }
             }
@@ -198,17 +226,20 @@ struct TableEditorSheet: View {
     }
 
     private func cell(row: Int, column: Int) -> some View {
-        let binding = Binding(get: { model.text(row: row, column: column) }, set: { model.setText($0, row: row, column: column) })
-        return TextField("", text: binding)
+        let binding = Binding(get: { model.text(row: row, column: column) }, set: { model.editCell($0, row: row, column: column) })
+        return TextField("", text: binding, axis: .vertical)
+            .lineLimit(1...8)
             .font(row == 0 ? .body.weight(.semibold) : .body)
             .multilineTextAlignment(Self.textAlignment(model.table.alignments.indices.contains(column) ? model.table.alignments[column] : .none))
             .focused($focusedCell, equals: Cell(row: row, column: column))
             .submitLabel(.next)
-            .onSubmit { model.advance() }
+            .onSubmit { model.advance(from: row, column: column) }
             .padding(.horizontal, 8)
-            .frame(minHeight: 44)
+            .padding(.vertical, 4)
+            .frame(minHeight: 44, maxHeight: .infinity)
             .background(row == 0 ? Color(.secondarySystemFill) : Color.clear)
             .overlay(Rectangle().stroke(Color(.separator), lineWidth: 0.5))
+            .accessibilityIdentifier(AccessibilityID.NoteEditor.tableCell(row: row, column: column))
             .accessibilityLabel(row == 0 ? String(localized: "Kopfzeile, Spalte \(column + 1)") : String(localized: "Zeile \(row), Spalte \(column + 1)"))
     }
 
@@ -236,8 +267,21 @@ struct TableEditorSheet: View {
             }
             .accessibilityIdentifier(AccessibilityID.NoteEditor.tableNext)
         }
-        .background(.bar)
+        .keepsKeyboardOnTap()
+        .background(Color(.secondarySystemBackground))
         .overlay(alignment: .top) { Divider() }
+    }
+
+    private func menuTitle(_ title: String) -> some View {
+        HStack(spacing: 5) {
+            Text(title)
+            Image(systemName: "chevron.down")
+                .font(.caption.weight(.semibold))
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 8)
+        .contentShape(Rectangle())
     }
 
     private var editingTools: some View {
@@ -249,7 +293,7 @@ struct TableEditorSheet: View {
                 Button { model.moveRowDown() } label: { Label("Zeile nach unten", systemImage: "arrow.down") }.disabled(!model.canMoveRowDown)
                 Button(role: .destructive) { model.deleteRow() } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
             } label: {
-                Text(model.focus.row == 0 ? String(localized: "Kopfzeile ⌄") : String(localized: "Zeile \(model.focus.row) ⌄")).frame(minHeight: 44).padding(.horizontal, 8)
+                menuTitle(model.focus.row == 0 ? String(localized: "Kopfzeile") : String(localized: "Zeile \(model.focus.row)"))
             }
             Menu {
                 Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
@@ -264,18 +308,9 @@ struct TableEditorSheet: View {
                 }
                 Button(role: .destructive) { model.deleteColumn() } label: { Label("Spalte löschen", systemImage: "trash") }.disabled(!model.canDeleteColumn)
             } label: {
-                let name = model.text(row: 0, column: model.focus.column)
-                VStack(alignment: .leading) {
-                    Text("Spalte \(model.focus.column + 1) ⌄")
-                    if !name.isEmpty {
-                        Text(name).font(.caption).lineLimit(1).truncationMode(.middle).frame(maxWidth: 140, alignment: .leading)
-                    }
-                }
-                .frame(minHeight: 44).padding(.horizontal, 8)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Spalte \(model.focus.column + 1)")
-                .accessibilityValue(name)
+                menuTitle(String(localized: "Spalte \(model.focus.column + 1)"))
             }
+            .accessibilityValue(model.text(row: 0, column: model.focus.column))
             Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
             Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .disabled(!model.canAddColumn)

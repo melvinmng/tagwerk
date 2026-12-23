@@ -109,6 +109,21 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         let next = app.buttons[AccessibilityID.NoteEditor.tableNext]
         XCTAssertTrue(next.isHittable)
         XCTAssertGreaterThanOrEqual(next.frame.width, 44)
+        let header = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 0)].firstMatch
+        XCTAssertEqual(header.value as? String, "Long column title for a narrow screen")
+        XCTAssertGreaterThan(header.frame.height, 60, "The header has no room to wrap")
+        next.tap()
+        let price = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 1)].firstMatch
+        eventually("The active column was not revealed above the keyboard") {
+            price.isHittable && price.frame.maxX <= self.app.frame.maxX && price.frame.maxY <= next.frame.minY
+        }
+        app.typeText("\n")
+        let date = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 2)].firstMatch
+        eventually("Return did not reveal the next column") {
+            date.isHittable && date.frame.maxX <= self.app.frame.maxX && date.frame.maxY <= next.frame.minY
+        }
+        XCTAssertEqual(price.value as? String, "Price")
+        try Self.exportLayout(app, screen: "Details › Tabelle nach Spaltenwechsel")
     }
 
     func testCollection() throws { try inspect("collection", title: "Sammlung") }

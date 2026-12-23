@@ -11,6 +11,17 @@ struct TableEditorModelTests {
         return TableEditorModel(table: MarkdownTable(header: header, rows: Array(body)))
     }
 
+    @Test func lineBreakAdvancesOnceWithoutChangingTheCell() {
+        let model = model()
+        model.editCell("H\n1", row: 0, column: 0)
+        model.advance(from: 0, column: 0)
+        #expect(model.focus == (0, 1))
+        #expect(model.text(row: 0, column: 0) == "H1")
+        model.editCell("price\nper\r\nunit", row: 0, column: 1)
+        #expect(model.text(row: 0, column: 1) == "price per unit")
+        #expect(model.focus == (0, 1))
+    }
+
     @Test func advance_movesThroughCellsAndAddsRow() {
         let model = model(columns: 2, rows: 1)
         #expect(model.focus == (0, 0))

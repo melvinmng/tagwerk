@@ -129,10 +129,15 @@ final class NoteInsertUITests: UITestCase {
 
     // MARK: Tables
 
+    private func tableCell(_ offset: Int) -> XCUIElement {
+        let id = AccessibilityID.NoteEditor.tableCell(row: offset / 3, column: offset % 3)
+        return app.descendants(matching: .any)[id].firstMatch
+    }
+
     /// Types into the cell fields of the table sheet, one after the other ("Weiter" moves on).
     private func fillCells(_ values: [String]) {
         for (offset, value) in values.enumerated() {
-            let field = app.textFields.element(boundBy: offset)
+            let field = tableCell(offset)
             XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The cell \(offset) is missing")
             field.tap()
             field.typeText(value)
@@ -152,7 +157,8 @@ final class NoteInsertUITests: UITestCase {
         tapButton("Tabelle")
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout), "The table sheet did not open")
         // A new table has three columns, a header row and two rows.
-        XCTAssertEqual(app.textFields.count, 9, "A new table does not have three columns and three rows")
+        let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", AccessibilityID.NoteEditor.tableCellPrefix))
+        XCTAssertEqual(cells.count, 9, "A new table does not have three columns and three rows")
         fillCells(["Firma", "Preis", "Termin", "Möbel-Taxi", "480 €"])
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableNext].isHittable)
         try Self.exportLayout(app, screen: "Notizen › Tabelle")
@@ -189,7 +195,7 @@ final class NoteInsertUITests: UITestCase {
         cell.tap()
         let done = app.buttons[AccessibilityID.NoteEditor.tableDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "A tap on the table did not open the editor")
-        let field = app.textFields.element(boundBy: 3)
+        let field = tableCell(3)
         XCTAssertEqual(field.value as? String, "eins", "The sheet shows another cell")
         field.tap()
         field.typeText(" und mehr")

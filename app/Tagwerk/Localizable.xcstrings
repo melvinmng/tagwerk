@@ -25854,7 +25854,18 @@
         }
       }
     },
+    "Kopfzeile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Header"
+          }
+        }
+      }
+    },
     "Kopfzeile ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35331,6 +35342,7 @@
       }
     },
     "Spalte %lld ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -42208,7 +42220,18 @@
         }
       }
     },
+    "Zeile %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Row %lld"
+          }
+        }
+      }
+    },
     "Zeile %lld ⌄": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
