@@ -94,7 +94,14 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }
     func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
-    func testPrepare() throws { try inspect("prepare", title: "Vorbereitung", largeText: true) }
+    func testPrepare() throws {
+        try inspect("prepare", title: "Vorbereitung", largeText: true)
+        let deadline = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Complete the quarterly progress report for the entire project"
+        )).firstMatch
+        XCTAssertTrue(deadline.exists && deadline.isHittable)
+        XCTAssertGreaterThan(deadline.frame.height, 60)
+    }
     func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
     func testLinkDeadline() throws { try inspect("linkDeadline", title: "Deadline wählen") }
     func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }

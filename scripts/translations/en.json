@@ -4721,5 +4721,6 @@
   "Der Tag beginnt mit Licht": "The day begins with light",
   "Ich nehme mir heute Zeit für mich": "I will make time for myself today",
   "Mit einem klaren Kopf beginne ich diesen neuen Tag": "I am starting this new day with a clear mind",
-  "%@ · Uhrzeit": "%@ · Time"
+  "%@ · Uhrzeit": "%@ · Time",
+  "Zugeordnete Termine": "Linked events"
 }

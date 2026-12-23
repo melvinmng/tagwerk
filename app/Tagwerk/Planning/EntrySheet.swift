@@ -382,13 +382,10 @@ struct EntrySheet: View {
                 Label(text.preparationMark(target, today: model.today), systemImage: "link")
                 if let deadline = model.deadline(for: target) {
                     NavigationLink("Deadline zeigen") {
-                        Form {
-                            PreparationSection(deadline: deadline, model: model) { event in
-                                model.showDay(of: event)
-                                dismiss()
-                            }
+                        DeadlinePreparationForm(deadline: deadline, model: model) { event in
+                            model.showDay(of: event)
+                            dismiss()
                         }
-                            .navigationTitle(deadline.title)
                     }
                     Button("Zuordnung lösen", role: .destructive) {
                         Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) }

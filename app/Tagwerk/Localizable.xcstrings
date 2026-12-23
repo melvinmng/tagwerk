@@ -40122,6 +40122,7 @@
       }
     },
     "Vorbereitung · %@ geplant": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -43291,6 +43292,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "One of %lld challenges at random"
+          }
+        }
+      }
+    },
+    "Zugeordnete Termine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked events"
           }
         }
       }

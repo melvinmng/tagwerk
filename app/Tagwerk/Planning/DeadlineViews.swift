@@ -84,12 +84,13 @@ extension View {
 struct DeadlineRowLabel: View {
     let deadline: ImportantDeadline
     let model: PlanningModel
+    var showsPreparation = true
     @Environment(\.dayPageExtras) private var pageExtras
 
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
         let calendarName = deadline.calendarID.flatMap(model.calendarTitle)
-        let preparation = (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey]
+        let preparation = showsPreparation ? (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey] : nil
         VStack(alignment: .leading, spacing: 4) {
             WrappingTextLabel(text: deadline.title, style: .subheadline, bold: true)
             WrappingRowLayout(spacing: 8) {
@@ -298,7 +299,7 @@ struct EventPickRow: View {
 
 // MARK: Preparation (DV1)
 
-/// "Vorbereitung · 6 h 30 geplant": the linked events of a deadline, "Termin zuordnen …" and swipe to unlink.
+/// The linked events of a deadline, their total duration and actions to link or unlink them.
 /// A tap on a row jumps to the event's day (`onSelect`).
 struct PreparationSection: View {
     @Environment(AppEnvironment.self) private var environment
@@ -327,11 +328,29 @@ struct PreparationSection: View {
             }
             NavigationLink("Termin zuordnen …") { EventLinkPicker(deadline: deadline, model: model) }
         } header: {
-            Text(summary.count > 0 ? String(localized: "Vorbereitung · \(CapacityText.duration(summary.minutes)) geplant")
-                                   : String(localized: "Vorbereitung"))
+            Text(DeadlineText(calendar: model.calendar).preparation(summary) ?? String(localized: "Zugeordnete Termine"))
         } footer: {
             Text("Die Termine bleiben in ihren Kalendern und zählen wie bisher als belegte Zeit.")
         }
+    }
+}
+
+/// The same deadline details are reachable from its card and from any linked preparation.
+struct DeadlinePreparationForm: View {
+    let deadline: ImportantDeadline
+    let model: PlanningModel
+    let onSelect: (CalendarEvent) -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                DeadlineRowLabel(deadline: deadline, model: model, showsPreparation: false)
+            }
+            PreparationSection(deadline: deadline, model: model, onSelect: onSelect)
+        }
+        .navigationTitle("Vorbereitung")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 }
 
@@ -343,18 +362,11 @@ struct PreparationSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    DeadlineRowLabel(deadline: deadline, model: model)
-                }
-                PreparationSection(deadline: deadline, model: model) { event in
-                    model.showDay(of: event)
-                    dismiss()
-                }
+            DeadlinePreparationForm(deadline: deadline, model: model) { event in
+                model.showDay(of: event)
+                dismiss()
             }
             .undoCapsuleHost(.sheet)
-            .navigationTitle("Vorbereitung")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         .formSheetPresentation()
