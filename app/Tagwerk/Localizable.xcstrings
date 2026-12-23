@@ -35766,6 +35766,16 @@
         }
       }
     },
+    "Speichern fehlgeschlagen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t save"
+          }
+        }
+      }
+    },
     "Speichern fehlgeschlagen. Bitte erneut versuchen.": {
       "localizations": {
         "en": {

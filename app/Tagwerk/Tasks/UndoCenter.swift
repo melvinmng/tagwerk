@@ -17,13 +17,24 @@ final class UndoCenter {
         var caption: LocalizedStringResource = "Erledigt"
         let title: String
         var symbol = "checkmark.circle.fill"
-        var actionTitle: LocalizedStringResource = "Rückgängig"
+        private static let undoTitle: LocalizedStringResource = "Rückgängig"
+        var actionTitle = Notice.undoTitle
         var actionSymbol = "arrow.uturn.backward"
         var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
         /// `false` shows a plain confirmation without the button (the action never runs).
         var showsAction = true
-        /// Spoken once when the notice is shown; `nil` keeps "<caption>: <title>. Rückgängig verfügbar."
+        /// A caller may provide a more specific description, for example when opening a link.
         var announcement: String?
+
+        var spokenText: String {
+            if let announcement { return announcement }
+            let heading = String(localized: caption)
+            if showsAction && actionTitle.key == Self.undoTitle.key {
+                return String(localized: "\(heading): \(title). Rückgängig verfügbar.")
+            }
+            let message = String(localized: "\(heading): \(title)")
+            return showsAction ? [message, String(localized: actionTitle)].joined(separator: ". ") : message
+        }
         /// Opened by the host when the button is tapped, before `action` runs (a link, e.g. "Auf GitHub öffnen").
         var link: URL?
         /// Seconds the capsule stays visible; the screen-reader and UI test modes keep it until the next action.
@@ -77,8 +88,7 @@ final class UndoCenter {
         }
         self.notice = shown
         if let replaced, replaced.id != shown.id { replaced.onExpire() }
-        let spokenCaption = String(localized: shown.caption)
-        announce(shown.announcement ?? String(localized: "\(spokenCaption): \(shown.title). Rückgängig verfügbar."))
+        announce(shown.spokenText)
         if shown.expiresAt != nil { startTimer(for: shown) }
     }
 

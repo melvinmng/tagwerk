@@ -4726,5 +4726,6 @@
   "Vor dem Wiederherstellen sichert Tagwerk den aktuellen Stand. Die Kopie enthält immer Tagebuch und Bible Study.": "Before restoring, Tagwerk saves a copy of the current data. It always includes your journal and Bible Study.",
   "Die letzten %lld Kopien bleiben bis zu %lld Tage im Sicherungsordner.": "The most recent %1$lld copies stay in the backup folder for up to %2$lld days.",
   "Auf diesem iPhone bleiben die Kopien, bis du sie löschst.": "Copies on this iPhone stay here until you delete them.",
-  "Aufbewahrung": "Retention"
+  "Aufbewahrung": "Retention",
+  "Speichern fehlgeschlagen": "Couldn’t save"
 }
