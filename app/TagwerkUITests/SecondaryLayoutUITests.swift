@@ -332,8 +332,12 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testChatBeforeSigningIn() throws {
         openChat(signedIn: false)
-        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons["Datenschutzhinweis"].firstMatch.isHittable)
+        let login = app.buttons["Mit ChatGPT anmelden"].firstMatch
+        let privacy = app.buttons["Datenschutzhinweis"].firstMatch
+        guard login.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing sign-in action") }
+        XCTAssertGreaterThan(login.frame.width, app.frame.width * 0.75)
+        XCTAssertLessThanOrEqual(login.frame.maxY, privacy.frame.minY)
+        XCTAssertTrue(privacy.isHittable)
         try AuditAllowlist.audit(app, screen: "AX3/dark Chat › Vor der Anmeldung", for: [.textClipped])
     }
 

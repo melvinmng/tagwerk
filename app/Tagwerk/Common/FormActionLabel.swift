@@ -40,6 +40,7 @@ extension View {
     /// A fixed corner radius keeps the ends clear of a second line at larger Dynamic Type sizes.
     func primaryFormAction() -> some View {
         buttonStyle(.borderedProminent)
+            .foregroundStyle(Color(.systemBackground))
             .buttonBorderShape(.roundedRectangle(radius: 13))
             .multilineTextAlignment(.center)
     }

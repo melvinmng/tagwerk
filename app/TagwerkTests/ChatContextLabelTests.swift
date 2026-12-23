@@ -15,6 +15,12 @@ struct ChatContextLabelTests {
         #expect(editing.truncatingRemainder(dividingBy: ceil(line)) == 0)
     }
 
+    @Test func privateContextKeepsTheSeparatorWithTheExclusion() {
+        let context = "Kontext: Notizen · ohne Privat"
+        #expect(ChatContextFit.displayedText(context) == "Kontext: Notizen ·\u{00a0}ohne Privat")
+        #expect(ChatContextFit.displayedText("Kontext: Aufgaben") == "Kontext: Aufgaben")
+    }
+
     @Test func textThatStartsWithTheContextPrefixIsNotPrefixedAgain() {
         #expect(ChatView.contextAccessibilityLabel(for: "Kontext: Aufgaben") == "Kontext: Aufgaben")
         #expect(ChatView.contextAccessibilityLabel(for: "Kontext: Notizen · ohne Privat") == "Kontext: Notizen · ohne Privat")

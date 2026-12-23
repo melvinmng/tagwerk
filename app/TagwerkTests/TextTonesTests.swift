@@ -136,6 +136,18 @@ struct TextTonesTests {
 
     // MARK: Accent colour (KO4a)
 
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func formTitlesStayLegibleOnActionFills(style: UIUserInterfaceStyle) throws {
+        for level in [UIUserInterfaceLevel.base, .elevated] {
+            let traits = Self.traits(style).modifyingTraits { $0.userInterfaceLevel = level }
+            let text = UIColor.systemBackground.resolvedColor(with: traits)
+            for name in ["AccentColor", "AssistantAccent", "TextRed"] {
+                let ratio = ContrastMath.ratio(text, try Self.tone(name, style))
+                #expect(ratio >= 4.5, "\(name), \(style.rawValue), \(level.rawValue): \(ratio)")
+            }
+        }
+    }
+
     @Test func accentColor_whiteOnFill_isAtLeast4_5InTheLightAppearance() throws {
         let accent = try Self.tone("AccentColor", .light)
         #expect(ContrastMath.ratio(.white, accent) >= 4.5)

@@ -153,15 +153,17 @@ struct ShoppingInputBar: View {
                                           language: environment.settings.dictationLanguage(at: .shopping))
                 }
                 if stacked { Spacer(minLength: 0) }
-                if !items.isEmpty {
-                    Button(action: submit) {
-                        Image(systemName: "plus.circle.fill").font(.title).minimumTapTarget()
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Color.accentColor)
-                    .disabled(isAdding)
-                    .accessibilityLabel("Hinzufügen")
+                Button(action: submit) {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.title)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .touchTargetLabel()
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(items.isEmpty || isAdding ? Color.secondaryText : Color.accentColor)
+                .disabled(items.isEmpty || isAdding)
+                .accessibilityLabel("Hinzufügen")
+                .accessibilityIdentifier("shopping.add")
             }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 44)

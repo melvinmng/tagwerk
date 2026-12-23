@@ -173,7 +173,7 @@ struct NoteChangeSheet: View {
                 Text(card.confirmTitle ?? String(localized: "Bestätigen")).frame(maxWidth: .infinity)
             }
             .primaryFormAction()
-            .tint(card.isDestructive ? .red : nil)
+            .tint(card.isDestructive ? Color.redText : nil)
         }
         .padding()
         .background(.bar)

@@ -51,6 +51,10 @@ final class AccessibilityAuditLargeTextUITests: UITestCase {
         XCTAssertTrue(instruction.waitForExistence(timeout: Self.timeout))
         XCTAssertLessThan(instruction.frame.maxY, app.textFields["Artikel hinzufügen"].firstMatch.frame.minY,
                           "The input bar covers the empty list guidance")
+        let plus = app.buttons["shopping.add"].firstMatch
+        XCTAssertTrue(plus.exists && !plus.isEnabled)
+        XCTAssertGreaterThanOrEqual(plus.frame.height, 44)
+        XCTAssertLessThanOrEqual(plus.frame.maxY, app.tabBars.firstMatch.frame.minY + 1)
         try audit("Einkaufsliste")
     }
 

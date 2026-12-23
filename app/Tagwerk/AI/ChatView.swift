@@ -103,13 +103,22 @@ struct ChatView: View {
             if signIn?.isSigningIn == true {
                 ProgressView("Anmeldung läuft …")
             } else {
-                Button("Mit ChatGPT anmelden") {
+                Button {
                     let account = ChatGPTSignInModel(ai: environment.ai)
                     signIn = account
                     Task { _ = await account.signIn() }
-                }.buttonStyle(.borderedProminent)
+                } label: {
+                    Text("Mit ChatGPT anmelden")
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .primaryFormAction()
+                .tint(.assistantAccent)
             }
             Button("Datenschutzhinweis") { showingPrivacy = true }
+                .frame(minHeight: 44)
+                .foregroundStyle(.assistantAccent)
                 .sheet(isPresented: $showingPrivacy) {
                     NavigationStack {
                         AIPrivacyView()
@@ -400,7 +409,8 @@ struct ChatView: View {
             } else {
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {
-                        TextField("Nachricht …", text: $draft, axis: .vertical)
+                        TextField("Nachricht …", text: $draft, prompt: Text("Nachricht …").foregroundStyle(.secondaryText),
+                                  axis: .vertical)
                             .lineLimit(1...(typeSize.isAccessibilitySize ? 3 : 5))
                             .focused($composing)
                             .accessibilityLabel("Nachricht …")
@@ -455,6 +465,11 @@ struct ChatView: View {
 /// Long note titles and the list of private folders can span more lines than fit above the keyboard.
 /// Keep the entire label available to read and let just the excess scroll.
 enum ChatContextFit {
+    /// Keep a separator with the text after it, even when only one line fits above the keyboard.
+    static func displayedText(_ text: String) -> String {
+        text.replacingOccurrences(of: " · ", with: " ·\u{00a0}")
+    }
+
     /// Keep a whole number of lines between the fixed insets. The composer needs the rest of the sheet.
     static func viewportHeight(lineHeight: CGFloat, compact: Bool) -> CGFloat {
         let line = max(1, ceil(lineHeight))
@@ -481,7 +496,7 @@ private struct ChatContextChip: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
             ScrollView {
-                WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText),
+                WrappingTextLabel(text: ChatContextFit.displayedText(text), style: .caption1, color: UIColor(Color.secondaryText),
                                   spokenText: ChatView.contextAccessibilityLabel(for: text))
                     .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
             }
@@ -619,8 +634,8 @@ struct ActionCardView: View {
         Button(role: card.isDestructive ? .destructive : nil, action: onConfirm) {
             Text(card.confirmTitle ?? String(localized: "Bestätigen"))
         }
-        .buttonStyle(.borderedProminent)
-        .tint(card.isDestructive ? .red : nil)
+        .primaryFormAction()
+        .tint(card.isDestructive ? Color.redText : nil)
         .disabled(!canConfirm || isBusy)
     }
 
