@@ -221,8 +221,9 @@ struct BibleStudyStartSheet: View {
             .tint(.primary)
             .accessibilityIdentifier("bibleStudy.from")
             if openWheel == .from {
-                wheels(model, selection: model.from, chapters: 1...max(model.chapterCount, 1),
-                       verses: { 1...max(model.verseCount(chapter: $0), 1) }) { model.setFrom(chapter: $0, verse: $1) }
+                BibleReferenceWheels(chapter: model.from.chapter, verse: model.from.verse,
+                                     chapters: 1...max(model.chapterCount, 1),
+                                     verses: { 1...max(model.verseCount(chapter: $0), 1) }) { model.setFrom(chapter: $0, verse: $1) }
             }
         }
     }
@@ -243,29 +244,18 @@ struct BibleStudyStartSheet: View {
             .tint(.primary)
             .accessibilityIdentifier("bibleStudy.to")
             if openWheel == .to {
-                wheels(model, selection: model.to ?? model.from, chapters: model.from.chapter...max(model.chapterCount, model.from.chapter),
-                       verses: { chapter in (chapter == model.from.chapter ? model.from.verse : 1)...max(model.verseCount(chapter: chapter), 1) }) {
+                let selection = model.to ?? model.from
+                BibleReferenceWheels(chapter: selection.chapter, verse: selection.verse,
+                                     chapters: model.from.chapter...max(model.chapterCount, model.from.chapter),
+                                     verses: { chapter in
+                                         (chapter == model.from.chapter ? model.from.verse : 1)...max(model.verseCount(chapter: chapter), 1)
+                                     }) {
                     model.setTo(chapter: $0, verse: $1)
                 }
                 Button("Offen lassen") { model.openEnd(); openWheel = nil }
                     .frame(minHeight: 44)
             }
         }
-    }
-
-    private func wheels(_ model: BibleStudyStartModel, selection: BibleReference, chapters: ClosedRange<Int>,
-                        verses: @escaping (Int) -> ClosedRange<Int>, set: @escaping (Int, Int) -> Void) -> some View {
-        HStack(spacing: 0) {
-            Picker("Kapitel", selection: Binding(get: { selection.chapter }, set: { set($0, selection.verse) })) {
-                ForEach(chapters, id: \.self) { Text("\($0)").tag($0) }
-            }
-            .pickerStyle(.wheel)
-            Picker("Vers", selection: Binding(get: { selection.verse }, set: { set(selection.chapter, $0) })) {
-                ForEach(verses(selection.chapter), id: \.self) { Text("\($0)").tag($0) }
-            }
-            .pickerStyle(.wheel)
-        }
-        .frame(height: 120)
     }
 
     // MARK: Start

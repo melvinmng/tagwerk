@@ -22,6 +22,9 @@ class SecondaryLayoutTestCase: UITestCase {
 }
 
 final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
+    func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
+    func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
     func testPlanResult() throws { try inspect("planResult", title: "Ergebnis der Planung") }
     func testPlanDiscussion() throws { try inspect("planDiscussion", title: "Alle Vorschläge besprechen") }
     func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }

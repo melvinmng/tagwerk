@@ -702,6 +702,7 @@ enum BulkDateTarget: Identifiable {
 
 /// Picks one date for a selection of tasks (planned day or due date).
 struct BulkDateSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let calendar: Calendar
     let onPick: (Date) -> Void
@@ -710,22 +711,25 @@ struct BulkDateSheet: View {
 
     var body: some View {
         NavigationStack {
-            DatePicker(title, selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .environment(\.calendar, calendar)
-                .padding()
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Übernehmen") {
-                            onPick(date)
-                            dismiss()
-                        }
+            ScrollView {
+                DatePicker(title, selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, calendar)
+                    .padding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Übernehmen") {
+                        onPick(date)
+                        dismiss()
                     }
                 }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 }

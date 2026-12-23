@@ -30,18 +30,23 @@ struct RescheduleDateSheet: View {
                         .datePickerStyle(.graphical)
                     Text(planning ? String(localized: "Nur der Plantag ändert sich.") : String(localized: "Nur die Fälligkeit ändert sich."))
                         .font(.footnote).foregroundStyle(.secondaryText)
-                    Button {
-                        onPick(DueDate(date: date, includeTime: false, calendar: calendar))
-                        dismiss()
-                    } label: {
-                        let day = date.formatted(date: .abbreviated, time: .omitted)
-                        Group {
-                            if planning { Text("Für \(day) einplanen") }
-                            else { Text("Fällig am \(day)") }
-                        }.frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
                 }.padding()
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    onPick(DueDate(date: date, includeTime: false, calendar: calendar))
+                    dismiss()
+                } label: {
+                    let day = date.formatted(date: .abbreviated, time: .omitted)
+                    Group {
+                        if planning { Text("Für \(day) einplanen") }
+                        else { Text("Fällig am \(day)") }
+                    }.frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.bar)
             }
             .environment(\.calendar, calendar)
             .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))

@@ -132,19 +132,10 @@ struct BibleSessionEndForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Bis wohin gelesen?").font(.subheadline).foregroundStyle(.secondaryText)
-            HStack(spacing: 0) {
-                Picker("Kapitel", selection: Binding(get: { model.end?.chapter ?? 1 },
-                                                     set: { model.setEnd(chapter: $0, verse: model.end?.verse ?? 1) })) {
-                    ForEach(model.chapterRange, id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.wheel)
-                Picker("Vers", selection: Binding(get: { model.end?.verse ?? 1 },
-                                                  set: { model.setEnd(chapter: model.end?.chapter ?? 1, verse: $0) })) {
-                    ForEach(model.verseRange(chapter: model.end?.chapter ?? 1), id: \.self) { Text("\($0)").tag($0) }
-                }
-                .pickerStyle(.wheel)
+            BibleReferenceWheels(chapter: model.end?.chapter ?? 1, verse: model.end?.verse ?? 1,
+                                 chapters: model.chapterRange, verses: { model.verseRange(chapter: $0) }) {
+                model.setEnd(chapter: $0, verse: $1)
             }
-            .frame(height: 120)
             Button(action: onConfirm) {
                 Text(model.confirmTitle).frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -156,23 +147,26 @@ struct BibleSessionEndForm: View {
 
 /// "Abschließen" in the folder list: the same question as in the note, as a sheet.
 struct BibleSessionEndSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: BibleSessionEndModel
     let onCompleted: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            BibleSessionEndForm(model: model) {
-                model.complete()
-                dismiss()
-                onCompleted()
+            ScrollView {
+                BibleSessionEndForm(model: model) {
+                    model.complete()
+                    dismiss()
+                    onCompleted()
+                }
+                .padding(16)
             }
-            .padding(16)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(model.runningTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
-        .presentationDetents([.height(360)])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(380), .large])
     }
 }

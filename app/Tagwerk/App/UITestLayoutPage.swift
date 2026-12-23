@@ -8,6 +8,7 @@ import TagwerkCore
 enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
+    case dueDate, planDate, bulkDate
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
@@ -86,6 +87,14 @@ struct UITestLayoutSheet: View {
             let input = LoanInput(principal: 30_000, yearlyRate: 0.045, term: .months(24))
             let loan = try? Loan.result(input)
             NavigationStack { LoanScheduleView(rows: loan?.rows ?? []) }
+        case .dueDate, .planDate:
+            let due = DueDate(date: deadline.day.startDate(in: planning.calendar), includeTime: false, calendar: planning.calendar)
+            let task = TaskItem(id: taskID, title: deadline.title, notes: nil, due: due, priority: nil, estimateMinutes: 45,
+                                isCompleted: false, container: TaskContainer(id: "work", name: "Work", colorHex: nil),
+                                url: nil, version: "1", editableFields: [])
+            RescheduleDateSheet(item: task, planning: page == .planDate, calendar: planning.calendar, now: planning.now()) { _ in }
+        case .bulkDate:
+            BulkDateSheet(title: "Datum wählen", calendar: planning.calendar) { _ in }
         case .foodPortion:
             let food = FoodValue(name: "Whole grain bread with sunflower seeds", reference: .per100g,
                                  kcal: 240, protein: 8, carbs: 42, fat: 4)

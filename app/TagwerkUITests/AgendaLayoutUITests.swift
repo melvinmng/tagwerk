@@ -38,6 +38,19 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: "Planen › Kurze Termine")
     }
 
+    func testDateJumpOffersMonthAndToday() throws {
+        openPlannerDay()
+        let current = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", "Heute")).firstMatch
+        current.tap()
+        let month = app.buttons["Monatsansicht ›"].firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Heute"].firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(month.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Datum wählen")
+        month.tap()
+        XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
     func testWeekAndMonth() throws { try checkPeriods(prefix: "") }
     func testLargeTextWeekAndMonth() throws { try checkPeriods(prefix: "AX3/dark ") }
 
