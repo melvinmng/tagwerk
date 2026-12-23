@@ -32,7 +32,7 @@ final class NoteInsertUITests: UITestCase {
 
     private var editorText: String? { app.textViews.firstMatch.value as? String }
 
-    func testScanInsertsPdfCardWithPreview() {
+    func testScanInsertsPdfCardWithPreview() throws {
         openDemoNoteForWriting()
         app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
         tapButton("Dokument scannen")
@@ -44,6 +44,7 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 3 * Self.timeout), "The page shows no card for the scan")
         XCTAssertTrue(card.label.contains("Scan "), "The card does not show the name of the scan: \(card.label)")
         XCTAssertTrue(card.label.contains("PDF"), "The card does not name the file type: \(card.label)")
+        try Self.exportLayout(app, screen: "Notizen › Scan")
     }
 
     // MARK: Drawing
@@ -101,7 +102,7 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertEqual(editorText, before, "An empty drawing changed the text")
     }
 
-    func testEditDrawingKeepsSingleReference() {
+    func testEditDrawingKeepsSingleReference() throws {
         openDemoNoteForWriting()
         insertDrawing()
         tapButton("Fertig")
@@ -110,9 +111,11 @@ final class NoteInsertUITests: UITestCase {
         picture.tap()
         let edit = app.buttons[AccessibilityID.NoteEditor.drawingEdit]
         XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout), "A tap on the drawing did not open the viewer")
+        try Self.exportLayout(app, screen: "Notizen › Zeichnung")
         edit.tap()
         let done = app.buttons[AccessibilityID.NoteEditor.drawingDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "\"Bearbeiten\" did not open the canvas")
+        try Self.exportLayout(app, screen: "Notizen › Zeichnen")
         drawStroke()
         done.tap()
         eventually("The canvas did not close") { !done.exists }

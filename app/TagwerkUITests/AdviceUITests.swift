@@ -74,7 +74,7 @@ final class AdviceUITests: UITestCase {
 
     /// The row opens the card as a sheet; "Antwort zeigen" turns it; the catalog lists all parts with today's card marked;
     /// after "Fertig" the row says "angesehen". The row also stands fully between the navigation bar and the tab bar.
-    func testRowOpensCardFlipsAndListsAllCards() {
+    func testRowOpensCardFlipsAndListsAllCards() throws {
         let row = onScreenElement(AccessibilityID.Advice.row, revealingByScrollingUp: true)
         let navigationBar = app.navigationBars.firstMatch
         XCTAssertGreaterThanOrEqual(row.frame.minY, navigationBar.frame.maxY, "The row lies under the navigation bar")
@@ -93,6 +93,7 @@ final class AdviceUITests: UITestCase {
         element(AccessibilityID.Advice.allCards).tap()
         let firstPart = element(AccessibilityID.Advice.part(1))
         XCTAssertTrue(firstPart.waitForExistence(timeout: Self.timeout), "The list of all cards did not open")
+        try Self.exportLayout(app, screen: "Rat des Tages › Alle Karten")
         // The four Carnegie parts: each heading shows while the list is dragged down.
         for part in 1...4 { scrollTo(element(AccessibilityID.Advice.part(part))) }
         // Today's card can lie in any part, and the list builds its rows lazily: look for the mark down the list, then up again.

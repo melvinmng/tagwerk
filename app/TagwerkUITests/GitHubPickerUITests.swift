@@ -5,7 +5,7 @@ import XCTest
 final class GitHubRepositoryPickerUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestScreen", "github.repositoryPicker"] }
 
-    func testRepositoryPicker_findsRepositoryBySearch() {
+    func testRepositoryPicker_findsRepositoryBySearch() throws {
         XCTAssertTrue(app.navigationBars["Repository wählen"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The picker has no search field")
@@ -13,27 +13,31 @@ final class GitHubRepositoryPickerUITests: UITestCase {
         field.typeText("klausuren")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "klausuren")).firstMatch
             .waitForExistence(timeout: Self.timeout), "A search without hits shows no empty state")
+        try Self.exportLayout(app, screen: "GitHub › Ohne Treffer")
         replaceText(of: field, with: "repository-17")
         let hit = app.buttons["beispiel/repository-17"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        try Self.exportLayout(app, screen: "GitHub › Repositorysuche")
         hit.tap()
         XCTAssertTrue(app.navigationBars["Repository wählen"].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open after the choice")
     }
 
-    func testRepositoryPicker_listsRecentRepositoriesFirstAndTheCountOfAll() {
+    func testRepositoryPicker_listsRecentRepositoriesFirstAndTheCountOfAll() throws {
         XCTAssertTrue(app.navigationBars["Repository wählen"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         XCTAssertTrue(app.staticTexts["Zuletzt verwendet"].firstMatch.waitForExistence(timeout: Self.timeout), "No section of recent repositories")
         XCTAssertTrue(app.staticTexts["Alle Repositories (28)"].firstMatch.waitForExistence(timeout: Self.timeout), "The count of all repositories is wrong")
+        try Self.exportLayout(app, screen: "GitHub › Zuletzt verwendet")
     }
 }
 
 final class GitHubProjectPickerUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestScreen", "github.projectPicker"] }
 
-    func testProjectPicker_choosesSeveralProjectsAndCloses() {
+    func testProjectPicker_choosesSeveralProjectsAndCloses() throws {
         XCTAssertTrue(app.navigationBars["Projekte (1)"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         app.buttons["Studium und Klausuren"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Projekte (2)"].waitForExistence(timeout: Self.timeout), "The second project was not counted")
+        try Self.exportLayout(app, screen: "GitHub › Projekte")
         app.buttons["Fertig"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Projekte (2)"].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open after \"Fertig\"")
     }

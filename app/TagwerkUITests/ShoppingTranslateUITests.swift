@@ -13,7 +13,7 @@ final class ShoppingTranslateUITests: UITestCase {
         waitFor("\(name), nicht erledigt")
     }
 
-    func testTranslateOffer_previewApplyUndo() {
+    func testTranslateOffer_previewApplyUndo() throws {
         openShoppingList()
         addItem("Milch")
         addItem("Brot")
@@ -21,6 +21,7 @@ final class ShoppingTranslateUITests: UITestCase {
         // The language mark switches the list to English; the card offers to translate the two open items.
         tapButton("Sprache der Einkaufsliste Deutsch, auf Englisch wechseln")
         waitFor("Einkaufsliste jetzt auf Englisch")
+        try Self.exportLayout(app, screen: "Einkaufsliste › Sprachwechsel")
         tapButton("Mit ChatGPT übersetzen")
         // The consent of sorting did not cover translating yet: its sheet names translating.
         XCTAssertTrue(app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout), "The consent sheet did not open")
@@ -28,6 +29,7 @@ final class ShoppingTranslateUITests: UITestCase {
 
         XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
         waitFor("Milch wird Milk, ausgewählt")
+        try Self.exportLayout(app, screen: "Einkaufsliste › Übersetzung")
         tapButton("Übernehmen")
 
         waitFor("Milk, nicht erledigt")
