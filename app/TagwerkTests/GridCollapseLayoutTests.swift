@@ -61,6 +61,23 @@ struct GridCollapseLayoutTests {
         #expect(uncapped == 402 - TimelineGridMetrics.hourLabelWidthLimit - TimelineGridMetrics.labelGap)
     }
 
+    @MainActor
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge])
+    func overlappingEntriesFitTheirSlotIncludingTheHeadline(size: UIContentSizeCategory) {
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        for quarters in 1...8 {
+            let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let fit = CollapsedGroupFit(height: height, caption: font)
+            let header = UIFont.systemFont(ofSize: fit.pointSize, weight: .semibold)
+            let used = 2 * fit.inset + ceil(header.lineHeight) + CGFloat(fit.slots) * (ceil(font.lineHeight) + 1)
+            #expect(used <= height)
+            #expect((0...6).contains(fit.inset))
+            if quarters == 1 { #expect(fit.slots == 0) }
+            if quarters >= 4 { #expect(fit.pointSize == floor(font.pointSize)) }
+        }
+    }
+
     @Test func oneQuarterOfAnHour_usesOneVisualLineAndStaysInsideItsSlot() {
         let height = TimelineGridMetrics.quarterHourHeight
         #expect(height * 4 == TimelineGridMetrics.hourHeight)

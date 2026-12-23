@@ -387,13 +387,14 @@ struct TimelineCanvas: View {
             return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: style.suffix,
                                      color: style.isFree ? .secondary : style.color, reminderMark: style.reminderMark)
         }
+        let groupHeight = max(TimelineGridMetrics.quarterHourHeight, height(span.count))
         return CollapsedGroupBlock(count: members.count, timeText: timeText(span), startText: clock(span.lowerBound),
                                    endText: clock(span.upperBound), titles: styles.map(\.title), hasDeadline: hasDeadline,
                                    isRunning: members.contains { runningRemaining($0) != nil },
-                                   height: max(18, height(span.count))) {
+                                   height: groupHeight) {
             openGroup = CollapsedGroup(rows: rows)
         }
-        .frame(width: width - 2, height: max(18, height(span.count)))
+        .frame(width: width - 2, height: groupHeight)
         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(span.lowerBound, shown))
     }
 

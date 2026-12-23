@@ -16,6 +16,24 @@ struct CollapsedGroupRow: Identifiable, Equatable {
     var id: String { entry.id }
 }
 
+/// A short group still has to fit on the time scale. Scale only the headline when it would be taller
+/// than the whole group. Additional lines keep their preferred size, including at accessibility sizes.
+struct CollapsedGroupFit {
+    let pointSize: CGFloat
+    let inset: CGFloat
+    let slots: Int
+
+    init(height: CGFloat, caption: UIFont) {
+        let scale = min(1, max(0, height - 1) / caption.lineHeight)
+        pointSize = max(10, floor(caption.pointSize * scale))
+        let headline = ceil(UIFont.systemFont(ofSize: pointSize, weight: .semibold).lineHeight)
+        let line = ceil(caption.lineHeight) + 1
+        let available = max(0, height - headline)
+        slots = Int(available / line)
+        inset = min(6, floor((available - CGFloat(slots) * line) / 2))
+    }
+}
+
 /// Entries that overlap and would get columns narrower than about six characters, as one block over the full width
 /// (BF1c): "3 Termine · 10:00–11:00" and the titles; a tap opens the entries as a list. Neutral grey, a red bar on the
 /// left when a deadline is among them, the frame of a running entry when one of them runs.
@@ -32,30 +50,35 @@ struct CollapsedGroupBlock: View {
     let height: CGFloat
     let action: () -> Void
 
-    /// One line of the caption font at the current size.
-    @ScaledMetric(relativeTo: .caption) private var lineHeight: CGFloat = 16
     @Environment(\.dynamicTypeSize) private var typeSize
-    private static let padding: CGFloat = 6
 
     var body: some View {
-        // The headline wraps to a second line with accessibility sizes instead of being cut off.
-        let headlineLines = typeSize.isAccessibilitySize ? 2 : 1
-        let slots = max(0, Int((height - 2 * Self.padding - CGFloat(headlineLines) * lineHeight) / lineHeight))
-        let shownTitles = Self.visibleTitles(titles, slots: slots)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let fit = CollapsedGroupFit(height: height, caption: .preferredFont(forTextStyle: .caption1, compatibleWith: traits))
+        let shownTitles = Self.visibleTitles(titles, slots: fit.slots)
         Button(action: action) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(count) Termine · \(timeText)").font(.caption.weight(.semibold)).lineLimit(headlineLines)
-                    // The text node takes the whole width and its own height: the audit reports a text in a fixed frame as clipped.
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    Text("\(count) Termine · \(timeText)").fixedSize()
+                    Text("\(count) Termine").lineLimit(1).minimumScaleFactor(0.75)
+                }
+                .font(.system(size: fit.pointSize, weight: .semibold))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Array(shownTitles.lines.enumerated()), id: \.offset) { _, title in
                     Text(title).font(.caption).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if shownTitles.hidden > 0 {
+                if fit.slots == 1, shownTitles.hidden > 0, let first = titles.first {
+                    HStack(spacing: 4) {
+                        Text(first).lineLimit(1)
+                        Text(verbatim: "+\(shownTitles.hidden - 1)").fixedSize()
+                    }
+                    .font(.caption)
+                } else if fit.slots >= 2, shownTitles.hidden > 0 {
                     CollapsedGroupMoreLabel(hidden: shownTitles.hidden)
                 }
             }
-            .padding(Self.padding)
+            .padding(.horizontal, 6)
+            .padding(.vertical, fit.inset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // The grey fill lies on the page background, not on whatever the hour grid draws behind the block (grid lines, entries
             // that scroll under the translucent bars): the audit measures text on the translucent fill against that changing background.
@@ -70,7 +93,6 @@ struct CollapsedGroupBlock: View {
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 7, bottomLeadingRadius: 7))
             }
             .contentShape(Rectangle())
-            // A short group at a large text size cannot hold its headline: it is cut at the block, not drawn over the entries around.
             .clipShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
@@ -107,6 +129,7 @@ struct CollapsedGroupList: View {
     let rows: [CollapsedGroupRow]
     let onOpen: (DayEntry) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationStack {
@@ -117,17 +140,15 @@ struct CollapsedGroupList: View {
                             HStack(alignment: .top, spacing: 10) {
                                 RoundedRectangle(cornerRadius: 2).fill(row.color).frame(width: 4)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(row.title).foregroundStyle(.primary)
-                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                        Text(row.time + row.suffix)
+                                    WrappingTextLabel(text: row.title)
+                                    WrappingRowLayout(spacing: 4) {
+                                        Text(row.time + row.suffix).fixedSize(horizontal: false, vertical: true)
                                         if let mark = row.reminderMark {
-                                            Text(verbatim: "·").accessibilityHidden(true)
                                             EventReminderMarkView(mark: mark, showsCount: true)
                                         }
                                     }
                                     .font(.caption).foregroundStyle(.secondaryText)
                                 }
-                                Spacer(minLength: 0)
                             }
                             .contentShape(Rectangle())
                         }
@@ -143,7 +164,7 @@ struct CollapsedGroupList: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 }
 

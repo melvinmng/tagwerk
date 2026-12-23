@@ -13,7 +13,7 @@ import UIKit
 @MainActor
 enum DemoData {
     static let launchArgument = "-TagwerkDemoData"
-    /// Adds three appointments at the same time today (13:30–14:30), for the block that collapses overlapping entries.
+    /// Consecutive groups of simultaneous appointments, first an hour and then a quarter hour.
     static let overlapArgument = "-TagwerkDemoOverlap"
     private static let prefix = "Demo "
     private static let planCalendarTitle = "Demo Tagwerk"
@@ -614,6 +614,9 @@ enum DemoData {
         if ProcessInfo.processInfo.arguments.contains(overlapArgument) {
             for title in ["Projektbesprechung", "Zahnarzt Kontrolle", "Anruf Steuerberater"] {
                 try event(title, work, at(0, 13, 30), at(0, 14, 30))
+            }
+            for title in ["Rücksprache", "Angebot prüfen", "Buchung bestätigen"] {
+                try event(title, work, at(0, 14, 30), at(0, 14, 45))
             }
         }
         if !plannerDay {
