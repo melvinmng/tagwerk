@@ -37,7 +37,10 @@ struct MonthDateCell: View {
             Text("\(day.day)")
                 .font(.callout.weight(today || selected ? .bold : .regular))
                 .monospacedDigit()
+                // Seven fixed columns must leave a gap between adjacent two-digit dates.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 3)
                 .foregroundStyle(inMonth ? Color.primary : Color.secondaryText)
             VStack(spacing: 2) {
                 if let plan {
@@ -49,7 +52,7 @@ struct MonthDateCell: View {
                     }
                     .font(.system(size: 10, weight: .semibold))
                     .frame(height: 11)
-                    if !plan.capacity.isDayOff || plan.capacity.plannedMinutes > 0 {
+                    if plan.capacity.plannedMinutes > 0 {
                         CapacityBar(capacity: plan.capacity).frame(maxWidth: 26)
                     }
                 }
@@ -81,7 +84,9 @@ struct MonthWeekdayLabels: View {
         ForEach(short.indices, id: \.self) { index in
             Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
                 .font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .lineLimit(1).minimumScaleFactor(0.6)
+                .padding(.horizontal, 2)
                 .accessibilityLabel(full[index])
         }
     }

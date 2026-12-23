@@ -40,7 +40,9 @@ struct PageArrowCapsule: View {
 
     private func arrow(_ direction: PageSwipe, symbol: String, label: String) -> some View {
         Button { withAnimation(.snappy) { onStep(direction) } } label: {
-            Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44)
+            Image(systemName: symbol).font(.body.weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.borderless)
         .contentShape(Rectangle())

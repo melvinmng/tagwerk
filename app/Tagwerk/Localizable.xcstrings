@@ -149,6 +149,16 @@
         }
       }
     },
+    "%@ (Standard)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (default)"
+          }
+        }
+      }
+    },
     "%@ (nicht mehr dir)": {
       "localizations": {
         "en": {
@@ -3367,6 +3377,7 @@
       }
     },
     "%lld davon ohne Aufwand mit Standarddauer gerechnet": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3470,6 +3481,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete %lld completed items?"
+          }
+        }
+      }
+    },
+    "%lld fällig": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld due"
           }
         }
       }
@@ -3711,6 +3732,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld min · Pomodoro off"
+          }
+        }
+      }
+    },
+    "%lld mit Standarddauer berechnet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Default duration used for %lld"
           }
         }
       }

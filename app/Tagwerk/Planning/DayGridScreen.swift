@@ -127,6 +127,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
+            .background {
+                // A fixed tray must not leave a strip of scrolling text between it and the tab bar.
+                if !isDragging && taskDrag == nil {
+                    Color(.systemGroupedBackground).allowsHitTesting(false)
+                }
+            }
         }
         .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
                           viewport: Int(scrollFrame.height.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {

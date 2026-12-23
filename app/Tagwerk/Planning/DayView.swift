@@ -159,8 +159,7 @@ struct DayView: View {
                             Image(systemName: event.isBusy ? "circle.fill" : "circle")
                                 .font(.caption2).foregroundStyle(event.isBusy ? Color.blue : Color.secondaryText)
                                 .accessibilityHidden(true)
-                            Text(event.title).multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
+                            WrappingTextLabel(text: event.title)
                             Spacer(minLength: 0)
                             if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                                 EventReminderMarkView(mark: mark)
@@ -195,7 +194,7 @@ struct DayView: View {
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
-                    Text("Tagesübersicht").font(.subheadline.weight(.semibold))
+                    WrappingTextLabel(text: String(localized: "Tagesübersicht"), style: .subheadline, bold: true)
                     Spacer(minLength: 0)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.bold()).foregroundStyle(.secondaryText)

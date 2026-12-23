@@ -143,6 +143,7 @@ struct PlanView: View {
 
     private var page: some View {
         scopeContent
+            .clipped()
             .background(Color(.systemGroupedBackground))
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
             .safeAreaInset(edge: .top, spacing: 0) {

@@ -89,7 +89,8 @@ enum CapacityText {
     static func untimedHint(_ capacity: DayCapacity) -> String? {
         let count = capacity.untimedCount
         guard count > 0 else { return nil }
-        let effort = duration(capacity.untimedMinutes)
+        let time = duration(capacity.untimedMinutes)
+        let effort = count == 1 && capacity.estimatedCount == 1 ? String(localized: "\(time) (Standard)") : time
         if capacity.isDayOff { return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort)") }
         let over = duration(capacity.untimedOverflowMinutes)
         switch (capacity.remainingMinutes != nil, capacity.untimedOverflowMinutes > 0) {
@@ -100,11 +101,10 @@ enum CapacityText {
         }
     }
 
-    /// Extra line of the hint: how many of the tasks without a time block have no effort and count with the default
-    /// duration. `nil` when there are none.
+    /// One task carries its estimate inline. With multiple tasks, distinguish estimates from entered times.
     static func estimateNote(_ capacity: DayCapacity) -> String? {
-        guard capacity.untimedCount > 0, capacity.estimatedCount > 0 else { return nil }
-        return String(localized: "\(capacity.estimatedCount) davon ohne Aufwand mit Standarddauer gerechnet")
+        guard capacity.untimedCount > 1, capacity.estimatedCount > 0 else { return nil }
+        return String(localized: "\(capacity.estimatedCount) mit Standarddauer berechnet")
     }
 
     /// Short form of the hint for week, page preview and month: "3 h ohne Uhrzeit", or "7 h 30 ohne Uhrzeit (50 min zu

@@ -109,6 +109,7 @@ struct WeekView: View {
                 }
             }
         }
+        .contentMargins(.top, 8, for: .scrollContent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: model.unplanned.isEmpty ? 0 : drawerHandleHeight + 8)
         }

@@ -90,7 +90,11 @@ struct UnplannedDrawer: View {
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     let due = model.unplannedDueInRangeCount
                     if due > 0 {
-                        Text("\(due) fällig in diesem Zeitraum").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+                        let full = String(localized: "\(due) fällig in diesem Zeitraum")
+                        let compact = String(localized: "\(due) fällig")
+                        WrappingTextLabel(text: height == .collapsed ? compact : full, style: .caption1,
+                                          color: UIColor(Color.orangeText), compact: true, bold: true)
+                            .accessibilityLabel(full)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

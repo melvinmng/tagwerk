@@ -8,6 +8,17 @@ struct TimelineEntryFit: Equatable {
     let verticalInset: CGFloat
     var inline: Bool { titleLines == 0 }
 
+    /// Prefer a complete time range over a truncated range with the start of a status label.
+    /// A narrow column can still show the start, while VoiceOver keeps the full range.
+    static func visibleDetail(_ detail: String, suffix: String, start: String?, width: CGFloat, font: UIFont) -> String {
+        func fits(_ text: String) -> Bool {
+            ceil((text as NSString).size(withAttributes: [.font: font]).width) + 1 <= width
+        }
+        if !suffix.isEmpty && fits(detail + suffix) { return detail + suffix }
+        if let start, !fits(detail) { return start }
+        return detail
+    }
+
     init(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat) {
         let line = max(1, ceil(titleLine))
         let detail = ceil(detailLine) + 1
@@ -23,7 +34,9 @@ struct TimelineEntryLabel: View {
     let mark: EventReminderMark?
     let picked: Bool
     let detail: String
+    let suffix: String
     let spokenDetail: String
+    let startTime: String?
     let height: CGFloat
     let width: CGFloat
 
@@ -43,7 +56,9 @@ struct TimelineEntryLabel: View {
                         bell
                     }
                     .font(.caption.weight(.semibold))
-                    Text(detail).font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
+                    Text(TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: width - 12, font: small))
+                        .font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
+                        .minimumScaleFactor(0.9)
                         .accessibilityLabel(spokenDetail)
                 }
                 .padding(.vertical, fit.verticalInset)
@@ -59,6 +74,10 @@ struct TimelineEntryLabel: View {
         let size = floor(caption.pointSize * min(1, (height - 1) / caption.lineHeight))
         // Make space for a complete time range at the trailing edge even when a large title fills the line.
         let timeSize = max(10, min(size - 1, floor(width * 0.46 / 7.5)))
+        let timeWidth = width * 0.46
+        let font = UIFont.systemFont(ofSize: timeSize)
+        let visible = TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: timeWidth, font: font)
+        let detailWidth = min(timeWidth, ceil((visible as NSString).size(withAttributes: [.font: font]).width) + 2)
         let showDetail = width >= 168
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
             selection
@@ -66,8 +85,10 @@ struct TimelineEntryLabel: View {
             bell
             if showDetail {
                 Spacer(minLength: 0)
-                Text(detail).font(.system(size: timeSize)).foregroundStyle(.gridTimeText)
-                    .lineLimit(1).frame(maxWidth: width * 0.46, alignment: .trailing).layoutPriority(1)
+                Text(visible).font(.system(size: timeSize)).foregroundStyle(.gridTimeText)
+                    .lineLimit(1).minimumScaleFactor(0.9)
+                    .frame(width: detailWidth, alignment: .trailing)
+                    .layoutPriority(1)
             }
         }
         .font(.system(size: size, weight: .semibold))

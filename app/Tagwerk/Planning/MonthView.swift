@@ -199,7 +199,7 @@ private struct MonthDayDetail: View {
                 if let deadline {
                     DeadlineLine(deadline: deadline)
                 } else {
-                    Text(event.title).fixedSize(horizontal: false, vertical: true)
+                    WrappingTextLabel(text: event.title)
                 }
                 if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                     EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)

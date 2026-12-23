@@ -427,7 +427,8 @@ struct TimelineCanvas: View {
         let focusInset: CGFloat = focusEvent == nil ? 0 : (narrow ? FocusPlanButton.minimumSize.width : 62)
         ZStack {
             TimelineEntryLabel(title: (trimmed == nil ? "" : "✓ ") + style.title, mark: style.reminderMark, picked: isPicked,
-                               detail: detail + style.suffix, spokenDetail: spoken + style.suffix,
+                               detail: detail, suffix: style.suffix, spokenDetail: spoken + style.suffix,
+                               startTime: trimmed == nil && remaining == nil ? clock(range.lowerBound) : nil,
                                height: entryHeight, width: max(0, columnWidth - focusInset))
             .padding(.trailing, focusInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

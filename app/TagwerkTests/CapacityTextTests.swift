@@ -118,8 +118,14 @@ struct CapacityTextTests {
         #expect(CapacityText.untimedHint(capacity(untimed: 180, count: 6, dayOff: true)) == "6 Aufgaben ohne Uhrzeit · 3 h")
     }
 
+    @Test func singleEstimateStaysBesideItsDuration() {
+        let task = capacity(untimed: 30, count: 1, estimated: 1)
+        #expect(CapacityText.untimedHint(task) == "1 Aufgabe ohne Uhrzeit · 30 min (Standard) – passt in die freie Zeit")
+        #expect(CapacityText.estimateNote(task) == nil)
+    }
+
     @Test func estimateNote_namesTheEstimatedTasks() {
-        #expect(CapacityText.estimateNote(reportedDay()) == "6 davon ohne Aufwand mit Standarddauer gerechnet")
+        #expect(CapacityText.estimateNote(reportedDay()) == "6 mit Standarddauer berechnet")
         #expect(CapacityText.estimateNote(capacity(untimed: 60, count: 2)) == nil)
     }
 

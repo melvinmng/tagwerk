@@ -23,6 +23,18 @@ struct GridCollapseLayoutTests {
         return GridCollapse.collapses(columnCount: columnCount, availableWidth: Double(entriesWidth), minimumColumnWidth: Double(minimum))
     }
 
+    @MainActor
+    @Test func narrowEntryShowsCompleteTimeValues() {
+        let font = UIFont.systemFont(ofSize: 11)
+        func detail(width: CGFloat, start: String? = "11:33") -> String {
+            TimelineEntryFit.visibleDetail("11:33–12:03", suffix: " · Deadline", start: start, width: width, font: font)
+        }
+        #expect(detail(width: 200) == "11:33–12:03 · Deadline")
+        #expect(detail(width: 78) == "11:33–12:03")
+        #expect(detail(width: 45) == "11:33")
+        #expect(detail(width: 45, start: nil) == "11:33–12:03")
+    }
+
     @Test func demoOverlap_needsThreeColumns() {
         #expect((columns(for: demoOverlap).max() ?? 0) + 1 == 3)
         #expect(overlapGroups(for: demoOverlap) == [[0, 1, 2]])

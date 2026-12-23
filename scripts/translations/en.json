@@ -4624,5 +4624,8 @@
     "one": "%lld task without a time · %@ – over by %@",
     "other": "%lld tasks without a time · %@ – over by %@"
   },
-  "Ordner": "Folder"
+  "Ordner": "Folder",
+  "%lld fällig": "%lld due",
+  "%@ (Standard)": "%@ (default)",
+  "%lld mit Standarddauer berechnet": "Default duration used for %lld"
 }

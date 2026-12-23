@@ -89,8 +89,7 @@ struct DeadlineRowLabel: View {
         let calendarName = deadline.calendarID.flatMap(model.calendarTitle)
         let preparation = (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey]
         VStack(alignment: .leading, spacing: 4) {
-            Text(deadline.title).font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
+            WrappingTextLabel(text: deadline.title, style: .subheadline, bold: true)
             WrappingRowLayout(spacing: 8) {
                 Text(text.relative(deadline.day, today: model.today))
                     .fontWeight(.semibold)

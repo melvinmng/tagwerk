@@ -180,13 +180,22 @@ struct AIPlanBar: View {
             Button("Erneut versuchen") { Task { await planner.retry() } }
                 .buttonStyle(.borderedProminent)
         } else {
+            let title = DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
+                                               leftCount: planning.leftovers(on: planning.anchor).count,
+                                               calendar: planning.calendar)
             Button(action: start) {
-                Label(DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
-                                             leftCount: planning.leftovers(on: planning.anchor).count,
-                                             calendar: planning.calendar),
-                      systemImage: "sparkles")
+                if scope == .day {
+                    Label(title, systemImage: "sparkles")
+                } else {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                        WrappingTextLabel(text: title, style: .subheadline, color: UIColor(Color.assistantAccent),
+                                          compact: true, bold: true)
+                    }
+                }
             }
             .buttonStyle(PlanningChoiceStyle(assistant: true))
+            .accessibilityLabel(title)
             .accessibilityIdentifier("planning.assistant.\(scope.rawValue)")
         }
     }

@@ -4,7 +4,7 @@ import TagwerkCore
 /// One entry of a day as a list row: time, colour bar, title and a detail line, with an optional accessory under the
 /// detail. The day list and the week view use this row, so both read the same.
 struct TimelineLine<Accessory: View>: View {
-    /// The clock time of the entry; empty for an all-day event (the column stays, so titles line up).
+    /// All-day events use the full row. Timed entries share a time column at standard sizes.
     let time: String
     let title: String
     let detail: String
@@ -39,11 +39,11 @@ struct TimelineLine<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            if !stacksTime { timeText.frame(width: timeColumnWidth, alignment: .leading) }
+            if !stacksTime && !time.isEmpty { timeText.frame(width: timeColumnWidth, alignment: .leading) }
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
             VStack(alignment: .leading, spacing: 2) {
                 if stacksTime { timeText }
-                Text(title)
+                WrappingTextLabel(text: title)
                 detailLine
                 accessory
             }
