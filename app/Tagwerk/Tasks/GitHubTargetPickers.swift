@@ -120,7 +120,7 @@ struct RepositoryPickerSheet: View {
             .overlay {
                 if sections.all.isEmpty { ContentUnavailableView.search(text: query) }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Repository suchen")
+            .adaptiveListSearch(text: $query, prompt: Text("Repository suchen"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .navigationTitle("Repository wählen")
@@ -281,7 +281,7 @@ struct ProjectPickerSheet: View {
             .overlay {
                 if sections.linked.isEmpty, sections.others.isEmpty { ContentUnavailableView.search(text: query) }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Projekt suchen")
+            .adaptiveListSearch(text: $query, prompt: Text("Projekt suchen"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .navigationTitle(draft.isEmpty ? String(localized: "Projekte") : String(localized: "Projekte (\(draft.count))"))

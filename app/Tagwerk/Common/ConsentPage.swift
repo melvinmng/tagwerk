@@ -32,6 +32,7 @@ struct ConsentPage<Details: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.close, action: onDecline)

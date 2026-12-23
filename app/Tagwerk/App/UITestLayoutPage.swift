@@ -180,6 +180,7 @@ struct UITestLayoutSheet: View {
                 }
                 .navigationTitle("Aufgabe")
                 .navigationBarTitleDisplayMode(.inline)
+                .opaqueNavigationBar()
             }
         case .recurrence:
             NavigationStack {

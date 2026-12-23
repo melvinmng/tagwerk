@@ -66,6 +66,7 @@ struct FriendsSettingsView: View {
         }
         .navigationTitle("Freunde")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .confirmationDialog("Alle Freunde löschen?", isPresented: $asksToDeleteAll, titleVisibility: .visible) {
             Button("Alle löschen", role: .destructive) { store.deleteAll() }
                 .accessibilityIdentifier(AccessibilityID.Friends.settingsDeleteAllConfirm)

@@ -96,6 +96,7 @@ struct FinanceOverviewPage: View {
         }
         .navigationTitle("Finanzen")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 AddToolbarButton(title: "Konto hinzufügen", identifier: "financeOverview.addAccount.toolbar") {

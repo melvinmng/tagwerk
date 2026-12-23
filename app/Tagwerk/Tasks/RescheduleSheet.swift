@@ -24,10 +24,13 @@ struct RescheduleDateSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(item.title).font(.headline)
                     if planning, let due = item.due?.startDate(in: calendar) {
-                        LabeledContent("Fälligkeit") {
+                        AdaptiveValueRow {
+                            Text("Fälligkeit")
+                        } value: {
                             Text(verbatim: due.formatted(date: .abbreviated, time: .omitted))
                                 .foregroundStyle(.secondaryText)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                     DatePicker("Datum", selection: $date, displayedComponents: .date)
                         .datePickerStyle(.graphical)
@@ -54,6 +57,7 @@ struct RescheduleDateSheet: View {
             .environment(\.calendar, calendar)
             .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }

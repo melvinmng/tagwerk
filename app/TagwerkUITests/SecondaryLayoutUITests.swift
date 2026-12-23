@@ -63,6 +63,11 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         let original = app.staticTexts["deadline.original"].firstMatch
         XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(original.label, "Complete the quarterly progress report for the entire project")
+        let search = adaptiveListSearchField
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing appointment search") }
+        waitUntilScreenIsStable()
+        XCTAssertGreaterThan(search.frame.width, app.frame.width * 0.5)
+        XCTAssertLessThanOrEqual(search.frame.maxY, original.frame.minY)
         try AuditAllowlist.audit(app, screen: "Details › Deadline neu zuordnen", for: [.textClipped])
     }
 

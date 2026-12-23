@@ -77,6 +77,8 @@ struct SetupView: View {
                 if value == .active { model.refreshCalendarAccess() }
             }
             .navigationTitle("Willkommen")
+            .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
         }
         .interactiveDismissDisabled()
         .task {

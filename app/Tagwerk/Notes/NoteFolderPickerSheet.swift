@@ -46,14 +46,15 @@ struct NoteFolderPickerSheet: View {
                         reason: reason(node.id, infos: infos))
                 }
             }
-            .searchable(text: $query, prompt: "Ordner oder Pfad")
             .overlay {
                 if !search.isEmpty && matches.isEmpty && !root.localizedStandardContains(search) {
                     ContentUnavailableView.search(text: search)
                 }
             }
+            .adaptiveListSearch(text: $query, prompt: Text("Ordner oder Pfad"))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetToolbarButton(.cancel) { dismiss() }

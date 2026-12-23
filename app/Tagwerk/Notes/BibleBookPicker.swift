@@ -18,11 +18,12 @@ struct BibleBookPicker: View {
                 WrappingTextLabel(text: String(localized: "Kein Buch gefunden."), color: UIColor(Color.secondaryText))
             }
         }
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always))
+        .adaptiveListSearch(text: $searchText, prompt: Text("Suchen"))
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
         .navigationTitle("Buch")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     @ViewBuilder

@@ -644,8 +644,10 @@ struct TaskLinkPicker: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .searchable(text: $search, prompt: "Aufgabe suchen")
+        .adaptiveListSearch(text: $search, prompt: Text("Aufgabe suchen"))
         .navigationTitle("Aufgabe wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     private var filtered: [TaskItem] {

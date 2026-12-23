@@ -208,7 +208,7 @@ private struct MarkReassignSheet: View {
             }
             .opaqueNavigationBar()
             .scrollDismissesKeyboard(.interactively)
-            .searchable(text: $search, prompt: "Termin suchen")
+            .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
             .navigationTitle("Termin wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
@@ -408,9 +408,10 @@ struct EventLinkPicker: View {
             if items.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .scrollDismissesKeyboard(.interactively)
-        .searchable(text: $search, prompt: "Termin suchen")
+        .adaptiveListSearch(text: $search, prompt: Text("Termin suchen"))
         .navigationTitle("Termin wählen")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .task(id: model.days) { refreshChoices() }
         .confirmationDialog(askingSeries.map { String(localized: "„\($0.title)“ wiederholt sich") } ?? "",
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
@@ -476,6 +477,8 @@ struct DeadlinePicker: View {
             if deadlines.isEmpty { Text("Keine Deadline nach diesem Termin").foregroundStyle(.secondaryText) }
         }
         .navigationTitle("Deadline wählen")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .task(id: model.days) { deadlines = model.linkableDeadlines(for: event) }
         .confirmationDialog(String(localized: "„\(event.title)“ wiederholt sich"),
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
