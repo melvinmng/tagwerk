@@ -52,7 +52,7 @@ struct VoiceSettingsView: View {
         @Bindable var settings = environment.settings
         Form {
             Section {
-                Toggle("Mikrofon in Gesprächen", isOn: $settings.voiceInputEnabled)
+                WrappingToggle("Mikrofon in Gesprächen", isOn: $settings.voiceInputEnabled)
                 microphoneRow
                 ForEach(VoiceLanguage.allCases, id: \.self) { language in
                     LabeledContent("Sprachpaket \(LanguageSettingsText.name(language))", value: model.packs[language]?.label ?? "…")
@@ -66,8 +66,9 @@ struct VoiceSettingsView: View {
             }
 
             Section {
-                Picker("Antworten vorlesen", selection: $settings.voiceReadAloud) {
-                    ForEach(ReadAloudPolicy.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
+                FormChoiceRow(title: "Antworten vorlesen", selection: $settings.voiceReadAloud,
+                              options: ReadAloudPolicy.allCases.map(\.rawValue)) { value in
+                    ReadAloudPolicy(rawValue: value)?.title ?? value
                 }
                 WrappingToggle("Änderungen ansagen", isOn: $settings.voiceAnnounceActions)
                 voiceLink(.german, selection: $settings.voiceGermanVoiceID)
@@ -77,18 +78,20 @@ struct VoiceSettingsView: View {
                     Slider(value: $settings.voiceRate, in: 0.3...0.65) {
                         Text("Tempo")
                     } minimumValueLabel: {
-                        Image(systemName: "tortoise")
+                        Image(systemName: "tortoise").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     } maximumValueLabel: {
-                        Image(systemName: "hare")
+                        Image(systemName: "hare").dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
-                Button("Probe hören") {
+                Button {
                     let german = settings.contentLanguages.dictationLanguage(at: nil) == .german
                     environment.voiceOutput.speak(
                         id: "sample",
                         text: german ? "So klingt Tagwerk, wenn es dir eine Antwort vorliest."
                             : "This is how Tagwerk sounds when it reads an answer to you.",
                         explicit: true, fallback: german ? .german : .english)
+                } label: {
+                    FormActionLabel("Probe hören", systemImage: "play.circle")
                 }
             } header: {
                 Text("Vorlesen")
@@ -99,15 +102,15 @@ struct VoiceSettingsView: View {
             }
 
             Section {
-                Picker("Text senden nach", selection: $settings.voiceModeSendDelay) {
-                    ForEach([1.0, 2.0, 3.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
+                FormChoiceRow(title: "Text senden nach", selection: $settings.voiceModeSendDelay, options: [1.0, 2.0, 3.0]) {
+                    String(localized: "\(Int($0)) s")
                 }
             } header: {
                 Text("Nach dem Sprechen").foregroundStyle(.secondaryText)
             }
             Section {
-                Picker("Zuhören pausieren nach", selection: $settings.voiceModeSilenceLimit) {
-                    ForEach([15.0, 30.0, 60.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
+                FormChoiceRow(title: "Zuhören pausieren nach", selection: $settings.voiceModeSilenceLimit, options: [15.0, 30.0, 60.0]) {
+                    String(localized: "\(Int($0)) s")
                 }
             } header: {
                 Text("Ohne erkannten Text")
@@ -119,6 +122,8 @@ struct VoiceSettingsView: View {
             }
         }
         .navigationTitle("Spracheingabe und Vorlesen")
+        .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .task { await refresh() }
         // Voices are downloaded in the iOS settings: the list is read again when the user comes back.
         .onChange(of: scenePhase) { _, phase in
@@ -151,7 +156,16 @@ struct VoiceSettingsView: View {
         NavigationLink {
             VoiceChoiceView(language: language, selection: selection, model: model)
         } label: {
-            LabeledContent("Stimme \(LanguageSettingsText.name(language))", value: model.selectionTitle(for: language, selectedID: selection.wrappedValue))
+            let title = String(localized: "Stimme \(LanguageSettingsText.name(language))")
+            let value = model.selectionTitle(for: language, selectedID: selection.wrappedValue)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: title)
+            } value: {
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
         }
     }
 }

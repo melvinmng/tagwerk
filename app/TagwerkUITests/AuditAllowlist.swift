@@ -675,7 +675,7 @@ enum AuditAllowlist {
         Entry(auditType: .textClipped, labels: [
             "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",
-            "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen\\.", "Mikrofon in Gesprächen",
+            "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen\\.",
             "Beides legt auf Wunsch eine Notiz im Ordner „Rezepte“ an\\.",
             "Rezepte mit ChatGPT lesen und übersetzen", "Mit ChatGPT sortieren und übersetzen", "(?s)Sendet auf dein Tippen die Namen .*",
             "Einkaufsliste jetzt auf (Englisch|Deutsch)", "Neue Artikel kommen auf (Englisch|Deutsch)\\. .*", "Mit ChatGPT übersetzen", "Übersetzung",
@@ -1195,10 +1195,6 @@ enum AuditAllowlist {
         // "Planen (Tag)" and "Planen (Tag, Erinnerung)" (the same grid with the bell on one appointment) at the default size: once the screen has settled, the hour grid has scrolled to "now" (realign on "Heute") and the
         // suggestion card above it ("Derselbe Termin?") lies partly behind the bar. The audit reports the cut card text as "may be clipped"
         // without an element (frame 0×0); the screenshot of the run shows the text only scrolled under the bar, not cut in its own frame.
-        // "Einstellungen › KI › Sprache" in the largest text size: the one clipped text of this page is the toggle label "Mikrofon in Gesprächen"
-        // (entry above: the label wraps completely, the audit counts the height of the row as clipped). When the page is opened directly
-        // with `-TagwerkUITestScreen` the audit reports it without its element; reached through the settings list it came with the element
-        // (frame 36, 276, 236 × 187 in both cases, the same single finding on the page).
         // "Projektseite Änderungen" (the status history of the project page): one "may be clipped" without an element (no label, no
         // identifier, frame 0×0), seen in a local run of the audit class on 2026-11-27 and as "unconfirmed" in a CI run (reported by one
         // of the two passes that a finding needs); the section is a plain list of rows that grows with the text size and the AX5 run
@@ -1207,7 +1203,6 @@ enum AuditAllowlist {
         // head of the page, and 7 times in a run in which the row was switched off, so the row does not cause it; the page is the same plain
         // list and the AX5 run checks its clipping.
         return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)" || currentScreen == "Planen (Tag, Erinnerung)"
-            || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
             // "Freunde": one "may be clipped" without an element (no label, no identifier, frame 0×0) in 4 of 4 repetitions of the collect run
             // 48947105098 (2026-12-12), at the default size; the list is a plain list of rows that grows with the text size, and the AX5 run
             // checks its clipping. Stays on the device test list (large text).
