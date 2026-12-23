@@ -99,28 +99,36 @@ struct TravelOverrideView: View {
 
     /// A row of the first section: the title, what applies now (if any) and a tick on the chosen one.
     private func modeRow(_ title: String, detail: String?, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).foregroundStyle(.primary)
-                Spacer()
-                if let detail { Text(detail).foregroundStyle(.secondaryText) }
-                if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+        FormSelectionButton(isSelected: selected, action: action) {
+            AdaptiveValueRow {
+                WrappingTextLabel(text: title)
+            } value: {
+                if let detail {
+                    WrappingTextLabel(text: detail, color: UIColor(Color.secondaryText), compact: true)
+                }
             }
         }
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(title)
+        .accessibilityValue(detail ?? "")
     }
 
     private func optionRow(_ title: String, symbol: String? = nil, selected: Bool, isEnabled: Bool = true,
                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                if let symbol { Label(title, systemImage: symbol).foregroundStyle(.primary) } else { Text(title).foregroundStyle(.primary) }
-                Spacer()
-                if selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+        FormSelectionButton(isSelected: selected, action: action) {
+            HStack(spacing: 10) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .frame(width: 26)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .accessibilityLabel(title)
         .disabled(!isEnabled)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var choice: TravelChoice {

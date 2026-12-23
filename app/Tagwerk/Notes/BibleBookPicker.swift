@@ -31,18 +31,10 @@ struct BibleBookPicker: View {
         if !books.isEmpty {
             Section {
                 ForEach(books) { book in
-                    Button {
-                        onSelect(book)
-                    } label: {
-                        HStack {
-                            WrappingTextLabel(text: book.name(locale: locale))
-                            if book == selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                    FormSelectionButton(isSelected: book == selected, action: { onSelect(book) }) {
+                        WrappingTextLabel(text: book.name(locale: locale))
                     }
                     .accessibilityLabel(Text(book.name(locale: locale)))
-                    .accessibilityAddTraits(book == selected ? .isSelected : [])
                 }
             } header: {
                 Text(title).foregroundStyle(.secondaryText)

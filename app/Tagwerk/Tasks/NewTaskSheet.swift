@@ -157,14 +157,29 @@ struct NewTaskSheet: View {
                 if target == .github {
                     Section {
                         if let repository, gitHubError == nil, !editingAssignment {
+                            let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
+                            let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
                             Button { editingAssignment = true } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Label(repository, systemImage: "pencil").font(.headline)
-                                    let people = assigneesChosen ? selectedAssignees : [gitHub?.login].compactMap { $0 }
-                                    let details = selectedProjects.map(\.title) + [startStatus].compactMap { $0 } + people
-                                    Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                HStack(spacing: 10) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        WrappingTextLabel(text: repository, style: .headline)
+                                        if !details.isEmpty {
+                                            WrappingTextLabel(text: details.joined(separator: " · "), style: .subheadline,
+                                                              color: UIColor(Color.secondaryText))
+                                        }
+                                    }
+                                    Image(systemName: "pencil")
+                                        .foregroundStyle(.tint)
+                                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                        .accessibilityHidden(true)
                                 }
-                            }.buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(repository)
+                            .accessibilityValue(details.formatted(.list(type: .and)))
+                            .accessibilityHint("Zuordnung bearbeiten")
                             .accessibilityIdentifier("task.github.assignment")
                         } else {
                             RepositoryChoiceRow(repositories: catalog?.repositories ?? [], selection: $repository, isLoading: isLoadingCatalog)

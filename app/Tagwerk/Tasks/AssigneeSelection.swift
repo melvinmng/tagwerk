@@ -185,20 +185,8 @@ struct AssigneeSelectionRow: View {
                 }
             }
         } label: {
-            AdaptiveValueRow {
-                WrappingTextLabel(text: String(localized: "Zugewiesen"))
-            } value: {
-                HStack(spacing: 4) {
-                    let text = showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me)
-                    WrappingTextLabel(text: text, color: UIColor(Color.secondaryText), compact: true)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            FormChoiceLabel(title: String(localized: "Zugewiesen"),
+                            value: showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
         }
         .menuActionDismissBehavior(.disabled)
         .disabled(!isEnabled)

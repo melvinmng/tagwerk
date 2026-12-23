@@ -39,29 +39,43 @@ struct FormChoiceRow<Option: Hashable>: View {
             } label: { Text(title) }
             .labelsHidden()
         } label: {
-            AdaptiveValueRow {
-                WrappingTextLabel(text: title)
-                    .allowsHitTesting(false)
-            } value: {
-                HStack(spacing: 5) {
-                    if let symbol {
-                        Image(systemName: symbol(selection))
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityHidden(true)
-                    }
-                    WrappingTextLabel(text: name(selection), color: UIColor(Color.secondaryText), compact: true)
-                        .allowsHitTesting(false)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
+            FormChoiceLabel(title: title, value: name(selection), symbol: symbol?(selection))
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(name(selection))
+    }
+}
+
+/// Use the same wrapping rule and touch area for single and multiple choices, including searchable sheets.
+struct FormChoiceLabel: View {
+    let title: String
+    let value: String
+    var symbol: String? = nil
+    var loading = false
+
+    var body: some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: title)
+                .allowsHitTesting(false)
+        } value: {
+            HStack(spacing: 5) {
+                if loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                if let symbol {
+                    Image(systemName: symbol)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
+                }
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+                    .allowsHitTesting(false)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.caption.weight(.medium))
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }

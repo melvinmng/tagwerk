@@ -156,7 +156,14 @@ final class PlanUITests: UITestCase {
         }
         app.buttons["Fahrzeit ändern …"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
+        let automatic = app.buttons["Automatisch"].firstMatch
+        let fixed = app.buttons["Feste Dauer"].firstMatch
+        XCTAssertTrue(automatic.isSelected)
+        XCTAssertGreaterThanOrEqual(fixed.frame.height, 44)
         try Self.exportLayout(app, screen: "Planen › Fahrzeit")
+        fixed.tap()
+        eventually("A fixed duration should replace automatic travel") { fixed.isSelected && !automatic.isSelected }
+        try Self.exportLayout(app, screen: "Planen › Feste Fahrzeit")
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(app.navigationBars["Fahrzeit"])
     }

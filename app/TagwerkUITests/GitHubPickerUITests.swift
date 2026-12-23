@@ -26,6 +26,10 @@ final class GitHubRepositoryPickerUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Repository wählen"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         XCTAssertTrue(app.staticTexts["Zuletzt verwendet"].firstMatch.waitForExistence(timeout: Self.timeout), "No section of recent repositories")
         XCTAssertTrue(app.staticTexts["Alle Repositories (28)"].firstMatch.waitForExistence(timeout: Self.timeout), "The count of all repositories is wrong")
+        let current = app.buttons["beispiel/app"].firstMatch
+        XCTAssertTrue(current.isSelected)
+        XCTAssertGreaterThanOrEqual(current.frame.height, 44)
+        XCTAssertLessThanOrEqual(current.frame.maxY, app.staticTexts["Alle Repositories (28)"].firstMatch.frame.minY)
         try Self.exportLayout(app, screen: "GitHub › Zuletzt verwendet")
     }
 }
@@ -35,8 +39,15 @@ final class GitHubProjectPickerUITests: UITestCase {
 
     func testProjectPicker_choosesSeveralProjectsAndCloses() throws {
         XCTAssertTrue(app.navigationBars["Projekte (1)"].waitForExistence(timeout: Self.timeout), "The picker did not open")
-        app.buttons["Studium und Klausuren"].firstMatch.tap()
+        let project = app.buttons["Studium und Klausuren"].firstMatch
+        guard project.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing project") }
+        waitUntilScreenIsStable()
+        let height = project.frame.height
+        XCTAssertFalse(project.isSelected)
+        project.tap()
         XCTAssertTrue(app.navigationBars["Projekte (2)"].waitForExistence(timeout: Self.timeout), "The second project was not counted")
+        eventually("Both projects must be selected") { project.isSelected && self.app.buttons["App"].firstMatch.isSelected }
+        XCTAssertEqual(project.frame.height, height, accuracy: 1)
         try Self.exportLayout(app, screen: "GitHub › Projekte")
         app.buttons["Fertig"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Projekte (2)"].waitForNonExistence(timeout: Self.timeout), "The sheet stayed open after \"Fertig\"")
@@ -45,6 +56,8 @@ final class GitHubProjectPickerUITests: UITestCase {
     func testProjectPicker_noProjectClearsTheChoice() {
         XCTAssertTrue(app.navigationBars["Projekte (1)"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Kein Projekt")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Kein Projekt"].firstMatch.isSelected)
+        XCTAssertFalse(app.buttons["App"].firstMatch.isSelected)
         XCTAssertTrue(app.navigationBars["Projekte"].waitForExistence(timeout: Self.timeout), "\"Kein Projekt\" did not clear the choice")
     }
 }

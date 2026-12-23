@@ -44389,6 +44389,16 @@
         }
       }
     },
+    "Zuordnung bearbeiten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit assignment"
+          }
+        }
+      }
+    },
     "Zuordnung gelöst": {
       "localizations": {
         "en": {

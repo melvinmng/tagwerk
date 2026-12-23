@@ -282,6 +282,38 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
+    func testLargeTextRepositoryShortcutsRemainSelectable() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "github.repositoryPicker", "-TagwerkUITestTextSize", "accessibility3",
+                                   "-TagwerkUITestDark"])
+        let current = app.buttons["beispiel/app"].firstMatch
+        let recent = app.buttons["beispiel/studium"].firstMatch
+        guard recent.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing recent repository") }
+        waitUntilScreenIsStable()
+        XCTAssertTrue(current.isSelected)
+        XCTAssertFalse(recent.isSelected)
+        XCTAssertLessThanOrEqual(current.frame.maxY, recent.frame.minY)
+        XCTAssertTrue(isClearOfBars(recent))
+        try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Zuletzt verwendet", for: [.textClipped])
+        recent.tap()
+        XCTAssertTrue(app.navigationBars["Repository wählen"].waitForNonExistence(timeout: Self.timeout))
+    }
+
+    func testLargeTextProjectSelectionKeepsTheRowHeight() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "github.projectPicker", "-TagwerkUITestTextSize", "accessibility3",
+                                   "-TagwerkUITestDark"])
+        let project = app.buttons["Studium und Klausuren"].firstMatch
+        XCTAssertTrue(app.navigationBars["Projekte (1)"].waitForExistence(timeout: Self.timeout))
+        dragUntilClearOfBars(project, towardsTopWhileAbsent: false, what: "Project")
+        waitUntilScreenIsStable()
+        let height = project.frame.height
+        XCTAssertGreaterThanOrEqual(height, 44)
+        project.tap()
+        eventually("The project row must announce its selection") { project.isSelected }
+        waitUntilScreenIsStable()
+        XCTAssertEqual(project.frame.height, height, accuracy: 1)
+        try AuditAllowlist.audit(app, screen: "AX3/dark GitHub › Projekte", for: [.textClipped])
+    }
+
     func testGitHubContacts() throws {
         try inspect("gitHubContacts", title: "GitHub-Kontakte", largeText: true)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch

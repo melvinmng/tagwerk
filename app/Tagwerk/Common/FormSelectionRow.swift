@@ -9,7 +9,7 @@ struct FormSelectionRow: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        FormSelectionButton(isSelected: isSelected, action: action) {
             HStack(spacing: 10) {
                 if let color {
                     Circle().fill(color).frame(width: 10, height: 10)
@@ -19,6 +19,22 @@ struct FormSelectionRow: View {
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityLabel(title)
+    }
+}
+
+/// Reserve the same trailing column in text, project and multi-line selection rows.
+struct FormSelectionButton<Content: View>: View {
+    let isSelected: Bool
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                content()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "checkmark")
                     .font(.body.weight(.semibold))
@@ -31,7 +47,6 @@ struct FormSelectionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

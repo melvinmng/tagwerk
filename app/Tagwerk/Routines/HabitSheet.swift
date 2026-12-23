@@ -41,19 +41,20 @@ struct HabitSheet: View {
                 Section {
                     let taken = model.takenSources(excluding: habit?.id)
                     ForEach(sources, id: \.self) { candidate in
-                        Button { source = candidate } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(HabitText.sourceTitle(candidate))
-                                    if let subtitle = HabitText.sourceSubtitle(candidate) {
-                                        Text(subtitle).font(.footnote).foregroundStyle(.secondaryText)
-                                    }
+                        let title = HabitText.sourceTitle(candidate)
+                        let subtitle = HabitText.sourceSubtitle(candidate)
+                        FormSelectionButton(isSelected: source == candidate, action: { source = candidate }) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(title).fixedSize(horizontal: false, vertical: true)
+                                if let subtitle {
+                                    Text(subtitle).font(.footnote).foregroundStyle(.secondaryText)
+                                        .fixedSize(horizontal: false, vertical: true)
                                 }
-                                Spacer()
-                                if source == candidate { Image(systemName: "checkmark") }
                             }
+                            .multilineTextAlignment(.leading)
                         }
-                        .tint(.primary)
+                        .accessibilityLabel(title)
+                        .accessibilityValue(subtitle ?? "")
                         .disabled(taken.contains(candidate))
                     }
                 } header: {
