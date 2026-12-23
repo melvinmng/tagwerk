@@ -33,10 +33,10 @@ struct DayPlanBar: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let batch {
                     preview(batch)
-                    AIPlanBar(scope: .day)
+                    AIPlanBar(scope: .day, displayedDay: plan.day)
                 } else if let status = dayPlanner.status(on: plan.day, in: plan) {
                     applied(status)
-                    AIPlanBar(scope: .day)
+                    AIPlanBar(scope: .day, displayedDay: plan.day)
                 } else {
                     idle
                 }
@@ -89,7 +89,7 @@ struct DayPlanBar: View {
             layout {
                 planControl
                 if !grouped && !dayPlanner.isPlanning { planningNote }
-                AIPlanBar(scope: .day)
+                AIPlanBar(scope: .day, displayedDay: plan.day)
             }
             if grouped { planningNote }
         }

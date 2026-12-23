@@ -38,13 +38,15 @@ struct DayPanelTextTests {
         #expect(DayPanelText.lunchLine(nil, day: friday, today: today, calendar: calendar) == "Fr. keine Pause")
     }
 
-    @Test func planTitle_tomorrowSaysMorgenPlanen() {
+    @Test func planTitle_identifiesThePlannerAndRetainsTheCarryoverCount() {
         #expect(DayPanelText.planTitle(scope: .day, day: today, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
-        #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Morgen planen")
+        #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
         #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 2, calendar: calendar)
-                == "Morgen planen mit 2 von heute")
+                == "Mit KI planen · 2 von heute")
         #expect(DayPanelText.planTitle(scope: .day, day: friday, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
-        #expect(DayPanelText.planTitle(scope: .week, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Woche planen")
+        #expect(DayPanelText.planTitle(scope: .week, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Woche mit KI planen")
+        #expect(DayPanelText.planTitle(scope: .month, day: tomorrow, today: today, leftCount: 2, calendar: calendar)
+                == "Monat mit KI planen")
     }
 
     @Test func eveningEntry_titleAndDetail() {

@@ -33,7 +33,7 @@ class DayPlannerUITestCase: UITestCase {
     func revealForTap(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
         let scopes = app.segmentedControls.firstMatch
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time" : "Ohne Uhrzeit")).firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
         let tabBar = app.tabBars.firstMatch
         return reveal(target, file: file, line: line) {
             let top = max(nextDay.frame.maxY, scopes.frame.maxY)
@@ -307,7 +307,19 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
             (name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : [])
     }
 
-    func testPlanningChoicesDoNotOverlap() throws { try checkChoices(stacked: false) }
+    func testPlanningChoicesDoNotOverlap() throws {
+        try checkChoices(stacked: false)
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        waitUntilScreenIsStable()
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        guard revealForTap(assistant) else { return }
+        XCTAssertEqual(planButton.label, "Tag planen")
+        XCTAssertTrue(assistant.label.contains("Mit KI planen"))
+        XCTAssertFalse(planButton.frame.intersects(assistant.frame))
+        try Self.exportLayout(app, screen: "Planen › Morgen")
+    }
+
     func testLargeTextStacksPlanningChoices() throws { try checkChoices(stacked: true) }
 
     func testEnglishDarkModeOnACrowdedDay() throws { try checkChoices(stacked: false) }
@@ -323,6 +335,8 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         if english {
             XCTAssertTrue(planButton.label.contains("Plan day"))
             XCTAssertTrue(assistant.label.contains("Plan with AI"))
+        } else {
+            XCTAssertTrue(assistant.label.contains("Mit KI planen"))
         }
         let screen = english ? "Plan-day-EN-dark" : (stacked ? "AX3-dark-Planungsarten" : "Planungsarten")
         try Self.exportLayout(app, screen: screen)

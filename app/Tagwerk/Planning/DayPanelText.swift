@@ -52,12 +52,12 @@ enum DayPanelText {
         }
     }
 
-    /// The AI button: "Morgen planen" (with the leftovers it takes along) on the day after today.
+    /// The date is already in the toolbar. Always identify the planning method and keep the carryover count.
     static func planTitle(scope: PlanScope, day: PlanDay, today: PlanDay, leftCount: Int, calendar: Calendar) -> String {
-        guard scope == .day, relation(of: day, today: today, calendar: calendar) == .tomorrow else {
+        guard scope == .day, leftCount > 0, relation(of: day, today: today, calendar: calendar) == .tomorrow else {
             return AIPlanBar.planTitle(scope)
         }
-        return leftCount > 0 ? String(localized: "Morgen planen mit \(leftCount) von heute") : String(localized: "Morgen planen")
+        return String(localized: "Mit KI planen · \(leftCount) von heute")
     }
 
     /// The evening line on today's card: "Morgen planen", or "Mo. planen" when tomorrow is off.

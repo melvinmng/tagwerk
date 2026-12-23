@@ -27659,6 +27659,16 @@
         }
       }
     },
+    "Mit KI planen · %lld von heute": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan with AI · %lld from today"
+          }
+        }
+      }
+    },
     "Mit Optic ID schützen": {
       "localizations": {
         "en": {
@@ -28076,6 +28086,16 @@
         }
       }
     },
+    "Monat mit KI planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan month with AI"
+          }
+        }
+      }
+    },
     "Monat planen": {
       "localizations": {
         "en": {
@@ -28237,6 +28257,7 @@
       }
     },
     "Morgen planen mit %lld von heute": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31092,7 +31113,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time"
+            "value": "No time set"
           }
         }
       }
@@ -41302,6 +41323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Week from %1$@: %2$lld done, %3$lld new, %4$lld open at the end"
+          }
+        }
+      }
+    },
+    "Woche mit KI planen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan week with AI"
           }
         }
       }

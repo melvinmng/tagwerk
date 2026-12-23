@@ -803,7 +803,7 @@
   "Offline: Änderungen an GitHub sind gerade nicht möglich.": "Offline: Changes to GitHub aren’t possible right now.",
   "Offline: Änderungen sind gerade nicht möglich.": "Offline: Changes aren’t possible right now.",
   "Ohne Schätzung eintragen": "Add without estimate",
-  "Ohne Uhrzeit": "No time",
+  "Ohne Uhrzeit": "No time set",
   "Ort": "Location",
   "Ort → %@": "Location → %@",
   "Pause": "Pause",
@@ -4637,5 +4637,8 @@
   "%lld warten": "%lld waiting",
   "Liste fehlt": "List missing",
   "Noch ein Feld antippen": "Tap one more tile",
-  "%@%@": "%1$@%2$@"
+  "%@%@": "%1$@%2$@",
+  "Mit KI planen · %lld von heute": "Plan with AI · %lld from today",
+  "Woche mit KI planen": "Plan week with AI",
+  "Monat mit KI planen": "Plan month with AI"
 }

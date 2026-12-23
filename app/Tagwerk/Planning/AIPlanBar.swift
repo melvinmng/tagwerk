@@ -7,6 +7,8 @@ import TagwerkCore
 struct AIPlanBar: View {
     @Environment(AppEnvironment.self) private var environment
     let scope: PlanScope
+    /// Neighbour pages render before the model adopts their date.
+    var displayedDay: PlanDay?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsResult = false
     /// The planning whose suggestions are talked about at once (task E2).
@@ -180,8 +182,9 @@ struct AIPlanBar: View {
             Button("Erneut versuchen") { Task { await planner.retry() } }
                 .buttonStyle(.borderedProminent)
         } else {
-            let title = DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
-                                               leftCount: planning.leftovers(on: planning.anchor).count,
+            let day = displayedDay ?? planning.anchor
+            let title = DayPanelText.planTitle(scope: scope, day: day, today: planning.today,
+                                               leftCount: planning.leftovers(on: day).count,
                                                calendar: planning.calendar)
             Button(action: start) {
                 if scope == .day {
@@ -230,8 +233,8 @@ struct AIPlanBar: View {
     static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
         case .day: String(localized: "Mit KI planen")
-        case .week: String(localized: "Woche planen")
-        case .month: String(localized: "Monat planen")
+        case .week: String(localized: "Woche mit KI planen")
+        case .month: String(localized: "Monat mit KI planen")
         }
     }
 

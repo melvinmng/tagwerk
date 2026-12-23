@@ -64,6 +64,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
                 return
             }
             waitUntilScreenIsStable()
+            XCTAssertEqual(control.label, "\(label) mit KI planen")
             XCTAssertGreaterThanOrEqual(control.frame.height, 44)
             try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
         }

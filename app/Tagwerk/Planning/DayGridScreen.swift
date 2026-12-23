@@ -441,7 +441,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             Text("Rest \(CapacityText.duration(rest))").font(.subheadline.weight(.semibold)).foregroundStyle(.greenText)
         }
         if !openToday.isEmpty {
-            Text("\(openToday.count) offen").font(.caption).foregroundStyle(.secondaryText)
+            Text("\(openToday.count) fällig").font(.caption).foregroundStyle(.secondaryText)
         }
         if !followUps.isEmpty && (!compactPanel || !overdueToday.isEmpty) { followUpCount }
         if !leftovers.isEmpty {
