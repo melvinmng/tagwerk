@@ -34,7 +34,7 @@ struct TimelineLine<Accessory: View>: View {
     private var stacksTime: Bool { typeSize.isAccessibilitySize && !time.isEmpty }
 
     private var timeText: some View {
-        Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+        WrappingTextLabel(text: time, style: .caption1, color: UIColor(Color.secondaryText), compact: true, digitWeight: .regular)
     }
 
     var body: some View {
@@ -55,7 +55,7 @@ struct TimelineLine<Accessory: View>: View {
     /// first line. The row is one element for VoiceOver, so the text of the bell ("1 Erinnerung") is read after the detail.
     private var detailLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(detail)
+            WrappingTextLabel(text: detail, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
             if let reminderMark {
                 Text(verbatim: "·").accessibilityHidden(true)
                 EventReminderMarkView(mark: reminderMark, showsCount: true)

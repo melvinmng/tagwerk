@@ -634,16 +634,24 @@ struct TaskSections: View {
 /// A free stretch in the timeline; tasks can be dropped on it (mockup C2).
 private struct GapLine: View {
     let text: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .caption) private var timeColumnWidth: CGFloat = 48
 
     var body: some View {
         HStack(spacing: 10) {
-            Color.clear.frame(width: 48)
-            RoundedRectangle(cornerRadius: 2).strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3])).frame(width: 4)
-            Text(text).font(.caption).foregroundStyle(.secondaryText)
-            Spacer()
-            Image(systemName: "plus.circle").font(.caption).foregroundStyle(.tertiary)
+            if !typeSize.isAccessibilitySize { Color.clear.frame(width: timeColumnWidth) }
+            RoundedRectangle(cornerRadius: 2)
+                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
+                .frame(width: 4)
+            WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText))
+            Image(systemName: "plus.circle.dashed")
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
         }
-        .frame(minHeight: 24)
+        .frame(minHeight: 28)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(text), Aufgabe hier ablegen"))
     }
 }

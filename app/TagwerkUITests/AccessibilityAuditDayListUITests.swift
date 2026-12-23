@@ -44,26 +44,17 @@ class DayListAuditCase: UITestCase {
         XCTAssertGreaterThanOrEqual(grid.frame.minY, controlRowBottom, file: file, line: line)
     }
 
-    /// Drags the list up to its end: the task sections ("Geplant ohne Uhrzeit", "Heute offen, nicht zugeordnet", "Überfällig") lie below the rows.
-    ///
-    /// The end is reached when a drag no longer moves the header "Überfällig", the last section of the list. At most 25 drags, as before;
-    /// four drags are enough on a Mac that is not busy, and each drag takes about 3 s on a starved CI runner (run 47680398449: 25 drags in
-    /// 73 s), which the test would spend dragging a list that does not move any more.
+    var overdueTask: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bericht überarbeiten")).firstMatch
+    }
+
+    /// The last task is the same at every size. A section heading can be absent or capitalized by UIKit.
     func scrollToEndOfList() {
-        // The header of the shown page, at the leading edge of the screen.
-        let header = app.staticTexts.matching(NSPredicate(format: "label == %@", "Überfällig"))
-        func headerTop() -> CGFloat? {
-            header.allElementsBoundByIndex.lazy.map(\.frame).first { $0.minX >= 0 && $0.minX < 100 }?.minY
-        }
-        var previousTop: CGFloat?
-        for _ in 0..<25 {
-            dragPage(towardsTop: false)
-            let top = headerTop()
-            // Two reads in a row at the same place: the list stands at its end (a drag that the list still follows with inertia moves it).
-            if let top, let previousTop, abs(top - previousTop) < 1 { break }
-            previousTop = top
-        }
+        let task = overdueTask
+        dragUntilClearOfBars(task, towardsTopWhileAbsent: false, what: "Overdue task")
+        dragPage(towardsTop: false)
         waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(task) && task.frame.minY >= controlRowBottom)
     }
 }
 
@@ -84,7 +75,7 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 
-    func testAuditDayListSchedule() throws {
+    private func showSchedule() {
         showDayList()
         alignSchedule()
         // The upcoming event card also says "Seminar"; only the schedule row includes its end.
@@ -94,16 +85,18 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         waitUntilScreenIsStable()
         let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
         XCTAssertTrue(captions.contains { isClearOfBars($0) }, "Missing visible seminar end time")
-        // In a combined pass the size change recycles list cells while clipping is measured.
-        // Check both with the visible schedule settled between them.
-        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all.subtracting(.dynamicType))
-        waitUntilScreenIsStable()
-        // The text-clipping pass also resizes text and can move the list anchor on return.
-        if !isClearOfBars(seminar) || seminar.frame.minY < controlRowBottom {
-            alignSchedule()
-            dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row after the size change")
-        }
         XCTAssertTrue(isClearOfBars(seminar) && seminar.frame.minY >= controlRowBottom)
+    }
+
+    func testAuditDayListSchedule() throws {
+        showSchedule()
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all.subtracting(.dynamicType))
+    }
+
+    /// The clipping pass resizes and recycles the visible rows. Start the size comparison on a
+    /// fresh list to avoid comparing the task section after scrolling against the schedule.
+    func testAuditDayListScheduleTypeSizes() throws {
+        showSchedule()
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .dynamicType)
     }
 
@@ -155,7 +148,9 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         // Where the list stops decides which row straddles a bar edge (run 48381120357: "Literatur sichten" under the navigation bar,
         // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first. Rows reach
         // about 400 pt at this size, so they count up to half the screen.
-        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2, topOverlayBottom: controlRowBottom)
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2, topOverlayBottom: controlRowBottom,
+                                  keepingVisible: overdueTask)
+        XCTAssertTrue(isClearOfBars(overdueTask) && overdueTask.frame.minY >= controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 }
