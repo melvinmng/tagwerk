@@ -134,8 +134,9 @@ extension UITestCase {
         scrollTo(app.buttons["Meine Lebensmittel"].firstMatch, maxSwipes: 16)
         selectSegment("Meine Lebensmittel")
         let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Strichcode scannen is missing")
-        dragUntilHittable(row)
+        // At AX5 the selected source can be the last visible row. The lazy form
+        // only creates the scan action once it approaches the viewport.
+        scrollTo(row, maxSwipes: 16)
         row.tap()
         let field = app.textFields[AccessibilityID.FoodLookup.manualField].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The scan sheet did not open")

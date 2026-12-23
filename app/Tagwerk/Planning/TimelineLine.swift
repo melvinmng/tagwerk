@@ -38,15 +38,31 @@ struct TimelineLine<Accessory: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            if !stacksTime && !time.isEmpty { timeText.frame(width: timeColumnWidth, alignment: .leading) }
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
+        // Keep the same time label when moving it above the event. Replacing the label
+        // during a size change loses its accessibility focus in a scrolled list.
+        let layout = stacksTime
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+        let stripe: CGFloat = isRunning ? 6 : 4
+        let leading = stacksTime || time.isEmpty ? 0 : timeColumnWidth + 10
+        layout {
+            if !time.isEmpty {
+                timeText
+                    .frame(width: stacksTime ? nil : timeColumnWidth, alignment: .leading)
+                    .padding(.leading, stacksTime ? stripe + 10 : 0)
+            }
             VStack(alignment: .leading, spacing: 2) {
-                if stacksTime { timeText }
                 WrappingTextLabel(text: title)
                 detailLine
                 accessory
             }
+            .padding(.leading, stripe + 10)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2).fill(color)
+                .frame(width: stripe).padding(.leading, leading)
         }
         .accessibilityElement(children: .combine)
     }

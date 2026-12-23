@@ -655,11 +655,8 @@ private struct GapLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if !typeSize.isAccessibilitySize { Color.clear.frame(width: timeColumnWidth) }
-            RoundedRectangle(cornerRadius: 2)
-                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
-                .frame(width: 4)
             WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText))
+                .padding(.leading, 14)
             Image(systemName: "plus.circle.dashed")
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
@@ -667,6 +664,13 @@ private struct GapLine: View {
                 .accessibilityHidden(true)
         }
         .frame(minHeight: 28)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 2)
+                .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
+                .frame(width: 4)
+        }
+        .padding(.leading, typeSize.isAccessibilitySize ? 0 : timeColumnWidth + 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "\(text), Aufgabe hier ablegen"))
     }
