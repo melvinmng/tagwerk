@@ -456,28 +456,51 @@ struct ChatView: View {
 
 /// Long note titles and the list of private folders can span more lines than fit above the keyboard.
 /// Keep the entire label available to read and let just the excess scroll.
+enum ChatContextFit {
+    /// Keep a whole number of lines between the fixed insets. The composer needs the rest of the sheet.
+    static func viewportHeight(lineHeight: CGFloat, compact: Bool) -> CGFloat {
+        let line = max(1, ceil(lineHeight))
+        let budget: CGFloat = compact ? 70 : 138
+        return max(1, floor(budget / line)) * line
+    }
+}
+
 private struct ChatContextChip: View {
     @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: String
     let isPrivate: Bool
     let editing: Bool
     @State private var contentHeight: CGFloat = 44
 
     var body: some View {
-        let limit: CGFloat = editing || verticalSize == .compact ? 82 : 150
-        ScrollView {
-            Label(text, systemImage: isPrivate ? "lock" : "scope")
-                .font(.caption)
-                .foregroundStyle(.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel(ChatView.contextAccessibilityLabel(for: text))
-                .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let limit = ChatContextFit.viewportHeight(lineHeight: font.lineHeight, compact: editing || verticalSize == .compact)
+        let scrolls = contentHeight > limit
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: isPrivate ? "lock" : "scope")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+            ScrollView {
+                WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText),
+                                  spokenText: ChatView.contextAccessibilityLabel(for: text))
+                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+            }
+            .scrollDisabled(!scrolls)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(contentHeight, limit))
+            if scrolls {
+                Image(systemName: "arrow.up.and.down").font(.caption2)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(height: limit)
+                    .accessibilityHidden(true)
+            }
         }
-        .scrollDisabled(contentHeight <= limit)
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(contentHeight, limit))
+        .font(.caption)
+        .foregroundStyle(.secondaryText)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
         .padding(.horizontal)
         .padding(.vertical, 6)
     }

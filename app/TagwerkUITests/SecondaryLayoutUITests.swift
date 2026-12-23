@@ -222,6 +222,9 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
             input.value as? String == "Test" && input.isHittable && send.isHittable
                 && max(input.frame.maxY, send.frame.maxY) <= keyboard.frame.minY + 1
         }
+        XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
+        XCTAssertTrue(context.label.contains("Bible Study"))
+        XCTAssertTrue(context.label.contains("Dream Log"))
         try Self.exportLayout(app, screen: "AX3-dark-Notizen-Chat-Tastatur")
     }
 
