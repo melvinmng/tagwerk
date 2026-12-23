@@ -82,7 +82,12 @@ struct EventProbeTextTests {
         let block = ProbeBlock(id: "b", taskKey: "t", title: "Pretest", range: 840..<900)
         var dayImpact = ProbeImpact.Day(day: day, before: capacity(), after: capacity(busy: [840..<900]))
         dayImpact.displacedBlocks = [.init(block: block, overlapMinutes: 60)]
-        let text = EventProbeText.summary(impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")]))
+        let result = impact(score: score, consequences: true, days: [dayImpact], risks: [risk("Klausur")])
+        let text = EventProbeText.summary(result)
+        let parts = EventProbeText.summaryParts(result)
+        #expect(parts.count == 4)
+        #expect(parts.first == "1 Frist gefährdet")
+        #expect(parts.joined(separator: " · ") == text)
         #expect(text.contains("1 Frist gefährdet"))
         #expect(text.contains("1 Block verdrängt"))
         #expect(text.contains("2 Termine überschnitten"))

@@ -271,9 +271,10 @@ struct ProbeTimeline: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(entries) { entry in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(listTitle(entry)).font(.subheadline.weight(entry.kind == .draft ? .semibold : .regular))
-                        .foregroundStyle(entry.kind == .draft || entry.kind == .draftTravel ? Color.probeText : Color.primary)
-                    Text(entry.timeText).font(.caption).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: listTitle(entry), style: .subheadline,
+                                      color: entry.kind == .draft || entry.kind == .draftTravel ? UIColor(Color.probeText) : .label,
+                                      bold: entry.kind == .draft)
+                    WrappingTextLabel(text: entry.timeText, style: .caption1, color: UIColor(Color.secondaryText))
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(entry.kind == .draft ? AccessibilityID.EventProbe.draftBlock : AccessibilityID.EventProbe.timelineEntry)
