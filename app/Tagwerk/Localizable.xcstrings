@@ -7394,6 +7394,16 @@
         }
       }
     },
+    "Als Notiz mit Dateien": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save as note with files"
+          }
+        }
+      }
+    },
     "Als Stundenraster zeigen": {
       "localizations": {
         "en": {
@@ -10454,6 +10464,16 @@
         }
       }
     },
+    "Beim nächsten Öffnen in Tagwerk prüfen und speichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review and save the next time you open Tagwerk."
+          }
+        }
+      }
+    },
     "Beispiel · %@": {
       "localizations": {
         "en": {
@@ -12480,6 +12500,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Files attached: %lld"
+          }
+        }
+      }
+    },
+    "Dateien werden nur bei Notizen und Rezepten übernommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files are only kept with notes and recipes."
           }
         }
       }
@@ -23646,6 +23676,26 @@
         }
       }
     },
+    "In Tagwerk sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Tagwerk"
+          }
+        }
+      }
+    },
+    "In Tagwerk vorgemerkt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queued in Tagwerk"
+          }
+        }
+      }
+    },
     "In allen Bereichen suchen": {
       "localizations": {
         "en": {
@@ -24141,6 +24191,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every line needs a text and must not contain a line break."
+          }
+        }
+      }
+    },
+    "Jede Zeile wird ein Artikel.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each line becomes an item."
           }
         }
       }
@@ -27566,6 +27626,16 @@
         }
       }
     },
+    "Mail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mail"
+          }
+        }
+      }
+    },
     "Mail aus Zwischenablage": {
       "localizations": {
         "en": {
@@ -30233,6 +30303,16 @@
         }
       }
     },
+    "Nicht übernommene Dateien: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Files excluded: %lld"
+          }
+        }
+      }
+    },
     "Nichts gefunden. Versuch andere Wörter oder lege das Lebensmittel selbst an.": {
       "localizations": {
         "en": {
@@ -31829,6 +31909,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No subject"
+          }
+        }
+      }
+    },
+    "Ohne Dateien sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save without files"
           }
         }
       }
@@ -38199,6 +38289,16 @@
         }
       }
     },
+    "Tagwerk zeigt dir die Mail und schlägt eine Aufgabe vor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk shows you the mail and suggests a task."
+          }
+        }
+      }
+    },
     "Tagwerk zeigt dir zugewiesene Issues aus deinen offenen GitHub Projects und kann sie bearbeiten.": {
       "extractionState": "stale",
       "localizations": {
@@ -38775,6 +38875,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share text"
+          }
+        }
+      }
+    },
+    "Text und Link gehen mit.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and link are included."
+          }
+        }
+      }
+    },
+    "Text und Link gehen mit. In Tagwerk wählst du, ob die Zutaten auf die Einkaufsliste kommen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text and link are included. In Tagwerk you choose whether the ingredients go on the shopping list."
           }
         }
       }
@@ -42674,6 +42794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading …"
+          }
+        }
+      }
+    },
+    "Wird gelesen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading …"
           }
         }
       }
