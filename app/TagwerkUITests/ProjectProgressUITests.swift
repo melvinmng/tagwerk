@@ -269,6 +269,12 @@ extension UITestCase {
         boardRow.tap()
         XCTAssertTrue(app.navigationBars["Board"].waitForExistence(timeout: Self.timeout), "The board did not open")
         waitUntilScreenIsStable()
+        let retry = app.buttons[AccessibilityID.ProjectProgress.retry].firstMatch
+        if retry.exists {
+            XCTAssertGreaterThanOrEqual(retry.frame.width, 43.5)
+            XCTAssertGreaterThanOrEqual(retry.frame.height, 43.5)
+            XCTAssertEqual(retry.label, "Erneut laden")
+        }
         try audit("Projekt-Board")
         chooseBoardColumn("option:O_done", pickerEntry: "Done (4)")
         waitUntilScreenIsStable()

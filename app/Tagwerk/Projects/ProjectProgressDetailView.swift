@@ -7,6 +7,7 @@ struct ProjectProgressDetailView: View {
     let reference: ProjectProgressReference
 
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var choice = ProjectPeriodChoice.fourWeeks
     @State private var customStart = Calendar.tagwerk.date(byAdding: .weekOfYear, value: -8, to: UITestMode.now()) ?? UITestMode.now()
     @State private var customEnd = UITestMode.now()
@@ -103,8 +104,7 @@ struct ProjectProgressDetailView: View {
     }
 
     private var retryButton: some View {
-        Button("Erneut laden") { Task { await store.load(reference, force: true) } }
-            .accessibilityIdentifier(AccessibilityID.ProjectProgress.retry)
+        ProjectReloadButton { Task { await store.load(reference, force: true) } }
     }
 
     // MARK: Content
@@ -143,10 +143,7 @@ struct ProjectProgressDetailView: View {
                     Label(source, systemImage: ProjectProgressTexts.sourceSymbol(reference.kind))
                         .font(.subheadline).foregroundStyle(.secondaryText)
                 }
-                HStack(alignment: .top, spacing: 12) {
-                    figure(summary.periodCompleted, "Erledigt")
-                    figure(summary.periodCreated, "Neu")
-                }
+                ProjectFigures(completed: summary.periodCompleted, created: summary.periodCreated)
                 Label(ProjectProgressTexts.trendText(summary.trend), systemImage: ProjectProgressTexts.trendSymbol(summary.trend))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(ProjectProgressTexts.isResting(summary.trend) ? Color.orangeText : Color.primary)
@@ -184,20 +181,19 @@ struct ProjectProgressDetailView: View {
         }
     }
 
-    private func figure(_ value: Int, _ title: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("\(value)").font(.title2.weight(.semibold)).monospacedDigit()
-            Text(title).font(.caption).foregroundStyle(.secondaryText)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     private func periodSection(_ range: ProjectRange) -> some View {
         Section {
-            Picker("Zeitraum", selection: $choice) {
-                ForEach(ProjectPeriodChoice.allCases) { Text($0.title).tag($0) }
+            Group {
+                if typeSize.isAccessibilitySize {
+                    FormChoiceRow(title: "Zeitraum", selection: $choice, options: ProjectPeriodChoice.allCases,
+                                  name: { String(localized: $0.title) })
+                } else {
+                    Picker("Zeitraum", selection: $choice) {
+                        ForEach(ProjectPeriodChoice.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
             }
-            .pickerStyle(.segmented)
             .accessibilityIdentifier(AccessibilityID.ProjectProgress.periodPicker)
             .onChange(of: choice) { shownEvents = Self.eventPageSize }
             if choice == .custom {
@@ -345,7 +341,8 @@ struct ProjectProgressDetailView: View {
         let today = PlanDay(date: now, calendar: calendar)
         let groups = ProjectProgress.openGroups(facts: facts, today: today, calendar: calendar)
         if !groups.isEmpty {
-            Text("Offene Aufgaben").font(.headline).accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: String(localized: "Offene Aufgaben"), style: .headline)
+                .accessibilityAddTraits(.isHeader)
                 .listRowBackground(Color.clear).id("project.open")
             group("blocked", "Blockiert", groups.blocked)
             group("blockers", "Blockiert andere", groups.blockers)
