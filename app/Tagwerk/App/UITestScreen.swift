@@ -10,12 +10,14 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     case settings(SettingsDestination)
     case share(ShareTarget)
     case challenge(WakeChallenge)
+    case layout(UITestLayoutPage)
     case githubRepositoryPicker
     case githubProjectPicker
 
     static var allCases: [UITestScreen] {
         SettingsDestination.allCases.map(Self.settings) + ShareTarget.allCases.map(Self.share)
-            + WakeChallenge.allCases.map(Self.challenge) + [.githubRepositoryPicker, .githubProjectPicker]
+            + WakeChallenge.allCases.map(Self.challenge) + UITestLayoutPage.allCases.map(Self.layout)
+            + [.githubRepositoryPicker, .githubProjectPicker]
     }
 
     var rawValue: String {
@@ -23,6 +25,7 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
         case .settings(let page): "settings.\(page.rawValue)"
         case .share(let target): "share.\(target.rawValue)"
         case .challenge(let kind): "challenge.\(kind.rawValue)"
+        case .layout(let page): "layout.\(page.rawValue)"
         case .githubRepositoryPicker: "github.repositoryPicker"
         case .githubProjectPicker: "github.projectPicker"
         }
@@ -44,14 +47,14 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     var settingsPath: [SettingsDestination] {
         switch self {
         case .settings(let destination): destination.path
-        case .share, .challenge, .githubRepositoryPicker, .githubProjectPicker: []
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: []
         }
     }
 
     /// The import previews and GitHub pickers use invented content without touching the live inbox or a remote account.
     var isSheet: Bool {
         switch self {
-        case .share, .challenge, .githubRepositoryPicker, .githubProjectPicker: true
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: true
         case .settings: false
         }
     }
@@ -116,6 +119,8 @@ struct UITestSheets: ViewModifier {
                 ShareImportSheet(item: Self.sharedItem(target))
             case .challenge(let kind):
                 ChallengeEditorFixture(kind: kind).modifier(UITestAppearance())
+            case .layout(let page):
+                UITestLayoutSheet(page: page).modifier(UITestAppearance())
             case .settings:
                 EmptyView()
             }

@@ -24,7 +24,9 @@ struct UITestModeTests {
                      "settings.finance", "github.repositoryPicker", "github.projectPicker"]
         let allNames = UITestScreen.allCases.map(\.rawValue)
         #expect(Set(names).isSubset(of: Set(allNames)))
-        #expect(Set(allNames).count == SettingsDestination.allCases.count + ShareTarget.allCases.count + WakeChallenge.allCases.count + 2)
+        let destinations = SettingsDestination.allCases.count + ShareTarget.allCases.count
+            + WakeChallenge.allCases.count + UITestLayoutPage.allCases.count
+        #expect(Set(allNames).count == destinations + 2)
         for kind in WakeChallenge.allCases {
             let screen = UITestScreen.challenge(kind)
             #expect(screen.isSheet && screen.settingsPath.isEmpty)

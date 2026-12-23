@@ -1,0 +1,145 @@
+import GitHubKit
+import SwiftUI
+import enum TagwerkFinance.Loan
+import struct TagwerkFinance.LoanInput
+import TagwerkCore
+
+/// Secondary sheets and pushed pages reached after picking a record or starting a multi-step flow.
+enum UITestLayoutPage: String, CaseIterable {
+    case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
+    case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
+    case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
+    case collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
+    case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
+}
+
+#if DEBUG && targetEnvironment(simulator)
+/// Exercise the real views with a fixed, in-memory item and no automatic confirmations.
+struct UITestLayoutSheet: View {
+    @Environment(AppEnvironment.self) private var environment
+    let page: UITestLayoutPage
+
+    private static let batchID = UUID()
+
+    static func seedSuggestions(_ planning: PlanningModel) {
+        let block = PlanSuggestion(id: UUID(), kind: .block, taskKey: "local:example-report",
+                                   title: "Complete the quarterly progress report for the entire project",
+                                   day: planning.today, startMinutes: 13 * 60, minutes: 60,
+                                   reason: "The next open hour before the review.", reasonCode: "firstFit", load: .high)
+        let remaining = UnscheduledTask(taskKey: "local:example-review", title: "Prepare slides for the review",
+                                        reason: "No time left before the meeting.", code: "takenByHigherRank")
+        let batch = SuggestionBatch(id: batchID, scope: .day, days: [planning.today], createdAt: planning.now(),
+                                    suggestions: [block], unscheduled: [remaining], risks: [], estimates: [:], origin: .ai)
+        planning.suggestionStore?.replace(with: batch)
+    }
+
+    private var planning: PlanningModel { environment.planning }
+    private var taskID: TaskID { TaskID(source: .local, rawValue: "example-report") }
+
+    private var deadline: ImportantDeadline {
+        ImportantDeadline(id: "task:\(taskID.key)", title: "Complete the quarterly progress report for the entire project",
+                          day: planning.today.adding(days: 3, calendar: planning.calendar),
+                          time: nil, kind: .priorityOne, taskID: taskID, eventID: nil)
+    }
+
+    private var event: CalendarEvent {
+        let start = planning.today.startDate(in: planning.calendar).addingTimeInterval(10 * 3600)
+        return CalendarEvent(id: "report-review", externalID: nil, calendarID: "demo", title: "Review project milestones",
+                             start: start, end: start.addingTimeInterval(3600), isAllDay: false, url: nil, isBusy: true, version: "1")
+    }
+
+    var body: some View {
+        switch page {
+        case .workingHours:
+            DayOverrideSheet(day: planning.today, calendar: planning.calendar,
+                             current: planning.workHours(on: planning.today)) { _ in }
+        case .moveBlock:
+            BlockDaySheet(block: event, model: planning)
+        case .prepare:
+            PreparationSheet(deadline: deadline, model: planning)
+        case .linkEvent:
+            NavigationStack { EventLinkPicker(deadline: deadline, model: planning) }
+        case .linkDeadline:
+            NavigationStack { DeadlinePicker(event: event, model: planning) {} }
+        case .linkTask:
+            NavigationStack { TaskLinkPicker(model: planning, eventID: event.id) {} }
+        case .recurringEffort:
+            let item = RecurringItem(taskID: taskID, title: deadline.title, minutes: 45)
+            RecurringEffortSheet(item: item, day: planning.today, model: planning)
+        case .recurrence:
+            NavigationStack {
+                RecurrenceEditorView(original: nil, start: planning.today, dueDay: deadline.day,
+                                     calendar: planning.calendar, onChange: { _ in }, onMoveDue: { _ in })
+            }
+        case .planResult:
+            PlanResultSheet(scope: .day)
+        case .planDiscussion:
+            PlanBatchConversationSheet(batchID: Self.batchID)
+        case .issueTarget:
+            let catalog = GitHubCatalog(repositories: ["beispiel/app"], projects: [], fetchedAt: planning.now())
+            let model = IssueTargetSheetModel(catalog: catalog, me: "example", repository: "beispiel/app",
+                                              projectIDs: [], loadAssignable: { _ in ["example", "reviewer"] })
+            IssueTargetSheet(model: model) { _, _, _ in }
+        case .gitHubContacts:
+            NavigationStack { GitHubContactLinksPage() }
+        case .loanSchedule:
+            let input = LoanInput(principal: 30_000, yearlyRate: 0.045, term: .months(24))
+            let loan = try? Loan.result(input)
+            NavigationStack { LoanScheduleView(rows: loan?.rows ?? []) }
+        case .foodPortion:
+            let food = FoodValue(name: "Whole grain bread with sunflower seeds", reference: .per100g,
+                                 kcal: 240, protein: 8, carbs: 42, fat: 4)
+            FoodAmountSheet(food: food) { _ in }
+        case .workout:
+            WorkoutSheet(model: environment.capture, existing: nil, initialActivity: .strength, initialMinutes: 45)
+        case .externalIntake:
+            ForeignIntakeSheet(foreign: ForeignIntake(kcal: 850, protein: 32, carbs: 112, fat: 30,
+                                                      waterMilliliters: 750, sources: ["Demo Journal", "Training"]))
+        case .additionalGoals:
+            NavigationStack { GoalPlanView(editor: GoalPlanEditor(goals: environment.goals)) }
+        case .mealConsent:
+            MealConsentSheet(onAgree: {}, onDecline: {})
+        case .labelConsent:
+            MealConsentSheet(purpose: .label, onAgree: {}, onDecline: {})
+        case .lookupConsent:
+            FoodLookupConsentSheet(onAgree: {}, onDecline: {})
+        case .goalConsent:
+            GoalConsentSheet(onAgree: {}, onDecline: {})
+        case .collection:
+            NavigationStack { FocusCollectionView() }
+        case .filters:
+            NavigationStack { FocusFilterGuideView() }
+        case .calculator:
+            NavigationStack { FinanceCalculatorsPage() }
+        case .recurring:
+            NavigationStack { FinanceRecurringPage() }
+        case .suggestions:
+            HabitSuggestionSheet(model: environment.habits)
+        case .categories:
+            NavigationStack { ShoppingCategoriesView(store: environment.shoppingCategories, model: environment.shopping) }
+        case .recipeNotes:
+            RecipeOtherNotesSheet(store: environment.notes, selectedID: .constant(nil))
+        case .bibleBook:
+            NavigationStack { BibleBookPicker(selected: BibleBooks.all[0]) { _ in } }
+        case .voiceDiagnostics:
+            NavigationStack { VoiceDiagnosticsView(client: environment.ai.client) }
+        case .financeIntro:
+            FinanceIntroSheet(onDone: {}, onCancel: {})
+        case .noteLock:
+            NoteLockIntroSheet(onLock: {}, onCancel: {})
+        case .noteConsent:
+            NoteConsentSheet(onAgree: {}, onDecline: {})
+        case .assistantNotes:
+            NoteAssistantConsentSheet(privateFolderNames: ["Tagebuch", "Privat"], onAgree: {}, onDecline: {})
+        case .sortConsent:
+            ShoppingSortConsentSheet(onAgree: {}, onDecline: {})
+        case .translateConsent:
+            ShoppingSortConsentSheet(purpose: .translate, onAgree: {}, onDecline: {})
+        case .mailConsent:
+            MailSummaryConsentSheet(onAgree: {}, onDecline: {})
+        case .parked:
+            ParkedShareSheet()
+        }
+    }
+}
+#endif

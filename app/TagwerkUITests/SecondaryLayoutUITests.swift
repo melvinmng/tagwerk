@@ -1,0 +1,72 @@
+import XCTest
+
+/// Check the destination title and audit the settled page, without triggering a save, permission request or network call.
+class SecondaryLayoutTestCase: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
+    func inspect(_ page: String, title: String, largeText: Bool = false) throws {
+        let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
+        launchApp(extraArguments: Self.morningClockArguments + demo + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
+        guard app.navigationBars[title].firstMatch.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing destination \(title) for \(page)")
+            return
+        }
+        if page == "planResult" {
+            XCTAssertTrue(app.descendants(matching: .any)["suggestion.row"].firstMatch.waitForExistence(timeout: Self.timeout))
+        } else if page == "planDiscussion" {
+            XCTAssertTrue(app.staticTexts["Complete the quarterly progress report for the entire project"].firstMatch.exists)
+        }
+        try AuditAllowlist.audit(app, screen: "Details › \(title)", for: [.textClipped])
+    }
+}
+
+final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testPlanResult() throws { try inspect("planResult", title: "Ergebnis der Planung") }
+    func testPlanDiscussion() throws { try inspect("planDiscussion", title: "Alle Vorschläge besprechen") }
+    func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }
+    func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
+    func testPrepare() throws { try inspect("prepare", title: "Vorbereitung", largeText: true) }
+    func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
+    func testLinkDeadline() throws { try inspect("linkDeadline", title: "Deadline wählen") }
+    func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
+    func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
+    func testRecurrence() throws { try inspect("recurrence", title: "Wiederholung") }
+}
+
+final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
+    func testWorkout() throws { try inspect("workout", title: "Training") }
+    func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
+    func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
+    func testMealConsent() throws { try inspect("mealConsent", title: "Mahlzeiten von ChatGPT schätzen lassen") }
+    func testLabelConsent() throws { try inspect("labelConsent", title: "Etikett von ChatGPT lesen lassen") }
+    func testLookupConsent() throws { try inspect("lookupConsent", title: "Online-Suche in Open Food Facts", largeText: true) }
+    func testGoalConsent() throws { try inspect("goalConsent", title: "Ziele mit ChatGPT planen") }
+}
+
+final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testCollection() throws { try inspect("collection", title: "Sammlung") }
+    func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
+    func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
+    func testGitHubContacts() throws { try inspect("gitHubContacts", title: "GitHub-Kontakte") }
+    func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
+    func testCalculator() throws { try inspect("calculator", title: "Rechner") }
+    func testRecurring() throws { try inspect("recurring", title: "Wiederkehrend") }
+    func testSuggestions() throws { try inspect("suggestions", title: "Vorschlag übernehmen", largeText: true) }
+    func testCategories() throws { try inspect("categories", title: "Kategorien") }
+    func testRecipeNotes() throws { try inspect("recipeNotes", title: "Andere Notiz wählen", largeText: true) }
+    func testBibleBook() throws { try inspect("bibleBook", title: "Buch") }
+    func testVoiceDiagnostics() throws { try inspect("voiceDiagnostics", title: "Sprachdienste") }
+}
+
+final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
+    func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
+    func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
+    func testNoteConsent() throws { try inspect("noteConsent", title: "Notizen von ChatGPT auswerten lassen") }
+    func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }
+    func testSortConsent() throws { try inspect("sortConsent", title: "Mit ChatGPT sortieren") }
+    func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
+    func testMailConsent() throws { try inspect("mailConsent", title: "Mails von ChatGPT zusammenfassen") }
+    func testParked() throws { try inspect("parked", title: "Geteilt") }
+}

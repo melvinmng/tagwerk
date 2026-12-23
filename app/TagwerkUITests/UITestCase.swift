@@ -16,7 +16,7 @@ class UITestCase: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
         let name = screen.components(separatedBy: allowed.inverted).filter { !$0.isEmpty }.joined(separator: "-")
-        let file = directory.appendingPathComponent(String(name.prefix(72)) + "-" + UUID().uuidString.prefix(8) + ".png")
+        let file = directory.appendingPathComponent("\(name.prefix(72))-\(UUID().uuidString.prefix(8)).png")
         try app.screenshot().pngRepresentation.write(to: file, options: .atomic)
     }
 
