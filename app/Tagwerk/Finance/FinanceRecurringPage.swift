@@ -26,7 +26,7 @@ struct FinanceRecurringPage: View {
 
     private var recurringList: some View {
         let model = environment.finance
-        List {
+        return List {
             ForEach(model.recurringGroups) { group in
                 Section {
                     if group.records.isEmpty {
