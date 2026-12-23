@@ -3,6 +3,7 @@ import TagwerkCore
 
 struct FinanceRecurringSheet: View {
     let recordID: UUID?
+    let onAdded: (UUID) -> Void
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
@@ -154,6 +155,7 @@ struct FinanceRecurringSheet: View {
         } else {
             let item = store.addRecurring(draft)
             if paused { store.setPaused(item.id, true) }
+            onAdded(item.id)
         }
         dismiss()
     }

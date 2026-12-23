@@ -72,6 +72,7 @@ struct EventProbeSheet: View {
             }
             .navigationTitle("Terminprobe")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 if !isUnavailable {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -97,14 +98,17 @@ struct EventProbeSheet: View {
         // Present from the stable sheet root. Form sections can be recycled while scrolling.
         .sheet(isPresented: $editingDetails) {
             EventEditSheet(model: planning, draft: model.draft) { model.draft = $0 }
+                .formSheetPresentation(requiresFullHeight: true)
         }
         .sheet(isPresented: $comparing) {
             if let result, case .found(let places, _, _) = result.alternatives {
                 ProbeCompareSheet(model: model, result: result, places: places)
+                    .formSheetPresentation(requiresFullHeight: true)
             }
         }
         .sheet(isPresented: confirmBinding) {
             ProbeConfirmSheet(model: model, result: result, calendar: calendar, onBack: leaveConfirmation, onWrite: write)
+                .formSheetPresentation(requiresFullHeight: true)
         }
     }
 
@@ -256,9 +260,13 @@ struct EventProbeSheet: View {
                 model.requestAccept()
                 confirming = true
             } label: {
-                Text("Übernehmen …").frame(maxWidth: .infinity, minHeight: 44)
+                Text("Übernehmen …")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .primaryFormAction()
             .tint(Color.primary)
             .foregroundStyle(Color(.systemBackground))
             .disabled(!canAccept)

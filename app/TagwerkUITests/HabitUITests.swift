@@ -5,11 +5,12 @@ final class HabitUITests: UITestCase {
     private func stateValue(of row: XCUIElement) -> String { (row.value as? String) ?? "" }
 
     /// A habit fulfilled by the wrap-up of the day: it is created in the sheet, the wrap-up is closed, then the check is tapped.
-    func testTapOnAutomaticHabitShowsHintAndKeepsCheck() {
+    func testTapOnAutomaticHabitShowsHintAndKeepsCheck() throws {
         tab("Erfassen")
         captureButton("Gewohnheit anlegen").tap()
         let name = app.textFields["Name"]
         XCTAssertTrue(name.waitForExistence(timeout: Self.timeout), "The habit sheet did not open")
+        try Self.exportLayout(app, screen: "Gewohnheiten › Anlegen")
         name.tap()
         // The return key closes the keyboard, so it does not cover the rows below.
         name.typeText("Tag abschließen\n")

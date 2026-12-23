@@ -47,7 +47,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         XCTAssertFalse(element(AccessibilityID.Finance.staleHint).exists, "The notice about old balances shows for fresh balances")
     }
 
-    func testAddAccountWithFirstBalance() {
+    func testAddAccountWithFirstBalance() throws {
         openFinance()
         let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
@@ -62,7 +62,41 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         eventually("The net worth does not include the new balance") { self.netWorthLabel().hasPrefix("23.084") }
         let row = element(AccessibilityID.Finance.accountRow("Bausparer"))
         scrollTo(row, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Finanzen › Konto hinzugefügt")
         XCTAssertTrue(row.label.hasPrefix("Bausparer, 1.234,56"), "The row does not read the first balance: \(row.label)")
+    }
+
+    func testLongAccountNameAndFullSwipeOnItsOnlyBalance() throws {
+        openFinance()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        guard add.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing add account action") }
+        add.tap()
+        let name = "Gemeinsame Reisekasse und Reserven im Praxissemester"
+        let field = app.textFields[AccessibilityID.Finance.accountName].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
+        enter(name, into: field)
+        enter("1200", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
+        app.buttons[AccessibilityID.Finance.accountSave].tap()
+        waitUntilGone(field)
+        let account = element(AccessibilityID.Finance.accountRow(name))
+        _ = scrollClearOfTabBar(account, maxSwipes: 18)
+        account.tap()
+        let heading = element("financeHistory.name")
+        guard heading.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing full account heading") }
+        XCTAssertEqual(heading.label, name)
+        XCTAssertGreaterThan(heading.frame.height, 30)
+        let balances = historyRows()
+        eventually("Missing or repeated balance") { balances.count == 1 }
+        try AuditAllowlist.audit(app, screen: "Finanzen › Langer Kontoname", for: [.textClipped])
+        fullSwipeLeft(balances.firstMatch)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("A full swipe must remove only the balance and offer undo") {
+            balances.count == 0 && heading.exists && undo.exists && undo.isHittable
+        }
+        try Self.exportLayout(app, screen: "Finanzen › Letzter Stand gelöscht")
+        undo.tap()
+        eventually("The last balance should be restored") { balances.count == 1 && balances.firstMatch.label.contains("1.200") }
     }
 
     func testInvalidAmountIsRejectedWithText() {
@@ -140,7 +174,7 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         }
     }
 
-    func testHistoryShowsBalancesAndUndoRestoresADeletedOne() {
+    func testHistoryShowsBalancesAndUndoRestoresADeletedOne() throws {
         openFinance()
         recordBalances([("Girokonto", "2198,40")])
         let row = element(AccessibilityID.Finance.accountRow("Girokonto"))
@@ -148,6 +182,9 @@ final class FinanceAccountsUITests: FinanceUITestCase {
         row.tap()
         XCTAssertTrue(app.navigationBars["Girokonto"].waitForExistence(timeout: Self.timeout), "The history did not open")
         eventually("The history does not show both balances: \(historyRows().count)") { self.historyRows().count == 2 }
+        waitUntilScreenIsStable()
+        XCTAssertGreaterThan(historyRows().firstMatch.frame.height, historyRows().element(boundBy: 1).frame.height)
+        try Self.exportLayout(app, screen: "Finanzen › Neuer und vorheriger Stand")
         // The newest balance is the first row; a swipe deletes it.
         historyRows().firstMatch.swipeLeft()
         let delete = app.buttons["Löschen"].firstMatch

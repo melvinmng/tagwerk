@@ -104,7 +104,7 @@ struct GitHubContactPicker: UIViewControllerRepresentable {
     let onSelect: (GitHubContactLink?) -> Void
     let onCancel: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeCoordinator() -> Coordinator { Coordinator(onSelect: onSelect, onCancel: onCancel) }
 
     func makeUIViewController(context: Context) -> CNContactPickerViewController {
         let picker = CNContactPickerViewController()
@@ -115,19 +115,23 @@ struct GitHubContactPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
 
     final class Coordinator: NSObject, CNContactPickerDelegate {
-        let owner: GitHubContactPicker
+        let onSelect: (GitHubContactLink?) -> Void
+        let onCancel: () -> Void
 
-        init(_ owner: GitHubContactPicker) { self.owner = owner }
+        init(onSelect: @escaping (GitHubContactLink?) -> Void, onCancel: @escaping () -> Void) {
+            self.onSelect = onSelect
+            self.onCancel = onCancel
+        }
 
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
             guard let name = PickedContactMapper.nameParts(contact) else {
-                owner.onSelect(nil)
+                onSelect(nil)
                 return
             }
             let displayName = [name.given, name.family].filter { !$0.isEmpty }.joined(separator: " ")
-            owner.onSelect(.addressBook(identifier: contact.identifier, name: displayName))
+            onSelect(.addressBook(identifier: contact.identifier, name: displayName))
         }
 
-        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { owner.onCancel() }
+        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { onCancel() }
     }
 }

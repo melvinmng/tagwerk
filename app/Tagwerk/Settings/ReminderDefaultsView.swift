@@ -127,8 +127,11 @@ private struct EventAlarmRestoreSection: View {
                     Text("Keine geänderten Termine").foregroundStyle(.secondaryText)
                 } else {
                     Text("Termine, die Tagwerk geändert hat: \(restorableCount)").font(.headline)
-                    Button("Ursprüngliche Erinnerungen wiederherstellen …") { isConfirming = true }
-                        .disabled(isRestoring)
+                    Button { isConfirming = true } label: {
+                        WrappingTextLabel(text: String(localized: "Ursprüngliche Erinnerungen wiederherstellen …"), color: UIColor(Color.accentColor))
+                            .minimumTapTarget()
+                    }
+                    .disabled(isRestoring)
                 }
             }
             .task { restorableCount = environment.eventAlarmDefaults.restorableCount() }

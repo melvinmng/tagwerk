@@ -220,6 +220,70 @@ struct NoteStoreTests {
         #expect(note.deletedAt == nil && note.folderID == folder.id && store.count == 1)
     }
 
+    @Test func undoTrash_restoresOnlyTheSelectionWithItsPinsAndLocks() throws {
+        var announcements: [String] = []
+        let undo = UndoCenter(timersEnabled: { false }, announce: { announcements.append($0) })
+        let first = try #require(store.create(text: "Private details"))
+        let second = try #require(store.create(text: "A different note"))
+        let earlier = try #require(store.create(text: "Already in trash"))
+        first.isLocked = true
+        store.setPinned(first.id, true)
+        store.trash(earlier.id)
+        store.trash([first.id, second.id, first.id, earlier.id], undo: undo)
+        #expect(store.trashedCount == 3)
+        #expect(!first.isPinned)
+        #expect(announcements.count == 1)
+        #expect(undo.notice?.title == "2 Notizen")
+        #expect(!announcements.joined().contains(first.text))
+        undo.perform()
+        #expect(undo.notice == nil)
+        #expect(first.deletedAt == nil && first.isPinned && first.isLocked)
+        #expect(second.deletedAt == nil && !second.isPinned)
+        #expect(earlier.deletedAt != nil)
+    }
+
+    @Test func undoTrash_doesNotUndoLaterChangesOrPermanentDeletion() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let restored = try #require(store.create(text: "Restored by hand"))
+        let removed = try #require(store.create(text: "Deleted for good")).id
+        store.trash([restored.id, removed], undo: undo)
+        store.restore(restored.id)
+        store.setPinned(restored.id, true)
+        store.delete(removed)
+        undo.perform()
+        #expect(restored.isPinned)
+        #expect(store.note(id: removed) == nil)
+    }
+
+    @Test func undoFolderDeletion_rebuildsTheTreeWithoutOverwritingANewFolder() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let parent = try store.createFolder(name: "Work").id
+        let child = try store.createFolder(name: "Research", parentID: parent).id
+        let note = try #require(store.create(text: "Outline", folderID: child))
+        store.setPinned(note.id, true)
+        try store.deleteFolder(parent, undo: undo)
+        #expect(store.folders().isEmpty && store.trashedCount == 1)
+        #expect(undo.notice?.title == "Ordner")
+        let replacement = try store.createFolder(name: "Work")
+        undo.perform()
+        #expect(store.folder(id: parent)?.name == "Work (2)")
+        #expect(store.folder(id: child)?.parentID == parent)
+        #expect(replacement.name == "Work")
+        #expect(note.deletedAt == nil && note.folderID == child && note.isPinned)
+    }
+
+    @Test func undoEmptyFolder_preservesItsPositionAndCreationDate() throws {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let root = try store.createFolder(name: "Home").id
+        let child = try store.createFolder(name: "Ideas", parentID: root)
+        let id = child.id, createdAt = child.createdAt, order = child.order
+        try store.deleteFolder(id, undo: undo)
+        advance()
+        undo.perform()
+        let restored = try #require(store.folder(id: id))
+        #expect(restored.parentID == root && restored.order == order && restored.createdAt == createdAt)
+    }
+
     @Test func restore_withoutOldFolder_landsInStandardFolder() throws {
         let folder = try store.createFolder(name: "Ideen")
         let note = try #require(store.create(text: "a", folderID: folder.id))

@@ -46,6 +46,7 @@ struct MealSheet: View {
     @State private var editGeneration = 0
     @FocusState private var textFocused: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var isSignedIn: Bool { environment.ai.isSignedIn }
 
     var body: some View {
@@ -60,7 +61,7 @@ struct MealSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         estimateTask?.cancel()
                         followUpTask?.cancel()
                         dismiss()
@@ -68,7 +69,7 @@ struct MealSheet: View {
                 }
                 if phase == .editing {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern") {
+                        SheetToolbarButton(.save) {
                             guard !saving else { return }
                             saving = true
                             let meal = draft.value
@@ -124,6 +125,7 @@ struct MealSheet: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
     }
 
     // MARK: Input
@@ -136,26 +138,34 @@ struct MealSheet: View {
                     // ↑ estimates right away when signed in; a tap on the text only fills the field.
                     VoiceRecordingBar(voice: voice, compact: true, canSend: isSignedIn)
                 } else {
-                    HStack(alignment: .top) {
+                    let layout = isSignedIn || typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    layout {
                         TextField(photo == nil ? "Was hast du gegessen?" : "Hinweis, z. B. „halbe Portion“", text: $text, axis: .vertical)
                             .focused($textFocused)
                             .keyboardDoneButton(focus: $textFocused)
                             .lineLimit(1...4)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .disabled(phase == .estimating)
-                        if environment.settings.voiceInputEnabled, let voice, phase != .estimating {
-                            VoiceMicrophoneButton(voice: voice, isEnabled: true,
-                                                  language: environment.settings.dictationLanguage(at: .meal))
-                        }
-                        if isSignedIn {
-                            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                                Button { showsCamera = true } label: { Image(systemName: "camera") }
-                                    .buttonStyle(.borderless)
-                                    .accessibilityLabel("Foto aufnehmen")
+                        HStack(spacing: 6) {
+                            if isSignedIn || typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            if environment.settings.voiceInputEnabled, let voice, phase != .estimating {
+                                VoiceMicrophoneButton(voice: voice, isEnabled: true,
+                                                      language: environment.settings.dictationLanguage(at: .meal))
                             }
-                            PhotosPicker(selection: $pickerItem, matching: .images) { Image(systemName: "photo") }
-                                .buttonStyle(.borderless)
-                                .accessibilityLabel("Foto auswählen")
+                            if isSignedIn {
+                                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                    Button { showsCamera = true } label: { Image(systemName: "camera").minimumTapTarget() }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityLabel("Foto aufnehmen")
+                                }
+                                PhotosPicker(selection: $pickerItem, matching: .images) { Image(systemName: "photo").minimumTapTarget() }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel("Foto auswählen")
+                            }
                         }
+                        .foregroundStyle(.tint)
                     }
                 }
                 if let photo {
@@ -163,11 +173,12 @@ struct MealSheet: View {
                         Image(uiImage: photo).resizable().scaledToFill().frame(width: 64, height: 64)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                         Spacer()
-                        Button("Foto entfernen", systemImage: "xmark.circle.fill") {
+                        Button {
                             self.photo = nil
                             photoJPEG = nil
+                        } label: {
+                            Label("Foto entfernen", systemImage: "xmark.circle.fill").minimumTapTarget()
                         }
-                        .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondaryText)
                     }
@@ -199,12 +210,19 @@ struct MealSheet: View {
                         .fontWeight(.semibold)
                     Button("Ohne Schätzung eintragen") { startManual() }
                 } else {
-                    Text("Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                    Button("Weiter") { startManual() }.fontWeight(.semibold)
-                    Button("Zu den KI-Einstellungen") {
-                        environment.requestedTab = 2
-                        dismiss()
+                    Button { startManual() } label: {
+                        FormActionLabel("Nährwerte eintragen", systemImage: "square.and.pencil")
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        WrappingTextLabel(text: String(localized: "Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        Button {
+                            environment.openSettings(.ai)
+                            dismiss()
+                        } label: {
+                            FormActionLabel("Zu den KI-Einstellungen", systemImage: "sparkles", tint: .assistantAccent)
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }
@@ -268,10 +286,13 @@ struct MealSheet: View {
                     .font(.subheadline).foregroundStyle(.secondaryText)
             }
             ForEach(suggestions) { meal in
-                HStack {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 10))
+                layout {
                     Button { startEditing(copyOf: meal) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(meal.title).lineLimit(2)
+                            Text(meal.title).fixedSize(horizontal: false, vertical: true)
                             Text(IntakeFormat.kcal(meal.kcal, estimated: meal.hasEstimate))
                                 .font(.subheadline).foregroundStyle(.secondaryText)
                             Text(String(localized: "zuletzt \(CaptureText.lastUsedDay(PlanDay(date: meal.date, calendar: model.calendar), today: model.today, calendar: model.calendar))"))
@@ -280,7 +301,8 @@ struct MealSheet: View {
                     }
                     .buttonStyle(.borderless)
                     .tint(.primary)
-                    Spacer()
+                    .multilineTextAlignment(.leading)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Button {
                         guard !saving else { return }
                         saving = true
@@ -289,7 +311,7 @@ struct MealSheet: View {
                             dismiss()
                         }
                     } label: {
-                        Label("Jetzt", systemImage: "plus.circle.fill").font(.subheadline.bold()).frame(minHeight: 44)
+                        Label("Jetzt", systemImage: "plus.circle.fill").font(.subheadline.bold()).frame(minHeight: 44).fixedSize()
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("\(meal.title) jetzt erfassen")
@@ -408,24 +430,13 @@ struct MealSheet: View {
     }
 
     private func numberRow(_ title: LocalizedStringResource, unit: String, value: Binding<Double?>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            DecimalField(value: value).accessibilityLabel(Text(title))
-            Text(unit).foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-        }
+        NutritionValueRow(title: Text(title), unit: unit, value: value)
     }
 
     /// A row of a further nutrient; its name is already localized by `Nutrient.displayName`.
     private func nutrientRow(_ nutrient: Nutrient, value: Binding<Double?>) -> some View {
-        HStack {
-            Text(verbatim: nutrient.displayName)
-            Spacer()
-            DecimalField(value: value)
-                .accessibilityLabel(Text(verbatim: nutrient.displayName))
-                .accessibilityIdentifier("meal.nutrient.\(nutrient.rawValue)")
-            Text("g").foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-        }
+        NutritionValueRow(title: Text(verbatim: nutrient.displayName), unit: "g", value: value,
+                          identifier: "meal.nutrient.\(nutrient.rawValue)")
     }
 
     private var estimateSummary: some View {
@@ -529,9 +540,9 @@ struct MealSheet: View {
     /// The input line below the items. What goes out is named in its note: the description and the photo while the sheet holds
     /// them, the items with the changes of the user, the message. Health values, goals and earlier meals never go.
     private var followUpSection: some View {
-        let footer = draft.estimatedAt != nil && existing == nil && photoJPEG != nil
-            ? Text("Senden gibt deine Beschreibung, das Foto, die Posten mit deinen Änderungen und deine Nachricht an ChatGPT. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit.")
-            : Text("Senden gibt die Posten mit deinen Änderungen und deine Nachricht an ChatGPT, dazu deine Beschreibung, solange sie hier steht. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit.")
+        let footer: LocalizedStringResource = draft.estimatedAt != nil && existing == nil && photoJPEG != nil
+            ? "Senden gibt deine Beschreibung, das Foto, die Posten mit deinen Änderungen und deine Nachricht an ChatGPT. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit."
+            : "Senden gibt die Posten mit deinen Änderungen und deine Nachricht an ChatGPT, dazu deine Beschreibung, solange sie hier steht. Daten aus Health, deine Ziele und frühere Einträge gehen nicht mit."
         return PreviewFollowUpSection(
             model: followUp, availability: followUpAvailability, place: .meal,
             quickReplies: [String(localized: "Größere Portion"), String(localized: "Kleinere Portion"), String(localized: "Genauer aufteilen")],
@@ -849,13 +860,10 @@ struct MealItemEditor: View {
                     row("Fett", "g", $fat)
                     DisclosureGroup(isExpanded: $showsFurtherNutrients) {
                         ForEach(visibleNutrients, id: \.self) { nutrient in
-                            HStack {
-                                Text(verbatim: nutrient.displayName)
-                                Spacer()
-                                DecimalField(value: Binding(get: { nutrients[nutrient] }, set: { nutrients[nutrient] = $0.map { max(0, $0) } }))
-                                    .accessibilityLabel(Text(verbatim: nutrient.displayName))
-                                Text("g").foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-                            }
+                            NutritionValueRow(
+                                title: Text(verbatim: nutrient.displayName), unit: "g",
+                                value: Binding(get: { nutrients[nutrient] }, set: { nutrients[nutrient] = $0.map { max(0, $0) } })
+                            )
                         }
                     } label: {
                         HStack {
@@ -873,9 +881,9 @@ struct MealItemEditor: View {
             .navigationTitle(item.name.isEmpty ? "Posten" : item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         onSave(Self.updated(item, name: name, amount: amount, kcal: kcal, protein: protein, carbs: carbs, fat: fat,
                                             nutrients: nutrients))
                         dismiss()
@@ -884,16 +892,11 @@ struct MealItemEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func row(_ title: LocalizedStringResource, _ unit: String, _ value: Binding<Double?>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            DecimalField(value: value).accessibilityLabel(Text(title))
-            Text(unit).foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-        }
+        NutritionValueRow(title: Text(title), unit: unit, value: value)
     }
 }
 
@@ -904,6 +907,7 @@ struct MealItemEditor: View {
 /// types. Showing a value therefore never changes it: a value with more decimal places than the field shows (239.04 kcal
 /// is shown as "239,0") keeps its full precision until the user edits the field.
 struct DecimalField: View {
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 100
     @Binding var value: Double?
     @State private var text: String
 
@@ -917,7 +921,7 @@ struct DecimalField: View {
             .keyboardType(.decimalPad)
             .keyboardDoneButton()
             .multilineTextAlignment(.trailing)
-            .frame(maxWidth: 100)
+            .frame(maxWidth: fieldWidth)
             .onChange(of: text) { _, newText in
                 value = Self.parse(newText)
             }

@@ -25,6 +25,7 @@ struct HabitsView: View {
 
 private struct HabitRow: View {
     @Environment(WatchStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var typeSize
     let habit: WatchHabit
 
     var body: some View {
@@ -32,9 +33,11 @@ private struct HabitRow: View {
             store.setHabit(habit)
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: habit.symbol).frame(width: 24).foregroundStyle(.secondary)
+                if typeSize < .xLarge {
+                    Image(systemName: habit.symbol).frame(width: 24).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(habit.name).lineLimit(2)
+                    Text(habit.name).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     if habit.isAutomatic { Text("automatisch").font(.footnote).foregroundStyle(.secondary) }
                 }
                 Spacer(minLength: 0)

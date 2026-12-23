@@ -53,19 +53,22 @@ struct ReminderSelectionRows: View {
             Button {
                 model.toggle(offset)
             } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(ReminderText.describe(offset, subject: subject, isAllDay: model.isAllDay, locale: .current, calendar: calendar))
-                        if isSelected && duplicateOffsets.contains(offset) {
-                            Label("Doppelte Meldung", systemImage: "exclamationmark.triangle")
-                                .font(.footnote).foregroundStyle(.orangeText)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    AdaptiveValueRow {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(ReminderText.describe(offset, subject: subject, isAllDay: model.isAllDay, locale: .current, calendar: calendar))
+                                .fixedSize(horizontal: false, vertical: true)
+                            if isSelected && duplicateOffsets.contains(offset) {
+                                Label("Doppelte Meldung", systemImage: "exclamationmark.triangle")
+                                    .font(.footnote).foregroundStyle(.orangeText)
+                            }
                         }
-                    }
-                    Spacer()
-                    if let delivery = quietDelivery(of: offset) {
-                        Text("kommt \(DateText.time(delivery, calendar: calendar, locale: .current))")
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
+                    } value: {
+                        if let delivery = quietDelivery(of: offset) {
+                            Text("kommt \(DateText.time(delivery, calendar: calendar, locale: .current))")
+                                .font(.footnote.monospacedDigit())
+                                .foregroundStyle(.secondaryText)
+                        }
                     }
                     if isSelected {
                         Image(systemName: "checkmark")

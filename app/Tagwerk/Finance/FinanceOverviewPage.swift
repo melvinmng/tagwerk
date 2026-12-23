@@ -25,17 +25,21 @@ struct FinanceOverviewPage: View {
         List {
             if model.hasStaleBalances {
                 Section {
-                    if let day = model.balancesDay {
-                        Text("Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orangeText)
+                            .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
+                        if let day = model.balancesDay {
+                            Text("Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                        Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
+                            .buttonStyle(.bordered)
+                            .foregroundStyle(.orangeText)
+                            .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
                     }
-                    Label("Die Stände sind über einen Monat alt.", systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orangeText)
-                        .accessibilityIdentifier(AccessibilityID.Finance.staleHint)
-                    Button { sheet = .balances } label: { Label("Stände eintragen", systemImage: "square.and.pencil") }
-                        .buttonStyle(.bordered)
-                        .foregroundStyle(.orangeText)
-                        .accessibilityIdentifier(AccessibilityID.Finance.staleHintButton)
+                    .padding(.vertical, 4)
                     FinanceBalanceTaskAction()
                 }.listRowBackground(Color.orange.opacity(0.12))
             }
@@ -116,12 +120,8 @@ struct FinanceOverviewPage: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 WrappingTextLabel(text: String(localized: "Vermögen"), style: .subheadline)
-                Text(FinanceText.amount(model.netWorthCents))
-                    .font(.largeTitle.bold().monospacedDigit())
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(FinanceText.spokenAmount(model.netWorthCents))
-                    .accessibilityIdentifier(AccessibilityID.Finance.netWorth)
-                if let day = model.balancesDay {
+                FinanceHeadlineAmount(cents: model.netWorthCents, identifier: AccessibilityID.Finance.netWorth)
+                if !model.hasStaleBalances, let day = model.balancesDay {
                     WrappingTextLabel(text: String(localized: "Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))"),
                                       style: .footnote)
                 }

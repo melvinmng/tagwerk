@@ -178,8 +178,8 @@ final class AppEnvironment {
     }
     /// Pages on top of the settings (`SettingsDestination`); set by the UI test mode to open a settings page at launch.
     var settingsPath: [SettingsDestination] = []
-    /// UI test mode only: the picker sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
-    var uiTestPickerSheet: UITestScreen?
+    /// UI test mode only: the sheet to show over the tabs (`-TagwerkUITestScreen`); always `nil` otherwise.
+    var uiTestSheet: UITestScreen?
     /// The row of the settings list to scroll to once the list is shown; the list resets it after scrolling.
     var settingsScrollTarget: SettingsAnchor?
     private let gitHubCache: SwiftDataGitHubCache

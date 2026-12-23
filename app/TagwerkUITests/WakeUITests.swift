@@ -29,12 +29,13 @@ final class WakeUITests: UITestCase {
         button.tap()
     }
 
-    func testOpenAlarmAndConfigureChallengeWithoutScheduling() {
+    func testOpenAlarmAndConfigureChallengeWithoutScheduling() throws {
         openEditor()
         let weekdays = (1...7).map { app.switches["weekday.\($0)"].firstMatch }
         let monday = weekdays[1]
         let daily = app.switches["wake.daily"].firstMatch
         XCTAssertTrue(monday.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Bearbeiten")
         monday.tap()
         eventually("Monday was not selected") { monday.value as? String == "1" }
         daily.tap()
@@ -46,11 +47,20 @@ final class WakeUITests: UITestCase {
             weekdays.allSatisfy { $0.value as? String == "0" }
         }
         tapFormButton("Challenge hinzufügen")
+        let menuLabels = ["Rechnen", "Fehlendes Zeichen", "Abtippen", "Merken", "Farbkacheln",
+                          "Schritte", "Kniebeugen", "Schütteln", "Gegenstand finden", "Vergleichsfoto",
+                          "QR- oder Strichcode", "Im Takt sprechen"]
+        XCTAssertTrue(app.buttons["Rechnen"].firstMatch.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Challenge auswählen")
+        let titles = Set(app.buttons.allElementsBoundByIndex.map(\.label))
+        XCTAssertEqual(titles.intersection(menuLabels), Set(menuLabels))
         tapButton("Rechnen")
         tapFormButton("wake.step.math")
         XCTAssertTrue(app.navigationBars["Rechnen"].waitForExistence(timeout: Self.timeout))
         app.navigationBars["Rechnen"].buttons.firstMatch.tap()
         tapFormButton("Bearbeiten")
+        XCTAssertTrue(app.navigationBars["Challenges"].waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Challenges")
         tapButton("Keine Challenge")
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
         let check = app.switches["Wach-Prüfung"].firstMatch
@@ -136,7 +146,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
     }
 
-    func testFullSwipeRemovesChallengeWithoutConfirmation() {
+    func testFullSwipeRemovesChallengeWithoutConfirmation() throws {
         openEditor()
         for title in ["Rechnen", "Abtippen"] {
             tapFormButton("Challenge hinzufügen")
@@ -147,10 +157,18 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
         fullSwipeLeft(row)
         eventually("A full swipe should remove math without a second tap") { !row.exists }
-        XCTAssertTrue(app.descendants(matching: .any)["wake.row.typing"].firstMatch.exists)
+        let typing = app.descendants(matching: .any)["wake.row.typing"].firstMatch
+        XCTAssertTrue(typing.exists)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.isHittable)
+        try Self.exportLayout(app, screen: "Wecker › Challenge rückgängig")
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertLessThan(row.frame.maxY, typing.frame.maxY)
     }
 
-    func testOfflineTypingThenMath() {
+    func testOfflineTypingThenMath() throws {
         openEditor()
         for title in ["Abtippen", "Rechnen"] {
             tapFormButton("Challenge hinzufügen")
@@ -160,12 +178,14 @@ final class WakeUITests: UITestCase {
         tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Wecker › Abtippen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: "Heute starte ich wach")
         tapButton("Prüfen")
         let sum = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ [+] [0-9]+")).firstMatch
         guard sum.waitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }
         let operands = sum.label.components(separatedBy: " + ").compactMap { Int($0) }
         XCTAssertEqual(operands.count, 2)
+        try AuditAllowlist.audit(app, screen: "Wecker › Rechnen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: String(operands.reduce(0, +)))
         tapButton("Prüfen")
         XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))

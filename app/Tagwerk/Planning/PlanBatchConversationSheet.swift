@@ -43,13 +43,13 @@ struct PlanBatchConversationSheet: View {
                     Section {
                         FollowUpBar(availability: environment.ai.isSignedIn ? .available : .hidden, state: state, place: .planning,
                                     quickReplies: Self.quickReplies, placeholder: "Zu allen Vorschlägen etwas sagen …",
-                                    footer: Text("Senden gibt alle Vorschläge dieser Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT."),
+                                    footer: "Senden gibt alle Vorschläge dieser Planung, deine Änderungen, deine Vorgaben und die Termine dieser Tage an ChatGPT.",
                                     isFocused: $focused, onSend: { message in Task { await planner.revise(batch: batch, comment: message) } },
                                     onRetry: { if let last = lastMessage { Task { await planner.revise(batch: batch, comment: last) } } }) {
                             exchange(batch)
                         }
                     } header: {
-                        Label("Mit ChatGPT besprechen", systemImage: "sparkles")
+                        Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(.assistantAccent)
                     }
                 } else {
                     Text("Die Planung gibt es nicht mehr.").foregroundStyle(.secondaryText)
@@ -59,7 +59,7 @@ struct PlanBatchConversationSheet: View {
             .navigationTitle("Alle Vorschläge besprechen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .presentationDetents([.large])
@@ -78,12 +78,12 @@ struct PlanBatchConversationSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     let changes = message.changes ?? []
                     Label(changes.isEmpty ? "Nichts geändert" : "\(changes.count) Vorschläge geändert", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.purpleText)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
                     ForEach(changes, id: \.self) { Text($0).font(.caption) }
                     ForEach(message.rejected ?? [], id: \.self) { line in
                         Label(line, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
                     }
-                    if !message.text.isEmpty { Text("„\(message.text)“").font(.caption).foregroundStyle(.purpleText) }
+                    if !message.text.isEmpty { Text("„\(message.text)“").font(.caption).foregroundStyle(.assistantAccent) }
                     if message.id == answers.last?.id, batch.revisionUndo != nil {
                         Button("Rückgängig") { Task { await planner.undoRevision(of: batch.id) } }.buttonStyle(.borderless).font(.caption)
                     }

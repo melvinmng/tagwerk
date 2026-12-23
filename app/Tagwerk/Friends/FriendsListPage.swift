@@ -7,6 +7,7 @@ import UIKit
 struct FriendsListPage: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var suggestions: [FriendEventSuggestion] = []
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
     @State private var showsSuggestions = false
@@ -39,6 +40,7 @@ struct FriendsListPage: View {
             }
         }
         .navigationTitle("Freunde")
+        .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -83,10 +85,10 @@ struct FriendsListPage: View {
                     ForEach(showsAllNow ? sections.now : model.visibleNow) { row($0, model: model) }
                     if !showsAllNow, model.hiddenNowCount > 0 {
                         Button { withAnimation { showsAllNow = true } } label: {
-                            Text(model.hiddenNowCount == 1 ? String(localized: "1 weitere zeigen")
-                                 : String(localized: "\(model.hiddenNowCount) weitere zeigen"))
-                                .font(.body)
-                                .fixedSize(horizontal: false, vertical: true)
+                            let count = model.hiddenNowCount
+                            let label = count == 1 ? String(localized: "1 weitere Person zeigen")
+                                : String(localized: "\(count) weitere Personen zeigen")
+                            FormActionLabel(verbatim: label, systemImage: "chevron.down")
                         }
                         .accessibilityIdentifier(AccessibilityID.Friends.showMore)
                     }
@@ -126,17 +128,24 @@ struct FriendsListPage: View {
                 friends.first { $0.id == suggestion.friendID }?.displayName
             }
             Section {
+                let reviewTitle = String(localized: "Treffen prüfen · \(suggestions.count)")
                 Button { showsSuggestions.toggle() } label: {
-                    HStack {
+                    HStack(spacing: 10) {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "calendar").foregroundStyle(.tint).accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("Treffen prüfen · \(suggestions.count)", systemImage: "calendar")
+                            WrappingTextLabel(text: reviewTitle, style: .headline)
                             if !showsSuggestions && !names.isEmpty {
-                                Text(names.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                                WrappingTextLabel(text: names.joined(separator: " · "), style: .subheadline,
+                                                  color: UIColor(Color.secondaryText))
                             }
                         }
-                        Spacer()
                         Image(systemName: showsSuggestions ? "chevron.up" : "chevron.down")
+                            .font(.caption.bold()).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("friends.reviewMeetings")
                 .accessibilityValue(showsSuggestions ? Text("Geöffnet") : Text("Geschlossen"))

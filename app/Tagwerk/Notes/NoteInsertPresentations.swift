@@ -44,6 +44,29 @@ final class NoteInsertState {
     var tableSession: TableSession?
     var wideTable: WideTableHint?
 
+    /// The reference can be restored while this editor owns the unchanged draft and both drawing files.
+    @ObservationIgnored private var drawingRemoval: (notice: UUID, remainingText: String)?
+
+    func offerDrawingUndo(remainingText: String, undo: UndoCenter, restore: @escaping @MainActor () -> Void) {
+        undo.showDeletion(String(localized: "Zeichnung"), onExpire: { [weak self] in
+            self?.drawingRemoval = nil
+        }) { [weak self] in
+            guard let self, self.drawingRemoval != nil else { return }
+            drawingRemoval = nil
+            restore()
+        }
+        if let id = undo.notice?.id {
+            drawingRemoval = (id, remainingText)
+        }
+    }
+
+    /// The editor releases unreferenced attachments on exit. A later edit must not be overwritten either.
+    func finishDrawingUndo(_ undo: UndoCenter, unlessUnchanged text: String? = nil) {
+        guard let removal = drawingRemoval, removal.remainingText != text else { return }
+        undo.dismiss(removal.notice)
+        drawingRemoval = nil
+    }
+
     /// Whether something covers the page. A cover makes SwiftUI report the page as gone, and the page must not remove an
     /// empty note or trim its attachments then (the result of the cover is what goes into the note).
     var isPresenting: Bool { cover != nil || sharing != nil || tableSession != nil || wideTable != nil }

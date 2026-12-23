@@ -1,11 +1,34 @@
 import XCTest
 
 final class SearchUITests: UITestCase {
-    func testSearchFindsTaskAndOpensIt() {
+    override var extraLaunchArguments: [String] {
+        name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+    }
+
+    func testLargeTextKeepsTheFirstHitVisibleBelowFilters() throws {
+        openSearch(typing: "Karteikarten\n")
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        eventually("No result fits below the large filters") { hit.exists && hit.isHittable }
+        let filter = app.buttons["Alle"].firstMatch
+        XCTAssertTrue(filter.isHittable)
+        XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)
+        XCTAssertLessThan(filter.frame.height, app.frame.height / 8)
+        XCTAssertGreaterThan(hit.frame.midY, filter.frame.maxY)
+        try Self.exportLayout(app, screen: "AX3-dark-Suche-Treffer")
+        hit.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testSearchFindsTaskAndOpensIt() throws {
         // The magnifier of "Planen"; "Karteikarten" is a task of the demo data.
         openSearch(typing: "Karteikarten")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 20), "The task is not among the hits")
+        let keyboard = app.keyboards.firstMatch
+        eventually("The filter bar or the keyboard hides the first search result") {
+            hit.isHittable && (!keyboard.exists || hit.frame.midY < keyboard.frame.minY)
+        }
+        try Self.exportLayout(app, screen: "Suche › Treffer")
         hit.tap()
         // The editor sheet opens with the title of the task.
         let title = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch

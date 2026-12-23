@@ -18,7 +18,7 @@ struct FinanceSettingsView: View {
     }
 
     /// The wording of the lock switch follows what the device offers first.
-    static func lockTitle(_ biometry: DeviceBiometry) -> LocalizedStringKey {
+    static func lockTitle(_ biometry: DeviceBiometry) -> LocalizedStringResource {
         switch biometry {
         case .faceID: "Finanzen mit Face ID schützen"
         case .touchID: "Finanzen mit Touch ID schützen"
@@ -33,7 +33,7 @@ struct FinanceSettingsView: View {
         let lock = environment.financeLock
         Form {
             Section {
-                Toggle("Finanzen verwenden", isOn: Binding(
+                WrappingToggle("Finanzen verwenden", isOn: Binding(
                     get: { settings.financeEnabled },
                     set: { wantsOn in
                         if !wantsOn {
@@ -49,7 +49,7 @@ struct FinanceSettingsView: View {
             }
 
             Section {
-                Toggle(Self.lockTitle(lock.biometry), isOn: Binding(
+                WrappingToggle(Self.lockTitle(lock.biometry), isOn: Binding(
                     get: { settings.financeLockEnabled && lock.canAuthenticate },
                     set: { wantsOn in Task { _ = await lock.setEnabled(wantsOn) } }))
                     .disabled(!lock.canAuthenticate)
@@ -63,19 +63,21 @@ struct FinanceSettingsView: View {
             }
 
             Section {
-                Toggle("In die Sicherung aufnehmen", isOn: $settings.financeInBackup)
+                WrappingToggle("In die Sicherung aufnehmen", isOn: $settings.financeInBackup)
                     .accessibilityIdentifier(AccessibilityID.Finance.settingsInBackup)
                 NavigationLink { BackupEncryptionView() } label: {
-                    LabeledContent("Verschlüsselung der Sicherung",
-                                   value: Self.summary(enabled: settings.backupEncryptionEnabled))
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: String(localized: "Verschlüsselung der Sicherung"))
+                    } value: {
+                        Text(Self.summary(enabled: settings.backupEncryptionEnabled)).foregroundStyle(.secondaryText)
+                    }
                 }
                 .accessibilityIdentifier(AccessibilityID.Finance.settingsEncryption)
             } header: {
                 Text("Sicherung").foregroundStyle(.secondaryText)
             } footer: {
                 if !settings.backupEncryptionEnabled {
-                    Text("Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Solange die Verschlüsselung aus ist, fehlen sie in der Datei.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Finanzdaten werden nur in einer verschlüsselten Sicherung gesichert. Solange die Verschlüsselung aus ist, fehlen sie in der Datei.")
                 }
             }
 
@@ -88,7 +90,7 @@ struct FinanceSettingsView: View {
 
             Section {
                 Button(role: .destructive) { asksToDeleteAll = true } label: {
-                    Label("Alle Finanzdaten löschen", systemImage: "trash").foregroundStyle(.redText)
+                    FormActionLabel("Alle Finanzdaten löschen", systemImage: "trash", destructive: true)
                 }
                 .accessibilityIdentifier(AccessibilityID.Finance.settingsDeleteAll)
             }

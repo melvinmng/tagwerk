@@ -5,6 +5,7 @@ import UIKit
 
 /// The search sheet: a field, the kind marks and the sections of the hits (spec §6).
 struct SearchSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: SearchModel
     /// Shows a day in "Planen"; the sheet closes first.
     let onShowDay: (PlanDay) -> Void
@@ -68,6 +69,7 @@ struct SearchSheet: View {
                 resultsList(reader)
             }
         }
+        .modifier(UITestAppearance())
         .onAppear { fieldFocused = true }
         .onChange(of: phase) { _, phase in
             if phase == .active { model.retryCalendarAccess() }
@@ -274,7 +276,11 @@ struct SearchSheet: View {
             return
         }
         Task {
-            if marked { await environment.planning.unmarkDeadline(resolved) } else {
+            if marked {
+                await environment.planning.unmarkDeadline(resolved, undo: environment.undo) { [weak model] in
+                    await model?.refresh()
+                }
+            } else {
                 await environment.planning.markDeadline(resolved, series: false)
             }
             await model.refresh()
@@ -306,15 +312,29 @@ struct SearchSheet: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                Button("Abbrechen") { dismiss() }
+                if typeSize.isAccessibilitySize {
+                    Button { dismiss() } label: {
+                        Label("Abbrechen", systemImage: "chevron.down.circle").labelStyle(.iconOnly).minimumTapTarget()
+                    }
+                    .accessibilityShowsLargeContentViewer()
+                } else {
+                    Button("Abbrechen") { dismiss() }.fixedSize()
+                }
             }
             filterMarks(reader)
         }
         .padding(.horizontal)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(.bar)
+        .background(Color(.systemBackground))
         .keepsKeyboardOnTap()
+    }
+
+    /// A horizontal scroll view in a safe area inset can otherwise claim the entire results area.
+    private var filterHeight: CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
+        return max(44, ceil(font.lineHeight) + 12)
     }
 
     private func filterMarks(_ reader: ScrollViewProxy) -> some View {
@@ -328,6 +348,8 @@ struct SearchSheet: View {
                         }
                     }
                 }
+                .frame(height: filterHeight)
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 if model.results.sections.count > 1 { jumpMenu(reader) }
             }
             if model.filter != .events {
@@ -353,13 +375,18 @@ struct SearchSheet: View {
 
     private func markButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
+            WrappingTextLabel(text: title, style: .subheadline, compact: true, bold: isSelected)
+                .fixedSize()
                 .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12), in: Capsule())
+                .frame(height: filterHeight)
+                .background(isSelected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground), in: Capsule())
+                .overlay {
+                    if isSelected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) }
+                }
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     static func title(of filter: SearchFilter) -> String {

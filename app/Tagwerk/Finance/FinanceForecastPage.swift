@@ -80,31 +80,18 @@ struct FinanceForecastPage: View {
                 sheet = PlannedSheet(recordID: record.id)
             } label: {
                 let signedCents = record.direction == .income ? record.amountCents : -record.amountCents
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                Text(verbatim: record.title).font(.headline).fixedSize()
-                                Spacer()
-                                Text(verbatim: FinanceText.amount(signedCents)).monospacedDigit().fixedSize()
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: record.title).font(.headline)
-                                Text(verbatim: FinanceText.amount(signedCents)).monospacedDigit()
-                            }
-                        }
-                        if let day = FinanceDay(key: record.dayKey) {
-                            Text(verbatim: FinanceText.fullDate(day, calendar: model.calendar))
-                                .font(.footnote).foregroundStyle(.secondaryText)
-                        }
+                VStack(alignment: .leading, spacing: 4) {
+                    FinanceEntryHeading(title: record.title, amount: FinanceText.amount(signedCents))
+                    if let day = FinanceDay(key: record.dayKey) {
+                        Text(verbatim: FinanceText.fullDate(day, calendar: model.calendar))
+                            .font(.footnote).foregroundStyle(.secondaryText)
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "pencil").accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("financeForecast.edit.\(record.title)")
             Toggle("Mitrechnen", isOn: Binding(get: { record.isIncluded }, set: { model.store.setIncluded(record.id, $0) }))
                 .accessibilityIdentifier("financeForecast.include.\(record.title)")
         }
@@ -145,10 +132,13 @@ struct FinanceForecastTable: View {
                 amount("Sparen", month.savings)
                 amount("Einmalposten", month.plannedNet)
                 amount("Variable Ausgaben (≈ geschätzt)", month.variable)
-                LabeledContent("Mitte (≈ geschätzt)", value: FinanceText.forecastAmount(month.middle))
-                LabeledContent {
+                amount("Mitte (≈ geschätzt)", month.middle)
+                AdaptiveValueRow {
+                    Text("Spanne der Schätzung").foregroundStyle(.secondaryText)
+                } value: {
                     Text("\(FinanceText.forecastAmount(month.lower)) bis \(FinanceText.forecastAmount(month.upper))")
-                } label: { Text("Spanne der Schätzung") }
+                        .monospacedDigit()
+                }
             } header: {
                 Text(verbatim: FinanceText.monthName(month.month, calendar: calendar))
                     .accessibilityIdentifier("financeForecast.month.\(index + 1)")
@@ -157,6 +147,11 @@ struct FinanceForecastTable: View {
     }
 
     private func amount(_ label: LocalizedStringKey, _ amount: Money) -> some View {
-        LabeledContent { Text(verbatim: FinanceText.forecastAmount(amount)) } label: { Text(label) }
+        AdaptiveValueRow {
+            Text(label).foregroundStyle(.secondaryText)
+        } value: {
+            WrappingTextLabel(text: FinanceText.forecastAmount(amount), compact: true, digitWeight: .regular)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

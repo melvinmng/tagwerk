@@ -67,13 +67,14 @@ final class DayGridDragUITests: UITestCase {
 
     /// The task from the panel is dragged down to the lower edge, rests there while the grid scrolls to its end, and is dropped after
     /// the end of work. Before the fix the page jumped to the top as soon as the grid had reached its end.
-    func testTaskDraggedToTheEndOfTheDayLandsAfterWorkAndTheGridStays() {
+    func testTaskDraggedToTheEndOfTheDayLandsAfterWorkAndTheGridStays() throws {
         waitFor("Sprechstunde")
         waitUntilScreenIsStable()
         openPanel()
         let grips = onScreenElements(label: Self.gripLabel)
         guard let grip = grips.first else { return XCTFail("No grip \"\(Self.gripLabel)\" on screen") }
         let before = entryLabels()
+        try Self.exportLayout(app, screen: "Planen › Ohne Uhrzeit › Ziehpunkte")
 
         grip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.2, thenDragTo: pointAboveTheTabBar(by: 100), withVelocity: .slow, thenHoldForDuration: Self.restAtTheEnd)

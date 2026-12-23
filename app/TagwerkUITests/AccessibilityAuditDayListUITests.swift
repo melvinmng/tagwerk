@@ -30,6 +30,20 @@ class DayListAuditCase: UITestCase {
         waitUntilScreenIsStable(file: file, line: line)
     }
 
+    var controlRowBottom: CGFloat {
+        max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.segmentedControls.firstMatch.frame.maxY)
+    }
+
+    /// The toolbar includes a second row. Align the schedule header below both rows so the last
+    /// disclosure in the summary does not straddle the toolbar during the contrast measurement.
+    func alignSchedule(file: StaticString = #filePath, line: UInt = #line) {
+        let grid = app.buttons["Als Stundenraster zeigen"].firstMatch
+        dragUntilClearOfBars(grid, towardsTopWhileAbsent: true, what: "Schedule header", file: file, line: line)
+        let offset = controlRowBottom - app.navigationBars.firstMatch.frame.maxY + 10
+        dragPage(toPlace: grid, atTopBelowNavigationBar: offset, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(grid.frame.minY, controlRowBottom, file: file, line: line)
+    }
+
     /// Drags the list up to its end: the task sections ("Geplant ohne Uhrzeit", "Heute offen, nicht zugeordnet", "Überfällig") lie below the rows.
     ///
     /// The end is reached when a drag no longer moves the header "Überfällig", the last section of the list. At most 25 drags, as before;
@@ -61,13 +75,10 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         let capacity = app.buttons[AccessibilityID.DayPlanner.capacity].firstMatch
         dragUntilClearOfBars(capacity, towardsTopWhileAbsent: true, what: "Day capacity")
         waitUntilScreenIsStable()
-        // The day/week/month control extends below the navigation bar and can cover a deadline row.
-        let scopes = app.segmentedControls.firstMatch
-        let navigationBottom = app.navigationBars.firstMatch.frame.maxY
-        let headerBottom = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, scopes.frame.maxY)
-        // Put the tab bar between the current time and the first seminar. The schedule
-        // has a separate audit because the capacity card and the seminar do not fit together.
-        dragPage(toPlace: capacity, atTopBelowNavigationBar: headerBottom - navigationBottom + 76)
+        // The capacity now starts the list. Let it settle against the natural content inset.
+        dragPage(towardsTop: true)
+        waitUntilScreenIsStable()
+        let headerBottom = controlRowBottom
         XCTAssertTrue(isClearOfBars(capacity), "The capacity card moved behind a bar after scrolling")
         XCTAssertGreaterThanOrEqual(capacity.frame.minY, headerBottom, "The scope control covers the capacity card")
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
@@ -75,12 +86,25 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
 
     func testAuditDayListSchedule() throws {
         showDayList()
-        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Seminar")).firstMatch
+        alignSchedule()
+        // The upcoming event card also says "Seminar"; only the schedule row includes its end.
+        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
+                                                      "Seminar", "bis 12:30")).firstMatch
         dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row")
         waitUntilScreenIsStable()
         let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
         XCTAssertTrue(captions.contains { isClearOfBars($0) }, "Missing visible seminar end time")
-        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
+        // In a combined pass the size change recycles list cells while clipping is measured.
+        // Check both with the visible schedule settled between them.
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all.subtracting(.dynamicType))
+        waitUntilScreenIsStable()
+        // The text-clipping pass also resizes text and can move the list anchor on return.
+        if !isClearOfBars(seminar) || seminar.frame.minY < controlRowBottom {
+            alignSchedule()
+            dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row after the size change")
+        }
+        XCTAssertTrue(isClearOfBars(seminar) && seminar.frame.minY >= controlRowBottom)
+        try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .dynamicType)
     }
 
     /// The task sections below the rows, in a launch of their own. Without the Dynamic Type check: the lower part of a list is where the
@@ -113,17 +137,25 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
 
     func testAuditDayListLargestTextAndDark() throws {
         showDayList()
+        alignSchedule()
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
         // The lunch break and the rows around it: the row whose time column broke into one character per line before the layout change.
-        let lunch = app.staticTexts.matching(NSPredicate(format: "label == %@", "Mittagspause")).allElementsBoundByIndex
-        for _ in 0..<25 where !lunch.contains(where: { $0.exists && $0.isHittable && isClearOfBars($0) }) { dragPage(towardsTop: false) }
+        let lunch = app.buttons["planning.list.lunch"].firstMatch
+        dragUntilClearOfBars(lunch, towardsTopWhileAbsent: false, what: "Lunch break")
         waitUntilScreenIsStable()
+        // Place the lunch row itself. Nudging the page for unrelated edge rows can scroll it entirely off screen.
+        let top = controlRowBottom
+        let available = app.tabBars.firstMatch.frame.minY - top
+        let anchor = top + max(12, (available - lunch.frame.height) / 2)
+        dragPage(toPlace: lunch, atTopBelowNavigationBar: anchor - app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertTrue(isClearOfBars(lunch) && lunch.frame.minY >= controlRowBottom, "The lunch break is outside the visible schedule")
+        XCTAssertTrue(lunch.label.contains("Mittagspause"))
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Mittagspause)", for: [.textClipped, .contrast])
         scrollToEndOfList()
         // Where the list stops decides which row straddles a bar edge (run 48381120357: "Literatur sichten" under the navigation bar,
         // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first. Rows reach
         // about 400 pt at this size, so they count up to half the screen.
-        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2)
+        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2, topOverlayBottom: controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 }

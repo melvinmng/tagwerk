@@ -36,7 +36,7 @@ struct WeekPlanningSheet: View {
             .navigationTitle("Wochenplanung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { close() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { close() } }
             }
             .safeAreaInset(edge: .bottom) { navigation }
             .task { await model.load() }
@@ -51,15 +51,17 @@ struct WeekPlanningSheet: View {
                 Text("Antworten sind freiwillig und werden beim Verlassen gespeichert.")
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
-            HStack {
+            PairedActionLayout {
                 if !model.isFirstStep {
-                    Button("Zurück") { model.back() }.buttonStyle(.bordered)
+                    Button { model.back() } label: { Text("Zurück").frame(maxWidth: .infinity) }
+                        .secondaryFormAction()
                 }
-                Spacer()
                 if model.isLastStep {
-                    Button("Fertig") { finish() }.buttonStyle(.borderedProminent)
+                    Button(action: finish) { Text("Fertig").frame(maxWidth: .infinity) }
+                        .primaryFormAction()
                 } else {
-                    Button("Weiter") { model.next() }.buttonStyle(.borderedProminent)
+                    Button { model.next() } label: { Text("Weiter").frame(maxWidth: .infinity) }
+                        .primaryFormAction()
                 }
             }
         }

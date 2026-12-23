@@ -55,18 +55,25 @@ struct FriendContactSheet: View {
                     }
                 }
                 Section {
-                    Picker("Art", selection: $draft.kind) {
-                        ForEach(FriendContactKind.allCases, id: \.self) { Text(FriendText.kindName($0)).tag($0) }
+                    if typeSize.isAccessibilitySize {
+                        FormChoiceRow(title: "Art", selection: $draft.kind, options: FriendContactKind.allCases, name: FriendText.kindName)
+                            .accessibilityIdentifier(AccessibilityID.Friends.contactKind)
+                    } else {
+                        Picker("Art", selection: $draft.kind) {
+                            ForEach(FriendContactKind.allCases, id: \.self) { Text(FriendText.kindName($0)).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier(AccessibilityID.Friends.contactKind)
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier(AccessibilityID.Friends.contactKind)
                 }
                 Section {
-                    Picker("Wann", selection: $dayChoice) {
-                        Text(FriendText.dayChoiceName(daysAgo: 0)).tag(DayChoice.today)
-                        Text(FriendText.dayChoiceName(daysAgo: 1)).tag(DayChoice.yesterday)
-                        Text(FriendText.dayChoiceName(daysAgo: 2)).tag(DayChoice.dayBefore)
-                        Text("Datum …").tag(DayChoice.other)
+                    FormChoiceRow(title: "Wann", selection: $dayChoice, options: [.today, .yesterday, .dayBefore, .other]) { choice in
+                        switch choice {
+                        case .today: FriendText.dayChoiceName(daysAgo: 0)
+                        case .yesterday: FriendText.dayChoiceName(daysAgo: 1)
+                        case .dayBefore: FriendText.dayChoiceName(daysAgo: 2)
+                        case .other: String(localized: "Datum …")
+                        }
                     }
                     .accessibilityIdentifier(AccessibilityID.Friends.contactWhen)
                     if dayChoice == .other {
@@ -77,9 +84,11 @@ struct FriendContactSheet: View {
                     footer(model: model, calendar: calendar, today: today)
                 }
                 Section {
-                    TextField("Notiz (optional)", text: $draft.note, axis: .vertical)
-                        .lineLimit(1...4)
-                        .accessibilityIdentifier(AccessibilityID.Friends.contactNote)
+                    WrappingFieldPrompt("Notiz (optional)", isEmpty: draft.note.isEmpty) {
+                        TextField("", text: $draft.note, axis: .vertical)
+                            .lineLimit(1...4)
+                            .accessibilityIdentifier(AccessibilityID.Friends.contactNote)
+                    }
                 }
                 if putsPromptActionsInForm {
                     Section {
@@ -100,10 +109,10 @@ struct FriendContactSheet: View {
             .toolbar {
                 if !putsPromptActionsInForm {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
+                        SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern", action: save)
+                        SheetToolbarButton(.save, action: save)
                             .disabled(cannotSave)
                             .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
                     }
@@ -112,6 +121,7 @@ struct FriendContactSheet: View {
             .onChange(of: dayChoice) { updateDay(calendar: calendar, today: today) }
             .onChange(of: otherDate) { updateDay(calendar: calendar, today: today) }
         }
+        .modifier(UITestAppearance())
     }
 
     private var cannotSave: Bool {

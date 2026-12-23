@@ -13,6 +13,7 @@ struct DeadlineActions {
 /// Tap opens the deadline (event sheet or task), holding offers "Öffnen / Zum Tag springen / Termin zuordnen … /
 /// Markierung entfernen". Removing a mark with preparation links asks once.
 struct DeadlineInteractions: ViewModifier {
+    @Environment(AppEnvironment.self) private var environment
     let deadline: ImportantDeadline
     let model: PlanningModel
     let actions: DeadlineActions
@@ -29,7 +30,7 @@ struct DeadlineInteractions: ViewModifier {
                     Button("Markierung entfernen", systemImage: "flag.slash", role: .destructive, action: unmark)
                 }
             }
-            .unmarkConfirmation(event: $confirmingUnmark, model: model)
+            .unmarkConfirmation(event: $confirmingUnmark, model: model, undo: environment.undo)
     }
 
     private func open() {
@@ -47,7 +48,7 @@ struct DeadlineInteractions: ViewModifier {
         if model.needsUnmarkConfirmation(event) {
             confirmingUnmark = event
         } else {
-            Task { await model.unmarkDeadline(event) }
+            Task { await model.unmarkDeadline(event, undo: environment.undo) }
         }
     }
 }
@@ -58,14 +59,15 @@ extension View {
     }
 
     /// "Markierung entfernen?" naming a whole series and the number of preparation links that are dissolved.
-    func unmarkConfirmation(event: Binding<CalendarEvent?>, model: PlanningModel, onDone: @escaping () -> Void = {}) -> some View {
+    func unmarkConfirmation(event: Binding<CalendarEvent?>, model: PlanningModel, undo: UndoCenter,
+                            onDone: @escaping () -> Void = {}) -> some View {
         let title = event.wrappedValue.map { model.isSeriesMark($0) } == true
             ? String(localized: "Markierung für alle Termine der Serie entfernen?") : String(localized: "Markierung entfernen?")
         return confirmationDialog(title, isPresented: Binding(get: { event.wrappedValue != nil },
                                                               set: { if !$0 { event.wrappedValue = nil } }),
                                   titleVisibility: .visible, presenting: event.wrappedValue) { target in
             Button("Markierung entfernen", role: .destructive) {
-                Task { await model.unmarkDeadline(target); onDone() }
+                Task { await model.unmarkDeadline(target, undo: undo); onDone() }
             }
         } message: { target in
             let count = model.preparationLinkCount(forDeadlineEvent: target)
@@ -78,42 +80,33 @@ extension View {
     }
 }
 
-/// One deadline as a row: flag, title with the mark "markiert", calendar or kind, preparation and distance.
+/// Keep the entire first line available for the title. Dates and calendar names can wrap independently.
 struct DeadlineRowLabel: View {
     let deadline: ImportantDeadline
     let model: PlanningModel
-    var showsDistance = true
+    var showsPreparation = true
     @Environment(\.dayPageExtras) private var pageExtras
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
-        // With accessibility text sizes the distance moves below the title, so the title keeps the full width.
-        let distanceBelow = typeSize.isAccessibilitySize
         let calendarName = deadline.calendarID.flatMap(model.calendarTitle)
-        let preparation = (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey]
-        HStack(alignment: .firstTextBaseline) {
-            Image(systemName: deadline.kind == .epic ? "diamond.fill" : "flag.fill")
-                .foregroundStyle(.red)
-                .font(.caption)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(deadline.title).font(.subheadline.weight(.semibold)).lineLimit(distanceBelow ? nil : 2)
-                    if let badge = text.badge(deadline) { DeadlineBadge(text: badge) }
-                }
-                Text(text.detail(deadline, calendarName: calendarName)).font(.caption).foregroundStyle(.primary)
-                if let line = text.preparation(preparation) {
-                    Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
-                }
-                if showsDistance && distanceBelow {
-                    Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                }
+        let preparation = showsPreparation ? (pageExtras?.preparation ?? model.preparation)[deadline.preparationKey] : nil
+        VStack(alignment: .leading, spacing: 4) {
+            WrappingTextLabel(text: deadline.title, style: .subheadline, bold: true)
+            WrappingRowLayout(spacing: 8) {
+                Text(text.relative(deadline.day, today: model.today))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(deadline.day <= model.today ? Color.redText : Color.primary)
+                Text(text.detail(deadline, calendarName: calendarName)).foregroundStyle(.secondaryText)
+                if let badge = text.badge(deadline) { DeadlineBadge(text: badge) }
             }
-            Spacer()
-            if showsDistance && !distanceBelow {
-                Text(text.relative(deadline.day, today: model.today)).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+            .font(.caption)
+            if let line = text.preparation(preparation) {
+                Label(line, systemImage: "link").font(.caption).foregroundStyle(.secondaryText)
             }
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text.accessibilityLabel(deadline, calendarName: calendarName, today: model.today,
                                                     preparation: preparation))
@@ -135,6 +128,7 @@ struct DeadlineBadge: View {
 /// A mark whose event is gone or moved: "übernehmen" for a candidate, "Termin zuordnen …" to pick another event,
 /// "Entfernen" to drop the mark (never done silently).
 struct OrphanedMarkRow: View {
+    @Environment(AppEnvironment.self) private var environment
     let orphan: OrphanedMark
     let model: PlanningModel
     @State private var reassigning = false
@@ -142,31 +136,41 @@ struct OrphanedMarkRow: View {
     var body: some View {
         let text = DeadlineText(calendar: model.calendar)
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "flag.fill").foregroundStyle(.red).font(.caption)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(orphan.title).font(.subheadline.weight(.semibold))
-                        DeadlineBadge(text: String(localized: "markiert"))
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.orangeText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: orphan.title, style: .subheadline, bold: true)
+            }
+            WrappingTextLabel(text: text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)),
+                              style: .footnote, color: UIColor(Color.secondaryText))
+            PairedActionLayout {
+                Button {
+                    if orphan.candidate != nil {
+                        Task { await model.adoptCandidate(orphan) }
+                    } else {
+                        reassigning = true
                     }
-                    Text(text.orphan(orphan, calendarName: model.calendarTitle(orphan.calendarID)))
-                        .font(.caption).foregroundStyle(.secondaryText)
+                } label: {
+                    let action = orphan.candidate.map { text.adopt($0) } ?? String(localized: "Termin zuordnen …")
+                    WrappingTextLabel(text: action, style: .subheadline, compact: true, bold: true, alignment: .center)
+                        .accessibilityLabel(action)
                 }
-                Spacer()
-                Text("prüfen").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-            }
-            HStack(spacing: 8) {
-                if let candidate = orphan.candidate {
-                    Button(text.adopt(candidate)) { Task { await model.adoptCandidate(orphan) } }
-                } else {
-                    Button("Termin zuordnen …") { reassigning = true }
+                .buttonStyle(PlanningChoiceStyle())
+                .accessibilityIdentifier("deadline.reassign")
+                Button(role: .destructive) {
+                    Task { await model.removeOrphanedMark(orphan, undo: environment.undo) }
+                } label: {
+                    WrappingTextLabel(text: String(localized: "Markierung entfernen"), style: .subheadline,
+                                      color: UIColor(Color.redText), compact: true, bold: true, alignment: .center)
                 }
-                Button("Entfernen", role: .destructive) { Task { await model.removeOrphanedMark(orphan) } }
+                .buttonStyle(PlanningChoiceStyle())
+                .accessibilityLabel("Markierung entfernen")
+                .accessibilityIdentifier("deadline.removeMark")
             }
-            .buttonStyle(.bordered)
-            .font(.caption)
+            .padding(.top, 4)
         }
-        .sheet(isPresented: $reassigning) { MarkReassignSheet(orphan: orphan, model: model) }
+        .sheet(isPresented: $reassigning) { MarkReassignSheet(orphan: orphan, model: model).modifier(UITestAppearance()) }
     }
 }
 
@@ -179,18 +183,35 @@ private struct MarkReassignSheet: View {
 
     var body: some View {
         NavigationStack {
-            List(filtered) { event in
-                Button {
-                    Task { await model.reassignMark(orphan, to: event) }
-                    dismiss()
-                } label: { EventPickRow(event: event, model: model) }
-                    .foregroundStyle(.primary)
+            let items = filtered
+            List {
+                Section {
+                    WrappingTextLabel(text: orphan.title, style: .headline, identifier: "deadline.original")
+                } header: {
+                    Text("Bisherige Deadline")
+                }
+                Section {
+                    if items.isEmpty {
+                        if search.isEmpty { ContentUnavailableView("Keine passenden Termine", systemImage: "calendar") }
+                        else { ContentUnavailableView.search(text: search) }
+                    }
+                    ForEach(items) { event in
+                        Button {
+                            Task { await model.reassignMark(orphan, to: event) }
+                            dismiss()
+                        } label: { EventPickRow(event: event, model: model) }
+                            .foregroundStyle(.primary)
+                    }
+                } header: {
+                    Text("Neuer Termin")
+                }
             }
+            .opaqueNavigationBar()
             .scrollDismissesKeyboard(.interactively)
             .searchable(text: $search, prompt: "Termin suchen")
             .navigationTitle("Termin wählen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 
@@ -258,13 +279,13 @@ struct EventPickRow: View {
         let text = DeadlineText(calendar: model.calendar)
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(event.title + (event.isRecurring ? " ↻" : "")).lineLimit(2)
-                Text(timeText(text) + (model.calendarTitle(event.calendarID).map { " · " + $0 } ?? ""))
-                    .font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: event.title + (event.isRecurring ? " ↻" : ""))
+                WrappingTextLabel(text: timeText(text) + (model.calendarTitle(event.calendarID).map { " · " + $0 } ?? ""),
+                                  style: .caption1, color: UIColor(Color.secondaryText))
             }
-            Spacer()
             if isLinked { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
         }
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 
@@ -278,7 +299,7 @@ struct EventPickRow: View {
 
 // MARK: Preparation (DV1)
 
-/// "Vorbereitung · 6 h 30 geplant": the linked events of a deadline, "Termin zuordnen …" and swipe to unlink.
+/// The linked events of a deadline, their total duration and actions to link or unlink them.
 /// A tap on a row jumps to the event's day (`onSelect`).
 struct PreparationSection: View {
     @Environment(AppEnvironment.self) private var environment
@@ -307,11 +328,29 @@ struct PreparationSection: View {
             }
             NavigationLink("Termin zuordnen …") { EventLinkPicker(deadline: deadline, model: model) }
         } header: {
-            Text(summary.count > 0 ? String(localized: "Vorbereitung · \(CapacityText.duration(summary.minutes)) geplant")
-                                   : String(localized: "Vorbereitung"))
+            Text(DeadlineText(calendar: model.calendar).preparation(summary) ?? String(localized: "Zugeordnete Termine"))
         } footer: {
             Text("Die Termine bleiben in ihren Kalendern und zählen wie bisher als belegte Zeit.")
         }
+    }
+}
+
+/// The same deadline details are reachable from its card and from any linked preparation.
+struct DeadlinePreparationForm: View {
+    let deadline: ImportantDeadline
+    let model: PlanningModel
+    let onSelect: (CalendarEvent) -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                DeadlineRowLabel(deadline: deadline, model: model, showsPreparation: false)
+            }
+            PreparationSection(deadline: deadline, model: model, onSelect: onSelect)
+        }
+        .navigationTitle("Vorbereitung")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 }
 
@@ -323,21 +362,14 @@ struct PreparationSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    DeadlineRowLabel(deadline: deadline, model: model)
-                }
-                PreparationSection(deadline: deadline, model: model) { event in
-                    model.showDay(of: event)
-                    dismiss()
-                }
+            DeadlinePreparationForm(deadline: deadline, model: model) { event in
+                model.showDay(of: event)
+                dismiss()
             }
             .undoCapsuleHost(.sheet)
-            .navigationTitle("Vorbereitung")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }
 
@@ -354,20 +386,29 @@ struct EventLinkPicker: View {
     @State private var candidates: [CalendarEvent] = []
 
     var body: some View {
+        let items = filtered
         List {
-            Section(rangeTitle) {
-                ForEach(filtered) { event in
+            Section {
+                ForEach(items) { event in
                     Button { pick(event, linked: linkedIDs.contains(event.id)) } label: {
                         EventPickRow(event: event, model: model, isLinked: linkedIDs.contains(event.id))
                     }
                     .foregroundStyle(.primary)
                 }
-                if filtered.isEmpty { Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText) }
+                if items.isEmpty && search.isEmpty {
+                    Text("Keine Termine bis zur Deadline").foregroundStyle(.secondaryText)
+                }
+            } header: {
+                WrappingTextLabel(text: rangeTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             }
+        }
+        .overlay {
+            if items.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .scrollDismissesKeyboard(.interactively)
         .searchable(text: $search, prompt: "Termin suchen")
         .navigationTitle("Termin wählen")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: model.days) { refreshChoices() }
         .confirmationDialog(askingSeries.map { String(localized: "„\($0.title)“ wiederholt sich") } ?? "",
                             isPresented: Binding(get: { askingSeries != nil }, set: { if !$0 { askingSeries = nil } }),
@@ -464,7 +505,7 @@ struct DeadlinePickerSheet: View {
         NavigationStack {
             DeadlinePicker(event: event, model: model) { dismiss() }
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 }
@@ -472,6 +513,7 @@ struct DeadlinePickerSheet: View {
 /// The menu of a calendar event in list mode and in the all-day row (DL2): "Öffnen", "Als Deadline markieren" or
 /// "Markierung entfernen", "Zu Deadline zuordnen …", "Auf Frei setzen". Not in the hour grid, where holding moves.
 struct EventDeadlineMenu: View {
+    @Environment(AppEnvironment.self) private var environment
     let event: CalendarEvent
     let model: PlanningModel
     let onOpen: () -> Void
@@ -487,7 +529,7 @@ struct EventDeadlineMenu: View {
                     if model.needsUnmarkConfirmation(event) {
                         onConfirmUnmark()
                     } else {
-                        Task { await model.unmarkDeadline(event) }
+                        Task { await model.unmarkDeadline(event, undo: environment.undo) }
                     }
                 }
             } else {

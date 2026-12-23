@@ -83,6 +83,7 @@ struct DayPlanView: View {
                     // A bar, not a dot: the shape stays recognizable in the tinted rendering mode, where colors are lost.
                     RoundedRectangle(cornerRadius: 1.5).fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 3, height: 16)
                     Text(WidgetContent.time(item.start)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        .lineLimit(1).layoutPriority(1)
                     Text(item.title).font(.subheadline).lineLimit(1).privacySensitive()
                 }
                 .accessibilityElement(children: .combine)
@@ -103,7 +104,7 @@ struct DayPlanView: View {
         let deadlines = WidgetContent.deadlineFooter(content.deadlines)
         if deadlines != nil || content.habits != nil {
             HStack(spacing: 8) {
-                if let deadlines { Text(deadlines).font(.caption2.weight(.semibold)).foregroundStyle(.orange) }
+                if let deadlines { Text(deadlines).font(.caption2.weight(.semibold)).foregroundStyle(.orangeText) }
                 Spacer(minLength: 0)
                 if let habits = content.habits {
                     Text(WidgetContent.habitCounter(habits)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).privacySensitive()

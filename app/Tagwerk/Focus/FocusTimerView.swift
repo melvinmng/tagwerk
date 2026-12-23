@@ -30,7 +30,7 @@ struct FocusTimerView: View {
             .navigationTitle("Fokus-Timer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Schließen") { focus.isPresented = false } }
+                ToolbarItem(placement: .topBarLeading) { SheetToolbarButton(.close) { focus.isPresented = false } }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { FocusSettingsView() } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel(Text("Fokus-Einstellungen"))
@@ -168,12 +168,15 @@ struct FocusTimerView: View {
                     Text("Danach").font(.headline)
                     ForEach(rows) { row in
                         let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(DateText.time(startDate, calendar: calendar))
-                                .monospacedDigit()
-                                .foregroundStyle(.secondaryText)
+                        let layout = typeSize >= .xxLarge
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                        layout {
+                            Text(DateText.time(startDate, calendar: calendar)).font(.subheadline.weight(.semibold))
+                                .monospacedDigit().foregroundStyle(.secondaryText)
+                                .fixedSize(horizontal: true, vertical: false)
                             rowText(row, dayStart: dayStart, calendar: calendar)
-                            Spacer(minLength: 0)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -195,11 +198,10 @@ struct FocusTimerView: View {
         case .departure(let minutes):
             Label("Losfahren · \(minutes) min", systemImage: "car.fill")
         case .entry(let title, let endMinutes):
-            let startDate = dayStart.addingTimeInterval(TimeInterval(row.startMinutes * 60))
             let endDate = dayStart.addingTimeInterval(TimeInterval(endMinutes * 60))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(DateText.time(startDate, calendar: calendar))–\(DateText.time(endDate, calendar: calendar))")
+                Text("bis \(DateText.time(endDate, calendar: calendar))")
                     .font(.caption).foregroundStyle(.secondaryText)
             }
         }
@@ -237,6 +239,15 @@ struct FocusRing: View {
     let isPaused: Bool
     let endsAt: String?
     let diameter: Double
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    @ViewBuilder private var status: some View {
+        if isPaused {
+            Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
+        } else if let endsAt {
+            Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        }
+    }
 
     private var fraction: Double {
         guard phaseSeconds > 0 else { return 0 }
@@ -244,27 +255,26 @@ struct FocusRing: View {
     }
 
     var body: some View {
-        ZStack {
-            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
-            Circle()
-                .trim(from: 0, to: fraction)
-                .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 4) {
-                Text(FocusTimerText.clock(remainingSeconds))
-                    .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(1)
-                if isPaused {
-                    Text("Pausiert").font(.subheadline).foregroundStyle(.secondaryText)
-                } else if let endsAt {
-                    Text(endsAt).font(.subheadline).foregroundStyle(.secondaryText)
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 14)
+                Circle()
+                    .trim(from: 0, to: fraction)
+                    .stroke(isBreak ? Color.green : Color.accentColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 4) {
+                    Text(FocusTimerText.clock(remainingSeconds))
+                        .font(.system(size: diameter * 0.26, weight: .semibold, design: .rounded).monospacedDigit())
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    if !typeSize.isAccessibilitySize { status }
                 }
+                .padding(.horizontal, 24)
             }
-            .padding(.horizontal, 24)
+            .frame(width: diameter, height: diameter)
+            .padding(7)
+            if typeSize.isAccessibilitySize { status }
         }
-        .frame(width: diameter, height: diameter)
-        .padding(7)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(FocusTimerText.spoken(remainingSeconds)))
         .accessibilityValue(Text(isPaused ? String(localized: "Pausiert") : endsAt ?? ""))

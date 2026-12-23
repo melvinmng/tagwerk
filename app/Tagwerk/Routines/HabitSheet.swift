@@ -90,8 +90,8 @@ struct HabitSheet: View {
             .navigationTitle(habit == nil ? "Neue Gewohnheit" : "Gewohnheit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig", action: save).disabled(!canSave) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done, action: save).disabled(!canSave) }
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {

@@ -125,11 +125,12 @@ struct RepositoryPickerSheet: View {
             .textInputAutocapitalization(.never)
             .navigationTitle("Repository wählen")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func row(_ repository: String) -> some View {
@@ -140,13 +141,13 @@ struct RepositoryPickerSheet: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(parts.name)
+                    WrappingTextLabel(text: parts.name, bold: true)
                     if let owner = parts.owner {
-                        Text(owner).font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: owner, style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
                 Spacer()
-                if repository == selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                if repository == selected { Image(systemName: "checkmark").dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true) }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -242,16 +243,19 @@ struct ProjectPickerSheet: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Kein Projekt")
-                                    Text("Das Issue erscheint nur auf GitHub.").font(.caption).foregroundStyle(.secondaryText)
+                                    WrappingTextLabel(text: String(localized: "Kein Projekt"))
+                                    WrappingTextLabel(text: String(localized: "Das Issue erscheint nur auf GitHub."),
+                                                      style: .caption1, color: UIColor(Color.secondaryText))
                                 }
                                 Spacer()
-                                if draft.isEmpty { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                if draft.isEmpty { Image(systemName: "checkmark").dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true) }
                             }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .tint(.primary)
+                        .accessibilityLabel("Kein Projekt")
+                        .accessibilityValue("Das Issue erscheint nur auf GitHub.")
                         .accessibilityAddTraits(draft.isEmpty ? .isSelected : [])
                     }
                 }
@@ -282,17 +286,18 @@ struct ProjectPickerSheet: View {
             .textInputAutocapitalization(.never)
             .navigationTitle(draft.isEmpty ? String(localized: "Projekte") : String(localized: "Projekte (\(draft.count))"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         onDone(draft)
                         dismiss()
                     }
                 }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     private func row(_ project: ProjectInfo) -> some View {
@@ -303,18 +308,21 @@ struct ProjectPickerSheet: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(project.title)
+                    WrappingTextLabel(text: project.title, bold: true)
                     if !stages.isEmpty {
-                        Text("Status: \(stages.joined(separator: ", "))").font(.caption).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: String(localized: "Status: \(stages.joined(separator: ", "))"),
+                                          style: .caption1, color: UIColor(Color.secondaryText))
                     }
                 }
                 Spacer()
-                if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                if isSelected { Image(systemName: "checkmark").dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true) }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .tint(.primary)
+        .accessibilityLabel(project.title)
+        .accessibilityValue(stages.isEmpty ? "" : String(localized: "Status: \(stages.joined(separator: ", "))"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

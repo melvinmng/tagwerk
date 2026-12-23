@@ -41,15 +41,28 @@ struct TimeWithGodSection: View {
 
     private func row(title: String, symbol: String, detail: String?, isDone: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label(title, systemImage: symbol)
-                    if let detail { Text(detail).font(.subheadline).foregroundStyle(.secondaryText) }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: symbol)
+                    .foregroundStyle(Color.accentColor)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    WrappingTextLabel(text: title)
+                    if let detail {
+                        WrappingTextLabel(text: detail, style: .subheadline, color: UIColor(Color.secondaryText))
+                    }
                 }
-                Spacer()
-                if isDone { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).accessibilityHidden(true) }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                if isDone {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.green).accessibilityHidden(true)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .tint(.primary)
         // The name stays the label and the state is the value, so the row keeps its name with a state next to it.

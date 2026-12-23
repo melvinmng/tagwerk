@@ -58,7 +58,7 @@ struct ProductSearchView: View {
             .navigationTitle("Online suchen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen", action: close) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close, action: close) }
             }
             .sheet(item: $draft, onDismiss: {
                 if savedDraft { close() }

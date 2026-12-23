@@ -47,24 +47,15 @@ enum NoteAssistantEntry {
     }
 }
 
-/// The assistant button of the notes: the same purple glass circle as `AssistantButton`, outermost trailing.
+/// The assistant button of the notes: the same glass circle as `AssistantButton`, outermost trailing.
 struct NoteAssistantToolbarItems: ToolbarContent {
     let action: () -> Void
 
     var body: some ToolbarContent {
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: action) {
-                Image(systemName: "sparkles")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            .glassEffect(.regular.tint(.purple.opacity(0.75)).interactive(), in: .circle)
-            .contentShape(Circle())
-            .accessibilityLabel("Assistent")
-            .accessibilityHint("Öffnet ChatGPT für deine Notizen")
+            AssistantControl(action: action)
+                .accessibilityHint("Öffnet ChatGPT für deine Notizen")
         }
         .sharedBackgroundVisibility(.hidden)
     }

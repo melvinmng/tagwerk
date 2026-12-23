@@ -110,20 +110,47 @@ final class NoteLockUITests: NoteLockUITestCase {
         }
     }
 
+    func testFullSwipeAndUndoKeepTheLockAndHideTheTitleInTheNotice() throws {
+        openOwnNotes()
+        lockWithIntro(Self.giftTitle)
+        closeLock(onCard: Self.giftTitle)
+        let note = card(Self.giftTitle)
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        fullSwipeLeft(note)
+        XCTAssertTrue(note.waitForNonExistence(timeout: Self.timeout))
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", Self.giftTitle)).firstMatch.exists)
+        let draft = app.textFields["Neue Notiz"].firstMatch.exists
+            ? app.textFields["Neue Notiz"].firstMatch : app.textViews["Neue Notiz"].firstMatch
+        XCTAssertTrue(draft.waitForExistence(timeout: Self.timeout) && draft.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, draft.frame.minY)
+        try Self.exportLayout(app, screen: "Notizen › Rückgängig")
+        undo.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: Self.timeout))
+        closeLock(onCard: Self.giftTitle)
+        eventually("Undo exposed the locked note preview") {
+            note.label.contains("Gesperrt") && !note.label.contains(Self.giftPreview)
+        }
+    }
+
     /// A locked note in "Zuletzt gelöscht" is listed in Einstellungen › Notizen › Gesperrte Notizen like in the trash list: a tap
     /// does not open the editor, the swipe restores it.
-    func testTrashedLockedNoteDoesNotOpenAndCanBeRestored() {
+    func testTrashedLockedNoteDoesNotOpenAndCanBeRestored() throws {
         openOwnNotes()
         lockWithIntro(Self.giftTitle)
         choose("Löschen", onCard: Self.giftTitle)
         XCTAssertTrue(card(Self.giftTitle).waitForNonExistence(timeout: Self.timeout), "The note was not moved to the trash")
         app.navigationBars.buttons.firstMatch.tap()
         openNotesSettings()
+        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Rückgängig"].firstMatch.isHittable)
         let list = app.descendants(matching: .any)["notes.lock.list"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: Self.timeout), "The list of locked notes is missing")
         list.tap()
         let row = app.cells.containing(.staticText, identifier: Self.giftTitle).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The trashed locked note is not listed")
+        try Self.exportLayout(app, screen: "Notizen › Gesperrte Notizen")
         row.tap()
         XCTAssertFalse(app.navigationBars["Notiz"].waitForExistence(timeout: 2), "A trashed note opened in the editor")
         row.swipeRight()

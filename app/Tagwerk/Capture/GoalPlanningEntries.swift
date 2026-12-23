@@ -22,7 +22,7 @@ struct GoalPlanningEntries: View {
                 Button {
                     Task { await flow.start(.plan) }
                 } label: {
-                    Label("Ziele planen", systemImage: "sparkles")
+                    FormActionLabel("Ziele planen", systemImage: "sparkles", tint: .assistantAccent)
                 }
                 .disabled(!isSignedIn || flow.isPreparing)
                 .accessibilityIdentifier(AccessibilityID.GoalPlanning.planEntry)
@@ -31,7 +31,7 @@ struct GoalPlanningEntries: View {
                 Button {
                     Task { await flow.start(.review) }
                 } label: {
-                    Label("Fortschritt besprechen", systemImage: "chart.line.uptrend.xyaxis")
+                    FormActionLabel("Fortschritt besprechen", systemImage: "chart.line.uptrend.xyaxis", tint: .assistantAccent)
                 }
                 .disabled(!isSignedIn || flow.isPreparing)
                 .accessibilityIdentifier(AccessibilityID.GoalPlanning.reviewEntry)

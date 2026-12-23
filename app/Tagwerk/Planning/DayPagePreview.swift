@@ -42,15 +42,7 @@ struct WeekPagePreview: View {
                 }
                 ForEach(plans) { plan in
                     VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(plan.day.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day()))
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(CapacityText.summaryWithUntimed(plan.capacity)).font(.caption)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
-                        }
-                        CapacityBar(capacity: plan.capacity)
+                        WeekDayHeader(plan: plan, calendar: model.calendar, isToday: plan.day == model.today)
                         weekRows(of: plan)
                     }
                 }
@@ -71,9 +63,7 @@ struct WeekPagePreview: View {
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
         VStack(alignment: .leading, spacing: 8) {
             ForEach(content.allDay) { event in
-                TimelineLine(time: "", title: event.title, detail: String(localized: "Ganztägig"), color: event.isBusy ? .blue : .gray) {
-                    EmptyView()
-                }
+                TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
             }
             ForEach(content.timed) { entry in
                 if let taskID = entry.taskID {

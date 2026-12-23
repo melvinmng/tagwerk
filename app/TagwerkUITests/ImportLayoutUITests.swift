@@ -1,0 +1,112 @@
+import XCTest
+
+/// Inspect the real import forms with in-process fixtures. No item is saved to a shared container.
+final class ImportLayoutUITests: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
+    private func inspect(_ target: String, title: String) throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "share.\(target)"])
+        let bar = app.navigationBars[title].firstMatch
+        guard bar.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing import preview for \(target)")
+            return
+        }
+        let cancel = bar.buttons["Abbrechen"].firstMatch
+        eventually("Cannot close import for \(target)") { cancel.exists && cancel.isHittable }
+        if target == "note" || target == "task" {
+            let actionName = target == "note" ? "Sichern" : "Hinzufügen"
+            let confirm = bar.buttons[actionName].firstMatch
+            guard confirm.waitForExistence(timeout: Self.timeout) else {
+                return XCTFail("Missing \(actionName) in \(title)")
+            }
+            XCTAssertEqual(cancel.label, "Abbrechen")
+            XCTAssertEqual(confirm.label, actionName)
+            XCTAssertFalse(cancel.frame.intersects(confirm.frame))
+        }
+        if target == "task" || target == "mailTask" {
+            let titleField = app.textFields["Titel"].firstMatch
+            let field = titleField.exists ? titleField : app.textViews["Titel"].firstMatch
+            guard field.waitForExistence(timeout: Self.timeout) else {
+                return XCTFail("Missing multiline title in shared task")
+            }
+            XCTAssertEqual(field.value as? String, "Planning the spring picnic with the whole team")
+            XCTAssertGreaterThan(field.frame.height, 35)
+        }
+        try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
+        cancel.tap()
+        waitUntilGone(bar)
+    }
+
+    private func reviewImport(_ page: String, row: String, title: String, largeText: Bool = false) throws {
+        var arguments = ["-TagwerkUITestScreen", "layout.\(page)"]
+        if largeText { arguments += ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] }
+        launchApp(extraArguments: arguments)
+        waitFor("2 · Vorschau")
+        let detail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+        scrollTo(detail)
+        try Self.exportLayout(app, screen: "Notion › Vorschau \(page)")
+        detail.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Notion › \(title)", for: [.textClipped])
+    }
+
+    func testJournalConflicts() throws {
+        try reviewImport("journalReview", row: "Text an bestehende Einträge anhängen", title: "1 Tag mit Eintrag")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Finish the reading notes")).firstMatch.exists)
+    }
+
+    func testJournalWithoutDate() throws {
+        try reviewImport("journalReview", row: "Ohne erkennbares Datum", title: "Ohne erkennbares Datum")
+    }
+
+    func testBibleStudyWithoutBook() throws {
+        try reviewImport("bookReview", row: "Kein Bibelbuch", title: "Kein Bibelbuch", largeText: true)
+    }
+
+    func testImportSummary() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.importSummary"])
+        waitFor("3 · Ergebnis")
+        XCTAssertTrue(app.buttons["Zum Tagebuch"].firstMatch.exists)
+        try AuditAllowlist.audit(app, screen: "Notion › Ergebnis", for: [.textClipped])
+    }
+
+    func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
+    func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
+    func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }
+    func testSharedShoppingList() throws { try inspect("shopping", title: "Einkauf") }
+    func testSharedRecipe() throws { try inspect("recipe", title: "Rezept hinzufügen") }
+}
+
+final class SetupLayoutUITests: UITestCase {
+    func testRestartSetupAndSkipAvailableSteps() throws {
+        tab("Einstellungen")
+        let restart = app.buttons["Einrichtung erneut starten"].firstMatch
+        scrollTo(restart, maxSwipes: 16)
+        restart.tap()
+        let setup = app.navigationBars["Willkommen"].firstMatch
+        XCTAssertTrue(setup.waitForExistence(timeout: Self.timeout))
+        for number in 1...6 {
+            let title = app.staticTexts["setup.title.\(number)"].firstMatch
+            // A previously connected account or an existing notification grant can skip the last steps.
+            if number >= 5 && !title.waitForExistence(timeout: 2) { continue }
+            XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "Missing setup step \(number)")
+            try AuditAllowlist.audit(app, screen: "Einrichtung \(number)", for: [.textClipped])
+            let skip = app.buttons["Überspringen"].firstMatch
+            scrollTo(skip)
+            if number == 1 {
+                let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Alle Schritte")).firstMatch
+                scrollTo(all)
+                all.tap()
+                let lastStep = app.descendants(matching: .any)["setup.overview.6"].firstMatch
+                scrollTo(lastStep)
+                XCTAssertTrue(lastStep.label.contains("Benachrichtigungen"))
+                try Self.exportLayout(app, screen: "Einrichtung › Alle Schritte")
+                all.tap()
+                waitUntilScreenIsStable()
+            }
+            skip.tap()
+            waitUntilGone(title)
+        }
+        waitUntilGone(setup)
+    }
+}

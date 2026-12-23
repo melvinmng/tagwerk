@@ -5,6 +5,11 @@ import TagwerkCore
 struct DeadlineText {
     let calendar: Calendar
 
+    /// The input is chronological. Always show imminent deadlines and those on the selected day.
+    static func previewCount(_ deadlines: [ImportantDeadline], through day: PlanDay) -> Int {
+        min(deadlines.count, max(2, deadlines.prefix { $0.day <= day }.count))
+    }
+
     /// "Stundenplan, 10:00" for a marked event (the mark "markiert" is `badge`), "Kalender Uni-Fristen" for a deadline
     /// calendar event, "P1" or "Epic" for tasks; the time follows when known.
     func detail(_ deadline: ImportantDeadline, calendarName: String?) -> String {

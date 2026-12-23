@@ -11,7 +11,7 @@ struct GoalPlanningSettingsSection: View {
             Button {
                 Task { await environment.goalPlanning.start(.plan) }
             } label: {
-                Label("Ziele planen", systemImage: "sparkles")
+                FormActionLabel("Ziele planen", systemImage: "sparkles", tint: .assistantAccent)
             }
             .disabled(!environment.ai.isSignedIn || environment.goalPlanning.isPreparing)
             .accessibilityIdentifier(AccessibilityID.GoalPlanning.planEntry)

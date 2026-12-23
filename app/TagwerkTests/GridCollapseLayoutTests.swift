@@ -23,6 +23,18 @@ struct GridCollapseLayoutTests {
         return GridCollapse.collapses(columnCount: columnCount, availableWidth: Double(entriesWidth), minimumColumnWidth: Double(minimum))
     }
 
+    @MainActor
+    @Test func narrowEntryShowsCompleteTimeValues() {
+        let font = UIFont.systemFont(ofSize: 11)
+        func detail(width: CGFloat, start: String? = "11:33") -> String {
+            TimelineEntryFit.visibleDetail("11:33–12:03", suffix: " · Deadline", start: start, width: width, font: font)
+        }
+        #expect(detail(width: 200) == "11:33–12:03 · Deadline")
+        #expect(detail(width: 78) == "11:33–12:03")
+        #expect(detail(width: 45) == "11:33")
+        #expect(detail(width: 45, start: nil) == "11:33–12:03")
+    }
+
     @Test func demoOverlap_needsThreeColumns() {
         #expect((columns(for: demoOverlap).max() ?? 0) + 1 == 3)
         #expect(overlapGroups(for: demoOverlap) == [[0, 1, 2]])
@@ -43,9 +55,86 @@ struct GridCollapseLayoutTests {
         #expect(!collapses(columnCount: 1, windowWidth: 390, size: size))
     }
 
+    @Test(arguments: [0, 40, 82, 83, 140, CGFloat.infinity])
+    func transientWidthsKeepFiniteEntryFrames(windowWidth: CGFloat) {
+        let available = TimelineGridMetrics.entriesWidth(gridWidth: windowWidth, scaledLabelWidth: 76)
+        #expect(available >= 0 && available.isFinite)
+        for columnCount in 1...4 {
+            let width = TimelineGridMetrics.blockWidth(available / CGFloat(columnCount))
+            #expect(width >= 0 && width <= available)
+        }
+        if windowWidth == 140 { #expect(TimelineGridMetrics.blockWidth(available) == 56) }
+    }
+
     @Test func labelColumn_isCappedSoTheEntriesKeepTheirRoom() {
         // At the largest text size the label column grows to its cap and no further.
         let uncapped = TimelineGridMetrics.entriesWidth(gridWidth: 402, scaledLabelWidth: 500)
         #expect(uncapped == 402 - TimelineGridMetrics.hourLabelWidthLimit - TimelineGridMetrics.labelGap)
+    }
+
+    @MainActor
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge])
+    func overlappingEntriesFitTheirSlotIncludingTheHeadline(size: UIContentSizeCategory) {
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        for quarters in 1...8 {
+            let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let fit = CollapsedGroupFit(height: height, caption: font)
+            let header = UIFont.systemFont(ofSize: fit.pointSize, weight: .semibold)
+            let used = 2 * fit.inset + ceil(header.lineHeight) + CGFloat(fit.slots) * (ceil(font.lineHeight) + 1)
+            #expect(used <= height)
+            #expect((0...6).contains(fit.inset))
+            if quarters == 1 { #expect(fit.slots == 0) }
+            if quarters >= 4 { #expect(fit.pointSize == floor(font.pointSize)) }
+        }
+    }
+
+    @MainActor
+    @Test func largeEventTitlesKeepTheWholeWidthWhenTheTimeFitsBelow() {
+        let font = UIFont.systemFont(ofSize: 30)
+        let preferred = TimelineEntryFit.detailFont(height: 124, titleLine: 40, preferred: font)
+        #expect(preferred.pointSize == font.pointSize)
+        let hour = TimelineGridMetrics.hourHeight - 1
+        let fitted = TimelineEntryFit.detailFont(height: hour, titleLine: 40, preferred: font)
+        #expect(fitted.pointSize >= 14)
+        #expect(fitted.pointSize < font.pointSize)
+        #expect(40 + ceil(fitted.lineHeight) + 3 <= hour)
+        #expect(TimelineEntryFit(height: hour, titleLine: 40, detailLine: fitted.lineHeight).titleLines == 1)
+        let short = TimelineEntryFit.detailFont(height: 32, titleLine: 40, preferred: font)
+        #expect(TimelineEntryFit(height: 32, titleLine: 40, detailLine: short.lineHeight).inline)
+    }
+
+    @Test func oneQuarterOfAnHour_usesOneVisualLineAndStaysInsideItsSlot() {
+        let height = TimelineGridMetrics.quarterHourHeight
+        #expect(height * 4 == TimelineGridMetrics.hourHeight)
+        let fit = TimelineEntryFit(height: height, titleLine: 15, detailLine: 14)
+        #expect(fit.inline)
+        #expect(fit.verticalInset == 0)
+    }
+
+    @MainActor
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge, .accessibilityExtraExtraExtraLarge])
+    func entryLabelsOnlyUseCompleteLines(size: UIContentSizeCategory) {
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        var previousLines = 0
+        for quarters in 1...8 {
+            let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let font = TimelineEntryFit.titleFont(height: height, preferred: caption)
+            let title = ceil(font.lineHeight)
+            #expect(font.pointSize >= caption.pointSize * 0.85)
+            if quarters <= 3 || quarters >= 5 { #expect(font.pointSize == caption.pointSize) }
+            let detail = ceil(TimelineEntryFit.detailFont(height: height, titleLine: title, preferred: preferred).lineHeight)
+            let fit = TimelineEntryFit(height: height, titleLine: title, detailLine: detail)
+            if quarters == 4 { #expect(!fit.inline) }
+            #expect(fit.titleLines >= previousLines)
+            #expect((0...6).contains(fit.verticalInset))
+            if !fit.inline {
+                #expect(2 * fit.verticalInset + CGFloat(fit.titleLines) * title + 1 + detail <= height)
+            }
+            previousLines = fit.titleLines
+        }
+        #expect(previousLines >= 1)
     }
 }

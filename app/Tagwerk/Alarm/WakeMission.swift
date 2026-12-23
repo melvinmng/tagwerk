@@ -20,14 +20,12 @@ struct WakeMission: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
-                        .multilineTextAlignment(.center)
                     if index < steps.count {
                         let step = steps[index]
-                        Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline)
+                        challengeHeader
                         if steps.count > 12 {
                             ProgressView(value: Double(index + 1), total: Double(steps.count)).accessibilityHidden(true)
-                        } else {
+                        } else if steps.count > 1 {
                             HStack(spacing: 4) {
                                 ForEach(steps.indices, id: \.self) { position in
                                     Capsule().fill(position <= index ? Daylight.gold : Color.white.opacity(0.25))
@@ -35,7 +33,9 @@ struct WakeMission: View {
                                 }
                             }.accessibilityHidden(true)
                         }
-                        Text(step.kind.name).font(.title.bold()).multilineTextAlignment(.center)
+                        Label(step.kind.name, systemImage: step.kind.symbol)
+                            .font(.title2.bold()).multilineTextAlignment(.center)
+                            .accessibilityLabel(step.kind.name)
                             .accessibilityAddTraits(.isHeader)
                         WakePuzzle(step: step) {
                             guard !finishing else { return }
@@ -43,12 +43,16 @@ struct WakeMission: View {
                         }
                         .id(index).id(step.id)
                         if step.kind != .math {
-                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(.bordered)
+                            Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
                         }
-                    } else { Button("Ich bin wach") { finish() }.buttonStyle(.borderedProminent) }
+                    } else {
+                        Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+                        Button("Ich bin wach") { finish() }
+                            .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(Daylight.ink)
+                    }
                     if let issue { Text(issue) }
                     if !run.preview && run.plan.options.limit > 0 {
-                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
+                        Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
                     }
                 }
                 .frame(maxWidth: 480)
@@ -61,11 +65,15 @@ struct WakeMission: View {
             .tint(Daylight.gold)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Notausstieg", role: .destructive) { exiting = true }
-                        .disabled(finishing)
-                        .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
-                            Button("Beenden", role: .destructive) { finish(emergency: true) }
-                        }
+                    Button(role: .destructive) {
+                        exiting = true
+                    } label: {
+                        Text("Notausstieg").foregroundStyle(Daylight.emergency)
+                    }
+                    .disabled(finishing)
+                    .confirmationDialog("Wecker ohne weitere Prüfung beenden?", isPresented: $exiting) {
+                        Button("Beenden", role: .destructive) { finish(emergency: true) }
+                    }
                 }
             }
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
@@ -87,6 +95,23 @@ struct WakeMission: View {
         .onDisappear { player?.stop() }
     }
 
+    private var challengeHeader: some View {
+        let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+        let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                progress.fixedSize()
+            }
+            VStack(spacing: 4) {
+                title
+                progress
+            }
+            .multilineTextAlignment(.center)
+        }
+    }
+
     private func finish(snooze: Bool = false, emergency: Bool = false) {
         guard !finishing else { return }
         finishing = true
@@ -99,6 +124,30 @@ struct WakeMission: View {
                 finishing = false
             }
         }
+    }
+}
+
+/// Keep the same contrast throughout the gradient, including in the lower half of a scrolled challenge.
+private struct NightActionStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Daylight.gold)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 48)
+            .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Daylight.gold.opacity(0.42)))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// A disabled answer has its own subdued fill. The memory pattern must still be legible before taps are allowed.
+private struct NightPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
@@ -118,9 +167,8 @@ struct WakePuzzle: View {
         let objects = HomeObject.allCases.filter { step.targets.contains($0) }
         return objects.isEmpty ? nil : objects[seed % objects.count]
     }
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var level: Int { step.difficulty }
-    private var first: Int { left + (level - 1) * 13 }
-    private var second: Int { right * level }
     @State private var shapeAid = false
 
     private var correction: String {
@@ -137,23 +185,33 @@ struct WakePuzzle: View {
             case .colors, .memory: grid
             case .typing: input(step.phrase, solution: step.phrase)
             case .math:
-                if level < 4 { input("\(first) + \(second)", solution: String(first + second)) }
-                else { input("\(first) × \(right)", solution: String(first * right)) }
+                let question = step.calculation(left: left, right: right)
+                input(question.prompt, solution: question.answer)
             case .symbol:
                 let plus = seed.isMultiple(of: 2)
-                Text("\(first)  ?  \(second) = \(plus ? first + second : first - second)").font(.largeTitle.bold()).monospacedDigit()
-                HStack {
+                Text(step.missingSign(left: left, right: right, plus: plus))
+                    .font(.largeTitle.bold()).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 2 : 4)
+                LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(["+", "−", "×", "÷"], id: \.self) { sign in
                         Button { check(sign == (plus ? "+" : "−")) } label: {
-                            Text(sign).font(.title.bold()).frame(maxWidth: .infinity, minHeight: 52)
-                        }.buttonStyle(.bordered)
+                            Text(sign)
+                                .font(.title.bold())
+                                .foregroundStyle(Daylight.ink)
+                                .frame(maxWidth: .infinity, minHeight: 56)
+                                .padding(.vertical, 6)
+                                .background(Daylight.answerSurface, in: RoundedRectangle(cornerRadius: 16))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(NightPressStyle())
+                        .accessibilityIdentifier("wake.sign." + sign)
                     }
                 }
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
             case .beat: BeatChallenge(level: level, pass: pass)
             case .photo, .code, .hunt:
-                Image(systemName: step.kind == .code ? "barcode.viewfinder" : "viewfinder")
-                    .font(.system(size: 68)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
                 if let target {
                     Text("Fotografiere diesen Gegenstand").font(.headline)
                     Text(target.name).font(.largeTitle.bold())
@@ -170,7 +228,7 @@ struct WakePuzzle: View {
                         Text("\(repetitions) von \(step.captureGoal)").font(.headline.monospacedDigit())
                     }
                 }
-                WakeCaptureButton(title: String(localized: "Kamera öffnen")) { bytes in
+                WakeCaptureButton(title: String(localized: "Kamera öffnen"), onNightBackground: true) { bytes in
                     let goal = target
                     let valid = await Task.detached { [step] in
                         switch step.kind {
@@ -204,20 +262,29 @@ struct WakePuzzle: View {
                 Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
                     .foregroundStyle(Daylight.gold)
             }
-            TextField("Antwort", text: $answer)
+            TextField("Antwort", text: $answer, prompt: Text("Antwort").foregroundStyle(Daylight.nightHint))
                 .font(.title2.monospacedDigit()).multilineTextAlignment(.center)
-                .padding().background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                .foregroundStyle(.white)
+                .padding()
+                .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
                 .overlay {
-                    if failed { RoundedRectangle(cornerRadius: 16).strokeBorder(Daylight.gold, lineWidth: 2) }
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(failed ? Daylight.gold : Daylight.nightHint.opacity(0.7), lineWidth: failed ? 2 : 1)
+                        .allowsHitTesting(false)
                 }
                 .onChange(of: answer) { _, value in if !value.isEmpty || step.kind == .typing { failed = false } }
                 .textFieldStyle(.plain).autocorrectionDisabled()
                 .keyboardType(step.kind == .math ? .numberPad : .default)
                 .onSubmit { check(answer == solution) }
             Button { check(answer == solution) } label: {
-                Text("Prüfen").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(.borderedProminent).foregroundStyle(Daylight.ink)
-                .disabled(answer.isEmpty)
+                Text("Prüfen").font(.headline)
+                    .foregroundStyle(answer.isEmpty ? Daylight.nightHint : Daylight.ink)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background(answer.isEmpty ? Daylight.nightControl : Daylight.gold, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(NightPressStyle())
+            .disabled(answer.isEmpty)
         }
     }
 
@@ -235,11 +302,14 @@ struct WakePuzzle: View {
             if memory && showing {
                 Text("Merke dir die markierten Felder.")
             } else {
-                Text("Noch \(goals.count - marked.count) Felder antippen").font(.headline)
+                let remaining = goals.count - marked.count
+                Text(remaining == 1 ? String(localized: "Noch ein Feld antippen") : String(localized: "Noch \(remaining) Felder antippen"))
+                    .font(.headline)
             }
             if !memory {
                 Text("Finde die goldenen Felder.")
                 Toggle("Formhilfe", isOn: $shapeAid)
+                    .toggleStyle(.switch).tint(Daylight.gold)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5)) {
                 ForEach(0..<25, id: \.self) { cell in
@@ -257,7 +327,9 @@ struct WakePuzzle: View {
                                 if marked.contains(cell) { Image(systemName: "checkmark").foregroundStyle(Daylight.ink) }
                                 else if lit && (memory || shapeAid) { Image(systemName: "diamond.fill").foregroundStyle(Daylight.ink) }
                             }
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
+                    .buttonStyle(NightPressStyle())
                     .accessibilityLabel("Feld \(cell + 1)")
                     .accessibilityValue(marked.contains(cell) ? Text("Ausgewählt") : lit ? Text("Gold") : Text(""))
                     .disabled(memory && showing)

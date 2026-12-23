@@ -82,7 +82,7 @@ public enum NoteHTMLRenderer {
         <meta http-equiv="Content-Security-Policy" content="\(contentSecurityPolicy)">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
-        :root { color-scheme: \(scheme); --text: #1c1c1e; --muted: #6c6c70; --line: #d1d1d6; --code: #f2f2f7; --accent: #0a84ff; }
+        :root { color-scheme: \(scheme); --text: #1c1c1e; --muted: #6c6c70; --line: #d1d1d6; --code: #f2f2f7; --accent: #065cb3; --on-accent: #fff; }
         \(colorScheme == .dark ? ":root { " + Self.darkVariables + " }" : "")
         \(colorScheme == .system ? "@media (prefers-color-scheme: dark) { :root { " + Self.darkVariables + " } }" : "")
         html { -webkit-text-size-adjust: 100%; }
@@ -99,6 +99,7 @@ public enum NoteHTMLRenderer {
         .task-mark { color: var(--muted); font-size: .85em; }
         a { color: var(--accent); text-decoration: none; }
         a.e { color: inherit; text-decoration: none; -webkit-touch-callout: none; }
+        body > p:first-child > a.e:first-child:has(+ br) { font-size: 1.24em; font-weight: 650; line-height: 1.65; }
         a.e.block { display: block; }
         a.e.tail { display: block; min-height: 50vh; }
         a.img { display: inline-block; max-width: 100%; }
@@ -108,7 +109,7 @@ public enum NoteHTMLRenderer {
                      vertical-align: top; margin: calc((1.45em - 44px) / 2) calc(.4em + (1.1em - 44px) / 2) calc((1.45em - 44px) / 2) calc((1.1em - 44px) / 2); }
         a.task-box .box { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.1em; height: 1.1em;
                           border: 2px solid var(--muted); border-radius: .3em; font-size: 1em; line-height: 1; color: #fff; }
-        a.task-box[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); font-size: .8em; font-weight: 700; }
+        a.task-box[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: .8em; font-weight: 700; }
         a.file { display: inline-block; padding: .1em .6em; border: 1px solid var(--line); border-radius: 1em; }
         a.chip { display: inline-flex; align-items: center; gap: .5em; min-height:44px; box-sizing: border-box; padding: 0 .8em; margin: .2em .4em .2em 0; max-width: 100%;
                  background: var(--code); border: 1px solid var(--line); border-radius: 10px; color: var(--text); }
@@ -144,7 +145,7 @@ public enum NoteHTMLRenderer {
         """
     }
 
-    private static let darkVariables = "--text: #f2f2f7; --muted: #aeaeb2; --line: #48484a; --code: #2c2c2e; --accent: #0a84ff;"
+    private static let darkVariables = "--text: #f2f2f7; --muted: #aeaeb2; --line: #48484a; --code: #2c2c2e; --accent: #79baff; --on-accent: #151519;"
 
     /// Where the page loads the picture of an attachment from. `version` goes into the query, which the app ignores, so an
     /// edited picture under the same ID reaches the page as new content.

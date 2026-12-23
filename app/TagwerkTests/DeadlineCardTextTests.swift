@@ -18,6 +18,18 @@ struct DeadlineCardTextTests {
                           calendarID: "timetable")
     }
 
+    @Test func previewKeepsEveryImminentDeadlineAndAtLeastTwoWhenAvailable() {
+        let deadlines = [0, 0, 1, 3, 10].enumerated().map { index, offset in
+            ImportantDeadline(id: "task:\(index)", title: "Bericht", day: today.adding(days: offset, calendar: calendar),
+                              time: nil, kind: .priorityOne, taskID: nil, eventID: nil)
+        }
+        #expect(DeadlineText.previewCount([], through: today) == 0)
+        #expect(DeadlineText.previewCount([deadline(.epic)], through: today) == 1)
+        #expect(DeadlineText.previewCount(Array(deadlines.suffix(3)), through: today) == 2)
+        #expect(DeadlineText.previewCount(deadlines, through: today.adding(days: 1, calendar: calendar)) == 3)
+        #expect(DeadlineText.previewCount(deadlines, through: today.adding(days: 3, calendar: calendar)) == 4)
+    }
+
     @Test func kindTextNamesCalendarAndMark() {
         let marked = deadline(.markedEvent, time: at(27, 10))
         let text = DeadlineText(calendar: calendar)

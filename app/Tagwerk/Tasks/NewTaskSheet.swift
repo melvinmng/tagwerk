@@ -17,6 +17,7 @@ struct NewTaskSheet: View {
 
     /// The project the task is created for (#348): the sheet opens with its source and fills what the project determines.
     private let destination: NewTaskDestination?
+    private let hasPrefilledTitle: Bool
 
     /// `prefilledTitle` only fills the title; source and the other fields stay as in any new task. Shared content and mails
     /// also fill the notes (the link goes on its own last line) and the due date; a date without a time sets no time.
@@ -27,6 +28,7 @@ struct NewTaskSheet: View {
         self.onCreated = onCreated
         self.onDiscard = onDiscard
         self.destination = destination
+        hasPrefilledTitle = prefilledTitle?.isEmpty == false
         _title = State(initialValue: prefilledTitle ?? "")
         _notes = State(initialValue: NewTaskPrefill.notes(text: prefilledNotes, url: prefilledURL) ?? "")
         let dueFields = NewTaskPrefill.dueFields(prefilledDue, calendar: model.calendar, fallback: Date())
@@ -140,7 +142,13 @@ struct NewTaskSheet: View {
                 }
 
                 Section {
-                    TextField("Titel", text: $title)
+                    if hasPrefilledTitle {
+                        TextField("Titel", text: $title, axis: .vertical)
+                            .lineLimit(1...4)
+                            .keyboardDoneButton()
+                    } else {
+                        TextField("Titel", text: $title)
+                    }
                     if target != .github {
                         TextField("Notiz", text: $notes, axis: .vertical).keyboardDoneButton()
                     }
@@ -213,8 +221,7 @@ struct NewTaskSheet: View {
                     Toggle("Fällig", isOn: $hasDue.animation())
                     if hasDue {
                         if target != .github { Toggle("Uhrzeit", isOn: $hasTime) }
-                        DatePicker("Datum", selection: $dueDate,
-                                   displayedComponents: hasTime ? [.date, .hourAndMinute] : [.date])
+                        FormDateTimePicker(title: "Datum", selection: $dueDate, includesTime: hasTime)
                             .environment(\.calendar, model.calendar)
                             .environment(\.timeZone, model.calendar.timeZone)
                     }
@@ -243,13 +250,13 @@ struct NewTaskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if remindersError != nil {
-                        Button("Fertig") { dismiss() }
+                        SheetToolbarButton(.done) { dismiss() }
                     } else {
-                        Button("Hinzufügen") { Task { await save() } }
+                        SheetToolbarButton(.add) { Task { await save() } }
                             .disabled(!canSave)
                     }
                 }
@@ -366,22 +373,32 @@ extension NewTaskSheet {
                     }
                 )
             } label: {
-                LabeledContent {
-                    Text(RecurrenceAvailability.draftRecurrence(recurrence, target: target, due: DueDate(year: dueDay.year, month: dueDay.month, day: dueDay.day))
-                        .map { RecurrenceText.summary($0, calendar: model.calendar) } ?? String(localized: "Nie"))
-                } label: {
-                    Label("Wiederholen", systemImage: "repeat")
-                }
+                let due = DueDate(year: dueDay.year, month: dueDay.month, day: dueDay.day)
+                let summary = RecurrenceAvailability.draftRecurrence(recurrence, target: target, due: due)
+                    .map { RecurrenceText.summary($0, calendar: model.calendar) } ?? String(localized: "Nie")
+                recurrenceLabel(value: summary, available: true)
             }
         case .unavailable(let reason):
-            LabeledContent {
-                Text(reason)
-            } label: {
-                Label("Wiederholen", systemImage: "repeat")
-            }
-            .foregroundStyle(.secondaryText)
-            .accessibilityHint(reason)
+            recurrenceLabel(value: reason, available: false)
         }
+    }
+
+    private func recurrenceLabel(value: String, available: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "repeat")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(available ? Color.accentColor : Color.secondaryText)
+                .accessibilityHidden(true)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Wiederholen"),
+                                  color: available ? .label : UIColor(Color.secondaryText))
+            } value: {
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Wiederholen")
+        .accessibilityValue(value)
     }
 
     private func label(for source: TaskSource) -> String {

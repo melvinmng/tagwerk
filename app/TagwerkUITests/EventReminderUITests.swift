@@ -56,9 +56,15 @@ final class EventReminderUITests: UITestCase {
         own.tap()
     }
 
-    func testEventRowOpensThePageAndStoresAChoice() {
+    func testEventRowOpensThePageAndStoresAChoice() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
+        let earlier = app.buttons["Beginn 15 Minuten früher"].firstMatch
+        let later = app.buttons["Beginn 15 Minuten später"].firstMatch
+        XCTAssertGreaterThanOrEqual(earlier.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+        XCTAssertFalse(earlier.frame.intersects(later.frame))
+        try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
         scrollTo(app.buttons["15 Minuten vorher"].firstMatch)
@@ -73,12 +79,13 @@ final class EventReminderUITests: UITestCase {
         eventually("The stored alarm is gone after reopening") { self.rowValue == "15 Minuten vorher" }
     }
 
-    func testOwnDistanceKeepsThePageOpenAndIsStoredOnce() {
+    func testOwnDistanceKeepsThePageOpenAndIsStoredOnce() throws {
         openSprechstunde()
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
         openOwnReminder()
         XCTAssertTrue(app.navigationBars["Eigene Erinnerung"].waitForExistence(timeout: Self.timeout), "The page for an own distance did not open")
+        try Self.exportLayout(app, screen: "Erinnerungen › Eigener Abstand")
         // The picker starts at "1 Stunde".
         tapButton("Hinzufügen")
         // Back on the selection page, the row of the new distance is selected; the detail sheet is not yet changed.
@@ -136,13 +143,14 @@ final class EventReminderUITests: UITestCase {
         tab("Planen", file: file, line: line)
     }
 
-    func testTimeBlockHasTheSameRow() {
+    func testTimeBlockHasTheSameRow() throws {
         waitFor("Sprechstunde")
         addTimeBlockToTheLiteratureTask()
         let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "The time block is not in the day")
         block.tap()
         XCTAssertTrue(app.navigationBars["Zeitblock"].waitForExistence(timeout: Self.timeout), "The sheet is not the sheet of a time block")
+        try Self.exportLayout(app, screen: "Planen › Zeitblock")
         revealReminderRow()
         XCTAssertEqual(rowValue, "Keine")
     }
@@ -152,8 +160,10 @@ final class EventReminderUITests: UITestCase {
     private func expandSheet(file: StaticString = #filePath, line: UInt = #line) {
         let bar = app.navigationBars["Erinnerungen"]
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page is not open", file: file, line: line)
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        if bar.frame.minY >= 150 {
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        }
         eventually("The sheet did not reach its full height", file: file, line: line) { bar.frame.minY < 150 }
     }
 
@@ -225,10 +235,11 @@ final class EventReminderUITests: UITestCase {
 
     /// The reminders of a deadline are a page of the navigation stack of the detail sheet, like those of every other event: a back
     /// button instead of "Abbrechen" and "Sichern", one row "Erinnerungen" and both lists on the page.
-    func testDeadlineRowOpensAPageNotASheet() {
+    func testDeadlineRowOpensAPageNotASheet() throws {
         openDeadline()
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: AccessibilityID.EventReminders.row).count, 1,
                        "The detail sheet of a deadline must have exactly one row \"Erinnerungen\"")
+        try Self.exportLayout(app, screen: "Planen › Deadline")
         reminderRow.tap()
         let page = app.navigationBars["Erinnerungen"]
         XCTAssertTrue(page.waitForExistence(timeout: Self.timeout), "The page did not open")

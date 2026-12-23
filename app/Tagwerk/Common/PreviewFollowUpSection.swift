@@ -9,9 +9,9 @@ struct PreviewFollowUpSection<Item: Identifiable & Equatable & Sendable>: View w
     let availability: FollowUpAvailability
     let place: DictationPlace
     let quickReplies: [String]
-    let placeholder: LocalizedStringKey
+    let placeholder: LocalizedStringResource
     /// What "Senden" sends, in the words of the function.
-    let footer: Text
+    let footer: LocalizedStringResource
     /// The chip text for the focused item, e.g. "Zu: Feta".
     let focusLabel: (Item) -> String
     let onSend: (String) -> Void
@@ -41,7 +41,7 @@ struct PreviewFollowUpSection<Item: Identifiable & Equatable & Sendable>: View w
             if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles").foregroundStyle(Color.secondaryText) }
         } footer: {
             // The footer of the section, not a row, in the tone of the other secondary texts (the system grey is too light in the light appearance).
-            if availability != .hidden { footer.foregroundStyle(.secondaryText) }
+            if availability != .hidden { WrappingTextLabel.footnote(footer) }
         }
     }
 }

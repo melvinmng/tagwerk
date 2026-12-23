@@ -17,8 +17,7 @@ struct AdviceRow: View {
                             Text(card.title).font(.footnote.weight(.semibold))
                             Text(model.rowSubtitle).font(.footnote).foregroundStyle(.secondaryText)
                         }
-                        // Up to three lines instead of cutting the text off.
-                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
                         .multilineTextAlignment(.leading)
                         Spacer(minLength: 4)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)

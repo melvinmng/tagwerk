@@ -12,6 +12,19 @@ final class FriendsManageUITests: FriendsUITestCase {
 
     private var statusText: XCUIElement { app.staticTexts[AccessibilityID.Friends.detailStatus] }
 
+    func testContactPickerListsTheDemoContacts() throws {
+        openFriends()
+        let add = app.buttons[AccessibilityID.Friends.addMenu]
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        add.tap()
+        tapButton(AccessibilityID.Friends.addFromContacts)
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Noah Berg"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Lea Hoffmann-Berg"].firstMatch.exists)
+        try AuditAllowlist.audit(app, screen: "Freunde › Kontakte", for: [.textClipped])
+    }
+
     func testAddPersonWithoutContact() {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addWithoutContact)
@@ -47,7 +60,7 @@ final class FriendsManageUITests: FriendsUITestCase {
         }
     }
 
-    func testDetailShowsHistoryAndDeletesAnEntry() {
+    func testDetailShowsHistoryAndDeletesAnEntry() throws {
         openFriends()
         openFriend("Jonas")
         let before = statusText.label
@@ -58,6 +71,8 @@ final class FriendsManageUITests: FriendsUITestCase {
         XCTAssertEqual(historyRows.count, 3, "The history of Jonas does not show his three entries")
         XCTAssertFalse(app.buttons[AccessibilityID.Friends.detailShowAll].exists, "\"Alle n Einträge\" shows for three entries")
         dragUntilClearOfBars(historyRows.firstMatch, towardsTopWhileAbsent: true, what: "The most recent meeting")
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Freunde › Verlauf")
         fullSwipeLeft(historyRows.firstMatch)
         eventually("The full swipe did not delete just the newest meeting") { self.historyRows.count == 2 && self.undoButton.exists }
         dragUntilClearOfBars(statusText, towardsTopWhileAbsent: true, what: "Contact status")

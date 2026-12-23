@@ -19,6 +19,8 @@ public protocol ReminderStore: AnyObject {
     /// `record.recurrence` is ignored, because its start follows the due date (plan §6, rule 1).
     func save(_ record: ReminderRecord, recurrence: FieldChange<Recurrence?>) throws -> ReminderRecord
     func delete(id: String) throws
+    /// Recreate the captured fields in the original list. The store assigns a new identity and creation time.
+    func restoreDeleted(_ record: ReminderRecord) throws
     func create(title: String, notes: String?, due: DueDate?, ekPriority: Int, listID: String?,
                 recurrence: Recurrence?) throws -> ReminderRecord
     /// Completion dates of reminders completed within `interval` in the given lists; `nil` means all lists.

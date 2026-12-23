@@ -1,0 +1,417 @@
+import XCTest
+
+/// Check the destination title and audit the settled page, without triggering a save, permission request or network call.
+class SecondaryLayoutTestCase: UITestCase {
+    override var launchesInSetUp: Bool { false }
+
+    func inspect(_ page: String, title: String, largeText: Bool = false) throws {
+        let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
+        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
+        let launch = Self.morningClockArguments + demo + contacts
+        launchApp(extraArguments: launch + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
+        let marker: XCUIElement
+        switch page {
+        case "monthTasks": marker = app.searchFields.firstMatch
+        case "morningRecord": marker = app.staticTexts["Kein Brain Dump an diesem Tag."].firstMatch
+        default: marker = app.navigationBars[title].firstMatch
+        }
+        guard marker.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing destination \(title) for \(page)")
+            return
+        }
+        if page == "planResult" {
+            // The same suggestion is also on the calendar underneath the sheet.
+            let rows = app.descendants(matching: .any).matching(identifier: "suggestion.row")
+            eventually("The planning result did not show the open suggestion") {
+                rows.allElementsBoundByIndex.contains { $0.isHittable && $0.label.contains("quarterly progress report") }
+            }
+        } else if page == "planDiscussion" {
+            XCTAssertTrue(app.staticTexts["Complete the quarterly progress report for the entire project"].firstMatch.exists)
+        }
+        let screen = page.hasPrefix("proposal") ? "Vorschlag › \(page)" : "Details › \(title)"
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
+    }
+}
+
+final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testTaskConflictShowsBothResolutionsAtLargeText() throws {
+        try inspect("taskConflict", title: "Aufgabe", largeText: true)
+        let keep = app.buttons["Meine Werte übernehmen"].firstMatch
+        let reload = app.buttons["Neu laden"].firstMatch
+        scrollTo(keep, maxSwipes: 16)
+        scrollTo(reload)
+        XCTAssertLessThanOrEqual(keep.frame.maxY, reload.frame.minY)
+        try Self.exportLayout(app, screen: "Aufgabe › Konflikt › Aktionen")
+    }
+
+    func testMissingDeadlineKeepsItsTitleWhenPickingAReplacement() throws {
+        try inspect("orphanedMark", title: "Deadlines", largeText: true)
+        let choose = app.buttons["deadline.reassign"].firstMatch
+        let remove = app.buttons["deadline.removeMark"].firstMatch
+        scrollTo(choose)
+        XCTAssertGreaterThanOrEqual(choose.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
+        XCTAssertFalse(choose.frame.intersects(remove.frame))
+        choose.tap()
+        XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
+        let original = app.staticTexts["deadline.original"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(original.label, "Complete the quarterly progress report for the entire project")
+        try AuditAllowlist.audit(app, screen: "Details › Deadline neu zuordnen", for: [.textClipped])
+    }
+
+    func testPlanningHistory() throws {
+        try inspect("planningHistory", title: "Diagnose")
+        XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)
+    }
+
+    func testLeftovers() throws { try inspect("leftovers", title: "Unerledigtes verschieben") }
+    func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
+    func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
+    func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
+    func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
+    func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
+    func testPlanResult() throws { try inspect("planResult", title: "Ergebnis der Planung") }
+    func testPlanDiscussion() throws {
+        try inspect("planDiscussion", title: "Alle Vorschläge besprechen")
+        for text in ["Alles früher am Tag", "Weniger am Abend", "Gleichmäßiger verteilen"] {
+            let option = app.buttons[text].firstMatch
+            XCTAssertTrue(option.isHittable)
+            XCTAssertGreaterThanOrEqual(option.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(option.frame.maxX, app.frame.maxX)
+        }
+        let message = app.textFields["followUp.message"].firstMatch
+        let send = app.buttons["followUp.send"].firstMatch
+        XCTAssertFalse(send.isEnabled)
+        message.tap()
+        message.typeText("Bitte erst ab 10 Uhr")
+        eventually("Keep the send action above the keyboard") {
+            let keyboard = self.app.keyboards.firstMatch
+            return keyboard.exists && send.isHittable && send.isEnabled && send.frame.maxY <= keyboard.frame.minY
+        }
+        try Self.exportLayout(app, screen: "Details › Planung besprechen mit Tastatur")
+    }
+    func testWorkingHours() throws { try inspect("workingHours", title: "Arbeitszeit an diesem Tag") }
+    func testMoveBlock() throws { try inspect("moveBlock", title: "Auf anderen Tag") }
+    func testPrepare() throws {
+        try inspect("prepare", title: "Vorbereitung", largeText: true)
+        let deadline = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH %@", "Complete the quarterly progress report for the entire project"
+        )).firstMatch
+        XCTAssertTrue(deadline.exists && deadline.isHittable)
+        XCTAssertGreaterThan(deadline.frame.height, 60)
+    }
+    func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
+    func testLinkDeadline() throws { try inspect("linkDeadline", title: "Deadline wählen") }
+    func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
+    func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
+    func testRecurrence() throws { try inspect("recurrence", title: "Wiederholung") }
+}
+
+final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testDailyLogAtLargeText() throws {
+        launchApp(extraArguments: Self.morningClockArguments + ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        tab("Erfassen")
+        let jump = app.buttons["Tagesprotokoll"].firstMatch
+        _ = scrollClearOfTabBar(jump, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX3-dark-Erfassen-Einträge")
+        jump.tap()
+        let meal = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2 Brötchen mit Käse")).firstMatch
+        eventually("The daily log did not scroll to the first meal") { meal.exists && meal.isHittable }
+        XCTAssertTrue(meal.label.contains("kcal"), "The estimate must remain associated with the meal")
+        try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Tagesprotokoll", for: [.textClipped])
+    }
+
+    func testMealItem() throws { try inspect("mealItem", title: "Muesli", largeText: true) }
+    func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
+    func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
+    func testWorkout() throws { try inspect("workout", title: "Training") }
+    func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
+    func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
+    func testMealConsent() throws { try inspect("mealConsent", title: "Mit ChatGPT schätzen") }
+    func testLabelConsent() throws { try inspect("labelConsent", title: "Etikett mit ChatGPT lesen") }
+    func testLookupConsent() throws { try inspect("lookupConsent", title: "Online-Suche in Open Food Facts", largeText: true) }
+    func testGoalConsent() throws { try inspect("goalConsent", title: "Ziele mit ChatGPT planen") }
+}
+
+final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testShoppingChanges() throws { try inspect("shoppingChanges", title: "Vorschlag von ChatGPT") }
+    func testTableKeepsNextCellVisible() throws {
+        try inspect("table", title: "Tabelle", largeText: true)
+        let next = app.buttons[AccessibilityID.NoteEditor.tableNext]
+        XCTAssertTrue(next.isHittable)
+        XCTAssertGreaterThanOrEqual(next.frame.width, 44)
+        let header = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 0)].firstMatch
+        XCTAssertEqual(header.value as? String, "Long column title for a narrow screen")
+        XCTAssertGreaterThan(header.frame.height, 60, "The header has no room to wrap")
+        next.tap()
+        let price = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 1)].firstMatch
+        eventually("The active column was not revealed above the keyboard") {
+            price.isHittable && price.frame.maxX <= self.app.frame.maxX && price.frame.maxY <= next.frame.minY
+        }
+        app.typeText("\n")
+        let date = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 2)].firstMatch
+        eventually("Return did not reveal the next column") {
+            date.isHittable && date.frame.maxX <= self.app.frame.maxX && date.frame.maxY <= next.frame.minY
+        }
+        XCTAssertEqual(price.value as? String, "Price")
+        try Self.exportLayout(app, screen: "Details › Tabelle nach Spaltenwechsel")
+    }
+
+    func testCollection() throws { try inspect("collection", title: "Sammlung") }
+
+    func testFocusWeekKeepsDailyTargetsAndIdentifiesEarlySessions() throws {
+        try inspect("focusWeek", title: "Sammlung", largeText: true)
+        let days = (0..<7).map { app.buttons["focus.collection.day.\($0)"].firstMatch }
+        for (index, day) in days.enumerated() {
+            guard day.exists else { return XCTFail("Missing day \(index)") }
+            XCTAssertGreaterThanOrEqual(day.frame.width, 43.5)
+            if index > 0 { XCTAssertLessThanOrEqual(days[index - 1].frame.maxX, day.frame.minX + 0.5) }
+        }
+        let first = days[0]
+        XCTAssertTrue(first.label.contains("2 Bausteine"))
+        XCTAssertTrue(first.label.contains("1 vorzeitig beendet"))
+        first.tap()
+        let summary = app.staticTexts["focus.collection.summary"].firstMatch
+        scrollTo(summary)
+        XCTAssertEqual(summary.label, first.label)
+        XCTAssertTrue(summary.label.contains("35 Minuten Fokus"))
+        try Self.exportLayout(app, screen: "AX3/dark Fokus › Tagesdetails")
+    }
+    func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
+    func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
+    func testGitHubContacts() throws {
+        try inspect("gitHubContacts", title: "GitHub-Kontakte", largeText: true)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
+        guard row.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing contact mapping") }
+        XCTAssertTrue(row.label.contains("Alex Weber"))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["@alex"].waitForExistence(timeout: Self.timeout))
+        let choose = app.buttons["Aus Kontakten auswählen …"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "GitHub › Kontakt zuordnen", for: [.textClipped])
+        choose.tap()
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "GitHub › Kontakt wählen", for: [.textClipped])
+    }
+    func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
+    func testCalculator() throws { try inspect("calculator", title: "Rechner") }
+    func testRecurring() throws { try inspect("recurring", title: "Wiederkehrend") }
+    func testSuggestions() throws { try inspect("suggestions", title: "Gewohnheiten auswählen", largeText: true) }
+    func testCategories() throws { try inspect("categories", title: "Kategorien") }
+    func testRecipeNotes() throws { try inspect("recipeNotes", title: "Andere Notiz wählen", largeText: true) }
+    func testBibleTime() throws { try inspect("bibleTime", title: "Zeit", largeText: true) }
+    func testIngredient() throws { try inspect("ingredient", title: "Zutat", largeText: true) }
+    func testBibleBook() throws {
+        try inspect("bibleBook", title: "Buch")
+        let search = app.searchFields.firstMatch
+        guard search.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing book search") }
+        search.tap()
+        search.typeText("Offb")
+        XCTAssertTrue(app.buttons["Offenbarung"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["1. Mose"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "Bible Study › Buchsuche")
+    }
+    func testVoiceDiagnostics() throws {
+        try inspect("voiceDiagnostics", title: "Sprachdienste")
+        let online = app.buttons["Sprachdienste prüfen"].firstMatch
+        scrollTo(online)
+        XCTAssertTrue(online.isHittable)
+        try AuditAllowlist.audit(app, screen: "Details › Online-Sprachdienste", for: [.textClipped])
+    }
+}
+
+final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
+    private func openChat(signedIn: Bool) {
+        let demo = signedIn ? ["-TagwerkDemoAI"] : []
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] + demo)
+        tab("Aufgaben")
+        onScreen(label: "Assistent").tap()
+        XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testNotesChatLeavesRoomForTheKeyboard() throws {
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark", "-TagwerkDemoAI"])
+        openNotes()
+        onScreen(label: "Assistent").tap()
+        let accept = app.buttons["Einverstanden"].firstMatch
+        XCTAssertTrue(accept.waitForExistence(timeout: Self.timeout))
+        scrollTo(accept, maxSwipes: 28)
+        accept.tap()
+        let context = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Notizen · ohne")).firstMatch
+        XCTAssertTrue(context.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
+        let input = app.textFields["chat.composer"].firstMatch
+        eventually("The message field is not reachable") { input.exists && input.isHittable }
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: Self.timeout))
+        input.typeText("Test")
+        let send = app.buttons["Senden"].firstMatch
+        eventually("The keyboard covers the note composer") {
+            input.value as? String == "Test" && input.isHittable && send.isHittable
+                && max(input.frame.maxY, send.frame.maxY) <= keyboard.frame.minY + 1
+        }
+        XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
+        XCTAssertTrue(context.label.contains("Bible Study"))
+        XCTAssertTrue(context.label.contains("Dream Log"))
+        try Self.exportLayout(app, screen: "AX3-dark-Notizen-Chat-Tastatur")
+    }
+
+    func testChatBeforeSigningIn() throws {
+        openChat(signedIn: false)
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Datenschutzhinweis"].firstMatch.isHittable)
+        try AuditAllowlist.audit(app, screen: "AX3/dark Chat › Vor der Anmeldung", for: [.textClipped])
+    }
+
+    func testVoiceIntroductionKeepsTheChatFieldReachable() throws {
+        openChat(signedIn: true)
+        let microphone = app.buttons["Sprechen"].firstMatch
+        let input = app.textFields["Nachricht …"].firstMatch
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
+        XCTAssertGreaterThanOrEqual(microphone.frame.height, 44)
+        XCTAssertEqual(microphone.frame.midY, input.frame.midY, accuracy: 3)
+        onScreen(label: "Sprechmodus starten").tap()
+        let cancel = app.buttons["Abbrechen"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus")
+        scrollTo(cancel)
+        XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus-Aktionen")
+        cancel.tap()
+        waitUntilGone(cancel)
+        XCTAssertTrue(app.buttons["Sprechmodus starten"].firstMatch.isHittable)
+    }
+
+    func testNoteChange() throws { try inspect("noteChange", title: "Reading list", largeText: true) }
+    func testMoveNotes() throws { try inspect("moveNotes", title: "Bewegen nach") }
+    func testRecipeLanguage() throws { try inspect("recipeLanguage", title: "Rezept übersetzen") }
+    func testChecklist() throws { try inspect("checklist", title: "Neuer Punkt", largeText: true) }
+    func testGitHubSignIn() throws { try inspect("gitHubLogin", title: "GitHub", largeText: true) }
+
+    func testRestoreComparison() throws {
+        try inspect("restoreComparison", title: "Wiederherstellen")
+        let warning = app.descendants(matching: .any)["restore.financeWarning"].firstMatch
+        scrollTo(warning)
+        let protect = app.buttons["restore.protect"].firstMatch
+        scrollTo(protect)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, protect.frame.minY)
+        let replace = app.buttons["restore.replace"].firstMatch
+        scrollTo(replace)
+        XCTAssertLessThanOrEqual(protect.frame.maxY, replace.frame.minY)
+        XCTAssertGreaterThanOrEqual(protect.frame.height, 44)
+        try AuditAllowlist.audit(app, screen: "Details › Wiederherstellung vor dem Ersetzen", for: [.textClipped])
+    }
+
+    func testBackupPassword() throws {
+        try inspect("backupPassword", title: "Passwort festlegen")
+        let password = app.secureTextFields["Passwort"].firstMatch
+        let repeatField = app.secureTextFields["Passwort wiederholen"].firstMatch
+        let action = app.buttons["Verschlüsselung einschalten"].firstMatch
+        XCTAssertTrue(password.isHittable && repeatField.isHittable)
+        XCTAssertLessThanOrEqual(password.frame.maxY, repeatField.frame.minY)
+        scrollTo(action)
+        XCTAssertFalse(action.isEnabled)
+        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+    }
+    func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort", largeText: true) }
+    func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
+    func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
+    func testNoteConsent() throws { try inspect("noteConsent", title: "Notiz mit ChatGPT auswerten") }
+    func testAssistantNotes() throws { try inspect("assistantNotes", title: "Notizen mit ChatGPT", largeText: true) }
+    func testSortConsent() throws { try inspect("sortConsent", title: "Mit ChatGPT sortieren") }
+    func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
+    func testMailConsent() throws { try inspect("mailConsent", title: "Mails von ChatGPT zusammenfassen") }
+    func testParked() throws { try inspect("parked", title: "Geteilt") }
+}
+
+/// Each draft opens the actual adjustment form. No call is pending and no action is confirmed.
+final class ProposalLayoutUITests: SecondaryLayoutTestCase {
+    private func checkField(_ id: String, contains text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.descendants(matching: .any)[id].firstMatch
+        guard field.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing field \(id)", file: file, line: line)
+        }
+        XCTAssertTrue((field.value as? String ?? "").contains(text), file: file, line: line)
+        XCTAssertGreaterThan(field.frame.height, 45, file: file, line: line)
+    }
+
+    private func checkMomentPosition(file: StaticString = #filePath, line: UInt = #line) {
+        let date = app.descendants(matching: .any)["moment.date"].firstMatch
+        let time = app.descendants(matching: .any)["moment.time"].firstMatch
+        guard date.waitForExistence(timeout: Self.timeout), time.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing date or time control", file: file, line: line)
+        }
+        let dayFrame = date.frame
+        let timeFrame = time.frame
+        XCTAssertFalse(dayFrame.intersects(timeFrame), file: file, line: line)
+        XCTAssertLessThanOrEqual(max(dayFrame.maxX, timeFrame.maxX), app.frame.maxX, file: file, line: line)
+        if timeFrame.minY >= dayFrame.maxY {
+            XCTAssertEqual(dayFrame.minX, timeFrame.minX, accuracy: 2, file: file, line: line)
+        }
+    }
+
+    func testTask() throws {
+        try inspect("proposalTask", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.title", contains: "project group")
+        checkMomentPosition()
+        let priority = app.buttons["Priorität"].firstMatch
+        scrollTo(priority)
+        XCTAssertEqual(priority.value as? String, "P2")
+        try Self.exportLayout(app, screen: "Vorschlag › Fälligkeit und Priorität")
+    }
+
+    func testEvent() throws {
+        try inspect("proposalEvent", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.title", contains: "workshop")
+        checkMomentPosition()
+        let calendar = app.buttons["Kalender"].firstMatch
+        scrollTo(calendar)
+        XCTAssertEqual(calendar.value as? String, "Standard")
+        try Self.exportLayout(app, screen: "Vorschlag › Zeitraum und Kalender")
+    }
+
+    func testWorkHours() throws {
+        try inspect("proposalHours", title: "Vorschlag anpassen", largeText: true)
+        XCTAssertTrue(app.switches["Frei"].firstMatch.exists)
+    }
+
+    func testLunchBreak() throws {
+        try inspect("proposalLunch", title: "Vorschlag anpassen", largeText: true)
+        XCTAssertTrue(app.switches["Mittagspause"].firstMatch.exists)
+    }
+
+    func testShopping() throws {
+        try inspect("proposalShopping", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.item", contains: "sunflower seeds")
+        let item = app.descendants(matching: .any)["proposal.item"].firstMatch
+        fullSwipeLeft(item)
+        XCTAssertTrue(item.waitForNonExistence(timeout: Self.timeout))
+        tapButton("Rückgängig")
+        checkField("proposal.item", contains: "sunflower seeds")
+    }
+
+    func testGoals() throws {
+        try inspect("proposalGoals", title: "Vorschlag anpassen", largeText: true)
+        let amount = app.descendants(matching: .any).matching(NSPredicate(format: "value ENDSWITH %@", " kcal")).firstMatch
+        XCTAssertTrue(amount.exists, "The adjusted amount must include its unit")
+    }
+
+    func testComment() throws {
+        try inspect("proposalComment", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.comment", contains: "planning meeting")
+    }
+
+    func testAssignment() throws {
+        try inspect("proposalAssignment", title: "Vorschlag anpassen", largeText: true)
+        let assignees = app.buttons["Zugewiesen"].firstMatch
+        XCTAssertEqual(assignees.value as? String, "project-review-coordinator")
+        XCTAssertGreaterThan(assignees.frame.height, 80)
+    }
+}

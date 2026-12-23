@@ -30,10 +30,10 @@ class DayPlannerUITestCase: UITestCase {
 
     /// At AX5 the plan button can be hittable with its centre under the fixed day controls.
     /// Keep the entire target between those controls and the floating task panel before tapping.
-    func revealForTap(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        let nextDay = app.buttons["Nächster Tag"].firstMatch
+    func revealForTap(_ target: XCUIElement, english: Bool = false, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let nextDay = app.buttons[english ? "Next day" : "Nächster Tag"].firstMatch
         let scopes = app.segmentedControls.firstMatch
-        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", english ? "No time set" : "Ohne Uhrzeit")).firstMatch
         let tabBar = app.tabBars.firstMatch
         return reveal(target, file: file, line: line) {
             let top = max(nextDay.frame.maxY, scopes.frame.maxY)
@@ -42,35 +42,12 @@ class DayPlannerUITestCase: UITestCase {
         }
     }
 
-    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
-    func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
-                        bounds: () -> (CGFloat, CGFloat)) -> Bool {
-        guard target.waitForExistence(timeout: Self.timeout) else {
-            XCTFail("Missing day planner control: \(target)", file: file, line: line)
-            return false
-        }
-        for step in 0...16 {
-            let (upperEdge, lowerEdge) = bounds()
-            let top = upperEdge + 8
-            let bottom = lowerEdge - 8
-            let frame = target.frame
-            if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
-            guard step < 16 else {
-                XCTFail("Planner control \(frame) not reachable between \(top) and \(bottom)", file: file, line: line)
-                return false
-            }
-            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
-            waitUntilScreenIsStable()
-        }
-        return false
-    }
-
     // MARK: Steps
 
     /// The plan of today with the card of the day on screen.
-    func openPlannerDay() {
-        tab("Planen")
-        waitForDayCaption("Heute")
+    func openPlannerDay(english: Bool = false) {
+        tab(english ? "Plan" : "Planen")
+        waitForDayCaption(english ? "Today" : "Heute")
         waitUntilScreenIsStable()
         XCTAssertTrue(planButton.waitForExistence(timeout: Self.timeout), "The button \"Tag planen\" is not on the card of the day")
     }
@@ -149,7 +126,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
     }
 
     /// AT-14: opening the plan, switching tabs and waiting plan nothing. Only "Tag planen" does.
-    func testNothingIsPlannedWithoutTap() {
+    func testNothingIsPlannedWithoutTap() throws {
         openPlannerDay()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.note).exists, "The note that planning needs a tap is missing")
         tab("Aufgaben")
@@ -161,6 +138,13 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(applyButton.exists, "\"Anwenden\" appeared without a tap")
         XCTAssertFalse(element(AccessibilityID.DayPlanner.applied).exists, "A plan was applied without a tap")
         XCTAssertFalse(placement("E-Mails beantworten").exists, "A placement appeared without a tap")
+        let link = app.buttons["planning.signIn"].firstMatch
+        guard revealForTap(link) else { return }
+        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Anmeldung")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     /// AT-15: the preview names its origin, the summary, the warning and the left-out task; the reasons are in the labels of the blocks.
@@ -291,5 +275,88 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         let after = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Team-Jour-fixe")).firstMatch
         scrollTo(after)
         XCTAssertTrue(after.label.contains("10:00"), "The locked appointment moved by applying: \(after.label)")
+    }
+}
+
+/// The two planning choices are independent controls above the schedule. Neither starts a plan on appearance.
+final class PlanningChoicesUITests: DayPlannerUITestCase {
+    private var english: Bool { name.contains("English") }
+
+    override var extraLaunchArguments: [String] {
+        if english {
+            return ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB", "-TagwerkUITestDark", "-TagwerkDemoAI",
+                    "-TagwerkUITestBusyAgenda", "-TagwerkUITestNow", "2026-12-23T03:20"]
+        }
+        return Self.plannerDayArguments + ["-TagwerkDemoAI"] +
+            (name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : [])
+    }
+
+    func testPlanningChoicesDoNotOverlap() throws {
+        try checkChoices(stacked: false)
+        tapButton("Nächster Tag")
+        waitForDayCaption("Morgen")
+        waitUntilScreenIsStable()
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        guard revealForTap(assistant) else { return }
+        XCTAssertEqual(planButton.label, "Tag planen")
+        XCTAssertTrue(assistant.label.contains("Mit KI planen"))
+        XCTAssertFalse(planButton.frame.intersects(assistant.frame))
+        try Self.exportLayout(app, screen: "Planen › Morgen")
+    }
+
+    func testPlanningChoicesStayTogetherAfterApplying() throws {
+        openPlannerDay()
+        planTheDay()
+        let discard = app.buttons[AccessibilityID.DayPlanner.discard].firstMatch
+        guard revealForTap(applyButton) else { return }
+        XCTAssertEqual(applyButton.frame.width, discard.frame.width, accuracy: 2)
+        XCTAssertFalse(applyButton.frame.intersects(discard.frame))
+        try Self.exportLayout(app, screen: "Planen › Anwenden und Verwerfen")
+        applyThePlan()
+        guard revealForTap(planButton) else { return }
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        XCTAssertTrue(assistant.isHittable)
+        XCTAssertEqual(planButton.frame.midY, assistant.frame.midY, accuracy: 2)
+        XCTAssertEqual(planButton.frame.width, assistant.frame.width, accuracy: 2)
+        XCTAssertLessThanOrEqual(undoButton.frame.maxY, planButton.frame.minY)
+        try Self.exportLayout(app, screen: "Planen › Planung nach Übernahme")
+    }
+
+    func testLargeTextStacksPlanningChoices() throws { try checkChoices(stacked: true) }
+
+    func testEnglishDarkModeOnACrowdedDay() throws { try checkChoices(stacked: false) }
+
+    private func checkChoices(stacked: Bool) throws {
+        openPlannerDay(english: english)
+        let assistant = app.buttons["planning.assistant.day"].firstMatch
+        guard assistant.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing assistant planning control")
+            return
+        }
+        guard revealForTap(planButton, english: english) else { return }
+        if english {
+            XCTAssertTrue(planButton.label.contains("Plan day"))
+            XCTAssertTrue(assistant.label.contains("Plan with AI"))
+        } else {
+            XCTAssertTrue(assistant.label.contains("Mit KI planen"))
+        }
+        let screen = english ? "Plan-day-EN-dark" : (stacked ? "AX3-dark-Planungsarten" : "Planungsarten")
+        try Self.exportLayout(app, screen: screen)
+        let ruleFrame = planButton.frame
+        let assistantFrame = assistant.frame
+        XCTAssertGreaterThanOrEqual(ruleFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(assistantFrame.height, 44)
+        XCTAssertFalse(ruleFrame.intersects(assistantFrame))
+        if stacked {
+            XCTAssertGreaterThanOrEqual(assistantFrame.minY, ruleFrame.maxY)
+        } else {
+            XCTAssertEqual(ruleFrame.midY, assistantFrame.midY, accuracy: 2)
+            XCTAssertEqual(ruleFrame.width, assistantFrame.width, accuracy: 2)
+            XCTAssertLessThanOrEqual(assistantFrame.minX - ruleFrame.maxX, 12)
+        }
+        XCTAssertFalse(element(AccessibilityID.DayPlanner.preview).exists)
+        let note = element(AccessibilityID.DayPlanner.note)
+        XCTAssertTrue(note.exists)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, max(ruleFrame.maxY, assistantFrame.maxY) - 1)
     }
 }

@@ -5,6 +5,7 @@ import TagwerkCore
 struct ShareView: View {
     @Bindable var model: ShareModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         NavigationStack {
@@ -57,33 +58,58 @@ struct ShareView: View {
                 hints
             }
             .disabled(model.state == .saving)
+            if scrollsActions {
+                Section {
+                    saveActions
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
+            }
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 6) {
-                if dropsFiles {
-                    Label("Nicht übernommene Dateien: \(model.fileNames.count)", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                    if targets.contains(.note) {
-                        Button("Als Notiz mit Dateien") { model.target = .note }
-                    }
-                }
-                Button {
-                    Task { await model.save() }
-                } label: {
-                    Group {
-                        if model.state == .saving { ProgressView() }
-                        else if dropsFiles { Text("Ohne Dateien sichern") }
-                        else { Text("Sichern") }
-                    }.frame(maxWidth: .infinity, minHeight: 32)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!model.canSave)
+            if !scrollsActions {
+                saveActions
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(.bar)
             }
-            .disabled(model.state == .saving)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
         }
+    }
+
+    /// Keep the file warning and both choices together, even with the keyboard up in a short sheet.
+    private var scrollsActions: Bool {
+        verticalSizeClass == .compact || (dynamicTypeSize.isAccessibilitySize && dropsFiles)
+    }
+
+    private var saveActions: some View {
+        VStack(spacing: 6) {
+            if dropsFiles {
+                Label("Nicht übernommene Dateien: \(model.fileNames.count)", systemImage: "exclamationmark.triangle")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.orangeText)
+                    .fixedSize(horizontal: false, vertical: true)
+                if targets.contains(.note) {
+                    Button { model.target = .note } label: {
+                        Text("Als Notiz mit Dateien").frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderless)
+                }
+            }
+            Button {
+                Task { await model.save() }
+            } label: {
+                Group {
+                    if model.state == .saving { ProgressView() }
+                    else if dropsFiles { Text("Ohne Dateien sichern") }
+                    else { Text("Sichern") }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.canSave)
+        }
+        .disabled(model.state == .saving)
     }
 
     // MARK: Tiles
@@ -95,7 +121,9 @@ struct ShareView: View {
     }
 
     private var tiles: some View {
-        let columns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 170 : 104), spacing: 8)]
+        let columns = dynamicTypeSize >= .xxLarge
+            ? [GridItem(.flexible())]
+            : [GridItem(.adaptive(minimum: 104), spacing: 8)]
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(targets, id: \.self) { target in
                 tile(for: target)
@@ -109,13 +137,20 @@ struct ShareView: View {
         return Button {
             model.target = target
         } label: {
-            VStack(spacing: 4) {
+            let wide = dynamicTypeSize >= .xxLarge
+            let layout = wide ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 4))
+            layout {
                 Image(systemName: ShareSheetText.symbol(for: target)).font(.title3)
                 Text(Self.name(of: target))
-                    .font(.caption.weight(.medium))
+                    .font(wide ? .body.weight(.medium) : .caption.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(wide ? .leading : .center)
+                if wide {
+                    Spacer(minLength: 0)
+                    if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                }
             }
+            .padding(.horizontal, wide ? 12 : 4)
             .frame(maxWidth: .infinity, minHeight: 44)
             .padding(.vertical, 8)
             .background(isSelected ? Color.accentColor.opacity(0.15) : Color(.secondarySystemGroupedBackground),
@@ -124,7 +159,10 @@ struct ShareView: View {
             .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .overlay(alignment: .topTrailing) {
-            if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).padding(5) }
+            if isSelected && dynamicTypeSize < .xxLarge {
+                Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Color.accentColor)
+                    .padding(5).accessibilityHidden(true).allowsHitTesting(false)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.name(of: target))
@@ -161,7 +199,10 @@ struct ShareView: View {
     // MARK: Preview
 
     private var preview: some View {
-        HStack(spacing: 12) {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
             if let thumbnail = model.thumbnail {
                 Image(uiImage: thumbnail)
                     .resizable().scaledToFill()
@@ -172,7 +213,8 @@ struct ShareView: View {
                 if let host = model.hostText {
                     Text(host).font(.subheadline).foregroundStyle(.secondaryText)
                 } else if !model.fileNames.isEmpty {
-                    Text(model.fileNames.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(2)
+                    Text(model.fileNames.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondaryText)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                 } else if model.payload?.mail != nil {
                     Text("Mail").font(.subheadline).foregroundStyle(.secondaryText)
                 }

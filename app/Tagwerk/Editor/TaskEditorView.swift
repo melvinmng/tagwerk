@@ -19,6 +19,7 @@ struct TaskEditorView: View {
     let planning: PlanningModel?
     let onShowDay: ((PlanDay) -> Void)?
     @State private var plannedEdit: PlannedEdit?
+    @State private var blockRemovalID: UUID?
     /// A rating of the cognitive load chosen in the row "Anspruch"; written with "Sichern" and dropped with "Abbrechen".
     @State private var pendingLoad: PendingTaskLoad?
     @State private var planningApplied = false
@@ -64,6 +65,7 @@ struct TaskEditorView: View {
                         sourceName: sourceName,
                         changes: model.conflictChanges,
                         onReload: {
+                            endBlockRemoval()
                             Task {
                                 await model.reloadFromSource()
                                 AccessibilityNotification.Announcement(String(localized: "Stand von \(sourceName) geladen")).post()
@@ -168,8 +170,7 @@ struct TaskEditorView: View {
                         Text("Wartet. Einplanen nach „Zurück in den Ablauf“.").font(.footnote).foregroundStyle(.secondaryText)
                     }
                 } else if let planning, plannedEdit != nil {
-                    PlannedSection(edit: plannedBinding, calendar: calendar, today: planning.today,
-                                   isRecurring: isRecurringItem,
+                    PlannedSection(edit: plannedBinding, removalID: $blockRemovalID, calendar: calendar, today: planning.today,
                                    onShowDay: onShowDay.map { show in { day in
                                        dismiss()
                                        show(day)
@@ -230,7 +231,9 @@ struct TaskEditorView: View {
                 labelText = (model.draft.labels ?? []).joined(separator: ", ")
                 refreshPlanningState()
             }
+            .navigationTitle("Aufgabe")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             // One dialog for everything asked before saving (effort reach and blocks off the series).
             .confirmationDialog(saveQuestionTitle, isPresented: askingSaveQuestion, titleVisibility: .visible,
                                 presenting: saveQuestion) { question in
@@ -281,17 +284,14 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Abbrechen")
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
                     if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    SheetToolbarButton(.save) {
                         // The reach question only comes when the effort of a recurring reminder changed (R1);
                         // a changed rule that leaves planned blocks off the series names them in the same step.
                         let effortChanged = isRecurring && plannedEdit.map { $0.recurringMinutes != $0.originalRecurringMinutes } == true
@@ -307,22 +307,27 @@ struct TaskEditorView: View {
                         } else {
                             Task { await finish(model.save()) }
                         }
-                    } label: {
-                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("Sichern")
                     .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
+        .undoCapsuleHost(.sheet)
+        .onDisappear { endBlockRemoval() }
         .modifier(UITestAppearance())
+    }
+
+    private func endBlockRemoval() {
+        guard let id = blockRemovalID else { return }
+        environment.undo.dismiss(id)
+        blockRemovalID = nil
     }
 
     @ViewBuilder private var dueFields: some View {
         Toggle("Fällig", isOn: hasDue.animation())
         if let due = model.draft.due {
             if model.supportsDueTime { Toggle("Uhrzeit", isOn: hasTime) }
-            DatePicker("Datum", selection: dueDate, displayedComponents: due.hasTime ? [.date, .hourAndMinute] : [.date])
+            FormDateTimePicker(title: "Datum", selection: dueDate, includesTime: due.hasTime)
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
         }

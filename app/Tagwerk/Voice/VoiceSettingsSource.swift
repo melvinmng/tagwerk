@@ -30,7 +30,21 @@ struct VoiceSettingsSource: Sendable {
         voices: { _ in [] })
 
     /// `uiTest` in the UI test mode, `live` everywhere else (the mode is never active on a device).
-    static var current: VoiceSettingsSource { UITestMode.isActive ? .uiTest : .live }
+    static var current: VoiceSettingsSource {
+        guard UITestMode.isActive else { return .live }
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestVoiceCatalog") {
+            var source = uiTest
+            source.voices = { language in
+                guard language == .german else { return [] }
+                return [SpokenVoice(id: "example.premium", name: "Alexandra Maria", language: .german, quality: 3),
+                        SpokenVoice(id: "example.enhanced", name: "Markus", language: .german, quality: 2)]
+            }
+            return source
+        }
+        #endif
+        return .uiTest
+    }
 }
 
 /// What the picker of a voice shows for the stored choice.

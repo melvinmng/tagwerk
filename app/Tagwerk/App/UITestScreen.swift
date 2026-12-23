@@ -1,19 +1,40 @@
 import Foundation
 import GitHubKit
 import SwiftUI
+import TagwerkCore
 
 /// Screens the UI test mode can open at launch with `-TagwerkUITestScreen <name>`, so an audit does not have to scroll to a
 /// settings page row by row. The names are stable identifiers of the tests, not routes of the app: the argument is only read in
 /// debug builds for the simulator (`UITestMode.screen`), so no `tagwerk://` link and no release build can reach it.
-enum UITestScreen: String, CaseIterable {
-    case settingsLanguages = "settings.languages"
-    case settingsAIVoice = "settings.ai.voice"
-    case settingsCapture = "settings.capture"
-    case settingsShopping = "settings.shopping"
-    case settingsSiri = "settings.siri"
-    case settingsFinance = "settings.finance"
-    case githubRepositoryPicker = "github.repositoryPicker"
-    case githubProjectPicker = "github.projectPicker"
+enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
+    case settings(SettingsDestination)
+    case share(ShareTarget)
+    case challenge(WakeChallenge)
+    case layout(UITestLayoutPage)
+    case githubRepositoryPicker
+    case githubProjectPicker
+
+    static var allCases: [UITestScreen] {
+        SettingsDestination.allCases.map(Self.settings) + ShareTarget.allCases.map(Self.share)
+            + WakeChallenge.allCases.map(Self.challenge) + UITestLayoutPage.allCases.map(Self.layout)
+            + [.githubRepositoryPicker, .githubProjectPicker]
+    }
+
+    var rawValue: String {
+        switch self {
+        case .settings(let page): "settings.\(page.rawValue)"
+        case .share(let target): "share.\(target.rawValue)"
+        case .challenge(let kind): "challenge.\(kind.rawValue)"
+        case .layout(let page): "layout.\(page.rawValue)"
+        case .githubRepositoryPicker: "github.repositoryPicker"
+        case .githubProjectPicker: "github.projectPicker"
+        }
+    }
+
+    init?(rawValue: String) {
+        guard let screen = Self.allCases.first(where: { $0.rawValue == rawValue }) else { return nil }
+        self = screen
+    }
 
     /// The screen named by the value after `-TagwerkUITestScreen` in `arguments`; `nil` without the argument, without a value
     /// and for a name that is not listed (the app then starts on its first screen, and the test that asked fails on the missing page).
@@ -25,22 +46,16 @@ enum UITestScreen: String, CaseIterable {
     /// The pages pushed onto the stack of the "Einstellungen" tab, outermost first.
     var settingsPath: [SettingsDestination] {
         switch self {
-        case .settingsLanguages: [.languages]
-        case .settingsAIVoice: [.ai, .aiVoice]
-        case .settingsCapture: [.capture]
-        case .settingsShopping: [.shopping]
-        case .settingsSiri: [.siri]
-        case .settingsFinance: [.finance]
-        case .githubRepositoryPicker, .githubProjectPicker: []
+        case .settings(let destination): destination.path
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: []
         }
     }
 
-    /// The screens that are sheets over the tabs (the pickers of a GitHub issue need a catalog from GitHub, which UI tests do not have:
-    /// they show the sheet with invented repositories and projects).
-    var isPickerSheet: Bool {
+    /// The import previews and GitHub pickers use invented content without touching the live inbox or a remote account.
+    var isSheet: Bool {
         switch self {
-        case .githubRepositoryPicker, .githubProjectPicker: true
-        default: false
+        case .share, .challenge, .layout, .githubRepositoryPicker, .githubProjectPicker: true
+        case .settings: false
         }
     }
 }
@@ -56,8 +71,8 @@ extension AppEnvironment {
     /// and the "demo data ready" marker appear in the same update.
     func openUITestScreen() {
         guard let screen = UITestMode.screen else { return }
-        if screen.isPickerSheet {
-            uiTestPickerSheet = screen
+        if screen.isSheet {
+            uiTestSheet = screen
             return
         }
         settingsPath = screen.settingsPath
@@ -74,21 +89,66 @@ extension AppEnvironment {
     }
 }
 
-/// UI test mode only: the picker sheets of a GitHub issue with invented data, opened over the tabs by `-TagwerkUITestScreen`.
-struct UITestPickerSheets: ViewModifier {
+/// Only an unsaved step is edited. These fixtures never schedule alarms.
+private struct ChallengeEditorFixture: View {
+    @State private var step: WakeStep
+
+    init(kind: WakeChallenge) {
+        var initial = WakeStep(kind: kind)
+        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") {
+            switch kind {
+            case .hunt: initial.targets = [.chair]
+            case .code: initial.barcode = "0123456789012"
+            case .photo:
+                let rect = CGRect(x: 0, y: 0, width: 240, height: 160)
+                initial.reference = UIGraphicsImageRenderer(size: rect.size).pngData { context in
+                    UIColor.systemIndigo.setFill()
+                    context.fill(rect)
+                    UIImage(systemName: "house.fill")?.withTintColor(.white, renderingMode: .alwaysOriginal)
+                        .draw(in: CGRect(x: 76, y: 40, width: 88, height: 80))
+                }
+            default: break
+            }
+        }
+        _step = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack { WakeStepEditor(step: $step) }
+    }
+}
+
+/// UI test mode only: sheets with invented data, opened over the tabs by `-TagwerkUITestScreen`.
+struct UITestSheets: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
 
     func body(content: Content) -> some View {
-        content.sheet(item: Bindable(environment).uiTestPickerSheet) { screen in
+        content.sheet(item: Bindable(environment).uiTestSheet) { screen in
             switch screen {
             case .githubProjectPicker:
                 ProjectPickerSheet(projects: Self.projects, linkedProjectIDs: ["PVT_1"], linkedRepository: "beispiel/app",
                                    initialSelection: ["PVT_1"]) { _ in }
-            default:
+            case .githubRepositoryPicker:
                 RepositoryPickerSheet(repositories: Self.repositories, selected: "beispiel/app",
                                       recent: ["beispiel/app", "beispiel/studium"]) { _ in }
+            case .share(let target):
+                ShareImportSheet(item: Self.sharedItem(target)).modifier(UITestAppearance())
+            case .challenge(let kind):
+                ChallengeEditorFixture(kind: kind).modifier(UITestAppearance())
+            case .layout(let page):
+                UITestLayoutSheet(page: page).modifier(UITestAppearance())
+            case .settings:
+                EmptyView()
             }
         }
+    }
+
+    private static func sharedItem(_ target: ShareTarget) -> ShareInboxItem {
+        let title = "Planning the spring picnic with the whole team"
+        let text = "2 apples\n1 l milk\n2 bananas"
+        let mail = MailMessage(subject: title, senderName: "Robin", bodyText: "Please bring the supplies on Friday.")
+        return ShareInboxItem(createdAt: .now, target: target, title: title, text: text,
+                              mail: target == .mailTask ? mail : nil)
     }
 
     private static let repositories: [String] = ["beispiel/app", "beispiel/studium", "beispiel/web"]
@@ -105,10 +165,10 @@ struct UITestPickerSheets: ViewModifier {
 #endif
 
 extension View {
-    /// Adds the picker sheets of the UI test mode; changes nothing outside it.
-    func uiTestPickerSheets() -> some View {
+    /// Adds the sheets of the UI test mode; changes nothing outside it.
+    func uiTestSheets() -> some View {
         #if DEBUG && targetEnvironment(simulator)
-        modifier(UITestPickerSheets())
+        modifier(UITestSheets())
         #else
         self
         #endif

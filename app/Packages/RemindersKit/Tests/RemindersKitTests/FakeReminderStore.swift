@@ -116,6 +116,12 @@ final class FakeReminderStore: ReminderStore {
         reanchorCalls.append((offsets, oldDue, id))
     }
 
+    func restoreDeleted(_ record: ReminderRecord) throws {
+        var restored = record
+        restored.id = UUID().uuidString
+        records[restored.id] = restored
+    }
+
     func delete(id: String) throws {
         guard records.removeValue(forKey: id) != nil else { throw TaskWriteError.notFound }
     }

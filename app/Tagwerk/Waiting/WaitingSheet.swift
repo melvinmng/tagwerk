@@ -17,58 +17,40 @@ struct WaitingSheet: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(model.headTitle).font(.headline)
+                        WrappingTextLabel(text: model.headTitle, style: .headline)
                         if let detail = model.headDetail {
-                            Text(detail).font(.subheadline).foregroundStyle(.secondaryText)
+                            WrappingTextLabel(text: detail, style: .subheadline, color: UIColor(Color.secondaryText))
                         }
                     }
                     if let skipped = model.skippedText {
                         Label(skipped, systemImage: "arrow.trianglehead.2.clockwise").font(.footnote).foregroundStyle(.secondaryText)
                     }
-                } header: {
-                    Text("Warte auf …")
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .accessibilityAddTraits(.isHeader)
                 }
 
                 WaitingFormSections(model: model)
-
-                if !model.chosenDayText.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("Nachfassen", systemImage: "bell.badge").font(.subheadline)
-                        Text(model.chosenDayText).font(.title2.bold())
-                        if !model.personName.isEmpty { Text(model.personName).font(.headline) }
-                    }.listRowBackground(Color.teal.opacity(0.12))
-                }
                 WaitingPlanningSection(model: model)
 
                 Section {
-                    Text(model.footer).font(.footnote).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: model.footer, style: .footnote, color: UIColor(Color.secondaryText))
                 }
             }
+            .navigationTitle("Warte auf …")
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { environment.waiting.sheet = nil } label: {
-                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Abbrechen")
+                    SheetToolbarButton(.cancel) { environment.waiting.sheet = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    SheetToolbarButton(.save) {
                         let model = self.model
                         Task { await environment.waiting.save(model.draft, for: model.tasks, deleteFutureBlocks: model.deletesBlocks) }
-                    } label: {
-                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("Sichern")
                     .accessibilityIdentifier(AccessibilityID.Waiting.sheetSave)
                 }
             }
         }
-        .modifier(UITestAppearance())
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
     }
 }
 
@@ -112,12 +94,14 @@ struct WaitingFormSections: View {
     var body: some View {
         Section {
             if model.isGitHubFollowUp {
-                Text(model.personName.isEmpty ? String(localized: "Offene GitHub-Abhängigkeit") : model.personName)
-                    .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
+                WrappingTextLabel(text: model.personName.isEmpty ? String(localized: "Offene GitHub-Abhängigkeit") : model.personName,
+                                  identifier: AccessibilityID.Waiting.sheetPerson)
             } else {
-                TextField("Name", text: $model.personName)
-                    .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
-                    .onChange(of: model.personName) { _, _ in model.personTextChanged() }
+                WrappingFieldPrompt("Name", isEmpty: model.personName.isEmpty) {
+                    TextField("", text: $model.personName)
+                        .accessibilityIdentifier(AccessibilityID.Waiting.sheetPerson)
+                        .onChange(of: model.personName) { _, _ in model.personTextChanged() }
+                }
             }
             let suggestions = model.isGitHubFollowUp ? [] : self.suggestions
             if !suggestions.isEmpty {
@@ -139,7 +123,9 @@ struct WaitingFormSections: View {
         }
 
         Section {
-            TextField("Worauf wartest du?", text: $model.note)
+            WrappingFieldPrompt("Worauf wartest du?", isEmpty: model.note.isEmpty) {
+                TextField("", text: $model.note)
+            }
         } header: {
             Text("Worauf (optional)").foregroundStyle(.secondaryText)
         }
@@ -164,9 +150,15 @@ struct WaitingFormSections: View {
                     }
             }
             if !model.chosenDayText.isEmpty {
-                WrappingTextLabel(text: model.chosenDayText, style: .headline)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "bell.badge")
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: model.chosenDayText, style: .headline)
+                }
+                .listRowBackground(Color.accentColor.opacity(0.08))
             }
-            WrappingTextLabel(text: model.hint, style: .footnote, color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
+            WrappingTextLabel(text: model.hint, style: .footnote, color: UIColor(Color.secondaryText))
         } header: {
             Text("Nachfassen am").foregroundStyle(.secondaryText)
         }
@@ -193,6 +185,10 @@ struct WaitingFormSections: View {
             assignees: assignees, viewer: viewer, query: model.personName)
     }
 
+    private var chipShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: typeSize.isAccessibilitySize ? 14 : 22, style: .continuous)
+    }
+
     private func chip(_ text: String, isSelected: Bool) -> some View {
         HStack(spacing: 4) {
             if isSelected { Image(systemName: "checkmark").font(.caption.weight(.bold)).accessibilityHidden(true) }
@@ -206,9 +202,9 @@ struct WaitingFormSections: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .frame(minHeight: 44)
-        .background(Capsule().fill(isSelected ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill)))
-        .overlay(Capsule().strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
-        .contentShape(Capsule())
+        .background(chipShape.fill(isSelected ? Color.accentColor.opacity(0.18) : Color(.tertiarySystemFill)))
+        .overlay(chipShape.strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 1.5))
+        .contentShape(chipShape)
     }
 }
 
@@ -220,7 +216,7 @@ private struct WaitingChips<Content: View>: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(ProjectBoardFlowLayout(spacing: 8))
+            : AnyLayout(WrappingRowLayout(spacing: 8))
         layout { content }
             .frame(maxWidth: .infinity, alignment: .leading)
     }

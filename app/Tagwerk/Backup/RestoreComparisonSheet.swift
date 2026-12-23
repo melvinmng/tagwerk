@@ -63,33 +63,43 @@ struct RestoreComparisonSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(headline).font(.headline)
                     let rows = RestoreComparison.rows(device: device, inspection: inspection)
-                    Text("Wird aus der Sicherung ersetzt").font(.headline)
+                    Text("Wird aus der Sicherung ersetzt").font(.headline).accessibilityAddTraits(.isHeader)
+                    Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
                     ForEach(rows.filter { $0.file != nil }, id: \.title) { row in
                         if let count = row.file {
                             LabeledContent(row.title) {
                                 Text("\(row.device) → \(count)").monospacedDigit()
+                                    .foregroundStyle(row.device == count ? Color.secondaryText : Color.primary)
+                                    .fontWeight(row.device == count ? .regular : .semibold)
                                     .accessibilityLabel("Auf dem iPhone \(row.device), in der Sicherung \(count)")
                             }
                         }
                     }
-                    Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
                     Divider()
-                    Text("Bleibt erhalten").font(.headline)
+                    Text("Bleibt erhalten").font(.headline).accessibilityAddTraits(.isHeader)
                     ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
                         LabeledContent(row.title, value: String(row.device))
                     }
-                    Text("Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                    Text(addedLater).font(.subheadline)
+                    WrappingTextLabel(text: String(localized: "Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub."),
+                                      style: .footnote, color: UIColor(Color.secondaryText))
+                    WrappingTextLabel(text: addedLater, style: .subheadline)
                     if warnsAboutFinance {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
                                 .font(.headline).foregroundStyle(.orangeText)
-                            Text("Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.")
-                                .accessibilityIdentifier("restore.financeWarning")
-                            Button("Abbrechen und Verschlüsselung öffnen", action: onProtect)
-                                .buttonStyle(.borderedProminent)
+                            WrappingTextLabel(
+                                text: String(localized: "Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist."),
+                                identifier: "restore.financeWarning"
+                            )
+                            Button(action: onProtect) {
+                                Text("Abbrechen und Verschlüsselung öffnen")
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .primaryFormAction()
+                            .accessibilityIdentifier("restore.protect")
                         }
                         .padding(12)
                         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
@@ -98,16 +108,17 @@ struct RestoreComparisonSheet: View {
                         Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .secondaryFormAction()
+                    .tint(.redText)
                     .accessibilityIdentifier("restore.replace")
                 }
                 .padding(16)
             }
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationTitle("Wiederherstellen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
     }

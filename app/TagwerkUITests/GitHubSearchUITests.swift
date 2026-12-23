@@ -8,10 +8,11 @@ import XCTest
 final class GitHubSearchUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkUITestGitHubCatalog"] }
 
-    func testSearchOpensTheProgressOfARepositoryHit() {
+    func testSearchOpensTheProgressOfARepositoryHit() throws {
         openSearch(typing: "studium")
         let hit = app.descendants(matching: .any)[AccessibilityID.Search.repositoryHit("beispiel/studium")].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout), "The repository is not among the hits")
+        try Self.exportLayout(app, screen: "Suche › Repository")
         // The header is read out with the count ("Repositories und Projekte, 2"), so VoiceOver and the test find it by that label.
         XCTAssertTrue(app.staticTexts["Repositories und Projekte, 2"].firstMatch.exists, "The section of the hits has no header with the count")
         hit.tap()

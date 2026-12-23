@@ -157,6 +157,8 @@ final class WaitingListUITests: WaitingUITestCase {
         openMenu(of: "Einkaufen")
         menuButton("Warte auf …").tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Waiting.sheetSave].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.navigationBars["Warte auf …"].firstMatch.exists)
+        XCTAssertEqual(app.textFields[AccessibilityID.Waiting.sheetPerson].firstMatch.label, "Name")
         try audit("Warte auf … (Sheet)")
     }
 

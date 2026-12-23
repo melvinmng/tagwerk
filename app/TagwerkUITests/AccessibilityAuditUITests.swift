@@ -94,6 +94,13 @@ final class AccessibilityAuditUITests: UITestCase {
         // The return key closes the keyboard, so its suggestion bar is not part of the audit.
         openSearch(typing: "Pretest\n")
         waitFor("Pretest vorbereiten", timeout: 20)
+        let filter = app.buttons["Alle"].firstMatch
+        let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Pretest vorbereiten")].firstMatch
+        eventually("The first result is hidden behind the filter bar") { hit.exists && hit.isHittable }
+        XCTAssertTrue(filter.isHittable)
+        XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)
+        XCTAssertLessThan(filter.frame.height, 60)
+        XCTAssertGreaterThanOrEqual(hit.frame.minY, filter.frame.maxY)
         try audit("Suche")
     }
 }
@@ -104,20 +111,12 @@ extension UITestCase {
     /// Both sheets are closed again at the end, so the test can go on with another tab.
     func auditBarcodeScan(_ audit: (String) throws -> Void) throws {
         tab("Erfassen")
-        // In the large text sizes the buttons of the quick entry lie below the fold of the page: drag until "Essen" can be hit.
-        // The whole button has to lie in front of the page: a button of which only a strip shows above the tab bar is "hittable", but the
-        // tap goes to its middle, behind the bar.
-        let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen"))
-        var opened = false
-        for _ in 0..<12 where !opened {
-            if let button = meal.allElementsBoundByIndex.first(where: { isClearOfBars($0) }) {
-                button.tap()
-                opened = true
-            } else {
-                dragPage(towardsTop: false)
-            }
-        }
-        XCTAssertTrue(opened, "The button Essen is not reachable by scrolling")
+        // The tab remembers its scroll position, including a previous visit to the daily balance.
+        // Quick entry is first in the log, so a missing lazy row lies above that position.
+        let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
+        dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
+        meal.tap()
+        scrollTo(app.buttons["Meine Lebensmittel"].firstMatch)
         selectSegment("Meine Lebensmittel")
         let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Strichcode scannen is missing")
@@ -125,14 +124,24 @@ extension UITestCase {
         row.tap()
         let field = app.textFields[AccessibilityID.FoodLookup.manualField].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The scan sheet did not open")
+        if app.launchArguments.contains("accessibility5") {
+            let title = app.staticTexts["Strichcode-Nummer"].firstMatch
+            XCTAssertTrue(title.exists)
+            XCTAssertGreaterThan(title.frame.height, 36, "The sheet lost the largest accessibility text size")
+        }
         try audit("Strichcode (Nummer eingeben)")
 
         field.tap()
         field.typeText("4012345678901")
         tapButton(AccessibilityID.FoodLookup.manualSubmit)
-        tapButton("Nicht jetzt")
-        XCTAssertTrue(app.buttons[AccessibilityID.FoodLookup.scanCreateFood].firstMatch.waitForExistence(timeout: Self.timeout),
-                      "The result of the unknown code is missing")
+        let decline = app.buttons["Nicht jetzt"].firstMatch
+        XCTAssertTrue(decline.waitForExistence(timeout: Self.timeout))
+        scrollTo(decline, maxSwipes: 24)
+        decline.tap()
+        let create = app.buttons[AccessibilityID.FoodLookup.scanCreateFood].firstMatch
+        scrollTo(create, maxSwipes: 16)
+        waitUntilScreenIsStable()
+        XCTAssertTrue(create.isHittable, "The result of the unknown code is missing")
         try audit("Strichcode (nicht gefunden)")
 
         // The upper sheet (scan) first, then the meal sheet below it; the covered "Abbrechen" is not hittable.
@@ -333,7 +342,9 @@ class EveningAuditCase: UITestCase {
         }
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling")
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
-        waitFor("Unerledigt von heute")
+        let leftovers = app.staticTexts["Unerledigt von heute"].firstMatch
+        scrollTo(leftovers, maxSwipes: 16)
+        waitUntilScreenIsStable()
         try audit(screen)
     }
 }

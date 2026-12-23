@@ -53,7 +53,7 @@ struct GitHubProjectsPage: View {
         @Bindable var settings = environment.settings
         SourceSelectionView(title: "Projekte", items: projectItems,
                             defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
-                            selection: $settings.selectedProjectIDs)
+                            selection: $settings.selectedProjectIDs, source: .projects)
     }
 
     private var projectItems: [ListInfo] {
@@ -91,7 +91,7 @@ extension AppSettings {
     }
 }
 
-private struct GitHubContactLinksPage: View {
+struct GitHubContactLinksPage: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -101,27 +101,33 @@ private struct GitHubContactLinksPage: View {
         Form {
             Section {
                 if handles.isEmpty {
-                    Text("Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden.")
+                    WrappingTextLabel(text: String(localized: "Keine zuständigen GitHub-Nutzer für offene Blockaden gefunden."))
                 }
                 ForEach(handles.sorted(), id: \.self) { handle in
+                    let name = links[handle]?.resolve(in: environment.friendsStore)?.name
                     NavigationLink {
                         GitHubContactLinkPage(handle: handle)
                     } label: {
-                        LabeledContent {
-                            if let contact = links[handle]?.resolve(in: environment.friendsStore) {
-                                Text(contact.name)
+                        VStack(alignment: .leading, spacing: 3) {
+                            WrappingTextLabel(text: "@" + handle, bold: true)
+                            if let name {
+                                WrappingTextLabel(text: name, style: .subheadline,
+                                                  color: UIColor(Color.secondaryText))
                             } else {
-                                Text("Kontakt wählen")
+                                WrappingTextLabel(text: String(localized: "Kontakt wählen"), style: .subheadline,
+                                                  color: UIColor(Color.accentColor))
                             }
-                        } label: { Text(verbatim: "@" + handle) }
+                        }
+                        .padding(.vertical, 3)
                     }
+                    .accessibilityLabel(["@" + handle, name ?? String(localized: "Kontakt wählen")].joined(separator: ", "))
                 }
             } footer: {
-                Text("Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Wähle für „Warte auf“ eine Person aus „Freunde“ oder aus deinen Kontakten. Die Zuordnung bleibt auf diesem Gerät.")
             }
         }
         .navigationTitle("GitHub-Kontakte")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -140,21 +146,28 @@ private struct GitHubContactLinkPage: View {
         Form {
             Section {
                 if let resolved = current?.resolve(in: environment.friendsStore) {
-                    Text(resolved.name)
+                    Label {
+                        WrappingTextLabel(text: resolved.name, bold: true)
+                    } icon: {
+                        Image(systemName: "person.crop.circle").accessibilityHidden(true)
+                    }
                 }
-                Button("Aus Kontakten auswählen …") {
+                Button {
                     missingName = false
                     showsPicker = true
+                } label: {
+                    FormActionLabel("Aus Kontakten auswählen …", systemImage: "person.crop.circle.badge.plus")
                 }
+                .accessibilityLabel("Aus Kontakten auswählen …")
                 if missingName {
-                    Text("Dieser Kontakt hat keinen Namen. Wähle einen anderen Kontakt.")
+                    WrappingTextLabel(text: String(localized: "Dieser Kontakt hat keinen Namen. Wähle einen anderen Kontakt."),
+                                      color: UIColor(Color.redText))
                 }
                 if current != nil {
                     Button("GitHub-Namen anzeigen") { select(nil) }
                 }
             } footer: {
-                Text("Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Die Zuordnung gilt nur in Tagwerk. Für offene Abhängigkeiten gilt dein Standard zum Nachfassen.")
             }
             if !people.isEmpty {
                 Section {
@@ -162,12 +175,14 @@ private struct GitHubContactLinkPage: View {
                         Button { select(.friend(person.id)) } label: {
                             HStack {
                                 Text(person.displayName)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 if current == .friend(person.id) {
-                                    Spacer()
-                                    Image(systemName: "checkmark")
+                                    Image(systemName: "checkmark").accessibilityHidden(true)
                                 }
                             }
                         }
+                        .accessibilityAddTraits(current == .friend(person.id) ? .isSelected : [])
                     }
                 } header: {
                     Text("Freunde").foregroundStyle(.secondaryText)

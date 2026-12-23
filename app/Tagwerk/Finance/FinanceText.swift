@@ -39,6 +39,17 @@ enum FinanceText {
         return cents < 0 ? "\u{2212}" + text : text
     }
 
+    /// Avoid rounding distinct small tick marks to the same zero-thousand label.
+    static func axisAmount(_ cents: Int64, locale: Locale = .current) -> String {
+        if cents.magnitude < 100_000 {
+            return amount(Int(cents), wholeEuros: cents.isMultiple(of: 100), locale: locale)
+        }
+        let inMillions = cents.magnitude >= 100_000_000
+        let scaled = Decimal(cents) / (inMillions ? 100_000_000 : 100_000)
+        let number = scaled.formatted(.number.locale(locale).precision(.fractionLength(0...2)))
+        return inMillions ? String(localized: "\(number) Mio. €", locale: locale) : String(localized: "\(number) T€", locale: locale)
+    }
+
     /// The amount for VoiceOver: "2.340,18 Euro", "minus 3.200,00 Euro". The words replace the sign, which is read unreliably.
     static func spokenAmount(_ cents: Int, wholeEuros: Bool = false, locale: Locale = .current) -> String {
         let text = Self.magnitude(cents, wholeEuros: wholeEuros)
@@ -63,16 +74,19 @@ enum FinanceText {
 
     // MARK: Accounts
 
+    /// Name the classification independently of the date so the history can show each date only once.
+    static func accountStatus(kind: FinanceAccountKind, countsAsLiquid: Bool) -> String? {
+        if kind == .liability { return String(localized: "Schulden") }
+        if !countsAsLiquid { return String(localized: "nicht liquide") }
+        return nil
+    }
+
     /// The second line of an account row: "nicht liquide · Stand vom 1. Dez.", "Schulden · Stand vom 2. Dez." or "Noch kein Stand".
     /// The words stand in the text, so nothing depends on a colour or a sign.
     static func accountDetail(kind: FinanceAccountKind, countsAsLiquid: Bool, balanceDay: PlanDay?, calendar: Calendar,
                               locale: Locale = .current) -> String {
         var parts: [String] = []
-        if kind == .liability {
-            parts.append(String(localized: "Schulden"))
-        } else if !countsAsLiquid {
-            parts.append(String(localized: "nicht liquide"))
-        }
+        if let status = accountStatus(kind: kind, countsAsLiquid: countsAsLiquid) { parts.append(status) }
         if let balanceDay {
             parts.append(String(localized: "Stand vom \(shortDate(balanceDay, calendar: calendar, locale: locale))"))
         } else {

@@ -3,7 +3,7 @@ import XCTest
 /// The way to a settings page through the list: the audits of the settings pages open them directly with
 /// `-TagwerkUITestScreen` (see `AccessibilityAuditRecipesUITests.auditSettings`), so this test keeps the navigation covered.
 final class SettingsNavigationUITests: UITestCase {
-    func testCreateCalendarFromSources() {
+    func testCreateCalendarFromSources() throws {
         let hit = searchSettings(for: "Kalender hinzufügen", hit: "Kalender")
         XCTAssertTrue(hit.waitForExistence(timeout: Self.timeout))
         hit.tap()
@@ -13,14 +13,16 @@ final class SettingsNavigationUITests: UITestCase {
         let field = app.textFields["Kalendername"]
         XCTAssertTrue(field.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["Anlegen"].isEnabled)
+        try Self.exportLayout(app, screen: "Kalender › Neuer Kalender")
         field.tap()
         field.typeText("Demo Freizeit")
         app.buttons["Anlegen"].tap()
         XCTAssertTrue(app.buttons["Demo Freizeit"].waitForExistence(timeout: Self.timeout))
     }
 
-    func testSettingsPageOpensFromItsRow() {
+    func testSettingsPageOpensFromItsRow() throws {
         tab("Einstellungen")
+        try Self.exportLayout(app, screen: "Einstellungen › Übersicht")
         // "Einkaufsliste" is the page closest to the top of the list; the launch starts at the top.
         openSettingsRow("Einkaufsliste", fromTop: false)
         XCTAssertTrue(app.navigationBars["Einkaufsliste"].waitForExistence(timeout: Self.timeout), "Shopping settings did not open")

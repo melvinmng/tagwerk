@@ -6,6 +6,7 @@ import TagwerkCore
 /// Bible Study), and "Zuletzt gelöscht". It has no navigation stack of its own.
 struct NotesFoldersView: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     let store: NoteStore
 
     @State private var isCreating = false
@@ -70,7 +71,7 @@ struct NotesFoldersView: View {
         .confirmationDialog(deleting.map { Self.deleteQuestion(name: $0.name, noteCount: store.notesAffectedByDeleting(folder: $0.id)) } ?? "",
                             isPresented: deletingBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if let deleting { run { try store.deleteFolder(deleting.id) } }
+                if let deleting { run { try store.deleteFolder(deleting.id, undo: environment.undo) } }
             }
             Button("Abbrechen", role: .cancel) {}
         }
@@ -231,19 +232,36 @@ struct NotesFoldersView: View {
 
     private func rowLabel(symbol: String, title: Text, count: Int, depth: Int, role: NoteFolderRole? = nil,
                           showsChevron: Bool = true, isLocked: Bool = false) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(NoteFolderTint.color(for: role)).frame(width: 28)
-            title.foregroundStyle(.primary)
-            Spacer(minLength: 8)
-            if isLocked {
-                Image(systemName: "lock.fill").font(.footnote).foregroundStyle(.secondaryText).accessibilityLabel("Gesperrt")
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return HStack(spacing: 10) {
+            if !large {
+                Image(systemName: symbol).font(.title3).foregroundStyle(NoteFolderTint.color(for: role))
+                    .frame(minWidth: 28).accessibilityHidden(true)
             }
-            Text("\(count)").monospacedDigit().foregroundStyle(.secondaryText)
+            layout {
+                title.foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    if isLocked {
+                        Image(systemName: "lock.fill").font(.footnote).accessibilityLabel("Gesperrt")
+                    }
+                    Text("\(count)").monospacedDigit().fixedSize()
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+            }
             if showsChevron {
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary).accessibilityHidden(true)
             }
         }
-        .padding(.leading, CGFloat(depth - 1) * 18)
+        .padding(.leading, CGFloat(depth - 1) * (large ? 10 : 18))
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
 

@@ -43,14 +43,17 @@ struct ShoppingItemSheet: View {
                         }
                         Text(environment.shoppingCategories.otherName()).tag(UUID?.none)
                     }
-                } header: {
-                    Text("Für alle Artikel „\(name)“")
                 } footer: {
-                    Text("Die Kategorie gilt für jeden Artikel mit diesem Namen.")
+                    WrappingTextLabel(
+                        text: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            ? String(localized: "Die Kategorie gilt für jeden Artikel mit diesem Namen.")
+                            : String(localized: "Die Kategorie gilt für alle Artikel mit dem Namen „\(name)“."),
+                        style: .footnote, color: UIColor(Color.secondaryText)
+                    )
                 }
                 Section {
                     Button("Löschen", role: .destructive) {
-                        perform { try await model.delete(id: item.id) }
+                        perform { try await model.delete(id: item.id, undo: environment.undo) }
                     }
                 }
             }
@@ -58,14 +61,16 @@ struct ShoppingItemSheet: View {
             .navigationTitle("Artikel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    SheetToolbarButton(.save, action: save)
                         .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func save() {

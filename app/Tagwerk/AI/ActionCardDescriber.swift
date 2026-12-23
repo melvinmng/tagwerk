@@ -51,7 +51,14 @@ struct ActionCardDescriber {
             return AssistantModel.ActionCard(title: title, change: parts.joined(separator: " · ") + "\n" + people + notes)
         case "create_task":
             var parts = [text("Neue Aufgabe")]
-            if let source = string("source") { parts.append(source == "github" ? text("als GitHub-Issue") : source) }
+            if let source = string("source") {
+                switch TaskSource(rawValue: source) {
+                case .local: parts.append(text("Lokal"))
+                case .reminders: parts.append(text("Erinnerungen"))
+                case .github: parts.append(text("als GitHub-Issue"))
+                case nil: parts.append(source)
+                }
+            }
             if let due = string("due") { parts.append(text("fällig \(dayText(due))")) }
             if let priority = string("priority") { parts.append(priority) }
             // Everything that is written is shown in full before the user confirms.

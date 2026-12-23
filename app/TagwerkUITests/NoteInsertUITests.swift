@@ -32,7 +32,7 @@ final class NoteInsertUITests: UITestCase {
 
     private var editorText: String? { app.textViews.firstMatch.value as? String }
 
-    func testScanInsertsPdfCardWithPreview() {
+    func testScanInsertsPdfCardWithPreview() throws {
         openDemoNoteForWriting()
         app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
         tapButton("Dokument scannen")
@@ -44,6 +44,7 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 3 * Self.timeout), "The page shows no card for the scan")
         XCTAssertTrue(card.label.contains("Scan "), "The card does not show the name of the scan: \(card.label)")
         XCTAssertTrue(card.label.contains("PDF"), "The card does not name the file type: \(card.label)")
+        try Self.exportLayout(app, screen: "Notizen › Scan")
     }
 
     // MARK: Drawing
@@ -81,12 +82,20 @@ final class NoteInsertUITests: UITestCase {
         eventually("The reference of the drawing is not in the text: \(editorText ?? "nil")") { editorText?.contains("![Zeichnung](attachment:") == true }
     }
 
-    func testDrawAndSeeDrawingInNote() {
+    func testDrawAndSeeDrawingInNote() throws {
         openDemoNoteForWriting()
         insertDrawing()
         XCTAssertTrue(editorText?.contains("Gliederung überarbeiten\n![Zeichnung](") == true, "The drawing is not in its own line: \(editorText ?? "nil")")
         tapButton("Fertig")
-        XCTAssertTrue(app.webViews.images.firstMatch.waitForExistence(timeout: 3 * Self.timeout), "The page shows no picture for the drawing")
+        let picture = app.webViews.images.firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 3 * Self.timeout), "The page shows no picture for the drawing")
+        picture.press(forDuration: 1.0)
+        tapButton("Löschen")
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("The drawing is still visible or undo is out of reach") { !picture.exists && undo.isHittable }
+        try Self.exportLayout(app, screen: "Notizen › Zeichnung gelöscht")
+        undo.tap()
+        XCTAssertTrue(picture.waitForExistence(timeout: 3 * Self.timeout), "Undo did not restore the drawing")
     }
 
     func testEmptyDrawingInsertsNothing() {
@@ -101,7 +110,7 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertEqual(editorText, before, "An empty drawing changed the text")
     }
 
-    func testEditDrawingKeepsSingleReference() {
+    func testEditDrawingKeepsSingleReference() throws {
         openDemoNoteForWriting()
         insertDrawing()
         tapButton("Fertig")
@@ -110,9 +119,11 @@ final class NoteInsertUITests: UITestCase {
         picture.tap()
         let edit = app.buttons[AccessibilityID.NoteEditor.drawingEdit]
         XCTAssertTrue(edit.waitForExistence(timeout: Self.timeout), "A tap on the drawing did not open the viewer")
+        try Self.exportLayout(app, screen: "Notizen › Zeichnung")
         edit.tap()
         let done = app.buttons[AccessibilityID.NoteEditor.drawingDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "\"Bearbeiten\" did not open the canvas")
+        try Self.exportLayout(app, screen: "Notizen › Zeichnen")
         drawStroke()
         done.tap()
         eventually("The canvas did not close") { !done.exists }
@@ -126,10 +137,15 @@ final class NoteInsertUITests: UITestCase {
 
     // MARK: Tables
 
+    private func tableCell(_ offset: Int) -> XCUIElement {
+        let id = AccessibilityID.NoteEditor.tableCell(row: offset / 3, column: offset % 3)
+        return app.descendants(matching: .any)[id].firstMatch
+    }
+
     /// Types into the cell fields of the table sheet, one after the other ("Weiter" moves on).
     private func fillCells(_ values: [String]) {
         for (offset, value) in values.enumerated() {
-            let field = app.textFields.element(boundBy: offset)
+            let field = tableCell(offset)
             XCTAssertTrue(field.waitForExistence(timeout: Self.timeout), "The cell \(offset) is missing")
             field.tap()
             field.typeText(value)
@@ -143,14 +159,27 @@ final class NoteInsertUITests: UITestCase {
         eventually("The table sheet did not close") { !done.exists }
     }
 
-    func testNewTableFromInsertMenu() {
+    func testNewTableFromInsertMenu() throws {
         openDemoNoteForWriting()
         app.buttons[AccessibilityID.NoteEditor.insertMenu].tap()
         tapButton("Tabelle")
         XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableDone].waitForExistence(timeout: Self.timeout), "The table sheet did not open")
         // A new table has three columns, a header row and two rows.
-        XCTAssertEqual(app.textFields.count, 9, "A new table does not have three columns and three rows")
+        let cells = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", AccessibilityID.NoteEditor.tableCellPrefix))
+        XCTAssertEqual(cells.count, 9, "A new table does not have three columns and three rows")
         fillCells(["Firma", "Preis", "Termin", "Möbel-Taxi", "480 €"])
+        XCTAssertTrue(app.buttons[AccessibilityID.NoteEditor.tableNext].isHittable)
+        try Self.exportLayout(app, screen: "Notizen › Tabelle")
+        app.buttons["table.rowOptions"].firstMatch.tap()
+        tapButton("Zeile löschen")
+        eventually("The row was not removed") { cells.count == 6 }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout) && undo.isHittable)
+        try Self.exportLayout(app, screen: "Notizen › Tabellenzeile wiederherstellen")
+        undo.tap()
+        eventually("Undo lost the text of the removed row") {
+            cells.count == 9 && self.tableCell(3).value as? String == "Möbel-Taxi"
+        }
         tapTableDone()
         eventually("The table is not in the text: \(editorText ?? "nil")") { editorText?.contains("| Möbel-Taxi ") == true }
         // The columns are padded and a blank line separates the table from the next line.
@@ -184,7 +213,7 @@ final class NoteInsertUITests: UITestCase {
         cell.tap()
         let done = app.buttons[AccessibilityID.NoteEditor.tableDone]
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "A tap on the table did not open the editor")
-        let field = app.textFields.element(boundBy: 3)
+        let field = tableCell(3)
         XCTAssertEqual(field.value as? String, "eins", "The sheet shows another cell")
         field.tap()
         field.typeText(" und mehr")

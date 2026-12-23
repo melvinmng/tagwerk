@@ -7,7 +7,7 @@ enum ProjectSourceFilter: String, CaseIterable, Identifiable {
     case all, gitHub, reminders, local
     var id: String { rawValue }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .all: "Alle"
         case .gitHub: "GitHub"
@@ -31,7 +31,7 @@ enum ProjectPeriodChoice: String, CaseIterable, Identifiable {
     case fourWeeks, threeMonths, oneYear, custom
     var id: String { rawValue }
 
-    var title: LocalizedStringKey {
+    var title: LocalizedStringResource {
         switch self {
         case .fourWeeks: "4 Wochen"
         case .threeMonths: "3 Monate"

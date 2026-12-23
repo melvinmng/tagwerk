@@ -54,9 +54,13 @@ struct NoteFolderPickerSheet: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation(requiresFullHeight: nodes.count > 5)
     }
 
     static func path(_ folder: NoteFolderInfo, in folders: [UUID: NoteFolderInfo]) -> String {

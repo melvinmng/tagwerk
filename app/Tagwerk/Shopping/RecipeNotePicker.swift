@@ -117,7 +117,7 @@ struct RecipeOtherNotesSheet: View {
             }
             .navigationTitle("Andere Notiz wählen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 }

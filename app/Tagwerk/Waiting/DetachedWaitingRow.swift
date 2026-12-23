@@ -16,16 +16,19 @@ struct DetachedWaitingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Image(systemName: "hourglass").foregroundStyle(.secondaryText).accessibilityHidden(true)
-                WrappingTextLabel(text: mark.title.isEmpty ? String(localized: "Aufgabe") : mark.title)
+                Image(systemName: "hourglass")
+                    .foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: mark.title.isEmpty ? String(localized: "Aufgabe") : mark.title, bold: true)
             }
             WrappingTextLabel(text: WaitingText.detachedReason(mark), style: .caption1,
-                              color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
+                              color: UIColor(Color.secondaryText))
             if mark.detachedReason == .handedOver {
-                Text("Stand beim Vergeben").font(.caption2).foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Stand beim Vergeben")
             }
             WrappingTextLabel(text: WaitingText.detachedBadge(mark, today: today, calendar: calendar), style: .caption1,
-                              color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
+                              color: UIColor(Color.secondaryText))
             let actionsLayout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 16))

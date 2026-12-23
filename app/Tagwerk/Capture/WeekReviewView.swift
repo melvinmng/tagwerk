@@ -20,6 +20,7 @@ struct WeekReviewView: View {
             case .next: WeekReviewPagePreview(model: model, weekStart: model.weekStart.adding(days: 7, calendar: model.calendar))
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Wochenrückblick")
         .navigationBarTitleDisplayMode(.inline)
         .animation(.snappy, value: model.review)
@@ -112,7 +113,7 @@ struct WeekReviewView: View {
         let caption = PlanHeaderText.caption(scope: .week, anchor: model.weekStart, today: model.today, range: range,
                                              calendar: model.calendar)
         let title = PlanHeaderText.title(scope: .week, anchor: model.weekStart, range: range, calendar: model.calendar)
-        return HStack(spacing: 8) {
+        return PeriodHeader {
             Button { picking = true } label: {
                 PageTitleLabel(caption: caption, title: title, isCurrent: current)
             }
@@ -129,7 +130,7 @@ struct WeekReviewView: View {
                     Task { await model.go(toWeekOf: day) }
                 }
             }
-            Spacer(minLength: 8)
+        } controls: {
             if !current { PageTodayButton { Task { await model.go(toWeekOf: model.today) } } }
             PageArrowCapsule(backLabel: String(localized: "Vorherige Woche"), forwardLabel: String(localized: "Nächste Woche"),
                              canGoForward: model.canGoForward) { direction in
@@ -139,10 +140,14 @@ struct WeekReviewView: View {
     }
 
     private func header(_ title: LocalizedStringResource, _ review: WeekReview) -> some View {
-        HStack {
+        AdaptiveValueRow {
             WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
-            if review.isCurrentWeek { Text("bisher").foregroundStyle(.secondaryText) }
+        } value: {
+            if review.isCurrentWeek {
+                WrappingTextLabel(text: String(localized: "bisher"), style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
         }
+        .textCase(nil)
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -192,9 +197,8 @@ struct WeekReviewView: View {
                 macroRow("Kohlenhydrate", mean: review.averageCarbs, days: review.carbsDays, goal: review.averageGoalCarbs, review: review)
                 macroRow("Fett", mean: review.averageFat, days: review.fatDays, goal: review.averageGoalFat, review: review)
                 ForEach(nutrients, id: \.self) { nutrient in
-                    LabeledContent(nutrient.displayName) {
-                        Text(Self.nutrientText(nutrient, review: review)).monospacedDigit()
-                    }
+                    NutrientAmountLabel(title: nutrient.displayName, value: Self.nutrientText(nutrient, review: review))
+                        .accessibilityElement(children: .combine)
                 }
             } header: { header("Nährwerte", review) } footer: {
                 Text("Tagesmittel aus den Tagen, an denen der Wert bekannt ist. Mahlzeiten ohne Angabe fehlen in der Summe, das Mittel liegt dann eher zu niedrig.").foregroundStyle(.secondaryText)
@@ -202,10 +206,10 @@ struct WeekReviewView: View {
         }
     }
 
-    private func macroRow(_ title: LocalizedStringKey, mean: Double?, days: Int, goal: Int?, review: WeekReview) -> some View {
-        LabeledContent(title) {
-            Text(IntakeFormat.weekMacro(mean: mean, days: days, goal: goal, estimated: review.hasEstimate)).monospacedDigit()
-        }
+    private func macroRow(_ title: LocalizedStringResource, mean: Double?, days: Int, goal: Int?, review: WeekReview) -> some View {
+        let value = IntakeFormat.weekMacro(mean: mean, days: days, goal: goal, estimated: review.hasEstimate)
+        return NutrientAmountLabel(title: String(localized: title), value: value)
+            .accessibilityElement(children: .combine)
     }
 
     /// "Ø 22 / 30 g an 3 Tagen", or "–" when no day knows the value (never 0).

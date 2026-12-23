@@ -71,6 +71,7 @@ private struct SquatCycle {
 }
 
 struct WakeMotion: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let step: WakeStep
     let pass: () -> Void
     @State private var manager = CMMotionManager()
@@ -80,7 +81,7 @@ struct WakeMotion: View {
     private var goal: Int { step.motionGoal }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 14) {
             let counter = Text("\(count) von \(goal)").font(.largeTitle.bold()).monospacedDigit()
             if step.kind == .steps {
                 ZStack {
@@ -88,8 +89,17 @@ struct WakeMotion: View {
                     Circle().trim(from: 0, to: CGFloat(min(count, goal)) / CGFloat(goal))
                         .stroke(Daylight.gold, style: StrokeStyle(lineWidth: 13, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    counter.padding(20).minimumScaleFactor(0.55)
-                }.frame(width: 210, height: 210).padding()
+                    if !typeSize.isAccessibilitySize {
+                        counter.padding(20).lineLimit(1).minimumScaleFactor(0.65)
+                    } else {
+                        Image(systemName: step.kind.symbol).font(.largeTitle).foregroundStyle(Daylight.gold)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? 130 : 210)
+                .padding(10)
+                if typeSize.isAccessibilitySize { counter }
                 Text("Gehe mit deinem iPhone weiter.")
             } else if step.kind == .shake {
                 HStack(spacing: 5) {
@@ -107,11 +117,21 @@ struct WakeMotion: View {
                 }.font(.system(size: 66)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
                 counter
             }
-            if step.kind == .squat { Text("Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.") }
-            if unavailable { Text("Sensor nicht verfügbar.") }
+            if step.kind == .squat {
+                WrappingTextLabel(
+                    text: String(localized: "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still."),
+                    color: .white, alignment: .center
+                )
+                .padding(14)
+                .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
+            }
+            if unavailable { Label("Sensor nicht verfügbar.", systemImage: "exclamationmark.triangle").foregroundStyle(Daylight.gold) }
         }
+        .multilineTextAlignment(.center)
         .onChange(of: count) { old, new in if old < goal && new >= goal { pass() } }
         .task {
+            // Exercise the unavailable state in the simulator without requesting motion access.
+            if UITestMode.isActive { unavailable = true; return }
             if step.kind == .steps {
                 pedometer.startUpdates(from: .now) { data, _ in
                     let value = data?.numberOfSteps.intValue
@@ -157,23 +177,35 @@ struct BeatChallenge: View {
         VStack {
             if reduceMotion { Text("Sag „Hallo“, sobald „Jetzt!“ erscheint.") }
             else { Text("Sag „Hallo“, wenn der Kreis groß ist.") }
-            TimelineView(.animation) { context in
-                let phase = context.date.timeIntervalSince(start) / period
+            TimelineView(.animation(paused: UITestMode.isActive)) { context in
+                let phase = UITestMode.isActive ? 0 : context.date.timeIntervalSince(start) / period
                 let active = abs(phase - phase.rounded()) < 0.2
                 Circle().fill(reduceMotion && !active ? Daylight.gold.opacity(0.18) : Daylight.gold).frame(width: 160, height: 160)
                     .overlay { Circle().stroke(Daylight.gold.opacity(0.25), lineWidth: 18) }
-                    .overlay { if active { Text("Jetzt!").font(.title.bold()).foregroundStyle(Daylight.ink) } }
+                    .overlay {
+                        if active {
+                            Text("Jetzt!").font(.title.bold()).foregroundStyle(Daylight.ink)
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                                .padding(.horizontal, 12)
+                        }
+                    }
                     .scaleEffect(active || reduceMotion ? 1 : 0.55).padding()
             }
             HStack {
                 ForEach(0..<level, id: \.self) { index in
                     Image(systemName: index < hits.count ? "checkmark.circle.fill" : "circle")
                 }
-            }.foregroundStyle(Daylight.gold).font(.title2).accessibilityHidden(true)
-            Text("\(hits.count) von \(level)")
-            if unavailable { Text("Spracherkennung nicht verfügbar.") }
+            }.foregroundStyle(Daylight.gold).font(.title2).dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
+            Text("\(hits.count) von \(level)").monospacedDigit()
+            if unavailable {
+                Label("Spracherkennung nicht verfügbar.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(Daylight.gold)
+            }
         }
+        .multilineTextAlignment(.center)
         .task {
+            // A layout run must never start recording audio.
+            if UITestMode.isActive { unavailable = true; return }
             let stream = await recognizer.start(language: .german)
             start = .now
             var beats: [Int] = []

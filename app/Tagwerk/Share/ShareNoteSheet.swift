@@ -93,12 +93,12 @@ struct ShareNoteSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if destination == nil { Button("Abbrechen") { dismiss() } }
+                    if destination == nil { SheetToolbarButton(.cancel) { dismiss() } }
                     else { Button("Später") { dismiss() }.disabled(checkpointFailed || saveFailed) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if destination == nil {
-                        Button("Sichern") { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        SheetToolbarButton(.save) { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } else {
                         Button("Erneut versuchen") { save() }
                     }

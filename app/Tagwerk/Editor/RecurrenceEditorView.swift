@@ -46,7 +46,7 @@ struct RecurrenceEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Fertig") { dismiss() }
+                SheetToolbarButton(.done) { dismiss() }
             }
         }
         .task(id: model.recurrence) { updateOffSeriesBlocks() }

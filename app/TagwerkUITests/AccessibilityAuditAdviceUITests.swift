@@ -30,7 +30,9 @@ class AdviceAuditCase: UITestCase {
     }
 
     func turnCard(file: StaticString = #filePath, line: UInt = #line) {
-        element(AccessibilityID.Advice.showAnswer).tap()
+        let show = element(AccessibilityID.Advice.showAnswer)
+        scrollTo(show, file: file, line: line)
+        show.tap()
         XCTAssertTrue(element(AccessibilityID.Advice.sectionIdea).waitForExistence(timeout: Self.timeout), "The card did not turn",
                       file: file, line: line)
         waitUntilScreenIsStable(file: file, line: line)

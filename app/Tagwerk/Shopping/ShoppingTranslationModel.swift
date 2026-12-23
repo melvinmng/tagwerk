@@ -8,7 +8,7 @@ import TagwerkCore
 @MainActor
 @Observable
 final class ShoppingTranslationModel {
-    /// The card above the input field.
+    /// The offer at the top of the list.
     struct Offer: Equatable {
         var language: VoiceLanguage
         var openCount: Int

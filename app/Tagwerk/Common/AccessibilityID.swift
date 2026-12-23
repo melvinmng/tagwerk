@@ -19,6 +19,8 @@ enum AccessibilityID {
         /// "Starten" of the start sheet. The day start card of "Planen" has a button "Starten" too (shown in the morning), so tests
         /// find the sheet's button by identifier.
         static let startSheetStart = "focus.startSheet.start"
+        static let pomodoro = "focus.startSheet.pomodoro"
+        static let customDuration = "focus.startSheet.customDuration"
     }
 
     enum Advice {
@@ -127,6 +129,10 @@ enum AccessibilityID {
         static let title = "eventEdit.title"
         /// The field "Ort" of the event form.
         static let location = "eventEdit.location"
+        static let startDate = "eventEdit.startDate"
+        static let startTime = "eventEdit.startTime"
+        static let endDate = "eventEdit.endDate"
+        static let endTime = "eventEdit.endTime"
         /// The button "Folgen prüfen" of the form "Neuer Termin" (opens the event probe).
         static let checkConsequences = "eventEdit.checkConsequences"
     }
@@ -190,6 +196,7 @@ enum AccessibilityID {
     }
 
     enum TaskLoad {
+        static func estimate(_ minutes: Int?) -> String { "task.estimate.\(minutes ?? 0)" }
         /// The row "Anspruch" of the task editor and the text next to its title that says where the value comes from.
         static let row = "taskLoad.row"
         static let caption = "taskLoad.caption"
@@ -212,6 +219,10 @@ enum AccessibilityID {
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+    }
+
+    enum SettingsAccess {
+        static let health = "settings.access.health"
     }
 
     enum SettingsWaiting {
@@ -425,6 +436,9 @@ enum AccessibilityID {
         static let drawingEdit = "noteEditor.drawingEdit"
         /// "Fertig" of the table editor sheet.
         static let tableDone = "noteEditor.tableDone"
+        static let tableNext = "noteEditor.tableNext"
+        static let tableCellPrefix = "noteEditor.tableCell."
+        static func tableCell(row: Int, column: Int) -> String { "\(tableCellPrefix)\(row).\(column)" }
         /// The table button of the bar above the keyboard, shown while the cursor is in a table.
         static let tableButton = "noteEditor.tableButton"
         /// "Als Aufgabe" of the bar above the keyboard in a Bible Study note.
@@ -432,6 +446,8 @@ enum AccessibilityID {
     }
 
     enum DayPlanner {
+        static let deadlines = "planning.day.deadlines"
+        static let allDay = "planning.day.allDay"
         static let capacity = "dayPlanner.capacity"
         /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.
         static let plan = "dayPlanner.plan"

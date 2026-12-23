@@ -16,10 +16,10 @@ final class PlanUITests: UITestCase {
         app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption)).firstMatch
     }
 
-    /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then back to "Planen". The row lies at the edge of
+    /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen". The row lies at the edge of
     /// the tab bar with the row "Projektfortschritt" at the head of the list, so the page is moved up first and the tap is retried
     /// when the editor did not open (a tap on a row that was still scrolling or not hittable does nothing).
-    private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
+    private func draftLiteratureBlock(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
         XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
@@ -37,8 +37,29 @@ final class PlanUITests: UITestCase {
         let addBlock = app.buttons["Zeitblock hinzufügen"].firstMatch
         scrollTo(addBlock, file: file, line: line)
         addBlock.tap()
+    }
+
+    private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
+        draftLiteratureBlock(file: file, line: line)
         tapButton("Sichern", file: file, line: line)
         tab("Planen", file: file, line: line)
+    }
+
+    func testRemovingDraftBlockOffersUndoBeforeSaving() throws {
+        draftLiteratureBlock()
+        let remove = app.buttons["Entfernen"].firstMatch
+        scrollTo(remove)
+        try Self.exportLayout(app, screen: "Aufgabe › Neuer Zeitblock")
+        remove.tap()
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(remove.exists)
+        undo.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.timeout))
+        tapButton("Sichern")
+        tab("Planen")
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "Saving omitted the restored time block")
     }
 
     func testDayViewBlockAndPaging() {
@@ -71,7 +92,7 @@ final class PlanUITests: UITestCase {
 
     /// The week lists the events of its days (#259) in the rows of the day list; a tap opens the sheet of the event as in the
     /// day view.
-    func testWeekListsEventsAndOpensThem() {
+    func testWeekListsEventsAndOpensThem() throws {
         waitFor("Sprechstunde")
         tapButton("Woche")
         // Today can lie further down in the list; the rows exist only while they are on screen.
@@ -79,17 +100,19 @@ final class PlanUITests: UITestCase {
         scrollTo(row)
         row.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
+        try Self.exportLayout(app, screen: "Planen › Termin")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
     }
 
     /// The route `plan/unplanned` (widget "Ungeplant", #363) opens the week of today with the drawer "Ungeplant" at medium height:
     /// in the collapsed drawer the search field lies below the screen, so it is only reachable when the drawer is open.
-    func testUnplannedRequestOpensDrawerInWeek() {
+    func testUnplannedRequestOpensDrawerInWeek() throws {
         let search = app.textFields["Ungeplante suchen"].firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The drawer 'Ungeplant' did not appear")
         eventually("The drawer stayed collapsed") { search.isHittable }
         eventually("The week is not selected") { app.buttons["Woche"].firstMatch.isSelected }
+        try Self.exportLayout(app, screen: "Planen › Ungeplant")
     }
 
     /// The month pages by dragging sideways over the grid (PL7b): the title moves on to the next month.
@@ -120,7 +143,7 @@ final class PlanUITests: UITestCase {
     }
 
     /// The travel block opens a menu with three actions (PL11b); "Fahrzeit ändern …" opens the page of the event as a sheet.
-    func testTravelMenuOffersThreeActions() {
+    func testTravelMenuOffersThreeActions() throws {
         let travel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Fahrzeit ")).firstMatch
         XCTAssertTrue(travel.waitForExistence(timeout: Self.timeout), "No travel block on screen")
         travel.tap()
@@ -129,6 +152,7 @@ final class PlanUITests: UITestCase {
         }
         app.buttons["Fahrzeit ändern …"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Fahrzeit"].waitForExistence(timeout: Self.timeout), "The page \"Fahrzeit\" does not open")
+        try Self.exportLayout(app, screen: "Planen › Fahrzeit")
         app.buttons["Abbrechen"].firstMatch.tap()
         waitUntilGone(app.navigationBars["Fahrzeit"])
     }

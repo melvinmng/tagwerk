@@ -7,6 +7,9 @@ import TagwerkCore
 struct AIPlanBar: View {
     @Environment(AppEnvironment.self) private var environment
     let scope: PlanScope
+    /// Neighbour pages render before the model adopts their date.
+    var displayedDay: PlanDay?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsResult = false
     /// The planning whose suggestions are talked about at once (task E2).
     @State private var discussedBatch: UUID?
@@ -34,6 +37,10 @@ struct AIPlanBar: View {
                 content
             }
             .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(isPeriodPanel ? 12 : 0)
+            .background(isPeriodPanel ? Color(.secondarySystemGroupedBackground) : .clear,
+                        in: RoundedRectangle(cornerRadius: 16))
             .sheet(isPresented: $showsResult) { PlanResultSheet(scope: scope) }
             .sheet(item: Binding(get: { discussedBatch.map(DiscussedBatch.init) }, set: { discussedBatch = $0?.id })) { batch in
                 PlanBatchConversationSheet(batchID: batch.id)
@@ -41,20 +48,51 @@ struct AIPlanBar: View {
         }
     }
 
+    /// The idle period action is its own surface. Only messages and multi-row results need a panel.
+    private var isPeriodPanel: Bool {
+        scope != .day && (!environment.ai.isSignedIn || planner.state != .idle || planner.notice != nil || !batches.isEmpty)
+    }
+
+    private var statusLayout: AnyLayout {
+        typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+    }
+
     @ViewBuilder
     private var content: some View {
         if !environment.ai.isSignedIn {
-            HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                WrappingTextLabel(text: String(localized: "Mit ChatGPT planen: in Einstellungen › KI anmelden"),
-                                  style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
+            Button {
+                environment.openSettings(.ai)
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(.assistantAccent)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Für die KI-Planung anmelden"),
+                                      style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Für die KI-Planung anmelden")
+            .accessibilityHint("Öffnet die KI-Einstellungen.")
+            .accessibilityIdentifier("planning.signIn")
         } else if planner.isPlanning {
-            HStack(spacing: 8) {
-                ProgressView()
-                Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
-                Spacer()
-                Button("Abbrechen") { planner.cancel() }
+            statusLayout {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text(Self.progressText(scope)).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button { planner.cancel() } label: {
+                    Text("Abbrechen").frame(minHeight: 44)
+                }
             }
         } else {
             if case .failed(let message) = planner.state {
@@ -105,23 +143,19 @@ struct AIPlanBar: View {
                         .map { $0.estimateMinutes ?? planning.defaultTaskMinutes }
                 }.reduce(0, +)
                 Label("\(moves.count) verschieben · \(CapacityText.duration(relieved)) entlastet", systemImage: "arrow.uturn.right")
-                    .foregroundStyle(.purpleText)
+                    .foregroundStyle(.assistantAccent)
             }
         }
-        HStack {
-            if suggestions.isEmpty {
-                Label("Keine Vorschläge", systemImage: "sparkles").foregroundStyle(.secondaryText)
-            } else {
-                Label {
-                    Text(suggestionText)
-                } icon: {
-                    Image(systemName: "sparkles")
-                }
-                .foregroundStyle(.purpleText)
+        statusLayout {
+            Label(suggestions.isEmpty ? String(localized: "Keine Vorschläge") : suggestionText, systemImage: "sparkles")
+                .foregroundStyle(suggestions.isEmpty ? Color.secondaryText : Color.assistantAccent)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                Task { await planner.dismissAll(scope: scope) }
+            } label: {
+                Text("Verwerfen").frame(minHeight: 44)
             }
-            Spacer()
-            Button("Verwerfen") { Task { await planner.dismissAll(scope: scope) } }
-                .foregroundStyle(.secondaryText)
+            .foregroundStyle(.secondaryText)
         }
         if unscheduledCount + riskCount > 0 {
             Button {
@@ -132,6 +166,8 @@ struct AIPlanBar: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -142,37 +178,36 @@ struct AIPlanBar: View {
         if suggestions.contains(where: { $0.kind == .dayChange }) {
             Text("„Alle übernehmen“ übernimmt zuerst die längere Arbeitszeit.").font(.caption).foregroundStyle(.secondaryText)
         }
-        HStack(spacing: 10) {
-            if !suggestions.isEmpty {
-                Button {
-                    Task { await planner.acceptAll(scope: scope) }
-                } label: {
-                    Label("Alle übernehmen (\(suggestions.count))", systemImage: "sparkles")
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.purple)
+        if !suggestions.isEmpty {
+            Button {
+                Task { await planner.acceptAll(scope: scope) }
+            } label: {
+                Label("Alle übernehmen (\(suggestions.count))", systemImage: "checkmark")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .primaryFormAction()
+            PairedActionLayout {
                 Button("Neu planen") { start() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(PlanningChoiceStyle())
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {
                     Button("Alle Vorschläge besprechen") { discussedBatch = batch.id }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(PlanningChoiceStyle(tone: .assistant))
                 }
-            } else if retry {
-                Button("Erneut versuchen") { Task { await planner.retry() } }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.purple)
-            } else {
-                Button {
-                    start()
-                } label: {
-                    Label(DayPanelText.planTitle(scope: scope, day: planning.anchor, today: planning.today,
-                                                 leftCount: planning.leftovers(on: planning.anchor).count,
-                                                 calendar: planning.calendar),
-                          systemImage: "sparkles")
-                }
-                .buttonStyle(.bordered)
-                .tint(.purple)
             }
+        } else if retry {
+            Button("Erneut versuchen") { Task { await planner.retry() } }
+                .buttonStyle(.borderedProminent)
+        } else {
+            let day = displayedDay ?? planning.anchor
+            let title = DayPanelText.planTitle(scope: scope, day: day, today: planning.today,
+                                               leftCount: planning.leftovers(on: day).count,
+                                               calendar: planning.calendar)
+            Button(action: start) {
+                PlanningChoiceLabel(title: title, symbol: "sparkles", ink: .assistantAccent)
+            }
+            .buttonStyle(PlanningChoiceStyle(tone: .assistant))
+            .accessibilityLabel(title)
+            .accessibilityIdentifier("planning.assistant.\(scope.rawValue)")
         }
     }
 
@@ -203,11 +238,11 @@ struct AIPlanBar: View {
     }
 
     /// The button that starts planning: a whole sentence per scope, so that translations can inflect it.
-    static func planTitle(_ scope: PlanScope) -> String {
+    nonisolated static func planTitle(_ scope: PlanScope) -> String {
         switch scope {
         case .day: String(localized: "Mit KI planen")
-        case .week: String(localized: "Woche planen")
-        case .month: String(localized: "Monat planen")
+        case .week: String(localized: "Woche mit KI planen")
+        case .month: String(localized: "Monat mit KI planen")
         }
     }
 
@@ -269,7 +304,7 @@ struct PlanResultSheet: View {
                 SuggestionDetail(suggestion: suggestion, onDone: { path.removeAll() })
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }

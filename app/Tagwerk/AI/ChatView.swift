@@ -5,6 +5,7 @@ import TagwerkCore
 /// The assistant chat sheet (mockup e): context chip, messages, action cards that run only after
 /// "Bestätigen", composer. Errors are rows with "Erneut versuchen", not dialogs.
 struct ChatView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     let assistant: AssistantModel
@@ -36,7 +37,6 @@ struct ChatView: View {
                         .background(.bar)
                 } else {
                     contextChip
-                    if !environment.ai.isSignedIn { signInPanel }
                     messages
                     composer
                 }
@@ -62,7 +62,7 @@ struct ChatView: View {
                 ToolbarItem(placement: .principal) {
                     Label("ChatGPT", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.headline)
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Verlauf löschen", role: .destructive) { askingClear = true }
@@ -117,15 +117,17 @@ struct ChatView: View {
                         AIPrivacyView()
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
-                                    Button("Fertig") { showingPrivacy = false }
+                                    SheetToolbarButton(.done) { showingPrivacy = false }
                                 }
                             }
                     }
                 }
             Text("Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.")
                 .font(.footnote).foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.center)
         }
-        .padding()
+        .frame(maxWidth: .infinity)
+        .padding(.vertical)
     }
 
     private var showsMicrophone: Bool { environment.settings.voiceInputEnabled }
@@ -172,13 +174,7 @@ struct ChatView: View {
     // MARK: Parts
 
     private var contextChip: some View {
-        Label(contextText, systemImage: isNotesContext ? "lock" : "scope")
-            .font(.caption)
-            .foregroundStyle(.secondaryText)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(.thinMaterial, in: Capsule())
-            .padding(.vertical, 6)
-            .accessibilityLabel(Self.contextAccessibilityLabel(for: contextText))
+        ChatContextChip(text: contextText, isPrivate: isNotesContext, editing: composing)
     }
 
     /// The chip text already starts with "Kontext:" in most contexts; only the bare planning text lacks it.
@@ -233,6 +229,7 @@ struct ChatView: View {
                 // The saved history is only shortened when the user clears the chat, so a long chat lays out every row; that
                 // costs layout time on open, which is accepted over a chat that can lose its newest card.
                 VStack(alignment: .leading, spacing: 10) {
+                    if !environment.ai.isSignedIn { signInPanel }
                     if conversation?.truncatedNotice == true {
                         Text("Ältere Nachrichten werden nicht mehr mitgeschickt.")
                             .font(.caption).foregroundStyle(.secondaryText).frame(maxWidth: .infinity)
@@ -260,10 +257,11 @@ struct ChatView: View {
                         ProgressView().frame(maxWidth: .infinity, alignment: .leading).id("streaming")
                     }
                     if case .failed(let error) = conversation?.state {
-                        HStack {
-                            Label(error.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
-                            Spacer()
+                        WrappingRowLayout(spacing: 8) {
+                            Label(error.userMessage, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orangeText).fixedSize(horizontal: false, vertical: true)
                             Button("Erneut versuchen") { Task { await assistant.retry() } }
+                                .frame(minHeight: 44)
                         }
                         .font(.subheadline)
                     }
@@ -271,9 +269,18 @@ struct ChatView: View {
                         Text("Der Assistent hat zu viele Schritte gebraucht und angehalten. Formuliere die Bitte genauer.")
                             .font(.caption).foregroundStyle(.secondaryText)
                     }
+                    // A long explanation must scroll with the conversation, leaving the input reachable.
+                    if explainingVoiceMode {
+                        VoiceModeExplanation(onStart: startVoiceMode, onCancel: { explainingVoiceMode = false })
+                            .id("voiceExplanation")
+                    }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            .onChange(of: explainingVoiceMode) { _, visible in
+                if visible { proxy.scrollTo("voiceExplanation", anchor: .top) }
             }
             .onChange(of: conversation?.messages.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: conversation?.streamingText) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
@@ -361,9 +368,9 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Bezug entfernen")
             }
-            .foregroundStyle(.purple)
+            .foregroundStyle(.assistantAccent)
             .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Color.purple.opacity(0.15), in: Capsule())
+            .background(Color.assistantAccent.opacity(0.15), in: Capsule())
             Text("Senden gibt die offenen Vorschläge mit deinen Änderungen an ChatGPT; es legt sie überarbeitet neu vor.")
                 .font(.footnote).foregroundStyle(.secondaryText)
         }
@@ -376,15 +383,9 @@ struct ChatView: View {
                 // Guarded cards (assignments) are confirmed one by one and are not part of the count.
                 let batch = assistant.batchConfirmable.count
                 let confirmsAll = pending.count > 1 && batch > 1
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        reviseAllButton(count: pending.count)
-                        if confirmsAll { confirmAllButton(batch) }
-                    }
-                    VStack(spacing: 8) {
-                        reviseAllButton(count: pending.count)
-                        if confirmsAll { confirmAllButton(batch) }
-                    }
+                PairedActionLayout {
+                    reviseAllButton(count: pending.count)
+                    if confirmsAll { confirmAllButton(batch) }
                 }
                 // As before: the note under the buttons names the cards that are confirmed alone, from two open cards on.
                 if pending.count > 1,
@@ -395,28 +396,35 @@ struct ChatView: View {
             if assistant.composesRevision, let pending = conversation?.pendingActions, !pending.isEmpty {
                 revisionChip(count: pending.count)
             }
-            if explainingVoiceMode {
-                VoiceModeExplanation(onStart: startVoiceMode, onCancel: { explainingVoiceMode = false })
-            }
             if let voice { VoiceNoticeRow(voice: voice) }
             if let voice, voice.isRecording {
                 VoiceRecordingBar(voice: voice, canSend: canSend)
             } else {
-                HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Nachricht …", text: $draft, axis: .vertical)
-                        .lineLimit(1...5)
-                        .focused($composing)
-                        .padding(.leading, 12).padding(.trailing, showsMicrophone ? 36 : 12).padding(.vertical, 8)
-                        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 18))
-                        .overlay(alignment: .bottomTrailing) {
-                            if showsMicrophone, let voice {
-                                VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn, language: recognitionLanguage)
-                                    .offset(x: 2, y: 4)
-                            }
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
+                        TextField("Nachricht …", text: $draft, axis: .vertical)
+                            .lineLimit(1...(typeSize.isAccessibilitySize ? 3 : 5))
+                            .focused($composing)
+                            .accessibilityLabel("Nachricht …")
+                            .accessibilityIdentifier("chat.composer")
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 44)
+                        if showsMicrophone, let voice {
+                            VoiceMicrophoneButton(voice: voice, isEnabled: environment.ai.isSignedIn, language: recognitionLanguage)
                         }
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, showsMicrophone ? 2 : 12)
+                    .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 19))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 19)
+                            .strokeBorder(composing ? Color.assistantAccent.opacity(0.65) : Color.clear, lineWidth: 1.5)
+                            .allowsHitTesting(false)
+                    }
                     if offersVoiceMode {
                         Button(action: requestVoiceMode) {
                             Image(systemName: "waveform.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).minimumTapTarget()
                         }
                         .disabled(!canSend)
                         .accessibilityLabel("Sprechmodus starten")
@@ -430,17 +438,71 @@ struct ChatView: View {
                             Task { await assistant.send(text, spoken: spoken) }
                         } label: {
                             Image(systemName: "arrow.up.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).minimumTapTarget()
                         }
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !canSend)
                         .accessibilityLabel("Senden")
                     }
                 }
+                .tint(.assistantAccent)
             }
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)
         .keepsKeyboardOnTap()
+    }
+}
+
+/// Long note titles and the list of private folders can span more lines than fit above the keyboard.
+/// Keep the entire label available to read and let just the excess scroll.
+enum ChatContextFit {
+    /// Keep a whole number of lines between the fixed insets. The composer needs the rest of the sheet.
+    static func viewportHeight(lineHeight: CGFloat, compact: Bool) -> CGFloat {
+        let line = max(1, ceil(lineHeight))
+        let budget: CGFloat = compact ? 70 : 138
+        return max(1, floor(budget / line)) * line
+    }
+}
+
+private struct ChatContextChip: View {
+    @Environment(\.verticalSizeClass) private var verticalSize
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let text: String
+    let isPrivate: Bool
+    let editing: Bool
+    @State private var contentHeight: CGFloat = 44
+
+    var body: some View {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let limit = ChatContextFit.viewportHeight(lineHeight: font.lineHeight, compact: editing || verticalSize == .compact)
+        let scrolls = contentHeight > limit
+        HStack(alignment: .top, spacing: 6) {
+            Image(systemName: isPrivate ? "lock" : "scope")
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+            ScrollView {
+                WrappingTextLabel(text: text, style: .caption1, color: UIColor(Color.secondaryText),
+                                  spokenText: ChatView.contextAccessibilityLabel(for: text))
+                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+            }
+            .scrollDisabled(!scrolls)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(contentHeight, limit))
+            if scrolls {
+                Image(systemName: "arrow.up.and.down").font(.caption2)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .frame(height: limit)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondaryText)
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+        .padding(.horizontal)
+        .padding(.vertical, 6)
     }
 }
 
@@ -491,7 +553,7 @@ struct ActionCardView: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             if status == .pending {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.purple, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
         .accessibilityActions {
@@ -569,9 +631,9 @@ struct ActionCardView: View {
         switch status {
         case .pending:
             if let proposal {
-                Text("Vorschlag \(proposal.index) von \(proposal.count) · noch nicht ausgeführt").font(.caption).foregroundStyle(.purpleText)
+                Text("Vorschlag \(proposal.index) von \(proposal.count) · noch nicht ausgeführt").font(.caption).foregroundStyle(.assistantAccent)
             } else {
-                Text("Vorgeschlagene Änderung · noch nicht ausgeführt").font(.caption).foregroundStyle(.purpleText)
+                Text("Vorgeschlagene Änderung · noch nicht ausgeführt").font(.caption).foregroundStyle(.assistantAccent)
             }
         case .running:
             HStack(spacing: 6) { ProgressView(); Text("Wird ausgeführt …").font(.caption).foregroundStyle(.secondaryText) }

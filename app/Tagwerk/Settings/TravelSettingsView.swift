@@ -18,8 +18,7 @@ struct TravelSettingsView: View {
                 Toggle("Fahrzeit berücksichtigen", isOn: $settings.travelTimeEnabled)
                 NavigationLink("Mehr dazu") { TravelInfoView() }
             } footer: {
-                Text("Berechnet von Apple Karten. Tagwerk nutzt deinen Standort nicht.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Berechnet von Apple Karten. Tagwerk nutzt deinen Standort nicht.")
             }
             if settings.travelTimeEnabled {
                 if let address {
@@ -33,12 +32,12 @@ struct TravelSettingsView: View {
                     }
                     Toggle("Rückweg anzeigen", isOn: $settings.travelShowsReturn)
                 } footer: {
-                    Text("Verkehrsmittel und Start lassen sich je Termin ändern.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Verkehrsmittel und Start lassen sich je Termin ändern.")
                 }
             }
         }
         .navigationTitle("Fahrzeit")
+        .opaqueNavigationBar()
         .onAppear {
             if address == nil {
                 address = HomeAddressModel(settings: environment.settings, suggester: environment.addressSuggester,
@@ -66,7 +65,7 @@ struct TravelSettingsView: View {
                     }
                     Button("Zuhause entfernen", role: .destructive) { removingAddress = true }
                         .confirmationDialog("Zuhause entfernen?", isPresented: $removingAddress, titleVisibility: .visible) {
-                            Button("Entfernen", role: .destructive) { Task { await model.clear() } }
+                            Button("Entfernen", role: .destructive) { Task { await model.clear(undo: environment.undo) } }
                         }
                 }
             } header: {

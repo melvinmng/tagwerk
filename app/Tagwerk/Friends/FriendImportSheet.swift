@@ -22,12 +22,11 @@ struct FriendImportSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("Kreis für alle", selection: $circle) {
-                        ForEach(FriendCircle.allCases, id: \.self) { Text(FriendText.circleName($0)).tag($0) }
-                    }
+                    FormChoiceRow(title: "Kreis für alle", selection: $circle, options: FriendCircle.allCases,
+                                  name: FriendText.circleName)
                     .accessibilityIdentifier(AccessibilityID.Friends.importCircle)
-                    Text(FriendText.intervalText(days: environment.settings.friendRhythm.days(circle: circle, custom: nil)))
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: FriendText.intervalText(days: environment.settings.friendRhythm.days(circle: circle, custom: nil)),
+                                      style: .subheadline, color: UIColor(Color.secondaryText))
                     if picked.withoutName > 0 {
                         Text(FriendText.withoutNameNote(count: picked.withoutName)).foregroundStyle(.secondaryText)
                     }
@@ -37,10 +36,10 @@ struct FriendImportSheet: View {
                         HStack(spacing: 12) {
                             FriendAvatar(thumbnail: contact.thumbnail, name: contact.displayName)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(contact.displayName).font(.body)
+                                WrappingTextLabel(text: contact.displayName)
                                 if let birthday = contact.birthday {
-                                    Text(FriendText.birthdayLine(birthday, locale: locale))
-                                        .font(.subheadline).foregroundStyle(.secondaryText)
+                                    WrappingTextLabel(text: FriendText.birthdayLine(birthday, locale: locale),
+                                                      style: .subheadline, color: UIColor(Color.secondaryText))
                                 }
                             }
                         }
@@ -52,15 +51,16 @@ struct FriendImportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.importCancel)
+                    SheetToolbarButton(.cancel, action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.importCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { onConfirm(circle) }
+                    SheetToolbarButton(.apply) { onConfirm(circle) }
                         .disabled(picked.contacts.isEmpty)
                         .accessibilityIdentifier(AccessibilityID.Friends.importConfirm)
                 }
             }
         }
+        .modifier(UITestAppearance())
     }
 }
 

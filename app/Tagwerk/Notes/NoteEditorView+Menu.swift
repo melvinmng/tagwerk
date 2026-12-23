@@ -46,7 +46,7 @@ extension NoteEditorView {
                 Button(role: .destructive) {
                     saveText()
                     wasDeleted = true
-                    store.trash(noteID)
+                    store.trash(noteID, undo: environment.undo)
                     dismiss()
                 } label: { Label("Löschen", systemImage: "trash") }
             }

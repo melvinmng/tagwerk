@@ -7,10 +7,11 @@ struct PluginHome: View {
         NavigationStack(path: Bindable(environment).pluginPath) {
             List {
                 NavigationLink { WakeList() } label: { WakeCard() }
-                    .listRowBackground(LinearGradient(colors: [.purple.opacity(0.16), .orange.opacity(0.22)],
-                                                       startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .listRowBackground(Color(.secondarySystemGroupedBackground))
                 TasksEntrySection(plugins: true)
             }
+            // The final tile must scroll above a notice carried over from another tab.
+            .undoCapsuleHost(.sheet)
             .navigationTitle("Plugins")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }

@@ -158,7 +158,9 @@ final class BibleStudyStartModel {
     }
 
     /// The label of the button: "Sitzung starten · Römer 3,21"; with a chosen end "… 3,21–26"; with an open end only the start.
-    var startTitle: String {
+    var startTitle: String { String(localized: "Sitzung starten · \(startPlace)") }
+
+    var startPlace: String {
         let name = book.name(locale: locale)
         let passageText: String
         if usesFreeText {
@@ -166,8 +168,7 @@ final class BibleStudyStartModel {
         } else {
             passageText = to.map { BiblePassage(start: from, end: $0).text() } ?? from.text
         }
-        let place = passageText.isEmpty ? name : "\(name) \(passageText)"
-        return String(localized: "Sitzung starten · \(place)")
+        return passageText.isEmpty ? name : "\(name) \(passageText)"
     }
 
     private func dateText(of session: BibleStudySessionRecord) -> String {

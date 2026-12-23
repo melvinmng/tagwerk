@@ -102,7 +102,10 @@ private struct ShoppingProposalFields: View {
         Section {
             ForEach($editor.additions) { $addition in
                 VStack(alignment: .leading, spacing: 4) {
-                    TextField("Artikel", text: $addition.name)
+                    TextField("Artikel", text: $addition.name, axis: .vertical)
+                        .lineLimit(1...4)
+                        .keyboardDoneButton()
+                        .accessibilityIdentifier("proposal.item")
                     TextField("Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
                 }
             }
@@ -113,9 +116,11 @@ private struct ShoppingProposalFields: View {
                                                         limit: ShoppingProposalEditor.maximum,
                                                         title: name.isEmpty ? String(localized: "Artikel") : name)
             }
-            Button("Artikel hinzufügen") {
+            Button {
                 if let removalID = editor.removalID { environment.undo.dismiss(removalID) }
                 editor.addItem()
+            } label: {
+                FormActionLabel("Artikel hinzufügen", systemImage: "plus")
             }
             .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
@@ -125,7 +130,10 @@ private struct ShoppingProposalFields: View {
         }
         if !editor.checkOffs.isEmpty {
             Section("Abhaken") {
-                ForEach($editor.checkOffs) { $item in Toggle(item.name, isOn: $item.isOn) }
+                ForEach($editor.checkOffs) { $item in
+                    Toggle(isOn: $item.isOn) { WrappingTextLabel(text: item.name) }
+                        .accessibilityLabel(item.name)
+                }
             }
         }
     }

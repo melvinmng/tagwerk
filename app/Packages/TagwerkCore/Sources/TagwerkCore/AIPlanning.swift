@@ -625,7 +625,7 @@ public enum PlanOutput: Sendable, Hashable {
 
 /// A suggestion that failed a local check.
 public struct PlanViolation: Sendable, Hashable {
-    public enum Reason: Sendable, Hashable {
+    public enum Reason: Sendable, Hashable, CaseIterable {
         case unknownTask, duplicate, invalidMinutes, invalidTime, invalidDay, outsidePeriod, inThePast, dayOff
         case outsideWorkHours, overlapsLunch, overlapsEvent, overlapsBlock, afterDue, afterDeadline
         case alreadyAssigned, overCapacity, wrongScope, invalidDayChange, notAnExtension, notPlannedThatDay, noEffect

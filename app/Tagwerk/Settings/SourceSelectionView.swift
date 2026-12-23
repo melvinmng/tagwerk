@@ -1,7 +1,7 @@
 import RemindersKit
 import SwiftUI
 
-/// Multiple choice of calendars or reminder lists. `nil` selection means "use the default".
+/// Multiple choice of calendars, reminder lists or GitHub projects. `nil` selection means "use the default".
 struct SourceSelectionView: View {
     let title: LocalizedStringKey
     let items: [ListInfo]
@@ -10,6 +10,9 @@ struct SourceSelectionView: View {
     /// Entries that cannot be chosen here, with the note shown instead of the checkmark
     /// (the shopping list among the reminder lists).
     var lockedIDs: [String: LocalizedStringKey] = [:]
+
+    enum Source { case calendars, reminders, projects }
+    var source: Source = .calendars
 
     @State private var onlyActive = false
 
@@ -37,12 +40,14 @@ struct SourceSelectionView: View {
                     HStack {
                         Circle().fill(Color(hex: item.colorHex) ?? .accentColor).frame(width: 10, height: 10)
                         Text(item.title).foregroundStyle(.primary)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if current.contains(item.id) {
-                            Image(systemName: "checkmark").foregroundStyle(.tint)
+                            Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true)
                         }
                     }
                 }
+                .accessibilityAddTraits(current.contains(item.id) ? .isSelected : [])
             }
             if !fixed.isEmpty {
                 Section {
@@ -65,11 +70,29 @@ struct SourceSelectionView: View {
         }
         .overlay {
             if items.isEmpty {
-                ContentUnavailableView("Keine Einträge", systemImage: "calendar",
-                                       description: Text("Erlaube den Zugriff unter „Zugriff“."))
+                switch source {
+                case .calendars:
+                    emptySource("Keine Kalender", symbol: "calendar",
+                                detail: "Prüfe den Kalenderzugriff und deine Kalender in der Kalender-App.")
+                case .reminders:
+                    emptySource("Keine Erinnerungslisten", symbol: "checklist",
+                                detail: "Prüfe den Zugriff auf Erinnerungen und deine Listen in der Erinnerungen-App.")
+                case .projects:
+                    emptySource("Keine GitHub-Projekte", symbol: "rectangle.3.group",
+                                detail: "Prüfe die GitHub-Anmeldung und die Freigabe deiner Projekte.")
+                }
             }
         }
         .navigationTitle(title)
+    }
+
+    private func emptySource(_ title: LocalizedStringKey, symbol: String, detail: LocalizedStringResource) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: symbol)
+        } description: {
+            WrappingTextLabel(text: String(localized: detail), color: UIColor(Color.secondaryText), alignment: .center)
+                .frame(maxWidth: 420)
+        }
     }
 
     private var current: Set<String> {
@@ -132,7 +155,13 @@ private struct AddCalendarSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Kalendername", text: $name)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Kalendername")
+                        .font(.subheadline.weight(.medium))
+                        .accessibilityHidden(true)
+                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat"))
+                        .accessibilityLabel("Kalendername")
+                }
                 if accounts.isEmpty {
                     Text("Keine Kalenderquelle verfügbar").foregroundStyle(.secondaryText)
                 } else {
@@ -149,10 +178,10 @@ private struct AddCalendarSheet: View {
             .onAppear { if accountID == nil { accountID = accounts.first?.id } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen") {
+                    SheetToolbarButton(.create) {
                         guard let accountID else { return }
                         do {
                             try create(name, accountID)

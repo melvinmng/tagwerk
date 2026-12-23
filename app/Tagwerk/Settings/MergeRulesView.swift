@@ -22,12 +22,12 @@ struct MergeRulesView: View {
                     }
                 }
             } footer: {
-                Text("Entstehen über „Künftig immer“ auf einer Vorschlagskarte. Nach dem Löschen fragt Tagwerk wieder.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Entstehen über „Künftig immer“ auf einer Vorschlagskarte. Nach dem Löschen fragt Tagwerk wieder.")
             }
         }
         .undoCapsuleHost(.sheet)
         .navigationTitle("Zusammenfassen-Regeln")
+        .navigationBarTitleDisplayMode(.inline)
         .task { rules = model.mergeRules() }
     }
 

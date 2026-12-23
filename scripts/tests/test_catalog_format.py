@@ -237,6 +237,19 @@ class ApplyTranslationsTests(unittest.TestCase):
 
 
 class CheckStringsFormatTests(unittest.TestCase):
+    def test_removed_untranslated_key_is_named_in_the_sync_report(self):
+        module = self.load_check_strings()
+        with tempfile.TemporaryDirectory() as folder:
+            original = Path(folder) / "Localizable.xcstrings"
+            updated = Path(folder) / "Synced.xcstrings"
+            original.write_text(json.dumps({"strings": {"old": {"shouldTranslate": False}}}), encoding="utf-8")
+            updated.write_text(json.dumps({"strings": {}}), encoding="utf-8")
+            report = io.StringIO()
+            with contextlib.redirect_stderr(report):
+                self.assertEqual(module.same(original, updated), 1)
+            self.assertIn("0 new, 0 changed, 1 removed", report.getvalue())
+            self.assertIn("removed: 'old'", report.getvalue())
+
     def load_check_strings(self):
         spec = importlib.util.spec_from_file_location("check_strings", ROOT / "scripts" / "check-strings.py")
         module = importlib.util.module_from_spec(spec)

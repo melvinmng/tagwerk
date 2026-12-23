@@ -4,6 +4,7 @@ import TagwerkFinance
 struct FinanceRecurringPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @State private var newlyAddedID: UUID?
 
     private struct Sheet: Identifiable {
         let recordID: UUID?
@@ -11,15 +12,28 @@ struct FinanceRecurringPage: View {
     }
 
     var body: some View {
+        ScrollViewReader { reader in
+            recurringList
+                .sheet(item: $sheet, onDismiss: {
+                    guard let id = newlyAddedID else { return }
+                    newlyAddedID = nil
+                    withAnimation { reader.scrollTo(id, anchor: .center) }
+                }) { selection in
+                    FinanceRecurringSheet(recordID: selection.recordID) { newlyAddedID = $0 }
+                }
+        }
+    }
+
+    private var recurringList: some View {
         let model = environment.finance
-        List {
+        return List {
             ForEach(model.recurringGroups) { group in
                 Section {
                     if group.records.isEmpty {
                         Text("Keine Posten in dieser Gruppe").foregroundStyle(.secondaryText)
                     }
                     ForEach(group.records, id: \.id) { record in
-                        itemRow(record, model: model)
+                        itemRow(record, model: model).id(record.id)
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -37,11 +51,11 @@ struct FinanceRecurringPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { sheet = Sheet(recordID: nil) } label: { Label("Posten hinzufügen", systemImage: "plus.circle") }
-                    .accessibilityIdentifier("financeRecurring.add")
+                AddToolbarButton(title: "Posten hinzufügen", identifier: "financeRecurring.add") {
+                    sheet = Sheet(recordID: nil)
+                }
             }
         }
-        .sheet(item: $sheet) { FinanceRecurringSheet(recordID: $0.recordID) }
     }
 
     private func itemRow(_ record: FinanceRecurringRecord, model: FinanceModel) -> some View {
@@ -49,8 +63,7 @@ struct FinanceRecurringPage: View {
             sheet = Sheet(recordID: record.id)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: record.title).font(.headline)
-                Text(verbatim: FinanceText.amount(record.amountCents)).monospacedDigit()
+                FinanceEntryHeading(title: record.title, amount: FinanceText.amount(record.amountCents))
                 let monthly = model.monthlyAmount(for: record)
                 if !record.isPaused && monthly.cents != Int64(record.amountCents) {
                     Text("Ø \(FinanceText.forecastAmount(monthly)) je Monat").font(.subheadline)
@@ -61,6 +74,7 @@ struct FinanceRecurringPage: View {
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("financeRecurring.item.\(record.title)")
         .swipeActions {
             Button(role: .destructive) { delete(record, model: model) } label: { Label("Löschen", systemImage: "trash") }

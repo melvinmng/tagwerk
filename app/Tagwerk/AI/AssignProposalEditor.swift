@@ -85,7 +85,7 @@ private struct AssignProposalFields: View {
             AssigneeSelectionRow(candidates: editor.candidates, me: editor.me, load: editor.assigneeLoad,
                                  selection: Binding(get: { editor.selection }, set: { editor.choose($0) }))
         } footer: {
-            Text("Wer nach der Änderung zugewiesen ist. Nur Personen, die in diesem Repository zuweisbar sind, stehen zur Auswahl.")
+            WrappingTextLabel.footnote("Wer nach der Änderung zugewiesen ist. Nur Personen, die in diesem Repository zuweisbar sind, stehen zur Auswahl.")
         }
     }
 }

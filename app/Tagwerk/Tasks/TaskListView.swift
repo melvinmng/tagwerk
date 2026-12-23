@@ -28,6 +28,7 @@ struct TaskListView: View {
     @State private var selection = Set<TaskID>()
     @State private var bulkDate: BulkDateTarget?
     @State private var confirmsBulkDelete = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var undoClearance: CGFloat = 128
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
@@ -60,8 +61,15 @@ struct TaskListView: View {
                             withAnimation { proxy.scrollTo(Self.waitingAnchor, anchor: .top) }
                         }
                     } label: {
-                        Label("Wartend · \(waitingCount)", systemImage: "arrow.down.to.line")
-                    }.buttonStyle(.borderless)
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Wartend · \(waitingCount)"),
+                                              color: UIColor(Color.accentColor), bold: true)
+                        } icon: { Image(systemName: "arrow.down.to.line") }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Wartend · \(waitingCount)")
                 }
 
                 ForEach(problemSources, id: \.self) { source in
@@ -186,6 +194,7 @@ struct TaskListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
+            .opaqueNavigationBar()
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)
             }
@@ -256,7 +265,7 @@ struct TaskListView: View {
                             .navigationTitle("GitHub")
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button("Schließen") { gitHubLogin.cancel(); self.gitHubLogin = nil }
+                                    SheetToolbarButton(.close) { gitHubLogin.cancel(); self.gitHubLogin = nil }
                                 }
                             }
                     }
@@ -407,7 +416,10 @@ struct TaskListView: View {
     private var selectionBar: some View {
         let minutes = environment.planning.plannedMinutes(for: Array(selection))
         let remaining = environment.planning.days.first { $0.day == environment.planning.today }?.capacity.remainingMinutes
-        return HStack {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(selection.count) ausgewählt · \(CapacityText.duration(minutes))").font(.subheadline.weight(.semibold))
                 if let remaining {
@@ -415,18 +427,20 @@ struct TaskListView: View {
                         .font(.caption).foregroundStyle(minutes > remaining ? Color.redText : Color.secondaryText)
                 }
             }
-            Spacer()
-            Menu {
-                bulkMenu
-            } label: {
-                Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2)
-            }
-            // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
-            .menuOrder(.fixed)
-            .disabled(selection.isEmpty)
-            Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
-                .buttonStyle(.borderedProminent)
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                Menu {
+                    bulkMenu
+                } label: {
+                    Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2).minimumTapTarget()
+                }
+                // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
+                .menuOrder(.fixed)
                 .disabled(selection.isEmpty)
+                Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selection.isEmpty)
+            }
         }
         .padding()
         .background(.bar)
@@ -459,7 +473,7 @@ struct TaskListView: View {
             Button("Anderer Tag …", systemImage: "calendar") { bulkDate = .plan }
         }
         Section("Warte auf · nur in Tagwerk") {
-            Button("Warte auf …", systemImage: "hourglass") { runBulk { ids in await environment.waiting.requestSheet(forAll: ids) } }
+            Button("Warte auf …", systemImage: "hourglass") { runBulk { ids in environment.waiting.requestSheet(forAll: ids) } }
         }
         Section("Fälligkeit · ändert die Quelle") {
             Menu {
@@ -549,7 +563,7 @@ struct TaskListView: View {
                 }
                 .frame(idealWidth: 340, idealHeight: 360)
                 .presentationCompactAdaptation(.sheet)
-                .presentationDetents([.medium, .large])
+                .formSheetPresentation()
             }
         }
     }
@@ -704,22 +718,25 @@ struct BulkDateSheet: View {
 
     var body: some View {
         NavigationStack {
-            DatePicker(title, selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .environment(\.calendar, calendar)
-                .padding()
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Übernehmen") {
-                            onPick(date)
-                            dismiss()
-                        }
+            ScrollView {
+                DatePicker(title, selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, calendar)
+                    .padding()
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    SheetToolbarButton(.apply) {
+                        onPick(date)
+                        dismiss()
                     }
                 }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }

@@ -17,6 +17,37 @@ struct RoutineNotificationTests {
         store = RoutineStore(context: container.mainContext)
     }
 
+    @Test func undoReminderTimeRestoresTheSavedOrderAndPreservesNewWeekdayAssignments() {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let morning = BibleStudyReminderTime(minutes: 420, weekdays: [2, 3])
+        let evening = BibleStudyReminderTime(minutes: 1200, weekdays: [4])
+        settings.bibleStudyReminderTimes = [morning, evening]
+        settings.removeBibleStudyTime(morning.id, undo: undo, locale: Locale(identifier: "de_DE"))
+        #expect(settings.bibleStudyReminderTimes == [evening])
+        undo.perform()
+        #expect(settings.bibleStudyReminderTimes == [morning, evening])
+
+        settings.removeBibleStudyTime(morning.id, undo: undo, locale: Locale(identifier: "de_DE"))
+        var later = evening
+        later.weekdays.insert(3)
+        settings.bibleStudyReminderTimes = [later]
+        undo.perform()
+        var remaining = morning
+        remaining.weekdays = [2]
+        #expect(settings.bibleStudyReminderTimes == [remaining, later])
+    }
+
+    @Test func undoReminderTimeKeepsANewerReplacement() {
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        var time = BibleStudyReminderTime(minutes: 420, weekdays: [3])
+        settings.bibleStudyReminderTimes = [time]
+        settings.removeBibleStudyTime(time.id, undo: undo, locale: Locale(identifier: "de_DE"))
+        time.minutes = 600
+        settings.bibleStudyReminderTimes = [time]
+        undo.perform()
+        #expect(settings.bibleStudyReminderTimes == [time])
+    }
+
     /// The clock of the scheduler; Wednesday 2026-11-18 10:00 in Berlin unless a test moves it.
     final class Clock { var now = testNow() }
     let clock = Clock()

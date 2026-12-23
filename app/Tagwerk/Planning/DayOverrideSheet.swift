@@ -52,9 +52,9 @@ struct DayOverrideSheet: View {
             .navigationTitle("Arbeitszeit an diesem Tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         onSave(isOff ? .off : .hours(WorkHours(startMinutes: minutes(start), endMinutes: minutes(end))))
                         dismiss()
                     }
@@ -62,7 +62,7 @@ struct DayOverrideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     private func minutes(_ date: Date) -> Int {
@@ -107,7 +107,7 @@ struct BlockSheet: View {
             .navigationTitle("Zeitblock")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("In Kalender") {
                         onCreate(start, minutes ?? 60)
@@ -116,6 +116,6 @@ struct BlockSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }

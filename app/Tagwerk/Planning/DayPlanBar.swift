@@ -33,6 +33,7 @@ struct DayPlanBar: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let batch {
                     preview(batch)
+                    AIPlanBar(scope: .day, displayedDay: plan.day)
                 } else if let status = dayPlanner.status(on: plan.day, in: plan) {
                     applied(status)
                 } else {
@@ -45,6 +46,11 @@ struct DayPlanBar: View {
                     DayPlanLeftOutSheet(day: plan.day, batchID: batch.id).modifier(UITestAppearance())
                 }
             }
+        } else {
+            planningChoices(showNote: true)
+                .font(.subheadline)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -68,14 +74,38 @@ struct DayPlanBar: View {
             if let notice = dayPlanner.notice {
                 Text(notice).foregroundStyle(.orangeText)
             }
-            planControl
-            if !dayPlanner.isPlanning {
-                WrappingTextLabel(
-                    text: String(localized: "Geplant wird nur, wenn du tippst. Der Vorschlag steht erst im Plan, wenn du ihn anwendest."),
-                    style: .caption1, color: UIColor(Color.secondaryText), identifier: AccessibilityID.DayPlanner.note
-                )
-            }
+            planningChoices(showNote: true)
         }
+    }
+
+    /// Keep the common note below both choices even when they have to stack.
+    private func planningChoices(showNote: Bool) -> some View {
+        let grouped = canGroupActions
+        let layout = grouped && !typeSize.isAccessibilitySize
+            ? AnyLayout(PairedActionLayout())
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return VStack(alignment: .leading, spacing: 6) {
+            layout {
+                planControl
+                if showNote && !grouped && !dayPlanner.isPlanning { planningNote }
+                AIPlanBar(scope: .day, displayedDay: plan.day)
+            }
+            if showNote && grouped { planningNote }
+        }
+    }
+
+    private var planningNote: some View {
+        WrappingTextLabel(
+            text: String(localized: "Tippen zeigt einen Vorschlag. Du bestätigst vor dem Eintragen."),
+            style: .caption1, color: UIColor(Color.secondaryText), identifier: AccessibilityID.DayPlanner.note
+        )
+    }
+
+    /// Only the two idle actions share a line. Results, warnings and login guidance get the full width.
+    private var canGroupActions: Bool {
+        environment.ai.isSignedIn && environment.planner.state == .idle && environment.planner.notice == nil
+            && !dayPlanner.isPlanning
+            && !(pageExtras?.suggestionBatches ?? environment.planning.suggestionBatches).contains { $0.scope == .day && $0.origin == .ai }
     }
 
     @ViewBuilder private var planControl: some View {
@@ -88,11 +118,9 @@ struct DayPlanBar: View {
             Button {
                 Task { await propose() }
             } label: {
-                Label {
-                    WrappingTextLabel(text: String(localized: "Tag planen"), style: .subheadline, color: .tintColor, compact: true)
-                } icon: { Image(systemName: "slider.horizontal.3") }
+                PlanningChoiceLabel(title: String(localized: "Tag planen"), symbol: "calendar.badge.clock")
             }
-            .buttonStyle(PlanActionStyle())
+            .buttonStyle(PlanningChoiceStyle())
             .disabled(dayPlanner.isUndoing)
             .accessibilityLabel("Tag planen")
             .accessibilityIdentifier(AccessibilityID.DayPlanner.plan)
@@ -116,7 +144,7 @@ struct DayPlanBar: View {
         if blocks.isEmpty && (batch.waitingKeys ?? []).isEmpty {
             Text(batch.unscheduled.isEmpty ? DayPlanText.noBlocksHint : DayPlanText.nothingFitsHint).foregroundStyle(.secondaryText)
         } else if !blocks.isEmpty {
-            Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.purpleText)
+            Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).fontWeight(.medium)
         }
         ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, warning in
             HStack(alignment: .top) {
@@ -157,37 +185,36 @@ struct DayPlanBar: View {
                 Text("Der Tag wird neu berechnet …").foregroundStyle(.secondaryText)
             }
         } else {
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(ProjectBoardFlowLayout(spacing: 10))
-            layout { previewButtons(batch, blocks: blocks.count) }
+            previewButtons(batch, blocks: blocks.count)
         }
     }
 
     @ViewBuilder
     private func previewButtons(_ batch: SuggestionBatch, blocks: Int) -> some View {
-        Button {
-            Task { await apply() }
-        } label: {
-            Text("Anwenden (\(blocks))").fixedSize(horizontal: false, vertical: true)
+        PairedActionLayout {
+            Button {
+                Task { await apply() }
+            } label: {
+                Text("Anwenden (\(blocks))")
+            }
+            .buttonStyle(PlanningChoiceStyle(tone: .prominent))
+            .disabled(blocks == 0)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.apply)
+            Button {
+                Task { await dayPlanner.discard(day: plan.day) }
+            } label: {
+                Text("Verwerfen")
+            }
+            .buttonStyle(PlanningChoiceStyle())
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)
         }
-        .buttonStyle(PlanActionStyle(prominent: true))
-        .disabled(blocks == 0)
-        .accessibilityIdentifier(AccessibilityID.DayPlanner.apply)
-        Button {
-            Task { await dayPlanner.discard(day: plan.day) }
-        } label: {
-            Text("Verwerfen").fixedSize(horizontal: false, vertical: true)
-        }
-        .buttonStyle(PlanActionStyle())
-        .accessibilityIdentifier(AccessibilityID.DayPlanner.discard)
         if dayPlanner.offersRecompute(batch) {
             Button {
                 Task { await recompute() }
             } label: {
                 Text("Neu berechnen")
             }
-            .buttonStyle(PlanActionStyle())
+            .buttonStyle(PlanningChoiceStyle())
             .accessibilityIdentifier(AccessibilityID.DayPlanner.recompute)
         }
     }
@@ -241,9 +268,10 @@ struct DayPlanBar: View {
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
-                    Text("Rückgängig")
+                    Text("Rückgängig").frame(minHeight: 32)
                 }
-                .buttonStyle(PlanActionStyle())
+                .secondaryFormAction()
+                .tint(Color.primary)
                 .disabled(dayPlanner.isUndoing || dayPlanner.isPlanning)
                 .accessibilityIdentifier(AccessibilityID.DayPlanner.undo)
             }
@@ -255,7 +283,7 @@ struct DayPlanBar: View {
                 Text(notice).font(.caption).foregroundStyle(.secondaryText)
             }
             if let outcome = dayPlanner.lastApply, !outcome.failed.isEmpty { failureLines(outcome) }
-            planControl
+            planningChoices(showNote: false)
         }
     }
 
@@ -342,7 +370,7 @@ struct DayPlanLeftOutSheet: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .secondaryFormAction()
                 .foregroundStyle(.primary)
                 .padding(.horizontal)
                 .padding(.vertical, 8)
@@ -352,23 +380,5 @@ struct DayPlanLeftOutSheet: View {
         }
         .accessibilityIdentifier(AccessibilityID.DayPlanner.leftOutSheet)
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
-    }
-}
-
-/// Keep the hit area outside the visible capsule, including at the default text size.
-private struct PlanActionStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
-    var prominent = false
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline)
-            .foregroundStyle(prominent ? Color.white : Color.accentColor)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(prominent ? Color.accentColor : Color.secondary.opacity(0.18), in: Capsule())
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-            .opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.45)
     }
 }

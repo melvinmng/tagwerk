@@ -1,13 +1,22 @@
 import SwiftUI
 import TagwerkCore
 
-/// Use the same calendar order in the editor and in the read-only alarm list.
+/// Keep the same weekday layout in the editors and the read-only alarm list.
 struct WeekdayStrip: View {
     let calendar: Calendar
     let selected: Set<Int>
+    var unavailable: Set<Int> = []
+    var identifierPrefix = "weekday"
     var toggle: ((Int) -> Void)?
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var size
+
+    /// Reading plans and their reminder times always start with Monday.
+    static var mondayFirst: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2
+        return calendar
+    }
 
     private var days: [Int] {
         (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
@@ -36,8 +45,10 @@ struct WeekdayStrip: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(unavailable.contains(day))
+                    .opacity(unavailable.contains(day) ? 0.55 : 1)
                     .accessibilityLabel(names[index])
-                    .accessibilityIdentifier("weekday.\(day)")
+                    .accessibilityIdentifier("\(identifierPrefix).\(day)")
                     .accessibilityAddTraits(active ? [.isToggle, .isSelected] : .isToggle)
                 }
             }

@@ -152,6 +152,12 @@ struct FriendTextTests {
         #expect(FriendText.entrySubtitle(hasFriends: true, redNames: [], yellowNames: []) == "Alles gut")
     }
 
+    @Test func pluginTileIdentifiesWhatTheCountMeans() {
+        #expect(FriendText.waitingText(count: 0) == nil)
+        #expect(FriendText.waitingText(count: 1) == "1 wartet")
+        #expect(FriendText.waitingText(count: 4) == "4 warten")
+    }
+
     @Test func entryCount_isTheNumberOfRedPeople() {
         #expect(FriendText.entryCount(redCount: 0) == nil)
         #expect(FriendText.entryCount(redCount: 4) == "4")

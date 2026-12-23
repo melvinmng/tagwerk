@@ -1,8 +1,15 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Tagwerk
 
 struct WakeTests {
+    @MainActor @Test func eachChallengeHasADistinctAvailableSymbol() {
+        let symbols = WakeChallenge.allCases.map(\.symbol)
+        #expect(Set(symbols).count == WakeChallenge.allCases.count)
+        for symbol in symbols { #expect(UIImage(systemName: symbol) != nil, "Missing symbol: \(symbol)") }
+    }
+
     @Test(arguments: 1...5) func challengeTargetsFollowDifficulty(level: Int) {
         #expect(WakeStep(kind: .steps, difficulty: level).motionGoal == level * 10)
         #expect(WakeStep(kind: .squat, difficulty: level).motionGoal == level * 2)
@@ -11,6 +18,19 @@ struct WakeTests {
         for kind in WakeChallenge.allCases {
             #expect(!WakeStep(kind: kind, difficulty: level).challengeSummary.isEmpty)
         }
+    }
+
+    @Test(arguments: 1...5) func calculationExamplesMatchAlarmPuzzles(level: Int) throws {
+        let step = WakeStep(kind: .math, difficulty: level)
+        let example = try #require(step.challengeExample)
+        let question = step.calculation(left: 6, right: 7)
+        #expect(question.prompt == ["6 + 7", "19 + 14", "32 + 21", "45 × 7", "58 × 7"][level - 1])
+        #expect(question.answer == ["13", "33", "53", "315", "406"][level - 1])
+        #expect(example.contains(question.prompt))
+        let sign = WakeStep(kind: .symbol, difficulty: level)
+        let signExample = try #require(sign.challengeExample)
+        #expect(signExample.contains(sign.missingSign(left: 6, right: 7, plus: true)))
+        #expect(sign.missingSign(left: 6, right: 7, plus: false).hasSuffix("= \([-1, 5, 11, 17, 23][level - 1])"))
     }
 
     private var calendar: Calendar {

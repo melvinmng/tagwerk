@@ -17,6 +17,17 @@ enum SetupStep: CaseIterable, Hashable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .reminders: "checklist"
+        case .calendar: "calendar"
+        case .planCalendar: "calendar.badge.plus"
+        case .github: "rectangle.3.group"
+        case .chatGPT: "sparkles"
+        case .notifications: "bell.badge"
+        }
+    }
+
     var explanation: String {
         switch self {
         case .reminders: String(localized: "Tagwerk zeigt deine Erinnerungen zusammen mit deinen anderen Aufgaben und kann sie bearbeiten.")

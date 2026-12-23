@@ -1,6 +1,30 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Einkaufsliste › Artikel", for: [.textClipped])
+        let delete = app.buttons["Löschen"].firstMatch
+        scrollTo(delete)
+        delete.tap()
+        waitUntilGone(app.navigationBars["Artikel"])
+        waitUntilGone(row)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, field.frame.minY + 1)
+        undo.tap()
+        waitUntilGone(undo)
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+    }
+
     func testFullSwipeRemovesAndUndoRestoresTheShoppingItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
@@ -99,11 +123,16 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(removeCompleted.isEnabled, "\"Erledigte entfernen\" must be enabled with a completed item")
         removeCompleted.tap()
 
-        waitFor("1 erledigte Artikel entfernen?")
-        waitFor("Sie verschwinden auch aus Apple Erinnerungen.")
+        waitFor("1 erledigten Artikel entfernen?")
+        waitFor("Der Artikel verschwindet auch aus Apple Erinnerungen.")
         tapButton("Entfernen")
         let completedSection = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erledigt")).firstMatch
         waitUntilGone(completedSection)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        undo.tap()
+        XCTAssertTrue(completedSection.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
     /// An entry of the menu "Mehr". The entries carry their number in the label ("Erledigte entfernen (1)"), and a menu item does not

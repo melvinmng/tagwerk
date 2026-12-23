@@ -19,7 +19,7 @@ struct TaskLoadRow: View {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Anspruch")
-                    caption
+                    if rated != nil { caption }
                 }
                 menu
             } else {
@@ -38,7 +38,7 @@ struct TaskLoadRow: View {
     private var caption: some View {
         Group {
             if rated?.source == .ai {
-                Label(captionText, systemImage: "sparkle").foregroundStyle(.purpleText)
+                Label(captionText, systemImage: "sparkle").foregroundStyle(.assistantAccent)
             } else {
                 Text(captionText).foregroundStyle(.secondaryText)
             }
@@ -86,9 +86,17 @@ struct TaskLoadRow: View {
                 .accessibilityIdentifier(AccessibilityID.TaskLoad.option(TaskLoadText.identifierName(choice)))
             }
         } label: {
-            Text(TaskLoadText.choiceName(rated?.level))
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Text(TaskLoadText.choiceName(rated?.level))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.subheadline)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityIdentifier(AccessibilityID.TaskLoad.menu)
     }

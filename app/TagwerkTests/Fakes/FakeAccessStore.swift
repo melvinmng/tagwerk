@@ -32,6 +32,7 @@ final class FakeAccessStore: ReminderStore {
     func reminder(id: String) -> ReminderRecord? { nil }
     func save(_ record: ReminderRecord, recurrence: FieldChange<Recurrence?>) throws -> ReminderRecord { record }
     func delete(id: String) throws {}
+    func restoreDeleted(_ record: ReminderRecord) throws { throw TaskWriteError.failed("not supported") }
     func create(title: String, notes: String?, due: DueDate?, ekPriority: Int, listID: String?,
                 recurrence: Recurrence?) throws -> ReminderRecord {
         throw TaskWriteError.failed("not supported")

@@ -28,7 +28,7 @@ struct FocusSettingsView: View {
                     Text("Eigene").tag(FocusPreset.custom)
                 }
                 .pickerStyle(.segmented)
-                Toggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
+                WrappingToggle("Pomodoro (Runden mit Pausen)", isOn: $settings.focusUsesPomodoro)
                 ValueStepper("Fokus", value: $settings.focusWorkMinutes, in: 5...120, step: 5, kind: .durationMinutes,
                              unit: "min", display: ValueStepper.minutesText)
                 if settings.focusUsesPomodoro {
@@ -46,7 +46,7 @@ struct FocusSettingsView: View {
             Section {
                 Toggle("Dauer beim Start fragen", isOn: $settings.focusAsksDurationAtStart)
             } footer: {
-                Text("Vor dem Start erscheint ein Blatt, in dem du die Dauer wählst. Siri, das Kontrollzentrum und Kurzbefehle starten immer ohne Blatt mit den Werten von oben.")
+                Text("In der App wählst du die Dauer vor dem Start. Siri, Kontrollzentrum und Kurzbefehle verwenden immer die Werte von oben.")
                     .foregroundStyle(.secondaryText)
             }
 

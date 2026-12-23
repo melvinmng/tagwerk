@@ -138,37 +138,42 @@ struct ProbeNoAlternativeView: View {
     }
 }
 
-/// The compare sheet (mockup TP2a): the draft and the alternatives side by side, in accessibility sizes one below the other.
+/// Keep alternate times on separate rows until each column can fit a date and a complete range.
 struct ProbeCompareSheet: View {
     let model: EventProbeModel
     let result: ProbeResult
     let places: [ProbeAlternative]
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var minimumCardWidth: CGFloat = 240
 
     private var text: EventProbeAlternativesText { EventProbeAlternativesText(calendar: model.planning.calendar) }
     private var draftDay: PlanDay { PlanDay(date: model.draft.start, calendar: model.planning.calendar) }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    draftCard
-                    Text(text.compareHeadline(count: places.count)).font(.headline)
-                    if typeSize.isAccessibilitySize {
-                        VStack(alignment: .leading, spacing: 12) { cards }
-                    } else {
-                        HStack(alignment: .top, spacing: 12) { cards }
+            GeometryReader { proxy in
+                let requiredWidth = minimumCardWidth * CGFloat(places.count) + CGFloat(max(0, places.count - 1)) * 12
+                let stack = typeSize.isAccessibilitySize || proxy.size.width - 32 < requiredWidth
+                let layout = stack ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                                   : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        draftCard
+                        WrappingTextLabel(text: text.compareHeadline(count: places.count), style: .headline)
+                            .accessibilityAddTraits(.isHeader)
+                        layout { cards }
+                        if let footnote = text.rejectedFootnote(rejectedPlaces) {
+                            WrappingTextLabel(text: footnote, style: .footnote, color: UIColor(Color.secondaryText))
+                        }
+                        WrappingTextLabel(text: text.footnoteNothingIsWritten, style: .footnote)
                     }
-                    if let footnote = text.rejectedFootnote(rejectedPlaces) {
-                        Text(footnote).font(.footnote).foregroundStyle(.secondaryText)
-                    }
-                    WrappingTextLabel(text: text.footnoteNothingIsWritten, style: .footnote)
+                    .padding(16)
                 }
-                .padding()
             }
             .navigationTitle(text.compareTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: {
@@ -225,27 +230,31 @@ private struct ProbeCompareCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline)
-            WrappingTextLabel(text: subtitle, style: .subheadline)
+            WrappingTextLabel(text: title, style: .headline)
+                .accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: subtitle, style: .subheadline, color: UIColor(Color.secondaryText))
             ForEach(lines, id: \.self) { line in
-                Text(line).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
+                WrappingTextLabel(text: line, style: .subheadline,
+                                  color: UIColor(isClean ? Color.greenText : Color.orangeText), bold: true)
             }
             if let freeChange { WrappingTextLabel(text: freeChange, style: .footnote) }
             if let travel { WrappingTextLabel(text: travel, style: .footnote) }
             if let action {
-                WrappingActionButton(title: action.label, identifier: AccessibilityID.EventProbe.Alternatives.comparisonChoice,
-                                     titleColor: .systemBackground, action: action.run)
-                    .accessibilityHint(action.hint)
-                    .padding(.horizontal, 10)
-                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 10))
+                Button(action: action.run) {
+                    WrappingTextLabel(text: action.label, style: .subheadline, color: .systemBackground, bold: true, alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                }
+                .primaryFormAction()
+                .tint(Color.primary)
+                .accessibilityLabel(action.label)
+                .accessibilityHint(action.hint)
+                .accessibilityIdentifier(AccessibilityID.EventProbe.Alternatives.comparisonChoice)
+                .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12).strokeBorder(isClean ? Color.greenText : Color.redText, lineWidth: 1)
-        }
+        .padding(14)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .contain)
     }
 }

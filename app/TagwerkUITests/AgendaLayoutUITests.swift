@@ -1,0 +1,93 @@
+import XCTest
+
+/// Check the planning surfaces against a day with several imminent and later deadlines and long all-day titles.
+final class AgendaLayoutUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        return ["-TagwerkUITestNow", "2026-12-14T09:30", "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+    }
+
+    private func checkGroup(_ identifier: String, screen: String) throws {
+        let toggle = app.buttons[identifier].firstMatch
+        guard revealForTap(toggle) else { return }
+        XCTAssertEqual(toggle.value as? String, "Eingeklappt")
+        toggle.tap()
+        eventually("Missing expanded agenda group") { toggle.value as? String == "Aufgeklappt" }
+        guard revealForTap(toggle) else { return }
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
+        toggle.tap()
+        eventually("Agenda group did not collapse") { toggle.value as? String == "Eingeklappt" }
+    }
+
+    func testDeadlineAndAllDayGroupsExpandIndependently() throws {
+        openPlannerDay()
+        let imminent = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rückmeldung zum Entwurf")).firstMatch
+        XCTAssertTrue(imminent.waitForExistence(timeout: Self.timeout))
+        try checkGroup(AccessibilityID.DayPlanner.deadlines, screen: "Planen › Viele Deadlines")
+        try checkGroup(AccessibilityID.DayPlanner.allDay, screen: "Planen › Ganztägige Termine")
+    }
+
+    func testShortAppointmentsStayInTheirTimeSlots() throws {
+        openPlannerDay()
+        let short = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übergabe für die nächste Schicht")).firstMatch
+        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückruf beim Team")).firstMatch
+        guard revealForTap(short), revealForTap(next) else { return }
+        XCTAssertTrue(short.label.contains("16:00–16:15"))
+        XCTAssertTrue(next.label.contains("16:15–16:45"))
+        XCTAssertLessThanOrEqual(short.frame.maxY, next.frame.minY + 1)
+        try Self.exportLayout(app, screen: "Planen › Kurze Termine")
+    }
+
+    func testDateJumpOffersMonthAndToday() throws {
+        openPlannerDay()
+        let current = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", "Heute")).firstMatch
+        current.tap()
+        let month = app.buttons["Monatsansicht ›"].firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Heute"].firstMatch.isHittable)
+        XCTAssertGreaterThanOrEqual(month.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Datum wählen")
+        month.tap()
+        XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
+    func testWeekAndMonth() throws {
+        try checkPeriods(prefix: "")
+        let event = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Aktionstag des Teams")).firstMatch
+        let drawer = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ungeplant")).firstMatch
+        let tabs = app.tabBars.firstMatch
+        let scopes = app.segmentedControls.firstMatch
+        guard reveal(event, bounds: {
+            (scopes.frame.maxY, drawer.exists ? drawer.frame.minY : tabs.frame.minY)
+        }) else { return }
+        XCTAssertTrue(event.label.contains("Ganztägig"))
+        XCTAssertGreaterThanOrEqual(event.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Monatsdetails")
+        event.tap()
+        XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        let heading = app.staticTexts["entry.title"].firstMatch
+        XCTAssertTrue(heading.label.contains("Aktionstag des Teams"))
+        XCTAssertGreaterThan(heading.frame.height, 40)
+        XCTAssertEqual(app.staticTexts["entry.time"].firstMatch.label, "Ganztägig")
+        try Self.exportLayout(app, screen: "Planen › Ganztägiger Termin")
+    }
+
+    func testLargeTextWeekAndMonth() throws { try checkPeriods(prefix: "AX3/dark ") }
+
+    private func checkPeriods(prefix: String) throws {
+        waitFor("Sprechstunde")
+        for (label, scope) in [("Woche", "week"), ("Monat", "month")] {
+            tapButton(label)
+            let control = app.buttons["planning.assistant.\(scope)"].firstMatch
+            guard control.waitForExistence(timeout: Self.timeout) else {
+                XCTFail("Missing planning action for \(scope)")
+                return
+            }
+            waitUntilScreenIsStable()
+            XCTAssertEqual(control.label, "\(label) mit KI planen")
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
+        }
+    }
+}

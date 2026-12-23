@@ -166,7 +166,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Original ersetzen").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     Button {
                         if let copy = model.saveCopy() {
@@ -176,7 +176,7 @@ struct RecipeTranslationSheet: View {
                     } label: {
                         Text("Als Kopie sichern").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
+                    .secondaryFormAction()
                     .controlSize(.large)
                 }
                 .padding(16)
@@ -193,7 +193,7 @@ struct RecipeTranslationSheet: View {
                         state: model.followUpState, place: .notes,
                         quickReplies: [String(localized: "Du statt Sie"), String(localized: "Maßeinheiten lassen")],
                         placeholder: "Zur Übersetzung etwas sagen …",
-                        footer: Text("Senden gibt den Text dieser Notiz, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT."),
+                        footer: "Senden gibt den Text dieser Notiz, die Übersetzung mit deinen Änderungen und deine Nachricht an ChatGPT.",
                         isFocused: $followUpFocused, onSend: { message in Task { await model.revise(message) } },
                         onRetry: { Task { await model.revise(model.lastMessage) } }) {
                 if !model.followUpReply.isEmpty {

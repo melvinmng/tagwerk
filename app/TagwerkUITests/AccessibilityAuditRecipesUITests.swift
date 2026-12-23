@@ -77,12 +77,19 @@ class RecipeScreensAuditCase: UITestCase {
         try audit("Rezept anlegen (Eingabe)")
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout), "Recipe text field missing")
+        XCTAssertEqual(editor.label, "Rezepttext")
+        let initialHeight = editor.frame.height
         editor.tap()
-        editor.typeText("Gemüsepfanne für 2: 2 Paprika, 150 g Reis, Salz")
+        let example = "Gemüsepfanne für 2: 2 Paprika, 150 g Reis, Salz"
+        editor.typeText(example)
         // The keyboard is a process of its own, and animations of the app cannot be turned off there: wait for the button above it
         // (the symbol "Tastatur ausblenden"; it exists as soon as the keyboard is up), close it, and wait until the keyboard is really gone.
         tapButton("Tastatur ausblenden")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: Self.timeout), "The keyboard did not close")
+        waitUntilScreenIsStable()
+        XCTAssertEqual(editor.value as? String, example)
+        XCTAssertEqual(editor.frame.height, initialHeight, accuracy: 3)
+        try Self.exportLayout(app, screen: "Rezept anlegen › Rezepttext")
         tapScrolling("Rezept holen")
         waitFor("Einverstanden")
         // The decline button is the lowest control of the sheet (below the fold in the large text size): audit only when it exists.
@@ -119,7 +126,7 @@ class RecipeScreensAuditCase: UITestCase {
         // depends on how fast the run is. The other shopping audit waits for it in the same way (`waitUntilStaysGone`).
         waitUntilStaysGone(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "hinzugefügt")).firstMatch)
         try audit("Einkaufsliste › Karte „übersetzen“")
-        tapButton("Mit ChatGPT übersetzen")
+        tapScrolling("Mit ChatGPT übersetzen")
         tapScrolling("Einverstanden und übersetzen")
         XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
         try audit("Einkaufsliste › Übersetzung")
@@ -135,6 +142,14 @@ class RecipeScreensAuditCase: UITestCase {
             // The rows "Sprachpaket …" show "…" until the state of the language packs is known and then a longer text (more lines in
             // the large text size). The audit must not run in between.
             waitUntilGone(app.staticTexts["…"].firstMatch)
+        }
+        // The size override has to reach the presented sheet, including the two-line row.
+        if app.launchArguments.contains("accessibility5") {
+            if page.method == SettingsPage.repositoryPicker.method {
+                XCTAssertGreaterThan(app.buttons["beispiel/app"].firstMatch.frame.height, 70)
+            } else if page.method == SettingsPage.projectPicker.method {
+                XCTAssertGreaterThan(app.buttons["Kein Projekt"].firstMatch.frame.height, 70)
+            }
         }
         try audit(page.report)
     }

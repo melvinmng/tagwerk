@@ -86,7 +86,7 @@ struct GoalDataSheet: View {
                 } label: {
                     Text("Gespräch beginnen").fontWeight(.semibold).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .controlSize(.large)
                 .padding(.horizontal).padding(.vertical, 8)
                 .background(.bar)
@@ -96,7 +96,7 @@ struct GoalDataSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         onCancel()
                         dismiss()
                     }

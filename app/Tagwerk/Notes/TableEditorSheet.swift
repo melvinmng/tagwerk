@@ -21,6 +21,7 @@ final class TableEditorModel {
     var table: MarkdownTable
     /// The cell with the cursor; row 0 is the header, the body rows follow.
     var focus: (row: Int, column: Int)
+    @ObservationIgnored private var dismissRemoval: (@MainActor () -> Void)?
 
     init(table: MarkdownTable) {
         self.table = table
@@ -51,6 +52,27 @@ final class TableEditorModel {
         }
     }
 
+    /// Soft wrapping does not add a line break to a Markdown row. Return advances as it
+    /// does in a single-line field, while pasted multiline text stays in the same cell.
+    func editCell(_ input: String, row: Int, column: Int) {
+        guard input.contains(where: \.isNewline) else {
+            setText(input, row: row, column: column)
+            return
+        }
+        let previous = text(row: row, column: column)
+        if input.count == previous.count + 1, input.filter({ !$0.isNewline }) == previous {
+            advance(from: row, column: column)
+            return
+        }
+        let value = String(input.map { $0.isNewline ? " " : $0 })
+        setText(value, row: row, column: column)
+    }
+
+    func advance(from row: Int, column: Int) {
+        guard focus == (row, column) else { return }
+        advance()
+    }
+
     /// "Weiter": the next cell, a new row after the last cell.
     func advance() {
         if focus.column < table.columnCount - 1 {
@@ -72,28 +94,33 @@ final class TableEditorModel {
     /// "＋ Spalte": a column behind the last one; nothing at the limit.
     func addColumn() {
         guard canAddColumn else { return }
+        finishRemoval()
         table.insertColumn(at: table.columnCount)
         focus = (focus.row, table.columnCount - 1)
     }
 
     func insertRowAbove() {
         guard canInsertRowAbove else { return }
+        finishRemoval()
         table.insertRow(at: focus.row - 1)
     }
 
     func insertColumnLeft() {
         guard canAddColumn else { return }
+        finishRemoval()
         table.insertColumn(at: focus.column)
     }
 
     func moveRowUp() {
         guard canMoveRowUp else { return }
+        finishRemoval()
         table.moveRow(from: focus.row - 1, to: focus.row - 2)
         focus.row -= 1
     }
 
     func moveRowDown() {
         guard canMoveRowDown else { return }
+        finishRemoval()
         table.moveRow(from: focus.row - 1, to: focus.row)
         focus.row += 1
     }
@@ -106,27 +133,69 @@ final class TableEditorModel {
         table.alignments.indices.contains(focus.column) ? table.alignments[focus.column] : .none
     }
 
-    func deleteRow() {
-        guard canDeleteRow else { return }
-        table.removeRow(at: focus.row - 1)
-        focus.row = min(focus.row, table.rows.count)
+    func deleteRow(undo: UndoCenter? = nil) {
+        guard canDeleteRow, table.rows.indices.contains(focus.row - 1) else { return }
+        finishRemoval()
+        let position = focus
+        let values = table.rows[position.row - 1]
+        table.removeRow(at: position.row - 1)
+        focus.row = min(position.row, table.rows.count)
+        offerRemoval(String(localized: "Zeile \(position.row)"), undo: undo) { model in
+            model.table.rows.insert(values, at: position.row - 1)
+            model.focus = position
+        }
     }
 
-    func deleteColumn() {
-        guard canDeleteColumn else { return }
-        table.removeColumn(at: focus.column)
-        focus.column = min(focus.column, table.columnCount - 1)
+    func deleteColumn(undo: UndoCenter? = nil) {
+        guard canDeleteColumn, table.header.indices.contains(focus.column) else { return }
+        finishRemoval()
+        let position = focus
+        let column = position.column
+        let header = table.header[column]
+        let alignment = alignmentOfFocusedColumn
+        let values = table.rows.map { $0[column] }
+        table.removeColumn(at: column)
+        focus.column = min(column, table.columnCount - 1)
+        offerRemoval(String(localized: "Spalte \(column + 1)"), undo: undo) { model in
+            model.table.insertColumn(at: column)
+            model.table.header[column] = header
+            model.table.setAlignment(alignment, column: column)
+            for (row, value) in values.enumerated() {
+                model.table.rows[row][column] = value
+            }
+            model.focus = position
+        }
+    }
+
+    /// Restore only the removed cells. Typing in other cells or appending a row must survive undo.
+    private func offerRemoval(_ title: String, undo: UndoCenter?, restore: @escaping @MainActor (TableEditorModel) -> Void) {
+        guard let undo else { return }
+        undo.showDeletion(title) { [weak self] in
+            guard let self else { return }
+            dismissRemoval = nil
+            restore(self)
+        }
+        guard let id = undo.notice?.id else { return }
+        dismissRemoval = { [weak undo] in undo?.dismiss(id) }
+    }
+
+    /// End this draft's undo when the sheet closes or another command remaps rows or columns.
+    func finishRemoval() {
+        dismissRemoval?()
+        dismissRemoval = nil
     }
 }
 
 /// The table of a note as a grid of text fields in a sheet. "Fertig" gives the table back; the note holds it as Markdown text.
 /// The columns share the width down to 96 pt each, wider tables scroll sideways.
 struct TableEditorSheet: View {
+    @Environment(AppEnvironment.self) private var environment
     let onCancel: () -> Void
     let onDone: (MarkdownTable) -> Void
 
     @State private var model: TableEditorModel
     @FocusState private var focusedCell: Cell?
+    @ScaledMetric(relativeTo: .body) private var scaledColumnWidth: CGFloat = 96
 
     private struct Cell: Hashable {
         let row: Int
@@ -145,12 +214,18 @@ struct TableEditorSheet: View {
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
-                let columnWidth = Self.columnWidth(columns: model.table.columnCount, available: proxy.size.width)
+                let columnWidth = Self.columnWidth(columns: model.table.columnCount, available: proxy.size.width,
+                                                   scaledMinimum: scaledColumnWidth)
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: 12) {
-                        ScrollView(.horizontal) { grid(columnWidth: columnWidth) }
-                        Text("Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.")
-                            .font(.footnote).foregroundStyle(.secondaryText).padding(.horizontal, 16)
+                        ScrollViewReader { reader in
+                            ScrollView(.horizontal) { grid(columnWidth: columnWidth) }
+                                .onChange(of: focusedCell) { _, cell in
+                                    if let cell { reader.scrollTo(cell) }
+                                }
+                        }
+                        WrappingTextLabel.footnote("Die erste Zeile ist die Kopfzeile. In der Notiz steht die Tabelle als Markdown-Text.")
+                            .padding(.horizontal, 16)
                     }
                     .padding(.vertical, 12)
                 }
@@ -159,9 +234,9 @@ struct TableEditorSheet: View {
             .navigationTitle("Tabelle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
+                    SheetToolbarButton(.done) { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }
@@ -174,11 +249,14 @@ struct TableEditorSheet: View {
                 if let cell { model.focus = (cell.row, cell.column) }
             }
         }
+        .undoCapsuleHost(.sheet)
+        .onDisappear { model.finishRemoval() }
     }
 
-    /// The width of a column: the columns share the available width, but none gets narrower than the minimum.
-    static func columnWidth(columns: Int, available: CGFloat) -> CGFloat {
-        max(minimumColumnWidth, (available - 32) / CGFloat(max(columns, 1)))
+    /// Keep a full column in view even if the preferred text size would make it wider than the sheet.
+    static func columnWidth(columns: Int, available: CGFloat, scaledMinimum: CGFloat = 0) -> CGFloat {
+        let viewport = max(minimumColumnWidth, available - 32)
+        return max(minimumColumnWidth, min(viewport, scaledMinimum), viewport / CGFloat(max(columns, 1)))
     }
 
     private func grid(columnWidth: CGFloat) -> some View {
@@ -186,7 +264,9 @@ struct TableEditorSheet: View {
             ForEach(0..<model.rowCount, id: \.self) { row in
                 GridRow {
                     ForEach(0..<model.table.columnCount, id: \.self) { column in
-                        cell(row: row, column: column).frame(width: columnWidth)
+                        cell(row: row, column: column)
+                            .frame(width: columnWidth)
+                            .id(Cell(row: row, column: column))
                     }
                 }
             }
@@ -195,17 +275,20 @@ struct TableEditorSheet: View {
     }
 
     private func cell(row: Int, column: Int) -> some View {
-        let binding = Binding(get: { model.text(row: row, column: column) }, set: { model.setText($0, row: row, column: column) })
-        return TextField("", text: binding)
+        let binding = Binding(get: { model.text(row: row, column: column) }, set: { model.editCell($0, row: row, column: column) })
+        return TextField("", text: binding, axis: .vertical)
+            .lineLimit(1...8)
             .font(row == 0 ? .body.weight(.semibold) : .body)
             .multilineTextAlignment(Self.textAlignment(model.table.alignments.indices.contains(column) ? model.table.alignments[column] : .none))
             .focused($focusedCell, equals: Cell(row: row, column: column))
             .submitLabel(.next)
-            .onSubmit { model.advance() }
+            .onSubmit { model.advance(from: row, column: column) }
             .padding(.horizontal, 8)
-            .frame(minHeight: 44)
+            .padding(.vertical, 4)
+            .frame(minHeight: 44, maxHeight: .infinity)
             .background(row == 0 ? Color(.secondarySystemFill) : Color.clear)
             .overlay(Rectangle().stroke(Color(.separator), lineWidth: 0.5))
+            .accessibilityIdentifier(AccessibilityID.NoteEditor.tableCell(row: row, column: column))
             .accessibilityLabel(row == 0 ? String(localized: "Kopfzeile, Spalte \(column + 1)") : String(localized: "Zeile \(row), Spalte \(column + 1)"))
     }
 
@@ -219,28 +302,49 @@ struct TableEditorSheet: View {
 
     // MARK: Bar above the keyboard
 
-    /// The buttons fit side by side at the usual text sizes, with "Weiter" at the right; at larger sizes the bar scrolls sideways
-    /// like the bar of the note editor instead of clipping its buttons.
+    /// Keep the next cell action reachable while the row and column tools scroll.
     private var bar: some View {
-        ViewThatFits(in: .horizontal) {
-            barContent(fillsWidth: true)
-            ScrollView(.horizontal, showsIndicators: false) { barContent(fillsWidth: false) }
+        HStack(spacing: 0) {
+            ScrollView(.horizontal) { editingTools }
+            Divider().frame(height: 28)
+            Button { model.advance() } label: {
+                Label("Weiter", systemImage: "arrow.right.to.line")
+                    .labelStyle(.iconOnly)
+                    .font(.body.weight(.semibold))
+                    .frame(minWidth: 48, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier(AccessibilityID.NoteEditor.tableNext)
         }
-        .background(.bar)
+        .keepsKeyboardOnTap()
+        .background(Color(.secondarySystemBackground))
         .overlay(alignment: .top) { Divider() }
     }
 
-    private func barContent(fillsWidth: Bool) -> some View {
+    private func menuTitle(_ title: String) -> some View {
+        HStack(spacing: 5) {
+            Text(title)
+            Image(systemName: "chevron.down")
+                .font(.caption.weight(.semibold))
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .padding(.horizontal, 8)
+        .contentShape(Rectangle())
+    }
+
+    private var editingTools: some View {
         HStack(spacing: 0) {
             Menu {
                 Button { model.insertRowAbove() } label: { Label("Zeile darüber einfügen", systemImage: "arrow.up.to.line") }
                     .disabled(!model.canInsertRowAbove)
                 Button { model.moveRowUp() } label: { Label("Zeile nach oben", systemImage: "arrow.up") }.disabled(!model.canMoveRowUp)
                 Button { model.moveRowDown() } label: { Label("Zeile nach unten", systemImage: "arrow.down") }.disabled(!model.canMoveRowDown)
-                Button(role: .destructive) { model.deleteRow() } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
+                Button(role: .destructive) { model.deleteRow(undo: environment.undo) } label: { Label("Zeile löschen", systemImage: "trash") }.disabled(!model.canDeleteRow)
             } label: {
-                Text(model.focus.row == 0 ? String(localized: "Kopfzeile ⌄") : String(localized: "Zeile \(model.focus.row) ⌄")).frame(minHeight: 44).padding(.horizontal, 8)
+                menuTitle(model.focus.row == 0 ? String(localized: "Kopfzeile") : String(localized: "Zeile \(model.focus.row)"))
             }
+            .accessibilityIdentifier("table.rowOptions")
             Menu {
                 Button { model.insertColumnLeft() } label: { Label("Spalte links einfügen", systemImage: "arrow.left.to.line") }
                     .disabled(!model.canAddColumn)
@@ -252,20 +356,16 @@ struct TableEditorSheet: View {
                         Text("Keine").tag(MarkdownTable.Alignment.none)
                     }
                 }
-                Button(role: .destructive) { model.deleteColumn() } label: { Label("Spalte löschen", systemImage: "trash") }.disabled(!model.canDeleteColumn)
+                Button(role: .destructive) { model.deleteColumn(undo: environment.undo) } label: { Label("Spalte löschen", systemImage: "trash") }.disabled(!model.canDeleteColumn)
             } label: {
-                let name = model.text(row: 0, column: model.focus.column)
-                VStack(alignment: .leading) {
-                    Text("Spalte \(model.focus.column + 1) ⌄")
-                    if !name.isEmpty { Text(name).font(.caption).lineLimit(1).frame(maxWidth: 140) }
-                }.frame(minHeight: 44).padding(.horizontal, 8)
+                menuTitle(String(localized: "Spalte \(model.focus.column + 1)"))
             }
+            .accessibilityValue(model.text(row: 0, column: model.focus.column))
             Button { model.addRow() } label: { Label("Zeile", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
             Button { model.addColumn() } label: { Label("Spalte", systemImage: "plus").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
                 .disabled(!model.canAddColumn)
-            if fillsWidth { Spacer(minLength: 0) }
-            Button { model.advance() } label: { Label("Weiter", systemImage: "arrow.right.to.line").frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle()) }
         }
+        .font(.subheadline)
         .padding(.horizontal, 8)
     }
 }

@@ -297,6 +297,14 @@ struct NoteHTMLRendererTests {
         #expect(page.contains("line-height") && page.contains("/1.45"))
     }
 
+    @Test func pageEmphasizesPlainTitlesWithoutChangingEditTargets() {
+        let body = NoteHTMLRenderer.html(markdown: "Ideen Hausarbeit\nGliederung überarbeiten", options: .init(editLinks: true))
+        let page = NoteHTMLRenderer.page(body: body)
+        #expect(page.contains("body > p:first-child > a.e:first-child:has(+ br)"))
+        #expect(page.contains("\(edit(1, "Ideen Hausarbeit"))<br>\n\(edit(2, "Gliederung überarbeiten"))"))
+        #expect(page.contains("color: var(--on-accent)"))
+    }
+
     @Test func page_checkboxHitAreaIs44Points() {
         let page = NoteHTMLRenderer.page(body: "")
         #expect(page.contains("min-width:44px") && page.contains("min-height:44px"))

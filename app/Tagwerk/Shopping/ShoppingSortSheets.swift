@@ -16,36 +16,33 @@ struct ShoppingSortConsentSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     switch purpose {
                     case .sort:
-                        Text("Zum Sortieren sendet Tagwerk die Namen deiner offenen Artikel und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
-                        point("paperplane", "**Gesendet wird:** Artikelnamen und Kategorienamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
-                        point("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                        point("hand.tap", "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.")
+                        WrappingTextLabel(text: String(localized: "Zum Sortieren sendet Tagwerk die Namen deiner offenen Artikel und die Namen deiner Kategorien an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+                        DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen und Kategorienamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
+                        DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
+                        DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Sortieren“ verlässt nichts das iPhone.")
                     case .translate:
-                        Text("Zum Übersetzen sendet Tagwerk die Namen deiner offenen Artikel und die Zielsprache an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.")
-                        point("paperplane", "**Gesendet wird:** Artikelnamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
-                        point("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
-                        point("hand.tap", "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.")
+                        WrappingTextLabel(text: String(localized: "Zum Übersetzen sendet Tagwerk die Namen deiner offenen Artikel und die Zielsprache an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist."))
+                        DisclosurePoint("paperplane", "**Gesendet wird:** Artikelnamen. In einer geteilten Liste auch Artikel, die andere eingetragen haben.")
+                        DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, erledigte Artikel, Aufgaben, Termine, Notizen, Daten aus Health.")
+                        DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Ohne „Übersetzen“ verlässt nichts das iPhone.")
                     }
                     ConsentFollowUpPoint()
+                    WrappingTextLabel.footnote(purpose == .sort
+                         ? "Die Einwilligung gilt auch für „Artikel übersetzen“; dabei gehen die Namen deiner Artikel und die Zielsprache an ChatGPT, ohne Kategorien."
+                         : "Die Einwilligung gilt auch für „Mit ChatGPT sortieren“; dabei gehen zusätzlich die Namen deiner Kategorien mit.")
+                    WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
                     VStack(spacing: 10) {
                         Button(action: onAgree) {
                             Text(purpose == .sort ? "Einverstanden und sortieren" : "Einverstanden und übersetzen")
                                 .fontWeight(.semibold).frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .primaryFormAction()
                         .controlSize(.large)
-                        Button("Nicht jetzt", action: onDecline)
+                        Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                     }
                     .padding(.top, 4)
-                    Text(purpose == .sort
-                         ? "Die Einwilligung gilt auch für „Artikel übersetzen“; dabei gehen die Namen deiner Artikel und die Zielsprache an ChatGPT, ohne Kategorien."
-                         : "Die Einwilligung gilt auch für „Mit ChatGPT sortieren“; dabei gehen zusätzlich die Namen deiner Kategorien mit.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .navigationTitle(purpose == .sort ? "Mit ChatGPT sortieren" : "Mit ChatGPT übersetzen")
@@ -53,13 +50,6 @@ struct ShoppingSortConsentSheet: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled()
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
-        }
     }
 }
 
@@ -82,7 +72,7 @@ struct ShoppingSortResultSheet: View {
                     Section("Neue Kategorien") {
                         ForEach(draft.newCategories, id: \.self) { name in
                             checkRow(isOn: !draft.deselectedCategories.contains(name)) {
-                                Text("Neue Kategorie „\(name)“ anlegen")
+                                WrappingTextLabel(text: String(localized: "Neue Kategorie „\(name)“ anlegen"))
                             } toggle: {
                                 draft.toggleCategory(name)
                             }
@@ -96,8 +86,9 @@ struct ShoppingSortResultSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 checkRow(isOn: !categoryOff && !draft.deselectedItems.contains(change.id)) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(change.itemName)
-                                        Text(verbatim: "\(change.fromCategory) → \(change.toCategory)").font(.subheadline).foregroundStyle(.secondaryText)
+                                        WrappingTextLabel(text: change.itemName, bold: true)
+                                        WrappingTextLabel(text: "\(change.fromCategory) → \(change.toCategory)", style: .subheadline,
+                                                          color: UIColor(Color.secondaryText))
                                         PreviewRowMark(mark: draft.followUp.mark(of: change.id))
                                     }
                                 } toggle: {
@@ -114,7 +105,7 @@ struct ShoppingSortResultSheet: View {
                                     categoryMenu(change)
                                     if draft.hasFollowUp {
                                         Button("Mit ChatGPT zu diesem Artikel schreiben", systemImage: "sparkles") { draft.followUp.focus = change.id }
-                                            .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.assistantAccent).minimumTapTarget()
                                     }
                                 }
                             }
@@ -128,17 +119,21 @@ struct ShoppingSortResultSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(draft.changes.isEmpty ? "Schließen" : "Verwerfen", action: onDiscard)
+                    if draft.changes.isEmpty { SheetToolbarButton(.close, action: onDiscard) }
+                    else { Button("Verwerfen", action: onDiscard) }
                 }
                 if !draft.changes.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Vorschlag übernehmen") { onApply(draft.selection) }.disabled(draft.selection.changes.isEmpty)
+                        Button("Vorschlag übernehmen", systemImage: "checkmark") { onApply(draft.selection) }
+                            .labelStyle(.iconOnly)
+                            .accessibilityShowsLargeContentViewer()
+                            .disabled(draft.selection.changes.isEmpty)
                     }
                 }
             }
             .onDisappear { draft.followUp.discard() }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 
     /// The category of one row: the categories of the list, the fixed section and the proposed new ones (AN9a).
@@ -167,7 +162,7 @@ struct ShoppingSortResultSheet: View {
             place: .shopping,
             quickReplies: [String(localized: "Keine neuen Kategorien"), String(localized: "Gröber einteilen")],
             placeholder: "Zur Einteilung etwas sagen …",
-            footer: Text("Senden gibt die Namen deiner offenen Artikel und deiner Kategorien, den Vorschlag mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit."),
+            footer: "Senden gibt die Namen deiner offenen Artikel und deiner Kategorien, den Vorschlag mit deinen Änderungen und deine Nachricht an ChatGPT. Mengen gehen nicht mit.",
             focusLabel: { String(localized: "Zu: \($0.itemName)") }, onSend: { message in Task { await draft.send(message) } })
     }
 
@@ -189,10 +184,12 @@ struct ShoppingSortResultSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                label().foregroundStyle(.primary)
-                Spacer(minLength: 0)
+                label().frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

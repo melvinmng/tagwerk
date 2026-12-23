@@ -38,7 +38,7 @@ struct BlockDaySheet: View {
             .navigationTitle("Auf anderen Tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Verschieben") {
                         Task { await model.moveBlock(block, toStartMinutes: targetElapsedStart, on: targetDay) }

@@ -1,0 +1,85 @@
+import XCTest
+
+/// Enter every plugin through its actual tile, including modules hidden in a new installation.
+final class PluginLayoutUITests: UITestCase {
+    override var extraLaunchArguments: [String] {
+        let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        return Self.morningClockArguments + ["-TagwerkUITestFinance", "-TagwerkUITestFriends"] + appearance
+    }
+
+    private func open(_ name: String) throws {
+        tab("Plugins")
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        if name == "Wecker" { try Self.exportLayout(app, screen: "Plugins › Übersicht") }
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        scrollClearOfNotice(tile)
+        XCTAssertGreaterThanOrEqual(tile.frame.height, 44, "\(name) is too small to tap reliably")
+        tile.tap()
+    }
+
+    private func inspect(_ name: String, title: String? = nil) throws {
+        try open(name)
+        let destination = title ?? name
+        guard app.navigationBars[destination].waitForExistence(timeout: Self.timeout) else {
+            XCTFail("The tile \(name) did not open \(destination)")
+            return
+        }
+        try AuditAllowlist.audit(app, screen: "Plugins › \(destination)", for: [.textClipped])
+    }
+
+    func testAlarmAndSleep() throws {
+        try inspect("Wecker")
+        XCTAssertTrue(app.buttons["wake.add"].firstMatch.isHittable)
+        tapButton("Wecker für morgen")
+        let tomorrow = app.navigationBars["Nur morgen"]
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Nur morgen")
+        tomorrow.buttons["Abbrechen"].tap()
+        waitUntilGone(tomorrow)
+        let sleep = app.buttons["Schlaf & Geräusche"].firstMatch
+        scrollTo(sleep)
+        sleep.tap()
+        XCTAssertTrue(app.navigationBars["Schlaf"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Plugins › Schlaf", for: [.textClipped])
+    }
+
+    func testMorning() throws { try inspect("Tagesstart") }
+    func testEvening() throws { try inspect("Tagesabschluss") }
+    func testNotes() throws { try inspect("Notizen") }
+    func testRecipes() throws {
+        try inspect("Rezepte")
+        let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
+        XCTAssertTrue(recipe.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(recipe.label.contains("4 Portionen · 5 Zutaten · 2 Schritte"))
+    }
+    func testFinance() throws { try inspect("Finanzen") }
+    func testFriends() throws { try inspect("Freunde") }
+    func testJournal() throws {
+        try inspect("Journal", title: "Tagebuch mit Gott")
+        XCTAssertTrue(app.buttons["Heute schreiben"].firstMatch.isHittable)
+        XCTAssertTrue(app.staticTexts["Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet."].firstMatch.exists)
+    }
+    func testBibleStudy() throws { try inspect("Bible Study", title: "Bible Study starten") }
+
+    func testShopping() throws {
+        try open("Einkaufsliste")
+        XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Plugins › Einkaufsliste", for: [.textClipped])
+    }
+
+    func testLargeTextPluginTiles() throws {
+        tab("Plugins")
+        XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Plugins", for: [.textClipped, .contrast])
+        for title in ["Wecker", "Tagesstart", "Tagesabschluss", "Notizen", "Rezepte", "Einkaufsliste",
+                      "Finanzen", "Freunde", "Journal", "Bible Study"] {
+            let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+            _ = scrollClearOfTabBar(item, maxSwipes: 16)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 44, "Tile too small: \(title)")
+            XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
+            if ["Finanzen", "Bible Study"].contains(title) {
+                try Self.exportLayout(app, screen: "Plugins › \(title) – Liste bei großer Schrift")
+            }
+        }
+    }
+}

@@ -1,38 +1,53 @@
 import SwiftUI
 import TagwerkCore
 
-/// One person in the list: picture or initials, name, the second line and the mark of the lamp. At the accessibility text sizes the
-/// mark moves under the name and the second line may take as many lines as it needs.
+/// Let the history use the full line under the name. A long name or larger text moves
+/// the status onto a separate line instead of squeezing either piece of information.
 struct FriendRow: View {
     let data: FriendRowData
-    /// The chevron says that the row opens a page; the suggestion in the morning start is no link.
     var showsChevron = true
-    /// The list keeps the second line to two lines so that its rows stay the same height; the suggestion in the morning start has room
-    /// for the whole line.
-    var showsFullHistory = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            FriendAvatar(thumbnail: data.thumbnail, name: data.name)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(data.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    if data.hasBirthdayMark {
-                        Image(systemName: "gift").font(.subheadline).foregroundStyle(.secondaryText).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 10) {
+                FriendAvatar(thumbnail: data.thumbnail, name: data.name)
+                if typeSize.isAccessibilitySize {
+                    name
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            name.fixedSize()
+                            Spacer(minLength: 0)
+                            FriendLampBadge(level: data.level).fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            name
+                            FriendLampBadge(level: data.level)
+                        }
                     }
-                    Text(data.detailLine)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                        .lineLimit(typeSize.isAccessibilitySize || showsFullHistory ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: showsFullHistory)
                 }
-                if typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
+                if showsChevron {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
             }
-            Spacer(minLength: 8)
-            if !typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
-            if showsChevron { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+            if typeSize.isAccessibilitySize { FriendLampBadge(level: data.level) }
+            HStack(alignment: .top, spacing: 6) {
+                if data.hasBirthdayMark {
+                    Image(systemName: "gift").font(.subheadline).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                }
+                WrappingTextLabel(text: data.detailLine, style: .subheadline, color: UIColor(Color.secondaryText))
+            }
         }
+        .padding(.vertical, 3)
         .contentShape(Rectangle())
+    }
+
+    private var name: some View {
+        WrappingTextLabel(text: data.name, bold: true)
     }
 }

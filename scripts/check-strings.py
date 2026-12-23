@@ -259,9 +259,13 @@ def same(first, second):
     keys_a, keys_b = set(a.get("strings", {})), set(b.get("strings", {}))
     added = sorted(keys_b - keys_a)
     changed = sorted(k for k in keys_a & keys_b if a["strings"][k] != b["strings"][k])
-    print(f"{shown_path(first)}: {len(added)} new, {len(changed)} changed", file=sys.stderr)
-    for key in (added + changed)[:20]:
-        print(f"  {key!r}", file=sys.stderr)
+    removed = sorted(keys_a - keys_b)
+    print(f"{shown_path(first)}: {len(added)} new, {len(changed)} changed, {len(removed)} removed", file=sys.stderr)
+    for action, keys in (("new", added), ("changed", changed), ("removed", removed)):
+        for key in keys[:20]:
+            print(f"  {action}: {key!r}", file=sys.stderr)
+    if not added and not changed and not removed:
+        print("  Only catalog metadata differs.", file=sys.stderr)
     return 1
 
 

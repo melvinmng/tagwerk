@@ -291,12 +291,15 @@ struct VoiceDiagnosticsView: View {
                     if model.isRunning {
                         HStack { ProgressView(); Text("Prüfe …") }
                     } else {
-                        Text("Sprachdienste prüfen")
+                        FormActionLabel("Sprachdienste prüfen", systemImage: "network")
                     }
                 }
+                .accessibilityLabel(model.isRunning ? Text("Prüfe …") : Text("Sprachdienste prüfen"))
                 .disabled(model.isRunning)
+            } header: {
+                Text("Online-Sprachdienste")
             } footer: {
-                Text("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
+                WrappingTextLabel.footnote("Sendet einen gesprochenen Testsatz und einen kurzen Text an OpenAI und ChatGPT, um zu sehen, welche Sprachdienste dein Abo freigibt. Angezeigt werden Status, erkannter Text und Fehlermeldungen, nie die Anmeldung.")
             }
             if !model.checks.isEmpty {
                 Section("Ergebnis") {

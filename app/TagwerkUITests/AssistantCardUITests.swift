@@ -22,13 +22,15 @@ class AssistantCardUITestCase: UITestCase {
 final class AssistantCardUITests: AssistantCardUITestCase {
     /// "Anpassen" opens the sheet with the fields; a new title written with "Fertig" shows on the card with the mark, and the
     /// card is still a proposal (nothing was carried out).
-    func testActionCard_adjustButton_opensSheet() {
+    func testActionCard_adjustButton_opensSheet() throws {
         openProposedCard()
+        try Self.exportLayout(app, screen: "Chat › Vorschlag")
         tapButton("Anpassen")
         XCTAssertTrue(app.navigationBars["Vorschlag anpassen"].waitForExistence(timeout: Self.timeout), "The sheet did not open")
 
-        let title = app.textFields["Titel"].firstMatch
+        let title = app.descendants(matching: .any)["proposal.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout), "The sheet has no title field")
+        try Self.exportLayout(app, screen: "Chat › Anpassen")
         replaceText(of: title, with: "Zahnarzt anrufen")
         // The chat behind the sheet has a "Fertig" of its own; this one belongs to the sheet.
         app.navigationBars["Vorschlag anpassen"].buttons["Fertig"].tap()
@@ -82,7 +84,7 @@ final class AssistantCardFollowUpUITests: AssistantCardUITestCase {
         XCTAssertTrue(reply.waitForExistence(timeout: Self.timeout), "The sheet has no quick reply")
         reply.tap()
         waitFor("von ChatGPT angepasst")
-        let title = app.textFields["Titel"].firstMatch
+        let title = app.descendants(matching: .any)["proposal.title"].firstMatch
         eventually("The title field did not take the answer") { ((title.value as? String) ?? "").contains("(später)") }
 
         // The card behind the sheet has not changed yet.

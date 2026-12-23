@@ -42,12 +42,13 @@ struct FoodLookupConsentSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Für die Online-Suche sendet Tagwerk dein Suchwort oder einen Strichcode an Open Food Facts, eine offene Lebensmitteldatenbank von Freiwilligen (openfoodfacts.org), ohne Konto.")
-                    point("paperplane", "**Gesendet wird:** das Suchwort oder der Strichcode, technisch unvermeidbar deine IP-Adresse, der Name der App mit ihrer Version und, wenn du unten eine einträgst, deine Kontaktadresse, sonst der Link zum Projekt von Tagwerk.")
-                    point("eye.slash", "**Nicht gesendet werden:** Mengen, Mahlzeiten, Ziele, Gewicht, Daten aus Health und ein Konto.")
-                    point("hand.tap", "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.")
-                    point("exclamationmark.circle", "**Wer sucht, verrät, was er isst oder kaufen will.** Open Food Facts speichert IP-Adressen und Protokolle bis zu 3 Jahre. Die Daten stammen von Freiwilligen und können fehlen oder falsch sein.")
+                    WrappingTextLabel(text: String(localized: "Für die Online-Suche sendet Tagwerk dein Suchwort oder einen Strichcode an Open Food Facts, eine offene Lebensmitteldatenbank von Freiwilligen (openfoodfacts.org), ohne Konto."))
+                    DisclosurePoint("paperplane", "**Gesendet wird:** das Suchwort oder der Strichcode, technisch unvermeidbar deine IP-Adresse, der Name der App mit ihrer Version und, wenn du unten eine einträgst, deine Kontaktadresse, sonst der Link zum Projekt von Tagwerk.")
+                    DisclosurePoint("eye.slash", "**Nicht gesendet werden:** Mengen, Mahlzeiten, Ziele, Gewicht, Daten aus Health und ein Konto.")
+                    DisclosurePoint("hand.tap", "**Nur auf dein Tippen:** Gesucht wird erst, wenn du „Online suchen“ tippst oder einen Strichcode scannst, nie beim Tippen im Suchfeld.")
+                    DisclosurePoint("exclamationmark.circle", "**Wer sucht, verrät, was er isst oder kaufen will.** Open Food Facts speichert IP-Adressen und Protokolle bis zu 3 Jahre. Die Daten stammen von Freiwilligen und können fehlen oder falsch sein.")
 
+                    WrappingTextLabel.footnote("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen.")
                     if let model {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Kontaktadresse für Open Food Facts (optional)").font(.subheadline).fontWeight(.semibold)
@@ -64,8 +65,7 @@ struct FoodLookupConsentSheet: View {
                             if model.showsInvalidHint {
                                 Text("Das ist keine gültige E-Mail-Adresse.").font(.footnote).foregroundStyle(.orangeText)
                             }
-                            Text("Open Food Facts bittet jede App, sich in jeder Anfrage zu nennen, damit der Betreiber sich bei Problemen melden kann. Das geht ohne Adresse: Dann nennt Tagwerk den Link zu seinem Projekt (github.com/melvinmng/tagwerk). Eine eingetragene Adresse sieht der Betreiber bei jeder Anfrage. Tagwerk trägt selbst keine Adresse ein und übernimmt keine aus dem Gerät oder aus einem Konto; du kannst eine eigene Adresse für diesen Zweck wählen.")
-                                .font(.footnote).foregroundStyle(.secondaryText)
+                            WrappingTextLabel.footnote("Open Food Facts bittet jede App, sich in jeder Anfrage zu nennen, damit der Betreiber sich bei Problemen melden kann. Das geht ohne Adresse: Dann nennt Tagwerk den Link zu seinem Projekt (github.com/melvinmng/tagwerk). Eine eingetragene Adresse sieht der Betreiber bei jeder Anfrage. Tagwerk trägt selbst keine Adresse ein und übernimmt keine aus dem Gerät oder aus einem Konto; du kannst eine eigene Adresse für diesen Zweck wählen.")
                         }
                         VStack(spacing: 10) {
                             Button {
@@ -74,18 +74,16 @@ struct FoodLookupConsentSheet: View {
                             } label: {
                                 Text(startsSearch ? "Einverstanden und suchen" : "Einverstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .primaryFormAction()
                             .controlSize(.large)
                             .disabled(!model.canAgree)
                             .accessibilityIdentifier(AccessibilityID.FoodLookup.agreeButton)
-                            Button("Nicht jetzt", action: onDecline)
+                            Button("Nicht jetzt", action: onDecline).frame(minHeight: 44)
                         }
                         .padding(.top, 4)
                     }
-                    Text("Du kannst das in den Einstellungen unter „Erfassen“ widerrufen.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity)
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .scrollDismissesKeyboard(.interactively)
@@ -95,15 +93,8 @@ struct FoodLookupConsentSheet: View {
                 if model == nil { model = FoodLookupConsentModel(settings: environment.settings) }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
         .interactiveDismissDisabled()
-    }
-
-    private func point(_ symbol: String, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 24)
-            Text(text)
-        }
     }
 }
 

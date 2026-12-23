@@ -12,6 +12,7 @@ struct WorkoutSheet: View {
     @State private var activity: WorkoutActivity = .strength
     @State private var minutes = 45
     @State private var start = Date()
+    @ScaledMetric(relativeTo: .body) private var energyWidth: CGFloat = 88
     @State private var kilocaloriesText = ""
     @State private var prepared = false
     @State private var workoutID = UUID().uuidString
@@ -39,15 +40,18 @@ struct WorkoutSheet: View {
                         Text(end, style: .time).monospacedDigit()
                     }
                     .accessibilityHint("Aus der Dauer berechnet")
-                    HStack {
+                    AdaptiveValueRow {
                         Text("Kalorien (optional)")
-                        Spacer()
-                        TextField("–", text: $kilocaloriesText)
-                            .keyboardType(.numberPad)
-                            .keyboardDoneButton()
-                            .multilineTextAlignment(.trailing)
-                            .frame(maxWidth: 100)
-                        Text("kcal").foregroundStyle(.secondaryText)
+                    } value: {
+                        HStack(spacing: 6) {
+                            TextField("–", text: $kilocaloriesText)
+                                .keyboardType(.numberPad)
+                                .keyboardDoneButton()
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: energyWidth, minHeight: 44)
+                                .accessibilityLabel("Kalorien (optional)")
+                            Text("kcal").foregroundStyle(.secondaryText)
+                        }
                     }
                 } footer: {
                     Text("Der Beginn ist so vorbelegt, dass das Training jetzt endet. Tagwerk schätzt keinen Verbrauch; ein leeres Feld bleibt leer.")
@@ -74,9 +78,9 @@ struct WorkoutSheet: View {
             .navigationTitle("Training")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         guard !saving else { return }
                         saving = true
                         let workout = makeWorkout()

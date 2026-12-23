@@ -88,7 +88,7 @@ class FriendsMorningTestCase: FriendsUITestCase {
 }
 
 final class FriendsMorningUITests: FriendsMorningTestCase {
-    func testMorningSuggestsOneFriend() {
+    func testMorningSuggestsOneFriend() throws {
         openMorningSheet()
         scrollToSuggestion()
         XCTAssertTrue(app.staticTexts["Heute melden bei"].exists, "The section has no heading")
@@ -99,6 +99,8 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         // The suggestion row can already be visible while the footer has not been built yet.
         scrollTo(text(containing: "Legt „Bei Jonas melden“"))
         scrollTo(text(containing: "3 weitere warten in „Freunde“"))
+        waitUntilScreenIsStable()
+        try Self.exportLayout(app, screen: "Tagesstart › Kontakt als Aufgabe")
     }
 
     func testAdoptCreatesTaskForToday() {
@@ -158,13 +160,19 @@ final class FriendsMorningUITests: FriendsMorningTestCase {
         eventually("Jonas did not turn green after the call") { jonas.label.contains("Alles gut") }
     }
 
-    func testDecliningThePromptLogsNothing() {
+    func testDecliningThePromptLogsNothing() throws {
         adoptSuggestionAndClose()
         completeTask(for: "Jonas")
         XCTAssertTrue(promptTitle.waitForExistence(timeout: Self.timeout), "The question after ticking off the task did not open")
         app.buttons[AccessibilityID.Friends.contactCancel].tap()
         waitUntilGone(promptTitle)
-        openFriends()
+        tab("Plugins")
+        eventually("The undo action disappeared on the plugins tab") { self.undoButton.exists && self.undoButton.isHittable }
+        scrollClearOfNotice(entryRow)
+        XCTAssertLessThanOrEqual(entryRow.frame.maxY, undoButton.frame.minY)
+        try Self.exportLayout(app, screen: "Plugins › Freunde und Rückgängig")
+        entryRow.tap()
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
         let jonas = row("Jonas")
         scrollTo(jonas)
         XCTAssertTrue(jonas.label.contains("Melde dich"), "Jonas changed without an entry: \(jonas.label)")

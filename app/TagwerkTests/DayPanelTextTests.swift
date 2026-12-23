@@ -10,6 +10,12 @@ struct DayPanelTextTests {
     let tomorrow = PlanDay(year: 2026, month: 11, day: 19)
     let friday = PlanDay(year: 2026, month: 11, day: 20)
 
+    @Test func shortViewportsKeepTheTaskPanelHeaderInReach() {
+        #expect(DayPanelLayout.listHeight(viewport: 800, header: 52) == 360)
+        #expect(DayPanelLayout.listHeight(viewport: 230, header: 110) == 104)
+        #expect(DayPanelLayout.listHeight(viewport: 0, header: 52) == 0)
+    }
+
     @Test func commitTitle_today_tomorrow_later() {
         #expect(DayPanelText.commitTitle(day: today, today: today, calendar: calendar) == "Heute")
         #expect(DayPanelText.commitTitle(day: tomorrow, today: today, calendar: calendar) == "Morgen")
@@ -32,13 +38,15 @@ struct DayPanelTextTests {
         #expect(DayPanelText.lunchLine(nil, day: friday, today: today, calendar: calendar) == "Fr. keine Pause")
     }
 
-    @Test func planTitle_tomorrowSaysMorgenPlanen() {
+    @Test func planTitle_identifiesThePlannerAndRetainsTheCarryoverCount() {
         #expect(DayPanelText.planTitle(scope: .day, day: today, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
-        #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Morgen planen")
+        #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
         #expect(DayPanelText.planTitle(scope: .day, day: tomorrow, today: today, leftCount: 2, calendar: calendar)
-                == "Morgen planen mit 2 von heute")
+                == "Mit KI planen · 2 von heute")
         #expect(DayPanelText.planTitle(scope: .day, day: friday, today: today, leftCount: 0, calendar: calendar) == "Mit KI planen")
-        #expect(DayPanelText.planTitle(scope: .week, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Woche planen")
+        #expect(DayPanelText.planTitle(scope: .week, day: tomorrow, today: today, leftCount: 0, calendar: calendar) == "Woche mit KI planen")
+        #expect(DayPanelText.planTitle(scope: .month, day: tomorrow, today: today, leftCount: 2, calendar: calendar)
+                == "Monat mit KI planen")
     }
 
     @Test func eveningEntry_titleAndDetail() {
@@ -54,12 +62,12 @@ struct DayPanelTextTests {
         #expect(DayPanelText.moveAllTitle(day: tomorrow, today: today, calendar: calendar) == "Alle auf morgen")
         #expect(DayPanelText.moveAllTitle(day: friday, today: today, calendar: calendar) == "Alle einplanen")
         #expect(DayPanelText.commitFooter(day: today, today: today, calendar: calendar)
-                == "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.commitFooter(day: tomorrow, today: today, calendar: calendar)
-                == "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.commitFooter(day: friday, today: today, calendar: calendar)
-                == "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.emptyPlannedHint(day: tomorrow, today: today, calendar: calendar)
-                == "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.")
+                == "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.")
     }
 }

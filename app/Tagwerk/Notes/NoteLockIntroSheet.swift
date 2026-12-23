@@ -15,40 +15,32 @@ struct NoteLockIntroSheet: View {
                     Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(.tint)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
-                    point("faceid", NoteLockIntroSheet.openText(environment.noteLock.biometry), nil)
-                    point("textformat", "In Listen und Suche bleibt der Titel sichtbar", "Der Titel ist die erste Zeile der Notiz.")
-                    point("icloud.slash", "Geht nur entsperrt an ChatGPT", "Gesperrt sieht der Assistent die Notiz nicht. Entsperrt kann er sie lesen und ändern, bis du Tagwerk verlässt.")
-                    point("doc", "Steht unverschlüsselt in der Sicherung", nil)
+                    DisclosurePoint(environment.noteLock.biometry.protectionSymbol, title: Self.openText(environment.noteLock.biometry))
+                    DisclosurePoint("textformat", title: "In Listen und Suche bleibt der Titel sichtbar", detail: "Der Titel ist die erste Zeile der Notiz.")
+                    DisclosurePoint("icloud.slash", title: "Geht nur entsperrt an ChatGPT", detail: "Gesperrt sieht der Assistent die Notiz nicht. Entsperrt kann er sie lesen und ändern, bis du Tagwerk verlässt.")
+                    DisclosurePoint("doc", title: "Steht unverschlüsselt in der Sicherung")
+                    if !environment.noteLock.canAuthenticate {
+                        Label("Richte zuerst einen Code für dein iPhone ein.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote.weight(.medium)).foregroundStyle(.orangeText)
+                    }
                     Button { Task { await onLock() } } label: {
                         Text(Self.lockTitle(environment.noteLock.biometry)).fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     .disabled(!environment.noteLock.canAuthenticate)
                     .accessibilityIdentifier("lock.intro.confirm")
-                    if !environment.noteLock.canAuthenticate {
-                        Text("Richte zuerst einen Code für dein iPhone ein.").font(.footnote).foregroundStyle(.secondaryText)
-                    }
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .navigationTitle("Notiz sperren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
         .presentationDetents([.large])
-    }
-
-    private func point(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey?) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.semibold)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryText) }
-            }
-        }
     }
 
     static func openText(_ biometry: DeviceBiometry) -> LocalizedStringKey {

@@ -7,6 +7,7 @@ import TagwerkCore
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @State private var calendars: [ListInfo] = []
     @State private var reminderLists: [ListInfo] = []
@@ -16,80 +17,96 @@ struct SettingsView: View {
     @State private var searchText = ""
 
     var body: some View {
-        @Bindable var settings = environment.settings
+        let settings = environment.settings
         NavigationStack(path: Bindable(environment).settingsPath) {
             ScrollViewReader { proxy in
-            Group {
-            if isShowingSearchResults {
-                // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
-                SettingsSearchResults(query: searchText) { hit in
-                    searchText = ""
-                    environment.openSettings(hit.target)
-                }
-            } else {
-            Form {
-                area(.planning, "Planung und Zeiten", icon: "calendar")
-                if expanded == .planning { planningRows }
-                area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below")
-                if expanded == .sources { sourcesRows }
-                area(.modules, "Routinen und Module", icon: "square.grid.2x2")
-                if expanded == .modules { modulesRows }
-                area(.notifications, "Benachrichtigungen", icon: "bell")
-                if expanded == .notifications { notificationsRows }
-                Section {
-                    NavigationLink(value: SettingsDestination.backup) {
-                        LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
-                    }
-                    NavigationLink(value: SettingsDestination.languages) {
-                        LabeledContent("Sprachen", value: LanguageSettingsText.summary(settings.contentLanguages))
-                    }
-                }
-                Section {
-                    let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
-                    if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
-                        Link(destination: url) {
-                            Label("Datenschutzerklärung", systemImage: "hand.raised")
+                Group {
+                    if isShowingSearchResults {
+                        // The list is not part of the screen while hits are shown: only the hits are read, audited and focused.
+                        SettingsSearchResults(query: searchText) { hit in
+                            searchText = ""
+                            environment.openSettings(hit.target)
                         }
+                    } else {
+                        settingsForm
                     }
-                    Button("Einrichtung erneut starten") { environment.restartSetup() }
-                        .id(SettingsAnchor.setup)
+                }
+                .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Einstellungen durchsuchen"))
+                .opaqueNavigationBar()
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
+                    guard let anchor else { return }
+                    switch anchor {
+                    case .planning, .lunch, .buffer: expanded = .planning
+                    case .github, .access: expanded = .sources
+                    case .notifications, .waitingFollowUp: expanded = .notifications
+                    case .setup: expanded = nil
+                    }
+                    // The list is laid out again after the search closes; scrolling right away misses the row.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation { proxy.scrollTo(anchor, anchor: .top) }
+                        environment.settingsScrollTarget = nil
+                    }
+                }
+                .navigationTitle("Einstellungen")
+                .navigationDestination(for: SettingsDestination.self) { destination in
+                    destinationView(destination)
+                        .onAppear {
+                            // A deep link can push a page before the root form has loaded its source lists.
+                            switch destination {
+                            case .deadlineCalendars, .calendars, .reminderLists: loadSources()
+                            default: break
+                            }
+                        }
+                }
+                .assistantToolbarButton { .settings }
+                .task {
+                    loadSources()
+                    await environment.ai.refreshAccount()
+                    await environment.notifications.refreshAuthorization()
+                    healthAccess = await environment.health.access()
+                    stepsAccess = await environment.health.stepsAccess()
+                }
+                .onChange(of: settings.selectedReminderListIDs) { _, _ in
+                    Task { await environment.taskList.reload() }
                 }
             }
-            }
-            }
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Einstellungen durchsuchen")
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
-                guard let anchor else { return }
-                switch anchor {
-                case .planning, .lunch, .buffer: expanded = .planning
-                case .github, .access: expanded = .sources
-                case .notifications, .waitingFollowUp: expanded = .notifications
-                case .setup: expanded = nil
+        }
+        // Keep the original notice and its timer when switching tabs, but reserve space above the tab bar.
+        .undoCapsuleHost(.sheet)
+    }
+
+    private var settingsForm: some View {
+        let settings = environment.settings
+        return Form {
+            area(.planning, "Planung und Zeiten", icon: "calendar", detail: "Arbeitszeit, Tagesplaner und Pausen")
+            if expanded == .planning { planningRows }
+            area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below", detail: "Kalender, Listen, GitHub und Berechtigungen")
+            if expanded == .sources { sourcesRows }
+            area(.modules, "Routinen und Module", icon: "square.grid.2x2", detail: "KI, Erfassen, Routinen und Plugins")
+            if expanded == .modules { modulesRows }
+            area(.notifications, "Benachrichtigungen", icon: "bell", detail: "Erinnerungen und Ruhezeiten")
+            if expanded == .notifications { notificationsRows }
+            Section {
+                NavigationLink(value: SettingsDestination.backup) {
+                    LabeledContent("Datensicherung", value: BackupSettingsView.lastBackupText(settings.lastAutoBackupAt))
                 }
-                // The list is laid out again after the search closes; scrolling right away misses the row.
-                Task {
-                    try? await Task.sleep(for: .milliseconds(350))
-                    withAnimation { proxy.scrollTo(anchor, anchor: .top) }
-                    environment.settingsScrollTarget = nil
+                NavigationLink(value: SettingsDestination.languages) {
+                    LabeledContent("Sprachen", value: LanguageSettingsText.summary(settings.contentLanguages))
                 }
             }
-            .navigationTitle("Einstellungen")
-            .navigationDestination(for: SettingsDestination.self) { destination in
-                destinationView(destination)
-            }
-            .assistantToolbarButton { .settings }
-            .task {
-                loadSources()
-                await environment.ai.refreshAccount()
-                await environment.notifications.refreshAuthorization()
-                healthAccess = await environment.health.access()
-                stepsAccess = await environment.health.stepsAccess()
-            }
-            .onChange(of: settings.selectedReminderListIDs) { _, _ in
-                Task { await environment.taskList.reload() }
-            }
+            Section {
+                let policyPage = locale.language.languageCode?.identifier == "de" ? "de.html" : "index.html"
+                if let url = URL(string: "https://melvinmng.github.io/tagwerk/privacy/\(policyPage)") {
+                    Link(destination: url) {
+                        Label("Datenschutzerklärung", systemImage: "hand.raised")
+                    }
+                }
+                Button("Einrichtung erneut starten") { environment.restartSetup() }
+                    .id(SettingsAnchor.setup)
             }
         }
     }
@@ -97,17 +114,30 @@ struct SettingsView: View {
     private enum Area { case planning, sources, modules, notifications }
     @State private var expanded: Area?
 
-    private func area(_ key: Area, _ title: LocalizedStringKey, icon: String) -> some View {
+    private func area(_ key: Area, _ title: LocalizedStringKey, icon: String, detail: LocalizedStringKey) -> some View {
         Button {
             withAnimation { expanded = expanded == key ? nil : key }
         } label: {
             HStack {
-                Label(title, systemImage: icon)
-                Spacer()
+                Image(systemName: icon)
+                    .frame(minWidth: 36, minHeight: 36)
+                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                    Text(detail).font(.caption).foregroundStyle(.secondaryText)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
                 Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
                     .font(.footnote.bold()).accessibilityHidden(true)
-            }.frame(minHeight: 44)
-        }.accessibilityValue(expanded == key ? Text("Aufgeklappt") : Text("Eingeklappt"))
+            }
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityHint(detail)
+        .accessibilityValue(expanded == key ? Text("Aufgeklappt") : Text("Eingeklappt"))
     }
 
     @ViewBuilder private var planningRows: some View {
@@ -283,7 +313,8 @@ struct SettingsView: View {
             SourceSelectionView(title: "Erinnerungslisten", items: reminderLists,
                                 defaultSelection: Set(reminderLists.map(\.id)),
                                 selection: $settings.selectedReminderListIDs,
-                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:])
+                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:],
+                                source: .reminders)
         case .githubProjects: GitHubProjectsPage()
         case .routines: RoutineSettingsView()
         case .bibleStudy: BibleStudySettingsView()
@@ -330,9 +361,9 @@ struct SettingsView: View {
     /// The "Health" access row; only write access is visible (iOS hides denied reading).
     @ViewBuilder
     private var healthRow: some View {
-        HStack {
-            Text("Health")
-            Spacer()
+        AdaptiveValueRow {
+            Text("Health").accessibilityIdentifier(AccessibilityID.SettingsAccess.health)
+        } value: {
             switch healthAccess {
             case .unavailable:
                 Text("nicht verfügbar").foregroundStyle(.secondaryText)
@@ -359,9 +390,9 @@ struct SettingsView: View {
     @ViewBuilder
     private var stepsRow: some View {
         if stepsAccess == .notAsked, healthAccess.wasAsked {
-            HStack {
+            AdaptiveValueRow {
                 Text("Schritte")
-                Spacer()
+            } value: {
                 Button("Schritte erlauben") {
                     Task {
                         await environment.capture.connectSteps()
@@ -402,9 +433,9 @@ struct SettingsView: View {
     @ViewBuilder
     private func accessRow(_ title: LocalizedStringKey, state: AccessState, settingsURL: String = UIApplication.openSettingsURLString,
                            request: @escaping () async -> Void) -> some View {
-        HStack {
+        AdaptiveValueRow {
             Text(title)
-            Spacer()
+        } value: {
             switch state {
             case .fullAccess:
                 Text("erlaubt").foregroundStyle(.secondaryText)

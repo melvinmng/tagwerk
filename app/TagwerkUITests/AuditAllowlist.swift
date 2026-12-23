@@ -109,7 +109,7 @@ enum AuditAllowlist {
         Entry(auditType: .contrast, labels: [
             "zuletzt: „(Römer|Demo Linsensuppe)“ · heute \\d+:\\d+", "HEUTE · KW \\d+", "\\d\\d:00", "Überfällig", "Heute", "·", "Lokal",
             "Aufgaben, 1 offen", "Vergangene Termine", "Durchsucht: 6 Monate zurück, 12 Monate voraus\\.",
-            "\\d+ davon ohne Aufwand mit Standarddauer gerechnet", "\\d+ Aufgaben? ohne Uhrzeit · .*", "Pflanzen gießen",
+            "\\d+ Aufgaben? ohne Uhrzeit · .*", "Pflanzen gießen",
             "Trinkportionen", "heute \\d+:\\d+( · diktiert)?",
             // Section headers of the notes overview and the date groups of the notes list (NF1, NF3), in the tone `secondaryText` like the others.
             "Meine Ordner", "Persönlich", "Angeheftet", "Letzte 7 Tage",
@@ -139,7 +139,7 @@ enum AuditAllowlist {
         Entry(auditType: .contrast, labels: [
             "heute", "Kalender Demo Uni(, .*)?",
             "„Seminar“ aus „Demo Freigabe“ liegt zur selben Zeit wie „Seminar“\\.", "Künftig immer bei „Seminar“ aus „Demo Freigabe“",
-            "Mit ChatGPT planen: in Einstellungen › KI anmelden", "Derselbe Termin\\?", "1 überfällig", "Abgabe Kurzbericht", "Pretest vorbereiten",
+            "Derselbe Termin\\?", "1 überfällig", "Abgabe Kurzbericht", "Pretest vorbereiten",
             "Deadlines", "in 3 Tagen", "P1",
             "\\d+:\\d+–\\d+:\\d+ · .*", "Tagesabschluss", "morgen", "Klausur Statistik", "Anmeldung Abschlussarbeit", "\\d+ h \\d+ noch frei",
         ], screens: gridScreens + ["Aufgaben", "AX5/dark Aufgaben"], reason: "Text on tinted cards (red deadline card, pink suggestion card), on the translucent bar of the day view and on the capacity line and "
@@ -353,23 +353,6 @@ enum AuditAllowlist {
             + "the layout change of `TimelineLine`, before it 36 x 204 pt in a column of 48 pt). The AX5 audit of the list reports no clipping. A "
             + "partial lack of support that a text does not show in the measurement of its own size is the behaviour of the audit that the entries "
             + "for the rows of \"Aufgaben\" and \"Suche\" above record for lists as well."),
-        Entry(auditType: .dynamicType, labels: ["Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe\\."], screens: ["Planen (Liste)"], reason:
-            "The hint of the empty section \"Geplant ohne Uhrzeit\" of the day list (`TaskSections`: a plain `Text` in `.subheadline` in a list row, no "
-            + "fixed font size, line limit, scale factor or frame). The audit reports it as \"partially unsupported\", but the text does grow: frames read "
-            + "from the accessibility tree in runs with the size forced inside the app (`-TagwerkUITestTextSize`, 2026-12-06) are 370 x 68 pt at the "
-            + "default size, 370 x 138 pt at AX2 and 370 x 321 pt at AX5 (wrapping onto more lines at the same width; the header above it measures "
-            + "40, 60 and 145 pt). The report does not depend on the position: the Dynamic "
-            + "Type check alone named the hint in every state of the list in which it was on the screen (top of the hint at 225, 248, 386 and "
-            + "638 pt on the 874 pt screen; 6 passes at 4 positions), and with it the other plain `Text` of two lines of the page, the footer \"„Heute“ legt die "
-            + "Aufgabe für heute fest; …\" (also built by `DayPanelText`), and not the one-line section headers. It is the behaviour of the audit that "
-            + "the entries for single-line `.subheadline` texts of \"Aufgaben\" and the lunch break row above record for lists. "
-            + "Variants of the hint (`.body` instead of `.subheadline`, `.frame(maxWidth: .infinity)`, `.fixedSize(horizontal: false, vertical: true)`, the text "
-            + "without the quotation marks, `Text(LocalizedStringKey(…))`) were each named in three of three passes of the Dynamic Type check alone "
-            + "(run 47701814709, CI), so neither the font style, the frame, the quotation marks nor the way the string is built decides it. "
-            + "In the combined pass of CI the findings of the "
-            + "Dynamic Type check come with or without their element (see `audit`): the eight findings without an element of the first pass "
-            + "were unconfirmed in each of the eight launches of run 47687717825, while this finding came with its element in all three passes "
-            + "of run 47680398449 (host load 216 to 258) and failed the test. Stays on the device test list (large text)."),
         Entry(auditType: .dynamicType, labels: [
             "HEUTE · KW \\d+", "[A-Z][a-z]\\. \\d+\\. [A-Z][a-zä]+\\.", "[A-Z][a-zäöü]+, \\d+\\. [A-Z][a-zä]+\\.?", "Auswählen",
         ], screens: ["Aufgaben"] + gridScreens + listScreens, reason:
@@ -450,7 +433,7 @@ enum AuditAllowlist {
             + "screen is reached by swiping and its text is complete; the audit reports the chip at the edge of the visible area. Large text is "
             + "checked on the device (large text test list)."),
         Entry(auditType: .textClipped, labels: [
-            "Mit ChatGPT planen: in Einstellungen › KI anmelden", "\\d+ davon ohne Aufwand mit Standarddauer gerechnet", "\\d+ Aufgaben? ohne Uhrzeit · .*",
+            "\\d+ Aufgaben? ohne Uhrzeit · .*",
             "zuletzt: „(Römer|Demo Linsensuppe)“ · heute \\d+:\\d+", "Wochenrückblick", "Punkte in den Einstellungen anlegen",
             "Ältere Termine durchsuchen · vor .*", "ab (jetzt · )?\\d+:\\d+ bis \\d+:\\d+ · ganzer Tag .*",
         ], screens: withLargeText(["Aufgaben", "Suche", "Erfassen", "Tagesabschluss"]) + eveningSheetScreens + gridScreens, reason: "Reported in the default size for texts that are shown completely on the screenshot of the run (cards of \"Planen\", "
@@ -690,9 +673,9 @@ enum AuditAllowlist {
             + "after an audit pass of the same launch had timed out; the retry of the test passed, and so did the shards of the runs before "
             + "it on the same view code. The behaviour the entries above record for rows of lists. In the AX5 run of the sheet these texts grow."),
         Entry(auditType: .textClipped, labels: [
-            "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …", "Füge die Zutatenliste oder das ganze Rezept ein\\. .*",
+            "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",
-            "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen\\.", "Mikrofon in Gesprächen",
+            "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen\\.",
             "Beides legt auf Wunsch eine Notiz im Ordner „Rezepte“ an\\.",
             "Rezepte mit ChatGPT lesen und übersetzen", "Mit ChatGPT sortieren und übersetzen", "(?s)Sendet auf dein Tippen die Namen .*",
             "Einkaufsliste jetzt auf (Englisch|Deutsch)", "Neue Artikel kommen auf (Englisch|Deutsch)\\. .*", "Mit ChatGPT übersetzen", "Übersetzung",
@@ -719,17 +702,14 @@ enum AuditAllowlist {
             + "the bar starts at 791 pt: 40 of 72 pt are visible, so the geometric rule for elements under a bar does not apply; CI run 48991082875, "
             + "1 of 1). Same cause and same kind of row as the other patterns of this entry; a fix in the layout would only move the edge to the next row."),
         Entry(auditType: .dynamicType, labels: [
-            "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*", "Noch keine Sicherheitskopien\\.", "(?s)Kein Sicherungsordner gewählt\\. .*",
+            "An dieses Gerät gebunden", "(?s)Gilt für „Jetzt sichern“.*",
         ], screens: backupScreens, reason:
-            "Headers, footers and the empty-state row of the backup pages use text styles (`footnote`, body) that scale; the audit still reports "
-            + "a partial lack of support, as it does for the footers of the recipe screens above. Not measured at AX5 for these pages: "
-            + "device test list (Dynamic Type at the largest size on all four pages)."),
+            "The password settings use scalable text styles for the header and the footer. The audit sometimes reports "
+            + "only partial support for Dynamic Type, as it does for the other footers above."),
         Entry(auditType: .textClipped, labels: [
-            "(?s)Gilt für „Jetzt sichern“.*", "(?s)Vor jedem Wiederherstellen legt Tagwerk .*", "(?s)Kein Sicherungsordner gewählt\\. .*",
+            "(?s)Gilt für „Jetzt sichern“.*",
         ], screens: backupScreens, reason:
-            "The audit warns that these texts \"may be clipped at larger Dynamic Type sizes\": a long footer of the password page and the header and "
-            + "footer of the list of safety copies, plain `Text` in a `Section` without a line limit, so they wrap. Not measured at AX5 for these "
-            + "pages: device test list (Dynamic Type at the largest size on all four pages)."),
+            "The long footer of the password page may be reported as clipped at larger sizes. It wraps without a line limit."),
 
         // MARK: Default reminders (KE3b)
         Entry(auditType: .dynamicType, labels: [
@@ -749,19 +729,6 @@ enum AuditAllowlist {
             + "line limit, so they wrap, as the long footers of the backup pages above. First run of this audit (2026-12-03, two repetitions): "
             + "only these two footers were reported; the AX5 run of the same pages (`ReminderDefaultsLargeTextUITests`) checks them at the "
             + "largest size."),
-
-        // MARK: Barcode scan sheet (#319)
-        Entry(auditType: .contrast, labels: ["Suchen", "Erneut scannen", "Selbst anlegen"],
-              screens: ["AX5/dark Strichcode (Nummer eingeben)", "AX5/dark Strichcode (nicht gefunden)"], reason:
-            "Button rows of the scan sheet in the accent tone on the grouped background, at AX5 in dark mode (\"Suchen\" of the digit entry, \"Erneut scannen\" and "
-            + "\"Selbst anlegen\" of the result): reported as \"nearly passed\" in 2 of 2 repetitions of a collect run on 2026-11-25, in no run at the default size. "
-            + "Same cause as the accent buttons of the other forms: the dark `AccentColor` stays as it is (decision D5, 2026-11-25). Headers and "
-            + "footers of the sheet are in `secondaryText` (D1) and were reported before that change, not after."),
-        Entry(auditType: .dynamicType, labels: ["Abbrechen", "Beim Anlegen wird der Strichcode mit dem Lebensmittel gespeichert\\."],
-              screens: ["Strichcode (Nummer eingeben)", "Strichcode (nicht gefunden)"], reason:
-            "The cancel button of the navigation bar (system control) and the footer of the result form, plain `Text` styles; the audit reports a "
-            + "partial lack of Dynamic Type support at the default size in 2 of 2 repetitions of a collect run on 2026-11-25, the same finding as for "
-            + "\"Abbrechen\" and the footers of the recipe screens above. At AX5 the sheet is audited for clipping and contrast, and both texts grow and wrap."),
 
         // Page "Erinnerungen" of the detail sheet of an event or time block (plan kalender-erinnerungen, task A2).
         Entry(auditType: .dynamicType, labels: ["Eigene …", "Antippen setzt oder entfernt\\. iOS meldet diese Hinweise selbst.*"],
@@ -843,6 +810,7 @@ enum AuditAllowlist {
                 abandoned = true
                 break
             }
+            if pass == passes.first { try UITestCase.exportLayout(app, screen: screen) }
             let rejected = try rejectedFindings(app, screen: screen, pass: pass)
             guard !rejected.isEmpty else { continue }
             // Another pass confirms or drops each finding (`AuditConfirmation`; Dynamic Type needs three passes in all, the other
@@ -1211,10 +1179,6 @@ enum AuditAllowlist {
         // "Planen (Tag)" and "Planen (Tag, Erinnerung)" (the same grid with the bell on one appointment) at the default size: once the screen has settled, the hour grid has scrolled to "now" (realign on "Heute") and the
         // suggestion card above it ("Derselbe Termin?") lies partly behind the bar. The audit reports the cut card text as "may be clipped"
         // without an element (frame 0×0); the screenshot of the run shows the text only scrolled under the bar, not cut in its own frame.
-        // "Einstellungen › KI › Sprache" in the largest text size: the one clipped text of this page is the toggle label "Mikrofon in Gesprächen"
-        // (entry above: the label wraps completely, the audit counts the height of the row as clipped). When the page is opened directly
-        // with `-TagwerkUITestScreen` the audit reports it without its element; reached through the settings list it came with the element
-        // (frame 36, 276, 236 × 187 in both cases, the same single finding on the page).
         // "Projektseite Änderungen" (the status history of the project page): one "may be clipped" without an element (no label, no
         // identifier, frame 0×0), seen in a local run of the audit class on 2026-11-27 and as "unconfirmed" in a CI run (reported by one
         // of the two passes that a finding needs); the section is a plain list of rows that grows with the text size and the AX5 run
@@ -1223,7 +1187,6 @@ enum AuditAllowlist {
         // head of the page, and 7 times in a run in which the row was switched off, so the row does not cause it; the page is the same plain
         // list and the AX5 run checks its clipping.
         return currentScreen == "Projektseite Änderungen" || currentScreen == "Projektseite Zeit" || currentScreen == "Notizenliste" || currentScreen == "Einkaufsliste › Karte „übersetzen“" || currentScreen == "Planen (Tag)" || currentScreen == "Planen (Tag, Erinnerung)"
-            || currentScreen == "AX5/dark Einstellungen › KI › Sprache"
             // "Freunde": one "may be clipped" without an element (no label, no identifier, frame 0×0) in 4 of 4 repetitions of the collect run
             // 48947105098 (2026-12-12), at the default size; the list is a plain list of rows that grows with the text size, and the AX5 run
             // checks its clipping. Stays on the device test list (large text).

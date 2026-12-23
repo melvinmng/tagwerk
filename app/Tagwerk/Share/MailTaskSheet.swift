@@ -17,8 +17,8 @@ struct MailTaskSheet: View {
     @State private var showsMail = false
 
     private var calendar: Calendar { environment.planning.calendar }
-    /// Light purple behind a proposed field; a fill, so it does not carry any text.
-    private static let suggestionTint = Color.purple.opacity(0.12)
+    /// A faint tint behind a proposed field; a fill, so it does not carry any text.
+    private static let suggestionTint = Color.assistantAccent.opacity(0.12)
 
     var body: some View {
         NavigationStack {
@@ -33,7 +33,7 @@ struct MailTaskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         model.cancel()
                         dismiss()
                     }
@@ -139,7 +139,7 @@ struct MailTaskSheet: View {
             FollowUpBar(availability: availability, state: model.followUpState, place: .chat,
                         quickReplies: [String(localized: "Kürzer"), String(localized: "Frist prüfen"), String(localized: "Auf Deutsch")],
                         placeholder: "Zum Vorschlag etwas sagen …",
-                        footer: Text("Senden gibt Betreff, Absendername und Text der Mail, die Aufgabe mit deinen Änderungen und deine Nachricht an ChatGPT. Adressen gehen nicht mit."),
+                        footer: "Senden gibt Betreff, Absendername und Text der Mail, die Aufgabe mit deinen Änderungen und deine Nachricht an ChatGPT. Adressen gehen nicht mit.",
                         isFocused: $followUpFocused, onSend: { message in Task { await model.revise(message) } },
                         onRetry: { Task { await model.revise(model.lastFollowUpMessage) } }) {
                 if !model.followUpReply.isEmpty {
@@ -157,7 +157,9 @@ struct MailTaskSheet: View {
     private var taskSection: some View {
         Section {
             suggestionRow(.title) {
-                TextField("Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }))
+                TextField("Titel", text: Binding(get: { model.title }, set: { model.editTitle($0) }), axis: .vertical)
+                    .lineLimit(1...4)
+                    .keyboardDoneButton()
             }
             suggestionRow(.notes) {
                 TextField("Notiz", text: Binding(get: { model.notes }, set: { model.editNotes($0) }), axis: .vertical)
@@ -217,10 +219,10 @@ struct MailTaskSheet: View {
     @ViewBuilder
     private var dueDatePicker: some View {
         if let due = model.due {
-            DatePicker("Datum", selection: Binding(
+            FormDateTimePicker(title: "Datum", selection: Binding(
                 get: { due.startDate(in: calendar) },
                 set: { model.editDue(DueDate(date: $0, includeTime: due.hasTime, calendar: calendar)) }),
-                       displayedComponents: due.hasTime ? [.date, .hourAndMinute] : [.date])
+                               includesTime: due.hasTime)
                 .labelsHidden()
                 .environment(\.calendar, calendar)
                 .environment(\.timeZone, calendar.timeZone)
@@ -234,7 +236,7 @@ struct MailTaskSheet: View {
         let isSuggested = model.suggestedFields.contains(field)
         return HStack(spacing: 8) {
             if isSuggested {
-                Image(systemName: "sparkles").foregroundStyle(.purple).accessibilityHidden(true)
+                Image(systemName: "sparkles").foregroundStyle(.assistantAccent).accessibilityHidden(true)
             }
             content()
                 .accessibilityHint(isSuggested ? Text("Vorschlag von ChatGPT") : Text(verbatim: ""))

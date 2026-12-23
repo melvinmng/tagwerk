@@ -136,10 +136,12 @@ struct CaptureWeightTests {
 
     // MARK: Layout and row
 
-    @Test func quickEntry_fourButtonsWrapIntoTwoRowsAtLargeText() {
+    @Test func quickEntry_handsEachActionAFullRowAtTheLargestSizes() {
         #expect(QuickEntryLayout.columns(for: .large) == 4)
         #expect(QuickEntryLayout.columns(for: .xLarge) == 2)
-        #expect(QuickEntryLayout.columns(for: .accessibility5) == 2)
+        #expect(QuickEntryLayout.columns(for: .accessibility2) == 2)
+        #expect(QuickEntryLayout.columns(for: .accessibility3) == 1)
+        #expect(QuickEntryLayout.columns(for: .accessibility5) == 1)
     }
 
     @Test func morningRow_hiddenWhenSwitchedOff_andOnOtherDays() {

@@ -16,39 +16,30 @@ struct FinanceIntroSheet: View {
                     Image(systemName: "eurosign.circle.fill").font(.system(size: 44)).foregroundStyle(.tint)
                         .frame(maxWidth: .infinity)
                         .accessibilityHidden(true)
-                    point("iphone", "Bleibt auf diesem iPhone", "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.")
-                    point("eye.slash", "Für die KI unsichtbar", "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.")
-                    point("faceid", Self.protectionText(lock.biometry), nil)
+                    DisclosurePoint("iphone", title: "Bleibt auf diesem iPhone", detail: "Die Daten liegen nur in Tagwerk. In der Sicherung stehen sie nur verschlüsselt.")
+                    DisclosurePoint("eye.slash", title: "Für die KI unsichtbar", detail: "Assistent, Planung, Suche, Widgets und Siri sehen keine Finanzdaten.")
+                    DisclosurePoint(lock.biometry.protectionSymbol, title: Self.protectionText(lock.biometry))
                     if !lock.canAuthenticate {
-                        Text("Richte zuerst einen Code für dein iPhone ein.").font(.footnote).foregroundStyle(.secondaryText)
+                        Label("Richte zuerst einen Code für dein iPhone ein.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote.weight(.medium)).foregroundStyle(.orangeText)
                     }
                     Button(action: onDone) {
                         Text("Verstanden").fontWeight(.semibold).frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .primaryFormAction()
                     .controlSize(.large)
                     .accessibilityIdentifier(AccessibilityID.Finance.introDone)
                 }
+                .frame(maxWidth: 620, alignment: .leading)
                 .padding()
             }
             .navigationTitle("Finanzen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
         .presentationDetents([.large])
-    }
-
-    private func point(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey?) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Image(systemName: symbol).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.semibold)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondaryText) }
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 
     /// The third statement follows what the device offers first.

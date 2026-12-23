@@ -46,8 +46,7 @@ struct WeightSheet: View {
                     .padding(.vertical, 8)
                     .listRowBackground(Color.teal.opacity(0.10))
                     .accessibilityIdentifier(AccessibilityID.Capture.weightField)
-                    DatePicker("Zeitpunkt", selection: $date, in: ...Date.now.addingTimeInterval(60),
-                               displayedComponents: [.date, .hourAndMinute])
+                    FormDateTimePicker(title: "Zeitpunkt", selection: $date, latest: Date.now.addingTimeInterval(60))
                     if model.settings.bodyFatEnabled {
                         Toggle("Körperfett", isOn: $tracksBodyFat)
                         if tracksBodyFat {
@@ -64,9 +63,13 @@ struct WeightSheet: View {
             .navigationTitle("Gewicht")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("\(WeightFormat.kilograms(kilograms)) sichern", action: save).accessibilityIdentifier(AccessibilityID.Capture.weightSave)
+                    Button("\(WeightFormat.kilograms(kilograms)) sichern", systemImage: "checkmark", action: save)
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier(AccessibilityID.Capture.weightSave)
                 }
             }
             .task {
@@ -76,7 +79,7 @@ struct WeightSheet: View {
                 if kilograms == prefilled { kilograms = known }
             }
         }
-        .presentationDetents([.medium])
+        .formSheetPresentation(requiresFullHeight: model.settings.bodyFatEnabled)
     }
 
     private func save() {

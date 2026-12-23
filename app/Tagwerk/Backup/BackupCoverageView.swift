@@ -55,6 +55,7 @@ struct BackupCoverageView: View {
                     .foregroundStyle(.secondaryText)
             }
         }
+        .opaqueNavigationBar()
         .navigationTitle("Was wird gesichert?")
         .navigationBarTitleDisplayMode(.inline)
     }

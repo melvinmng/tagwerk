@@ -4,7 +4,7 @@ import TagwerkCore
 /// One entry of a day as a list row: time, colour bar, title and a detail line, with an optional accessory under the
 /// detail. The day list and the week view use this row, so both read the same.
 struct TimelineLine<Accessory: View>: View {
-    /// The clock time of the entry; empty for an all-day event (the column stays, so titles line up).
+    /// All-day events use the full row. Timed entries share a time column at standard sizes.
     let time: String
     let title: String
     let detail: String
@@ -39,11 +39,11 @@ struct TimelineLine<Accessory: View>: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            if !stacksTime { timeText.frame(width: timeColumnWidth, alignment: .leading) }
+            if !stacksTime && !time.isEmpty { timeText.frame(width: timeColumnWidth, alignment: .leading) }
             RoundedRectangle(cornerRadius: 2).fill(color).frame(width: isRunning ? 6 : 4)
             VStack(alignment: .leading, spacing: 2) {
                 if stacksTime { timeText }
-                Text(title)
+                WrappingTextLabel(text: title)
                 detailLine
                 accessory
             }
@@ -67,6 +67,13 @@ struct TimelineLine<Accessory: View>: View {
 }
 
 extension TimelineLine where Accessory == EmptyView {
+    /// Share the same full-width title and availability detail in both period views and while paging.
+    init(allDay event: CalendarEvent, reminderMark: EventReminderMark? = nil) {
+        let detail = event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")]
+        self.init(time: "", title: event.title, detail: detail.joined(separator: " · "),
+                  color: event.isBusy ? .blue : .gray, reminderMark: reminderMark) { EmptyView() }
+    }
+
     init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
         self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
                   isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }

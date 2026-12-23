@@ -37,17 +37,19 @@ struct RecipeRowEditor: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 } header: {
-                    Text("Kategorie")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: String(localized: "Kategorie"), style: .subheadline,
+                                      color: UIColor(Color.secondaryText), bold: true)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Zutat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetToolbarButton(.cancel) { dismiss() }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") {
+                    SheetToolbarButton(.apply) {
                         onSave(row.edited(name: name, category: category))
                         dismiss()
                     }
@@ -55,6 +57,6 @@ struct RecipeRowEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .formSheetPresentation()
     }
 }

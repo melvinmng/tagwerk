@@ -158,7 +158,7 @@ final class UndoCapsuleUITests: UITestCase {
     }
 
     /// The search sheet stays open after "Erledigt" of a hit: the capsule belongs inside it, and "Rückgängig" opens the task again.
-    func testCompletingAHitInTheSearchOffersUndoInsideTheSheet() {
+    func testCompletingAHitInTheSearchOffersUndoInsideTheSheet() throws {
         createLocalTask("UI-Test Suche Erledigt")
         openSearch(typing: "Suche Erledigt")
         let hit = app.descendants(matching: .any)[AccessibilityID.Tasks.row("UI-Test Suche Erledigt")].firstMatch
@@ -169,6 +169,7 @@ final class UndoCapsuleUITests: UITestCase {
         let undo = undoButtons.firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout), "No capsule inside the search sheet")
         XCTAssertTrue(undo.isHittable, "The capsule is hidden behind the search sheet")
+        try Self.exportLayout(app, screen: "Suche › Rückgängig")
         undo.tap()
         XCTAssertTrue(undoButtons.firstMatch.waitForNonExistence(timeout: Self.timeout), "The capsule stayed after \"Rückgängig\"")
 

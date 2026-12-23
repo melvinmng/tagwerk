@@ -8,6 +8,18 @@ import XCTest
 class UITestCase: XCTestCase {
     private(set) var app: XCUIApplication!
 
+    /// Optional manual CI artifact. Never capture a live account, another app or system UI.
+    static func exportLayout(_ app: XCUIApplication, screen: String) throws {
+        guard let path = ProcessInfo.processInfo.environment["TAGWERK_LAYOUT_DIR"], !path.isEmpty,
+              app.launchArguments.contains("-TagwerkUITest"), app.state == .runningForeground else { return }
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let name = screen.components(separatedBy: allowed.inverted).filter { !$0.isEmpty }.joined(separator: "-")
+        let file = directory.appendingPathComponent("\(name.prefix(72))-\(UUID().uuidString.prefix(8)).png")
+        try app.screenshot().pngRepresentation.write(to: file, options: .atomic)
+    }
+
     /// Default wait for an element that the app shows after some work.
     static let timeout: TimeInterval = 10
 
@@ -427,7 +439,7 @@ extension UITestCase {
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Shopping list entry missing", file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout),
                       "Shopping list did not open", file: file, line: line)
@@ -454,27 +466,63 @@ extension UITestCase {
                       "Freunde": "Routinen und Module", "Finanzen": "Routinen und Module"]
         if let group = groups[title] {
             let disclosure = app.buttons[group].firstMatch
-            if disclosure.waitForExistence(timeout: Self.timeout), disclosure.value as? String != "Aufgeklappt" {
+            // At larger text sizes the form loads the module group only after scrolling to it.
+            if !(row.exists && row.isHittable) && !(disclosure.exists && disclosure.value as? String == "Aufgeklappt") {
+                scrollClearOfNotice(disclosure, file: file, line: line)
                 disclosure.tap()
                 waitUntilScreenIsStable()
             }
         }
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
-        }
-        XCTAssertTrue(row.exists && row.isHittable, "Settings row \(title) is not reachable by scrolling", file: file, line: line)
+        scrollClearOfNotice(row, file: file, line: line)
         row.tap()
+    }
+
+    /// The floating notice can survive navigation. Make the whole row visible before tapping when it is present.
+    func scrollClearOfNotice(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let undo = app.buttons["Rückgängig"].firstMatch
+        func reachable() -> Bool {
+            guard row.exists && row.isHittable else { return false }
+            // A notice from the previous tab can cover the centre even if a sliver of the row is hittable.
+            return !undo.exists || row.frame.maxY <= undo.frame.minY - 8
+        }
+        for _ in 0..<20 {
+            if reachable() { break }
+            dragPage(towardsTop: false, inUpperHalf: true)
+            waitUntilScreenIsStable(file: file, line: line)
+        }
+        guard reachable() else {
+            return XCTFail("Row \(row) is not reachable above the undo notice", file: file, line: line)
+        }
+    }
+
+    /// The accessibility frame may include text behind a fixed bar. Audit the entire control after scrolling it into view.
+    func reveal(_ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line,
+                bounds: () -> (CGFloat, CGFloat)) -> Bool {
+        guard target.waitForExistence(timeout: Self.timeout) else {
+            XCTFail("Missing control: \(target)", file: file, line: line)
+            return false
+        }
+        for step in 0...16 {
+            let (upperEdge, lowerEdge) = bounds()
+            let top = upperEdge + 8
+            let bottom = lowerEdge - 8
+            let frame = target.frame
+            if frame.minY >= top, frame.maxY <= bottom, target.isHittable { return true }
+            guard step < 16 else {
+                XCTFail("Control \(frame) not reachable between \(top) and \(bottom)", file: file, line: line)
+                return false
+            }
+            dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
+            waitUntilScreenIsStable()
+        }
+        return false
     }
 
     /// Plugins › Notizen.
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
-        XCTAssertTrue(entry.waitForExistence(timeout: Self.timeout), "Notes entry missing", file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }

@@ -50,7 +50,7 @@ struct FriendEveningSection: View {
     /// The chips wrap onto several lines; at accessibility text sizes they stand one below the other.
     private var layout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                                            : AnyLayout(ProjectBoardFlowLayout(spacing: 8))
+                                            : AnyLayout(WrappingRowLayout(spacing: 8))
     }
 
     private var header: String {

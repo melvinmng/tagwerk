@@ -2,6 +2,7 @@ import Foundation
 import RemindersKit
 import SwiftData
 import Testing
+import UIKit
 @testable import Tagwerk
 
 @MainActor
@@ -141,6 +142,12 @@ struct SetupModelTests {
         model.noteChatGPTSignedIn()
         #expect(model.results[.chatGPT] == .fullAccess)
         #expect(model.current == .notifications)
+    }
+
+    @Test func steps_haveDistinctSymbols() {
+        let symbols = SetupStep.allCases.map(\.symbol)
+        #expect(Set(symbols).count == symbols.count)
+        for symbol in symbols { #expect(UIImage(systemName: symbol) != nil) }
     }
 
     @Test func steps_haveGermanTitles() {

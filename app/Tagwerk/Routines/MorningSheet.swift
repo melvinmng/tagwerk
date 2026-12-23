@@ -71,6 +71,7 @@ struct MorningSheet: View {
                 if day == model.today, environment.advice.showsMorningSection, let card = environment.advice.todayCard { adviceSection(card) }
             }
             .scrollDismissesKeyboard(.interactively)
+            .opaqueNavigationBar()
             .navigationTitle("Tagesstart")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -169,17 +170,28 @@ struct MorningSheet: View {
     private var focusSection: some View {
         Section {
             Button { openPlan() } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("Fokus für heute", systemImage: "star")
-                        Text("Der Tagesstart bleibt offen.").font(.caption).foregroundStyle(.secondaryText)
-                        Text(Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks))
-                            .font(.subheadline).foregroundStyle(.secondaryText)
+                HStack(spacing: 10) {
+                    Image(systemName: "star")
+                        .foregroundStyle(Color.accentColor)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        WrappingTextLabel(text: String(localized: "Fokus für heute"), style: .headline)
+                        WrappingTextLabel(text: Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        WrappingTextLabel.footnote("Der Tagesstart bleibt offen.")
                     }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
                 }
+                .contentShape(Rectangle())
             }
+            .accessibilityLabel("Fokus für heute")
+            .accessibilityValue(Self.focusHint(chosen: model.focusMarks(day).count, maximum: FocusRules.maximumMarks))
+            .accessibilityHint("Der Tagesstart bleibt offen.")
             .tint(.primary)
         }
     }

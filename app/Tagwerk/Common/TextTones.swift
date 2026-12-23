@@ -12,10 +12,10 @@ extension ShapeStyle where Self == Color {
     static var redText: Color { Color("TextRed") }
     /// Orange text (warnings, "knapp").
     static var orangeText: Color { Color("TextOrange") }
-    /// Purple text (assistant, suggestions).
-    static var purpleText: Color { Color("TextPurple") }
+    /// Adaptive ink for assistant actions and suggestions, including their tinted backgrounds.
+    static var assistantAccent: Color { Color("AssistantAccent") }
     /// Green text (done, free).
     static var greenText: Color { Color("TextGreen") }
-    /// Blue-green text of the event probe (the draft event): it is neither the system accent nor the purple of the AI suggestions.
+    /// Blue-green text of the event probe (the draft event): it is neither the system accent nor the blue of the AI suggestions.
     static var probeText: Color { Color("TextProbe") }
 }

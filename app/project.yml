@@ -102,6 +102,8 @@ targets:
     platform: iOS
     sources:
       - TagwerkWidget
+      - Design/Colors.xcassets
+      - path: Tagwerk/Common/TextTones.swift
       - path: Tagwerk/App/Color+Hex.swift
       - path: Tagwerk/Focus/Shared/FocusActivityAttributes.swift
       - path: Tagwerk/Focus/Shared/FocusActivityIntents.swift
@@ -183,6 +185,7 @@ targets:
     sources:
       - TagwerkUITests
       - path: Tagwerk/Common/AccessibilityID.swift
+      - path: Tagwerk/Settings/SettingsDestination.swift
     dependencies:
       - target: Tagwerk
     settings:

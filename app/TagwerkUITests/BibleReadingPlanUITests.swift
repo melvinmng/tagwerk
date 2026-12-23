@@ -103,7 +103,7 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanWithoutReadingDayCannotBeSaved() {
         openCreateSheet()
         for weekday in 1...7 {
-            let button = app.buttons["readingPlan.setup.weekday.\(weekday)"].firstMatch
+            let button = app.switches["readingPlan.setup.weekday.\(weekday)"].firstMatch
             scrollTo(button)
             button.tap()
         }
@@ -224,7 +224,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         }
     }
 
-    func testEndAndDeletePlan() {
+    func testEndAndDeletePlan() throws {
         openOverview()
         tapButton("readingPlan.menu")
         tapButton("Plan beenden")
@@ -241,6 +241,13 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         confirmDelete.tap()
         XCTAssertTrue(planRow.waitForExistence(timeout: Self.timeout), "The folder did not come back after deleting the plan")
         eventually("The row does not offer to create a plan again: \(planRow.label)") { planRow.label == "Leseplan anlegen" }
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("Undo is missing from the Bible Study folder") { undo.isHittable }
+        try Self.exportLayout(app, screen: "Bible Study › Leseplan gelöscht")
+        undo.tap()
+        eventually("The closed plan was not restored") { planRow.label == "Leseplan" }
+        planRow.tap()
+        XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     func testOverviewAudit() throws {
@@ -274,14 +281,20 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
 
     func testCreatePlanAuditLargestTextAndDark() throws {
         openCreateSheet()
-        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
         try audit("Bible Study › Leseplan anlegen")
+        scrollTo(summary)
+        XCTAssertTrue(summary.isHittable, "The result line must be visible")
+        try audit("Bible Study › Leseplan anlegen › Ergebnis")
     }
 
     func testStartSheetWithPlanAuditLargestTextAndDark() throws {
         openStartSheetFromFolder()
         XCTAssertTrue(app.buttons["readingPlan.start.card"].firstMatch.waitForExistence(timeout: Self.timeout), "The card of the plan is missing")
         expandStartSheet()
+        let start = app.buttons["bibleStudy.start"].firstMatch
+        XCTAssertTrue(start.isHittable)
+        XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1–25")
+        XCTAssertFalse(start.frame.intersects(app.buttons["bibleStudy.skipToday"].firstMatch.frame))
         try audit("Bible Study starten (Leseplan)")
     }
 

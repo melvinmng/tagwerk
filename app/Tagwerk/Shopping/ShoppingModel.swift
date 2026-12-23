@@ -462,24 +462,33 @@ final class ShoppingModel {
     func delete(id: String, undo: UndoCenter? = nil) async throws {
         let item = try shoppingRecord(id)
         try store.delete(id: id)
-        undo?.showDeletion(item.title) { [self] in
+        offerDeletionUndo([item], undo: undo)
+        await reload()
+    }
+
+    /// Keep a single offer for a whole action. Only records actually removed by this action belong to it.
+    private func offerDeletionUndo(_ deleted: [ReminderRecord], undo: UndoCenter?, didRestore: @escaping @MainActor () -> Void = {}) {
+        guard let first = deleted.first, let undo else { return }
+        let title = deleted.count == 1 ? first.title : String(localized: "\(deleted.count) Artikel")
+        undo.showDeletion(title) { [self] in
             do {
-                var restored = try store.create(title: item.title, notes: item.notes, due: item.due, ekPriority: item.ekPriority,
-                                                listID: item.listID, recurrence: item.recurrence)
-                if item.isCompleted {
-                    restored.isCompleted = true
-                    _ = try store.save(restored, recurrence: .unchanged)
+                guard store.accessState == .fullAccess else { throw TaskWriteError.accessDenied }
+                guard first.listID == settings.shoppingListID, store.lists().contains(where: { $0.id == first.listID }) else {
+                    throw TaskWriteError.failed(String(localized: "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar."))
                 }
-                if !item.alarms.isEmpty { try store.setAlarms(item.alarms, forReminder: restored.id) }
+                for item in deleted where store.reminder(id: item.id) == nil {
+                    do { try store.restoreDeleted(item) }
+                    catch { undoFailure = TaskListModel.message(for: error) }
+                }
             } catch {
                 undoFailure = TaskListModel.message(for: error)
             }
             reloadAfterDeletionUndo = Task { [weak self] in
                 guard let self else { return }
                 await self.reload()
+                didRestore()
             }
         }
-        await reload()
     }
 
     /// The start of "all time" for completed items. Not `Date.distantPast`: EventKit may refuse a range that wide.
@@ -501,29 +510,30 @@ final class ShoppingModel {
     /// Deletes every completed item of the shopping list, also those completed longer ago than the "Erledigt" section
     /// shows. Each one is checked against the shopping list first, so no other list is touched. Returns the number deleted.
     @discardableResult
-    func removeAllCompleted() async -> Int {
-        var deleted = 0
-        for record in await allCompletedRecords() {
-            guard let fresh = try? shoppingRecord(record.id), fresh.isCompleted else { continue }
-            if (try? store.delete(id: record.id)) != nil { deleted += 1 }
-        }
-        await reload()
-        return deleted
+    func removeAllCompleted(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
+        let records = await allCompletedRecords()
+        return await remove(records, completedOnly: true, undo: undo, didRestore: didRestore)
     }
 
-    /// Deletes every open and every completed item of the shopping list. The list and its categories stay, and so do the
-    /// assignments of names to categories: they apply to future items. Returns the number deleted.
+    /// The list, its categories and all name assignments stay in place.
     @discardableResult
-    func clearList() async -> Int {
+    func clearList(undo: UndoCenter? = nil, didRestore: @escaping @MainActor () -> Void = {}) async -> Int {
         guard state == .ready, let listID = settings.shoppingListID else { return 0 }
-        var deleted = 0
         let records = await store.openReminders(in: [listID]) + (await allCompletedRecords())
+        guard settings.shoppingListID == listID else { return 0 }
+        return await remove(records, completedOnly: false, undo: undo, didRestore: didRestore)
+    }
+
+    private func remove(_ records: [ReminderRecord], completedOnly: Bool, undo: UndoCenter?,
+                        didRestore: @escaping @MainActor () -> Void) async -> Int {
+        var deleted: [ReminderRecord] = []
         for record in records {
-            guard (try? shoppingRecord(record.id)) != nil else { continue }
-            if (try? store.delete(id: record.id)) != nil { deleted += 1 }
+            guard let fresh = try? shoppingRecord(record.id), !completedOnly || fresh.isCompleted else { continue }
+            if (try? store.delete(id: fresh.id)) != nil { deleted.append(fresh) }
         }
+        offerDeletionUndo(deleted, undo: undo, didRestore: didRestore)
         await reload()
-        return deleted
+        return deleted.count
     }
 
     /// Remembers the category for the item's name; it then applies to every item of that name.

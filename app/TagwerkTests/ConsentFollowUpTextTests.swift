@@ -28,6 +28,15 @@ struct ConsentFollowUpTextTests {
         #expect(english.contains("same") && english.contains("message") && english != german)
     }
 
+    @Test func wrappingKeepsEmphasisAndTheFullText() throws {
+        let label = WrappingTextLabel.paragraph("**Nicht gesendet werden** Daten aus Health, deine Ziele und frühere Einträge.")
+        let paragraph = try #require(label.richText)
+        #expect(!label.text.contains("**"))
+        #expect(label.text == String(paragraph.characters))
+        #expect(paragraph.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true })
+        #expect(paragraph.runs.contains { $0.inlinePresentationIntent == nil })
+    }
+
     @Test func consentTexts_mentionFollowUps() throws {
         for sheet in Self.sheets {
             let url = Self.sourceRoot.appendingPathComponent(sheet)

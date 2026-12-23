@@ -6,6 +6,17 @@ import Testing
 import TagwerkCore
 @testable import Tagwerk
 
+struct PlanningDiagnosticTextTests {
+    @Test(arguments: PlanViolation.Reason.allCases)
+    func diagnosticUsesTheRuleExplanation(_ reason: PlanViolation.Reason) {
+        #expect(PlanningRunLog.explanation(for: String(describing: reason)) == reason.text)
+    }
+
+    @Test func unknownKeysRemainVisible() {
+        #expect(PlanningRunLog.explanation(for: "legacyRule") == "legacyRule")
+    }
+}
+
 @MainActor
 struct AIPlannerTests {
     let container: ModelContainer

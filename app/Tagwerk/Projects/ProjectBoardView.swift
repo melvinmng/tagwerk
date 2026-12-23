@@ -71,8 +71,7 @@ struct ProjectBoardView: View {
     }
 
     private var retryButton: some View {
-        Button("Erneut laden") { Task { await store.load(reference, force: true) } }
-            .accessibilityIdentifier(AccessibilityID.ProjectProgress.retry)
+        ProjectReloadButton { Task { await store.load(reference, force: true) } }
     }
 
     // MARK: Content
@@ -112,9 +111,14 @@ struct ProjectBoardView: View {
                     TimelineView(.everyMinute) { tick in
                         if tick.date.timeIntervalSince(load.fetchedAt) >= 3600 {
                             HStack {
-                                Label(load.fetchedAt.formatted(.relative(presentation: .named)), systemImage: "clock")
+                                Label(load.fetchedAt.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)), systemImage: "clock")
+                                    .foregroundStyle(.secondaryText)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 Spacer()
-                                retryButton
+                                ProjectReloadButton(compact: true) {
+                                    Task { await store.load(reference, force: true) }
+                                }
+                                .layoutPriority(1)
                             }
                             .font(.subheadline)
                             .padding(.horizontal)

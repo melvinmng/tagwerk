@@ -13,7 +13,7 @@ import UIKit
 @MainActor
 enum DemoData {
     static let launchArgument = "-TagwerkDemoData"
-    /// Adds three appointments at the same time today (13:30–14:30), for the block that collapses overlapping entries.
+    /// Consecutive groups of simultaneous appointments, first an hour and then a quarter hour.
     static let overlapArgument = "-TagwerkDemoOverlap"
     private static let prefix = "Demo "
     private static let planCalendarTitle = "Demo Tagwerk"
@@ -73,6 +73,9 @@ enum DemoData {
             await environment.taskList.reload()
             if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
+            if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
+                UITestLayoutSheet.seedSuggestions(environment.planning)
+            }
             await environment.planning.reload()
             try seedIntake(environment)
             await environment.capture.reload()
@@ -612,10 +615,22 @@ enum DemoData {
             for title in ["Projektbesprechung", "Zahnarzt Kontrolle", "Anruf Steuerberater"] {
                 try event(title, work, at(0, 13, 30), at(0, 14, 30))
             }
+            for title in ["Rücksprache", "Angebot prüfen", "Buchung bestätigen"] {
+                try event(title, work, at(0, 14, 30), at(0, 14, 45))
+            }
         }
         if !plannerDay {
             try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
+        }
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+            try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
+            try event("Rückruf beim Team", work, at(0, 16, 15), at(0, 16, 45))
+            try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
+            try event("Rückmeldung zum Entwurf", uni, at(1, 13), at(1, 14))
+            try event("Gemeinsame Empfehlung für die nächsten beiden Projektphasen festlegen", uni, at(13, 9), at(13, 10))
+            try event("Freier Tag", work, at(0, 0), at(1, 0), allDay: true)
+            try event("Aktionstag des Teams für die Vorbereitung der Abschlussveranstaltung", work, at(0, 0), at(1, 0), allDay: true)
         }
         try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
         try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)
