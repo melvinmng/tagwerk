@@ -45,12 +45,21 @@ struct TaskListView: View {
             ScrollViewReader { proxy in
             List(selection: $selection) {
                 if model.availableFilters.count > 2 {
-                    Picker("Filter", selection: $model.filter) {
-                        ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
+                    Section {
+                        if typeSize.isAccessibilitySize {
+                            FormChoiceRow(title: "Quelle", selection: $model.filter, options: model.availableFilters,
+                                          name: { $0.title })
+                                .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
+                        } else {
+                            Picker("Filter", selection: $model.filter) {
+                                ForEach(model.availableFilters, id: \.self) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier(AccessibilityID.Tasks.sourceFilter)
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
                 }
 
                 if waitingCount > 0 && !isSelecting {
@@ -194,7 +203,8 @@ struct TaskListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
-            .opaqueNavigationBar()
+            .navigationBarTitleDisplayMode(.large)
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)
             }

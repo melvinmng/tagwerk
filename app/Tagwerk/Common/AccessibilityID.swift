@@ -215,6 +215,7 @@ enum AccessibilityID {
     }
 
     enum Tasks {
+        static let sourceFilter = "tasks.sourceFilter"
         /// A task row (task list, search results); the title makes it unique.
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).

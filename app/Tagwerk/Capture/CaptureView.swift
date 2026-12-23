@@ -57,7 +57,7 @@ struct CaptureView: View {
                 case .next: preview(of: model.day.adding(days: 1, calendar: model.calendar))
                 }
             }
-            .opaqueNavigationBar()
+            .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationTitle("Erfassen")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

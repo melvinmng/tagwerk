@@ -33,7 +33,7 @@ struct SettingsView: View {
                 }
                 .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
                             prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Einstellungen durchsuchen"))
-                .opaqueNavigationBar()
+                .scrollEdgeEffectStyle(.hard, for: .top)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .onChange(of: environment.settingsScrollTarget, initial: true) { _, anchor in
@@ -52,6 +52,7 @@ struct SettingsView: View {
                     }
                 }
                 .navigationTitle("Einstellungen")
+                .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .large)
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
                         .onAppear {

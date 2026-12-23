@@ -122,6 +122,7 @@ AgendaLayoutUITests 305
 AgendaToolsLayoutUITests 965
 CaptureToolsLayoutUITests 490
 ImportLayoutUITests 450
+MainTabLayoutUITests 145
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 780
 PhysicalChallengeLayoutUITests 470
