@@ -171,6 +171,7 @@ struct NotesListView: View {
         .navigationTitle(editMode.isEditing ? Self.selectionTitle(selection.count) : title)
         .navigationBarBackButtonHidden(editMode.isEditing)
         .searchable(text: $searchText, prompt: "Notizen durchsuchen")
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .environment(\.editMode, $editMode)
         .toolbar {
             if editMode.isEditing {

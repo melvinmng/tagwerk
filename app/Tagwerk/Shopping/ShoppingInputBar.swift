@@ -128,8 +128,9 @@ struct ShoppingInputBar: View {
         return layout {
             ZStack(alignment: .leading) {
                 if text.isEmpty {
-                    let placeholder = model.openItems.isEmpty && model.completedItems.isEmpty
-                        ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
+                    let placeholder = typeSize.isAccessibilitySize ? String(localized: "Artikel")
+                        : model.openItems.isEmpty && model.completedItems.isEmpty
+                            ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
                     WrappingTextLabel(text: placeholder, color: UIColor(Color.secondaryText))
                         .accessibilityHidden(true)
                         .allowsHitTesting(false)

@@ -34,7 +34,9 @@ struct ShoppingSortConsentSheet: View {
                     VStack(spacing: 10) {
                         Button(action: onAgree) {
                             Text(purpose == .sort ? "Einverstanden und sortieren" : "Einverstanden und übersetzen")
-                                .fontWeight(.semibold).frame(maxWidth: .infinity)
+                                .fontWeight(.semibold)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity)
                         }
                         .primaryFormAction()
                         .controlSize(.large)
@@ -124,7 +126,11 @@ struct ShoppingSortResultSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if draft.changes.isEmpty { SheetToolbarButton(.close, action: onDiscard) }
-                    else { Button("Verwerfen", action: onDiscard) }
+                    else {
+                        Button("Verwerfen", systemImage: "xmark", action: onDiscard)
+                            .labelStyle(.iconOnly)
+                            .accessibilityShowsLargeContentViewer()
+                    }
                 }
                 if !draft.changes.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {

@@ -46,13 +46,10 @@ class RecipeScreensAuditCase: UITestCase {
         XCTAssertTrue(note.waitForExistence(timeout: Self.timeout), "Demo recipe missing in the folder")
         try audit("Rezepte")
 
-        // In the large text size the card can lie behind the capture bar at the bottom.
-        if note.frame.minY > app.frame.height * 0.6 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        tapAboveInputBar(note)
+        guard app.navigationBars["Rezepte"].waitForNonExistence(timeout: Self.timeout) else {
+            return XCTFail("The recipe list stayed open after tapping the note")
         }
-        note.tap()
         XCTAssertTrue(app.buttons["Mehr"].firstMatch.waitForExistence(timeout: Self.timeout), "Recipe note did not open")
         // The note view loads its content after the page opened; the audit must not run on the empty page. On a busy machine
         // the content took longer than the usual wait (a failed run showed it right after the 10 seconds), so this wait is longer.
@@ -126,7 +123,10 @@ class RecipeScreensAuditCase: UITestCase {
         // depends on how fast the run is. The other shopping audit waits for it in the same way (`waitUntilStaysGone`).
         waitUntilStaysGone(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "hinzugefügt")).firstMatch)
         try audit("Einkaufsliste › Karte „übersetzen“")
-        tapScrolling("Mit ChatGPT übersetzen")
+        tapAboveInputBar(app.buttons["Mit ChatGPT übersetzen"].firstMatch)
+        guard app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The translation consent page did not open")
+        }
         tapScrolling("Einverstanden und übersetzen")
         XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
         try audit("Einkaufsliste › Übersetzung")
@@ -174,6 +174,27 @@ class RecipeScreensAuditCase: UITestCase {
         }
     }
 
+    /// The floating input covers part of the list. A row can report a hittable edge while its centre is still behind it.
+    private func tapAboveInputBar(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let page = app.frame
+        for step in 0...12 {
+            waitUntilScreenIsStable(file: file, line: line)
+            if row.exists {
+                let frame = row.frame
+                let top = app.navigationBars.firstMatch.frame.maxY
+                if frame.midY >= top + 16, frame.midY <= page.height * 0.65, row.isHittable {
+                    row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    return
+                }
+                guard step < 12 else { break }
+                dragPageSlowly(by: page.midY - frame.midY)
+            } else {
+                dragPageSlowly(by: -page.height * 0.3)
+            }
+        }
+        XCTFail("The centre of \(row) is not reachable above the input", file: file, line: line)
+    }
+
     /// Taps a button that can lie below the fold in the large text size: scrolls to it first.
     private func tapScrolling(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
         // A form is a lazy list: the button does not exist before it is scrolled into view. In the largest text size the consent
@@ -181,6 +202,8 @@ class RecipeScreensAuditCase: UITestCase {
         // moves the page by 30 % of the screen (about 260 pt), so the default of 8 drags ended about 1000 pt short of the button.
         let button = app.buttons[title].firstMatch
         scrollTo(button, maxSwipes: 20, file: file, line: line)
+        waitUntilScreenIsStable(file: file, line: line)
+        XCTAssertTrue(button.isHittable, file: file, line: line)
         button.tap()
     }
 
