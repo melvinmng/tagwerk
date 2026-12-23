@@ -36,7 +36,7 @@ struct PlanHeaderLayoutTests {
         static let windowWidths: [CGFloat] = [375, 390, 402, 440]
     }
 
-    private enum Language: CaseIterable {
+    private enum Language: String, CaseIterable {
         case german = "de_DE", english = "en_US", british = "en_GB"
 
         var locale: Locale { Locale(identifier: rawValue) }
