@@ -116,13 +116,18 @@ struct GridCollapseLayoutTests {
     @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge, .accessibilityExtraExtraExtraLarge])
     func entryLabelsOnlyUseCompleteLines(size: UIContentSizeCategory) {
         let traits = UITraitCollection(preferredContentSizeCategory: size)
-        let title = ceil(UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits).lineHeight)
+        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
         let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
         var previousLines = 0
         for quarters in 1...8 {
             let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let font = TimelineEntryFit.titleFont(height: height, preferred: caption)
+            let title = ceil(font.lineHeight)
+            #expect(font.pointSize >= caption.pointSize * 0.85)
+            if quarters <= 3 || quarters >= 5 { #expect(font.pointSize == caption.pointSize) }
             let detail = ceil(TimelineEntryFit.detailFont(height: height, titleLine: title, preferred: preferred).lineHeight)
             let fit = TimelineEntryFit(height: height, titleLine: title, detailLine: detail)
+            if quarters == 4 { #expect(!fit.inline) }
             #expect(fit.titleLines >= previousLines)
             #expect((0...6).contains(fit.verticalInset))
             if !fit.inline {

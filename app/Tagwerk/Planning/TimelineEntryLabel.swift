@@ -19,6 +19,22 @@ struct TimelineEntryFit: Equatable {
         return detail
     }
 
+    /// Keep a full-width title in an hour slot even with the largest text setting. A modest
+    /// adjustment makes room for a readable time below. Short appointments stay on one line.
+    static func titleFont(height: CGFloat, preferred: UIFont) -> UIFont {
+        guard height >= TimelineGridMetrics.hourHeight - 1 else { return preferred }
+        let available = height - ceil(UIFont.systemFont(ofSize: 14).lineHeight) - 3
+        guard ceil(preferred.lineHeight) > available else { return preferred }
+        let minimum = ceil(preferred.pointSize * 0.85)
+        var size = floor(preferred.pointSize * available / preferred.lineHeight)
+        while size >= minimum {
+            let font = UIFont.systemFont(ofSize: size, weight: .semibold)
+            if ceil(font.lineHeight) <= available { return font }
+            size -= 1
+        }
+        return preferred
+    }
+
     /// On a one-hour block at accessibility sizes a large title and a smaller time often
     /// fit on two lines, even though two full-size lines would overlap the next event.
     static func detailFont(height: CGFloat, titleLine: CGFloat, preferred: UIFont) -> UIFont {
@@ -57,7 +73,8 @@ struct TimelineEntryLabel: View {
 
     var body: some View {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
-        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let preferredTitle = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let caption = TimelineEntryFit.titleFont(height: height, preferred: preferredTitle)
         let preferred = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
         let small = TimelineEntryFit.detailFont(height: height, titleLine: caption.lineHeight, preferred: preferred)
         let fit = TimelineEntryFit(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
@@ -68,10 +85,14 @@ struct TimelineEntryLabel: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         selection
-                        WrappingTextLabel(text: title, style: .caption1, compact: true, bold: true, lineLimit: fit.titleLines)
+                        if caption.pointSize < preferredTitle.pointSize {
+                            Text(title).lineLimit(1)
+                        } else {
+                            WrappingTextLabel(text: title, style: .caption1, compact: true, bold: true, lineLimit: fit.titleLines)
+                        }
                         bell
                     }
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: caption.pointSize, weight: .semibold))
                     Text(TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: width - 12, font: small))
                         .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText).lineLimit(1)
                         .minimumScaleFactor(0.9)
