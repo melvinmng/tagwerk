@@ -11,6 +11,10 @@ struct WakeMission: View {
     @State private var finishing = false
     @State private var ringer: WakeRinger
     @State private var issue: String?
+    @State private var retrySnooze = false
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var height
+
     init(run: WakeRun) {
         self.run = run
         _ringer = State(initialValue: run.preview ? WakeRinger(output: nil) : WakeStore.shared.ringer)
@@ -47,11 +51,8 @@ struct WakeMission: View {
                             Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(NightActionStyle())
                         }
                     } else {
-                        Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
-                        Button("Ich bin wach") { finish() }
-                            .buttonStyle(.borderedProminent).controlSize(.large).foregroundStyle(Daylight.ink)
+                        confirmation
                     }
-                    if let issue { Text(issue) }
                     if !run.preview && run.plan.options.limit > 0 {
                         Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(NightActionStyle())
                     }
@@ -83,11 +84,18 @@ struct WakeMission: View {
             .navigationTitle(run.preview ? Text("Vorschau") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
         }
+        .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
+            get: { issue != nil }, set: { if !$0 { issue = nil } }
+        )) {
+            Button("Erneut versuchen") { finish(snooze: retrySnooze) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { Text(issue ?? "") }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled()
         .onAppear {
+            let id = run.id
             ringer.start(run, microphone: speaking) { status in
-                WakeStore.shared.playbackChanged(status, runID: run.id)
+                WakeStore.shared.playbackChanged(status, runID: id)
             }
         }
         .onChange(of: speaking) { _, value in ringer.setMicrophone(value) }
@@ -116,6 +124,42 @@ struct WakeMission: View {
 
     private var speaking: Bool { steps.indices.contains(index) && steps[index].kind == .beat }
 
+    private var confirmation: some View {
+        VStack(spacing: 16) {
+            if height != .compact && !textSize.isAccessibilitySize {
+                Image(systemName: "sunrise.fill")
+                    .font(.system(size: 46, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Daylight.gold)
+                    .accessibilityHidden(true)
+            }
+            VStack(spacing: 4) {
+                TimelineView(.everyMinute) { context in
+                    Text(context.date, style: .time)
+                        .font(.system(size: 74, weight: .semibold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                        .accessibilityIdentifier("wake.confirm.time")
+                }
+                Text(run.plan.title).font(.title3.bold()).foregroundStyle(Daylight.gold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.center)
+            Button { finish() } label: {
+                Label("Ich bin wach", systemImage: "checkmark.circle.fill")
+                    .font(.headline).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .padding(6)
+                    .foregroundStyle(Daylight.ink)
+                    .background(Daylight.sunrise, in: RoundedRectangle(cornerRadius: 18))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, height == .compact ? 0 : 12)
+        }
+        .padding(.top, height == .compact || textSize.isAccessibilitySize ? 0 : 46)
+    }
+
     private var challengeHeader: some View {
         let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
         let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
@@ -143,7 +187,8 @@ struct WakeMission: View {
                     if !WakeWindow.shared.closePreview(run.id) { dismiss() }
                 }
             } else {
-                issue = WakeStore.shared.error
+                retrySnooze = snooze
+                issue = WakeStore.shared.error ?? String(localized: "Bitte erneut versuchen.")
                 finishing = false
             }
         }

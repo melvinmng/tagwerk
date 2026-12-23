@@ -741,7 +741,9 @@ final class AppEnvironment {
     func makeBackgroundRefresh() -> BackgroundRefresh {
         BackgroundRefresh(
             prepare: { [weak self] in
-                await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
+                // Rejoin a weekly alarm after a skipped or changed day even if no tab was opened.
+                if !UITestMode.isActive { await WakeStore.shared.restoreSeries() }
+                return await self?.registerGitHubIfSignedIn() ?? false  // a registration loads all sources
             },
             reload: { [weak self] in await self?.taskList.reload() },
             reschedule: { [weak self] in

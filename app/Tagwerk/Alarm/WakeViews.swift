@@ -376,6 +376,7 @@ struct TomorrowAlarm: View {
 struct WakeEditor: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var plan: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
@@ -418,7 +419,14 @@ struct WakeEditor: View {
             }
             .alert("Wecker konnte nicht geändert werden", isPresented: Binding(
                 get: { issue != nil }, set: { if !$0 { issue = nil } }
-            )) { Button("OK") {} } message: { Text(issue ?? "") }
+            )) {
+                if issue == WakeScheduleError.permission.localizedDescription {
+                    Button("Einstellungen öffnen") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                }
+                Button("OK", role: .cancel) {}
+            } message: { Text(issue ?? "") }
             .navigationTitle(once ? Text("Nur morgen") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
@@ -518,7 +526,6 @@ struct WakeEditor: View {
 
     private func setWeekdays(_ days: Set<Int>) {
         plan.weekdays = days
-        if days.isEmpty { plan.exception = nil }
         plan.skippedDays?.removeAll { !days.contains(Calendar.current.component(.weekday, from: $0)) }
         if let special = plan.exception, !days.contains(Calendar.current.component(.weekday, from: special.date)) {
             plan.exception = nil
@@ -742,11 +749,14 @@ struct WakeEditor: View {
                     .foregroundStyle(.secondaryText)
             }
             Slider(value: $plan.options.volume, in: 0.1...1) { Text("Lautstärke") }
-            Toggle("Lautstärke steigern", isOn: $plan.options.boost)
+            Toggle(isOn: $plan.options.boost) {
+                WrappingTextLabel(text: String(localized: "Lautstärke steigern"))
+            }
+            .accessibilityLabel("Lautstärke steigern")
         } header: {
             Text("Weckton in der App").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.")
+            Text("Nach „Stopp“ auf dem Sperrbildschirm bestätigst du in der App oder löst die Challenge. Leiserstellen pausiert den Ton für 5 Sekunden.")
                 .foregroundStyle(.secondaryText)
         }
         Section {

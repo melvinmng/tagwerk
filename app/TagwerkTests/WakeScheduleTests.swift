@@ -12,6 +12,7 @@ private final class WakeTestScheduler: WakeScheduling {
     var cancellations: [UUID] = []
     var omitNextRegistration = false
     var readsFail = false
+    var staleReads = 0
     var rejectWrites = false
     var deferred: CheckedContinuation<Void, Never>?
     var pause = false
@@ -23,6 +24,7 @@ private final class WakeTestScheduler: WakeScheduling {
 
     func registrations() throws -> [UUID: WakeRegistration] {
         if readsFail { throw CocoaError(.fileReadNoPermission) }
+        if staleReads > 0 { staleReads -= 1; return [:] }
         return live
     }
 
@@ -52,6 +54,28 @@ struct WakeScheduleTests {
     private func open(after seconds: TimeInterval = 0) -> WakeStore {
         let now = start.addingTimeInterval(seconds)
         return WakeStore(file: file, system: system, clock: { now })
+    }
+
+    @Test func delayedReadBackDoesNotDuplicateOrCancelAnAcknowledgedRegistration() async {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        system.staleReads = 1
+        #expect(await store.save(WakePlan(time: 360, date: start)))
+        #expect(store.warning == nil)
+        #expect(system.writes.count == 1)
+        #expect(system.cancellations.isEmpty)
+    }
+
+    @Test func handoffIncludesElapsedSystemTimeAcrossMidnight() throws {
+        let calendar = Calendar.current
+        let now = calendar.startOfDay(for: start).addingTimeInterval(10)
+        let fire = now.addingTimeInterval(-70)
+        let weekday = calendar.component(.weekday, from: fire)
+        let plan = WakePlan(time: 1439, weekdays: [weekday])
+        let ticket = WakeTicket(owner: plan.id, days: plan.weekdays)
+        #expect(ticket.startOfAlert(for: plan, at: now) == fire)
+        #expect(WakeTicket(owner: plan.id, date: fire).startOfAlert(for: plan, at: now) == fire)
+        #expect(WakeTicket(owner: plan.id, date: start).startOfAlert(for: plan, at: now) == now)
     }
 
     @Test func confirmsEditsBeforeRemovingTheOldAlarm() async throws {
@@ -275,6 +299,48 @@ struct WakeScheduleTests {
         await restored.begin(second.id)
         #expect(restored.active == nil)
         #expect(system.live.isEmpty)
+    }
+
+    @Test func lockingTheScreenRearmsOnlyOneBackupUntilForegroundPlaybackIsReady() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        store.playbackChanged(.ready, runID: run.id)
+        #expect(system.live.isEmpty)
+        await store.setBackgrounded(true)
+        await store.setBackgrounded(true)
+        store.playbackChanged(.ready, runID: run.id)
+        #expect(system.live.count == 1)
+        #expect(system.writes.count == 3)
+        #expect(system.writes.last?.recovery == true)
+        store.playbackChanged(.zeroVolume, runID: run.id)
+        await store.setBackgrounded(false)
+        #expect(system.live.count == 1)
+        store.playbackChanged(.ready, runID: run.id)
+        #expect(system.live.isEmpty)
+        #expect(await store.finish(run))
+        await store.setBackgrounded(true)
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func anIntentReceivedBeforeUnlockIsNotLost() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let plan = WakePlan(time: 360, date: start)
+        #expect(await open().save(plan))
+        let source = try #require(system.writes.first)
+        let data = try Data(contentsOf: file)
+        try Data().write(to: file)
+        let store = open(after: 3600)
+        await store.begin(source.id)
+        #expect(store.active == nil)
+        try data.write(to: file)
+        await store.restoreSeries()
+        #expect(store.active?.plan == plan)
+        #expect(store.active?.sourceID == source.id)
     }
 
     @Test func lateRegistrationCannotRingAfterExplicitConfirmation() async throws {

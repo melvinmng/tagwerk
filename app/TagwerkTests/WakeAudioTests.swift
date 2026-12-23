@@ -12,6 +12,11 @@ private final class WakeTestAudio: WakeAudioOutput {
     var microphones: [Bool] = []
     var resets = 0
     var stops = 0
+    var lowered: (@MainActor @Sendable () -> Void)?
+
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+        self.lowered = lowered
+    }
 
     func play(_ signal: WakeSignal, microphone: Bool) throws {
         if fail { throw CocoaError(.fileReadUnknown) }
@@ -115,6 +120,24 @@ struct WakeAudioTests {
         ringer.silenceBriefly()
         #expect(ringer.quiet)
         ringer.resume()
+        #expect(!ringer.quiet)
+    }
+
+    @Test func anImmediateVolumeChangeCannotMuteAnotherAlarmAfterCompletion() throws {
+        let audio = WakeTestAudio()
+        let ringer = WakeRinger(output: audio, now: { audio.time })
+        ringer.start(WakeRun(plan: WakePlan()), microphone: false) { _ in }
+        let lowered = try #require(audio.lowered)
+        lowered()
+        #expect(ringer.remaining == 5)
+        audio.time = 3
+        lowered()
+        ringer.tick()
+        #expect(ringer.remaining == 2)
+        ringer.stop()
+        ringer.start(WakeRun(plan: WakePlan()), microphone: false) { _ in }
+        defer { ringer.stop() }
+        lowered()
         #expect(!ringer.quiet)
     }
 

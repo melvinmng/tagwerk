@@ -66,19 +66,7 @@ struct RootView: View {
 
     var body: some View {
         tabsWithSheets
-        .onChange(of: WakeStore.shared.active?.id, initial: true) { _, _ in
-            presentWakeAlarm()
-        }
-        .task(id: scenePhase) {
-            if scenePhase == .active {
-                presentWakeAlarm()
-                await WakeStore.shared.observeSchedule()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            guard scenePhase == .active, !UITestMode.isActive else { return }
-            Task { await WakeStore.shared.restoreSeries() }
-        }
+        .modifier(WakePresentation())
         .task(id: activeFinanceBalanceRequest) { await openFinanceBalanceEntry(activeFinanceBalanceRequest) }
         .onChange(of: environment.financeTasks.offersBalanceTask) { _, offers in
             if !offers { environment.financeTasks.discardBalanceEntry() }
@@ -100,12 +88,6 @@ struct RootView: View {
                 await environment.taskList.reload()
             }
         }
-    }
-
-    private func presentWakeAlarm() {
-        let run = WakeStore.shared.active
-        if run != nil && environment.voiceMode.isRunning { environment.voiceMode.end() }
-        WakeWindow.shared.show(run)
     }
 
     private var tabsWithNavigation: some View {

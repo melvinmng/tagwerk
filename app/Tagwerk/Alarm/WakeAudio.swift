@@ -27,6 +27,7 @@ struct WakeSignal: Equatable {
 @MainActor
 protocol WakeAudioOutput: AnyObject {
     var outputVolume: Float { get }
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void)
     func play(_ signal: WakeSignal, microphone: Bool) throws
     func reset()
     func stop()
@@ -35,12 +36,21 @@ protocol WakeAudioOutput: AnyObject {
 @MainActor
 final class AlarmAudioOutput: WakeAudioOutput {
     private let session = SystemVoiceAudioSession.shared
+    private var observation: NSKeyValueObservation?
     private var mode: VoiceAudioMode?
     private var player: AVAudioPlayer?
     private var resource: String?
     var outputVolume: Float {
         let session = AVAudioSession.sharedInstance()
         return session.isOutputMuted ? 0 : session.outputVolume
+    }
+
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+        let session = AVAudioSession.sharedInstance()
+        observation = session.observe(\.outputVolume, options: [.old, .new]) { _, change in
+            guard let before = change.oldValue, let after = change.newValue, after < before else { return }
+            Task { @MainActor in lowered() }
+        }
     }
 
     func play(_ signal: WakeSignal, microphone: Bool) throws {
@@ -67,7 +77,10 @@ final class AlarmAudioOutput: WakeAudioOutput {
         next.volume = signal.level
         next.numberOfLoops = -1
         if next.duration > signal.offset { next.currentTime = signal.offset }
-        guard next.prepareToPlay(), next.play() else { return false }
+        guard next.prepareToPlay(), next.play(), next.isPlaying else {
+            next.stop()
+            return false
+        }
         player?.stop()
         player = next
         resource = signal.resource
@@ -81,6 +94,8 @@ final class AlarmAudioOutput: WakeAudioOutput {
     }
 
     func stop() {
+        observation?.invalidate()
+        observation = nil
         reset()
         if let mode { session.deactivate(mode) }
         mode = nil

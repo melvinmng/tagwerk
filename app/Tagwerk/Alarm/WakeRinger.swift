@@ -49,10 +49,15 @@ final class WakeRinger {
         started = now() - max(0, run.beganAt.map { date.timeIntervalSince($0) } ?? 0)
         if delay > 0 { resumeAt = now() + delay }
         tick()
+        let id = run.id
+        output?.observeVolume { [weak self] in
+            guard let self, self.runID == id, !self.interrupted else { return }
+            self.silenceBriefly()
+        }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .milliseconds(125)) } catch { break }
-                guard let self, self.runID == run.id else { break }
+                guard let self, self.runID == id else { break }
                 self.tick()
             }
         }

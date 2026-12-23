@@ -24,6 +24,19 @@ struct WakeTicket: Codable, Equatable {
         return next.timeIntervalSince(now) > 120
     }
 
+    /// The stop intent can arrive well after iOS began alerting, even across midnight.
+    /// Continue the existing escalation instead of replaying the softest part on unlock.
+    func startOfAlert(for plan: WakePlan, at now: Date, calendar: Calendar = .current) -> Date {
+        if let date { return min(now, date) }
+        for offset in [0, -1] {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now),
+                  days.contains(calendar.component(.weekday, from: day)) else { continue }
+            let scheduled = WakePlan.at(plan.time, on: day, calendar: calendar)
+            if scheduled <= now { return scheduled }
+        }
+        return now
+    }
+
     func matches(_ other: Self) -> Bool {
         owner == other.owner && date == other.date && days == other.days &&
             override == other.override && followUp == other.followUp

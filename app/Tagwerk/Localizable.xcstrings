@@ -2066,88 +2066,6 @@
         }
       }
     },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ zu viel"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ zu viel"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld task without a time · %@ – over by %@"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tasks without a time · %@ – over by %@"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – heute %@ zu viel": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – heute %@ zu viel"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – heute %@ zu viel"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld task without a time · %@ – over by %@ today"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tasks without a time · %@ – over by %@ today"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt heute noch": {
       "localizations": {
         "de": {
@@ -13531,16 +13449,6 @@
         }
       }
     },
-    "Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The tone continues until you confirm or complete the last challenge. Lower the volume for 5 seconds of quiet."
-          }
-        }
-      }
-    },
     "Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.": {
       "localizations": {
         "en": {
@@ -24397,17 +24305,6 @@
         }
       }
     },
-    "KI-Planung · Anmelden unter Einstellungen › KI": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI planning · Sign in under Settings › AI"
-          }
-        }
-      }
-    },
     "KI-Wochenplan erstellen": {
       "extractionState": "stale",
       "localizations": {
@@ -29368,6 +29265,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moved to “%@”, issue reopened"
+          }
+        }
+      }
+    },
+    "Nach „Stopp“ auf dem Sperrbildschirm bestätigst du in der App oder löst die Challenge. Leiserstellen pausiert den Ton für 5 Sekunden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After tapping Stop on the Lock Screen, confirm in the app or finish the challenge. Lowering the volume pauses the tone for 5 seconds."
           }
         }
       }
@@ -38901,17 +38808,6 @@
         }
       }
     },
-    "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap “Schedule”, then drag the task into the time grid."
-          }
-        }
-      }
-    },
     "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
       "localizations": {
         "en": {
@@ -38922,34 +38818,12 @@
         }
       }
     },
-    "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap “Today”, then drag the task into the time grid."
-          }
-        }
-      }
-    },
     "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Tap “Tomorrow”, then drag the task to a free slot in the timeline."
-          }
-        }
-      }
-    },
-    "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap “Tomorrow”, then drag the task into the time grid."
           }
         }
       }

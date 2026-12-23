@@ -4604,14 +4604,6 @@
     "one": "%lld task without a time · %@ – fits today",
     "other": "%lld tasks without a time · %@ – fit today"
   },
-  "%lld Aufgabe(n) ohne Uhrzeit · %@ – heute %@ zu viel": {
-    "one": "%lld task without a time · %@ – over by %@ today",
-    "other": "%lld tasks without a time · %@ – over by %@ today"
-  },
-  "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
-    "one": "%lld task without a time · %@ – over by %@",
-    "other": "%lld tasks without a time · %@ – over by %@"
-  },
   "Ordner": "Folder",
   "%lld fällig": "%lld due",
   "%@ (Standard)": "%@ (default)",
@@ -4650,13 +4642,9 @@
   "Notiz mit ChatGPT auswerten": "Analyze note with ChatGPT",
   "Mit ChatGPT schätzen": "Estimate with ChatGPT",
   "Etikett mit ChatGPT lesen": "Read label with ChatGPT",
-  "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Today”, then drag the task into the time grid.",
-  "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Tomorrow”, then drag the task into the time grid.",
-  "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Schedule”, then drag the task into the time grid.",
   "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.": "In the task menu, tap “Today” under “Schedule”.",
   "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.": "In the task menu, tap “Tomorrow” under “Schedule”.",
   "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": "Choose a day under “Schedule” in the task menu.",
-  "KI-Planung · Anmelden unter Einstellungen › KI": "AI planning · Sign in under Settings › AI",
   "Einklappen": "Collapse",
   "z. B. Privat": "e.g. Personal",
   "%lld von %lld ausgewählt · %@": "%1$lld of %2$lld selected · %3$@",
@@ -4791,7 +4779,6 @@
   "Startlautstärke": "Starting volume",
   "Der Ton wird in vier Stufen schneller und kräftiger. Die Lautstärke auf dem Sperrbildschirm regelt iOS.": "The tone gets faster and stronger in four stages. iOS controls the volume on the Lock Screen.",
   "Weckton in der App": "In-app alarm sound",
-  "Der Ton läuft bis zur Bestätigung oder letzten Challenge. Leiserstellen gibt dir 5 Sekunden Ruhe.": "The tone continues until you confirm or complete the last challenge. Lower the volume for 5 seconds of quiet.",
   "Ton in %lld s": "Sound in %lld s",
   "Vorschau · %lld/4": "Preview · %lld/4",
   "Tonstufe %lld von 4": "Level %lld of 4",
@@ -4800,5 +4787,6 @@
   "Audio unterbrochen. Der Wecker bleibt aktiv.": "Audio interrupted. The alarm is still active.",
   "Ton nicht verfügbar. Erneuter Versuch läuft.": "Sound unavailable. Retrying.",
   "Ton an": "Sound on",
-  "5 s Ruhe": "5 s quiet"
+  "5 s Ruhe": "5 s quiet",
+  "Nach „Stopp“ auf dem Sperrbildschirm bestätigst du in der App oder löst die Challenge. Leiserstellen pausiert den Ton für 5 Sekunden.": "After tapping Stop on the Lock Screen, confirm in the app or finish the challenge. Lowering the volume pauses the tone for 5 seconds."
 }

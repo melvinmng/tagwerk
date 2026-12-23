@@ -44,3 +44,38 @@ final class WakeWindow {
         window?.makeKeyAndVisible()
     }
 }
+
+struct WakePresentation: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppEnvironment.self) private var environment
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: WakeStore.shared.active?.id, initial: true) { _, _ in
+                presentWakeAlarm()
+            }
+            .task(id: scenePhase) {
+                if scenePhase == .active {
+                    presentWakeAlarm()
+                    await WakeStore.shared.observeSchedule()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                presentWakeAlarm()
+                Task { await WakeStore.shared.setBackgrounded(false) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in
+                if !UITestMode.isActive { Task { await WakeStore.shared.restoreSeries() } }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                guard scenePhase == .active, !UITestMode.isActive else { return }
+                Task { await WakeStore.shared.restoreSeries() }
+            }
+    }
+
+    private func presentWakeAlarm() {
+        let run = WakeStore.shared.active
+        if run != nil && environment.voiceMode.isRunning { environment.voiceMode.end() }
+        WakeWindow.shared.show(run)
+    }
+}

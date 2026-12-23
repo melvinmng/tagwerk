@@ -57,6 +57,8 @@ struct WakeRun: Identifiable, Codable, Equatable {
     var active: WakeRun? { state.pending?.first }
     let ringer = WakeRinger(output: AlarmAudioOutput())
     private var audibleRun: UUID?
+    private var backgrounded = false
+    private var awaitingUnlock: [UUID] = []
     private(set) var recoveryFailed = false
     var error: String?
     var plans: [WakePlan] { state.plans }
@@ -152,16 +154,26 @@ struct WakeRun: Identifiable, Codable, Equatable {
     }
 
     /// The new alarm must appear in the system schedule before we give up the old one.
-    private func confirm(_ ticket: WakeTicket, plan: WakePlan) async throws {
+    private func confirm(_ ticket: WakeTicket, plan: WakePlan, repairing: Bool = false) async throws {
         if let date = ticket.date, date <= clock() { throw WakeScheduleError.expired }
         try await system.schedule(ticket, plan: plan)
         do {
             let expected = try ticket.schedule(for: plan)
-            guard try system.registrations()[ticket.id]?.confirms(expected) == true else {
-                throw WakeScheduleError.unconfirmed
+            // Read-back can lag the scheduling acknowledgement. Retry only the read,
+            // never submit the same replacement a second time.
+            for attempt in 0...2 {
+                do {
+                    if try system.registrations()[ticket.id]?.confirms(expected) == true { return }
+                } catch {
+                    if attempt == 2 { throw error }
+                }
+                if attempt < 2 { try await Task.sleep(for: .milliseconds(150)) }
             }
+            throw WakeScheduleError.unconfirmed
         } catch {
-            try? system.cancel(ticket.id)
+            // A repair uses a previously persisted identifier. Keeping an acknowledged
+            // registration is safer than deleting the only alarm after a read failure.
+            if !repairing { try? system.cancel(ticket.id) }
             throw error
         }
     }
@@ -240,6 +252,9 @@ struct WakeRun: Identifiable, Codable, Equatable {
         defer { busy = false }
         if unreadable { readPlans() }
         guard !unreadable else { return }
+        let deferred = awaitingUnlock
+        awaitingUnlock.removeAll()
+        for id in deferred { await begin(id) }
         await reconcile()
     }
 
@@ -271,6 +286,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
                     ticket.date.map { $0 >= today && $0 <= now } == true)
             }
             var missing: [WakeTicket] = []
+            var planFailed = false
             for ticket in tickets(plan, after: now) {
                 guard let existing = owned.first(where: { $0.matches(ticket) }) else {
                     missing.append(ticket)
@@ -282,13 +298,18 @@ struct WakeRun: Identifiable, Codable, Equatable {
                 }
                 keep.append(existing)
                 do { try await ensureRegistered(existing, for: plan, live: live) }
-                catch { failed = true }
+                catch {
+                    planFailed = true
+                    failed = true
+                }
             }
             // Snooze and verification are single occurrences, independent of the weekly rule.
             for ticket in owned where ticket.followUp && (ticket.date ?? .distantPast) > now {
                 do { try await ensureRegistered(ticket, for: plan, live: live) }
                 catch { failed = true }
             }
+            // Do not tear down a working bridge if any part of its replacement failed.
+            if planFailed { continue }
             if plan != original || !missing.isEmpty || owned.contains(where: { !$0.followUp && !keep.contains($0) }) {
                 do { try await replace(plan, with: missing, keeping: keep) }
                 catch { failed = true }
@@ -302,13 +323,18 @@ struct WakeRun: Identifiable, Codable, Equatable {
         let expected = try ticket.schedule(for: plan)
         if let entry = live[ticket.id], entry.state == .alerting || entry.confirms(expected) { return }
         // Reuse the identifier. A delayed or duplicated update must never add a second alarm.
-        try await confirm(ticket, plan: plan)
+        try await confirm(ticket, plan: plan, repairing: true)
     }
 
     /// Stopping the system sound only transfers control. Persist the in-progress
     /// challenge before requesting foreground presentation, including on a cold launch.
     func begin(_ id: UUID) async {
         if unreadable { readPlans() }
+        if unreadable {
+            // The first unlock after a reboot can be later than a background intent.
+            if !awaitingUnlock.contains(id) { awaitingUnlock.append(id) }
+            return
+        }
         let now = clock()
         let deadline = now.addingTimeInterval(WakeSignal.quietDuration)
         var snapshot = state
@@ -323,7 +349,8 @@ struct WakeRun: Identifiable, Codable, Equatable {
                   var plan = plans.first(where: { $0.id == ticket.owner && $0.enabled }) else { return }
             if let options = ticket.override { plan.options = options }
             if ticket.followUp { snapshot.tickets.removeAll { $0.id == id } }
-            pending.append(WakeRun(plan: plan, sourceID: id, beganAt: now, quietUntil: deadline))
+            let start = ticket.startOfAlert(for: plan, at: now)
+            pending.append(WakeRun(plan: plan, sourceID: id, beganAt: start, quietUntil: deadline))
             SleepView.endSession()
         }
         snapshot.pending = pending
@@ -341,22 +368,46 @@ struct WakeRun: Identifiable, Codable, Equatable {
         }
     }
 
+    /// Locking the phone can suspend the app while its player is deliberately quiet.
+    /// Keep a system fallback until playback is working in the foreground again.
+    func setBackgrounded(_ value: Bool) async {
+        backgrounded = value
+        guard let run = active else { return }
+        if needsRecovery(run.id) {
+            await protect(run.id, until: recoveryTime)
+        } else {
+            cancelRecovery()
+        }
+    }
+
+    private func needsRecovery(_ id: UUID) -> Bool {
+        active?.id == id && (backgrounded || audibleRun != id)
+    }
+
+    private var recoveryTime: Date {
+        let delay = ringer.quiet ? max(1, ringer.remaining) : WakeSignal.quietDuration
+        return clock().addingTimeInterval(delay)
+    }
+
     func playbackChanged(_ status: WakeRinger.Status, runID: UUID) {
         guard active?.id == runID else { return }
         if status == .ready {
             audibleRun = runID
-            cancelRecovery()
         } else {
             audibleRun = nil
-            let deadline = clock().addingTimeInterval(WakeSignal.quietDuration)
+        }
+        if needsRecovery(runID) {
+            let deadline = recoveryTime
             Task { await protect(runID, until: deadline) }
+        } else {
+            cancelRecovery()
         }
     }
 
     /// Keep a single system alert while waiting for unlock or for the audio session.
     /// This is independent of the user's snooze count and optional wake check.
-    func protect(_ runID: UUID, until date: Date) async {
-        guard let run = active, run.id == runID, audibleRun != runID, run.recoveryID == nil else { return }
+    private func protect(_ runID: UUID, until date: Date) async {
+        guard let run = active, needsRecovery(runID), run.recoveryID == nil else { return }
         let ticket = WakeTicket(owner: run.plan.id, date: date, recovery: true)
         var snapshot = state
         snapshot.pending?[0].recoveryID = ticket.id
@@ -364,7 +415,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
         do {
             try await confirm(ticket, plan: run.plan)
             // Playback or confirmation may have won the race with AlarmKit.
-            guard active?.id == runID, active?.recoveryID == ticket.id, audibleRun != runID else {
+            guard needsRecovery(runID), active?.recoveryID == ticket.id else {
                 try? system.cancel(ticket.id)
                 return
             }
@@ -383,7 +434,11 @@ struct WakeRun: Identifiable, Codable, Equatable {
         recoveryFailed = false
         guard let id = active?.recoveryID else { return }
         do {
-            if try system.registrations()[id] != nil { try system.cancel(id) }
+            do { try system.cancel(id) }
+            catch {
+                // A just-fired alarm may already have left AlarmKit.
+                if try system.registrations()[id] != nil { throw error }
+            }
             var snapshot = state
             snapshot.pending?[0].recoveryID = nil
             updatePending(snapshot)

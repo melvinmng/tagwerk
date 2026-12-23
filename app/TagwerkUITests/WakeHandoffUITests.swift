@@ -13,6 +13,10 @@ final class WakeHandoffUITests: UITestCase {
         let control = app.buttons["wake.sound.pause"].firstMatch
         let status = app.staticTexts["wake.sound.status"].firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout))
+        let clock = app.staticTexts["wake.confirm.time"].firstMatch
+        XCTAssertTrue(clock.exists)
+        XCTAssertLessThanOrEqual(clock.frame.maxY, confirmation.frame.minY)
+        XCTAssertLessThanOrEqual(confirmation.frame.maxY, control.frame.minY)
         XCTAssertTrue(control.isHittable)
         XCTAssertEqual(control.label, "5 s Ruhe")
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
