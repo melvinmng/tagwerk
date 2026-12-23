@@ -124,8 +124,8 @@ struct RecognitionSpikeSection: View {
             Button {
                 Task { await model.toggle() }
             } label: {
-                Label(model.isRecording ? "Aufnahme beenden" : "Probeaufnahme starten",
-                      systemImage: model.isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                FormActionLabel(model.isRecording ? "Aufnahme beenden" : "Probeaufnahme starten",
+                                systemImage: model.isRecording ? "stop.circle.fill" : "mic.circle.fill")
             }
             if model.isRecording {
                 ProgressView(value: Double(model.level)).tint(.red)
@@ -141,12 +141,17 @@ struct RecognitionSpikeSection: View {
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
             ForEach(model.rows) { row in
-                LabeledContent(row.title, value: row.value).font(.footnote)
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: row.title, style: .subheadline)
+                } value: {
+                    WrappingTextLabel(text: row.value, style: .subheadline, color: UIColor(Color.secondaryText), compact: true)
+                }
+                .accessibilityElement(children: .combine)
             }
         } header: {
             Text("Erkennung auf dem iPhone")
         } footer: {
-            Text("Erkennt Sprache auf dem iPhone, ohne Ton zu senden. Lädt beim ersten Mal das Sprachpaket.")
+            WrappingTextLabel.footnote("Erkennt Sprache auf dem iPhone, ohne Ton zu senden. Lädt beim ersten Mal das Sprachpaket.")
         }
         .task { await model.refresh() }
         .onDisappear { Task { await model.cancel() } }

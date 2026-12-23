@@ -162,7 +162,13 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertFalse(app.buttons["1. Mose"].firstMatch.exists)
         try Self.exportLayout(app, screen: "Bible Study › Buchsuche")
     }
-    func testVoiceDiagnostics() throws { try inspect("voiceDiagnostics", title: "Sprachdienste") }
+    func testVoiceDiagnostics() throws {
+        try inspect("voiceDiagnostics", title: "Sprachdienste")
+        let online = app.buttons["Sprachdienste prüfen"].firstMatch
+        scrollTo(online)
+        XCTAssertTrue(online.isHittable)
+        try AuditAllowlist.audit(app, screen: "Details › Online-Sprachdienste", for: [.textClipped])
+    }
 }
 
 final class PrivacyLayoutUITests: SecondaryLayoutTestCase {

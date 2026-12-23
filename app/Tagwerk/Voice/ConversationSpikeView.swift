@@ -141,8 +141,8 @@ struct ConversationSpikeSection: View {
             Button {
                 if model.isRunning { model.cancel() } else { Task { await model.run() } }
             } label: {
-                Label(model.isRunning ? "Abbrechen" : "Sprechmodus-Probe starten",
-                      systemImage: model.isRunning ? "stop.circle.fill" : "waveform.circle.fill")
+                FormActionLabel(model.isRunning ? "Abbrechen" : "Sprechmodus-Probe starten",
+                                systemImage: model.isRunning ? "stop.circle.fill" : "waveform.circle.fill")
             }
             if let status = model.status { Text(status).font(.footnote).foregroundStyle(.secondaryText) }
             if !model.route.isEmpty { LabeledContent("Route", value: model.route).font(.footnote) }
@@ -161,7 +161,7 @@ struct ConversationSpikeSection: View {
         } header: {
             Text("Sprechmodus auf dem iPhone")
         } footer: {
-            Text("Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.")
+            WrappingTextLabel.footnote("Tagwerk spricht, spielt einen Ton und hört 6 s zu, zweimal. In Runde 1 nach dem Ton einen Satz sagen, in Runde 2 schweigen. Einmal ohne und einmal mit Kopfhörern probieren.")
         }
         .onDisappear { model.cancel() }
     }

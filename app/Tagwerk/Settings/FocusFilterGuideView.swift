@@ -12,28 +12,31 @@ struct FocusFilterGuideView: View {
                 step(3, "Tippe unter „Fokusfilter“ auf „Filter hinzufügen“ und wähle „Tagwerk“.")
                 step(4, "Schalte „Aufgaben und Deadlines zurückhalten“ ein.")
             } header: {
-                Text("So richtest du ihn ein")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "So richtest du ihn ein"), style: .headline, color: UIColor(Color.secondaryText))
             }
             Section {
-                Text("Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt.")
+                WrappingTextLabel(text: String(localized: "Solange der Fokus läuft, hält Tagwerk Mitteilungen zu Aufgaben und Deadline-Terminen zurück. Sie kommen, sobald der Fokus endet. Meldet iOS das Ende nicht, kommen sie spätestens nach 4 Stunden. Fällt dieser Zeitpunkt in die Ruhezeit, kommen sie an deren Ende. Nichts entfällt."))
             } header: {
-                Text("Was passiert")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Was passiert"), style: .headline, color: UIColor(Color.secondaryText))
             }
         }
         .navigationTitle("Fokus-Filter")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+    private func step(_ number: Int, _ text: LocalizedStringResource) -> some View {
+        HStack(alignment: .top, spacing: 12) {
             Text(verbatim: "\(number)")
-                .font(.headline.monospacedDigit())
+                .font(.subheadline.monospacedDigit().weight(.semibold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .foregroundStyle(.tint)
-                .frame(minWidth: 24)
-            Text(text)
+                .frame(minWidth: 26, minHeight: 26)
+                .padding(2)
+                .background(Color.accentColor.opacity(0.10), in: Circle())
+            WrappingTextLabel(text: String(localized: text))
         }
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(number). \(String(localized: text))"))
     }
 }

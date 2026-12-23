@@ -31564,6 +31564,16 @@
         }
       }
     },
+    "Online-Sprachdienste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online voice services"
+          }
+        }
+      }
+    },
     "Online-Suche": {
       "localizations": {
         "en": {
