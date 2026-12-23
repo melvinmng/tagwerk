@@ -59,6 +59,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
     private var audibleRun: UUID?
     private var backgrounded = false
     private var awaitingUnlock: [UUID] = []
+    private var installingRecoveryID: UUID?
     private(set) var recoveryFailed = false
     var error: String?
     var plans: [WakePlan] { state.plans }
@@ -241,7 +242,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
         await restoreSeries()
         for await _ in AlarmManager.shared.alarmUpdates {
             if Task.isCancelled { return }
-            if warning == nil { await restoreSeries() }
+            if warning == nil && !recoveryFailed { await restoreSeries() }
         }
     }
 
@@ -255,6 +256,9 @@ struct WakeRun: Identifiable, Codable, Equatable {
         let deferred = awaitingUnlock
         awaitingUnlock.removeAll()
         for id in deferred { await begin(id) }
+        if let run = active, needsRecovery(run.id) {
+            await protect(run.id, until: recoveryTime)
+        }
         await reconcile()
     }
 
@@ -340,6 +344,11 @@ struct WakeRun: Identifiable, Codable, Equatable {
         var snapshot = state
         var pending = snapshot.pending ?? []
         if let index = pending.firstIndex(where: { $0.recoveryID == id }) {
+            // A schedule update can precede this intent. Retire a repair made
+            // under the same ID before starting the next quiet interval.
+            if (try? system.registrations()[id]?.state) == .scheduled {
+                try? system.cancel(id)
+            }
             pending[index].recoveryID = nil
             pending[index].quietUntil = deadline
             if index == 0 { ringer.silenceBriefly() }
@@ -385,8 +394,13 @@ struct WakeRun: Identifiable, Codable, Equatable {
     }
 
     private var recoveryTime: Date {
-        let delay = ringer.quiet ? max(1, ringer.remaining) : WakeSignal.quietDuration
-        return clock().addingTimeInterval(delay)
+        let now = clock()
+        if ringer.quiet { return now.addingTimeInterval(max(1, ringer.remaining)) }
+        let deadline = now.addingTimeInterval(WakeSignal.quietDuration)
+        if let quietUntil = active?.quietUntil, quietUntil > now {
+            return min(deadline, max(quietUntil, now.addingTimeInterval(1)))
+        }
+        return deadline
     }
 
     func playbackChanged(_ status: WakeRinger.Status, runID: UUID) {
@@ -407,13 +421,33 @@ struct WakeRun: Identifiable, Codable, Equatable {
     /// Keep a single system alert while waiting for unlock or for the audio session.
     /// This is independent of the user's snooze count and optional wake check.
     private func protect(_ runID: UUID, until date: Date) async {
-        guard let run = active, needsRecovery(runID), run.recoveryID == nil else { return }
-        let ticket = WakeTicket(owner: run.plan.id, date: date, recovery: true)
-        var snapshot = state
-        snapshot.pending?[0].recoveryID = ticket.id
-        updatePending(snapshot)
+        guard let run = active, needsRecovery(runID) else { return }
+        var ticket = WakeTicket(owner: run.plan.id, date: date, recovery: true)
+        if let id = run.recoveryID {
+            // An ID is persisted before scheduling so the intent can find us on a
+            // cold start. A terminated process may never have installed it.
+            guard installingRecoveryID != id else { return }
+            do {
+                if let entry = try system.registrations()[id],
+                   entry.state == .scheduled || entry.state == .alerting {
+                    recoveryFailed = false
+                    return
+                }
+            } catch {
+                // A failed read is not proof of absence. Do not risk a second alert.
+                recoveryFailed = true
+                return
+            }
+            ticket.id = id
+        } else {
+            var snapshot = state
+            snapshot.pending?[0].recoveryID = ticket.id
+            updatePending(snapshot)
+        }
+        installingRecoveryID = ticket.id
+        defer { if installingRecoveryID == ticket.id { installingRecoveryID = nil } }
         do {
-            try await confirm(ticket, plan: run.plan)
+            try await confirm(ticket, plan: run.plan, repairing: true)
             // Playback or confirmation may have won the race with AlarmKit.
             guard needsRecovery(runID), active?.recoveryID == ticket.id else {
                 try? system.cancel(ticket.id)
@@ -421,12 +455,13 @@ struct WakeRun: Identifiable, Codable, Equatable {
             }
             recoveryFailed = false
         } catch {
-            guard active?.recoveryID == ticket.id else { return }
-            var copy = state
-            copy.pending?[0].recoveryID = nil
-            updatePending(copy)
+            guard active?.recoveryID == ticket.id else {
+                try? system.cancel(ticket.id)
+                return
+            }
+            // Retain the mapping even if the acknowledgement could not be read.
+            // The next check reuses the same ID, and finishing can still cancel it.
             recoveryFailed = true
-            self.error = error.localizedDescription
         }
     }
 

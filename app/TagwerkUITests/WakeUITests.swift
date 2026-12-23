@@ -180,6 +180,17 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Wecker › Abtippen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: "Heute starte ich wach")
+        let pause = app.buttons["wake.sound.pause"].firstMatch
+        let answer = app.textFields["Antwort"].firstMatch
+        XCTAssertTrue(pause.isHittable)
+        if app.keyboards.firstMatch.exists {
+            XCTAssertLessThanOrEqual(pause.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        }
+        pause.tap()
+        eventually("Missing quiet interval during typing") { pause.label == "Ton an" }
+        XCTAssertEqual(answer.value as? String, "Heute starte ich wach")
+        XCTAssertTrue(app.buttons["Prüfen"].firstMatch.isEnabled)
+        try Self.exportLayout(app, screen: "Wecker › Ruhe während der Texteingabe")
         tapButton("Prüfen")
         let sum = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ [+] [0-9]+")).firstMatch
         guard sum.waitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }

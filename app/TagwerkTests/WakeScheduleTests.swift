@@ -327,6 +327,80 @@ struct WakeScheduleTests {
         #expect(system.live.isEmpty)
     }
 
+    @Test func coldStartRepairsAMissingBackupWithoutExtendingTheQuietInterval() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        await open(after: 3600).begin(source.id)
+        let backup = try #require(system.writes.last)
+        // A terminated process left an ID in the file but no registered alarm.
+        system.live.removeAll()
+        let restored = open(after: 3603)
+        await restored.restoreSeries()
+        await restored.restoreSeries()
+        let run = try #require(restored.active)
+        #expect(run.recoveryID == backup.id)
+        #expect(system.writes == [source, backup, backup])
+        #expect(system.live.count == 1)
+        #expect(system.writes.last?.date == start.addingTimeInterval(3605))
+        #expect(!restored.recoveryFailed)
+        #expect(await restored.finish(run))
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func backupReadFailurePreservesTheIntentAndDoesNotDuplicateAnAlert() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        system.readsFail = true
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        let backup = try #require(run.recoveryID)
+        #expect(store.recoveryFailed)
+        #expect(system.live[backup] != nil)
+        #expect(system.cancellations.isEmpty)
+        system.readsFail = false
+        system.live[backup] = WakeRegistration(schedule: nil, state: .alerting)
+        await store.restoreSeries()
+        #expect(!store.recoveryFailed)
+        #expect(system.writes.count == 2)
+        system.live.removeAll()
+        await store.begin(backup)
+        #expect(store.active?.id == run.id)
+        #expect(store.active?.recoveryID != backup)
+        #expect(system.writes.count == 3)
+        #expect(await store.finish(run))
+        #expect(system.live.isEmpty)
+    }
+
+    @Test func retryAfterARejectedBackupReusesTheReservation() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        system.rejectWrites = true
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        let backup = try #require(run.recoveryID)
+        #expect(store.recoveryFailed)
+        #expect(system.live.isEmpty)
+        system.rejectWrites = false
+        await store.setBackgrounded(true)
+        #expect(!store.recoveryFailed)
+        #expect(system.live[backup] != nil)
+        #expect(system.writes.count == 2)
+        // Delivery of a late intent for the repaired ID must not leave two live alarms.
+        await store.begin(backup)
+        #expect(system.live.count == 1)
+        #expect(system.live[backup] == nil)
+        #expect(await store.finish(run))
+        #expect(system.live.isEmpty)
+    }
+
     @Test func anIntentReceivedBeforeUnlockIsNotLost() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let plan = WakePlan(time: 360, date: start)
@@ -359,6 +433,9 @@ struct WakeScheduleTests {
             return
         }
         let run = try #require(store.active)
+        system.pause = false
+        await store.restoreSeries()
+        #expect(system.writes == [source])
         #expect(await store.finish(run, emergency: true))
         continuation.resume()
         await handoff.value
