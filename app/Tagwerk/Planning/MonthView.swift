@@ -213,7 +213,7 @@ private struct MonthDayDetail: View {
 }
 
 /// Picks an unplanned task for a day (month day menu).
-private struct PlanTaskPicker: View {
+struct PlanTaskPicker: View {
     let model: PlanningModel
     let day: PlanDay
     @Environment(\.dismiss) private var dismiss

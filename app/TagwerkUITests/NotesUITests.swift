@@ -34,7 +34,7 @@ final class NotesUITests: UITestCase {
 
     /// TB4b: the empty journal folder offers "Aus Notion importieren"; the sheet opens on step 1 with the target already chosen
     /// (no choice between journal and Bible Study) and closes with "Schließen".
-    func testEmptyJournalFolderOffersImport() {
+    func testEmptyJournalFolderOffersImport() throws {
         openNotes()
         let folder = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch mit Gott")).firstMatch
         // The journal sits in the last named section ("Persönlich"), below the first screen of the folder list.
@@ -53,6 +53,7 @@ final class NotesUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["1 · Export wählen"].waitForExistence(timeout: Self.timeout), "The sheet did not open on step 1")
         XCTAssertTrue(app.buttons["Ordner wählen"].exists, "The folder choice is missing")
         XCTAssertEqual(app.segmentedControls.count, 0, "The target choice is shown although the target is fixed")
+        try Self.exportLayout(app, screen: "Notizen › Notion-Import")
         tapButton("Schließen")
         XCTAssertTrue(app.buttons["Aus Notion importieren"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet did not close")
         XCTAssertFalse(app.staticTexts["1 · Export wählen"].exists, "The sheet is still open")

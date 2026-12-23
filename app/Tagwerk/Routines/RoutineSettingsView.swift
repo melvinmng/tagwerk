@@ -213,7 +213,7 @@ struct RoutineSettingsView: View {
 }
 
 /// One checklist point: name, and an optional reminder some minutes before bedtime.
-private struct ChecklistItemSheet: View {
+struct ChecklistItemSheet: View {
     let store: RoutineStore
     let bedtimeMinutes: Int
     let isNew: Bool

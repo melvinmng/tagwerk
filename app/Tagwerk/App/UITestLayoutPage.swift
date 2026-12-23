@@ -8,7 +8,8 @@ import TagwerkCore
 enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
-    case dueDate, planDate, bulkDate
+    case dueDate, planDate, bulkDate, monthTasks, morningRecord
+    case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
     case financeIntro, noteLock, noteConsent, assistantNotes, sortConsent, translateConsent, mailConsent, parked
@@ -95,6 +96,35 @@ struct UITestLayoutSheet: View {
             RescheduleDateSheet(item: task, planning: page == .planDate, calendar: planning.calendar, now: planning.now()) { _ in }
         case .bulkDate:
             BulkDateSheet(title: "Datum wählen", calendar: planning.calendar) { _ in }
+        case .monthTasks:
+            PlanTaskPicker(model: planning, day: planning.today)
+        case .morningRecord:
+            NavigationStack { MorningDayView(day: planning.today) }
+        case .noteChange:
+            let detail = AssistantModel.NoteCardDetail.update(title: "Reading list",
+                before: "Reading list\nReview the first two chapters\nPrepare questions for class",
+                after: "Reading list\nReview chapters one through four and record the main findings\nPrepare questions for class")
+            let card = AssistantModel.ActionCard(title: "Reading list", change: "Update the chapter range", detail: detail)
+            NoteChangeSheet(card: card, detail: detail, onDecline: {}, onConfirm: {})
+        case .moveNotes:
+            NoteFolderPickerSheet(store: environment.notes, title: "Bewegen nach") { _ in }
+        case .recipeLanguage:
+            let store = environment.notes
+            if let recipe = store.notes().first(where: { RecipeTranslationModel.isOffered($0, store: store) }) {
+                let model = RecipeTranslationModel(noteID: recipe.id, store: store, translator: environment.recipeTranslator,
+                                                   recipeLanguage: environment.settings.resolvedRecipeLanguage)
+                RecipeTranslationSheet(model: model, store: store) { _ in }
+            }
+        case .mealItem:
+            let item = MealItem(name: "Muesli", amount: "1 portion", kcalMin: 310, kcal: 345, kcalMax: 380,
+                                protein: 12, carbs: 44, fat: 12, isEstimated: true)
+            MealItemEditor(item: item, onSave: { _ in }, visibleNutrients: Nutrient.allCases)
+        case .checklist:
+            let item = ChecklistItem(title: "", order: 0, offsetMinutes: 30)
+            ChecklistItemSheet(store: environment.routineStore, bedtimeMinutes: environment.settings.bedtimeMinutes,
+                               item: item, isNew: true)
+        case .backupPassword, .changePassword:
+            PasswordSheet(purpose: page == .changePassword ? .change : .enable, onDerived: { _ in false })
         case .foodPortion:
             let food = FoodValue(name: "Whole grain bread with sunflower seeds", reference: .per100g,
                                  kcal: 240, protein: 8, carbs: 42, fat: 4)

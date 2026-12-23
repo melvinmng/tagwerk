@@ -8,7 +8,13 @@ class SecondaryLayoutTestCase: UITestCase {
         let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
         launchApp(extraArguments: Self.morningClockArguments + demo + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
-        guard app.navigationBars[title].firstMatch.waitForExistence(timeout: Self.timeout) else {
+        let marker: XCUIElement
+        switch page {
+        case "monthTasks": marker = app.searchFields.firstMatch
+        case "morningRecord": marker = app.staticTexts["Kein Brain Dump an diesem Tag."].firstMatch
+        default: marker = app.navigationBars[title].firstMatch
+        }
+        guard marker.waitForExistence(timeout: Self.timeout) else {
             XCTFail("Missing destination \(title) for \(page)")
             return
         }
@@ -22,6 +28,8 @@ class SecondaryLayoutTestCase: UITestCase {
 }
 
 final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testMonthTasks() throws { try inspect("monthTasks", title: "Aufgabe im Monat einplanen") }
+    func testMorningRecord() throws { try inspect("morningRecord", title: "Tagesstart im Archiv") }
     func testDueDate() throws { try inspect("dueDate", title: "Fälligkeit ändern") }
     func testPlanDate() throws { try inspect("planDate", title: "Einplanen", largeText: true) }
     func testBulkDate() throws { try inspect("bulkDate", title: "Datum wählen") }
@@ -38,6 +46,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testMealItem() throws { try inspect("mealItem", title: "Muesli", largeText: true) }
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }
     func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
@@ -72,6 +81,12 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
 }
 
 final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
+    func testNoteChange() throws { try inspect("noteChange", title: "Reading list", largeText: true) }
+    func testMoveNotes() throws { try inspect("moveNotes", title: "Bewegen nach") }
+    func testRecipeLanguage() throws { try inspect("recipeLanguage", title: "Rezept übersetzen") }
+    func testChecklist() throws { try inspect("checklist", title: "Neuer Punkt", largeText: true) }
+    func testBackupPassword() throws { try inspect("backupPassword", title: "Passwort festlegen") }
+    func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort") }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }
     func testNoteLock() throws { try inspect("noteLock", title: "Notiz sperren", largeText: true) }
     func testNoteConsent() throws { try inspect("noteConsent", title: "Notizen von ChatGPT auswerten lassen") }

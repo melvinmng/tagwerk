@@ -5,7 +5,7 @@ import XCTest
 final class VoiceChoiceUITests: UITestCase {
     override var extraLaunchArguments: [String] { ["-TagwerkDemoAI", "-TagwerkUITestScreen", "settings.ai.voice"] }
 
-    func testVoicePageOpensFromItsRowAndKeepsAutomaticChosen() {
+    func testVoicePageOpensFromItsRowAndKeepsAutomaticChosen() throws {
         XCTAssertTrue(app.navigationBars["Spracheingabe und Vorlesen"].waitForExistence(timeout: Self.timeout), "Voice settings did not open")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Stimme Deutsch")).firstMatch
         scrollTo(row)
@@ -15,6 +15,7 @@ final class VoiceChoiceUITests: UITestCase {
         XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout), "The row Automatisch is missing")
         XCTAssertTrue(app.buttons["Probe Automatisch"].exists, "The sample of Automatisch is missing")
         XCTAssertTrue(app.buttons["iOS-Einstellungen öffnen"].exists, "The link to the iOS settings is missing")
+        try Self.exportLayout(app, screen: "Sprache › Stimme Deutsch")
         automatic.tap()
         // The back button leads to the settings page, which names the choice.
         app.navigationBars.buttons.firstMatch.tap()

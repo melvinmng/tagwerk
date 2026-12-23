@@ -103,7 +103,7 @@ struct BackupEncryptionView: View {
 
 /// Two password fields, then a confirmation that repeats the warning, then the key is derived (off the main thread; the
 /// derivation is deliberately slow) and handed to `onDerived`, which stores it and returns whether that worked.
-private struct PasswordSheet: View {
+struct PasswordSheet: View {
     let purpose: BackupEncryptionView.PasswordPurpose
     let onDerived: (BackupCrypto.KeyMaterial) -> Bool
     @Environment(\.dismiss) private var dismiss

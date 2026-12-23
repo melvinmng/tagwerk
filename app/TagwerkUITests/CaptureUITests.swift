@@ -82,7 +82,7 @@ final class CaptureUITests: UITestCase {
     }
 
     /// Decision BU4b: the head reads "Ziel + Aktiv − Gegessen = Noch" as one element, and a tap on it opens the breakdown.
-    func testCaptureHead_showsBudgetEquation() {
+    func testCaptureHead_showsBudgetEquation() throws {
         tab("Erfassen")
         let line = budgetLine
         XCTAssertTrue(line.waitForExistence(timeout: Self.timeout), "The budget line is missing")
@@ -92,6 +92,7 @@ final class CaptureUITests: UITestCase {
         XCTAssertTrue(label.contains("plus 260 aktiv"), "The credited activity is missing: \(label)")
         line.tap()
         XCTAssertTrue(app.navigationBars["Aktiv heute"].waitForExistence(timeout: Self.timeout), "The breakdown did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Aktiv heute")
         let credited = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Angerechnet'")).firstMatch
         // The sheet opens at half height and its list builds the rows lazily, so the last section is reached by scrolling.
         scrollTo(credited)
