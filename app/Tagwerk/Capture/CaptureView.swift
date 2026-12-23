@@ -120,7 +120,7 @@ struct CaptureView: View {
             .allowsHitTesting(false)
     }
 
-    /// Quick entry and the latest editable record precede the daily totals.
+    /// Keep the updated totals in view when a meal or a preset drink is logged.
     private func dayList(_ data: CaptureDay) -> some View {
         ScrollViewReader { proxy in
             List {
@@ -135,21 +135,27 @@ struct CaptureView: View {
                                                      : "An diesem Tag ist nichts erfasst.")
                     }
                 }
-                recentEntry(data)
-                if data.hasEntries {
-                    Button {
-                        withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
-                    } label: {
-                        Label("Tagesprotokoll", systemImage: "arrow.down.to.line")
-                    }.buttonStyle(.borderless)
-                }
+                RoutinesSection(model: environment.routines, day: data.day)
                 Section {
                     DaySummary(model: model, data: data, onShowActive: { sheet = .activeBreakdown })
+                }
+                if data.hasEntries {
+                    Section {
+                        HStack {
+                            Text("Einträge")
+                            Spacer()
+                            Button {
+                                withAnimation { proxy.scrollTo("capture.entries", anchor: .top) }
+                            } label: { Label("Alle anzeigen", systemImage: "arrow.down") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Tagesprotokoll")
+                        }
+                        recentEntry(data)
+                    }
                 }
                 if model.showsHealthCard {
                     Section { HealthCard(model: model) }
                 }
-                RoutinesSection(model: environment.routines, day: data.day)
                 HabitsSection(model: environment.habits, day: data.day, workouts: data.workouts) { showsHabitList = true }
                 // Below the routine cards: the card is an overview of the day, so the cards of the day stay within reach of the head.
                 // The nutrients come before the entry to the trends (#318): the card belongs to the day, the entry is a way out of it.
@@ -219,7 +225,8 @@ struct CaptureView: View {
             if SiriTipPolicy.isVisible(done: model.settings.siriTipWaterDone) {
                 SiriTip(intent: LogWaterIntent(), isDone: siriTipDone)
             }
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 // By index: two portions may be equal, so the amount is no identity.
                 ForEach(Array(model.settings.drinkPresets.enumerated()), id: \.offset) { _, amount in
                     Button {
@@ -245,7 +252,7 @@ struct CaptureView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
@@ -473,8 +480,11 @@ private struct DaySummary: View {
         let totals = data.figures.totals
         switch tile {
         case .water:
-            metric("Wasser", "\(IntakeFormat.liters(totals.waterMilliliters)) / \(IntakeFormat.liters(plan.waterMilliliters))",
-                   progress: Double(totals.waterMilliliters) / Double(max(1, plan.waterMilliliters)), tint: .cyan)
+            let value = "\(IntakeFormat.liters(totals.waterMilliliters)) / \(IntakeFormat.liters(plan.waterMilliliters))"
+            metric("Wasser", value,
+                   progress: Double(totals.waterMilliliters) / Double(max(1, plan.waterMilliliters)), tint: .cyan,
+                   spokenLabel: String(localized: "Wasser"), spokenValue: value)
+                .accessibilityIdentifier(AccessibilityID.Capture.waterMetric)
         case .steps:
             stepsTile
         case .training:
@@ -498,8 +508,8 @@ private struct DaySummary: View {
                 Button { Task { await model.allowSteps() } } label: {
                     Text("In Health erlauben \(Image(systemName: "chevron.right"))")
                         .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 }
                 // Borderless: only the button reacts, not the whole summary row.
                 .buttonStyle(.borderless)
@@ -523,8 +533,7 @@ private struct DaySummary: View {
         let tile = VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondaryText)
             Text(value).font(.subheadline.weight(.medium)).monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
             if let progress {
                 ProgressView(value: min(1, max(0, progress))).tint(tint)
             }

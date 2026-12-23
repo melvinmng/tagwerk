@@ -12,8 +12,10 @@ final class CaptureUITests: UITestCase {
         return line ?? app.descendants(matching: .any)[AccessibilityID.Capture.budgetLine].firstMatch
     }
 
-    /// "0,0 l / 2,0 l": the water value of the day summary.
-    private var waterValue: XCUIElement { onScreen(.staticText, label: #"[0-9.,]+ l / [0-9.,]+ l"#, matching: true) }
+    private var waterValue: String {
+        let tiles = app.descendants(matching: .any).matching(identifier: AccessibilityID.Capture.waterMetric)
+        return tiles.allElementsBoundByIndex.first { $0.isHittable }?.value as? String ?? ""
+    }
 
     func testLogMealAndWater() {
         tab("Erfassen")
@@ -34,9 +36,10 @@ final class CaptureUITests: UITestCase {
         eventually("The budget did not change from \(kcalBefore)") { budgetLine.label != kcalBefore }
 
         // Water: the quick button raises the value.
-        let before = waterValue.label
+        eventually("The water summary is missing") { !waterValue.isEmpty }
+        let before = waterValue
         onScreen(label: "250 Milliliter Wasser erfassen").tap()
-        eventually("The water value did not change from \(before)") { waterValue.label != before }
+        eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
     }
 
     private var undoButtons: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")) }
@@ -45,16 +48,17 @@ final class CaptureUITests: UITestCase {
     /// another tab takes the entry away again.
     func testQuickWater_capsuleIsTheCentralOne_andSurvivesATabChange() {
         tab("Erfassen")
-        let before = waterValue.label
+        eventually("The water summary is missing") { !waterValue.isEmpty }
+        let before = waterValue
         onScreen(label: "250 Milliliter Wasser erfassen").tap()
-        eventually("The water value did not change from \(before)") { waterValue.label != before }
+        eventually("The water value did not change from \(before)") { !waterValue.isEmpty && waterValue != before }
         eventually("There is not exactly one \"Rückgängig\" after the quick entry") { self.undoButtons.count == 1 }
         tab("Planen")
         eventually("There is not exactly one \"Rückgängig\" after changing the tab") { self.undoButtons.count == 1 }
         undoButtons.firstMatch.tap()
         eventually("The capsule stayed after \"Rückgängig\"") { self.undoButtons.count == 0 }
         tab("Erfassen")
-        eventually("The water value did not return to \(before)") { waterValue.label == before }
+        eventually("The water value did not return to \(before)") { waterValue == before }
     }
 
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
@@ -149,6 +153,15 @@ final class CaptureUITests: UITestCase {
         eventually("The confirmation did not disappear after undoing") { !confirmation.exists }
     }
 
+    func testWeeklyStepsShowTheConnectedDailyAverage() {
+        tab("Erfassen")
+        onScreen(label: "Wochenrückblick").tap()
+        XCTAssertTrue(app.navigationBars["Wochenrückblick"].waitForExistence(timeout: Self.timeout))
+        let steps = app.staticTexts[AccessibilityID.WeekReview.steps].firstMatch
+        scrollTo(steps, maxSwipes: 18)
+        XCTAssertTrue(steps.label.contains("pro Tag"), "Missing step average: \(steps.label)")
+    }
+
     /// C4: a week without a measurement keeps the weight section with a hint, and the section leads on to "Verlauf und Ziele".
     func testWeekReview_withoutWeight_showsHintAndLinkToTrends() {
         tab("Erfassen")
@@ -180,12 +193,12 @@ final class CaptureUITests: UITestCase {
             .waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
         onScreen(label: "Wochenrückblick").tap()
         let latest = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung'")).firstMatch
-        eventually("The latest measurement is missing in the weight section") {
-            if !latest.exists { dragPage(towardsTop: false) }
-            return latest.exists
-        }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Für ein 7-Tage-Mittel fehlen Messungen'"))
-            .firstMatch.exists, "The hint about the missing mean is missing")
+        let hint = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Für ein 7-Tage-Mittel fehlen Messungen'")).firstMatch
+        // A List may create its last row while the explanation is still below the viewport.
+        scrollTo(latest, maxSwipes: 12)
+        scrollTo(hint, maxSwipes: 12)
+        XCTAssertTrue(hint.isHittable, "The hint about the missing mean is missing")
+        XCTAssertGreaterThanOrEqual(hint.frame.minY, latest.frame.maxY - 1)
     }
 
     /// Decision LM1b and LM4b: a food with values per 100 g is created, chosen with a typed amount in grams, and its item is exact.

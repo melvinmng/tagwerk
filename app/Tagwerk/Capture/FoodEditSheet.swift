@@ -10,6 +10,7 @@ struct FoodEditSheet: View {
     struct Seed: Identifiable {
         let id = UUID()
         var food: FoodValue?
+        var suggestedName = ""
         /// The energy of a prefilled draft is unknown (a product without an energy value): the field starts empty.
         var energyUnknown = false
         /// A saved food that is edited; `false` for a new entry, also when it starts from a draft.
@@ -69,7 +70,7 @@ struct FoodEditSheet: View {
         self.seed = seed
         self.onChanged = onChanged
         let food = seed.food
-        _name = State(initialValue: food?.name ?? "")
+        _name = State(initialValue: food?.name ?? seed.suggestedName)
         switch food?.reference ?? .per100g {
         case .per100g: _referenceKind = State(initialValue: .per100g)
         case .per100ml: _referenceKind = State(initialValue: .per100ml)
@@ -134,6 +135,13 @@ struct FoodEditSheet: View {
                 labelSection
 
                 Section {
+                    if readFromLabel {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Mit der Verpackung abgleichen", systemImage: "text.viewfinder").font(.headline)
+                            Text(referenceKind.title).font(.subheadline)
+                            Text("Ein Strich bedeutet unbekannt, nicht 0.").font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                    }
                     row("Kalorien", "kcal", $kcal)
                     row("Eiweiß", "g", $protein)
                     row("Kohlenhydrate", "g", $carbs)
@@ -161,9 +169,7 @@ struct FoodEditSheet: View {
                 } header: {
                     Text("Werte")
                 } footer: {
-                    if readFromLabel {
-                        Text("Vom Etikett gelesen. Bitte vergleiche die Werte mit der Verpackung, bevor du sicherst. Ein leeres Feld ist unbekannt, nicht 0.")
-                    } else {
+                    if !readFromLabel {
                         Text("Nur Kalorien sind nötig. Ein leeres Feld ist unbekannt, nicht 0, und wird nicht nach Health geschrieben.")
                     }
                 }
@@ -229,8 +235,10 @@ struct FoodEditSheet: View {
             .onDisappear { readTask?.cancel() }
             .confirmationDialog("Lebensmittel löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
-                    if let id = original?.id { environment.foods.delete(id) }
-                    if let food = original { onChanged(food) }
+                    if let food = original {
+                        environment.foods.delete(food.id, undo: environment.undo) { onChanged(food) }
+                        onChanged(food)
+                    }
                     dismiss()
                 }
             } message: {

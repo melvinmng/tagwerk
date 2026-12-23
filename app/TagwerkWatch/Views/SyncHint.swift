@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// The quiet line under a page: actions that wait for the phone, actions that were dropped, an old snapshot.
+/// Pending and dropped actions are separate from the age of the snapshot.
 struct SyncHint: View {
     @Environment(WatchStore.self) private var store
 
@@ -11,19 +11,27 @@ struct SyncHint: View {
                 Label("Wird übertragen, sobald das iPhone erreichbar ist (\(store.pendingCount))", systemImage: "arrow.triangle.2.circlepath")
             }
             if store.droppedCount > 0 {
-                Button {
-                    store.clearDroppedNotice()
-                } label: {
-                    Label("Nicht übertragen (\(store.droppedCount))", systemImage: "exclamationmark.triangle")
-                }
-                .buttonStyle(.plain)
-            }
-            if store.isStale() {
-                Label("Öffne Tagwerk auf dem iPhone", systemImage: "iphone")
+                Label("Nicht übertragen (\(store.droppedCount))", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                Text("Kein automatischer neuer Versuch.")
+                Button("Hinweis ausblenden") { store.clearDroppedNotice() }
+                    .buttonStyle(.bordered)
             }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+    }
+}
+
+struct SnapshotHint: View {
+    let snapshot: WatchSnapshot?
+
+    var body: some View {
+        if let snapshot {
+            Text("Stand vom \(snapshot.day.startDate(in: .watch).formatted(date: .abbreviated, time: .omitted))")
+                .font(.headline).foregroundStyle(.orange)
+        }
+        Label("Öffne Tagwerk auf dem iPhone", systemImage: "iphone").font(.footnote)
     }
 }
 
@@ -39,7 +47,7 @@ struct UndoRow: View {
                 Label {
                     VStack(alignment: .leading) {
                         Text("Rückgängig")
-                        Text(summary(of: offer.subject)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(summary(of: offer.subject)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
                 } icon: {
                     Image(systemName: "arrow.uturn.backward")

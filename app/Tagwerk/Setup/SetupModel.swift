@@ -41,6 +41,22 @@ final class SetupModel {
     private(set) var current: SetupStep? = SetupStep.allCases.first
     private(set) var results: [SetupStep: AccessState] = [:]
 
+    private(set) var skipped: Set<SetupStep> = []
+    private(set) var calendarFailed = false
+    private(set) var busy = false
+    private(set) var access: AccessState
+
+    func refreshCalendarAccess() {
+        guard current == .planCalendar else { return }
+        access = store.calendarAccessState
+        if access == .fullAccess {
+            results[.calendar] = .fullAccess
+            skipped.remove(.calendar)
+        } else if results[.calendar] == .fullAccess {
+            results[.calendar] = access
+        }
+    }
+
     private let store: any ReminderStore
     private let settings: AppSettings
     private let calendarStore: (any CalendarStore)?
@@ -51,6 +67,7 @@ final class SetupModel {
          isChatGPTSignedIn: Bool = false, notificationsAllowed: Bool = false,
          requestNotifications: @escaping () async -> Bool = { false }) {
         self.store = store
+        access = store.calendarAccessState
         self.settings = settings
         self.calendarStore = calendarStore
         self.requestNotifications = requestNotifications
@@ -63,37 +80,48 @@ final class SetupModel {
 
     /// Requests access for the current step, records the answer and moves on.
     func grant() async {
-        guard let step = current else { return }
+        guard let step = current, !busy else { return }
+        busy = true
+        defer { busy = false; access = store.calendarAccessState }
         do {
             switch step {
             case .reminders: results[step] = try await store.requestAccess()
             case .calendar: results[step] = try await store.requestCalendarAccess()
-            case .planCalendar: results[step] = try createPlanCalendar()
+            case .planCalendar:
+                calendarFailed = false
+                refreshCalendarAccess()
+                if access == .notDetermined {
+                    results[.calendar] = try await store.requestCalendarAccess()
+                    skipped.remove(.calendar)
+                    return
+                }
+                guard access == .fullAccess else {
+                    return
+                }
+                guard let calendarStore else { calendarFailed = true; return }
+                if calendarStore.planCalendar(id: settings.planCalendarID) == nil {
+                    settings.planCalendarID = try calendarStore.createPlanCalendar(named: "Tagwerk").id
+                }
+                results[step] = .fullAccess
             case .notifications: results[step] = await requestNotifications() ? .fullAccess : .denied
             case .github, .chatGPT: return  // interactive login, completed via markSignedIn()
             }
         } catch {
+            if step == .planCalendar { calendarFailed = true; return }
             results[step] = .denied
         }
         advance()
     }
 
-    /// Uses an existing plan calendar or creates "Tagwerk"; needs full calendar access.
-    private func createPlanCalendar() throws -> AccessState {
-        guard store.calendarAccessState == .fullAccess, let calendarStore else { return .denied }
-        if calendarStore.planCalendar(id: settings.planCalendarID) == nil {
-            settings.planCalendarID = try calendarStore.createPlanCalendar(named: "Tagwerk").id
-        }
-        return .fullAccess
-    }
-
     func skip() {
-        if current == .chatGPT { results[.chatGPT] = .denied }
+        guard let current, !busy else { return }
+        skipped.insert(current)
         advance()
     }
 
     /// Records an existing ChatGPT sign-in that became known after the setup started.
     func noteChatGPTSignedIn() {
+        skipped.remove(.chatGPT)
         results[.chatGPT] = .fullAccess
         if current == .chatGPT { advance() }
     }
@@ -109,6 +137,7 @@ final class SetupModel {
         guard let step = current, let index = SetupStep.allCases.firstIndex(of: step) else { return }
         let next = SetupStep.allCases.index(after: index)
         current = next < SetupStep.allCases.endIndex ? SetupStep.allCases[next] : nil
+        refreshCalendarAccess()
         // A ChatGPT step that is already signed in, or a permission already given, needs no action.
         if let next = current, next == .chatGPT || next == .notifications, results[next] == .fullAccess {
             advance()

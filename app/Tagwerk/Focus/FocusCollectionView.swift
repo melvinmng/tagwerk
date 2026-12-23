@@ -7,6 +7,9 @@ struct FocusCollectionView: View {
     @Environment(AppEnvironment.self) private var environment
     @ScaledMetric(relativeTo: .body) private var columnHeight = 150.0
 
+    @State private var selectedWeek: Date?
+    @State private var selectedDay = 0
+
     private var weeks: [FocusCollectionWeek] {
         let sessions = environment.focusStore.finishedSessions().compactMap { record -> (endedAt: Date, piece: FocusRewardPiece, focusedSeconds: Int)? in
             guard let piece = record.piece else { return nil }
@@ -34,19 +37,32 @@ struct FocusCollectionView: View {
                     Text("Jede Fokus-Sitzung ab einer Minute ergibt einen Baustein.")
                 }.padding().foregroundStyle(.white).listRowBackground(Daylight.night)
             }
+            if !weeks.isEmpty {
+                DisclosureGroup {
+                    Text("Höhe nach Dauer (1, 10, 25, 50, 90 min) · gestrichelt: vorzeitig beendet")
+                } label: {
+                    Text("■ Fokus · ⬚ Vorzeitig beendet").font(.subheadline)
+                }
+            }
             ForEach(weeks) { week in
                 Section {
                     weekView(week)
                         .padding(.vertical, 4)
+                    if selectedWeek == week.start {
+                        let bricks = week.days[selectedDay]
+                        let name = FocusTimerText.weekdayNames(calendar: .tagwerk).long[selectedDay]
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(FocusTimerText.dayAccessibility(weekday: name, bricks: bricks)).font(.headline)
+                            if bricks.count > 1 {
+                                Text(bricks.map { IntakeFormat.spokenDuration(minutes: $0.focusedMinutes) }.joined(separator: " · "))
+                                    .font(.subheadline).foregroundStyle(.secondaryText)
+                            }
+                        }
+                    }
                 } header: {
                     Text(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
                 } footer: {
                     Text(FocusTimerText.collectionSummary(week.summary))
-                }
-            }
-            if !weeks.isEmpty {
-                Section {} footer: {
-                    Text("Höhe nach Dauer (1, 10, 25, 50, 90 min) · gestrichelt: vorzeitig beendet")
                 }
             }
         }
@@ -58,16 +74,25 @@ struct FocusCollectionView: View {
         let names = FocusTimerText.weekdayNames(calendar: .tagwerk)
         return HStack(alignment: .bottom, spacing: 6) {
             ForEach(0..<7, id: \.self) { index in
-                VStack(spacing: 6) {
-                    stack(of: week.days[index])
-                    Text(names.short[index])
-                        .font(.caption2)
-                        .foregroundStyle(.secondaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                let selected = selectedWeek == week.start && selectedDay == index
+                Button {
+                    selectedDay = index
+                    selectedWeek = selected ? nil : week.start
+                } label: {
+                    VStack(spacing: 6) {
+                        stack(of: week.days[index])
+                        Text(names.short[index])
+                            .font(.caption2)
+                            .foregroundStyle(.secondaryText)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .background(Color.accentColor.opacity(selected ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 6))
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityLabel(FocusTimerText.dayAccessibility(weekday: names.long[index], bricks: week.days[index]))
             }
         }

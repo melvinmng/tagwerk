@@ -28,6 +28,7 @@ final class ShoppingModel {
         var raised: [String] = []
         /// Names that could not be written.
         var failed: [String] = []
+        var failedIndices: [Int] = []
         /// Text of the first failure.
         var errorMessage: String?
     }
@@ -180,6 +181,7 @@ final class ShoppingModel {
         var report = AddReport()
         guard state == .ready, let listID = settings.shoppingListID else {
             report.failed = items.map(\.name)
+            report.failedIndices = Array(items.indices)
             report.errorMessage = state == .accessDenied
                 ? TaskListModel.message(for: TaskWriteError.accessDenied)
                 : String(localized: "Es ist keine Einkaufsliste eingerichtet.")
@@ -188,7 +190,7 @@ final class ShoppingModel {
         // The loaded state is carried along item by item, so a name given twice in one input is created once.
         var open = Dictionary(openRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
         var completed = Dictionary(completedRecords.map { (ShoppingName.key($0.title), $0) }, uniquingKeysWith: { first, _ in first })
-        for item in items {
+        for (index, item) in items.enumerated() {
             let key = ShoppingName.key(item.name)
             guard !key.isEmpty else { continue }
             do {
@@ -226,6 +228,7 @@ final class ShoppingModel {
                 }
             } catch {
                 report.failed.append(item.name)
+                report.failedIndices.append(index)
                 if report.errorMessage == nil { report.errorMessage = TaskListModel.message(for: error) }
             }
         }
@@ -272,6 +275,8 @@ final class ShoppingModel {
     /// Called when an item was checked off; the app hands the offer to the central capsule (`UndoCenter`), which owns the timer.
     @ObservationIgnored var onUndoOffered: ((UndoOffer) -> Void)?
     @ObservationIgnored private var lastCheckedOff: CheckedOff?
+    /// The undo action is synchronous. Callers that own a short-lived store can await its final refresh before releasing it.
+    @ObservationIgnored private(set) var reloadAfterDeletionUndo: Task<Void, Never>?
     /// The reason "Rückgängig" could not reopen the item; the page shows it and clears it, like the notices of the translation.
     var undoFailure: String?
 
@@ -454,9 +459,26 @@ final class ShoppingModel {
         return restored
     }
 
-    func delete(id: String) async throws {
-        _ = try shoppingRecord(id)
+    func delete(id: String, undo: UndoCenter? = nil) async throws {
+        let item = try shoppingRecord(id)
         try store.delete(id: id)
+        undo?.showDeletion(item.title) { [self] in
+            do {
+                var restored = try store.create(title: item.title, notes: item.notes, due: item.due, ekPriority: item.ekPriority,
+                                                listID: item.listID, recurrence: item.recurrence)
+                if item.isCompleted {
+                    restored.isCompleted = true
+                    _ = try store.save(restored, recurrence: .unchanged)
+                }
+                if !item.alarms.isEmpty { try store.setAlarms(item.alarms, forReminder: restored.id) }
+            } catch {
+                undoFailure = TaskListModel.message(for: error)
+            }
+            reloadAfterDeletionUndo = Task { [weak self] in
+                guard let self else { return }
+                await self.reload()
+            }
+        }
         await reload()
     }
 

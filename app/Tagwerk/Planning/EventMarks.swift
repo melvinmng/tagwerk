@@ -176,6 +176,12 @@ final class EventMarkStore {
     }
 
     /// "Künftig immer" rules and one-off merges, for the settings list.
+    func restoreDecision(_ decision: EventMergeDecision) {
+        guard !mergeDecisions().contains(where: { $0.key == decision.key }) else { return }
+        context.insert(decision)
+        try? context.save()
+    }
+
     func deleteMergeDecision(key: String) {
         for decision in mergeDecisions() where decision.key == key { context.delete(decision) }
         try? context.save()

@@ -146,6 +146,7 @@ struct WakeMotion: View {
 struct BeatChallenge: View {
     let level: Int
     let pass: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var recognizer = AppleSpeechRecognizer(allowDownloads: false)
     @State private var start = Date.now
     @State private var unavailable = false
@@ -154,14 +155,15 @@ struct BeatChallenge: View {
 
     var body: some View {
         VStack {
-            Text("Sag „Hallo“, wenn der Kreis groß ist.")
+            if reduceMotion { Text("Sag „Hallo“, sobald „Jetzt!“ erscheint.") }
+            else { Text("Sag „Hallo“, wenn der Kreis groß ist.") }
             TimelineView(.animation) { context in
                 let phase = context.date.timeIntervalSince(start) / period
                 let active = abs(phase - phase.rounded()) < 0.2
-                Circle().fill(Daylight.gold).frame(width: 160, height: 160)
+                Circle().fill(reduceMotion && !active ? Daylight.gold.opacity(0.18) : Daylight.gold).frame(width: 160, height: 160)
                     .overlay { Circle().stroke(Daylight.gold.opacity(0.25), lineWidth: 18) }
                     .overlay { if active { Text("Jetzt!").font(.title.bold()).foregroundStyle(Daylight.ink) } }
-                    .scaleEffect(active ? 1 : 0.55).padding()
+                    .scaleEffect(active || reduceMotion ? 1 : 0.55).padding()
             }
             HStack {
                 ForEach(0..<level, id: \.self) { index in

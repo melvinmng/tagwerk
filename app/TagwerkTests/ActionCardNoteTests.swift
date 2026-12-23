@@ -8,6 +8,14 @@ import TagwerkCore
 /// Cards of `create_note`, `update_note` and `delete_note` (issue #233, mockup NC2b): what changes, and the proposal as raw values.
 @MainActor
 struct ActionCardNoteTests {
+    @Test func foldingRetainsContextAndCoversEveryLineExactlyOnce() {
+        let lines = NoteDiff.lines(old: "a\nb\nc\nd\ne\nf\ng", new: "a\nb\nc\nD\ne\nf\ng")
+        let ranges = NoteChangeSheet.foldedLines(lines)
+        #expect(ranges.flatMap { Array($0) } == Array(lines.indices))
+        #expect(ranges.filter { $0.count > 1 } == [0..<2, 6..<8])
+        #expect(NoteChangeSheet.foldedLines([]).isEmpty)
+    }
+
     let container: ModelContainer
     let store: NoteStore
     let settings: AppSettings

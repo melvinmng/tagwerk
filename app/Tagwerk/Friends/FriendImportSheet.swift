@@ -10,6 +10,7 @@ struct FriendImportDraft: Identifiable {
 /// "3 Personen übernehmen": shows what was chosen in the contact picker and the circle for all of them. Nothing is stored before
 /// "Übernehmen"; "Abbrechen" drops the choice.
 struct FriendImportSheet: View {
+    @Environment(AppEnvironment.self) private var environment
     let picked: PickedContacts
     let onConfirm: (FriendCircle) -> Void
     let onCancel: () -> Void
@@ -20,6 +21,17 @@ struct FriendImportSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    Picker("Kreis für alle", selection: $circle) {
+                        ForEach(FriendCircle.allCases, id: \.self) { Text(FriendText.circleName($0)).tag($0) }
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Friends.importCircle)
+                    Text(FriendText.intervalText(days: environment.settings.friendRhythm.days(circle: circle, custom: nil)))
+                        .foregroundStyle(.secondaryText)
+                    if picked.withoutName > 0 {
+                        Text(FriendText.withoutNameNote(count: picked.withoutName)).foregroundStyle(.secondaryText)
+                    }
+                }
                 Section {
                     ForEach(picked.contacts, id: \.identifier) { contact in
                         HStack(spacing: 12) {
@@ -34,19 +46,6 @@ struct FriendImportSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                     }
-                } footer: {
-                    if picked.withoutName > 0 {
-                        Text(FriendText.withoutNameNote(count: picked.withoutName)).foregroundStyle(.secondaryText)
-                    }
-                }
-                Section {
-                    Picker("Kreis für alle", selection: $circle) {
-                        ForEach(FriendCircle.allCases, id: \.self) { Text(FriendText.circleName($0)).tag($0) }
-                    }
-                    .accessibilityIdentifier(AccessibilityID.Friends.importCircle)
-                } footer: {
-                    Text("Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn für jede Person später ändern.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle(FriendText.importTitle(count: picked.contacts.count))

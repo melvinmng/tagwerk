@@ -46,17 +46,21 @@ struct WeekPlanningSheet: View {
     }
 
     private var navigation: some View {
-        HStack {
-            if !model.isFirstStep {
-                Button("Zurück") { model.back() }.buttonStyle(.bordered)
+        VStack(spacing: 6) {
+            if model.step == .reflection {
+                Text("Antworten sind freiwillig und werden beim Verlassen gespeichert.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
             }
-            Spacer()
-            if model.isLastStep {
-                Button("Fertig") { finish() }.buttonStyle(.borderedProminent)
-            } else {
-                // Every step is optional: skipping goes on without saving what the step asked for.
-                Button("Überspringen") { model.skip() }.buttonStyle(.bordered)
-                Button("Weiter") { model.next() }.buttonStyle(.borderedProminent)
+            HStack {
+                if !model.isFirstStep {
+                    Button("Zurück") { model.back() }.buttonStyle(.bordered)
+                }
+                Spacer()
+                if model.isLastStep {
+                    Button("Fertig") { finish() }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("Weiter") { model.next() }.buttonStyle(.borderedProminent)
+                }
             }
         }
         .padding()
@@ -120,30 +124,32 @@ struct WeekPlanningSheet: View {
 
     @ViewBuilder
     private var deadlineSteps: some View {
+        let entries = model.deadlines
+        let overdue = entries.filter { $0.day < model.today }
+        if !overdue.isEmpty {
+            Section("Überfällig") { deadlineRows(overdue) }
+        }
         Section {
-            if model.deadlineTasks.isEmpty && model.deadlineEvents.isEmpty {
-                Text("Keine Fälligkeiten in der neuen Woche.").foregroundStyle(.secondaryText)
-            }
-            ForEach(model.deadlineTasks) { task in
-                HStack {
-                    Text(task.title).lineLimit(2)
-                    Spacer()
-                    if let due = task.due {
-                        Text(Self.dayText(PlanDay(due), calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
-                    }
-                }
-            }
-            ForEach(model.deadlineEvents) { event in
-                HStack {
-                    Label(event.title, systemImage: "flag.fill").lineLimit(2)
-                    Spacer()
-                    Text(Self.dayText(event.day, calendar: model.calendar)).font(.caption).foregroundStyle(.secondaryText)
-                }
+            if entries.count == overdue.count {
+                Text("Keine weiteren Fälligkeiten.").foregroundStyle(.secondaryText)
+            } else {
+                deadlineRows(entries.filter { $0.day >= model.today })
             }
         } header: {
             Text("Fälligkeiten der neuen Woche")
         } footer: {
             Text("Aufgaben mit Fälligkeit in dieser Woche oder früher, dazu die Deadlines aus deinen Kalendern.")
+        }
+    }
+
+    private func deadlineRows(_ entries: [WeekPlanningModel.Deadline]) -> some View {
+        ForEach(entries.indices, id: \.self) { index in
+            let entry = entries[index]
+            LabeledContent {
+                Text(Self.dayText(entry.day, calendar: model.calendar)).font(.caption)
+            } label: {
+                Label(entry.title, systemImage: entry.isEvent ? "flag.fill" : "checklist")
+            }
         }
     }
 
@@ -156,17 +162,7 @@ struct WeekPlanningSheet: View {
                 openPlanWeek()
             } label: {
                 HStack {
-                    Label("KI-Wochenplan erstellen", systemImage: "sparkles")
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
-            .tint(.primary)
-            Button {
-                openPlanWeek()
-            } label: {
-                HStack {
-                    Label("Selbst planen", systemImage: "calendar")
+                    Label("Wochenansicht öffnen", systemImage: "calendar")
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                 }
@@ -175,7 +171,7 @@ struct WeekPlanningSheet: View {
         } header: {
             Text("Woche planen")
         } footer: {
-            Text("Beides öffnet „Planen“ in der Woche, die du planst. Den KI-Plan startest du dort mit dem KI-Knopf; von hier wird nichts gesendet.")
+            Text("In der Wochenansicht kannst du selbst planen oder den KI-Plan starten. Beim Öffnen wird nichts gesendet.")
         }
     }
 

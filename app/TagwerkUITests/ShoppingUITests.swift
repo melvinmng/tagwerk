@@ -1,6 +1,25 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    func testFullSwipeRemovesAndUndoRestoresTheShoppingItem() {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        fullSwipeLeft(row)
+        waitUntilGone(row)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, field.frame.minY + 1)
+        undo.tap()
+        waitUntilGone(undo)
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(row.isHittable)
+    }
+
     func testAddSortAndCheckOffItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]

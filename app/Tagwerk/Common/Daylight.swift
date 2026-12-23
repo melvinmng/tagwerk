@@ -11,6 +11,7 @@ enum Daylight {
 }
 
 struct DaylightHeader: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     var evening = false
     let title: String
     let detail: String
@@ -22,8 +23,10 @@ struct DaylightHeader: View {
                 Text(detail).font(.subheadline)
             }
             Spacer(minLength: 0)
-            DaylightScene(evening: evening)
-                .frame(width: 86, height: 66).accessibilityHidden(true)
+            if !textSize.isAccessibilitySize {
+                DaylightScene(evening: evening)
+                    .frame(width: 86, height: 66).accessibilityHidden(true)
+            }
         }
         .padding()
         .foregroundStyle(evening ? Color.white : Daylight.ink)

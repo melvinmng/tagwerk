@@ -18,6 +18,21 @@ struct VoiceChoiceView: View {
 
     var body: some View {
         Form {
+            if case .missing = model.selection(for: language, selectedID: selection) {
+                Section {
+                    Label("Die gewählte Stimme ist nicht mehr auf dem iPhone. Tagwerk liest mit der besten geladenen Stimme.",
+                          systemImage: "exclamationmark.triangle")
+                    if let voice = model.automaticVoice(for: language) {
+                        HStack {
+                            Text("Ersatzstimme")
+                            Spacer()
+                            Text(voice.name)
+                            sampleButton(voice: voice, voiceID: voice.id)
+                        }
+                    }
+                    settingsLink
+                }
+            }
             Section {
                 choiceRow(title: String(localized: "Automatisch"), detail: automaticDetail, isSelected: selection == nil,
                           voice: model.automaticVoice(for: language), voiceID: nil) { selection = nil }
@@ -46,16 +61,12 @@ struct VoiceChoiceView: View {
                 }
             }
 
-            Section {
-                if case .missing = model.selection(for: language, selectedID: selection) {
-                    Text("Die gewählte Stimme ist nicht mehr auf dem iPhone. Tagwerk liest mit der besten geladenen Stimme.")
+            if case .missing = model.selection(for: language, selectedID: selection) {
+                Text(footer).font(.footnote).foregroundStyle(.secondaryText)
+            } else {
+                Section { settingsLink } footer: {
+                    Text(footer).foregroundStyle(.secondaryText)
                 }
-                Button("Weitere Stimmen laden") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
-            } footer: {
-                Text(footer)
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Stimme \(languageName)")
@@ -65,6 +76,12 @@ struct VoiceChoiceView: View {
             if phase == .active { Task { await refresh() } }
         }
         .onDisappear { environment.voiceOutput.stop() }
+    }
+
+    private var settingsLink: some View {
+        Button("iOS-Einstellungen öffnen") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
     }
 
     private func voiceRow(_ voice: SpokenVoice) -> some View {

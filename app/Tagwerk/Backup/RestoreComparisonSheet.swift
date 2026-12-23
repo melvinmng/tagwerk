@@ -51,53 +51,56 @@ struct RestoreComparisonSheet: View {
     var encryptionEnabled = true
     let onReplace: () -> Void
     let onCancel: () -> Void
+    let onProtect: () -> Void
+
+    private var warnsAboutFinance: Bool {
+        RestoreComparison.warnsAboutFinance(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(headline).font(.headline)
-                    Grid(alignment: .trailing, horizontalSpacing: 16, verticalSpacing: 10) {
-                        GridRow {
-                            Text("").gridColumnAlignment(.leading)
-                            Text("Dieses iPhone").font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
-                            Text("Sicherung").font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
-                        }
-                        ForEach(RestoreComparison.rows(device: device, inspection: inspection), id: \.title) { row in
-                            GridRow {
-                                Text(row.title).gridColumnAlignment(.leading)
-                                Text("\(row.device)").monospacedDigit()
-                                if let file = row.file {
-                                    Text("\(file)").monospacedDigit()
-                                } else {
-                                    Text("bleibt erhalten").font(.footnote).foregroundStyle(.secondaryText)
-                                }
+                    let rows = RestoreComparison.rows(device: device, inspection: inspection)
+                    Text("Wird aus der Sicherung ersetzt").font(.headline)
+                    ForEach(rows.filter { $0.file != nil }, id: \.title) { row in
+                        if let count = row.file {
+                            LabeledContent(row.title) {
+                                Text("\(row.device) → \(count)").monospacedDigit()
+                                    .accessibilityLabel("Auf dem iPhone \(row.device), in der Sicherung \(count)")
                             }
-                            .accessibilityElement(children: .combine)
                         }
                     }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Alles auf diesem iPhone wird ersetzt.").font(.subheadline.weight(.semibold))
-                        Text(addedLater).font(.subheadline)
-                        if RestoreComparison.warnsAboutFinance(device: device, inspection: inspection, encryptionEnabled: encryptionEnabled) {
+                    Text("Links steht die Anzahl auf dem iPhone, rechts die Anzahl in der Sicherung.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                    Divider()
+                    Text("Bleibt erhalten").font(.headline)
+                    ForEach(rows.filter { $0.file == nil }, id: \.title) { row in
+                        LabeledContent(row.title, value: String(row.device))
+                    }
+                    Text("Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                    Text(addedLater).font(.subheadline)
+                    if warnsAboutFinance {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label("Keine Kopie der bisherigen Finanzdaten", systemImage: "exclamationmark.triangle")
+                                .font(.headline).foregroundStyle(.orangeText)
                             Text("Die Finanzdaten auf diesem iPhone werden ersetzt. Die Sicherheitskopie enthält sie nicht, weil die Verschlüsselung der Sicherung aus ist.")
-                                .font(.subheadline.weight(.semibold))
                                 .accessibilityIdentifier("restore.financeWarning")
+                            Button("Abbrechen und Verschlüsselung öffnen", action: onProtect)
+                                .buttonStyle(.borderedProminent)
                         }
+                        .padding(12)
+                        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                     Button(role: .destructive, action: onReplace) {
-                        Text("Daten ersetzen").frame(maxWidth: .infinity, minHeight: 44)
+                        Text(warnsAboutFinance ? String(localized: "Trotzdem ersetzen") : String(localized: "Daten ersetzen"))
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
                     .accessibilityIdentifier("restore.replace")
-                    Text("Nicht betroffen: Chatverlauf, Anmeldung bei ChatGPT und GitHub.")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .multilineTextAlignment(.center)
                 }
                 .padding(16)
             }
@@ -117,6 +120,6 @@ struct RestoreComparisonSheet: View {
     private var addedLater: String {
         let date = RestoreComparison.createdAt(inspection).map { $0.formatted(date: .abbreviated, time: .omitted) }
             ?? inspection.header.createdAt
-        return String(localized: "Was seit dem \(date) dazugekommen ist, steht danach nur noch in der Sicherheitskopie, die Tagwerk jetzt anlegt.")
+        return String(localized: "In den ersetzten Bereichen gehen Änderungen seit dem \(date) verloren. Tagwerk legt vorher eine Sicherheitskopie an.")
     }
 }

@@ -19,21 +19,28 @@ struct TodayView: View {
         let text = WatchNextUpText.make(next, calendar: calendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text(text.caption).font(.footnote).foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: text.symbolName).foregroundStyle(.tint)
-                    if let time = text.time { Text(time).font(.headline).monospacedDigit() }
-                    if let suffix = text.suffix { Text(suffix).font(.footnote).foregroundStyle(.secondary) }
-                }
-                if let title = text.title {
-                    Text(title).font(.title3).lineLimit(3)
-                }
-                if let snapshot, !upcoming(snapshot, after: next, now: now, calendar: calendar).isEmpty {
-                    Divider()
-                    ForEach(upcoming(snapshot, after: next, now: now, calendar: calendar)) { entry in
-                        HStack(spacing: 6) {
-                            Text(DateText.time(entry.start, calendar: calendar)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                            Text(entry.title).font(.footnote).lineLimit(1)
+                if store.isStale(at: now) {
+                    SnapshotHint(snapshot: snapshot)
+                } else {
+                    Text(text.caption).font(.footnote).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: text.symbolName).foregroundStyle(.tint)
+                        if let time = text.time { Text(time).font(.headline).monospacedDigit() }
+                        if let suffix = text.suffix { Text(suffix).font(.footnote).foregroundStyle(.secondary) }
+                    }
+                    if let title = text.title {
+                        Text(title).font(.title3).fixedSize(horizontal: false, vertical: true)
+                    }
+                    let entries = snapshot.map { upcoming($0, after: next, now: now, calendar: calendar) } ?? []
+                    if !entries.isEmpty {
+                        Divider()
+                        ForEach(entries) { entry in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(DateText.time(entry.start, calendar: calendar)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                Text(entry.title).font(.footnote).lineLimit(2)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }

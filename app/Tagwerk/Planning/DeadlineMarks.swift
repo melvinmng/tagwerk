@@ -362,6 +362,12 @@ final class DeadlineMarkStore {
         try? context.save()
     }
 
+    func restoreLink(_ link: DeadlineEventLink) {
+        guard !allLinks().contains(where: { $0.key == link.key }) else { return }
+        context.insert(link)
+        try? context.save()
+    }
+
     func unlink(key: String) {
         for link in allLinks() where link.key == key { context.delete(link) }
         try? context.save()

@@ -55,6 +55,29 @@ final class ShareInboxTests {
         #expect(old.pageTitle == nil && old.title == "alt")
     }
 
+    @Test func reopeningPartialShoppingImportKeepsOnlyRemainingLines() throws {
+        let inbox = makeInbox()
+        let stored = try inbox.write(item("Test", target: .shopping))
+        try inbox.retainShoppingLines(["A", "B"], for: stored.id)
+        inbox.markOffered(stored.id)
+        #expect(makeInbox().pending().first?.text == "A\nB")
+    }
+
+    @Test func retryRestoresOnlyFailedFilesAndOriginalDestination() throws {
+        let inbox = makeInbox()
+        let files = try ["a.txt", "b.txt"].map { name in
+            ShareInboxSource(url: try makeSourceFile(name), name: name, typeIdentifier: "public.plain-text")
+        }
+        let stored = try inbox.write(item("Test", target: .note), copying: files)
+        let noteID = UUID()
+        try inbox.retainFailedFiles([stored.files[1].relativePath], for: stored.id, noteID: noteID)
+        inbox.markOffered(stored.id)
+        let restored = try #require(makeInbox().pending().first)
+        #expect(restored.importedNoteID == noteID)
+        #expect(restored.files == [stored.files[1]])
+        #expect(inbox.fileURL(for: restored.files[0], in: restored) != nil)
+    }
+
     @Test func pending_sortsByCreation() throws {
         let inbox = makeInbox()
         try inbox.write(item("zweite", at: clock.addingTimeInterval(-10)))

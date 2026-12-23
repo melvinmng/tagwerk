@@ -20,6 +20,8 @@ struct LeftoverSheetTextTests {
         let monday = today.adding(days: 4, calendar: calendar)
         #expect(LeftoverSheetText.moveAllTitle(day: tomorrow, today: today, calendar: calendar) == "Alles auf morgen")
         #expect(LeftoverSheetText.moveAllTitle(day: monday, today: today, calendar: calendar) == "Alles auf Montag")
+        #expect(LeftoverSheetText.forceMoveTitle(day: tomorrow, today: today, calendar: calendar) == "Trotzdem auf morgen")
+        #expect(LeftoverSheetText.forceMoveTitle(day: monday, today: today, calendar: calendar) == "Trotzdem auf Montag")
         #expect(LeftoverSheetText.singleMoveTitle(day: tomorrow, today: today, calendar: calendar) == "Morgen")
         #expect(LeftoverSheetText.freeBlockSubtitle(day: monday, today: today, calendar: calendar)
                 == "Ab Montag, vor der Fälligkeit, ohne Überschneidung")

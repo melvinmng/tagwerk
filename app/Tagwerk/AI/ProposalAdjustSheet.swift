@@ -82,10 +82,12 @@ struct ProposalAdjustSheet: View {
                 await editor?.load()
             }
             .onDisappear {
+                dismissRowUndo()
                 revisionTask?.cancel()
                 revisionTask = nil
             }
         }
+        .undoCapsuleHost(.sheet)
         .presentationDetents([.large])
         .modifier(UITestAppearance())
     }
@@ -127,6 +129,7 @@ struct ProposalAdjustSheet: View {
                     guard !Task.isCancelled else { return }
                     followUp.undoEditor = editor
                     followUp.answerArguments = revised.arguments()
+                    dismissRowUndo()
                     self.editor = revised
                 } else {
                     // Nothing changed: the sentence tells why, the fields and an earlier "Rückgängig" stay as they are.
@@ -144,9 +147,14 @@ struct ProposalAdjustSheet: View {
         }
     }
 
+    private func dismissRowUndo() {
+        if let id = (editor as? ShoppingProposalEditor)?.removalID { environment.undo.dismiss(id) }
+    }
+
     /// "Rückgängig": the fields from before the answer.
     private func undo() {
         guard let previous = followUp.undoEditor else { return }
+        dismissRowUndo()
         editor = previous
         followUp.undoEditor = nil
         followUp.answerArguments = nil

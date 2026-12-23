@@ -82,6 +82,31 @@ public final class ShareInbox {
         }
     }
 
+    /// Preserve the source folder while narrowing the retry to the outstanding files.
+    public func retainFailedFiles(_ paths: Set<String>, for id: UUID, noteID: UUID) throws {
+        try coordinate {
+            guard var item = load(id), item.target == .note,
+                  item.importedNoteID == nil || item.importedNoteID == noteID,
+                  !paths.isEmpty, paths.isSubset(of: Set(item.files.map(\.relativePath))) else {
+                throw Failure.unreadableSource
+            }
+            item.importedNoteID = noteID
+            item.files.removeAll { !paths.contains($0.relativePath) }
+            try save(item)
+        }
+    }
+
+    /// A partially processed list must not offer already added items again.
+    public func retainShoppingLines(_ lines: [String], for id: UUID) throws {
+        try coordinate {
+            guard var item = load(id), item.target == .shopping, !lines.isEmpty else {
+                throw Failure.unreadableSource
+            }
+            item.text = lines.joined(separator: "\n")
+            try save(item)
+        }
+    }
+
     /// Counts one more offer of the item; does nothing for an unknown ID.
     public func markOffered(_ id: UUID) {
         guard fileManager.fileExists(atPath: directory.path) else { return }
@@ -99,6 +124,26 @@ public final class ShareInbox {
             guard var item = load(id) else { return }
             item.offeredCount = 0
             try? save(item)
+        }
+    }
+
+    /// Remove the latest manifest immediately. Keep its folder through the undo window.
+    public func takeForUndo(_ id: UUID) throws -> ShareInboxItem {
+        try coordinate {
+            guard let item = load(id) else { throw Failure.unreadableSource }
+            let folder = folderURL(for: id)
+            if fileManager.fileExists(atPath: folder.path) {
+                try fileManager.setAttributes([.modificationDate: now()], ofItemAtPath: folder.path)
+            }
+            try fileManager.removeItem(at: jsonURL(for: id))
+            return item
+        }
+    }
+
+    public func restore(_ item: ShareInboxItem) throws {
+        try coordinate {
+            guard load(item.id) == nil else { return }
+            try save(item)
         }
     }
 

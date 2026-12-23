@@ -87,6 +87,44 @@ final class ShareInboxModel {
         requestRefresh()
     }
 
+    func discard(_ id: UUID, undo: UndoCenter) {
+        guard let inbox, let snapshot = try? inbox.takeForUndo(id) else { return }
+        if current?.id == id { current = nil }
+        parked.removeAll { $0.id == id }
+        undo.showDeletion(snapshot.title, onExpire: { inbox.remove(id) }) { [weak self, weak undo] in
+            if let undo { self?.restore(snapshot, undo: undo) }
+        }
+    }
+
+    private func restore(_ snapshot: ShareInboxItem, undo: UndoCenter) {
+        guard let inbox else { return }
+        do {
+            try inbox.restore(snapshot)
+            parked = inbox.pending().filter { $0.offeredCount >= ShareInbox.maximumOffers }
+            isPaused = false
+            requestRefresh()
+        } catch {
+            var notice = UndoCenter.Notice(title: snapshot.title) { [weak self, weak undo] in
+                if let undo { self?.restore(snapshot, undo: undo) }
+            }
+            notice.caption = "Speichern fehlgeschlagen. Bitte erneut versuchen."
+            notice.actionTitle = "Erneut versuchen"
+            notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+            notice.onExpire = { inbox.remove(snapshot.id) }
+            undo.show(notice)
+        }
+    }
+
+    func retainShoppingLines(_ lines: [String], for id: UUID) throws {
+        guard let inbox else { throw CocoaError(.fileNoSuchFile) }
+        try inbox.retainShoppingLines(lines, for: id)
+    }
+
+    func retainFailedFiles(_ files: [ShareInboxFile], for id: UUID, noteID: UUID) throws {
+        guard let inbox else { throw CocoaError(.fileNoSuchFile) }
+        try inbox.retainFailedFiles(Set(files.map(\.relativePath)), for: id, noteID: noteID)
+    }
+
     func url(for file: ShareInboxFile, in item: ShareInboxItem) -> URL? {
         inbox?.fileURL(for: file, in: item)
     }

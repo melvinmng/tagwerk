@@ -261,7 +261,10 @@ final class HabitsModel {
     }
 
     func save(_ habit: Habit) { store.save(habit); changedList() }
-    func delete(_ id: UUID) { store.delete(id); changedList() }
+    func delete(_ id: UUID, undo: UndoCenter? = nil) {
+        store.delete(id, undo: undo) { [weak self] in self?.changedList() }
+        changedList()
+    }
     func reorder(_ ids: [UUID]) { store.reorder(ids); changedList() }
     func setPaused(_ id: UUID, _ paused: Bool) {
         store.setPaused(id, paused, today: today, calendar: calendar)

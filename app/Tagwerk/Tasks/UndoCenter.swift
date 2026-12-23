@@ -82,6 +82,34 @@ final class UndoCenter {
         if shown.expiresAt != nil { startTimer(for: shown) }
     }
 
+    func showDeletion(_ title: String, onExpire: @escaping @MainActor () -> Void = {},
+                      restore: @escaping @MainActor () -> Void) {
+        var notice = Notice(title: title, action: restore)
+        notice.caption = "Gelöscht"
+        notice.symbol = "trash.circle.fill"
+        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        notice.onExpire = onExpire
+        show(notice)
+    }
+
+    /// Restore the affected rows in order, preserving unrelated edits and enforcing the original list limit.
+    @discardableResult
+    func removeRows<Element>(_ offsets: IndexSet, from rows: Binding<[Element]>, limit: Int = .max,
+                             title: String) -> UUID? {
+        var current = rows.wrappedValue
+        let removed = offsets.compactMap { index in current.indices.contains(index) ? (index, current[index]) : nil }
+        guard !removed.isEmpty else { return nil }
+        for (index, _) in removed.reversed() { current.remove(at: index) }
+        rows.wrappedValue = current
+        showDeletion(title) {
+            var restored = rows.wrappedValue
+            guard restored.count <= limit - removed.count else { return }
+            for (index, value) in removed { restored.insert(value, at: min(index, restored.count)) }
+            rows.wrappedValue = restored
+        }
+        return notice?.id
+    }
+
     private func startTimer(for notice: Notice) {
         let id = notice.id, duration = notice.duration
         timer = Task { [weak self, sleep] in

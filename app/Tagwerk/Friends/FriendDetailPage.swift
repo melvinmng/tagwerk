@@ -9,6 +9,7 @@ struct FriendDetailPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @State private var contactTarget: FriendContactTarget?
+    @State private var showsRhythm = false
     @State private var showsAllEntries = false
     @State private var note = ""
     @State private var loadedNote = false
@@ -50,6 +51,15 @@ struct FriendDetailPage: View {
     private func page(_ data: FriendDetailData) -> some View {
         List {
             header(data)
+            if showsRhythm { rhythmSection(data) }
+            Section {
+                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
+                    .lineLimit(1...(noteIsFocused ? 8 : 2))
+                    .focused($noteIsFocused)
+                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
+            } header: {
+                Text("Notiz").foregroundStyle(.secondaryText)
+            }
             Section {
                 Button { environment.friends.markSeenToday(friendID) } label: {
                     Label("Heute gesehen", systemImage: "checkmark.circle")
@@ -62,15 +72,6 @@ struct FriendDetailPage: View {
             }
             reminderSection(data)
             historySection
-            Section {
-                TextField("Zum Beispiel: Fragt nach dem Umzug", text: $note, axis: .vertical)
-                    .lineLimit(1...6)
-                    .focused($noteIsFocused)
-                    .accessibilityIdentifier(AccessibilityID.Friends.detailNote)
-            } header: {
-                Text("Notiz").foregroundStyle(.secondaryText)
-            }
-            rhythmSection(data)
             birthdaySection(data)
             Section {
                 if data.isFromContacts {
@@ -114,11 +115,19 @@ struct FriendDetailPage: View {
                 FriendAvatar(thumbnail: data.thumbnail, name: data.name, size: 64)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(data.name).font(.title3.weight(.semibold))
-                    Text(data.circleLine).font(.subheadline).foregroundStyle(.secondaryText)
                     FriendLampBadge(level: data.level)
                 }
             }
             .accessibilityElement(children: .combine)
+            Button { showsRhythm.toggle() } label: {
+                HStack {
+                    Text(data.circleLine)
+                    Spacer()
+                    Image(systemName: showsRhythm ? "chevron.up" : "chevron.down")
+                }
+            }
+            .accessibilityIdentifier("friends.editRhythm")
+            .accessibilityValue(showsRhythm ? Text("Geöffnet") : Text("Geschlossen"))
             Text(data.statusLine)
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
@@ -211,9 +220,11 @@ struct FriendDetailPage: View {
                         if !row.note.isEmpty { Text(row.note).font(.subheadline).foregroundStyle(.secondaryText) }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) { environment.friendsStore.deleteContact(row.id) } label: {
+                    Button(role: .destructive) { environment.friendsStore.deleteContact(row.id, undo: environment.undo) } label: {
                         Label("Löschen", systemImage: "trash")
                     }
                 }
@@ -272,7 +283,7 @@ struct FriendDetailPage: View {
     private func deletePerson() {
         loadedNote = false
         isDeleting = true
-        environment.friendsStore.deleteFriend(friendID)
+        environment.friendsStore.deleteFriend(friendID, undo: environment.undo)
         if case .friend(friendID)? = environment.pluginPath.last { environment.pluginPath.removeLast() }
     }
 

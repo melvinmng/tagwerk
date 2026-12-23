@@ -27,7 +27,7 @@ struct ShareView: View {
             .navigationTitle("In Tagwerk sichern")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if model.state == .ready || model.state == .saving {
+                if model.state == .ready {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Abbrechen") { model.cancel() }
                     }
@@ -44,7 +44,10 @@ struct ShareView: View {
     private var form: some View {
         Form {
             Section {
-                preview
+                if model.thumbnail != nil || model.hostText != nil || model.hasFiles || model.payload?.mail != nil { preview }
+                TextField("Titel", text: $model.title)
+                    .font(.headline)
+                    .disabled(model.state == .saving)
             }
             Section {
                 tiles
@@ -53,18 +56,30 @@ struct ShareView: View {
             } footer: {
                 hints
             }
-            Section {
-                TextField("Titel", text: $model.title)
-            }
+            .disabled(model.state == .saving)
         }
         .safeAreaInset(edge: .bottom) {
-            Button {
-                Task { await model.save() }
-            } label: {
-                Text("Sichern").frame(maxWidth: .infinity, minHeight: 32)
+            VStack(spacing: 6) {
+                if dropsFiles {
+                    Label("Nicht übernommene Dateien: \(model.fileNames.count)", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                    if targets.contains(.note) {
+                        Button("Als Notiz mit Dateien") { model.target = .note }
+                    }
+                }
+                Button {
+                    Task { await model.save() }
+                } label: {
+                    Group {
+                        if model.state == .saving { ProgressView() }
+                        else if dropsFiles { Text("Ohne Dateien sichern") }
+                        else { Text("Sichern") }
+                    }.frame(maxWidth: .infinity, minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!model.canSave)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!model.canSave || model.state == .saving)
+            .disabled(model.state == .saving)
             .padding(.horizontal)
             .padding(.vertical, 8)
             .background(.bar)
@@ -75,10 +90,12 @@ struct ShareView: View {
 
     private var targets: [ShareTarget] { model.payload?.availableTargets ?? [] }
 
-    /// One row of tiles; from the accessibility sizes on two columns, so the names stay readable.
+    private var dropsFiles: Bool {
+        model.hasFiles && model.target != .note && model.target != .recipe
+    }
+
     private var tiles: some View {
-        let columnCount = dynamicTypeSize >= .accessibility1 ? 2 : max(targets.count, 1)
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: columnCount)
+        let columns = [GridItem(.adaptive(minimum: dynamicTypeSize.isAccessibilitySize ? 170 : 104), spacing: 8)]
         return LazyVGrid(columns: columns, spacing: 8) {
             ForEach(targets, id: \.self) { target in
                 tile(for: target)
@@ -94,10 +111,9 @@ struct ShareView: View {
         } label: {
             VStack(spacing: 4) {
                 Image(systemName: ShareSheetText.symbol(for: target)).font(.title3)
-                Text(Self.tileName(of: target, among: targets.count))
+                Text(Self.name(of: target))
                     .font(.caption.weight(.medium))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
@@ -106,6 +122,9 @@ struct ShareView: View {
                         in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(isSelected ? Color.accentColor : .clear, lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .overlay(alignment: .topTrailing) {
+            if isSelected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).padding(5) }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Self.name(of: target))
@@ -117,9 +136,9 @@ struct ShareView: View {
     @ViewBuilder
     private var hints: some View {
         let lines = ShareSheetText.hints(target: model.target, hasFiles: model.hasFiles, hasText: model.hasText, hasURL: model.hasURL)
-        if !lines.isEmpty {
+        if lines.contains(where: { $0 != .filesDropped }) {
             VStack(alignment: .leading, spacing: 4) {
-                ForEach(lines, id: \.self) { hint in
+                ForEach(lines.filter { $0 != .filesDropped }, id: \.self) { hint in
                     Text(Self.text(of: hint))
                 }
             }
@@ -128,18 +147,15 @@ struct ShareView: View {
 
     // MARK: Confirmation
 
-    /// Names the target, so it is clear where the item went; a tap closes the sheet right away.
     private func confirmation(for target: ShareTarget) -> some View {
-        Button {
-            model.finish()
-        } label: {
-            ContentUnavailableView {
-                Label(Self.confirmationTitle(of: target), systemImage: "checkmark.circle")
-            } description: {
-                Text("Tagwerk zeigt es dir beim nächsten Öffnen.")
-            }
+        ContentUnavailableView {
+            Label("In Tagwerk vorgemerkt", systemImage: "checkmark.circle")
+        } description: {
+            Text(Self.name(of: target)).bold()
+            Text("Beim nächsten Öffnen in Tagwerk prüfen und speichern.")
+        } actions: {
+            Button("Fertig") { model.finish() }.buttonStyle(.borderedProminent)
         }
-        .buttonStyle(.plain)
     }
 
     // MARK: Preview
@@ -153,7 +169,6 @@ struct ShareView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(model.title).font(.headline).lineLimit(2)
                 if let host = model.hostText {
                     Text(host).font(.subheadline).foregroundStyle(.secondaryText)
                 } else if !model.fileNames.isEmpty {
@@ -174,21 +189,6 @@ struct ShareView: View {
         case .shopping: String(localized: "Einkauf")
         case .recipe: String(localized: "Rezept")
         case .mailTask: String(localized: "Mail zu Aufgabe")
-        }
-    }
-
-    /// The name on a tile: with five tiles in one row "Mail zu Aufgabe" does not fit, so it reads "Mail".
-    static func tileName(of target: ShareTarget, among count: Int) -> String {
-        target == .mailTask && count >= 5 ? String(localized: "Mail") : name(of: target)
-    }
-
-    static func confirmationTitle(of target: ShareTarget) -> String {
-        switch target {
-        case .task: String(localized: "Als Aufgabe gesichert")
-        case .note: String(localized: "Als Notiz gesichert")
-        case .shopping: String(localized: "Für die Einkaufsliste gesichert")
-        case .recipe: String(localized: "Als Rezept gesichert")
-        case .mailTask: String(localized: "Mail gesichert")
         }
     }
 

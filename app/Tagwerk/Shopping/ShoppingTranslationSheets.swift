@@ -78,12 +78,14 @@ struct ShoppingTranslationResultSheet: View {
             List {
                 if !applicable.isEmpty {
                     Section {
+                        translationNotice
                         ForEach(applicable) { change in row(change) }
                     } header: {
                         Text("\(selected.count) von \(applicable.count) Artikeln · \(ShoppingTranslationModel.languageName(language))")
                             .foregroundStyle(.secondaryText)
                     }
                 }
+                if applicable.isEmpty { Section { translationNotice } }
                 if !blocked.isEmpty {
                     Section {
                         ForEach(blocked) { change in
@@ -103,17 +105,6 @@ struct ShoppingTranslationResultSheet: View {
                     }
                 }
                 if draft.hasFollowUp { followUpSection }
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Mengen bleiben, wie sie sind. Die Namen ändern sich in Apple Erinnerungen; in einer geteilten Liste sehen auch die anderen die neuen Namen.")
-                        if preview.leftOut > 0 {
-                            Text("\(preview.leftOut) weitere Artikel: danach noch einmal über „•••“ übersetzen.")
-                        }
-                    }
-                    .font(.footnote).foregroundStyle(Color.secondaryText)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-                }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Übersetzung")
@@ -136,6 +127,16 @@ struct ShoppingTranslationResultSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private var translationNotice: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Mengen bleiben, wie sie sind. Die Namen ändern sich in Apple Erinnerungen; in einer geteilten Liste sehen auch die anderen die neuen Namen.")
+            if preview.leftOut > 0 {
+                Text("\(preview.leftOut) weitere Artikel: danach noch einmal über „•••“ übersetzen.")
+            }
+        }
+        .font(.footnote).foregroundStyle(Color.secondaryText)
+    }
+
     private func row(_ change: ShoppingTranslationPlan.Change) -> some View {
         let isOn = !deselected.contains(change.id)
         return VStack(alignment: .leading, spacing: 4) { Button {
@@ -145,9 +146,8 @@ struct ShoppingTranslationResultSheet: View {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(change.newName).foregroundStyle(.primary)
-                    // A deselected item stays as it is: the row says so, like "abgewählt, bleibt „Sahne“" in the mockup.
-                    Text(isOn ? change.oldName : String(localized: "\(change.oldName) · abgewählt, bleibt „\(change.oldName)“"))
+                    Text(isOn ? change.newName : change.oldName).foregroundStyle(.primary)
+                    Text(isOn ? change.oldName : String(localized: "Bleibt unverändert · Vorschlag „\(change.newName)“"))
                         .font(.subheadline).foregroundStyle(Color.secondaryText)
                 }
                 Spacer(minLength: 8)
@@ -189,7 +189,10 @@ struct ShoppingTranslationResultSheet: View {
 
     /// "Äpfel wird Apples, ausgewählt"
     static func accessibilityLabel(_ change: ShoppingTranslationPlan.Change, isSelected: Bool) -> String {
-        let state = isSelected ? String(localized: "ausgewählt") : String(localized: "nicht ausgewählt")
+        if !isSelected {
+            return String(localized: "„\(change.oldName)“ bleibt unverändert, Vorschlag „\(change.newName)“, nicht ausgewählt")
+        }
+        let state = String(localized: "ausgewählt")
         return String(localized: "\(change.oldName) wird \(change.newName), \(state)")
     }
 

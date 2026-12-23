@@ -81,11 +81,16 @@ final class ProjectProgressUITests: ProjectProgressUITestCase {
     func testProjectPageShowsChartCountsAndOpenItems() {
         openOverview()
         openProject("Beispiel-Projekt")
-        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.chart].firstMatch.waitForExistence(timeout: Self.timeout),
-                      "The weekly chart is missing")
-        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.figures].firstMatch.exists, "The figures are missing")
-        // The blocked issue and the overdue one are open items of the demo project, below the time section: scroll to them.
-        scrollTo(app.descendants(matching: .any)["App-Sperre im Fokus-Modus"].firstMatch, what: "App-Sperre im Fokus-Modus")
+        XCTAssertTrue(app.descendants(matching: .any)[AccessibilityID.ProjectProgress.figures].firstMatch.waitForExistence(timeout: Self.timeout),
+                      "The figures are missing")
+        let chart = app.descendants(matching: .any)[AccessibilityID.ProjectProgress.chart].firstMatch
+        scrollTo(chart, what: "The weekly chart")
+        waitUntilScreenIsStable()
+        let shortcut = app.buttons["project.showOpen"]
+        dragUntilClearOfBars(shortcut, towardsTopWhileAbsent: true, what: "The shortcut to open items")
+        shortcut.tap()
+        let blocked = app.descendants(matching: .any)["App-Sperre im Fokus-Modus"].firstMatch
+        eventually("The shortcut did not reach the blocked issue") { blocked.exists && blocked.isHittable }
         XCTAssertTrue(app.staticTexts["Blockiert"].firstMatch.exists || app.staticTexts["BLOCKIERT"].firstMatch.exists,
                       "The group of blocked items is missing")
     }

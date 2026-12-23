@@ -1,53 +1,49 @@
 import SwiftUI
 import TagwerkCore
 
-/// Today's water as a ring, buttons for the quick amounts and the Digital Crown for any amount in steps of 50 ml.
+/// Today's water as a progress bar, buttons for the quick amounts and the Digital Crown for any amount in steps of 50 ml.
 struct WaterView: View {
     @Environment(WatchStore.self) private var store
     @State private var crownAmount = 250.0
 
     var body: some View {
-        let water = store.display()?.water
+        let snapshot = store.display()
+        let water = snapshot?.water
         ScrollView {
             VStack(spacing: 8) {
-                UndoRow()
+                if store.isStale() { SnapshotHint(snapshot: snapshot) }
                 if let water {
-                    ring(water)
-                    HStack {
-                        ForEach(water.quickAmounts, id: \.self) { amount in
-                            Button("+\(amount)") { store.logWater(milliliters: amount) }
-                        }
+                    if !store.isStale() {
+                        Text("\(WatchComplicationText.liters(milliliters: water.milliliters)) von \(WatchComplicationText.liters(milliliters: water.goalMilliliters))")
+                            .font(.footnote).monospacedDigit()
+                        ProgressView(value: WatchComplicationText.fraction(done: water.milliliters, goal: water.goalMilliliters))
+                            .tint(.blue)
+                            .accessibilityLabel("Wasser heute")
                     }
+                    ViewThatFits(in: .horizontal) {
+                        HStack { quickButtons(water) }.fixedSize(horizontal: true, vertical: false)
+                        VStack { quickButtons(water) }
+                    }
+                    Text("Krone für andere Menge drehen").font(.footnote).foregroundStyle(.secondary)
                     Button {
                         store.logWater(milliliters: Int(crownAmount))
                     } label: {
-                        Label("\(Int(crownAmount)) ml", systemImage: "digitalcrown.horizontal.arrow.clockwise")
+                        Text("+\(Int(crownAmount)) ml erfassen")
                     }
                     .focusable()
                     .digitalCrownRotation($crownAmount, from: 50, through: 1000, by: 50, sensitivity: .medium,
                                           isContinuous: false, isHapticFeedbackEnabled: true)
-                } else {
-                    Text("Öffne Tagwerk auf dem iPhone").font(.footnote).foregroundStyle(.secondary)
                 }
                 SyncHint()
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { UndoRow().background(.black) }
         .navigationTitle("Wasser")
     }
 
-    private func ring(_ water: WatchWater) -> some View {
-        let fraction = WatchComplicationText.fraction(done: water.milliliters, goal: water.goalMilliliters)
-        return ZStack {
-            Circle().stroke(Color.blue.opacity(0.25), lineWidth: 8)
-            Circle().trim(from: 0, to: fraction).stroke(Color.blue, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
-            VStack(spacing: 0) {
-                Text(WatchComplicationText.liters(milliliters: water.milliliters)).font(.headline)
-                Text("von \(WatchComplicationText.liters(milliliters: water.goalMilliliters))").font(.footnote).foregroundStyle(.secondary)
-            }
+    private func quickButtons(_ water: WatchWater) -> some View {
+        ForEach(water.quickAmounts, id: \.self) { amount in
+            Button("+\(amount) ml") { store.logWater(milliliters: amount) }
         }
-        .frame(width: 96, height: 96)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Wasser heute"))
-        .accessibilityValue(Text("\(WatchComplicationText.liters(milliliters: water.milliliters)) von \(WatchComplicationText.liters(milliliters: water.goalMilliliters))"))
     }
 }

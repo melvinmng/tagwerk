@@ -50,6 +50,18 @@ struct VoiceModeMachineTests {
 
     // MARK: Countdown
 
+    @Test func reviewingCountdownKeepsTheCorrectionAndCancelsSending() {
+        var machine = listening()
+        machine.heard(final: "Um vier", volatile: "nein um fünf", now: at(1))
+        _ = machine.tick(now: at(1.7))
+        #expect(machine.phase == .countdown(deadline: at(3)))
+        let effects = machine.doNotSend()
+        #expect(effects == [.cancelListening, .moveToDraft("Um vier nein um fünf"), .endSession])
+        #expect(machine.tick(now: at(4)).isEmpty)
+        #expect(machine.recognizerFinished(text: "Um vier", now: at(5)).isEmpty)
+        #expect(machine.phase == .ended)
+    }
+
     @Test func pauseAfterText_startsCountdown_thenFinalizes() {
         var machine = listening()
         machine.heard(final: "Leg die Mail auf sechzehn Uhr", volatile: "", now: at(1))

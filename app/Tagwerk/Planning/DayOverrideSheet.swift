@@ -27,10 +27,19 @@ struct DayOverrideSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Label(day.startDate(in: calendar).formatted(date: .complete, time: .omitted), systemImage: "calendar")
+                    .font(.headline)
                 Toggle("Freier Tag", isOn: $isOff)
                 if !isOff {
                     DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
                     DatePicker("Ende", selection: $end, displayedComponents: .hourAndMinute)
+                    let duration = minutes(end) - minutes(start)
+                    if duration > 0 {
+                        LabeledContent("Dauer", value: CapacityText.duration(duration))
+                    } else {
+                        Label("Das Ende muss nach dem Beginn liegen.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.redText)
+                    }
                 }
                 Section {
                     Button("Auf Wochenplan zurücksetzen") {
@@ -53,7 +62,7 @@ struct DayOverrideSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
     private func minutes(_ date: Date) -> Int {
@@ -88,6 +97,11 @@ struct BlockSheet: View {
                 Text(task.title).font(.headline)
                 DatePicker("Beginn", selection: $start, displayedComponents: .hourAndMinute)
                 EstimateField(minutes: $minutes)
+                let end = start.addingTimeInterval(TimeInterval(minutes ?? 60) * 60)
+                LabeledContent("Ende", value: end.formatted(date: .abbreviated, time: .shortened))
+                if minutes == nil {
+                    Text("Ohne Angabe gelten 60 Minuten.").font(.footnote).foregroundStyle(.secondaryText)
+                }
             }
             .environment(\.calendar, calendar)
             .navigationTitle("Zeitblock")

@@ -43,6 +43,8 @@ struct ShoppingItemSheet: View {
                         }
                         Text(environment.shoppingCategories.otherName()).tag(UUID?.none)
                     }
+                } header: {
+                    Text("Für alle Artikel „\(name)“")
                 } footer: {
                     Text("Die Kategorie gilt für jeden Artikel mit diesem Namen.")
                 }

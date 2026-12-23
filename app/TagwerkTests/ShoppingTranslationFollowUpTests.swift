@@ -34,6 +34,13 @@ struct ShoppingTranslationFollowUpTests {
         try plan.changes(translations: [(0, "Apples"), (1, "Carrots"), (2, "Milk 1,5%")])
     }
 
+    @Test func deselectedTranslationAnnouncesTheUnchangedName() throws {
+        let changes = try firstChanges()
+        let change = try #require(changes.first { $0.oldName == "Äpfel" })
+        let label = ShoppingTranslationResultSheet.accessibilityLabel(change, isSelected: false)
+        #expect(label == "„Äpfel“ bleibt unverändert, Vorschlag „Apples“, nicht ausgewählt")
+    }
+
     // MARK: Translator
 
     @Test func revise_requiresCurrentSortConsent() async throws {

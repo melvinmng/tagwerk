@@ -263,7 +263,7 @@ struct TaskListView: View {
                 }
             }
             .sheet(item: $planningDateFor) { item in
-                RescheduleDateSheet(item: item, calendar: model.calendar, now: model.now()) { day in
+                RescheduleDateSheet(item: item, planning: true, calendar: model.calendar, now: model.now()) { day in
                     Task { await environment.planning.assign(item.id, to: PlanDay(day)) }
                 }
             }
@@ -524,28 +524,32 @@ struct TaskListView: View {
             .accessibilityValue("Stand \(since.formatted(.dateTime.day().month(.wide).hour().minute()))")
             .accessibilityHint("Zeigt Details")
             .popover(isPresented: $showsOfflineInfo) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label(gitHubOfflineReason == nil ? "GitHub offline" : "GitHub nicht erreichbar",
-                          systemImage: "icloud.slash").font(.headline)
-                    Text("Stand \(since.formatted(.dateTime.day().month().hour().minute()))")
-                    if let reason = gitHubOfflineReason {
-                        Text(reason).font(.subheadline)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(gitHubOfflineReason == nil ? "GitHub offline" : "GitHub nicht erreichbar",
+                              systemImage: "icloud.slash").font(.headline)
+                        Text("Stand \(since.formatted(.dateTime.day().month().hour().minute()))")
+                        if let reason = gitHubOfflineReason {
+                            Text(reason).font(.subheadline)
+                        }
+                        Text("GitHub-Aufgaben sind nur lesbar, bis GitHub wieder antwortet.")
+                            .font(.subheadline).foregroundStyle(.secondaryText)
+                        Text("Warte-Vermerke lassen sich weiter ändern.")
+                            .font(.subheadline).foregroundStyle(.secondaryText)
+                        Button("Erneut versuchen") {
+                            showsOfflineInfo = false
+                            Task { await model.reload(only: [.github]) }
+                        }
+                        .buttonStyle(.borderedProminent)
                     }
-                    Text("GitHub-Aufgaben sind nur lesbar, bis GitHub wieder antwortet.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                    Text("Warte-Vermerke lassen sich weiter ändern.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                    Button("Erneut versuchen") {
-                        showsOfflineInfo = false
-                        Task { await model.reload(only: [.github]) }
-                    }
-                    .buttonStyle(.borderedProminent)
+                    // Popovers size to their first line; let every text wrap instead of truncating.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding()
+                    .frame(maxWidth: 340, alignment: .leading)
                 }
-                // Popovers size to their first line; let every text wrap instead of truncating.
-                .fixedSize(horizontal: false, vertical: true)
-                .padding()
-                .frame(width: 300, alignment: .leading)
-                .presentationCompactAdaptation(.popover)
+                .frame(idealWidth: 340, idealHeight: 360)
+                .presentationCompactAdaptation(.sheet)
+                .presentationDetents([.medium, .large])
             }
         }
     }

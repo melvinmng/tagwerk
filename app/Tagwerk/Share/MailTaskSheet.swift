@@ -10,9 +10,11 @@ struct MailTaskSheet: View {
     let onContinue: () -> Void
     /// Offered by shared items; the clipboard route has nothing to discard.
     var onDiscard: (() -> Void)?
-    /// The mail text is expanded in the card ("mehr").
+    /// Whether the card shows the full message instead of the excerpt.
     @State private var showsFullBody = false
     @FocusState private var followUpFocused: Bool
+
+    @State private var showsMail = false
 
     private var calendar: Calendar { environment.planning.calendar }
     /// Light purple behind a proposed field; a fill, so it does not carry any text.
@@ -61,18 +63,22 @@ struct MailTaskSheet: View {
     /// One section: subject, sender and date, the first lines of the mail, and the button for the summary.
     private var mailCard: some View {
         Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject).font(.headline)
-                if let byline {
-                    Text(byline).font(.subheadline).foregroundStyle(.secondaryText)
-                }
+            DisclosureGroup(isExpanded: $showsMail) {
                 if !model.bodyText.isEmpty { bodyText }
+                summaryControl
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject)
+                        .font(.headline).lineLimit(showsMail ? nil : 2)
+                    if let byline {
+                        Text(byline).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(showsMail ? nil : 2)
+                    }
+                }
             }
-            summaryControl
         } footer: {
             if case .failed(let message) = model.phase {
                 Text(message).foregroundStyle(.redText)
-            } else if environment.settings.mailSummaryConsent {
+            } else if showsMail && environment.settings.mailSummaryConsent {
                 Text("Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.")
             }
         }
@@ -84,31 +90,22 @@ struct MailTaskSheet: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The start of the mail, an ellipsis and the word "mehr" in bold.
-    private var truncatedBody: AttributedString {
-        var text = AttributedString(model.bodyPreview + "… ")
-        var more = AttributedString(String(localized: "mehr"))
-        more.inlinePresentationIntent = .stronglyEmphasized
-        text.append(more)
-        return text
-    }
-
-    @ViewBuilder
     private var bodyText: some View {
-        if showsFullBody || !model.bodyIsTruncated {
-            // The card does not scroll; a long mail ends with an ellipsis after twelve lines.
+        VStack(alignment: .leading, spacing: 8) {
+            if model.bodyIsTruncated {
+                Button {
+                    showsFullBody.toggle()
+                } label: {
+                    if showsFullBody { Text("Weniger anzeigen") }
+                    else { Text("Ganze Mail anzeigen") }
+                }.buttonStyle(.borderless)
+            }
             Text(showsFullBody ? model.bodyText : model.bodyPreview)
                 .font(.footnote)
-                .lineLimit(12)
-                .padding(.top, 4)
-        } else {
-            Text(truncatedBody)
-                .font(.footnote)
-                .padding(.top, 4)
-                .onTapGesture { showsFullBody = true }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(named: Text("mehr")) { showsFullBody = true }
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
+        .padding(.top, 4)
     }
 
     @ViewBuilder

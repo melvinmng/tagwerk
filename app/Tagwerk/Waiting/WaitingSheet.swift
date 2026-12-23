@@ -139,6 +139,12 @@ struct WaitingFormSections: View {
         }
 
         Section {
+            TextField("Worauf wartest du?", text: $model.note)
+        } header: {
+            Text("Worauf (optional)").foregroundStyle(.secondaryText)
+        }
+
+        Section {
             WaitingChips {
                 ForEach(model.quickChoices) { quick in
                     let isSelected = model.isSelected(quick)
@@ -163,12 +169,6 @@ struct WaitingFormSections: View {
             WrappingTextLabel(text: model.hint, style: .footnote, color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
         } header: {
             Text("Nachfassen am").foregroundStyle(.secondaryText)
-        }
-
-        Section {
-            TextField("Worauf wartest du?", text: $model.note)
-        } header: {
-            Text("Worauf (optional)").foregroundStyle(.secondaryText)
         }
     }
 

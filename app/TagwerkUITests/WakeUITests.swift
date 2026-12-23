@@ -6,7 +6,10 @@ final class WakeUITests: UITestCase {
         let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
         XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
         alarm.tap()
-        tapButton("Neuer Wecker")
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
         XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
     }
 
@@ -57,13 +60,6 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.buttons["Neuer Wecker"].waitForExistence(timeout: Self.timeout))
     }
 
-    private func fullSwipeLeft(_ row: XCUIElement) {
-        waitUntilScreenIsStable()
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: 0.5))
-        let end = row.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
-    }
-
     func testDeleteAlarmsByMenuAndFullSwipe() {
         openEditor()
         for useMenu in [true, false] {
@@ -89,6 +85,12 @@ final class WakeUITests: UITestCase {
             }
             let action = useMenu ? "context menu" : "full swipe"
             eventually("The alarm should disappear after deletion via the \(action)") { !row.exists }
+            tapButton("Rückgängig")
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Undo should restore the disabled alarm")
+            let restored = app.cells.containing(alarm).firstMatch
+            waitUntilScreenIsStable()
+            fullSwipeLeft(restored)
+            eventually("The restored alarm should be removable again") { !row.exists }
         }
     }
 

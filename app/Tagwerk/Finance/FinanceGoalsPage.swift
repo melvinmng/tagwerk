@@ -21,7 +21,7 @@ struct FinanceGoalsPage: View {
                     Button { sheet = Sheet(recordID: goal.id) } label: { row(goal, model: model) }
                         .accessibilityIdentifier("financeGoals.goal.\(goal.title)")
                         .swipeActions {
-                            Button(role: .destructive) { model.store.deleteGoal(goal.id) } label: { Label("Löschen", systemImage: "trash") }
+                            Button(role: .destructive) { model.store.deleteGoal(goal.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }
                         }
                 }
                 Button { sheet = Sheet(recordID: nil) } label: { Label("Sparziel hinzufügen", systemImage: "plus.circle") }
@@ -30,17 +30,26 @@ struct FinanceGoalsPage: View {
         }
         .navigationTitle("Sparziele")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Sparziel hinzufügen", identifier: "financeGoals.add.toolbar") {
+                    sheet = Sheet(recordID: nil)
+                }
+            }
+        }
         .sheet(item: $sheet) { FinanceGoalSheet(recordID: $0.recordID) }
     }
 
     private func row(_ goal: FinanceGoalRecord, model: FinanceModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
+            let tracked = model.trackedGoal(goal)
             Text(verbatim: goal.title).font(.headline)
+            if let tracked { goalStatus(tracked.status) }
             if let date = FinanceDay(key: goal.targetDayKey) {
                 Text("\(FinanceText.amount(goal.targetCents)) bis \(FinanceText.fullDate(date, calendar: model.calendar))")
                     .foregroundStyle(.secondaryText)
             }
-            if let tracked = model.trackedGoal(goal) {
+            if let tracked {
                 // ProgressView expects a floating-point fraction, never a floating-point amount.
                 ProgressView(value: NSDecimalNumber(decimal: tracked.progress).doubleValue) {
                     Text(verbatim: tracked.progress.formatted(.percent.precision(.fractionLength(0))))
@@ -48,8 +57,8 @@ struct FinanceGoalsPage: View {
                 Text("\(FinanceText.forecastAmount(tracked.saved)) bisher gespart")
                 if !tracked.status.isReached && !tracked.status.isDue {
                     Text("\(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
+                    LabeledContent("Monatlich geplant", value: FinanceText.forecastAmount(tracked.assignedPerMonth))
                 }
-                goalStatus(tracked.status)
             }
         }
         .padding(.vertical, 4)

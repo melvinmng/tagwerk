@@ -23,11 +23,12 @@ struct VoiceModePanel: View {
             if showsExchange {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        lastExchange
                         pendingCards
+                        lastExchange
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .id(assistant.conversation?.pendingActions.first?.id)
             }
             controls
         }
@@ -42,15 +43,15 @@ struct VoiceModePanel: View {
     }
 
     private var header: some View {
-        HStack {
-            Label("Sprechmodus", systemImage: "sparkles").font(.headline)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Sprechmodus", systemImage: "sparkles").font(.headline)
+                Text(contextText).font(.caption).foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer()
             Button("Beenden") { mode.end() }.buttonStyle(.bordered)
         }
-        .overlay(alignment: .bottomLeading) {
-            Text(contextText).font(.caption).foregroundStyle(.secondaryText).offset(y: 18)
-        }
-        .padding(.bottom, 14)
     }
 
     @ViewBuilder
@@ -73,7 +74,7 @@ struct VoiceModePanel: View {
                     HStack {
                         Label("Sendet in \(mode.remaining()) s", systemImage: "timer").font(.subheadline).foregroundStyle(.secondaryText)
                         Spacer()
-                        Button("Nicht senden") { mode.doNotSend() }.buttonStyle(.borderedProminent)
+                        reviewButton
                     }
                 }
             }
@@ -83,7 +84,7 @@ struct VoiceModePanel: View {
                 HStack {
                     Label("Sendet …", systemImage: "arrow.up.circle").font(.subheadline).foregroundStyle(.secondaryText)
                     Spacer()
-                    Button("Nicht senden") { mode.doNotSend() }.buttonStyle(.borderedProminent)
+                    reviewButton
                 }
             }
         case .sending:
@@ -114,6 +115,7 @@ struct VoiceModePanel: View {
             .font(.title3)
             .foregroundStyle(text.isEmpty ? Color.secondaryText : Color.primary)
             .lineLimit(4)
+            .truncationMode(.head)
     }
 
     private func status(_ text: String, symbol: String, tint: Color) -> some View {
@@ -158,12 +160,27 @@ struct VoiceModePanel: View {
         }
     }
 
+    private var reviewButton: some View {
+        Button("Pausieren und prüfen") { mode.doNotSend() }
+            .buttonStyle(.borderedProminent)
+            .accessibilityHint("Nicht senden. Text im Chatentwurf prüfen.")
+    }
+
+    private var reviewingSpeech: Bool {
+        switch mode.phase {
+        case .countdown, .finalizing: true
+        default: false
+        }
+    }
+
     private var controls: some View {
         HStack(spacing: 12) {
             primaryControl
             Spacer()
-            Button { mode.typeInstead() } label: { Label("Tippen", systemImage: "keyboard") }
-                .buttonStyle(.bordered)
+            if !reviewingSpeech {
+                Button { mode.typeInstead() } label: { Label("Tippen", systemImage: "keyboard") }
+                    .buttonStyle(.bordered)
+            }
             Button(action: onShowHistory) { Label("Verlauf", systemImage: "text.bubble") }
                 .buttonStyle(.bordered)
         }
@@ -178,7 +195,7 @@ struct VoiceModePanel: View {
         case .paused:
             Button { mode.resume() } label: { Label("Weiter", systemImage: "play.fill") }
                 .buttonStyle(.borderedProminent)
-        case .starting, .listening, .countdown:
+        case .starting, .listening:
             Button { mode.pause() } label: { Label("Pause", systemImage: "pause.fill") }
                 .buttonStyle(.bordered)
         default:
@@ -204,7 +221,7 @@ struct VoiceModeExplanation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Sprechmodus", systemImage: "waveform").font(.subheadline.weight(.semibold))
-            Text("Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Bis dahin kannst du „Nicht senden“ tippen. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.")
+            Text("Tagwerk hört zu und sendet, was du sagst, nach einer kurzen Pause an ChatGPT. Mit „Pausieren und prüfen“ stoppst du den Versand und öffnest den Entwurf. Die Antwort wird vorgelesen, danach hört Tagwerk wieder zu.")
                 .font(.footnote).foregroundStyle(.secondaryText)
             Text("Der Ton wird auf dem iPhone in Text umgewandelt. Änderungen führt Tagwerk erst aus, wenn du sie bestätigst.")
                 .font(.footnote).foregroundStyle(.secondaryText)

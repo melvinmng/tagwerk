@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Tagwerk
 
@@ -23,6 +24,18 @@ struct UndoCenterTests {
     }
 
     @MainActor final class Counter { var count = 0 }
+
+    @Test func removedRowsReturnInOrderWithoutReplacingEdits() {
+        let center = makeCenter(timers: false)
+        let log = SpokenLog()
+        log.lines = ["A", "B", "C", "D"]
+        let rows = Binding(get: { log.lines }, set: { log.lines = $0 })
+        center.removeRows(IndexSet([0, 2]), from: rows, title: "Test")
+        #expect(log.lines == ["B", "D"])
+        log.lines[0] = "Edited"
+        center.perform()
+        #expect(log.lines == ["A", "Edited", "C", "D"])
+    }
 
     @Test func show_replacesTheNoticeAndTheOlderTimerDoesNotCloseTheNewOne() async {
         let center = makeCenter()

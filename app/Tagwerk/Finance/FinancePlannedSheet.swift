@@ -27,7 +27,18 @@ struct FinancePlannedSheet: View {
                 }
                 MoneyField(title: Text("Betrag"), text: $amount, identifier: "financePlanned.amount")
                 DatePicker("Datum", selection: $date, displayedComponents: .date)
-                Toggle("Mitrechnen", isOn: $draft.isIncluded)
+                Toggle("In Prognose einbeziehen", isOn: $draft.isIncluded)
+                if !draft.isIncluded {
+                    Text("Nicht berücksichtigt").foregroundStyle(.secondaryText)
+                } else if let cents = MoneyField.cents(from: amount, allowsNegative: false), cents > 0 {
+                    let sign = draft.direction == .expense ? "−" : "+"
+                    LabeledContent {
+                        Text(verbatim: sign + FinanceText.amount(cents)).bold().monospacedDigit()
+                    } label: {
+                        Text(date, style: .date)
+                    }
+                    .listRowBackground(Color.accentColor.opacity(0.10))
+                }
                 TextField("Notiz", text: $draft.note, axis: .vertical)
             }
             .environment(\.calendar, model.calendar)

@@ -17,40 +17,44 @@ struct NoteFormattingBar: View {
     var canCreateTask = false
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                button(.heading, symbol: "textformat.size", label: "Überschrift")
-                button(.bold, symbol: "bold", label: "Fettschrift")
-                button(.italic, symbol: "italic", label: "Kursiv")
-                button(.list, symbol: "list.bullet", label: "Liste")
-                button(.checkbox, symbol: "checklist", label: "Checkbox")
-                if let onTask {
-                    Button(action: onTask) {
-                        Label("Als Aufgabe", systemImage: "plus.circle")
-                            .font(.subheadline.weight(.medium))
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
+        HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    button(.heading, symbol: "textformat.size", label: "Überschrift")
+                    button(.bold, symbol: "bold", label: "Fettschrift")
+                    button(.italic, symbol: "italic", label: "Kursiv")
+                    button(.list, symbol: "list.bullet", label: "Liste")
+                    button(.checkbox, symbol: "checklist", label: "Checkbox")
+                    if let onTask {
+                        Button(action: onTask) {
+                            Label("Als Aufgabe", systemImage: "plus.circle")
+                                .font(.subheadline.weight(.medium))
+                                .padding(.horizontal, 10)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .disabled(!canCreateTask)
+                        .accessibilityIdentifier(AccessibilityID.NoteEditor.checkboxTaskButton)
                     }
-                    .disabled(!canCreateTask)
-                    .accessibilityIdentifier(AccessibilityID.NoteEditor.checkboxTaskButton)
-                }
-                if isInTable {
-                    Button(action: onTable) {
-                        Image(systemName: "tablecells").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    if isInTable {
+                        Button(action: onTable) {
+                            Image(systemName: "tablecells").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Tabelle bearbeiten")
+                        .accessibilityIdentifier(AccessibilityID.NoteEditor.tableButton)
+                    } else if let attachments {
+                        attachments.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Tabelle bearbeiten")
-                    .accessibilityIdentifier(AccessibilityID.NoteEditor.tableButton)
-                } else if let attachments {
-                    attachments.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
-                Button(action: onHideKeyboard) {
-                    Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Tastatur ausblenden")
-                .accessibilityIdentifier(AccessibilityID.Common.hideKeyboard)
+                .padding(.leading, 8)
             }
-            .padding(.horizontal, 8)
+            Divider().frame(height: 26)
+            Button(action: onHideKeyboard) {
+                Image(systemName: "keyboard.chevron.compact.down").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Tastatur ausblenden")
+            .accessibilityIdentifier(AccessibilityID.Common.hideKeyboard)
+            .padding(.trailing, 4)
         }
         .background(.bar)
         .overlay(alignment: .top) { Divider() }

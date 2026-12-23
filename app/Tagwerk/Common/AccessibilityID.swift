@@ -322,6 +322,7 @@ enum AccessibilityID {
     }
 
     enum Capture {
+        static let waterMetric = "capture.waterMetric"
         /// The budget line of the day head ("Ziel + Aktiv − Gegessen = Noch"): one element with a spoken sentence.
         static let budgetLine = "capture.budgetLine"
         /// The "Aktiv" term of the budget line, which opens the breakdown.
@@ -348,6 +349,7 @@ enum AccessibilityID {
     }
 
     enum WeekReview {
+        static let steps = "weekReview.steps"
         /// The link from the weight section of the weekly review to "Verlauf und Ziele".
         static let trendLink = "weekReview.trendLink"
         /// The line under the weight figures when the week holds no measurement.

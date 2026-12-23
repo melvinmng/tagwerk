@@ -53,7 +53,13 @@ struct RoutineSettingsView: View {
                     }
                     .tint(.primary)
                 }
-                .onDelete { offsets in offsets.map { items[$0].id }.forEach(store.deleteItem) }
+                .onDelete { offsets in
+                    let removed = offsets.map { items[$0] }
+                    for item in removed { store.deleteItem(item.id) }
+                    environment.undo.showDeletion(removed.map(\.title).joined(separator: ", ")) {
+                        for item in removed { store.saveItem(item) }
+                    }
+                }
                 .onMove { source, destination in
                     var ids = items.map(\.id)
                     ids.move(fromOffsets: source, toOffset: destination)

@@ -14,19 +14,6 @@ struct AdviceSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     if let card = model.currentCard {
                         AdviceCardView(card: card, model: model, isFlipped: $isFlipped, onShowAnswer: { model.markSeen() })
-                        NavigationLink {
-                            AdviceListPage(model: model)
-                        } label: {
-                            HStack {
-                                Text("Alle \(model.deck.count) Karten")
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
-                            }
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier(AccessibilityID.Advice.allCards)
                     } else {
                         Text("Die Karten konnten nicht geladen werden.").foregroundStyle(.secondaryText)
                     }
@@ -37,6 +24,14 @@ struct AdviceSheet: View {
             .navigationTitle("Rat des Tages")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        AdviceListPage(model: model)
+                    } label: {
+                        Label("Alle \(model.deck.count) Karten", systemImage: "books.vertical").labelStyle(.iconOnly)
+                    }
+                    .accessibilityIdentifier(AccessibilityID.Advice.allCards)
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }

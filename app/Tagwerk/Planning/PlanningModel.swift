@@ -1273,8 +1273,16 @@ final class PlanningModel {
         .sorted { $0.title < $1.title }
     }
 
-    func deleteMergeRule(key: String) async {
+    func deleteMergeRule(key: String, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) async {
+        guard let decision = marks.mergeDecisions().first(where: { $0.key == key }) else { return }
+        let copy = EventMergeDecision(key: key, placeholderEventID: decision.placeholderEventID, ruleTitle: decision.ruleTitle,
+                                      ruleCalendarID: decision.ruleCalendarID, isMerged: decision.isMerged)
         marks.deleteMergeDecision(key: key)
+        undo?.showDeletion(copy.ruleTitle ?? key) { [self] in
+            marks.restoreDecision(copy)
+            onRestore()
+            Task { await self.reload() }
+        }
         await reload()
     }
 
@@ -1515,9 +1523,25 @@ final class PlanningModel {
     }
 
     /// Dissolves the link that makes `event` part of the preparation for `deadline`.
-    func unlinkPreparation(_ event: CalendarEvent, from deadline: ImportantDeadline) async {
+    func unlinkPreparation(_ event: CalendarEvent, from deadline: ImportantDeadline, undo: UndoCenter? = nil,
+                           onRestore: @escaping @MainActor () -> Void = {}) async {
         guard let link = deadlineMarks.link(for: event, deadlineKey: deadline.preparationKey) else { return }
+        let copy = DeadlineEventLink(deadlineKey: link.deadlineKey, eventKey: link.eventKey, isSeries: link.isSeries,
+                                     externalID: link.externalID, calendarID: link.calendarID, title: link.title, start: link.start,
+                                     deadlineTitle: link.deadlineTitle, until: link.until, createdAt: link.createdAt)
         deadlineMarks.unlink(key: link.key)
+        guard let undo else { await reload(); return }
+        var notice = UndoCenter.Notice(title: event.title) { [self] in
+            deadlineMarks.restoreLink(copy)
+            Task {
+                await self.reload()
+                onRestore()
+            }
+        }
+        notice.caption = "Zuordnung gelöst"
+        notice.actionHint = "Zuordnung wiederherstellen"
+        notice.symbol = "link.badge.minus"
+        undo.show(notice)
         await reload()
     }
 
@@ -1568,15 +1592,19 @@ final class PlanningModel {
         set { settings.prefersTimelineList = !newValue }
     }
 
-    /// Moves a block to `toStartMinutes` (snapped to 15 min, kept inside the day) on `day`, keeping its length.
-    /// Moving to another day also moves the task's planned day.
-    func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
+    /// Shared by the preview and the write so snapping and day boundaries agree.
+    func movedBlockInterval(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) -> DateInterval {
         let dayStart = day.startDate(in: calendar)
         let length = Int(block.end.timeIntervalSince(block.start) / 60)
         let range = clampedBlock(startMinutes: snapped(minutes: toStartMinutes), duration: length, dayLength: dayLength(day))
         let start = dayStart.addingTimeInterval(TimeInterval(range.lowerBound * 60))
+        return DateInterval(start: start, duration: TimeInterval(range.count * 60))
+    }
+
+    func moveBlock(_ block: CalendarEvent, toStartMinutes: Int, on day: PlanDay) async {
+        let target = movedBlockInterval(block, toStartMinutes: toStartMinutes, on: day)
         do {
-            _ = try calendarStore.moveBlock(id: block.id, to: start, end: start.addingTimeInterval(TimeInterval(range.count * 60)),
+            _ = try calendarStore.moveBlock(id: block.id, to: target.start, end: target.end,
                                             expectedVersion: block.version)
             if PlanDay(date: block.start, calendar: calendar) != day, let taskID = resolvedLinks[block.id]?.taskID
                 ?? block.url.flatMap(TaskLinkURL.parse) {

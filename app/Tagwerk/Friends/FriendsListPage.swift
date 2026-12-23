@@ -9,6 +9,7 @@ struct FriendsListPage: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var suggestions: [FriendEventSuggestion] = []
     @State private var displayedScope: FriendCalendarSuggestions.Scope?
+    @State private var showsSuggestions = false
     @State private var showsAllNow = false
     @State private var showsPicker = false
     /// The choice of the picker, held until the picker sheet is gone: a sheet that is presented in the update that dismisses another
@@ -121,20 +122,39 @@ struct FriendsListPage: View {
     @ViewBuilder private var calendarSection: some View {
         if suggestionScope.canRead, displayedScope == suggestionScope, !suggestions.isEmpty {
             let friends = environment.friendsStore.friends()
+            let names = suggestions.prefix(2).compactMap { suggestion in
+                friends.first { $0.id == suggestion.friendID }?.displayName
+            }
             Section {
-                ForEach(suggestions) { suggestion in
-                    if let friend = friends.first(where: { $0.id == suggestion.friendID }) {
-                        let givenName = FriendsModel.firstName(of: friend)
-                        let sharesName = friends.contains {
-                            $0.id != friend.id && FriendsModel.firstName(of: $0)
-                                .compare(givenName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                Button { showsSuggestions.toggle() } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label("Treffen prüfen · \(suggestions.count)", systemImage: "calendar")
+                            if !showsSuggestions && !names.isEmpty {
+                                Text(names.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondaryText)
+                            }
                         }
-                        calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
+                        Spacer()
+                        Image(systemName: showsSuggestions ? "chevron.up" : "chevron.down")
                     }
                 }
-                FriendCalendarExplanation()
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                .accessibilityIdentifier("friends.reviewMeetings")
+                .accessibilityValue(showsSuggestions ? Text("Geöffnet") : Text("Geschlossen"))
+                if showsSuggestions {
+                    ForEach(suggestions) { suggestion in
+                        if let friend = friends.first(where: { $0.id == suggestion.friendID }) {
+                            let givenName = FriendsModel.firstName(of: friend)
+                            let sharesName = friends.contains {
+                                $0.id != friend.id && FriendsModel.firstName(of: $0)
+                                    .compare(givenName, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                            }
+                            calendarRow(suggestion, name: sharesName ? friend.displayName : givenName)
+                        }
+                    }
+                    FriendCalendarExplanation()
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
             } header: {
                 Text("Aus deinem Kalender").foregroundStyle(.secondaryText)
             }

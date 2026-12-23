@@ -117,10 +117,11 @@ struct SetupModelTests {
         #expect(!settings.setupCompleted)
     }
 
-    @Test func chatGPTStep_skip_isMarkedNotSignedIn() async {
+    @Test func chatGPTStep_skip_isDistinctFromDenial() async {
         let model = SetupModel(store: store, settings: settings)
         for _ in 0..<5 { model.skip() }
-        #expect(model.results[.chatGPT] == .denied)
+        #expect(model.results[.chatGPT] == nil)
+        #expect(model.skipped.contains(.chatGPT))
         model.skip()
         #expect(SetupStep.chatGPT.notDoneLabel == "nicht angemeldet")
         #expect(SetupStep.reminders.notDoneLabel == "nicht erlaubt")
@@ -159,6 +160,34 @@ struct SetupModelTests {
         #expect(model.current == .github)
     }
 
+    @Test func planCalendarStep_permissionAndCreationAreSeparateActions() async {
+        let model = SetupModel(store: store, settings: settings, calendarStore: FakeCalendarStore())
+        model.skip()
+        model.skip()
+        #expect(model.skipped.contains(.calendar))
+        await model.grant()
+        #expect(model.access == .fullAccess)
+        #expect(!model.skipped.contains(.calendar))
+        #expect(model.current == .planCalendar)
+        #expect(settings.planCalendarID == nil)
+        await model.grant()
+        #expect(settings.planCalendarID == "new-plan")
+    }
+
+    @Test func planCalendarStep_retryAfterWriteFailure() async {
+        let calendars = FakeCalendarStore()
+        calendars.planCreationError = CocoaError(.fileWriteUnknown)
+        let model = SetupModel(store: store, settings: settings, calendarStore: calendars)
+        model.skip()
+        await model.grant()
+        await model.grant()
+        #expect(model.current == .planCalendar && model.calendarFailed)
+        #expect(settings.planCalendarID == nil)
+        calendars.planCreationError = nil
+        await model.grant()
+        #expect(model.current == .github && !model.calendarFailed)
+    }
+
     @Test func planCalendarStep_skip_leavesNil() async {
         let model = SetupModel(store: store, settings: settings, calendarStore: FakeCalendarStore())
         model.skip()
@@ -167,14 +196,18 @@ struct SetupModelTests {
         #expect(settings.planCalendarID == nil)
     }
 
-    @Test func planCalendarStep_withoutCalendarAccess_isDenied() async {
+    @Test func planCalendarStep_withoutCalendarAccess_staysAvailable() async {
         store.calendarAnswer = .denied
         let calendars = FakeCalendarStore()
         let model = SetupModel(store: store, settings: settings, calendarStore: calendars)
         model.skip()
         await model.grant()
         await model.grant()
-        #expect(model.results[.planCalendar] == .denied)
+        #expect(model.current == .planCalendar)
+        #expect(model.results[.planCalendar] == nil)
+        #expect(model.access == .denied)
+        model.skip()
+        #expect(model.current == .github)
         #expect(settings.planCalendarID == nil)
     }
 

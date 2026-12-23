@@ -32,6 +32,7 @@ final class ShoppingProposalEditor: ProposalEditor {
 
     let call: ToolCall
     let context: ProposalEditorContext
+    var removalID: UUID?
     var additions: [Addition]
     var checkOffs: [CheckOff]
 
@@ -94,6 +95,7 @@ final class ShoppingProposalEditor: ProposalEditor {
 }
 
 private struct ShoppingProposalFields: View {
+    @Environment(AppEnvironment.self) private var environment
     @Bindable var editor: ShoppingProposalEditor
 
     var body: some View {
@@ -104,9 +106,18 @@ private struct ShoppingProposalFields: View {
                     TextField("Menge", text: $addition.quantity).font(.subheadline).foregroundStyle(.secondaryText)
                 }
             }
-            .onDelete { editor.removeAdditions(at: $0) }
-            Button("Artikel hinzufügen") { editor.addItem() }
-                .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
+            .onDelete { offsets in
+                guard let index = offsets.first else { return }
+                let name = editor.additions[index].name
+                editor.removalID = environment.undo.removeRows(offsets, from: $editor.additions,
+                                                        limit: ShoppingProposalEditor.maximum,
+                                                        title: name.isEmpty ? String(localized: "Artikel") : name)
+            }
+            Button("Artikel hinzufügen") {
+                if let removalID = editor.removalID { environment.undo.dismiss(removalID) }
+                editor.addItem()
+            }
+            .disabled(editor.additions.count >= ShoppingProposalEditor.maximum)
         } header: {
             Text("Hinzufügen")
         } footer: {

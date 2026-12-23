@@ -14,7 +14,7 @@ final class VoiceChoiceUITests: UITestCase {
         let automatic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Automatisch")).firstMatch
         XCTAssertTrue(automatic.waitForExistence(timeout: Self.timeout), "The row Automatisch is missing")
         XCTAssertTrue(app.buttons["Probe Automatisch"].exists, "The sample of Automatisch is missing")
-        XCTAssertTrue(app.buttons["Weitere Stimmen laden"].exists, "The link to the iOS settings is missing")
+        XCTAssertTrue(app.buttons["iOS-Einstellungen öffnen"].exists, "The link to the iOS settings is missing")
         automatic.tap()
         // The back button leads to the settings page, which names the choice.
         app.navigationBars.buttons.firstMatch.tap()

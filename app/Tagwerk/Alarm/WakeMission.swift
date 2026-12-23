@@ -19,8 +19,9 @@ struct WakeMission: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: 16) {
                     Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+                        .multilineTextAlignment(.center)
                     if index < steps.count {
                         let step = steps[index]
                         Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline)
@@ -34,11 +35,13 @@ struct WakeMission: View {
                                 }
                             }.accessibilityHidden(true)
                         }
-                        Text(step.kind.name).font(.title.bold())
+                        Text(step.kind.name).font(.title.bold()).multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
                         WakePuzzle(step: step) {
                             guard !finishing else { return }
                             if index + 1 == steps.count { finish() } else { index += 1 }
-                        }.id(index).id(step.id)
+                        }
+                        .id(index).id(step.id)
                         if step.kind != .math {
                             Button("Ersatzaufgabe") { steps[index] = WakeStep(kind: .math) }.controlSize(.large).buttonStyle(.bordered)
                         }
@@ -48,9 +51,12 @@ struct WakeMission: View {
                         Button("Schlummern") { finish(snooze: true) }.controlSize(.large).buttonStyle(.bordered)
                     }
                 }
+                .frame(maxWidth: 480)
                 .padding()
+                .frame(maxWidth: .infinity)
                 .disabled(finishing)
             }
+            .scrollDismissesKeyboard(.interactively)
             .background(Daylight.night.ignoresSafeArea())
             .tint(Daylight.gold)
             .toolbar {
@@ -159,6 +165,11 @@ struct WakePuzzle: View {
                 if let bytes = step.reference, let image = UIImage(data: bytes) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).clipShape(RoundedRectangle(cornerRadius: 18))
                 }
+                if step.captureGoal > 1 {
+                    ProgressView(value: Double(repetitions), total: Double(step.captureGoal)) {
+                        Text("\(repetitions) von \(step.captureGoal)").font(.headline.monospacedDigit())
+                    }
+                }
                 WakeCaptureButton(title: String(localized: "Kamera öffnen")) { bytes in
                     let goal = target
                     let valid = await Task.detached { [step] in
@@ -175,28 +186,38 @@ struct WakePuzzle: View {
                     }
                     return valid
                 }
-                Text("\(repetitions) von \(step.captureGoal)").font(.headline.monospacedDigit())
             }
         }
-        if failed {
-            Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
+        if failed && step.kind == .symbol {
+            Label("Bitte erneut versuchen.", systemImage: "exclamationmark.circle")
                 .foregroundStyle(Daylight.gold)
         }
     }
 
     private func input(_ prompt: String, solution: String) -> some View {
         VStack(spacing: 18) {
-            Text(prompt).font(step.kind == .math ? .largeTitle.bold() : .title2.bold()).textSelection(.disabled)
+            Text(prompt).font(step.kind == .math ? .largeTitle.bold() : .title2.bold())
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.disabled)
+            if failed {
+                Label(step.kind == .typing ? correction : String(localized: "Bitte erneut versuchen."), systemImage: "exclamationmark.circle")
+                    .foregroundStyle(Daylight.gold)
+            }
             TextField("Antwort", text: $answer)
                 .font(.title2.monospacedDigit()).multilineTextAlignment(.center)
                 .padding().background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
-                .onChange(of: answer) { _, _ in if step.kind == .typing { failed = false } }
+                .overlay {
+                    if failed { RoundedRectangle(cornerRadius: 16).strokeBorder(Daylight.gold, lineWidth: 2) }
+                }
+                .onChange(of: answer) { _, value in if !value.isEmpty || step.kind == .typing { failed = false } }
                 .textFieldStyle(.plain).autocorrectionDisabled()
                 .keyboardType(step.kind == .math ? .numberPad : .default)
                 .onSubmit { check(answer == solution) }
             Button { check(answer == solution) } label: {
                 Text("Prüfen").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.borderedProminent).foregroundStyle(Daylight.ink)
+                .disabled(answer.isEmpty)
         }
     }
 
@@ -210,7 +231,7 @@ struct WakePuzzle: View {
     private var grid: some View {
         let memory = step.kind == .memory
         let goals = Set(cells.prefix(level + 1))
-        return VStack {
+        return VStack(spacing: 12) {
             if memory && showing {
                 Text("Merke dir die markierten Felder.")
             } else {
@@ -242,6 +263,10 @@ struct WakePuzzle: View {
                     .disabled(memory && showing)
                 }
             }
+            Label("Auswahl zurückgesetzt. Bitte erneut versuchen.", systemImage: "arrow.counterclockwise")
+                .foregroundStyle(Daylight.gold)
+                .opacity(failed ? 1 : 0)
+                .accessibilityHidden(!failed)
         }
         .task {
             try? await Task.sleep(for: .seconds(3))

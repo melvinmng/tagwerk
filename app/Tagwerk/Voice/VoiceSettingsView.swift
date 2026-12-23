@@ -99,16 +99,21 @@ struct VoiceSettingsView: View {
             }
 
             Section {
-                Picker("Senden nach Pause", selection: $settings.voiceModeSendDelay) {
+                Picker("Text senden nach", selection: $settings.voiceModeSendDelay) {
                     ForEach([1.0, 2.0, 3.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
                 }
-                Picker("Pausiert nach Stille", selection: $settings.voiceModeSilenceLimit) {
+            } header: {
+                Text("Nach dem Sprechen").foregroundStyle(.secondaryText)
+            }
+            Section {
+                Picker("Zuhören pausieren nach", selection: $settings.voiceModeSilenceLimit) {
                     ForEach([15.0, 30.0, 60.0], id: \.self) { Text("\(Int($0)) s").tag($0) }
                 }
             } header: {
-                Text("Sprechmodus")
+                Text("Ohne erkannten Text")
                     .foregroundStyle(.secondaryText)
             } footer: {
+                Text("Bei Stille wird nichts gesendet.").foregroundStyle(.secondaryText)
                 Text("Im Chat startet der Knopf rechts neben dem leeren Feld den Sprechmodus. Tagwerk sendet nach der Pause, liest die Antwort vor und hört danach wieder zu. Änderungen führt es erst aus, wenn du sie bestätigst. „Änderungen ansagen“ gilt auch hier.")
                     .foregroundStyle(.secondaryText)
             }

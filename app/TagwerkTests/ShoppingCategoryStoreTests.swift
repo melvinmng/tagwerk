@@ -104,9 +104,25 @@ struct ShoppingCategoryStoreTests {
         store.assign(nameKey: "milch", to: chilled, manual: true)
         store.assign(nameKey: "saft", to: drinks, manual: true)
         store.assign(nameKey: "schrauben", to: nil, manual: true)
-        store.delete(chilled)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.delete(chilled, undo: undo)
         #expect(store.categories().count == 9)
         #expect(Set(store.assignments().keys) == ["saft", "schrauben"])
+        undo.perform()
+        #expect(try id(.chilled) == chilled)
+        #expect(store.assignments()["milch"]?.categoryID == chilled)
+    }
+
+    @Test func undoCategoryDeletion_preservesLaterAssignments() throws {
+        store.seedIfNeeded()
+        let chilled = try id(.chilled), drinks = try id(.drinks)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.assign(nameKey: "milch", to: chilled, manual: true)
+        store.delete(chilled, undo: undo)
+        store.assign(nameKey: "milch", to: drinks, manual: true)
+        undo.perform()
+        #expect(try id(.chilled) == chilled)
+        #expect(store.assignments()["milch"]?.categoryID == drinks)
     }
 
     @Test func restoreBuiltins_appendsOnlyMissing_keepsRenamedAndCustom() throws {

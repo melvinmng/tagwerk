@@ -137,6 +137,7 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
     /// Another book leaves the plan one tap away: the card offers the section again and one tap on it restores the passage.
     func testOtherBookKeepsPlanOneTapAway() {
         openStartSheetFromFolder()
+        tapButton("Eigene Stelle")
         tapButton("Anderes …")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: Self.timeout), "The search field is missing")
@@ -147,11 +148,11 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         book.tap()
         let start = app.buttons["bibleStudy.start"]
         eventually("The start button does not name the other book: \(start.label)") { start.label == "Sitzung starten · Offenbarung 1,1" }
-        XCTAssertTrue(card.waitForExistence(timeout: Self.timeout), "The card of the plan is gone after choosing another book")
-        XCTAssertFalse(card.isSelected, "The card is still chosen with another book")
-        card.tap()
+        tapButton("Leseplan")
         eventually("One tap on the card did not restore the section: \(start.label)") { start.label == "Sitzung starten · Römer 4,1–25" }
         XCTAssertTrue(card.isSelected, "The card is not chosen again")
+        tapButton("Eigene Stelle")
+        eventually("The manual passage was lost") { start.label == "Sitzung starten · Offenbarung 1,1" }
     }
 
     /// Completing a session over the section moves the plan on: the row shows section 5 afterwards.

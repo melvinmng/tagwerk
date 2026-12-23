@@ -42,40 +42,67 @@ struct WeekReviewView: View {
     }
 
     private var reviewList: some View {
-        List {
-            Section {
-                header
-            }
-            if let review = model.review {
-                if model.isWeekEmpty {
-                    Section { Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText) }
-                }
-                caloriesSection(review)
-                weightSection(review)
-                nutrientsSection(review)
+        ScrollViewReader { proxy in
+            List {
                 Section {
-                    let goal = review.goals.workoutMinutesPerWeek
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Training", systemImage: "figure.run").font(.headline)
-                        Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
-                                                       goal: goal)).font(.title2.bold())
-                        if goal > 0 {
-                            ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal)).tint(.teal)
-                        }
-                    }.listRowBackground(Color.teal.opacity(0.1))
-                    Label(Self.waterText(review), systemImage: "drop.fill")
-                    Label("\(review.completedTasks) Aufgaben", systemImage: "checkmark.circle.fill")
-                } header: { header("Wochenbilanz", review) } footer: {
-                    Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
+                    header
                 }
+                if let review = model.review {
+                    if model.isWeekEmpty {
+                        Section {
+                            Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText)
+                            summaryLine(String(localized: "\(review.completedTasks) Aufgaben"), icon: "checkmark.circle.fill")
+                        }
+                    } else {
+                        Section {
+                            let goal = review.goals.workoutMinutesPerWeek
+                            VStack(alignment: .leading, spacing: 10) {
+                                summaryLine(String(localized: "Training"), icon: "figure.run", style: .headline)
+                                Text(IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount,
+                                                               goal: goal)).font(.title2.bold())
+                                if goal > 0 {
+                                    // The text above already includes both numbers.
+                                    ProgressView(value: Double(min(review.workoutMinutes, goal)), total: Double(goal))
+                                        .tint(.teal)
+                                        .accessibilityHidden(true)
+                                }
+                            }.listRowBackground(Color.teal.opacity(0.1))
+                            summaryLine(Self.waterText(review), icon: "drop.fill")
+                            summaryLine(String(localized: "\(review.completedTasks) Aufgaben"), icon: "checkmark.circle.fill")
+                        } header: { header("Wochenbilanz", review) } footer: {
+                            Text(WeekReviewModel.completedFooter(model.gitHub)).foregroundStyle(.secondaryText)
+                        }
+                    }
+                    Button {
+                        withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
+                    } label: {
+                        summaryLine(String(localized: "Woche reflektieren"), icon: "square.and.pencil", color: UIColor(Color.accentColor))
+                            .frame(minHeight: 44)
+                    }
+                    if !model.isWeekEmpty {
+                        caloriesSection(review)
+                        weightSection(review)
+                        nutrientsSection(review)
+                    }
+                    // Health can supply steps even in a week without any manual entries.
+                    if model.showsSteps { stepsSection(review) }
+                }
+                GoalPlanningEntries(offer: .reviewOnly,
+                                    note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
+                EffortReviewSection(model: model)
+                // Phase 7: also in a week without any entry.
+                WeekReflectionSections(model: model)
             }
-            GoalPlanningEntries(offer: .reviewOnly,
-                                note: model.goalAge.map { IntakeFormat.goalsSince($0, calendar: model.calendar) })
-            EffortReviewSection(model: model)
-            // Phase 7: also in a week without any entry.
-            WeekReflectionSections(model: model)
         }
         .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func summaryLine(_ title: String, icon: String, style: UIFont.TextStyle = .body, color: UIColor = .label) -> some View {
+        Label {
+            WrappingTextLabel(text: title, style: style, color: color)
+        } icon: {
+            Image(systemName: icon)
+        }
     }
 
     /// Mockup EK1: caption "DIESE WOCHE · KW 47" above the week "16.–22. Nov." with ▾, then "Heute" and the arrows.
@@ -113,12 +140,10 @@ struct WeekReviewView: View {
 
     private func header(_ title: LocalizedStringResource, _ review: WeekReview) -> some View {
         HStack {
-            Text(title)
-            Spacer()
-            if review.isCurrentWeek { Text("bisher") }
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+            if review.isCurrentWeek { Text("bisher").foregroundStyle(.secondaryText) }
         }
-        // The tone of the other section headers, so the contrast audit has nothing to report.
-        .foregroundStyle(.secondaryText)
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func dayCount(_ count: Int) -> String { String(localized: "\(count) Tagen") }
@@ -219,9 +244,12 @@ struct WeekReviewView: View {
                         Text(figures.trendPerWeek.map { WeightFormat.changePerWeek($0) } ?? "–").monospacedDigit()
                     }
                 } else if figures.measurementCount > 0, let latest = figures.latest, latest.day >= review.weekStart {
-                    Text(WeightFormat.latestLine(latest, calendar: model.calendar))
-                    Text("Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    VStack(alignment: .leading, spacing: 6) {
+                        WrappingTextLabel(text: WeightFormat.latestLine(latest, calendar: model.calendar), bold: true)
+                        WrappingTextLabel(text: String(localized: "Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                    }
+                    .accessibilityElement(children: .contain)
                 } else {
                     Text("Kein Gewicht erfasst")
                         .foregroundStyle(.secondaryText)
@@ -249,6 +277,7 @@ struct WeekReviewView: View {
         Section {
             Text(IntakeFormat.weekSteps(average: review.averageSteps, goalDays: review.stepGoalDays,
                                         elapsedDays: review.days.filter { !$0.isFuture }.count, goal: review.goals.stepsPerDay))
+                .accessibilityIdentifier(AccessibilityID.WeekReview.steps)
             GoalBars(days: review.days, values: review.days.map { $0.steps.map(Double.init) },
                      goals: review.days.map { Double($0.goalSteps) }, calendar: model.calendar,
                      color: { _, _ in .indigo },

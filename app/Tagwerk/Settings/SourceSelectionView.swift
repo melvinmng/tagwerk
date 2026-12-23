@@ -11,18 +11,26 @@ struct SourceSelectionView: View {
     /// (the shopping list among the reminder lists).
     var lockedIDs: [String: LocalizedStringKey] = [:]
 
+    @State private var onlyActive = false
+
     var body: some View {
-        List(items) { item in
-            if let note = lockedIDs[item.id] {
-                HStack {
-                    Circle().fill(.secondary.opacity(0.5)).frame(width: 10, height: 10)
-                    Text(item.title)
-                    Spacer()
-                    Text(note).font(.subheadline)
+        let available = items.filter { lockedIDs[$0.id] == nil }
+        let active = available.filter { current.contains($0.id) }
+        let fixed = items.filter { lockedIDs[$0.id] != nil }
+        List {
+            if !available.isEmpty {
+                Section {
+                    Text("\(active.count) von \(available.count) aktiv").font(.headline)
+                    Picker("Anzeige", selection: $onlyActive) {
+                        Text("Alle").tag(false)
+                        Text("Aktiv").tag(true)
+                    }.pickerStyle(.segmented)
+                    if onlyActive && active.isEmpty {
+                        Button("Alle anzeigen") { onlyActive = false }
+                    }
                 }
-                .foregroundStyle(.secondaryText)
-                .accessibilityElement(children: .combine)
-            } else {
+            }
+            ForEach(onlyActive ? active : available) { item in
                 Button {
                     toggle(item.id)
                 } label: {
@@ -34,6 +42,24 @@ struct SourceSelectionView: View {
                             Image(systemName: "checkmark").foregroundStyle(.tint)
                         }
                     }
+                }
+            }
+            if !fixed.isEmpty {
+                Section {
+                    ForEach(fixed) { item in
+                        if let note = lockedIDs[item.id] {
+                            HStack {
+                                Circle().fill(.secondary.opacity(0.5)).frame(width: 10, height: 10)
+                                Text(item.title)
+                                Spacer()
+                                Text(note).font(.subheadline)
+                            }
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                } header: {
+                    Text("Fest vorgegeben").foregroundStyle(.secondaryText)
                 }
             }
         }

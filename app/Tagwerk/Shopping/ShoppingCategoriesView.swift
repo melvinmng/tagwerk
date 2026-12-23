@@ -4,6 +4,7 @@ import TagwerkCore
 /// The page "Kategorien": reorder, rename, delete and add the categories of the shopping list.
 /// It has no navigation stack of its own.
 struct ShoppingCategoriesView: View {
+    @Environment(AppEnvironment.self) private var environment
     let store: ShoppingCategoryStore
     let model: ShoppingModel
 
@@ -16,6 +17,11 @@ struct ShoppingCategoriesView: View {
     init(store: ShoppingCategoryStore, model: ShoppingModel) {
         self.store = store
         self.model = model
+    }
+
+    private func startAdding() {
+        nameText = ""
+        isAdding = true
     }
 
     var body: some View {
@@ -45,10 +51,7 @@ struct ShoppingCategoriesView: View {
                 .onDelete { offsets in
                     deleting = offsets.first.flatMap { categories.indices.contains($0) ? categories[$0] : nil }
                 }
-                Button {
-                    nameText = ""
-                    isAdding = true
-                } label: {
+                Button(action: startAdding) {
                     Label("Kategorie hinzufügen", systemImage: "plus")
                 }
                 .moveDisabled(true)
@@ -79,6 +82,13 @@ struct ShoppingCategoriesView: View {
         .environment(\.editMode, .constant(.active))
         .navigationTitle("Kategorien")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                AddToolbarButton(title: "Kategorie hinzufügen", identifier: "shoppingCategories.add.toolbar") {
+                    startAdding()
+                }
+            }
+        }
         .task {
             store.seedIfNeeded()
             model.refreshSections()
@@ -99,7 +109,7 @@ struct ShoppingCategoriesView: View {
         .confirmationDialog(deleting.map { Self.deleteQuestion(name: $0.name, openCount: openCount($0.id)) } ?? "",
                             isPresented: deletingBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if let deleting { store.delete(deleting.id) }
+                if let deleting { store.delete(deleting.id, undo: environment.undo) { model.refreshSections() } }
                 model.refreshSections()
             }
             Button("Abbrechen", role: .cancel) {}

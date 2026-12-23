@@ -6,6 +6,7 @@ struct FriendAddSheet: View {
     let onSave: (_ givenName: String, _ familyName: String, _ circle: FriendCircle) -> Void
     let onCancel: () -> Void
 
+    @Environment(AppEnvironment.self) private var environment
     @State private var givenName = ""
     @State private var familyName = ""
     @State private var circle: FriendCircle = .friends
@@ -27,14 +28,22 @@ struct FriendAddSheet: View {
                         .textContentType(.familyName)
                         .accessibilityIdentifier(AccessibilityID.Friends.addFamilyName)
                 }
-                Section {
-                    Picker("Kreis", selection: $circle) {
-                        ForEach(FriendCircle.allCases, id: \.self) { Text(FriendText.circleName($0)).tag($0) }
+                Section("Kreis") {
+                    ForEach(FriendCircle.allCases, id: \.self) { option in
+                        let days = environment.settings.friendRhythm.days(circle: option, custom: nil)
+                        Button { circle = option } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(FriendText.circleName(option)).foregroundStyle(.primary)
+                                    Text(FriendText.intervalText(days: days)).font(.subheadline).foregroundStyle(.secondaryText)
+                                }
+                                Spacer()
+                                if circle == option { Image(systemName: "checkmark") }
+                            }
+                        }
+                        .accessibilityAddTraits(circle == option ? .isSelected : [])
+                        .accessibilityIdentifier(AccessibilityID.Friends.addCircle + "." + option.rawValue)
                     }
-                    .accessibilityIdentifier(AccessibilityID.Friends.addCircle)
-                } footer: {
-                    Text("Der Kreis legt fest, wie oft Tagwerk ans Melden erinnert. Du kannst ihn später ändern.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Neue Person")

@@ -4,13 +4,39 @@ import Speech
 import AVFoundation
 import CoreMotion
 
+enum WakeFireText {
+    static func day(_ fire: Date, now: Date, calendar: Calendar = .current) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: fire)).day
+        if let days, (0...3).contains(days) {
+            return days == 0 ? String(localized: "heute") : String(localized: "in \(days) Tagen")
+        }
+        return fire.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
+    }
+
+    static func detail(_ fire: Date, now: Date) -> String {
+        day(fire, now: now) + " · " + fire.formatted(date: .omitted, time: .shortened)
+    }
+}
+
 struct WakeCard: View {
     var body: some View {
+        TimelineView(.everyMinute) { context in
+            card(at: context.date)
+        }
+    }
+
+    private func card(at now: Date) -> some View {
         VStack(alignment: .leading) {
             Label("Wecker", systemImage: "alarm").font(.headline)
             if let (plan, fire) = WakeStore.shared.next() {
                 Text(fire, style: .time).font(.largeTitle).monospacedDigit()
-                Text(fire.formatted(date: .abbreviated, time: .omitted) + " · " + plan.title).font(.subheadline)
+                Text(WakeFireText.day(fire, now: now) + " · " + plan.title).font(.subheadline)
+            } else if WakeStore.shared.error != nil {
+                Label("Wecker prüfen", systemImage: "exclamationmark.triangle").font(.subheadline)
+            } else {
+                Text(WakeStore.shared.plans.isEmpty ? String(localized: "Ersten Wecker einrichten") : String(localized: "Kein Alarm geplant"))
+                    .font(.subheadline).foregroundStyle(.secondaryText)
             }
         }
         .padding(.vertical, 4)
@@ -18,6 +44,7 @@ struct WakeCard: View {
 }
 
 struct WakeList: View {
+    @Environment(AppEnvironment.self) private var environment
     @State private var draft: WakePlan?
     @State private var selecting = false
     @State private var selection: [UUID: Date] = [:]
@@ -36,7 +63,7 @@ struct WakeList: View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
         return List {
             if let fire = entries.first?.fire, !selecting {
-                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: fire.formatted(date: .abbreviated, time: .shortened))
+                DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.detail(fire, now: now))
                     .font(.subheadline)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
@@ -46,10 +73,10 @@ struct WakeList: View {
                     let plan = entry.plan
                     let fire = entry.fire
                     if selecting {
-                        alarmRow(plan, fire: fire)
+                        alarmRow(plan, fire: fire, now: now)
                             .disabled(fire == nil)
                     } else {
-                        alarmRow(plan, fire: fire)
+                        alarmRow(plan, fire: fire, now: now)
                             .contextMenu {
                                 if let fire {
                                     Button("Nächsten Alarm überspringen", systemImage: "forward.end") {
@@ -88,9 +115,12 @@ struct WakeList: View {
                     Button("Überspringen") { skip(selection) }
                         .disabled(selection.isEmpty || store.busy)
                 }
-            } else if entries.first?.fire != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Auswählen") { selecting = true }
+            } else {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    if entries.first?.fire != nil {
+                        Button("Auswählen") { selecting = true }
+                    }
+                    AddToolbarButton(title: "Neuer Wecker", identifier: "wake.add") { draft = WakePlan() }
                 }
             }
         }
@@ -101,8 +131,10 @@ struct WakeList: View {
         .sheet(item: $draft) { WakeEditor(plan: $0) }
     }
 
-    private func alarmRow(_ plan: WakePlan, fire: Date?) -> some View {
+    private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
         let selected = selection[plan.id] != nil
+        let regular = WakePlan.at(plan.time, on: plan.date)
+        let options = fire.map { plan.editingOccurrence(on: $0).options } ?? plan.options
         return HStack(alignment: .top, spacing: 12) {
             Button {
                 if !selecting { draft = plan }
@@ -110,42 +142,46 @@ struct WakeList: View {
                 else { selection[plan.id] = fire }
             } label: {
                 VStack(alignment: .leading, spacing: 7) {
-                    Text(WakePlan.at(plan.time, on: plan.date), style: .time)
-                        .font(.largeTitle.weight(.semibold)).monospacedDigit()
-                        .minimumScaleFactor(0.7)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(fire ?? regular, style: .time)
+                            .font(.largeTitle.weight(.semibold)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                        if selecting {
+                            Spacer(minLength: 0)
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .font(.title2).foregroundStyle(Color.accentColor)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if let fire {
+                        Text(WakeFireText.day(fire, now: now)).font(.subheadline.weight(.medium))
+                        if fire == plan.exception?.date, fire != WakePlan.at(plan.time, on: fire) {
+                            Text("Regulär um \(regular.formatted(date: .omitted, time: .shortened))")
+                                .font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                    } else {
+                        Text("Aus").font(.footnote).foregroundStyle(.secondaryText)
+                    }
                     Text(plan.title).font(.headline)
                     if plan.weekdays.isEmpty {
                         Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
                     } else {
                         WeekdayStrip(calendar: .tagwerk, selected: plan.weekdays)
                     }
-                    Group {
-                        if let fire {
-                            Text(fire.formatted(date: .abbreviated, time: .shortened))
-                        } else { Text("Aus") }
-                    }
-                    .font(.footnote).foregroundStyle(.secondaryText)
-                    if !plan.options.steps.isEmpty {
-                        let names = plan.options.steps.map { step in
+                    if !options.steps.isEmpty {
+                        let names = options.steps.map { step in
                             step.repetitions > 1 ? "\(step.repetitions)× \(step.kind.name)" : step.kind.name
                         }
-                        if plan.options.random && names.count > 1 {
+                        if options.random && names.count > 1 {
                             Label("Zufällig eine von \(names.count) Challenges", systemImage: "shuffle").font(.caption.bold())
                         }
-                        Text(names.joined(separator: plan.options.random ? " / " : " → "))
+                        Text(names.joined(separator: options.random ? " / " : " → "))
                             .font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .opacity(fire == nil ? 0.65 : 1)
                 .contentShape(Rectangle())
-                .overlay(alignment: .topTrailing) {
-                    if selecting {
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                            .font(.title2).foregroundStyle(Color.accentColor)
-                            .accessibilityHidden(true)
-                    }
-                }
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
@@ -201,7 +237,7 @@ struct WakeList: View {
 
     private func deleteAlarm(_ plan: WakePlan) -> some View {
         Button("Löschen", systemImage: "trash", role: .destructive) {
-            Task { _ = await store.save(plan, delete: true) }
+            Task { _ = await store.delete(plan.id, undo: environment.undo) }
         }
         .disabled(store.busy)
     }
@@ -217,7 +253,16 @@ struct TomorrowAlarm: View {
                 draft = next?.0.editingOccurrence(on: day) ?? WakePlan(date: day)
             } label: {
                 if let (plan, fire) = next {
-                    LabeledContent(plan.title) { Text(fire, style: .time) }
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(fire, style: .time).font(.title2.bold().monospacedDigit())
+                            Text(plan.title).foregroundStyle(.primary)
+                            Text("Nur morgen").font(.caption).foregroundStyle(.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: "pencil").accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
                 } else { Label("Wecker hinzufügen", systemImage: "alarm") }
             }
         }
@@ -226,11 +271,13 @@ struct TomorrowAlarm: View {
 }
 
 struct WakeEditor: View {
+    @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var plan: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
     @State private var deleting = false
+    @State private var stepUndoID: UUID?
     @State private var checking = false
     @State private var editingSteps = false
     @State private var selectedStep: UUID?
@@ -258,7 +305,7 @@ struct WakeEditor: View {
                 if !once && store.plans.contains(where: { $0.id == plan.id }) {
                     Button("Wecker löschen", role: .destructive) { deleting = true }
                         .confirmationDialog("Wecker löschen?", isPresented: $deleting) {
-                            Button("Löschen", role: .destructive) { Task { if await store.save(plan, delete: true) { dismiss() } } }
+                            Button("Löschen", role: .destructive) { Task { if await store.delete(plan.id, undo: environment.undo) { dismiss() } } }
                         }
                 }
             }
@@ -281,7 +328,11 @@ struct WakeEditor: View {
                 if count < 2 { plan.options.random = false }
                 if count == 0 { editingSteps = false }
             }
+            .undoCapsuleHost(.sheet)
             .fullScreenCover(item: $preview) { WakeMission(run: $0) }
+        }
+        .onDisappear {
+            if let stepUndoID { environment.undo.dismiss(stepUndoID) }
         }
     }
 
@@ -328,7 +379,13 @@ struct WakeEditor: View {
             }
         } footer: {
             if once { Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.") }
-            else if let next = plan.next(after: .now) { Text(next.formatted()) }
+            else {
+                TimelineView(.everyMinute) { context in
+                    if let next = plan.next(after: context.date) {
+                        Text(WakeFireText.detail(next, now: context.date))
+                    }
+                }
+            }
         }
     }
 
@@ -400,15 +457,30 @@ struct WakeEditor: View {
                     }
             }
             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
-            Button("Keine Challenge", role: .destructive) { plan.options.steps.removeAll() }
+            Button("Keine Challenge", role: .destructive) { removeSteps(plan.options.steps) }
         }
         .navigationTitle("Challenges")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func removeSteps(_ steps: [WakeStep]) {
+        let ids = Set(steps.map(\.id))
+        let removed = plan.options.steps.enumerated().filter { ids.contains($0.element.id) }
+        guard !removed.isEmpty else { return }
+        let wasRandom = plan.options.random
+        plan.options.steps.removeAll { ids.contains($0.id) }
+        environment.undo.showDeletion(steps.map { $0.kind.name }.joined(separator: ", ")) {
+            for (index, step) in removed where !plan.options.steps.contains(where: { $0.id == step.id }) {
+                plan.options.steps.insert(step, at: min(index, plan.options.steps.count))
+            }
+            if wasRandom && plan.options.steps.count > 1 { plan.options.random = true }
+        }
+        stepUndoID = environment.undo.notice?.id
+    }
+
     private func deleteChallenge(_ step: WakeStep) -> some View {
         Button("Löschen", systemImage: "trash", role: .destructive) {
-            plan.options.steps.removeAll { $0.id == step.id }
+            removeSteps([step])
         }
     }
 

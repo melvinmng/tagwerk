@@ -101,11 +101,25 @@ final class HabitStore {
     }
 
     /// Removes the habit and its manual checks.
-    func delete(_ id: UUID) {
-        if let record = record(id) { context.delete(record) }
+    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) {
+        guard let original = record(id) else { return }
+        let habit = original.value
+        let date = original.createdAt
         let checkDescriptor = FetchDescriptor<HabitCheckRecord>(predicate: #Predicate { $0.habitID == id })
-        for check in (try? context.fetch(checkDescriptor)) ?? [] { context.delete(check) }
-        try? context.save()
+        guard let checks = try? context.fetch(checkDescriptor) else { return }
+        let history = checks.map { ($0.planDay, $0.checkedAt) }
+        for check in checks { context.delete(check) }
+        context.delete(original)
+        do { try context.save() } catch { return }
+        undo?.showDeletion(habit.name) { [self] in
+            guard record(id) == nil else { return }
+            context.insert(HabitRecord(habit, createdAt: date))
+            for (day, checkedAt) in history {
+                context.insert(HabitCheckRecord(habitID: id, day: day, checkedAt: checkedAt))
+            }
+            try? context.save()
+            onRestore()
+        }
     }
 
     func reorder(_ ids: [UUID]) {

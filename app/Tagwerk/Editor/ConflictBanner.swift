@@ -25,28 +25,34 @@ struct ConflictBanner: View {
 
             ForEach(changes) { change in
                 VStack(alignment: .leading, spacing: 2) {
-                    LabeledContent(change.field) {
-                        HStack(spacing: 4) {
-                            Text(change.before).strikethrough().foregroundStyle(.secondaryText)
-                            Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondaryText)
-                            Text(change.after)
-                        }
-                    }
                     if let mine = change.mine {
-                        Label("Du hast \(mine) gewählt", systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption).foregroundStyle(.orangeText)
+                        Label(change.field, systemImage: "exclamationmark.triangle").font(.headline)
+                        Text(sourceName).font(.caption).foregroundStyle(.secondaryText)
+                        Text(change.after)
+                        Text("Dein Entwurf").font(.caption).foregroundStyle(.secondaryText)
+                        Text(mine).bold()
+                        DisclosureGroup("Ursprünglicher Wert") { Text(change.before) }
+                    } else {
+                        LabeledContent(change.field, value: change.after)
+                        Text(change.before).strikethrough().foregroundStyle(.secondaryText)
                     }
                 }
                 .font(.subheadline)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
             }
 
-            ViewThatFits {
-                HStack { buttons }
-                VStack(alignment: .leading) { buttons }
+            if changes.contains(where: { $0.mine != nil }) {
+                Label("Deine Werte ersetzen die markierten Felder auf \(sourceName).", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orangeText).font(.subheadline)
+                Button("Meine Werte übernehmen", action: onSaveAnyway).buttonStyle(.bordered)
+            } else {
+                Text("Nur deine Änderungen werden gesichert.").font(.footnote)
+                Button("Änderungen sichern", action: onSaveAnyway).buttonStyle(.borderedProminent)
             }
-
-            Text(footer).font(.caption).foregroundStyle(.secondaryText)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Neu laden verwirft deinen Entwurf.").font(.footnote).foregroundStyle(.secondaryText)
+                Button("Neu laden", action: onReload).buttonStyle(.bordered)
+            }
         }
         .padding(14)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 16))
@@ -54,22 +60,5 @@ struct ConflictBanner: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Konflikt")
         .onAppear { headerFocused = true }
-    }
-
-    @ViewBuilder private var buttons: some View {
-        // Explicit styles: inside a Form row, default buttons all fire on one tap.
-        Button("Neu laden", action: onReload)
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-        Button("Trotzdem sichern", action: onSaveAnyway)
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-    }
-
-    private var footer: String {
-        let overlap = changes.contains { $0.mine != nil }
-        return overlap
-            ? String(localized: "„Neu laden“ verwirft deine Änderungen. „Trotzdem sichern“ schreibt deine Werte und überschreibt dabei die markierten Felder auf \(sourceName).")
-            : String(localized: "„Neu laden“ verwirft deine Änderungen. „Trotzdem sichern“ schreibt nur deine Änderungen und überschreibt nichts auf \(sourceName).")
     }
 }

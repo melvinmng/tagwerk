@@ -190,7 +190,7 @@ struct AssigneeSelectionRow: View {
                     Text(showsDefaultMe ? String(localized: "Ich") : AssigneeSelection.value(selected: selected, me: me))
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                 }
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(.secondaryText)
             } label: {
                 Text("Zugewiesen").foregroundStyle(.primary)

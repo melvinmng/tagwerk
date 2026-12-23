@@ -45,9 +45,13 @@ struct HabitStoreTests {
         store.save(removed)
         store.setCheck(kept.id, on: day(11, 17), checked: true, at: testNow())
         store.setCheck(removed.id, on: day(11, 17), checked: true, at: testNow())
-        store.delete(removed.id)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        store.delete(removed.id, undo: undo)
         #expect(store.habits().map(\.name) == ["Bleibt"])
         #expect(store.checks(in: day(11, 1)...day(11, 30)) == [kept.id: [day(11, 17)]])
+        undo.perform()
+        #expect(store.habits().contains { $0.id == removed.id })
+        #expect(store.checks(in: day(11, 1)...day(11, 30))[removed.id] == [day(11, 17)])
     }
 
     @Test func setCheck_twice_keepsOneRecord() {

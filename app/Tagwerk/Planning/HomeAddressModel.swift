@@ -106,14 +106,14 @@ final class HomeAddressModel {
         }
     }
 
-    /// The typed text, checked with Apple Maps as a whole (offered when there are no suggestions); an empty field removes
-    /// the address. A text that is not found is not stored.
+    /// The typed text, checked with Apple Maps as a whole (offered when there are no suggestions); an empty field leaves
+    /// the saved address intact. A text that is not found is not stored.
     func checkTypedAddress() async {
         generation += 1
         let mine = generation
         let text = trimmedQuery
         guard !text.isEmpty else {
-            await clear()
+            cancelSearch()
             return
         }
         status = .searching
@@ -128,6 +128,13 @@ final class HomeAddressModel {
             guard mine == generation else { return }
             status = .failed
         }
+    }
+
+    func cancelSearch() {
+        generation += 1
+        query = ""
+        suggestions = []
+        status = .idle
     }
 
     /// Removes the home address.

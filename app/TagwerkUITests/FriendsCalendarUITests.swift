@@ -4,6 +4,7 @@ import XCTest
 class FriendsCalendarUITestCase: FriendsUITestCase {
     override var extraLaunchArguments: [String] { super.extraLaunchArguments + ["-TagwerkUITestFriendsCalendar"] }
 
+    var review: XCUIElement { app.buttons["friends.reviewMeetings"].firstMatch }
     var question: XCUIElement { app.staticTexts[AccessibilityID.Friends.calendarQuestion].firstMatch }
     var accept: XCUIElement { app.buttons[AccessibilityID.Friends.calendarAccept].firstMatch }
     var decline: XCUIElement { app.buttons[AccessibilityID.Friends.calendarDecline].firstMatch }
@@ -11,6 +12,9 @@ class FriendsCalendarUITestCase: FriendsUITestCase {
 
     func openSuggestion() {
         openFriends()
+        XCTAssertTrue(review.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(question.exists)
+        review.tap()
         XCTAssertTrue(question.waitForExistence(timeout: Self.timeout), "The past calendar event was not suggested")
     }
 }
@@ -40,7 +44,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         app.navigationBars["Freunde"].buttons.firstMatch.tap()
         openFriends()
         XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(question.waitForExistence(timeout: 3), "The declined event was suggested again")
+        XCTAssertFalse(review.waitForExistence(timeout: 3), "The declined event was suggested again")
     }
 
     func testNoSuggestionWithTheSwitchOff() {
@@ -52,7 +56,7 @@ final class FriendsCalendarUITests: FriendsCalendarUITestCase {
         eventually("Calendar suggestions did not switch off") { (toggle.value as? String) == "0" }
         openFriends()
         XCTAssertTrue(row("Jonas").waitForExistence(timeout: Self.timeout))
-        XCTAssertFalse(question.waitForExistence(timeout: 3), "A suggestion appeared with the switch off")
+        XCTAssertFalse(review.waitForExistence(timeout: 3), "A suggestion appeared with the switch off")
     }
 
     func testAuditCalendarSuggestion() throws {

@@ -15,10 +15,20 @@ struct EventReminderPage: View {
     var calendar: Calendar = .tagwerk
     /// The start of the event or block: a reminder at a time of day is stored as a distance to it.
     let start: Date
+    let title: String
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         Form {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.headline)
+                if model.calendarAlarms.isAllDay {
+                    Text("Ganztägig · \(start.formatted(date: .abbreviated, time: .omitted))")
+                } else {
+                    Text(start.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+            .accessibilityElement(children: .combine)
             if let deadline = model.deadline {
                 deadlineSections(deadline)
             } else if model.canEditCalendarAlarms {
@@ -39,8 +49,25 @@ struct EventReminderPage: View {
     @ViewBuilder
     private func deadlineSections(_ deadline: DeadlineReminderModel) -> some View {
         let quietContext: (anchor: Date, quietHours: QuietHours?) = (start, environment.settings.quietHours)
+        let matches = ReminderDuplicates.find(tagwerk: deadline.list.displayed, calendarAlarms: deadline.calendarAlarms.offsets,
+                                             anchor: start, isAllDay: deadline.calendarAlarms.isAllDay, calendar: calendar)
+        let alarms = ReminderDuplicates.find(tagwerk: deadline.calendarAlarms.offsets, calendarAlarms: deadline.list.displayed,
+                                            anchor: start, isAllDay: deadline.calendarAlarms.isAllDay, calendar: calendar)
+        let duplicateAlarms = Set(alarms.map(\.offset))
+        if !matches.isEmpty {
+            let count = Set(matches.map { Int(floor($0.fire.timeIntervalSince1970 / 60)) }).count
+            DisclosureGroup {
+                ForEach(Array(matches.enumerated()), id: \.offset) { _, duplicate in
+                    Text(ReminderDuplicates.notice(duplicate, subject: .deadline, isAllDay: deadline.calendarAlarms.isAllDay,
+                                                   locale: .current, calendar: calendar))
+                }
+            } label: {
+                Label("Doppelte Zeitpunkte · \(count)", systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+            }
+        }
         Section {
-            ReminderSelectionRows(model: deadline.list, subject: .deadline, calendar: calendar, quietContext: quietContext)
+            ReminderSelectionRows(model: deadline.list, subject: .deadline, calendar: calendar, quietContext: quietContext,
+                                  duplicateOffsets: Set(matches.map(\.offset)))
         } header: {
             Label("Tagwerk-Mitteilungen", systemImage: "bell").foregroundStyle(.secondaryText)
         } footer: {
@@ -54,11 +81,15 @@ struct EventReminderPage: View {
         Section {
             if deadline.canEditCalendarAlarms {
                 ReminderSelectionRows(model: deadline.calendarAlarms, subject: .deadline, defaultSwitchTitle: nil,
-                                      customTitle: "Hinweis hinzufügen", calendar: calendar, calendarAlarmStart: start)
+                                      customTitle: "Hinweis hinzufügen", calendar: calendar, calendarAlarmStart: start,
+                                      duplicateOffsets: duplicateAlarms)
             } else {
                 ForEach(deadline.calendarAlarms.offsets, id: \.self) { offset in
                     Text(ReminderText.describe(offset, subject: .deadline, isAllDay: deadline.calendarAlarms.isAllDay, locale: .current,
                                                calendar: calendar))
+                    if duplicateAlarms.contains(offset) {
+                        Label("Doppelte Meldung", systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+                    }
                 }
                 if deadline.calendarAlarms.offsets.isEmpty { Text("Keine").foregroundStyle(.secondaryText) }
             }
@@ -70,15 +101,6 @@ struct EventReminderPage: View {
             } else {
                 Text("Gehören zum Kalendertermin und erscheinen auf allen Geräten. Ruhezeiten gelten dafür nicht.")
                     .foregroundStyle(.secondaryText)
-            }
-        }
-        if !deadline.duplicates.isEmpty {
-            Section {
-                ForEach(Array(deadline.duplicates.enumerated()), id: \.offset) { _, duplicate in
-                    Label(ReminderDuplicates.notice(duplicate, subject: .deadline, isAllDay: deadline.calendarAlarms.isAllDay,
-                                                    locale: .current, calendar: calendar), systemImage: "exclamationmark.triangle")
-                }
-                .listRowBackground(Color.yellow.opacity(0.25))
             }
         }
     }

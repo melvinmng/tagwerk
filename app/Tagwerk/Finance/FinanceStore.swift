@@ -108,12 +108,32 @@ final class FinanceStore {
     }
 
     /// Removes the account and its balances; a goal that read the account keeps its typed amount.
-    func deleteAccount(_ id: UUID) {
+    func deleteAccount(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = accountRecord(id) else { return }
-        balanceRecords(of: id).forEach { context.delete($0) }
+        let copy = FinanceAccountRecord(name: record.name, kind: record.kind, createdAt: record.createdAt)
+        copy.id = id
+        copy.countsAsLiquid = record.countsAsLiquid
+        copy.isArchived = record.isArchived
+        copy.sortIndex = record.sortIndex
+        copy.note = record.note
+        let balances = balanceRecords(of: id).map { balance in
+            let snapshot = FinanceBalanceRecord(accountID: id, dayKey: balance.dayKey, amountCents: balance.amountCents,
+                                                createdAt: balance.createdAt)
+            snapshot.id = balance.id
+            context.delete(balance)
+            return snapshot
+        }
+        let linked = Set(goalRecords().filter { $0.accountID == id }.map(\.id))
         for goal in goalRecords() where goal.accountID == id { goal.accountID = nil }
         context.delete(record)
         save()
+        undo?.showDeletion(copy.name) { [self] in
+            guard accountRecord(id) == nil else { return }
+            context.insert(copy)
+            for balance in balances { context.insert(balance) }
+            for goal in goalRecords() where linked.contains(goal.id) && goal.accountID == nil { goal.accountID = id }
+            save()
+        }
     }
 
     // MARK: Balances
@@ -239,10 +259,20 @@ final class FinanceStore {
         return true
     }
 
-    func deletePlannedItem(_ id: UUID) {
+    func deletePlannedItem(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = plannedRecord(id) else { return }
+        let copy = FinancePlannedItemRecord(title: record.title, direction: record.direction, amountCents: record.amountCents,
+                                            dayKey: record.dayKey, createdAt: record.createdAt)
+        copy.note = record.note
+        copy.isIncluded = record.isIncluded
+        copy.id = id
         context.delete(record)
         save()
+        undo?.showDeletion(copy.title) { [self] in
+            guard plannedRecord(id) == nil else { return }
+            context.insert(copy)
+            save()
+        }
     }
 
     func setIncluded(_ id: UUID, _ included: Bool) {
@@ -277,11 +307,24 @@ final class FinanceStore {
     }
 
     /// Removes the goal; a recurring item that pointed at it stays and loses the link.
-    func deleteGoal(_ id: UUID) {
+    func deleteGoal(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = goalRecords().first(where: { $0.id == id }) else { return }
+        let copy = FinanceGoalRecord(title: record.title, targetCents: record.targetCents, targetDayKey: record.targetDayKey,
+                                     createdAt: record.createdAt)
+        copy.savedCents = record.savedCents
+        copy.accountID = record.accountID
+        let linked = Set(recurringRecords().filter { $0.goalID == id }.map(\.id))
+        copy.id = id
         for item in recurringRecords() where item.goalID == id { item.goalID = nil }
         context.delete(record)
         save()
+        undo?.showDeletion(copy.title) { [self] in
+            guard !goalRecords().contains(where: { $0.id == id }) else { return }
+            if let accountID = copy.accountID, accountRecord(accountID) == nil { copy.accountID = nil }
+            for item in recurringRecords() where linked.contains(item.id) && item.goalID == nil { item.goalID = id }
+            context.insert(copy)
+            save()
+        }
     }
 
     // MARK: Calculations
@@ -309,10 +352,19 @@ final class FinanceStore {
         save()
     }
 
-    func deleteCalculation(_ id: UUID) {
+    func deleteCalculation(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = calculationRecords().first(where: { $0.id == id }) else { return }
+        let copy = FinanceCalculationRecord(kind: record.kind, title: record.title, parameters: record.parameters,
+                                            createdAt: record.createdAt)
+        copy.parametersVersion = record.parametersVersion
+        copy.id = id
         context.delete(record)
         save()
+        undo?.showDeletion(copy.title) { [self] in
+            guard !calculationRecords().contains(where: { $0.id == id }) else { return }
+            context.insert(copy)
+            save()
+        }
     }
 
     // MARK: Task references

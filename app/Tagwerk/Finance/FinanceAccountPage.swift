@@ -83,7 +83,7 @@ struct FinanceAccountPage: View {
         .sheet(isPresented: $showsEditSheet) { FinanceAccountSheet(accountID: accountID) }
         .confirmationDialog("Konto löschen?", isPresented: $asksToDelete, titleVisibility: .visible) {
             Button("Konto löschen", role: .destructive) {
-                model.store.deleteAccount(accountID)
+                model.store.deleteAccount(accountID, undo: environment.undo)
                 dismiss()
             }
             .accessibilityIdentifier(AccessibilityID.Finance.historyDeleteConfirm)

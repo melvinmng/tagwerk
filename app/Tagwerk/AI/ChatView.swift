@@ -9,6 +9,8 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismiss
     let assistant: AssistantModel
     @State private var draft = ""
+    @State private var signIn: ChatGPTSignInModel?
+    @State private var showingPrivacy = false
     @State private var askingClear = false
     @State private var voice: VoiceInputModel?
     @FocusState private var composing: Bool
@@ -34,6 +36,7 @@ struct ChatView: View {
                         .background(.bar)
                 } else {
                     contextChip
+                    if !environment.ai.isSignedIn { signInPanel }
                     messages
                     composer
                 }
@@ -95,6 +98,35 @@ struct ChatView: View {
     }
 
     // MARK: Voice
+
+    private var signInPanel: some View {
+        VStack(spacing: 8) {
+            if let message = signIn?.message { AIStatusRow(message: message) }
+            if signIn?.isSigningIn == true {
+                ProgressView("Anmeldung läuft …")
+            } else {
+                Button("Mit ChatGPT anmelden") {
+                    let account = ChatGPTSignInModel(ai: environment.ai)
+                    signIn = account
+                    Task { _ = await account.signIn() }
+                }.buttonStyle(.borderedProminent)
+            }
+            Button("Datenschutzhinweis") { showingPrivacy = true }
+                .sheet(isPresented: $showingPrivacy) {
+                    NavigationStack {
+                        AIPrivacyView()
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Fertig") { showingPrivacy = false }
+                                }
+                            }
+                    }
+                }
+            Text("Dein Entwurf wird erst gesendet, wenn du auf Senden tippst.")
+                .font(.footnote).foregroundStyle(.secondaryText)
+        }
+        .padding()
+    }
 
     private var showsMicrophone: Bool { environment.settings.voiceInputEnabled }
     private var canSend: Bool { conversation?.isBusy != true && environment.ai.isSignedIn }
@@ -205,11 +237,7 @@ struct ChatView: View {
                         Text("Ältere Nachrichten werden nicht mehr mitgeschickt.")
                             .font(.caption).foregroundStyle(.secondaryText).frame(maxWidth: .infinity)
                     }
-                    if !environment.ai.isSignedIn {
-                        Label("Melde dich in Einstellungen › KI mit ChatGPT an, um den Assistenten zu nutzen.",
-                              systemImage: "person.crop.circle.badge.exclamationmark")
-                            .font(.subheadline).foregroundStyle(.secondaryText)
-                    } else if conversation?.history.isEmpty != false {
+                    if environment.ai.isSignedIn && conversation?.history.isEmpty != false {
                         if isNotesContext {
                             Text("Frag nach deinen Notizen oder bitte um Änderungen. Jede Änderung bestätigst du einzeln.")
                                 .font(.subheadline).foregroundStyle(.secondaryText)

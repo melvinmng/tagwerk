@@ -49,18 +49,29 @@ final class FinanceAccountsUITests: FinanceUITestCase {
 
     func testAddAccountWithFirstBalance() {
         openFinance()
-        openAccountSheet()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout))
         enter("Bausparer", into: app.textFields[AccessibilityID.Finance.accountName])
         enter("1234,56", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
         app.buttons[AccessibilityID.Finance.accountSave].tap()
-        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Bausparer")).waitForExistence(timeout: Self.timeout), "The new account is missing")
-        eventually("The net worth does not include the new balance: \(netWorthLabel())") { self.netWorthLabel().hasPrefix("23.084") }
-        XCTAssertTrue(element(AccessibilityID.Finance.accountRow("Bausparer")).label.hasPrefix("Bausparer, 1.234,56"), "The row does not read the first balance")
+        waitUntilGone(app.textFields[AccessibilityID.Finance.accountName])
+        // The forecast sits above the accounts. Check the total before the list scrolls it out of view.
+        eventually("The net worth does not include the new balance") { self.netWorthLabel().hasPrefix("23.084") }
+        let row = element(AccessibilityID.Finance.accountRow("Bausparer"))
+        scrollTo(row, maxSwipes: 16)
+        XCTAssertTrue(row.label.hasPrefix("Bausparer, 1.234,56"), "The row does not read the first balance: \(row.label)")
     }
 
     func testInvalidAmountIsRejectedWithText() {
         openFinance()
-        openAccountSheet()
+        let add = app.navigationBars.buttons["financeOverview.addAccount.toolbar"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        XCTAssertTrue(app.textFields[AccessibilityID.Finance.accountName].waitForExistence(timeout: Self.timeout))
         enter("Bausparer", into: app.textFields[AccessibilityID.Finance.accountName])
         enter("12,345", into: app.textFields[AccessibilityID.Finance.accountFirstBalance])
         XCTAssertTrue(app.staticTexts["Kein gültiger Betrag"].waitForExistence(timeout: Self.timeout), "The reason is not named in text")

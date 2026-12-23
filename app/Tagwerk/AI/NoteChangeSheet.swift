@@ -11,6 +11,7 @@ struct NoteChangeSheet: View {
     let onDecline: () -> Void
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var expandedRuns = Set<Int>()
     @State private var view: Perspective = .changes
 
     private enum Perspective: String, CaseIterable, Identifiable {
@@ -69,22 +70,60 @@ struct NoteChangeSheet: View {
     /// The lines with "+" and "−", colour and an accessibility label; nothing is struck through.
     private func changeLines(old: String, new: String) -> some View {
         let lines = NoteDiff.lines(old: old, new: new)
+        let runs = Self.foldedLines(lines)
         return LazyVStack(alignment: .leading, spacing: 4) {
             if lines.allSatisfy({ $0.kind == .same }) {
                 Text("Keine Änderung").foregroundStyle(.secondaryText)
             }
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(symbol(line.kind)).font(.body.monospaced()).frame(width: 16)
-                    Text(line.text.isEmpty ? " " : line.text)
+            ForEach(runs, id: \.lowerBound) { run in
+                if run.count > 1 {
+                    Button {
+                        if !expandedRuns.insert(run.lowerBound).inserted { expandedRuns.remove(run.lowerBound) }
+                    } label: {
+                        Label("\(run.count) unveränderte Zeilen", systemImage: expandedRuns.contains(run.lowerBound) ? "chevron.up" : "chevron.down")
+                            .frame(minHeight: 44)
+                    }
                 }
-                .foregroundStyle(color(line.kind))
-                .padding(.vertical, 2)
-                .background(background(line.kind), in: RoundedRectangle(cornerRadius: 4))
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(label(line))
+                if run.count == 1 || expandedRuns.contains(run.lowerBound) {
+                    ForEach(run, id: \.self) { index in
+                        let line = lines[index]
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(symbol(line.kind)).font(.body.monospaced()).frame(width: 16)
+                            Text(line.text.isEmpty ? " " : line.text)
+                        }
+                        .foregroundStyle(color(line.kind))
+                        .padding(.vertical, 2)
+                        .background(background(line.kind), in: RoundedRectangle(cornerRadius: 4))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(label(line))
+                    }
+                }
             }
         }
+    }
+
+    /// Keep a line of context on each side of an edit.
+    static func foldedLines(_ lines: [NoteDiff.Line]) -> [Range<Int>] {
+        var result: [Range<Int>] = []
+        var index = 0
+        while index < lines.count {
+            let start = index
+            while index < lines.count && lines[index].kind == .same { index += 1 }
+            let lower = start == 0 ? start : start + 1
+            let upper = index == lines.count ? index : index - 1
+            if upper - lower > 1 {
+                if start < lower { result.append(start..<lower) }
+                result.append(lower..<upper)
+                if upper < index { result.append(upper..<index) }
+            } else {
+                for n in start..<index { result.append(n..<(n + 1)) }
+            }
+            if index < lines.count {
+                result.append(index..<(index + 1))
+                index += 1
+            }
+        }
+        return result
     }
 
     private func symbol(_ kind: NoteDiff.Line.Kind) -> String {

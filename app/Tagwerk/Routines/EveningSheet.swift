@@ -206,10 +206,11 @@ struct EveningSheet: View {
             Spacer()
             Menu {
                 Button("Datum …", systemImage: "calendar") { pickingDateFor = task.id }
-                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
-
                 if let next = model.planning.nextPlanDay {
-                    Button("Trotzdem auf morgen", systemImage: "arrow.right.circle") { resolve(task.id) { await model.planning.moveTask(task.id, to: next) } }
+                    let title = LeftoverSheetText.forceMoveTitle(day: next, today: model.planning.today, calendar: model.calendar)
+                    Button(title, systemImage: "arrow.right.circle") {
+                        resolve(task.id) { await model.planning.moveTask(task.id, to: next) }
+                    }
                 }
                 Button("Erledigt", systemImage: "checkmark.circle") {
                     resolve(task.id) { await model.taskList.complete(task.id); await model.planning.reload() }
@@ -280,30 +281,28 @@ struct RoutinesSection: View {
     let model: RoutinesModel
     let day: PlanDay
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Section {
+        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        layout {
             Button { model.openStart(day) } label: {
-                HStack {
+                VStack(alignment: .leading, spacing: 4) {
                     Label("Tagesstart", systemImage: "sun.max")
-                    Spacer()
-                    Text(model.captureStartDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
-            .tint(.primary)
+                    Text(model.captureStartDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
+                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(.plain)
             Button { model.openEvening(day) } label: {
-                HStack {
+                VStack(alignment: .leading, spacing: 4) {
                     Label("Tagesabschluss", systemImage: "bed.double")
-                    Spacer()
-                    Text(model.captureEveningDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
-            .tint(.primary)
-        } header: {
-            Text("Routinen")
-                .foregroundStyle(.secondaryText)
+                    Text(model.captureEveningDetail(day)).font(.subheadline).foregroundStyle(.secondaryText).multilineTextAlignment(.leading)
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(10)
+                    .background(Color.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+            }.buttonStyle(.plain)
         }
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
     }
 }
 

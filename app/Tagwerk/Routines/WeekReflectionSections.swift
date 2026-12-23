@@ -74,7 +74,7 @@ struct WeekReflectionFields: View {
 
     var body: some View {
         Section {
-            question("Was lief gut?", text: $reflection.wentWell)
+            question("Was lief gut?", text: $reflection.wentWell).id("week.reflection")
             question("Belastet mich etwas?", text: $reflection.burdens)
             question("Wie laufen meine Ziele, Projekte und Tasks?", text: $reflection.goalsProgress)
         } header: {

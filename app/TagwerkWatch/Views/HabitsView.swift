@@ -8,16 +8,17 @@ struct HabitsView: View {
     var body: some View {
         let snapshot = store.display()
         List {
-            UndoRow()
+            if store.isStale() { SnapshotHint(snapshot: snapshot) }
             if let snapshot, !snapshot.habits.isEmpty {
                 ForEach(snapshot.habits) { habit in
                     HabitRow(habit: habit)
                 }
-            } else if snapshot != nil {
+            } else if snapshot != nil && !store.isStale() {
                 Text("Keine Gewohnheiten heute").foregroundStyle(.secondary)
             }
             SyncHint().listRowBackground(Color.clear)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { UndoRow().background(.black) }
         .navigationTitle("Gewohnheiten")
     }
 }

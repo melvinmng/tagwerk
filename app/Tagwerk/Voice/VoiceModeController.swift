@@ -39,7 +39,7 @@ final class VoiceModeController {
     /// The answer being read, for the sentence highlight.
     private(set) var answerID: String?
 
-    /// Text for the field of the normal chat ("Nicht senden", "Pause", a failure).
+    /// Text for the field of the normal chat (review, pause or a failure).
     @ObservationIgnored var onMoveToDraft: (String) -> Void = { _ in }
     /// The voice mode ended; the sheet shows the normal chat again.
     @ObservationIgnored var onEnded: () -> Void = {}

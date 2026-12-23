@@ -47,11 +47,18 @@ public enum ShoppingInputParser {
     }
 
     public static func parseAll(_ text: String) -> ParseResult {
-        let all = text
-            .split(whereSeparator: { $0 == "," || $0 == ";" || $0.isNewline })
-            .flatMap { splitAtConjunctions(String($0)) }
-            .compactMap(item)
+        let all = entries(text).map(\.item)
         return ParseResult(items: Array(all.prefix(maxItems)), droppedCount: max(0, all.count - maxItems))
+    }
+
+    /// Retain the source words so a batch can be edited and retried without reinterpreting a normalized name.
+    public static func entries(_ text: String) -> [(source: String, item: ParsedItem)] {
+        text.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isNewline })
+            .flatMap { splitAtConjunctions(String($0)) }
+            .compactMap { words in
+                guard let parsed = item(words) else { return nil }
+                return (words.joined(separator: " "), parsed)
+            }
     }
 
     /// Splits at "und" / "and" standing as a word of their own; a part that is only the conjunction is dropped.

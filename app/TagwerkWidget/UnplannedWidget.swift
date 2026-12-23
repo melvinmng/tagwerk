@@ -47,11 +47,21 @@ struct UnplannedView: View {
                 Text("Alles eingeplant").font(.headline)
                 Spacer(minLength: 0)
             } else {
-                Text(verbatim: "\(unplanned.count)").font(.largeTitle.weight(.bold).monospacedDigit())
+                Text(verbatim: "\(unplanned.count)").font(.title2.weight(.bold).monospacedDigit())
                 if UnplannedWidgetLayout.showsTitles(for: WidgetTextSize(dynamicTypeSize)) {
-                    // Two tasks can share a title, so the rows are identified by their position.
-                    ForEach(Array(unplanned.titles.prefix(SnapshotUnplanned.maximumTitles).enumerated()), id: \.offset) { _, title in
-                        Text(title).font(.caption).lineLimit(1).privacySensitive()
+                    if let first = unplanned.titles.first {
+                        ViewThatFits(in: .horizontal) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                ForEach(Array(unplanned.titles.prefix(2).enumerated()), id: \.offset) { _, title in
+                                    Text(title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                                }
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(first).lineLimit(2)
+                                if unplanned.count > 1 { Text("+ \(unplanned.count - 1) weitere").foregroundStyle(.secondary) }
+                            }
+                        }
+                        .font(.caption).privacySensitive()
                     }
                 }
                 Spacer(minLength: 0)

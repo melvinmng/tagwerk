@@ -192,6 +192,11 @@ struct NotesListView: View {
         .noteAssistantEntry(NoteAssistantEntry.Target(scope: scope), store: store)
         .safeAreaInset(edge: .bottom) {
             if allowsCapture, !editMode.isEditing { captureBar }
+            if editMode.isEditing && !isTrash && !selection.isEmpty {
+                VStack(spacing: 4) { lockSelectionButton }
+                    .buttonStyle(.borderedProminent)
+                    .padding(.horizontal).padding(.vertical, 6).background(.bar)
+            }
         }
         .confirmationDialog("Alle Notizen in „Zuletzt gelöscht“ endgültig löschen?", isPresented: $confirmsEmptyTrash, titleVisibility: .visible) {
             Button("Alle löschen", role: .destructive) { store.emptyTrash() }

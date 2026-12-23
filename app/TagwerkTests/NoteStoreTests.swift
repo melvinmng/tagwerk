@@ -11,6 +11,16 @@ extension NoteStore {
 
 @MainActor
 struct NoteStoreTests {
+    @Test func destinationPathsDistinguishFoldersWithTheSameName() {
+        let home = NoteFolderInfo(id: UUID(), name: "Privat")
+        let work = NoteFolderInfo(id: UUID(), name: "Arbeit")
+        let folders = [home.id: home, work.id: work]
+        let first = NoteFolderInfo(id: UUID(), name: "Archiv", parentID: home.id)
+        let second = NoteFolderInfo(id: UUID(), name: "Archiv", parentID: work.id)
+        #expect(NoteFolderPickerSheet.path(first, in: folders) == "Privat › Archiv")
+        #expect(NoteFolderPickerSheet.path(second, in: folders) == "Arbeit › Archiv")
+    }
+
     final class Clock { var now = testNow() }
     let container: ModelContainer
     let clock = Clock()

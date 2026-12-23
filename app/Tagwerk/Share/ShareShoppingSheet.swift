@@ -8,6 +8,9 @@ struct ShareShoppingSheet: View {
     let item: ShareInboxItem
     let onFinished: () -> Void
 
+    @State private var checkpointFailed = false
+    @State private var processed = 0
+    @State private var queued: [String] = []
     @State private var text: String
     @State private var isAdding = false
     @State private var errorText: String?
@@ -18,13 +21,35 @@ struct ShareShoppingSheet: View {
         _text = State(initialValue: item.text ?? item.title)
     }
 
-    private var parsed: ShoppingInputParser.ParseResult { ShoppingInputParser.parseAll(text) }
     private var hasList: Bool { environment.settings.shoppingListID != nil }
 
     var body: some View {
+        let entries = ShoppingInputParser.entries(text)
+        let batch = entries.prefix(ShoppingInputParser.maxItems)
+        let remaining = entries.dropFirst(batch.count).map(\.source) + queued
         NavigationStack {
             Form {
                 Section {
+                    if checkpointFailed {
+                        Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                        Button("Rest sichern") { persistRemaining(entries.map(\.source) + queued) }
+                    }
+                    if processed > 0 {
+                        Label("\(processed) verarbeitet", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
+                    }
+                    if let errorText {
+                        Text(errorText).foregroundStyle(.redText)
+                    }
+                    if !remaining.isEmpty {
+                        Text("\(batch.count) von \(entries.count + queued.count) Artikeln").font(.headline)
+                        ProgressView(value: Double(processed), total: Double(processed + entries.count + queued.count))
+                            .accessibilityLabel("Verarbeitet")
+                        DisclosureGroup("Danach im Entwurf · \(remaining.count)") {
+                            ForEach(remaining.indices, id: \.self) { index in
+                                Text(remaining[index])
+                            }
+                        }
+                    }
                     TextEditor(text: $text)
                         .frame(minHeight: 120)
                         .keyboardDoneButton()
@@ -33,49 +58,78 @@ struct ShareShoppingSheet: View {
                 } footer: {
                     if !hasList {
                         Text("Richte zuerst unter Einstellungen › Einkaufsliste eine Liste ein.")
-                    } else if parsed.droppedCount > 0 {
-                        Text("Höchstens 20 Artikel auf einmal")
                     }
                 }
-                if !parsed.items.isEmpty {
+                if !batch.isEmpty {
                     Section("Wird hinzugefügt") {
-                        ForEach(parsed.items, id: \.self) { parsedItem in
-                            Text(ShoppingInput.chipTitle(parsedItem))
+                        ForEach(batch.indices, id: \.self) { index in
+                            Text(ShoppingInput.chipTitle(batch[index].item))
                         }
                     }
-                }
-                if let errorText {
-                    Section { Text(errorText).foregroundStyle(.redText) }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Einkauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(checkpointFailed) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Hinzufügen") { Task { await add() } }
-                        .disabled(!hasList || parsed.items.isEmpty || isAdding)
+                    Button {
+                        guard !isAdding else { return }
+                        if batch.isEmpty {
+                            text = queued.joined(separator: "\n")
+                            queued = []
+                            errorText = nil
+                            return
+                        }
+                        isAdding = true
+                        Task { await add(entries) }
+                    } label: {
+                        if isAdding { ProgressView() }
+                        else if batch.isEmpty && !queued.isEmpty { Text("Weiter") }
+                        else if errorText != nil { Text("Erneut versuchen") }
+                        else if remaining.isEmpty { Text("Hinzufügen") }
+                        else { Text("\(batch.count) hinzufügen") }
+                    }
+                    .disabled(!hasList || (batch.isEmpty && queued.isEmpty))
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Verwerfen", role: .destructive) {
-                        onFinished()
+                        environment.shareInbox.discard(item.id, undo: environment.undo)
                         dismiss()
                     }
                 }
             }
+            .disabled(isAdding)
+        }
+        .interactiveDismissDisabled(isAdding || checkpointFailed)
+    }
+
+    private func persistRemaining(_ lines: [String]) {
+        do {
+            try environment.shareInbox.retainShoppingLines(lines, for: item.id)
+            checkpointFailed = false
+        } catch {
+            checkpointFailed = true
         }
     }
 
-    private func add() async {
-        isAdding = true
+    private func add(_ entries: [(source: String, item: ParsedItem)]) async {
         defer { isAdding = false }
-        let report = await environment.shopping.add(parsed.items)
-        if report.failed.isEmpty {
+        let batch = entries.prefix(ShoppingInputParser.maxItems)
+        let report = await environment.shopping.add(batch.map(\.item))
+        let failed = report.failedIndices.map { batch[$0].source }
+        processed += batch.count - failed.count
+        let remaining = entries.dropFirst(batch.count).map(\.source) + queued
+        queued = failed.isEmpty ? [] : remaining
+        let pending = failed.isEmpty ? remaining : failed
+        if pending.isEmpty {
             onFinished()
             dismiss()
         } else {
+            text = pending.joined(separator: "\n")
             errorText = report.errorMessage
+            persistRemaining(pending + queued)
         }
     }
 }

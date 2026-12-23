@@ -206,7 +206,7 @@ struct EntrySheet: View {
                 }
                 .sheet(isPresented: $movingDay) { BlockDaySheet(block: event, model: model) { dismiss() } }
                 .navigationDestination(isPresented: $showingReminders) {
-                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start) }
+                    if let eventReminders { EventReminderPage(model: eventReminders, calendar: model.calendar, start: event.start, title: event.title) }
                 }
                 .task(id: reminderLoadKey(for: event)) { loadEventReminders(for: event) }
                 .onChange(of: showingReminders) { _, showing in if !showing { finishEditingReminders() } }
@@ -378,7 +378,7 @@ struct EntrySheet: View {
                             .navigationTitle(deadline.title)
                     }
                     Button("Zuordnung lösen", role: .destructive) {
-                        Task { await model.unlinkPreparation(event, from: deadline) }
+                        Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) }
                     }
                 }
             } else {
