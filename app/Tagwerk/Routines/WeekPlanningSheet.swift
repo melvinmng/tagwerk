@@ -226,11 +226,6 @@ private struct StepBar: View {
     let number: Int
     let count: Int
 
-    private var weekTitle: String {
-        let start = model.step == .review || model.step == .reflection ? model.reviewedWeek : model.plannedWeek
-        return WeekReview.title(weekStart: start, calendar: model.calendar)
-    }
-
     var body: some View {
         HStack(spacing: 4) {
             ForEach(1...max(1, count), id: \.self) { index in
