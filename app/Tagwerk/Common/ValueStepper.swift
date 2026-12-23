@@ -96,13 +96,18 @@ struct ValueStepper: View {
                 if !stacksControls { Spacer(minLength: 4) }
                 HStack(spacing: 4) {
                     valueView
-                    stepButton("minus", direction: -1, label: "Weniger").disabled(value <= range.lowerBound)
-                    stepButton("plus", direction: 1, label: "Mehr").disabled(value >= range.upperBound)
+                    if stacksControls { Spacer(minLength: 4) }
+                    HStack(spacing: 4) {
+                        stepButton("minus", direction: -1, label: "Weniger").disabled(value <= range.lowerBound)
+                        stepButton("plus", direction: 1, label: "Mehr").disabled(value >= range.upperBound)
+                    }
+                    .fixedSize()
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
                 }
                 .layoutPriority(1)
             }
             if let hint = model.hint {
-                Text(hint).font(.footnote).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: hint, style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
         .modifier(StepperAccessibility(isEditing: model.isEditing, title: title, valueText: display(value),
@@ -164,6 +169,8 @@ struct ValueStepper: View {
             step(direction)
         } label: {
             Image(systemName: symbol)
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

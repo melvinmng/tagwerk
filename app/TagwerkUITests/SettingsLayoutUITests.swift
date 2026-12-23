@@ -51,7 +51,18 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
     func testReminderLists() throws { try inspect(.reminderLists) }
     func testGithubProjects() throws { try inspect(.githubProjects) }
     func testShopping() throws { try inspect(.shopping) }
-    func testLanguages() throws { try inspect(.languages) }
+    func testLanguages() throws {
+        try inspect(.languages)
+        let appLanguage = app.buttons["App-Sprache"].firstMatch
+        XCTAssertEqual(appLanguage.value as? String, "Deutsch")
+        let answer = app.buttons["Sprachchat-Antwort"].firstMatch
+        scrollClearOfTabBar(answer).tap()
+        let english = app.buttons["English"].firstMatch
+        guard english.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing English language choice") }
+        english.tap()
+        eventually("The chosen language did not appear in the row") { answer.value as? String == "English" }
+        try Self.exportLayout(app, screen: "Einstellungen › Sprachauswahl")
+    }
     func testBackup() throws { try inspect(.backup) }
 }
 
