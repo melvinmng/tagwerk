@@ -12,7 +12,7 @@ struct SuggestionFacts: Equatable {
         var urgency: Urgency
     }
 
-    /// Effort bar of the sheet (mockup VT1): already planned (green), this suggestion (purple), open (grey).
+    /// Effort bar of the sheet (mockup VT1): already planned (green), this suggestion (blue), open (grey).
     struct Bar: Equatable {
         var total: Int
         var planned: Int

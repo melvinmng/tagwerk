@@ -17,8 +17,8 @@ struct MailTaskSheet: View {
     @State private var showsMail = false
 
     private var calendar: Calendar { environment.planning.calendar }
-    /// Light purple behind a proposed field; a fill, so it does not carry any text.
-    private static let suggestionTint = Color.purple.opacity(0.12)
+    /// A faint tint behind a proposed field; a fill, so it does not carry any text.
+    private static let suggestionTint = Color.assistantAccent.opacity(0.12)
 
     var body: some View {
         NavigationStack {
@@ -234,7 +234,7 @@ struct MailTaskSheet: View {
         let isSuggested = model.suggestedFields.contains(field)
         return HStack(spacing: 8) {
             if isSuggested {
-                Image(systemName: "sparkles").foregroundStyle(.purple).accessibilityHidden(true)
+                Image(systemName: "sparkles").foregroundStyle(.assistantAccent).accessibilityHidden(true)
             }
             content()
                 .accessibilityHint(isSuggested ? Text("Vorschlag von ChatGPT") : Text(verbatim: ""))

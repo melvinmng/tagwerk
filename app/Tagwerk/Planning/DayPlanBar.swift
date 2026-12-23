@@ -116,7 +116,7 @@ struct DayPlanBar: View {
         if blocks.isEmpty && (batch.waitingKeys ?? []).isEmpty {
             Text(batch.unscheduled.isEmpty ? DayPlanText.noBlocksHint : DayPlanText.nothingFitsHint).foregroundStyle(.secondaryText)
         } else if !blocks.isEmpty {
-            Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.purpleText)
+            Text(DayPlanText.previewSummary(blocks: blocks.count, minutes: minutes)).foregroundStyle(.assistantAccent)
         }
         ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, warning in
             HStack(alignment: .top) {

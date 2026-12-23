@@ -38,7 +38,7 @@ struct TaskLoadRow: View {
     private var caption: some View {
         Group {
             if rated?.source == .ai {
-                Label(captionText, systemImage: "sparkle").foregroundStyle(.purpleText)
+                Label(captionText, systemImage: "sparkle").foregroundStyle(.assistantAccent)
             } else {
                 Text(captionText).foregroundStyle(.secondaryText)
             }

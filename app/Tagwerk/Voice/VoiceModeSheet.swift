@@ -97,7 +97,7 @@ struct VoiceModePanel: View {
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                 HStack {
                     Label("Wird in \(mode.remaining()) s ausgeführt", systemImage: "checkmark.circle")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.purpleText)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
                     Spacer()
                     Button("Abbrechen") { mode.cancelConfirmation() }.buttonStyle(.borderedProminent)
                 }

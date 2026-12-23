@@ -223,11 +223,11 @@ struct TimelineCanvas: View {
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap + CGFloat(columns[index]) * columnWidth, y: y(range.lowerBound, shown))
                         .zIndex(session?.id == entry.id ? 2 : (selectedID == entry.id ? 1 : 0))
                 }
-                // Mockup AR1: the added time of a suggested longer day, hatched purple.
+                // Mockup AR1: the added time of a suggested longer day, outlined in blue.
                 ForEach(extensionRanges, id: \.lowerBound) { range in
                     Rectangle()
-                        .fill(Color.purple.opacity(0.10))
-                        .overlay { Rectangle().strokeBorder(Color.purple.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
+                        .fill(Color.assistantAccent.opacity(0.10))
+                        .overlay { Rectangle().strokeBorder(Color.assistantAccent.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
                         .frame(width: width, height: height(range.count))
                         .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(range.lowerBound, shown))
                         .allowsHitTesting(false)
@@ -236,7 +236,7 @@ struct TimelineCanvas: View {
                 ForEach(changedFrom, id: \.id) { suggestion in
                     if let start = suggestion.previousPosition?.startMinutes, let minutes = suggestion.previousPosition?.minutes {
                         RoundedRectangle(cornerRadius: 7)
-                            .strokeBorder(Color.purple.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+                            .strokeBorder(Color.assistantAccent.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
                             .frame(width: width - 2, height: max(22, height(minutes)))
                             .offset(x: labelWidth + TimelineGridMetrics.labelGap, y: y(start, shown))
                             .allowsHitTesting(false)

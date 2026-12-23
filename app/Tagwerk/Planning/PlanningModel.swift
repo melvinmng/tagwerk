@@ -77,7 +77,7 @@ struct DayPlan: Identifiable, Equatable {
     let recurring: [RecurringItem]
     /// The day as the AI planner sees it, built from the same numbers as `capacity` (design §8.2).
     var planInput: PlanInputDay? = nil
-    /// Open AI suggestions for this day (purple, dashed; mockup a).
+    /// Open AI suggestions for this day (blue, dashed; mockup a).
     var suggestions: [PlanSuggestion] = []
     /// The day lies before today.
     let isPast: Bool

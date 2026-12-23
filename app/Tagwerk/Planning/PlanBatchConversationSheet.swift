@@ -78,12 +78,12 @@ struct PlanBatchConversationSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     let changes = message.changes ?? []
                     Label(changes.isEmpty ? "Nichts geändert" : "\(changes.count) Vorschläge geändert", systemImage: "sparkles")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(.purpleText)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
                     ForEach(changes, id: \.self) { Text($0).font(.caption) }
                     ForEach(message.rejected ?? [], id: \.self) { line in
                         Label(line, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
                     }
-                    if !message.text.isEmpty { Text("„\(message.text)“").font(.caption).foregroundStyle(.purpleText) }
+                    if !message.text.isEmpty { Text("„\(message.text)“").font(.caption).foregroundStyle(.assistantAccent) }
                     if message.id == answers.last?.id, batch.revisionUndo != nil {
                         Button("Rückgängig") { Task { await planner.undoRevision(of: batch.id) } }.buttonStyle(.borderless).font(.caption)
                     }

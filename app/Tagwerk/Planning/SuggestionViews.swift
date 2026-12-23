@@ -107,7 +107,7 @@ struct SuggestionCapsules: View {
         HStack(spacing: 4) {
             if withMove, let target = facts.moveTarget {
                 FactCapsule(text: target.text, symbol: "arrow.uturn.right", urgency: target.urgency,
-                            tint: target.urgency == .none ? .purple : nil, tintText: .purpleText)
+                            tint: target.urgency == .none ? .assistantAccent : nil, tintText: .assistantAccent)
             }
             if let due { FactCapsule(text: due, symbol: "flag.fill", urgency: facts.due?.urgency ?? .none) }
             if let effort { FactCapsule(text: effort) }
@@ -117,7 +117,7 @@ struct SuggestionCapsules: View {
 
 // MARK: Grid block (mockup VC1)
 
-/// An AI suggestion in the hour grid: purple, dashed, with priority, due date and effort instead of time
+/// An AI suggestion in the hour grid: blue, dashed, with priority, due date and effort instead of time
 /// and buttons. A tap opens the suggestion sheet, holding shows a menu (mockup VT1).
 struct SuggestionBlock: View {
     @Environment(AppEnvironment.self) private var environment
@@ -141,14 +141,14 @@ struct SuggestionBlock: View {
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
+        .background(Color.assistantAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
         // Changed by an answer: solid outline (mockup VA1); otherwise dashed like every suggestion.
         .overlay {
             RoundedRectangle(cornerRadius: 7)
-                .strokeBorder(Color.purple, style: StrokeStyle(lineWidth: suggestion.previousPosition == nil ? 1 : 1.5,
+                .strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: suggestion.previousPosition == nil ? 1 : 1.5,
                                                                dash: suggestion.previousPosition == nil ? [4, 3] : []))
         }
-        .foregroundStyle(.purple)
+        .foregroundStyle(.assistantAccent)
         .contentShape(RoundedRectangle(cornerRadius: 7))
         .onTapGesture(perform: onOpen)
         .contextMenu {
@@ -253,7 +253,7 @@ struct SuggestionButtons: View {
             .accessibilityLabel("Verwerfen")
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.purple)
+        .foregroundStyle(.assistantAccent)
     }
 }
 
@@ -286,7 +286,7 @@ struct SuggestionRow: View {
                 }
                 SuggestionStateLabel(suggestion: suggestion)
                 if !suggestion.reason.isEmpty && suggestion.kind != .move {
-                    Text("„\(suggestion.reason)“").font(.caption).foregroundStyle(.purpleText).lineLimit(reasonLines)
+                    Text("„\(suggestion.reason)“").font(.caption).foregroundStyle(.assistantAccent).lineLimit(reasonLines)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -299,8 +299,8 @@ struct SuggestionRow: View {
         }
         .padding(.leading, 8)
         .padding(.vertical, 4)
-        .background(suggestion.kind == .move ? Color.clear : Color.purple.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.purple, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
+        .background(suggestion.kind == .move ? Color.clear : Color.assistantAccent.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) }
         .contextMenu {
             SuggestionMenu(acceptEnabled: !isWaiting,
                            onAccept: { Task { await environment.acceptSuggestion(suggestion) } },
@@ -318,7 +318,7 @@ struct SuggestionRow: View {
                 Text(suggestion.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
             } else {
                 Label(SuggestionText.title(suggestion, calendar: environment.planning.calendar), systemImage: SuggestionText.symbol(suggestion))
-                    .font(.subheadline).foregroundStyle(.purpleText).lineLimit(2)
+                    .font(.subheadline).foregroundStyle(.assistantAccent).lineLimit(2)
                     .accessibilityIdentifier(suggestion.isRuleBased ? AccessibilityID.DayPlanner.block(suggestion.taskKey) : "suggestion.row")
             }
             Spacer(minLength: 0)
@@ -348,10 +348,10 @@ struct MoveGhostRow: View {
         let from = suggestion.fromDay.map { $0.startDate(in: environment.planning.calendar).formatted(.dateTime.weekday(.abbreviated).day()) } ?? ""
         Label("von \(from) · \(suggestion.title)", systemImage: "arrow.uturn.right")
             .font(.subheadline)
-            .foregroundStyle(.purpleText.opacity(0.7))
+            .foregroundStyle(.assistantAccent)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.purple.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.assistantAccent.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3])) }
     }
 }
 
@@ -417,7 +417,7 @@ struct SuggestionDetail: View {
                         WrappingTextLabel(text: when, style: .subheadline)
                     } else {
                         Label(when, systemImage: SuggestionText.symbol(current))
-                            .font(.subheadline).foregroundStyle(.purpleText)
+                            .font(.subheadline).foregroundStyle(.assistantAccent)
                     }
                     SuggestionStateLabel(suggestion: current)
                 }
@@ -434,7 +434,7 @@ struct SuggestionDetail: View {
                 rulesReason(current)
             } else if !current.reason.isEmpty {
                 Section("Begründung") {
-                    Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.purpleText)
+                    Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.assistantAccent)
                 }
             }
             if current.kind != .dayChange, live != nil {
@@ -468,8 +468,8 @@ struct SuggestionDetail: View {
         }
         Section {
             Label {
-                WrappingTextLabel(text: current.reason, color: UIColor(Color.purpleText))
-            } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.purpleText) }
+                WrappingTextLabel(text: current.reason, color: UIColor(Color.assistantAccent))
+            } icon: { Image(systemName: "questionmark.circle").foregroundStyle(.assistantAccent) }
             if let warning = environment.dayPlanner.warningText(for: current) {
                 Label {
                     WrappingTextLabel(text: warning, color: UIColor(Color.orangeText))
@@ -524,7 +524,7 @@ struct SuggestionStateLabel: View {
                 .font(.caption).foregroundStyle(.secondaryText)
         } else if let previous = suggestion.previousPosition {
             Label("geändert · war \(Self.difference(previous, suggestion.position, calendar: calendar))", systemImage: "arrow.triangle.2.circlepath")
-                .font(.caption).foregroundStyle(.purpleText)
+                .font(.caption).foregroundStyle(.assistantAccent)
         }
     }
 
@@ -672,13 +672,13 @@ struct SuggestionConversation: View {
             let changes = message.changes ?? []
             Label(changes.isEmpty ? "Nichts geändert" : "\(changes.count) Vorschläge geändert",
                   systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.purpleText)
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.assistantAccent)
             ForEach(changes, id: \.self) { Text($0).font(.caption) }
             ForEach(message.rejected ?? [], id: \.self) { line in
                 Label(line, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
             }
             if !message.text.isEmpty {
-                Text("„\(message.text)“").font(.caption).foregroundStyle(.purpleText)
+                Text("„\(message.text)“").font(.caption).foregroundStyle(.assistantAccent)
             }
             if isLast {
                 HStack(spacing: 12) {
@@ -755,7 +755,7 @@ struct TaskCard: View {
     }
 }
 
-/// Planned (green), this suggestion (purple) and open (grey) of the task's effort.
+/// Planned (green), this suggestion (blue) and open (grey) of the task's effort.
 struct EffortBar: View {
     let bar: SuggestionFacts.Bar
 
@@ -771,7 +771,7 @@ struct EffortBar: View {
                 let total = CGFloat(max(bar.total, bar.planned + bar.suggested, 1))
                 HStack(spacing: 1) {
                     Rectangle().fill(.green).frame(width: proxy.size.width * CGFloat(bar.planned) / total)
-                    Rectangle().fill(.purple).frame(width: proxy.size.width * CGFloat(bar.suggested) / total)
+                    Rectangle().fill(.assistantAccent).frame(width: proxy.size.width * CGFloat(bar.suggested) / total)
                     Rectangle().fill(Color.secondary.opacity(0.25))
                 }
                 .clipShape(Capsule())

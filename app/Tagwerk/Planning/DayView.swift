@@ -401,9 +401,9 @@ struct CapacityCard: View {
                     let freeAfter = CapacityText.duration(PlanningModel.freeAfterAccepting(
                         free: plan.capacity.remainingMinutes ?? plan.capacity.freeMinutes, suggestions: plan.suggestions))
                     HStack(alignment: .top, spacing: 6) {
-                        Image(systemName: "sparkles").font(.caption).foregroundStyle(.purpleText).accessibilityHidden(true)
+                        Image(systemName: "sparkles").font(.caption).foregroundStyle(.assistantAccent).accessibilityHidden(true)
                         WrappingTextLabel(text: String(localized: "\(suggested) vorgeschlagen · nach dem Übernehmen \(freeAfter) frei"),
-                                          style: .caption1, color: UIColor(named: "TextPurple") ?? .label)
+                                          style: .caption1, color: UIColor(named: "AssistantAccent") ?? .label)
                     }
                 }
             }

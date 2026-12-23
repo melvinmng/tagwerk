@@ -53,7 +53,7 @@ struct FollowUpBar<Exchange: View>: View {
             statusRow
             if let voice { VoiceNoticeRow(voice: voice) }
             if let voice, voice.isRecording {
-                VoiceRecordingBar(voice: voice, compact: true, canSend: availability == .available && !isSending, tint: .purple)
+                VoiceRecordingBar(voice: voice, compact: true, canSend: availability == .available && !isSending, tint: .assistantAccent)
                     .onAppear { isRecording.wrappedValue = true }
                     .onDisappear {
                         isRecording.wrappedValue = false
@@ -104,9 +104,9 @@ struct FollowUpBar<Exchange: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Bezug entfernen")
         }
-        .foregroundStyle(.purpleText)
+        .foregroundStyle(.assistantAccent)
         .padding(.horizontal, 10).padding(.vertical, 4)
-        .background(Color.purple.opacity(0.15), in: Capsule())
+        .background(Color.assistantAccent.opacity(0.15), in: Capsule())
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -140,7 +140,7 @@ struct FollowUpBar<Exchange: View>: View {
                 Image(systemName: "arrow.up.circle.fill").font(.title2)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.purple)
+            .foregroundStyle(.assistantAccent)
             .disabled(!FollowUpAvailability.canSend(availability, text: text, isSending: isSending))
             .accessibilityLabel("Senden")
         }
@@ -171,17 +171,16 @@ struct FollowUpBar<Exchange: View>: View {
     }
 }
 
-/// The quick-reply chip of the follow-up bar: text in `purpleText` on a 15 % tint of the system purple. The system style
-/// `.bordered` with `.tint(.purple)` draws the text in the system purple, which is too light on its own tint in the light appearance.
+/// Quick replies use the assistant ink on a light wash of the same colour.
 private struct FollowUpChipButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.purpleText)
+            .foregroundStyle(.assistantAccent)
             .padding(.horizontal, 14)
             .frame(minHeight: 34)
-            .background(Color.purple.opacity(0.15), in: Capsule())
+            .background(Color.assistantAccent.opacity(0.15), in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
             .contentShape(Capsule())
     }
@@ -197,7 +196,7 @@ struct FollowUpAnswerRow: View {
         VStack(alignment: .leading, spacing: 6) {
             if let mark { ProposalMarkLabel(mark: mark) }
             if !reply.isEmpty {
-                Text("„\(reply)“").font(.caption).foregroundStyle(.purpleText)
+                Text("„\(reply)“").font(.caption).foregroundStyle(.assistantAccent)
             }
             if let onUndo {
                 Button("Rückgängig", action: onUndo).buttonStyle(.borderless).font(.caption)

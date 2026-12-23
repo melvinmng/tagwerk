@@ -3,7 +3,7 @@
 
 The accessibility audit measures text colours on the app's backgrounds. The system grey (.secondary) and the system colours red,
 orange, green and purple are too light as text in the light appearance, so text uses the named tones of `Common/TextTones.swift`:
-`.secondaryText`, `.redText`, `.orangeText`, `.greenText`, `.purpleText`.
+`.secondaryText`, `.redText`, `.orangeText`, `.greenText`, `.assistantAccent`.
 
 Reported in the targets Tagwerk and TagwerkShare (the widget keeps the system styles; the files that are compiled into the widget too
 are left out):

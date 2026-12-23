@@ -677,6 +677,6 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
         }
         .padding(12)
-        .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color.assistantAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
     }
 }

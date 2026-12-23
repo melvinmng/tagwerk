@@ -105,7 +105,7 @@ struct AIPlanBar: View {
                         .map { $0.estimateMinutes ?? planning.defaultTaskMinutes }
                 }.reduce(0, +)
                 Label("\(moves.count) verschieben · \(CapacityText.duration(relieved)) entlastet", systemImage: "arrow.uturn.right")
-                    .foregroundStyle(.purpleText)
+                    .foregroundStyle(.assistantAccent)
             }
         }
         HStack {
@@ -117,7 +117,7 @@ struct AIPlanBar: View {
                 } icon: {
                     Image(systemName: "sparkles")
                 }
-                .foregroundStyle(.purpleText)
+                .foregroundStyle(.assistantAccent)
             }
             Spacer()
             Button("Verwerfen") { Task { await planner.dismissAll(scope: scope) } }
@@ -150,7 +150,6 @@ struct AIPlanBar: View {
                     Label("Alle übernehmen (\(suggestions.count))", systemImage: "sparkles")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.purple)
                 Button("Neu planen") { start() }
                     .buttonStyle(.bordered)
                 if let batch = batches.max(by: { $0.createdAt < $1.createdAt }) {
@@ -160,7 +159,7 @@ struct AIPlanBar: View {
             } else if retry {
                 Button("Erneut versuchen") { Task { await planner.retry() } }
                     .buttonStyle(.borderedProminent)
-                    .tint(.purple)
+                    .tint(.assistantAccent)
             } else {
                 Button {
                     start()
@@ -171,7 +170,7 @@ struct AIPlanBar: View {
                           systemImage: "sparkles")
                 }
                 .buttonStyle(.bordered)
-                .tint(.purple)
+                .tint(.assistantAccent)
             }
         }
     }

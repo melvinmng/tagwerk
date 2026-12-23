@@ -361,9 +361,9 @@ struct ChatView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Bezug entfernen")
             }
-            .foregroundStyle(.purple)
+            .foregroundStyle(.assistantAccent)
             .padding(.horizontal, 10).padding(.vertical, 4)
-            .background(Color.purple.opacity(0.15), in: Capsule())
+            .background(Color.assistantAccent.opacity(0.15), in: Capsule())
             Text("Senden gibt die offenen Vorschläge mit deinen Änderungen an ChatGPT; es legt sie überarbeitet neu vor.")
                 .font(.footnote).foregroundStyle(.secondaryText)
         }
@@ -491,7 +491,7 @@ struct ActionCardView: View {
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             if status == .pending {
-                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.purple, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                RoundedRectangle(cornerRadius: 14).strokeBorder(Color.assistantAccent, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             }
         }
         .accessibilityActions {
@@ -569,9 +569,9 @@ struct ActionCardView: View {
         switch status {
         case .pending:
             if let proposal {
-                Text("Vorschlag \(proposal.index) von \(proposal.count) · noch nicht ausgeführt").font(.caption).foregroundStyle(.purpleText)
+                Text("Vorschlag \(proposal.index) von \(proposal.count) · noch nicht ausgeführt").font(.caption).foregroundStyle(.assistantAccent)
             } else {
-                Text("Vorgeschlagene Änderung · noch nicht ausgeführt").font(.caption).foregroundStyle(.purpleText)
+                Text("Vorgeschlagene Änderung · noch nicht ausgeführt").font(.caption).foregroundStyle(.assistantAccent)
             }
         case .running:
             HStack(spacing: 6) { ProgressView(); Text("Wird ausgeführt …").font(.caption).foregroundStyle(.secondaryText) }
