@@ -38,6 +38,35 @@ final class WakeHandoffUITests: UITestCase {
         }
     }
 
+    func testVolumeDropPausesAnActiveChallengeAndPreservesTheAnswer() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
+        tapButton("Abtippen")
+        let answer = app.textFields["Antwort"].firstMatch
+        let control = app.buttons["wake.sound.pause"].firstMatch
+        let status = app.staticTexts["wake.sound.status"].firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: Self.timeout))
+        eventually(timeout: 12, "Waiting for playback after the system handoff") {
+            control.label == "5 s Ruhe" && status.label.contains("Tonstufe")
+        }
+        // First keystroke triggers a drop from the simulated audio route. Do not tap the pause button.
+        answer.tap()
+        answer.typeText("G")
+        eventually("Lowering volume did not start a visible countdown") {
+            control.label == "Ton an" && status.label.contains("Ton in")
+        }
+        XCTAssertEqual(answer.value as? String, "G")
+        XCTAssertTrue(control.isHittable)
+        try Self.exportLayout(app, screen: "Wecker › Leiser beim Abtippen")
+        eventually(timeout: 10, "Playback did not resume on its own during the task") {
+            control.label == "5 s Ruhe" && status.label.contains("Tonstufe")
+        }
+        XCTAssertEqual(answer.value as? String, "G")
+        answer.typeText("uten Morgen")
+        tapButton("Prüfen")
+        waitUntilGone(control)
+        XCTAssertTrue(app.buttons["Ablauf testen"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testMutedOutputKeepsTheAlarmUntilConfirmationAndCancelsRecovery() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
         tapButton("Ohne Medienlautstärke testen")

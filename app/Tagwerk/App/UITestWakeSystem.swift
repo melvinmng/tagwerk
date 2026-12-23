@@ -12,6 +12,8 @@ final class UITestWakeSystem: WakeScheduling, WakeAudioOutput {
     private var alarms: [UUID: WakeRegistration] = [:]
     private var preparingAt: Date?
     private var requestedRecovery = false
+    private var simulateDecrease = false
+    @ObservationIgnored private var volumeLowered: (@MainActor @Sendable () -> Void)?
     private(set) var outputVolume: Float = 0.8
     var recoveryCleared: Bool { requestedRecovery && alarms.isEmpty }
 
@@ -28,17 +30,33 @@ final class UITestWakeSystem: WakeScheduling, WakeAudioOutput {
     }
     func cancel(_ id: UUID) throws { alarms.removeValue(forKey: id) }
 
-    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {}
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+        volumeLowered = lowered
+    }
+
+    /// Drive the same observation as a hardware volume change, without changing the host's volume.
+    func reduceVolumeDuringTyping() {
+        guard simulateDecrease, let volumeLowered else { return }
+        simulateDecrease = false
+        outputVolume = 0.6
+        volumeLowered()
+    }
+
     func play(_ signal: WakeSignal, microphone: Bool) throws {}
     func reset() {}
-    func stop() {}
+    func stop() {
+        volumeLowered = nil
+        simulateDecrease = false
+    }
 
     /// Save a single occurrence just before its minute, then deliver its stop through the app intent.
-    func handOff(muted: Bool) async throws {
+    func handOff(muted: Bool, typing: Bool = false) async throws {
         let date = Date.now
         let calendar = Calendar.current
         let minute = calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
-        let plan = WakePlan(time: minute, date: date)
+        var plan = WakePlan(time: minute, date: date)
+        if typing { plan.options.steps = [WakeStep(kind: .typing, difficulty: 1)] }
+        simulateDecrease = typing
         outputVolume = muted ? 0 : 0.8
         requestedRecovery = false
         preparingAt = WakePlan.at(minute, on: date, calendar: calendar).addingTimeInterval(-120)

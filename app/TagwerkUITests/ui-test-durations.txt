@@ -112,7 +112,7 @@ FinanceTasksUITests 295
 
 # Includes the editor, upcoming dates, and the offline challenge flow.
 # Includes the tone selector and two confirmation checks, estimated until measured.
-WakeHandoffUITests 120
+WakeHandoffUITests 160
 WakeUITests 610
 
 # December 23: the expanded layout suite, alarms and long event probes use per-test watchdog timings from

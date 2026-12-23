@@ -24,9 +24,9 @@ private struct WakeConfirmationFixture: View {
     @State private var draft = ""
     @State private var failure: String?
 
-    private func start(muted: Bool) {
+    private func start(muted: Bool, typing: Bool = false) {
         Task {
-            do { try await UITestWakeSystem.shared.handOff(muted: muted) }
+            do { try await UITestWakeSystem.shared.handOff(muted: muted, typing: typing) }
             catch { failure = error.localizedDescription }
         }
     }
@@ -37,10 +37,16 @@ private struct WakeConfirmationFixture: View {
                 TextField(form: "Titel", text: $draft)
                 Button("Ablauf testen") { start(muted: false) }
                 Button("Ohne Medienlautstärke testen") { start(muted: true) }
+                Button("Abtippen") { start(muted: false, typing: true) }
                 if UITestWakeSystem.shared.recoveryCleared { Text("Ersatzalarm aufgehoben") }
                 if let failure { Text(failure) }
             }
             .navigationTitle("Wecker")
+        }
+        // The first keystroke synchronizes the volume drop with the actual challenge window.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) { event in
+            guard let field = event.object as? UITextField, field.isFirstResponder, field.text?.isEmpty == false else { return }
+            UITestWakeSystem.shared.reduceVolumeDuringTyping()
         }
     }
 }
