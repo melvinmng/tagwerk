@@ -4708,5 +4708,7 @@
   "Vor der Schlafzeit": "Before bedtime",
   "Bewahre das Passwort sicher auf. Tagwerk kennt es nicht und kann es nicht zurücksetzen.": "Keep your password in a safe place. Tagwerk does not know it and cannot reset it.",
   "Mindestens %lld Zeichen": "At least %lld characters",
-  "Letzte Messung vom %@": "Latest measurement on %@"
+  "Letzte Messung vom %@": "Latest measurement on %@",
+  "Für die KI-Planung anmelden": "Sign in to plan with AI",
+  "Öffnet die KI-Einstellungen.": "Opens AI settings."
 }

@@ -19636,6 +19636,16 @@
         }
       }
     },
+    "Für die KI-Planung anmelden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to plan with AI"
+          }
+        }
+      }
+    },
     "Für die KI-Schätzung bei ChatGPT anmelden.": {
       "localizations": {
         "en": {
@@ -23928,6 +23938,7 @@
       }
     },
     "KI-Planung · Anmelden unter Einstellungen › KI": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -47224,6 +47235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens the shopping list."
+          }
+        }
+      }
+    },
+    "Öffnet die KI-Einstellungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens AI settings."
           }
         }
       }

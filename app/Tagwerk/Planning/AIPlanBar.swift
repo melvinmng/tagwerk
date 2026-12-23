@@ -62,13 +62,27 @@ struct AIPlanBar: View {
     @ViewBuilder
     private var content: some View {
         if !environment.ai.isSignedIn {
-            HStack(spacing: 6) {
-                if !typeSize.isAccessibilitySize {
-                    Image(systemName: "sparkles").foregroundStyle(.assistantAccent).accessibilityHidden(true)
+            Button {
+                environment.openSettings(.ai)
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(.assistantAccent)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Für die KI-Planung anmelden"),
+                                      style: .subheadline, color: UIColor(Color.assistantAccent), bold: true)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
                 }
-                WrappingTextLabel(text: String(localized: "KI-Planung · Anmelden unter Einstellungen › KI"),
-                                  style: .caption1, color: UIColor(Color.secondaryText))
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Für die KI-Planung anmelden")
+            .accessibilityHint("Öffnet die KI-Einstellungen.")
+            .accessibilityIdentifier("planning.signIn")
         } else if planner.isPlanning {
             statusLayout {
                 HStack(spacing: 8) {

@@ -29,6 +29,8 @@ enum SettingsAnchor: String, CaseIterable {
 
 /// Where a search hit leads: the pages to push (empty for the main list) and the row of the main list to scroll to.
 struct SettingsTarget: Equatable {
+    static let ai = SettingsTarget(path: SettingsDestination.ai.path, anchor: nil)
+
     var path: [SettingsDestination]
     var anchor: SettingsAnchor?
 }

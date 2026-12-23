@@ -217,7 +217,7 @@ struct MealSheet: View {
                         WrappingTextLabel(text: String(localized: "Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an."),
                                           style: .subheadline, color: UIColor(Color.secondaryText))
                         Button {
-                            environment.openSettings(SettingsTarget(path: SettingsDestination.ai.path, anchor: nil))
+                            environment.openSettings(.ai)
                             dismiss()
                         } label: {
                             FormActionLabel("Zu den KI-Einstellungen", systemImage: "sparkles", tint: .assistantAccent)

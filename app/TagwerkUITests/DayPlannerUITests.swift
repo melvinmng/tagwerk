@@ -126,7 +126,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
     }
 
     /// AT-14: opening the plan, switching tabs and waiting plan nothing. Only "Tag planen" does.
-    func testNothingIsPlannedWithoutTap() {
+    func testNothingIsPlannedWithoutTap() throws {
         openPlannerDay()
         XCTAssertTrue(element(AccessibilityID.DayPlanner.note).exists, "The note that planning needs a tap is missing")
         tab("Aufgaben")
@@ -138,6 +138,13 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(applyButton.exists, "\"Anwenden\" appeared without a tap")
         XCTAssertFalse(element(AccessibilityID.DayPlanner.applied).exists, "A plan was applied without a tap")
         XCTAssertFalse(placement("E-Mails beantworten").exists, "A placement appeared without a tap")
+        let link = app.buttons["planning.signIn"].firstMatch
+        guard revealForTap(link) else { return }
+        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Anmeldung")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     /// AT-15: the preview names its origin, the summary, the warning and the left-out task; the reasons are in the labels of the blocks.
