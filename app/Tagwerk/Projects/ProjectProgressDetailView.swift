@@ -8,6 +8,7 @@ struct ProjectProgressDetailView: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsProjectHeading = false
     @State private var choice = ProjectPeriodChoice.fourWeeks
     @State private var customStart = Calendar.tagwerk.date(byAdding: .weekOfYear, value: -8, to: UITestMode.now()) ?? UITestMode.now()
     @State private var customEnd = UITestMode.now()
@@ -57,6 +58,11 @@ struct ProjectProgressDetailView: View {
         let state = store.state(of: reference)
         ScrollViewReader { proxy in
             List {
+                if showsProjectHeading {
+                    WrappingTextLabel(text: reference.title, style: .title3, bold: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .listRowBackground(Color.clear)
+                }
                 if let load = state.load {
                     content(load, state: state, proxy: proxy)
                 } else if case .failed(let failure, _) = state {
@@ -71,8 +77,7 @@ struct ProjectProgressDetailView: View {
             .listSectionSpacing(.compact)
         }
         .opaqueNavigationBar()
-        .navigationTitle(reference.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(DetailNavigationTitle(name: reference.title, fallback: "Projektfortschritt", showsHeading: $showsProjectHeading))
         .refreshable { await store.load(reference, force: true) }
         .task { await store.load(reference) }
         .task(id: timeLoad) { readTime() }

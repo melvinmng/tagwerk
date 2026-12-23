@@ -74,16 +74,19 @@ enum FinanceText {
 
     // MARK: Accounts
 
+    /// Name the classification independently of the date so the history can show each date only once.
+    static func accountStatus(kind: FinanceAccountKind, countsAsLiquid: Bool) -> String? {
+        if kind == .liability { return String(localized: "Schulden") }
+        if !countsAsLiquid { return String(localized: "nicht liquide") }
+        return nil
+    }
+
     /// The second line of an account row: "nicht liquide · Stand vom 1. Dez.", "Schulden · Stand vom 2. Dez." or "Noch kein Stand".
     /// The words stand in the text, so nothing depends on a colour or a sign.
     static func accountDetail(kind: FinanceAccountKind, countsAsLiquid: Bool, balanceDay: PlanDay?, calendar: Calendar,
                               locale: Locale = .current) -> String {
         var parts: [String] = []
-        if kind == .liability {
-            parts.append(String(localized: "Schulden"))
-        } else if !countsAsLiquid {
-            parts.append(String(localized: "nicht liquide"))
-        }
+        if let status = accountStatus(kind: kind, countsAsLiquid: countsAsLiquid) { parts.append(status) }
         if let balanceDay {
             parts.append(String(localized: "Stand vom \(shortDate(balanceDay, calendar: calendar, locale: locale))"))
         } else {

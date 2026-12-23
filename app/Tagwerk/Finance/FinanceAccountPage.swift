@@ -8,7 +8,7 @@ struct FinanceAccountPage: View {
 
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var showsAccountHeading = false
     @State private var showsEditSheet = false
     @State private var asksToDelete = false
 
@@ -21,45 +21,44 @@ struct FinanceAccountPage: View {
                 ContentUnavailableView("Das Konto gibt es nicht mehr.", systemImage: "banknote")
             }
         }
-        .navigationTitle(environment.financeStore.account(accountID)?.name ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(DetailNavigationTitle(name: environment.financeStore.account(accountID)?.name ?? "",
+                                        fallback: "Konto", showsHeading: $showsAccountHeading))
     }
 
     private func content(_ account: FinanceAccountRecord, model: FinanceModel) -> some View {
         let balances = environment.financeStore.balances(of: accountID)
-        let latest = balances.first
-        let latestDay = latest.flatMap { NoteDayKey.day($0.dayKey) }
+        let status = FinanceText.accountStatus(kind: account.kind, countsAsLiquid: account.countsAsLiquid)
         return List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(FinanceText.accountDetail(kind: account.kind, countsAsLiquid: account.countsAsLiquid, balanceDay: latestDay,
-                                                   calendar: model.calendar))
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                    if let latest {
-                        FinanceHeadlineAmount(cents: latest.amountCents)
+            if showsAccountHeading || !account.note.isEmpty || status != nil {
+                VStack(alignment: .leading, spacing: 5) {
+                    if showsAccountHeading {
+                        WrappingTextLabel(text: account.name, style: .title3, identifier: "financeHistory.name", bold: true)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    if let status {
+                        Text(status).font(.subheadline).foregroundStyle(.secondaryText)
                     }
                     if !account.note.isEmpty {
-                        Text(verbatim: account.note).font(.footnote).foregroundStyle(.secondaryText)
+                        Text(verbatim: account.note).font(.footnote).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.vertical, 4)
             }
-
             Section {
                 if balances.isEmpty {
                     Text("Noch kein Stand").foregroundStyle(.secondaryText)
                 }
                 ForEach(balances, id: \.id) { balance in
-                    historyRow(balance, model: model)
+                    historyRow(balance, model: model, isLatest: balance.id == balances.first?.id)
                 }
             } header: {
                 Text("Verlauf").foregroundStyle(.secondaryText)
             } footer: {
                 if !balances.isEmpty {
-                    Text("Wische über einen Stand, um ihn zu löschen.").foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Wische über einen Stand, um ihn zu löschen.")
                 }
             }
         }
+        .opaqueNavigationBar()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -90,15 +89,23 @@ struct FinanceAccountPage: View {
         }
     }
 
-    private func historyRow(_ balance: FinanceBalanceRecord, model: FinanceModel) -> some View {
+    private func historyRow(_ balance: FinanceBalanceRecord, model: FinanceModel, isLatest: Bool) -> some View {
         let day = NoteDayKey.day(balance.dayKey)
         let date = day.map { Self.dayText($0, calendar: model.calendar, locale: .current) } ?? balance.dayKey
-        let layout = typeSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-        return layout {
-            Text(verbatim: date)
-            if typeSize < .xxLarge { Spacer(minLength: 8) }
-            Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
+        return Group {
+            if isLatest {
+                VStack(alignment: .leading, spacing: 5) {
+                    WrappingTextLabel(text: date, style: .subheadline, color: UIColor(Color.secondaryText))
+                    FinanceHeadlineAmount(cents: balance.amountCents)
+                }
+                .padding(.vertical, 4)
+            } else {
+                AdaptiveValueRow {
+                    Text(verbatim: date)
+                } value: {
+                    Text(FinanceText.amount(balance.amountCents)).font(.body.monospacedDigit())
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)

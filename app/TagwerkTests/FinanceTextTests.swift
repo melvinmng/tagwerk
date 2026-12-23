@@ -83,6 +83,13 @@ struct FinanceTextTests {
         #expect(empty == "Bausparer, Noch kein Stand")
     }
 
+    @MainActor @Test func detailTitlesMoveIntoThePageBeforeTheyCompeteWithToolbarButtons() {
+        let short = DetailNavigationTitle.requiredWidth(for: "Girokonto")
+        let long = DetailNavigationTitle.requiredWidth(for: "Gemeinsame Rücklagen für das nächste Studienjahr")
+        #expect(short <= 320)
+        #expect(long > 430)
+    }
+
     @Test func accountDetail_namesNonLiquidAndDate() {
         let day = PlanDay(year: 2026, month: 12, day: 1)
         #expect(FinanceText.accountDetail(kind: .securities, countsAsLiquid: false, balanceDay: day, calendar: calendar, locale: german)

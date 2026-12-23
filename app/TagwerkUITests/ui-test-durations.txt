@@ -100,7 +100,7 @@ WaitingTodayUITests 1050
 WaitingTodayLargeTextUITests 230
 FinanceUITests 200
 FinanceLockUITests 250
-FinanceAccountsUITests 700
+FinanceAccountsUITests 780
 FinanceSettingsLockUITests 150
 FinanceLargeTextUITests 250
 FinanceCalculatorUITests 485
