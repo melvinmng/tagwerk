@@ -7,28 +7,47 @@ struct ParkedShareSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
 
+
+    private func targetName(_ target: ShareTarget) -> String {
+        switch target {
+        case .task: String(localized: "Aufgabe")
+        case .note: String(localized: "Notiz")
+        case .shopping: String(localized: "Einkauf")
+        case .recipe: String(localized: "Rezept")
+        case .mailTask: String(localized: "Mail zu Aufgabe")
+        }
+    }
+
     var body: some View {
         let model = environment.shareInbox
         NavigationStack {
             List {
                 ForEach(model.parked) { item in
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(item.title).font(.headline).lineLimit(2)
-                        Text(item.createdAt.formatted(date: .abbreviated, time: .shortened)).font(.footnote).foregroundStyle(.secondaryText)
-                        HStack {
-                            Button("Übernehmen") {
-                                model.accept(item.id)
-                                dismiss()
+                    HStack {
+                        Button {
+                            model.accept(item.id)
+                            dismiss()
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(targetName(item.target)).font(.caption.bold()).foregroundStyle(Color.accentColor)
+                                Text(item.title).font(.headline).lineLimit(2)
+                                if let host = item.url?.host() { Text(host).font(.footnote) }
+                                if !item.files.isEmpty { Text("Anhänge: \(item.files.count)").font(.footnote) }
+                                Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.footnote).foregroundStyle(.secondaryText)
                             }
-                            .buttonStyle(.borderedProminent)
-                            Button("Verwerfen", role: .destructive) { model.finish(item.id) }
-                                .buttonStyle(.bordered)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .controlSize(.small)
+                        .buttonStyle(.plain)
+                        Button(role: .destructive) { model.discard(item.id, undo: environment.undo) } label: {
+                            Label("Verwerfen", systemImage: "trash").labelStyle(.iconOnly)
+                                .frame(minWidth: 44, minHeight: 44)
+                        }.buttonStyle(.borderless)
                     }
-                    .padding(.vertical, 4)
                 }
             }
+            .undoCapsuleHost(.sheet)
             .overlay {
                 if model.parked.isEmpty { ContentUnavailableView("Nichts geteilt", systemImage: "tray") }
             }

@@ -120,7 +120,7 @@ struct FoodPickerSection: View {
                 .accessibilityIdentifier(AccessibilityID.Food.row)
                 .swipeActions {
                     Button(role: .destructive) {
-                        environment.foods.delete(food.id)
+                        environment.foods.delete(food.id, undo: environment.undo) { coordinator.listChanged() }
                         coordinator.listChanged()
                     } label: { Label("Löschen", systemImage: "trash") }
                     Button { coordinator.startEditing(food) } label: { Label("Bearbeiten", systemImage: "pencil") }
@@ -271,5 +271,6 @@ struct FoodPickerSheet: View {
             .foodSheets(coordinator)
         }
         .presentationDetents([.large])
+        .undoCapsuleHost(.sheet)
     }
 }

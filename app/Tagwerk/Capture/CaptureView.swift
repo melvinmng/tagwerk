@@ -225,7 +225,8 @@ struct CaptureView: View {
             if SiriTipPolicy.isVisible(done: model.settings.siriTipWaterDone) {
                 SiriTip(intent: LogWaterIntent(), isDone: siriTipDone)
             }
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8),
+                                     count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 // By index: two portions may be equal, so the amount is no identity.
                 ForEach(Array(model.settings.drinkPresets.enumerated()), id: \.offset) { _, amount in
                     Button {
@@ -251,7 +252,7 @@ struct CaptureView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
@@ -507,8 +508,8 @@ private struct DaySummary: View {
                 Button { Task { await model.allowSteps() } } label: {
                     Text("In Health erlauben \(Image(systemName: "chevron.right"))")
                         .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 44)
                 }
                 // Borderless: only the button reacts, not the whole summary row.
                 .buttonStyle(.borderless)
@@ -532,8 +533,7 @@ private struct DaySummary: View {
         let tile = VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(.secondaryText)
             Text(value).font(.subheadline.weight(.medium)).monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .fixedSize(horizontal: false, vertical: true)
             if let progress {
                 ProgressView(value: min(1, max(0, progress))).tint(tint)
             }

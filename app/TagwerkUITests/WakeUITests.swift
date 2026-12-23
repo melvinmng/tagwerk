@@ -89,6 +89,12 @@ final class WakeUITests: UITestCase {
             }
             let action = useMenu ? "context menu" : "full swipe"
             eventually("The alarm should disappear after deletion via the \(action)") { !row.exists }
+            tapButton("Rückgängig")
+            XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "Undo should restore the disabled alarm")
+            let restored = app.cells.containing(alarm).firstMatch
+            waitUntilScreenIsStable()
+            fullSwipeLeft(restored)
+            eventually("The restored alarm should be removable again") { !row.exists }
         }
     }
 

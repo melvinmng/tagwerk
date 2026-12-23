@@ -344,9 +344,15 @@ struct ShoppingModelTests {
 
     @Test func delete_removesTheReminder() async throws {
         await model.reload()
-        try await model.delete(id: "milk")
+        let original = try #require(store.records["milk"])
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        try await model.delete(id: "milk", undo: undo)
         #expect(store.records["milk"] == nil)
         #expect(!model.openItems.contains { $0.id == "milk" })
+        undo.perform()
+        let restored = try #require(store.records.values.first { $0.title == original.title && $0.listID == original.listID })
+        #expect(restored.notes == original.notes)
+        #expect(!restored.isCompleted)
     }
 
     // MARK: Clearing (#156)

@@ -79,10 +79,17 @@ final class FoodStore {
         return persist()
     }
 
-    func delete(_ id: UUID) {
+    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) {
         guard let existing = record(id) else { return }
+        let value = existing.value
+        let date = existing.createdAt
         context.delete(existing)
-        persist()
+        guard persist() else { return }
+        undo?.showDeletion(value.name) { [self] in
+            guard record(id) == nil else { return }
+            context.insert(FoodRecord(value, createdAt: date))
+            if persist() { onRestore() }
+        }
     }
 
     @discardableResult

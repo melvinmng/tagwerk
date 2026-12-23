@@ -69,9 +69,9 @@ struct MailTaskSheet: View {
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(model.subject.isEmpty ? String(localized: "Ohne Betreff") : model.subject)
-                        .font(.headline).lineLimit(2)
+                        .font(.headline).lineLimit(showsMail ? nil : 2)
                     if let byline {
-                        Text(byline).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(2)
+                        Text(byline).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(showsMail ? nil : 2)
                     }
                 }
             }
@@ -90,31 +90,22 @@ struct MailTaskSheet: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The start of the mail, an ellipsis and the word "mehr" in bold.
-    private var truncatedBody: AttributedString {
-        var text = AttributedString(model.bodyPreview + "… ")
-        var more = AttributedString(String(localized: "mehr"))
-        more.inlinePresentationIntent = .stronglyEmphasized
-        text.append(more)
-        return text
-    }
-
-    @ViewBuilder
     private var bodyText: some View {
-        if showsFullBody || !model.bodyIsTruncated {
-            // The card does not scroll; a long mail ends with an ellipsis after twelve lines.
+        VStack(alignment: .leading, spacing: 8) {
+            if model.bodyIsTruncated {
+                Button {
+                    showsFullBody.toggle()
+                } label: {
+                    if showsFullBody { Text("Weniger anzeigen") }
+                    else { Text("Ganze Mail anzeigen") }
+                }.buttonStyle(.borderless)
+            }
             Text(showsFullBody ? model.bodyText : model.bodyPreview)
                 .font(.footnote)
-                .lineLimit(12)
-                .padding(.top, 4)
-        } else {
-            Text(truncatedBody)
-                .font(.footnote)
-                .padding(.top, 4)
-                .onTapGesture { showsFullBody = true }
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(named: Text("mehr")) { showsFullBody = true }
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
+        .padding(.top, 4)
     }
 
     @ViewBuilder

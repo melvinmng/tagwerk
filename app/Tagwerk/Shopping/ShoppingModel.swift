@@ -457,9 +457,23 @@ final class ShoppingModel {
         return restored
     }
 
-    func delete(id: String) async throws {
-        _ = try shoppingRecord(id)
+    func delete(id: String, undo: UndoCenter? = nil) async throws {
+        let item = try shoppingRecord(id)
         try store.delete(id: id)
+        undo?.showDeletion(item.title) { [self] in
+            do {
+                var restored = try store.create(title: item.title, notes: item.notes, due: item.due, ekPriority: item.ekPriority,
+                                                listID: item.listID, recurrence: item.recurrence)
+                if item.isCompleted {
+                    restored.isCompleted = true
+                    _ = try store.save(restored, recurrence: .unchanged)
+                }
+                if !item.alarms.isEmpty { try store.setAlarms(item.alarms, forReminder: restored.id) }
+            } catch {
+                undoFailure = TaskListModel.message(for: error)
+            }
+            Task { await self.reload() }
+        }
         await reload()
     }
 

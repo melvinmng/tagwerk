@@ -30,6 +30,8 @@ public struct ShareInboxItem: Sendable, Hashable, Codable, Identifiable {
     public var url: URL?
     /// The title of the web page a link came from (Safari); `nil` for items that carry none, also for older ones.
     public var pageTitle: String?
+    /// The existing destination after a partial note import. Only failed files remain in the manifest.
+    public var importedNoteID: UUID?
     public var files: [ShareInboxFile]
     public var mail: MailMessage?
     /// How often the app opened the sheet for this item; after `ShareInbox.maximumOffers` it is only listed.

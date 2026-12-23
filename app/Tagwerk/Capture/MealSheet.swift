@@ -38,6 +38,7 @@ struct MealSheet: View {
     @State private var editingItem: EditedItem?
     @State private var prepared = false
     @State private var saving = false
+    @State private var itemUndoID: UUID?
     @State private var voice: VoiceInputModel?
     /// The items with their marks and the follow-up about them (plan ki-vorschlaege-anpassen, task D1).
     @State private var followUp = PreviewFollowUpModel<MealItem>(items: [])
@@ -225,7 +226,11 @@ struct MealSheet: View {
                 voice = model
             }
         }
-        .onDisappear { voice?.cancel() }
+        .undoCapsuleHost(.sheet)
+        .onDisappear {
+            voice?.cancel()
+            if let itemUndoID { environment.undo.dismiss(itemUndoID) }
+        }
     }
 
     private var hasInput: Bool {
@@ -266,15 +271,19 @@ struct MealSheet: View {
                 HStack {
                     Button { startEditing(copyOf: meal) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(meal.title).lineLimit(1)
+                            Text(meal.title).lineLimit(2)
+                            Text(IntakeFormat.kcal(meal.kcal, estimated: meal.hasEstimate))
+                                .font(.subheadline).foregroundStyle(.secondaryText)
                             Text(String(localized: "zuletzt \(CaptureText.lastUsedDay(PlanDay(date: meal.date, calendar: model.calendar), today: model.today, calendar: model.calendar))"))
                                 .font(.caption).foregroundStyle(.secondaryText)
                         }
                     }
+                    .buttonStyle(.borderless)
                     .tint(.primary)
                     Spacer()
-                    Text(IntakeFormat.kcal(meal.kcal, estimated: meal.hasEstimate)).font(.subheadline).foregroundStyle(.secondaryText)
                     Button {
+                        guard !saving else { return }
+                        saving = true
                         Task {
                             await model.repeatMeal(meal)
                             dismiss()
@@ -484,7 +493,15 @@ struct MealSheet: View {
                 }
                 .swipeActions {
                     let id = item.id
-                    Button(role: .destructive) { draft.items.removeAll { $0.id == id } } label: {
+                    Button(role: .destructive) {
+                        guard let index = draft.items.firstIndex(where: { $0.id == id }) else { return }
+                        let removed = draft.items.remove(at: index)
+                        environment.undo.showDeletion(removed.name) {
+                            guard !draft.items.contains(where: { $0.id == id }) else { return }
+                            draft.items.insert(removed, at: min(index, draft.items.count))
+                        }
+                        itemUndoID = environment.undo.notice?.id
+                    } label: {
                         Label("Entfernen", systemImage: "trash")
                     }
                 }

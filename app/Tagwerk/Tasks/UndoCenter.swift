@@ -82,6 +82,16 @@ final class UndoCenter {
         if shown.expiresAt != nil { startTimer(for: shown) }
     }
 
+    func showDeletion(_ title: String, onExpire: @escaping @MainActor () -> Void = {},
+                      restore: @escaping @MainActor () -> Void) {
+        var notice = Notice(title: title, action: restore)
+        notice.caption = "Gelöscht"
+        notice.symbol = "trash.circle.fill"
+        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        notice.onExpire = onExpire
+        show(notice)
+    }
+
     private func startTimer(for notice: Notice) {
         let id = notice.id, duration = notice.duration
         timer = Task { [weak self, sleep] in

@@ -301,11 +301,17 @@ struct FinanceStoreTests {
         store.setBalance(accountID: other.id, day: today, cents: 200)
         let goal = store.addGoal(FinanceGoalDraft(title: "Urlaub", targetCents: 1_000, targetDayKey: "2027-01-01", savedCents: 5,
                                                   accountID: account.id))
-        store.deleteAccount(account.id)
-        #expect(store.account(account.id) == nil)
-        #expect(store.balances(of: account.id).isEmpty)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let id = account.id
+        store.deleteAccount(id, undo: undo)
+        #expect(store.account(id) == nil)
+        #expect(store.balances(of: id).isEmpty)
         #expect(store.balances(of: other.id).count == 1)
         #expect(goal.accountID == nil && goal.savedCents == 5)
+        undo.perform()
+        #expect(store.account(id)?.name == "Girokonto")
+        #expect(store.balances(of: id).first?.amountCents == 100)
+        #expect(goal.accountID == id)
     }
 
     @Test func archive_keepsHistory_andLeavesTheLists() throws {
@@ -366,9 +372,14 @@ struct FinanceStoreTests {
         let goal = store.addGoal(FinanceGoalDraft(title: "Auto", targetCents: 500_000, targetDayKey: "2028-01-01", savedCents: -3))
         #expect(goal.savedCents == 0)
         let rate = store.addRecurring(FinanceRecurringDraft(title: "Rate", direction: .saving, amountCents: 20_000, goalID: goal.id))
-        store.deleteGoal(goal.id)
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let goalID = goal.id
+        store.deleteGoal(goalID, undo: undo)
         #expect(store.goals().isEmpty)
         #expect(rate.goalID == nil && rate.amountCents == 20_000 && store.recurring().count == 1)
+        undo.perform()
+        #expect(store.goals().first?.id == goalID)
+        #expect(rate.goalID == goalID)
     }
 
     @Test func goals_areSortedByTargetDay() {

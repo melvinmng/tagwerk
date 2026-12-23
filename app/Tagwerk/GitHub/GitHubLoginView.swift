@@ -4,6 +4,8 @@ import SwiftUI
 /// Device-flow login: shows the user code and opens github.com/login/device.
 struct GitHubLoginView: View {
     @State private var model: GitHubLoginModel
+    @State private var copied = false
+    @State private var openFailed = false
     let onSignedIn: () -> Void
     @Environment(\.openURL) private var openURL
 
@@ -29,12 +31,22 @@ struct GitHubLoginView: View {
             }
         }
         .onChange(of: model.phase) { _, phase in
+            copied = false
+            openFailed = false
             if case .signedIn = phase { onSignedIn() }
         }
     }
 
     private var loginButton: some View {
         Button("Mit GitHub anmelden") { Task { await model.start() } }
+    }
+
+    private func open(_ code: DeviceCode) {
+        UIPasteboard.general.string = code.userCode
+        copied = true
+        openURL(code.verificationURL) { accepted in
+            if model.phase == .showingCode(code) { openFailed = !accepted }
+        }
     }
 
     @ViewBuilder
@@ -44,14 +56,20 @@ struct GitHubLoginView: View {
             Text(code.userCode)
                 .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
                 .textSelection(.enabled)
-            Button("Code kopieren und GitHub öffnen") {
-                UIPasteboard.general.string = code.userCode
-                openURL(code.verificationURL)
-            }
-            .buttonStyle(.borderedProminent)  // explicit style: several buttons share this Form row
-            HStack {
-                ProgressView()
-                Text("Warte auf Bestätigung …").foregroundStyle(.secondaryText)
+            if copied {
+                Label("Code kopiert", systemImage: "checkmark.circle")
+                Text("Auf GitHub einfügen und bestätigen.")
+                if openFailed {
+                    Text("Link konnte nicht geöffnet werden. Öffne diese Adresse im Browser.")
+                    Text(verbatim: code.verificationURL.absoluteString).textSelection(.enabled)
+                }
+                Button("GitHub erneut öffnen") { open(code) }.buttonStyle(.bordered)
+                HStack {
+                    ProgressView()
+                    Text("Warte auf Bestätigung …").foregroundStyle(.secondaryText)
+                }
+            } else {
+                Button("Code kopieren und GitHub öffnen") { open(code) }.buttonStyle(.borderedProminent)
             }
             Button("Abbrechen", role: .cancel) { model.cancel() }
                 .buttonStyle(.borderless)

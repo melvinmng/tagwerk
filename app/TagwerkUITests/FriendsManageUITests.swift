@@ -62,6 +62,10 @@ final class FriendsManageUITests: FriendsUITestCase {
         eventually("The status did not change after deleting the newest meeting") { self.statusText.label != before }
         XCTAssertTrue(statusText.label.contains("vor 6 Wochen"), "The status does not name the meeting before: \(statusText.label)")
         XCTAssertEqual(historyRows.count, 2)
+        tapButton("Rückgängig")
+        eventually("Undo should restore the meeting and the previous status") {
+            self.historyRows.count == 3 && self.statusText.label == before
+        }
     }
 
     func testCustomRhythmChangesTheLamp() {

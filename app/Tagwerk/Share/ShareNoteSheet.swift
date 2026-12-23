@@ -11,12 +11,17 @@ struct ShareNoteSheet: View {
     let onFinished: () -> Void
 
     @State private var text: String
-    @State private var failedNames: [String] = []
-    @State private var showsFailures = false
+    @State private var remaining: [ShareInboxFile]
+    @State private var destination: UUID?
+    @State private var checkpointFailed = false
+    @State private var saveFailed = false
+    @State private var unavailable = false
 
     init(item: ShareInboxItem, onFinished: @escaping () -> Void) {
         self.item = item
         self.onFinished = onFinished
+        _remaining = State(initialValue: item.files)
+        _destination = State(initialValue: item.importedNoteID)
         _text = State(initialValue: Self.initialText(for: item))
     }
 
@@ -58,54 +63,77 @@ struct ShareNoteSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextEditor(text: $text)
-                        .frame(minHeight: 160)
-                        .keyboardDoneButton()
+                if destination == nil {
+                    Section {
+                        TextEditor(text: $text)
+                            .frame(minHeight: 160)
+                            .keyboardDoneButton()
+                    }
+                } else if saveFailed || checkpointFailed {
+                    Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                } else {
+                    Label("Notiz gesichert", systemImage: "checkmark.circle")
+                    if unavailable {
+                        Text("Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.")
+                    }
                 }
-                if !item.files.isEmpty {
-                    Section("Anhänge") {
-                        ForEach(item.files, id: \.relativePath) { file in
+                if !remaining.isEmpty {
+                    Section {
+                        ForEach(remaining, id: \.relativePath) { file in
                             Label(file.name, systemImage: UTType(file.typeIdentifier)?.conforms(to: .image) == true ? "photo" : "doc")
                         }
+                    } header: {
+                        if destination == nil { Text("Anhänge") }
+                        else { Text("Fehlende Anhänge") }
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Neue Notiz")
+            .navigationTitle(destination == nil ? Text("Neue Notiz") : Text("Anhänge"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    if destination == nil { Button("Abbrechen") { dismiss() } }
+                    else { Button("Später") { dismiss() }.disabled(checkpointFailed || saveFailed) }
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
-                        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if destination == nil {
+                        Button("Sichern") { save() }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    } else {
+                        Button("Erneut versuchen") { save() }
+                    }
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Verwerfen", role: .destructive) {
-                        onFinished()
+                        environment.shareInbox.discard(item.id, undo: environment.undo)
                         dismiss()
                     }
                 }
             }
-            .alert("Nicht alles konnte angehängt werden", isPresented: $showsFailures) {
-                Button("OK") {
-                    onFinished()
-                    dismiss()
-                }
-            } message: {
-                Text(failedNames.joined(separator: ", "))
-            }
+            .interactiveDismissDisabled(checkpointFailed || saveFailed)
         }
     }
 
     private func save() {
         let store = environment.notes
-        let note = store.createBlank()
-        var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        var failed: [String] = []
-        for file in item.files {
+        let note: NoteRecord
+        if let destination {
+            guard let existing = store.note(id: destination), existing.deletedAt == nil,
+                  !environment.noteLock.isConcealed(existing, privateFolderIDs: store.privateFolderIDs()) else {
+                unavailable = true
+                return
+            }
+            note = existing
+        } else {
+            note = store.createBlank()
+            destination = note.id
+        }
+        var body = note.text
+        if body.isEmpty && item.importedNoteID == nil { body = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        var failed: [ShareInboxFile] = []
+        for file in remaining {
             guard let url = environment.shareInbox.url(for: file, in: item), let attachments = store.attachments else {
-                failed.append(file.name)
+                failed.append(file)
                 continue
             }
             do {
@@ -118,17 +146,25 @@ struct ShareNoteSheet: View {
                     body += "\n\n" + MarkdownText.reference(for: record.id, name: record.fileName, isImage: false)
                 }
             } catch {
-                failed.append(file.name)
+                failed.append(file)
             }
         }
         store.updateText(note.id, text: body)
+        remaining = failed
+        let revision = store.revision
         store.save()
+        saveFailed = store.revision == revision
+        guard !saveFailed else { return }
         if failed.isEmpty {
             onFinished()
             dismiss()
         } else {
-            failedNames = failed
-            showsFailures = true
+            do {
+                try environment.shareInbox.retainFailedFiles(failed, for: item.id, noteID: note.id)
+                checkpointFailed = false
+            } catch {
+                checkpointFailed = true
+            }
         }
     }
 }

@@ -477,7 +477,7 @@ struct ShoppingListView: View {
     }
 
     private func delete(_ item: ShoppingItem) {
-        perform { try await model.delete(id: item.id) }
+        perform { try await model.delete(id: item.id, undo: environment.undo) }
     }
 
     private func perform(_ operation: @escaping @MainActor () async throws -> Void) {

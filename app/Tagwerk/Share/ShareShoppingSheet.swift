@@ -8,6 +8,7 @@ struct ShareShoppingSheet: View {
     let item: ShareInboxItem
     let onFinished: () -> Void
 
+    @State private var checkpointFailed = false
     @State private var processed = 0
     @State private var queued: [String] = []
     @State private var text: String
@@ -29,6 +30,10 @@ struct ShareShoppingSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    if checkpointFailed {
+                        Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                        Button("Rest sichern") { persistRemaining(entries.map(\.source) + queued) }
+                    }
                     if processed > 0 {
                         Label("\(processed) verarbeitet", systemImage: "checkmark.circle.fill").foregroundStyle(.greenText)
                     }
@@ -37,7 +42,8 @@ struct ShareShoppingSheet: View {
                     }
                     if !remaining.isEmpty {
                         Text("\(batch.count) von \(entries.count + queued.count) Artikeln").font(.headline)
-                        ProgressView(value: Double(batch.count), total: Double(entries.count + queued.count))
+                        ProgressView(value: Double(processed), total: Double(processed + entries.count + queued.count))
+                            .accessibilityLabel("Verarbeitet")
                         DisclosureGroup("Danach im Entwurf · \(remaining.count)") {
                             ForEach(remaining.indices, id: \.self) { index in
                                 Text(remaining[index])
@@ -66,7 +72,7 @@ struct ShareShoppingSheet: View {
             .navigationTitle("Einkauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(checkpointFailed) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         guard !isAdding else { return }
@@ -89,14 +95,23 @@ struct ShareShoppingSheet: View {
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Verwerfen", role: .destructive) {
-                        onFinished()
+                        environment.shareInbox.discard(item.id, undo: environment.undo)
                         dismiss()
                     }
                 }
             }
             .disabled(isAdding)
         }
-        .interactiveDismissDisabled(isAdding)
+        .interactiveDismissDisabled(isAdding || checkpointFailed)
+    }
+
+    private func persistRemaining(_ lines: [String]) {
+        do {
+            try environment.shareInbox.retainShoppingLines(lines, for: item.id)
+            checkpointFailed = false
+        } catch {
+            checkpointFailed = true
+        }
     }
 
     private func add(_ entries: [(source: String, item: ParsedItem)]) async {
@@ -114,6 +129,7 @@ struct ShareShoppingSheet: View {
         } else {
             text = pending.joined(separator: "\n")
             errorText = report.errorMessage
+            persistRemaining(pending + queued)
         }
     }
 }

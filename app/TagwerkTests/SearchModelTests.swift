@@ -266,6 +266,22 @@ struct SearchModelTests {
         #expect(model.results.isEmpty)
     }
 
+    @Test func restoringCalendarAccessReloadsTheCurrentSearch() async {
+        probe.events = nil
+        let model = probe.model()
+        model.text = "Statistik"
+        await model.settle()
+        #expect(model.eventState == .noAccess)
+        probe.events = [searchEvent("Statistik", start: day(2026, 10, 1))]
+        model.retryCalendarAccess()
+        await model.settle()
+        #expect(model.eventState == .loaded)
+        #expect(probe.eventIntervals.count == 2)
+        model.retryCalendarAccess()
+        await model.settle()
+        #expect(probe.eventIntervals.count == 2)
+    }
+
     @Test func noCalendarAccessIsReportedOnce() async {
         probe.events = nil
         let model = probe.model()

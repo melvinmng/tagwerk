@@ -7726,6 +7726,16 @@
         }
       }
     },
+    "Anhänge: %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attachments: %lld"
+          }
+        }
+      }
+    },
     "Anhängen": {
       "extractionState": "stale",
       "localizations": {
@@ -8518,6 +8528,16 @@
         }
       }
     },
+    "Auf GitHub einfügen und bestätigen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste on GitHub and confirm."
+          }
+        }
+      }
+    },
     "Auf GitHub suchen": {
       "localizations": {
         "en": {
@@ -8887,6 +8907,7 @@
       }
     },
     "Aufgaben, Notizen und Einkauf": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11203,6 +11224,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy code and open GitHub"
+          }
+        }
+      }
+    },
+    "Code kopiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code copied"
           }
         }
       }
@@ -13646,6 +13677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The note has changed. The table was not applied."
+          }
+        }
+      }
+    },
+    "Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note is locked or unavailable. Check it before trying again."
           }
         }
       }
@@ -17480,6 +17521,16 @@
         }
       }
     },
+    "Fehlende Anhänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Missing attachments"
+          }
+        }
+      }
+    },
     "Fehlenden Anspruch von der KI schätzen lassen": {
       "localizations": {
         "en": {
@@ -18457,6 +18508,16 @@
         }
       }
     },
+    "Freunde, Einstellungen, Repositories und Projekte. GitHub wird nur auf Wunsch online durchsucht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends, settings, repositories and projects. GitHub is only searched online on request."
+          }
+        }
+      }
+    },
     "Freunde, Melden, Morgen": {
       "localizations": {
         "en": {
@@ -19247,6 +19308,16 @@
         }
       }
     },
+    "Ganze Mail anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show full email"
+          }
+        }
+      }
+    },
     "Ganzen Wochenrückblick öffnen": {
       "localizations": {
         "en": {
@@ -19687,6 +19758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deleted reminders are missing from the history; repeating ones count as one open task."
+          }
+        }
+      }
+    },
+    "Gelöschten Eintrag wiederherstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore deleted item"
           }
         }
       }
@@ -20894,6 +20975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "GitHub"
+          }
+        }
+      }
+    },
+    "GitHub erneut öffnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open GitHub again"
           }
         }
       }
@@ -22540,6 +22631,16 @@
         }
       }
     },
+    "In allen Bereichen suchen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search all categories"
+          }
+        }
+      }
+    },
     "In beiden": {
       "localizations": {
         "en": {
@@ -23287,6 +23388,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow calendar access"
+          }
+        }
+      }
+    },
+    "Kalenderzugriff fehlt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No calendar access"
           }
         }
       }
@@ -25844,6 +25955,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Link"
+          }
+        }
+      }
+    },
+    "Link konnte nicht geöffnet werden. Öffne diese Adresse im Browser.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open the link. Open this address in your browser."
           }
         }
       }
@@ -28590,6 +28711,7 @@
       }
     },
     "Nicht alles konnte angehängt werden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29358,6 +29480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permanently delete this note?"
+          }
+        }
+      }
+    },
+    "Notiz gesichert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note saved"
           }
         }
       }
@@ -32414,6 +32546,16 @@
         }
       }
     },
+    "Rest sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save remaining items"
+          }
+        }
+      }
+    },
     "Restschuld": {
       "localizations": {
         "en": {
@@ -32440,6 +32582,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Residual value"
+          }
+        }
+      }
+    },
+    "Rezept": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recipe"
           }
         }
       }
@@ -34439,6 +34591,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Savings goals"
+          }
+        }
+      }
+    },
+    "Speichern fehlgeschlagen. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save. Please try again."
           }
         }
       }
@@ -36723,6 +36885,16 @@
         }
       }
     },
+    "Termine konnten nicht durchsucht werden.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events could not be searched."
+          }
+        }
+      }
+    },
     "Termine mit Uhrzeit": {
       "extractionState": "stale",
       "localizations": {
@@ -37740,6 +37912,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Variable spending per month"
+          }
+        }
+      }
+    },
+    "Verarbeitet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processed"
           }
         }
       }
@@ -39767,6 +39949,16 @@
         }
       }
     },
+    "Weitere Quellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More sources"
+          }
+        }
+      }
+    },
     "Weitere Stimmen laden": {
       "extractionState": "stale",
       "localizations": {
@@ -39914,6 +40106,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Less in the evening"
+          }
+        }
+      }
+    },
+    "Weniger anzeigen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show less"
           }
         }
       }
@@ -41577,6 +41779,16 @@
         }
       }
     },
+    "Zu Treffern springen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to results"
+          }
+        }
+      }
+    },
     "Zu allen %lld Vorschlägen": {
       "localizations": {
         "en": {
@@ -41763,6 +41975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow access"
+          }
+        }
+      }
+    },
+    "Zugriff prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check access"
           }
         }
       }
@@ -42231,12 +42453,32 @@
         }
       }
     },
+    "Zuordnung gelöst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link removed"
+          }
+        }
+      }
+    },
     "Zuordnung lösen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Remove from preparation"
+          }
+        }
+      }
+    },
+    "Zuordnung wiederherstellen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore link"
           }
         }
       }
@@ -46475,6 +46717,16 @@
         }
       }
     },
+    "■ Fokus · ⬚ Vorzeitig beendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "■ Focus · ⬚ Ended early"
+          }
+        }
+      }
+    },
     "★ Fokus": {
       "localizations": {
         "en": {
@@ -46522,6 +46774,7 @@
       }
     },
     "✓ Erledigte": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

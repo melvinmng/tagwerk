@@ -1273,8 +1273,16 @@ final class PlanningModel {
         .sorted { $0.title < $1.title }
     }
 
-    func deleteMergeRule(key: String) async {
+    func deleteMergeRule(key: String, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) async {
+        guard let decision = marks.mergeDecisions().first(where: { $0.key == key }) else { return }
+        let copy = EventMergeDecision(key: key, placeholderEventID: decision.placeholderEventID, ruleTitle: decision.ruleTitle,
+                                      ruleCalendarID: decision.ruleCalendarID, isMerged: decision.isMerged)
         marks.deleteMergeDecision(key: key)
+        undo?.showDeletion(copy.ruleTitle ?? key) { [self] in
+            marks.restoreDecision(copy)
+            onRestore()
+            Task { await self.reload() }
+        }
         await reload()
     }
 
@@ -1515,9 +1523,25 @@ final class PlanningModel {
     }
 
     /// Dissolves the link that makes `event` part of the preparation for `deadline`.
-    func unlinkPreparation(_ event: CalendarEvent, from deadline: ImportantDeadline) async {
+    func unlinkPreparation(_ event: CalendarEvent, from deadline: ImportantDeadline, undo: UndoCenter? = nil,
+                           onRestore: @escaping @MainActor () -> Void = {}) async {
         guard let link = deadlineMarks.link(for: event, deadlineKey: deadline.preparationKey) else { return }
+        let copy = DeadlineEventLink(deadlineKey: link.deadlineKey, eventKey: link.eventKey, isSeries: link.isSeries,
+                                     externalID: link.externalID, calendarID: link.calendarID, title: link.title, start: link.start,
+                                     deadlineTitle: link.deadlineTitle, until: link.until, createdAt: link.createdAt)
         deadlineMarks.unlink(key: link.key)
+        guard let undo else { await reload(); return }
+        var notice = UndoCenter.Notice(title: event.title) { [self] in
+            deadlineMarks.restoreLink(copy)
+            Task {
+                await self.reload()
+                onRestore()
+            }
+        }
+        notice.caption = "Zuordnung gelöst"
+        notice.actionHint = "Zuordnung wiederherstellen"
+        notice.symbol = "link.badge.minus"
+        undo.show(notice)
         await reload()
     }
 

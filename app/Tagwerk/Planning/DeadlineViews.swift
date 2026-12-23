@@ -281,6 +281,7 @@ struct EventPickRow: View {
 /// "Vorbereitung · 6 h 30 geplant": the linked events of a deadline, "Termin zuordnen …" and swipe to unlink.
 /// A tap on a row jumps to the event's day (`onSelect`).
 struct PreparationSection: View {
+    @Environment(AppEnvironment.self) private var environment
     let deadline: ImportantDeadline
     let model: PlanningModel
     let onSelect: (CalendarEvent) -> Void
@@ -296,11 +297,11 @@ struct PreparationSection: View {
                 }
                 .foregroundStyle(.primary)
                 .swipeActions {
-                    Button("Lösen", role: .destructive) { Task { await model.unlinkPreparation(event, from: deadline) } }
+                    Button("Lösen", role: .destructive) { Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) } }
                 }
                 .contextMenu {
                     Button("Zuordnung lösen", systemImage: "link.badge.minus", role: .destructive) {
-                        Task { await model.unlinkPreparation(event, from: deadline) }
+                        Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) }
                     }
                 }
             }
@@ -331,6 +332,7 @@ struct PreparationSheet: View {
                     dismiss()
                 }
             }
+            .undoCapsuleHost(.sheet)
             .navigationTitle("Vorbereitung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
@@ -342,6 +344,7 @@ struct PreparationSheet: View {
 /// Events between now and the deadline to link as preparation, with search; a series asks
 /// "Nur diesen Termin / Alle bis zur Deadline".
 struct EventLinkPicker: View {
+    @Environment(AppEnvironment.self) private var environment
     let deadline: ImportantDeadline
     let model: PlanningModel
     @Environment(\.dismiss) private var dismiss
@@ -394,7 +397,7 @@ struct EventLinkPicker: View {
     private func pick(_ event: CalendarEvent, linked: Bool) {
         if linked {
             Task {
-                await model.unlinkPreparation(event, from: deadline)
+                await model.unlinkPreparation(event, from: deadline, undo: environment.undo) { refreshChoices() }
                 refreshChoices()
             }
         } else if event.isRecurring {

@@ -25,16 +25,23 @@ struct FinanceCalculatorsPage: View {
                 ForEach(saved, id: \.id) { calculation in
                     Button { open(calculation.kind, saved: calculation.id) } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: calculation.title)
-                            HStack {
-                                Text(verbatim: calculation.kind.title)
-                                Text(calculation.createdAt, format: .dateTime.day().month().year())
+                            Text(verbatim: calculation.title).font(.headline)
+                            ViewThatFits(in: .horizontal) {
+                                HStack {
+                                    Text(verbatim: calculation.kind.title).fixedSize()
+                                    Spacer()
+                                    Text(calculation.createdAt, format: .dateTime.day().month().year()).fixedSize()
+                                }
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: calculation.kind.title)
+                                    Text(calculation.createdAt, format: .dateTime.day().month().year())
+                                }
                             }
                             .font(.footnote).foregroundStyle(.secondaryText)
                         }
                     }
                     .swipeActions {
-                        Button(role: .destructive) { store.deleteCalculation(calculation.id) } label: {
+                        Button(role: .destructive) { store.deleteCalculation(calculation.id, undo: environment.undo) } label: {
                             Label("Löschen", systemImage: "trash")
                         }
                     }

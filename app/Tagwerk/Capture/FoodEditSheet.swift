@@ -235,8 +235,10 @@ struct FoodEditSheet: View {
             .onDisappear { readTask?.cancel() }
             .confirmationDialog("Lebensmittel löschen?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
-                    if let id = original?.id { environment.foods.delete(id) }
-                    if let food = original { onChanged(food) }
+                    if let food = original {
+                        environment.foods.delete(food.id, undo: environment.undo) { onChanged(food) }
+                        onChanged(food)
+                    }
                     dismiss()
                 }
             } message: {

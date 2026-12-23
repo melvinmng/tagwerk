@@ -378,7 +378,7 @@ struct EntrySheet: View {
                             .navigationTitle(deadline.title)
                     }
                     Button("Zuordnung lösen", role: .destructive) {
-                        Task { await model.unlinkPreparation(event, from: deadline) }
+                        Task { await model.unlinkPreparation(event, from: deadline, undo: environment.undo) }
                     }
                 }
             } else {

@@ -21,7 +21,7 @@ struct FinanceGoalsPage: View {
                     Button { sheet = Sheet(recordID: goal.id) } label: { row(goal, model: model) }
                         .accessibilityIdentifier("financeGoals.goal.\(goal.title)")
                         .swipeActions {
-                            Button(role: .destructive) { model.store.deleteGoal(goal.id) } label: { Label("Löschen", systemImage: "trash") }
+                            Button(role: .destructive) { model.store.deleteGoal(goal.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }
                         }
                 }
                 Button { sheet = Sheet(recordID: nil) } label: { Label("Sparziel hinzufügen", systemImage: "plus.circle") }

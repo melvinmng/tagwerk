@@ -131,6 +131,29 @@ final class ShareInboxImporterTests {
         #expect(model.refresh(canPresent: false) == false)
     }
 
+    @Test func discardIsImmediateAndUndoRestoresTheFile() throws {
+        let model = makeModel()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        let source = root.appending(path: "undo.txt")
+        try Data([42]).write(to: source)
+        let stored = try inbox.write(ShareInboxItem(createdAt: clock, target: .note, title: "Test"),
+                                     copying: [ShareInboxSource(url: source, name: "undo.txt", typeIdentifier: "public.data")])
+        model.refresh()
+        model.discard(stored.id, undo: undo)
+        #expect(model.current == nil)
+        #expect(inbox.pending().isEmpty)
+        undo.perform()
+        model.refresh()
+        let restored = try #require(model.current)
+        #expect(restored.id == stored.id)
+        let url = try #require(model.url(for: stored.files[0], in: restored))
+        let bytes = try Data(contentsOf: url)
+        #expect(bytes == Data([42]))
+        model.discard(stored.id, undo: undo)
+        undo.show(UndoCenter.Notice(title: "Next") {})
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
     @Test func finish_removesFiles() throws {
         let model = makeModel()
         let source = root.appending(path: "bild.png")

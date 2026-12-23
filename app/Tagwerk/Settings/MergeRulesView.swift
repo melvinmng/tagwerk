@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// "Künftig immer" rules for merging placeholder or identical events; each can be deleted.
 struct MergeRulesView: View {
+    @Environment(AppEnvironment.self) private var environment
     let model: PlanningModel
     @State private var rules: [(key: String, title: String, calendar: String, merges: Bool)] = []
 
@@ -25,13 +26,14 @@ struct MergeRulesView: View {
                     .foregroundStyle(.secondaryText)
             }
         }
+        .undoCapsuleHost(.sheet)
         .navigationTitle("Zusammenfassen-Regeln")
         .task { rules = model.mergeRules() }
     }
 
     private func delete(_ key: String) {
         Task {
-            await model.deleteMergeRule(key: key)
+            await model.deleteMergeRule(key: key, undo: environment.undo) { rules = model.mergeRules() }
             rules = model.mergeRules()
         }
     }

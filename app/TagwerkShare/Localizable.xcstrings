@@ -12,6 +12,7 @@
       }
     },
     "Als Aufgabe gesichert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22,6 +23,7 @@
       }
     },
     "Als Notiz gesichert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -31,7 +33,18 @@
         }
       }
     },
+    "Als Notiz mit Dateien" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save as note with files"
+          }
+        }
+      }
+    },
     "Als Rezept gesichert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -47,6 +60,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Task"
+          }
+        }
+      }
+    },
+    "Beim nächsten Öffnen in Tagwerk prüfen und speichern." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review and save the next time you open Tagwerk."
           }
         }
       }
@@ -81,7 +104,18 @@
         }
       }
     },
+    "Fertig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
     "Für die Einkaufsliste gesichert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -97,6 +131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save to Tagwerk"
+          }
+        }
+      }
+    },
+    "In Tagwerk vorgemerkt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queued in Tagwerk"
           }
         }
       }
@@ -122,6 +166,7 @@
       }
     },
     "Mail gesichert" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -141,12 +186,32 @@
         }
       }
     },
+    "Nicht übernommene Dateien: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files excluded: %lld"
+          }
+        }
+      }
+    },
     "Notiz" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Ohne Dateien sichern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save without files"
           }
         }
       }
@@ -192,6 +257,7 @@
       }
     },
     "Tagwerk zeigt es dir beim nächsten Öffnen." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

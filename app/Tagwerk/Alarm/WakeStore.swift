@@ -167,6 +167,19 @@ struct WakeRun: Identifiable {
         }
     }
 
+    func delete(_ id: UUID, undo: UndoCenter) async -> Bool {
+        guard let original = plans.first(where: { $0.id == id }), await save(original, delete: true) else { return false }
+        undo.showDeletion(original.title) { [self] in
+            Task {
+                guard !self.plans.contains(where: { $0.id == id }) else { return }
+                if !(await self.save(original)), self.error == nil {
+                    self.error = String(localized: "Bitte erneut versuchen.")
+                }
+            }
+        }
+        return true
+    }
+
     func restoreSeries() async {
         guard !busy else { return }
         let today = Calendar.current.startOfDay(for: .now)

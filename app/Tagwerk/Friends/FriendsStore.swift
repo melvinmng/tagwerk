@@ -142,10 +142,21 @@ final class FriendsStore {
         return record
     }
 
-    func deleteContact(_ id: UUID) {
+    func deleteContact(_ id: UUID, undo: UndoCenter? = nil) {
         guard let record = contactRecord(id) else { return }
+        let copy = FriendContactRecord(friendID: record.friendID, dayKey: record.dayKey, kind: record.kind,
+                                       note: record.note, source: record.source, eventKey: record.eventKey, createdAt: record.createdAt)
+        copy.id = id
         context.delete(record)
         save()
+        undo?.showDeletion(FriendText.kindName(copy.kind)) { [self] in
+            guard friend(copy.friendID) != nil, !contacts(of: copy.friendID).contains(where: {
+                $0.id == id || ($0.dayKey == copy.dayKey && $0.kindRaw == copy.kindRaw) ||
+                    (copy.eventKey != nil && $0.eventKey == copy.eventKey)
+            }) else { return }
+            context.insert(copy)
+            save()
+        }
     }
 
     /// Changes day, kind and note of an entry. `false` when the entry does not exist, the day lies after today, or the change would
@@ -245,12 +256,40 @@ final class FriendsStore {
     // MARK: Deleting
 
     /// Removes the person with their history and their declined suggestions.
-    func deleteFriend(_ id: UUID) {
+    func deleteFriend(_ id: UUID, undo: UndoCenter? = nil) {
         guard let friend = friendRecord(id) else { return }
-        contactRecords(of: id).forEach { context.delete($0) }
-        dismissals().filter { $0.friendID == id }.forEach { context.delete($0) }
+        let copy = FriendRecord(givenName: friend.givenName, familyName: friend.familyName, circle: friend.circle, createdAt: friend.createdAt)
+        copy.id = id
+        copy.contactIdentifier = friend.contactIdentifier
+        copy.thumbnail = friend.thumbnail
+        copy.birthdayMonth = friend.birthdayMonth
+        copy.birthdayDay = friend.birthdayDay
+        copy.customIntervalDays = friend.customIntervalDays
+        copy.snoozedUntilKey = friend.snoozedUntilKey
+        copy.isPaused = friend.isPaused
+        copy.note = friend.note
+        copy.taskKey = friend.taskKey
+        let history = contactRecords(of: id).map { record in
+            let snapshot = FriendContactRecord(friendID: id, dayKey: record.dayKey, kind: record.kind, note: record.note,
+                                               source: record.source, eventKey: record.eventKey, createdAt: record.createdAt)
+            snapshot.id = record.id
+            context.delete(record)
+            return snapshot
+        }
+        let ignored = dismissals().filter { $0.friendID == id }.map { record in
+            let snapshot = FriendSuggestionDismissal(eventKey: record.eventKey, friendID: id, start: record.start)
+            context.delete(record)
+            return snapshot
+        }
         context.delete(friend)
         save()
+        undo?.showDeletion(copy.displayName) { [self] in
+            guard friendRecord(id) == nil else { return }
+            context.insert(copy)
+            for record in history { context.insert(record) }
+            for record in ignored { context.insert(record) }
+            save()
+        }
     }
 
     func deleteAll() {

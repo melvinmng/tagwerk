@@ -130,6 +130,11 @@ final class SearchModel {
         }
     }
 
+    func retryCalendarAccess() {
+        guard !isClosed, eventState == .noAccess, query != nil else { return }
+        startInitialLoad()
+    }
+
     private func startInitialLoad() {
         eventState = .loading
         let interval = SearchWindow.initial(now: now(), calendar: calendar)

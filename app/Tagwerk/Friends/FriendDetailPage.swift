@@ -222,7 +222,7 @@ struct FriendDetailPage: View {
                 }
                 .accessibilityElement(children: .combine)
                 .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) { environment.friendsStore.deleteContact(row.id) } label: {
+                    Button(role: .destructive) { environment.friendsStore.deleteContact(row.id, undo: environment.undo) } label: {
                         Label("Löschen", systemImage: "trash")
                     }
                 }
@@ -281,7 +281,7 @@ struct FriendDetailPage: View {
     private func deletePerson() {
         loadedNote = false
         isDeleting = true
-        environment.friendsStore.deleteFriend(friendID)
+        environment.friendsStore.deleteFriend(friendID, undo: environment.undo)
         if case .friend(friendID)? = environment.pluginPath.last { environment.pluginPath.removeLast() }
     }
 

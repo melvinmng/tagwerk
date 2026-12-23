@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// Create or edit a habit (design §7.2): name, symbol, what fulfils it, days per week, start, pause, delete.
 struct HabitSheet: View {
+    @Environment(AppEnvironment.self) private var environment
     let model: HabitsModel
     let habit: Habit?
     @Environment(\.dismiss) private var dismiss
@@ -94,7 +95,7 @@ struct HabitSheet: View {
             }
             .confirmationDialog("Gewohnheit löschen?", isPresented: $confirmsDeletion, titleVisibility: .visible) {
                 Button("Löschen", role: .destructive) {
-                    if let habit { model.delete(habit.id) }
+                    if let habit { model.delete(habit.id, undo: environment.undo) }
                     dismiss()
                 }
             } message: {

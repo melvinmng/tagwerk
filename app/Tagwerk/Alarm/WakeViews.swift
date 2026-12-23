@@ -18,6 +18,7 @@ struct WakeCard: View {
 }
 
 struct WakeList: View {
+    @Environment(AppEnvironment.self) private var environment
     @State private var draft: WakePlan?
     @State private var selecting = false
     @State private var selection: [UUID: Date] = [:]
@@ -201,7 +202,7 @@ struct WakeList: View {
 
     private func deleteAlarm(_ plan: WakePlan) -> some View {
         Button("Löschen", systemImage: "trash", role: .destructive) {
-            Task { _ = await store.save(plan, delete: true) }
+            Task { _ = await store.delete(plan.id, undo: environment.undo) }
         }
         .disabled(store.busy)
     }
@@ -226,11 +227,13 @@ struct TomorrowAlarm: View {
 }
 
 struct WakeEditor: View {
+    @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
     @State private var plan: WakePlan
     let once: Bool
     @State private var preview: WakeRun?
     @State private var deleting = false
+    @State private var stepUndoID: UUID?
     @State private var checking = false
     @State private var editingSteps = false
     @State private var selectedStep: UUID?
@@ -258,7 +261,7 @@ struct WakeEditor: View {
                 if !once && store.plans.contains(where: { $0.id == plan.id }) {
                     Button("Wecker löschen", role: .destructive) { deleting = true }
                         .confirmationDialog("Wecker löschen?", isPresented: $deleting) {
-                            Button("Löschen", role: .destructive) { Task { if await store.save(plan, delete: true) { dismiss() } } }
+                            Button("Löschen", role: .destructive) { Task { if await store.delete(plan.id, undo: environment.undo) { dismiss() } } }
                         }
                 }
             }
@@ -281,7 +284,11 @@ struct WakeEditor: View {
                 if count < 2 { plan.options.random = false }
                 if count == 0 { editingSteps = false }
             }
+            .undoCapsuleHost(.sheet)
             .fullScreenCover(item: $preview) { WakeMission(run: $0) }
+        }
+        .onDisappear {
+            if let stepUndoID { environment.undo.dismiss(stepUndoID) }
         }
     }
 
@@ -400,15 +407,30 @@ struct WakeEditor: View {
                     }
             }
             .onMove { plan.options.steps.move(fromOffsets: $0, toOffset: $1) }
-            Button("Keine Challenge", role: .destructive) { plan.options.steps.removeAll() }
+            Button("Keine Challenge", role: .destructive) { removeSteps(plan.options.steps) }
         }
         .navigationTitle("Challenges")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private func removeSteps(_ steps: [WakeStep]) {
+        let ids = Set(steps.map(\.id))
+        let removed = plan.options.steps.enumerated().filter { ids.contains($0.element.id) }
+        guard !removed.isEmpty else { return }
+        let wasRandom = plan.options.random
+        plan.options.steps.removeAll { ids.contains($0.id) }
+        environment.undo.showDeletion(steps.map { $0.kind.name }.joined(separator: ", ")) {
+            for (index, step) in removed where !plan.options.steps.contains(where: { $0.id == step.id }) {
+                plan.options.steps.insert(step, at: min(index, plan.options.steps.count))
+            }
+            if wasRandom && plan.options.steps.count > 1 { plan.options.random = true }
+        }
+        stepUndoID = environment.undo.notice?.id
+    }
+
     private func deleteChallenge(_ step: WakeStep) -> some View {
         Button("Löschen", systemImage: "trash", role: .destructive) {
-            plan.options.steps.removeAll { $0.id == step.id }
+            removeSteps([step])
         }
     }
 

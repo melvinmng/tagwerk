@@ -60,30 +60,18 @@ struct SearchSheet: View {
     /// A note to open in its own sheet (`UUID` is not `Identifiable`).
     private struct NoteTarget: Identifiable { let id: UUID }
 
+    @Environment(\.scenePhase) private var phase
+
     var body: some View {
         NavigationStack {
-            List {
-                if model.query == nil {
-                    introduction
-                } else {
-                    if model.results.isEmpty, model.eventState != .loading { noResults }
-                    if model.eventState == .loading, model.filter != .tasks {
-                        Section { SearchLoadingRow() } header: { Text(SearchTexts.header(.upcomingEvents, count: nil)) }
-                    }
-                    ForEach(displayedKinds, id: \.self) { kind in
-                        sectionView(kind)
-                    }
-                    footerRow
-                }
+            ScrollViewReader { reader in
+                resultsList(reader)
             }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .top, spacing: 0) { header }
-            .undoCapsuleHost(.sheet)
-            .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
-            .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear { fieldFocused = true }
+        .onChange(of: phase) { _, phase in
+            if phase == .active { model.retryCalendarAccess() }
+        }
         .sheet(item: $openTask, onDismiss: refreshAfterSheet) { task in
             AppTaskEditorSheet(item: task, containers: openContainers, allowsComments: true, respectsOffline: true,
                             onShowDay: onShowDay)
@@ -130,6 +118,33 @@ struct SearchSheet: View {
     private var hasPendingBlockDecision: Binding<Bool> {
         Binding(get: { environment.planning.pendingBlockDecision != nil },
                 set: { if !$0 { environment.planning.cancelBlockDecision() } })
+    }
+
+    private func resultsList(_ reader: ScrollViewProxy) -> some View {
+        List {
+            if model.query == nil {
+                introduction
+            } else {
+                if model.filter == .all && hasConcealedNotes {
+                    Text("Gesperrte Notizen werden nur über den Titel gefunden.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                }
+                if model.results.isEmpty, model.eventState != .loading { noResults }
+                if model.eventState == .loading, model.filter != .tasks {
+                    Section { SearchLoadingRow() } header: { Text(SearchTexts.header(.upcomingEvents, count: nil)) }
+                }
+                ForEach(displayedKinds, id: \.self) { kind in
+                    sectionView(kind).id(kind)
+                }
+                footerRow
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, spacing: 0) { header(reader) }
+        .undoCapsuleHost(.sheet)
+        .animation(.spring(duration: 0.35), value: environment.taskList.undoOffer)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     /// After a sheet over the search closed, the hits may have changed (title, completion, date).
@@ -268,7 +283,7 @@ struct SearchSheet: View {
 
     // MARK: Header
 
-    private var header: some View {
+    private func header(_ reader: ScrollViewProxy) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
@@ -293,7 +308,7 @@ struct SearchSheet: View {
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                 Button("Abbrechen") { dismiss() }
             }
-            filterMarks
+            filterMarks(reader)
         }
         .padding(.horizontal)
         .padding(.top, 12)
@@ -302,20 +317,37 @@ struct SearchSheet: View {
         .keepsKeyboardOnTap()
     }
 
-    private var filterMarks: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(SearchFilter.allCases, id: \.self) { filter in
-                    markButton(title: Self.title(of: filter), isSelected: model.filter == filter) { model.filter = filter }
-                        .accessibilityAddTraits(model.filter == filter ? .isSelected : [])
+    private func filterMarks(_ reader: ScrollViewProxy) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(SearchFilter.allCases, id: \.self) { filter in
+                            markButton(title: Self.title(of: filter), isSelected: model.filter == filter) { model.filter = filter }
+                                .accessibilityAddTraits(model.filter == filter ? .isSelected : [])
+                        }
+                    }
                 }
-                Spacer(minLength: 12)
-                Toggle(isOn: $model.includeCompleted) { Text("✓ Erledigte") }
-                    .toggleStyle(.button)
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(model.includeCompleted ? .accentColor : .secondary)
+                if model.results.sections.count > 1 { jumpMenu(reader) }
             }
+            if model.filter != .events {
+                Toggle("Erledigte einbeziehen", isOn: $model.includeCompleted)
+                    .font(.subheadline)
+            }
+        }
+    }
+
+    private func jumpMenu(_ reader: ScrollViewProxy) -> some View {
+        Menu {
+            ForEach(model.results.sections, id: \.kind) { section in
+                Button(SearchTexts.header(section.kind, count: section.rows.count)) {
+                    fieldFocused = false
+                    withAnimation { reader.scrollTo(section.kind, anchor: .top) }
+                }
+            }
+        } label: {
+            Label("Zu Treffern springen", systemImage: "list.bullet.indent")
+                .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
         }
     }
 
@@ -324,7 +356,7 @@ struct SearchSheet: View {
             Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .padding(.horizontal, 14)
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
                 .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12), in: Capsule())
         }
         .buttonStyle(.plain)
@@ -344,6 +376,9 @@ struct SearchSheet: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Durchsucht Termine, Aufgaben, Notizen und die Einkaufsliste.")
+                DisclosureGroup("Weitere Quellen") {
+                    Text("Freunde, Einstellungen, Repositories und Projekte. GitHub wird nur auf Wunsch online durchsucht.")
+                }
                 Text(SearchTexts.footer(windowStart: model.windowStart, isExtended: false, calendar: calendar))
                     .font(.footnote).foregroundStyle(.secondaryText)
                 if environment.gateway.calendarAccessState != .fullAccess {
@@ -358,19 +393,19 @@ struct SearchSheet: View {
     private var noResults: some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Keine Treffer für „\(model.query?.text ?? "")“.")
-                    .font(.title2.bold())
-                if model.filter == .all {
-                    Label("Aufgaben, Notizen und Einkauf", systemImage: "magnifyingglass")
-                } else if model.filter == .tasks {
-                    Label("Aufgaben", systemImage: "checklist")
-                }
-                if model.filter != .tasks && model.eventState == .noAccess {
-                    Label("Kein Zugriff auf Kalender – Termine werden nicht durchsucht.", systemImage: "calendar.badge.exclamationmark")
-                        .font(.footnote).foregroundStyle(.secondaryText)
-                }
-                if model.filter != .events, !model.includeCompleted {
-                    Button("Erledigte einbeziehen") { model.includeCompleted = true }.buttonStyle(.borderedProminent).controlSize(.large)
+                if model.filter == .events && model.eventState == .noAccess {
+                    Text("Kalenderzugriff fehlt").font(.title2.bold())
+                    Text("Termine konnten nicht durchsucht werden.")
+                    Button("Zugriff prüfen") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }.buttonStyle(.borderedProminent)
+                    Button("In allen Bereichen suchen") { model.filter = .all }.buttonStyle(.borderless)
+                } else {
+                    Text("Keine Treffer für „\(model.query?.text ?? "")“.").font(.title2.bold())
+                    if model.filter == .all && model.eventState == .noAccess {
+                        Label("Kein Zugriff auf Kalender – Termine werden nicht durchsucht.", systemImage: "calendar.badge.exclamationmark")
+                            .font(.footnote).foregroundStyle(.secondaryText)
+                    }
                 }
             }
             .listRowBackground(Color.clear)
@@ -432,10 +467,6 @@ struct SearchSheet: View {
                 Button { model.showMore(kind) } label: {
                     Text("Weitere \(min(SearchModel.pageSize, model.hiddenCount(in: section))) zeigen")
                 }
-            }
-            // Hidden notes are found by their title only; the sheet says so under the note hits (NL4a).
-            if kind == .notes, section != nil, hasConcealedNotes {
-                Text("Gesperrte Notizen werden nur über den Titel gefunden.").font(.footnote).foregroundStyle(.secondaryText)
             }
             if kind == .online, model.onlineState == .loaded, section == nil {
                 Text("Keine weiteren Treffer auf GitHub.").foregroundStyle(.secondaryText)

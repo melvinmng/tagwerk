@@ -11,19 +11,20 @@ struct ShareImportSheet: View {
         switch item.target {
         case .task:
             NewTaskSheet(model: environment.taskList, prefilledTitle: item.title, onCreated: finish,
-                         prefilledNotes: Self.taskNotes(for: item), prefilledURL: item.url, onDiscard: finish)
+                         prefilledNotes: Self.taskNotes(for: item), prefilledURL: item.url, onDiscard: discard)
         case .note:
             ShareNoteSheet(item: item, onFinished: finish)
         case .shopping:
             ShareShoppingSheet(item: item, onFinished: finish)
         case .recipe:
-            RecipeSheet(model: environment.shopping, onFinished: { _ in finish() }, start: recipeStart, onDiscard: finish,
+            RecipeSheet(model: environment.shopping, onFinished: { _ in finish() }, start: recipeStart, onDiscard: discard,
                         offersSaveOnly: true)
         case .mailTask:
-            MailTaskFlow(model: environment.makeMailTaskModel(for: item), onFinished: finish, onDiscard: finish)
+            MailTaskFlow(model: environment.makeMailTaskModel(for: item), onFinished: finish, onDiscard: discard)
         }
     }
 
+    private func discard() { environment.shareInbox.discard(item.id, undo: environment.undo) }
     private func finish() { environment.shareInbox.finish(item.id) }
 
     /// Notes of a task made from a shared item: the text without its title line; for a mail the sender and the link back.

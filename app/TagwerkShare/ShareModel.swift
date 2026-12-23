@@ -85,7 +85,11 @@ final class ShareModel {
     // MARK: Saving
 
     func save() async {
-        guard canSave, let payload, let extracted, let directory = inboxDirectory() else { return }
+        guard canSave, let payload, let extracted else { return }
+        guard let directory = inboxDirectory() else {
+            state = .failed(String(localized: "Tagwerk kann gerade nichts übernehmen."))
+            return
+        }
         state = .saving
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanText = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(100_000))
