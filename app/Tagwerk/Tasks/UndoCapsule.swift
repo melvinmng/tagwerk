@@ -173,7 +173,11 @@ private struct UndoCapsuleHost: ViewModifier {
                 capsule.padding(.bottom, UndoCapsuleMetrics.bottomInset(accessoryVisible: accessoryVisible))
             }
         case .sheet:
-            content.safeAreaInset(edge: .bottom, spacing: 0) { capsule }
+            content.safeAreaInset(edge: .bottom, spacing: 0) {
+                capsule
+                    .padding(.top, visibleNotice == nil ? 0 : 6)
+                    .background(visibleNotice == nil ? Color.clear : Color(.systemGroupedBackground))
+            }
         }
     }
 

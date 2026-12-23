@@ -155,7 +155,14 @@ struct EveningSheet: View {
             .opaqueNavigationBar()
             .navigationTitle("Tagesabschluss")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Abschließen") { note.flush(); model.finishEvening(day) } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    RoutineFinishButton {
+                        note.flush()
+                        model.finishEvening(day)
+                    }
+                }
+            }
             .task {
                 // The local numbers show at once; the closed GitHub issues follow when GitHub answered.
                 let local = await model.dayReview(day)

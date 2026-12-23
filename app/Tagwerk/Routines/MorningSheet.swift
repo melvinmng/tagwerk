@@ -76,13 +76,12 @@ struct MorningSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Abschließen") {
+                    RoutineFinishButton {
                         note.flush()
                         dream.flush()
                         model.setGratitude(gratitude, on: day)
                         model.finishStart(day)
                     }
-                    .tint(.primary)
                 }
             }
             .task {
@@ -204,5 +203,18 @@ struct MorningSheet: View {
         environment.planning.jump(to: model.today)
         environment.requestedTab = 0
         model.closeSheet()
+    }
+}
+
+/// Keep the completion action distinct from dismissing a routine without finishing it.
+struct RoutineFinishButton: View {
+    let finish: () -> Void
+
+    var body: some View {
+        Button("Abschließen", action: finish)
+            .buttonStyle(.borderedProminent)
+            .tint(Color(.label))
+            .foregroundStyle(Color(.systemBackground))
+            .accessibilityShowsLargeContentViewer()
     }
 }
