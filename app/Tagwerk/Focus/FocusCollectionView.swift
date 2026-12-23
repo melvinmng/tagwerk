@@ -25,7 +25,14 @@ struct FocusCollectionList: View {
     @State private var selectedWeek: Date?
     @State private var selectedDay = 0
 
-    private var columnHeight: CGFloat { min(scaledHeight, 210) }
+    /// Leave room above the tallest stack without reserving a full chart for one short session.
+    nonisolated static func columnHeight(days: [[FocusBrick]], maximum: CGFloat) -> CGFloat {
+        let tallest = days.map { bricks in
+            let heights = FocusCollection.heights(of: bricks, available: maximum)
+            return heights.reduce(0, +) + Double(max(0, heights.count - 1)) * FocusCollection.brickSpacing
+        }.max() ?? 0
+        return min(maximum, max(52, ceil(tallest) + 8))
+    }
 
     var body: some View {
         List {
@@ -77,8 +84,16 @@ struct FocusCollectionList: View {
                         }
                     }
                 } header: {
-                    Text(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
-                        .foregroundStyle(.secondaryText)
+                    AdaptiveValueRow {
+                        WrappingTextLabel(text: String(localized: "Woche ab \(week.start.formatted(.dateTime.day().month()))"),
+                                          style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
+                    } value: {
+                        WrappingTextLabel(text: String(localized: "\(IntakeFormat.duration(minutes: week.focusedMinutes)) Fokus"),
+                                          style: .subheadline, compact: true, bold: true)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(FocusTimerText.weekHeader(start: week.start, focusedMinutes: week.focusedMinutes))
+                    .accessibilityAddTraits(.isHeader)
                 } footer: {
                     Text(FocusTimerText.collectionSummary(week.summary)).foregroundStyle(.secondaryText)
                 }
@@ -124,6 +139,7 @@ struct FocusCollectionList: View {
 
     private func weekView(_ week: FocusCollectionWeek) -> some View {
         let names = FocusTimerText.weekdayNames(calendar: .tagwerk)
+        let height = Self.columnHeight(days: week.days, maximum: min(scaledHeight, 210))
         return HStack(alignment: .bottom, spacing: 0) {
             ForEach(0..<7, id: \.self) { index in
                 let selected = selectedWeek == week.start && selectedDay == index
@@ -132,7 +148,7 @@ struct FocusCollectionList: View {
                     selectedWeek = selected ? nil : week.start
                 } label: {
                     VStack(spacing: 6) {
-                        stack(of: week.days[index])
+                        stack(of: week.days[index], columnHeight: height)
                             .padding(.horizontal, 4)
                         Text(names.short[index])
                             .font(.caption.weight(selected ? .bold : .regular))
@@ -154,17 +170,16 @@ struct FocusCollectionList: View {
         }
     }
 
-    private func stack(of bricks: [FocusBrick]) -> some View {
+    private func stack(of bricks: [FocusBrick], columnHeight: CGFloat) -> some View {
         let heights = FocusCollection.heights(of: bricks, available: columnHeight)
         return VStack(spacing: FocusCollection.brickSpacing) {
-            Spacer(minLength: 0)
             // The newest brick sits on top, the first of the day at the bottom.
             ForEach(Array(bricks.enumerated()).reversed(), id: \.offset) { index, brick in
                 BrickShape(isEndedEarly: brick.piece.isEndedEarly)
                     .frame(height: heights[index])
             }
         }
-        .frame(height: columnHeight)
+        .frame(height: columnHeight, alignment: .bottom)
     }
 }
 

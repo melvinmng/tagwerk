@@ -29,6 +29,15 @@ struct FocusTimerTextTests {
         #expect(FocusTimerText.focusedText(seconds: 42 * 60 + 10) == "42 min Fokus")
     }
 
+    @Test func columnHeightFitsTheTallestDayWithoutStretchingShortWeeks() {
+        let short = FocusBrick(piece: .endedEarly(.one), focusedMinutes: 1)
+        let long = FocusBrick(piece: .completed(.five), focusedMinutes: 90)
+        #expect(FocusCollectionList.columnHeight(days: [[], [short], []], maximum: 210) == 52)
+        #expect(FocusCollectionList.columnHeight(days: [[long, long], [short]], maximum: 150) == 98)
+        #expect(FocusCollectionList.columnHeight(days: [Array(repeating: long, count: 8)], maximum: 150) == 150)
+        #expect(FocusCollectionList.columnHeight(days: [[long, short, long]], maximum: 210) == 108)
+    }
+
     @Test func weekHeader_showsTheStartAndTheFocusTime() {
         let start = Calendar.tagwerk.date(from: DateComponents(year: 2026, month: 11, day: 16))!
         #expect(FocusTimerText.weekHeader(start: start, focusedMinutes: 275) == "Woche ab 16. Nov. · 4 h 35 min Fokus")

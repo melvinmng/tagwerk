@@ -268,6 +268,8 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         for (index, day) in days.enumerated() {
             guard day.exists else { return XCTFail("Missing day \(index)") }
             XCTAssertGreaterThanOrEqual(day.frame.width, 43.5)
+            XCTAssertGreaterThanOrEqual(day.frame.height, 44)
+            XCTAssertLessThanOrEqual(day.frame.height, 120, "Sparse weeks must not leave the chart mostly empty")
             if index > 0 { XCTAssertLessThanOrEqual(days[index - 1].frame.maxX, day.frame.minX + 0.5) }
         }
         let first = days[0]

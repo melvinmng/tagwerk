@@ -254,6 +254,16 @@
         }
       }
     },
+    "%@ Fokus": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of focus"
+          }
+        }
+      }
+    },
     "%@ Jahre": {
       "localizations": {
         "en": {
