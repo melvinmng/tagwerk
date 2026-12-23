@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import TagwerkCore
 @testable import Tagwerk
@@ -11,6 +12,22 @@ struct NowLineTextTests {
     }()
     let german = Locale(identifier: "de_DE")
     let english = Locale(identifier: "en_US")
+
+    @MainActor @Test func resizingKeepsTheOriginalScheduleRowOnlyOnTheSameDay() {
+        let anchor = DayListAnchor()
+        let today = PlanDay(year: 2026, month: 12, day: 23)
+        let next = PlanDay(year: 2026, month: 12, day: 24)
+        anchor.record("seminar", on: today, at: .large, visible: true)
+        anchor.record("lunch", on: today, at: .large, visible: true)
+        anchor.record("seminar", on: today, at: .large, visible: false)
+        anchor.record("later", on: today, at: .accessibility2, visible: true)
+        #expect(anchor.take(on: today, from: .large) == "lunch")
+        #expect(anchor.take(on: today, from: .large) == nil)
+        #expect(anchor.take(on: next, from: .accessibility2) == nil)
+        anchor.record("lunch", on: today, at: .large, visible: true)
+        anchor.record("lunch", on: today, at: .large, visible: false)
+        #expect(anchor.take(on: today, from: .large) == nil)
+    }
 
     @Test func time_german_usesTwentyFourHours() {
         #expect(NowText.time(minutes: 14 * 60 + 32, calendar: calendar, locale: german) == "14:32")

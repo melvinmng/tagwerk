@@ -75,12 +75,15 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all)
     }
 
+    // The upcoming event card also says "Seminar"; only the schedule rows include the end.
+    private var seminarRows: XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Seminar", "bis 12:30"))
+    }
+
     private func showSchedule() {
         showDayList()
         alignSchedule()
-        // The upcoming event card also says "Seminar"; only the schedule row includes its end.
-        let seminar = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@",
-                                                      "Seminar", "bis 12:30")).firstMatch
+        let seminar = seminarRows.firstMatch
         dragUntilClearOfBars(seminar, towardsTopWhileAbsent: false, what: "Seminar row")
         waitUntilScreenIsStable()
         let captions = app.staticTexts.matching(NSPredicate(format: "label == %@", "bis 12:30")).allElementsBoundByIndex
@@ -98,6 +101,10 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
     func testAuditDayListScheduleTypeSizes() throws {
         showSchedule()
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .dynamicType)
+        waitUntilScreenIsStable()
+        let top = controlRowBottom
+        XCTAssertTrue(seminarRows.allElementsBoundByIndex.contains { isClearOfBars($0) && $0.frame.minY >= top },
+                      "Resizing the list lost the visible morning appointment")
     }
 
     /// The task sections below the rows, in a launch of their own. Without the Dynamic Type check: the lower part of a list is where the
@@ -145,12 +152,11 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         XCTAssertTrue(lunch.label.contains("Mittagspause"))
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, Mittagspause)", for: [.textClipped, .contrast])
         scrollToEndOfList()
-        // Where the list stops decides which row straddles a bar edge (run 48381120357: "Literatur sichten" under the navigation bar,
-        // then "–" above the tab bar); such a row is a real contrast failure, so the page is moved clear of the edges first. Rows reach
-        // about 400 pt at this size, so they count up to half the screen.
-        scrollPageClearOfBarEdges(tallestElement: app.windows.firstMatch.frame.height / 2, topOverlayBottom: controlRowBottom,
-                                  keepingVisible: overdueTask)
-        XCTAssertTrue(isClearOfBars(overdueTask) && overdueTask.frame.minY >= controlRowBottom)
+        // The last row is fully in view at the natural end. Moving the page for a partially
+        // visible section footer above it can push the task action underneath the tab bar.
+        let row = app.cells.containing(.staticText, identifier: "Bericht überarbeiten").firstMatch
+        XCTAssertTrue(isClearOfBars(row) && row.frame.minY >= controlRowBottom, "The overdue task is covered by a bar")
+        XCTAssertTrue(isClearOfBars(row.buttons["Heute"].firstMatch), "The entire scheduling action must be visible")
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste, unten)", for: [.textClipped, .contrast])
     }
 }

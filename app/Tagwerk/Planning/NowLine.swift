@@ -150,6 +150,53 @@ struct NowRowSlot: View {
     }
 }
 
+/// Remember the schedule entry at reading height without redrawing the list on every scroll.
+/// UIKit can report the new row frames before SwiftUI delivers the size change.
+@MainActor
+final class DayListAnchor {
+    private var entries: [DynamicTypeSize: (day: PlanDay, id: String)] = [:]
+
+    func record(_ id: String, on day: PlanDay, at size: DynamicTypeSize, visible: Bool) {
+        if visible {
+            entries[size] = (day, id)
+        } else if entries[size]?.day == day, entries[size]?.id == id {
+            entries[size] = nil
+        }
+    }
+
+    func take(on day: PlanDay, from size: DynamicTypeSize) -> String? {
+        guard let entry = entries.removeValue(forKey: size), entry.day == day else { return nil }
+        return entry.id
+    }
+}
+
+struct ScheduleReadingPosition: ViewModifier {
+    let day: PlanDay
+    let rowID: String
+    let anchor: DayListAnchor?
+    @Environment(\.dynamicTypeSize) private var size
+
+    nonisolated static let alignment = UnitPoint(x: 0.5, y: 0.33)
+
+    func body(content: Content) -> some View {
+        if let anchor {
+            let category = size
+            content
+                .onGeometryChange(for: DynamicTypeSize?.self) { geometry in
+                    guard let viewport = geometry.bounds(of: .named("dayListViewport")) else { return nil }
+                    // Include the row insets so the reading point can fall between two labels.
+                    let point = viewport.minY + viewport.height * Self.alignment.y
+                    return (-10..<(geometry.size.height + 10)).contains(point) ? category : nil
+                } action: { match in
+                    anchor.record(rowID, on: day, at: category, visible: match != nil)
+                }
+                .onDisappear { anchor.record(rowID, on: day, at: category, visible: false) }
+        } else {
+            content
+        }
+    }
+}
+
 /// List mode of today: bumps `tick` every minute (the row index is recomputed, not the rows) and scrolls to the
 /// "now" row once when a day opens, and again on "Heute" and after a longer absence (PL4b); later reloads leave the
 /// position alone. A day opened by a jump starts at the first row of the timeline.
@@ -157,6 +204,8 @@ struct NowListBehavior: ViewModifier {
     let model: PlanningModel
     let day: PlanDay
     @Binding var tick: Int
+    let readingAnchor: DayListAnchor
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Off in the preview of a neighbour page: it neither scrolls nor ticks.
     var isEnabled = true
     /// The first row of the timeline, where a day that is not today starts after a jump.
@@ -175,6 +224,11 @@ struct NowListBehavior: ViewModifier {
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
             content
+                .coordinateSpace(name: "dayListViewport")
+                .onChange(of: typeSize) { previous, _ in
+                    guard isEnabled, let id = readingAnchor.take(on: day, from: previous) else { return }
+                    withAnimation(nil) { proxy.scrollTo(id, anchor: ScheduleReadingPosition.alignment) }
+                }
                 .task(id: AlignKey(day: day, nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
                     guard isEnabled else { return }
                     if seenNowToken != model.nowAlignmentToken {
@@ -196,7 +250,7 @@ struct NowListBehavior: ViewModifier {
                     guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: day, today: model.today),
                           scrolledFor != day else { return }
                     await Task.yield()
-                    withAnimation(nil) { proxy.scrollTo("now-row", anchor: UnitPoint(x: 0.5, y: 0.33)) }
+                    withAnimation(nil) { proxy.scrollTo("now-row", anchor: ScheduleReadingPosition.alignment) }
                     scrolledFor = day
                 }
                 .task {

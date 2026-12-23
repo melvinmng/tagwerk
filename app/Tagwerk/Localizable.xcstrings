@@ -38992,6 +38992,7 @@
       }
     },
     "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39002,6 +39003,7 @@
       }
     },
     "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39012,6 +39014,7 @@
       }
     },
     "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -48926,6 +48929,16 @@
         }
       }
     },
+    "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Schedule”, then drag the task into a free slot."
+          }
+        }
+      }
+    },
     "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.": {
       "extractionState": "stale",
       "localizations": {
@@ -48947,6 +48960,16 @@
         }
       }
     },
+    "„Heute“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Today”, then drag the task into a free slot."
+          }
+        }
+      }
+    },
     "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.": {
       "extractionState": "stale",
       "localizations": {
@@ -48964,6 +48987,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“Show in Plan” shows today’s calories, water and steps under the date in the “Plan” tab as soon as you’ve logged something. If “Show nutrition in widget” is off, the values and steps aren’t in the widget. They never appear on the Lock Screen."
+          }
+        }
+      }
+    },
+    "„Morgen“ antippen, dann die Aufgabe in eine Lücke ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Tomorrow”, then drag the task into a free slot."
           }
         }
       }

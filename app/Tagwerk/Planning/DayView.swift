@@ -29,6 +29,7 @@ struct DayView: View {
     @State private var previewOffset: CGFloat = 0
     /// Bumped every minute so the list places the "now" row anew.
     @State private var nowTick = 0
+    @State private var readingAnchor = DayListAnchor()
     @State private var overviewDay: PlanDay?
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -277,9 +278,15 @@ struct DayView: View {
             Section {
                 let nowIndex = nowTick >= 0 ? model.nowRowIndex(in: rows, on: plan.day) : nil
                 if rows.isEmpty { Text("Keine Termine").foregroundStyle(.secondaryText) }
-                ForEach(rows.prefix(nowIndex ?? rows.count)) { row in timelineRow(row, plan: plan, marks: marks) }
+                ForEach(rows.prefix(nowIndex ?? rows.count)) { row in
+                    timelineRow(row, plan: plan, marks: marks)
+                        .modifier(ScheduleReadingPosition(day: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                }
                 NowRowSlot(model: model, day: plan.day, isShown: nowIndex != nil)
-                ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in timelineRow(row, plan: plan, marks: marks) }
+                ForEach(rows.dropFirst(nowIndex ?? rows.count)) { row in
+                    timelineRow(row, plan: plan, marks: marks)
+                        .modifier(ScheduleReadingPosition(day: plan.day, rowID: row.id, anchor: isPreview ? nil : readingAnchor))
+                }
                 // Open AI suggestions in list mode (mockup W3).
                 ForEach(plan.suggestions.filter { $0.kind == .block }.sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }) { suggestion in
                     SuggestionRow(suggestion: suggestion)
@@ -293,7 +300,8 @@ struct DayView: View {
         }
         .listSectionSpacing(.compact)
         .contentMargins(.bottom, 28, for: .scrollContent)
-        .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, isEnabled: !isPreview,
+        .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, readingAnchor: readingAnchor,
+                                  isEnabled: !isPreview,
                                   openingRowID: rows.first.map { AnyHashable($0.id) }))
     }
 
@@ -563,7 +571,8 @@ struct TaskSections: View {
             Section {
                 ForEach(plan.openToday) { task in commitRow(task) }
             } header: {
-                Text(DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar),
+                                  style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             } footer: {
                 WrappingTextLabel(text: DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar),
                                   style: .footnote, color: UIColor(Color.secondaryText))
@@ -573,7 +582,8 @@ struct TaskSections: View {
             Section {
                 ForEach(model.overdue) { task in commitRow(task, overdue: true) }
             } header: {
-                Text("Überfällig").foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: String(localized: "Überfällig"), style: .subheadline,
+                                  color: UIColor(Color.secondaryText), bold: true)
             }
         }
         if plan.day == today, model.dormantCount > 0 {
@@ -605,14 +615,10 @@ struct TaskSections: View {
     /// button ("Heute", "Morgen", "Einplanen"); leftovers from today move with their blocks (`moves`).
     private func commitRow(_ task: TaskItem, overdue: Bool = false, moves: Bool = false) -> some View {
         let recurring = model.recurringItem(for: task, on: plan.day)
-        // At accessibility sizes the button moves under the texts and the texts may use any number of lines: next to each other, the
-        // title would be squeezed to a few characters per line and cut off.
-        let isLarge = typeSize.isAccessibilitySize
-        let layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        return layout {
+        let title = DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar)
+        return AdaptiveValueRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text((recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title)
-                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: (recurring != nil ? "↻ " : "") + (isFocus(task.id) ? "★ " : "") + task.title)
                 WrappingRowLayout(spacing: 6) {
                     if let recurring, recurring.minutes > 0 {
                         Text("\(CapacityText.duration(recurring.minutes)) reserviert")
@@ -632,14 +638,18 @@ struct TaskSections: View {
                 }
                 .font(.caption).foregroundStyle(.secondaryText)
             }
-            if !isLarge { Spacer() }
-            Button(DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
+        } value: {
+            Button {
                 let day = plan.day
                 Task {
                     if moves { await model.moveTask(task.id, to: day) } else { await model.commitToShownDay(task.id) }
                 }
+            } label: {
+                WrappingTextLabel(text: title, compact: true)
+                    .frame(minHeight: 32)
             }
             .buttonStyle(.bordered).tint(.primary)
+            .accessibilityLabel(title)
         }
         .contentShape(Rectangle())
         .onTapGesture { onOpenTask(task.id) }

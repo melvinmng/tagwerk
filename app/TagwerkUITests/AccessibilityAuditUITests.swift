@@ -31,7 +31,7 @@ final class AccessibilityAuditUITests: UITestCase {
         try auditProjectProgress(audit)
     }
 
-    /// Core tabs and review sheets: Planen, Aufgaben, Tagesabschluss and Wochenrückblick.
+    /// The plan and task tabs at the default text size.
     func testAuditDefaultSizeCoreTabs() throws {
         waitFor("Sprechstunde")
         alignDayGridToNow()
@@ -43,7 +43,12 @@ final class AccessibilityAuditUITests: UITestCase {
         waitFor(AccessibilityID.ProjectProgress.entryRow)
         waitUntilScreenIsStable()
         try audit("Aufgaben")
+    }
 
+    /// Keep a full-size audit of both reviews in a fresh launch. Repeated text-size changes
+    /// on the timeline and task list can exhaust the audit timeout before either sheet opens.
+    func testAuditDefaultSizeCaptureReviews() throws {
+        waitFor("Sprechstunde")
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
