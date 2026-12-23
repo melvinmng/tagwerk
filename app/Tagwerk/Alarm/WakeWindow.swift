@@ -10,12 +10,6 @@ final class WakeWindow {
     private weak var previous: UIWindow?
     private var displayed: UUID?
 
-    func closePreview(_ id: UUID) -> Bool {
-        guard displayed == id else { return false }
-        show(nil)
-        return true
-    }
-
     func show(_ run: WakeRun?) {
         guard let run else {
             let restoreKey = window?.isKeyWindow == true

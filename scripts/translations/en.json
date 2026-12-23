@@ -4791,5 +4791,12 @@
   "Nach „Stopp“ auf dem Sperrbildschirm bestätigst du in der App oder löst die Challenge. Leiserstellen pausiert den Ton für 5 Sekunden.": "After tapping Stop on the Lock Screen, confirm in the app or finish the challenge. Lowering the volume pauses the tone for 5 seconds.",
   "Sprachpakete und Berechtigungen": "Language packs and permissions",
   "Noch ein goldenes Feld antippen": "Tap one more gold tile",
-  "Noch %lld goldene Felder antippen": "Tap %lld more gold tiles"
+  "Noch %lld goldene Felder antippen": "Tap %lld more gold tiles",
+  "Ohne Medienlautstärke testen": "Try with muted media",
+  "Ersatzalarm aufgehoben": "Backup alarm cancelled",
+  "Weckzeiten mit iOS abgeglichen · %@": "Alarm times checked with iOS · %@",
+  "Prüfe in den iOS-Einstellungen unter „Töne & Haptik“ den Regler „Klingelton und Hinweise“. In der Challenge gilt die Medienlautstärke.": "In iOS Settings, check Ringtone and Alerts under Sounds & Haptics. Challenges use the media volume.",
+  "Wenn Tagwerk ausgeblendet oder durch eine eigene iOS-App-Sperre geschützt ist, kann der Wecker trotz bestätigter Weckzeit ausbleiben. Die normale Bildschirmsperre ist davon unabhängig.": "If you hide Tagwerk or lock the app in iOS, an alarm may stay silent even after iOS confirms its time. Locking the screen is fine.",
+  "Stelle einen zweiten Wecker mit ein paar Minuten Abstand. Bei gleichzeitigem Start entscheidet iOS, welcher Wecker klingelt.": "Set a backup alarm a few minutes apart. If alarms start at the same time, iOS decides which one rings.",
+  "Wenn der Wecker stumm bleibt": "If the alarm stays silent"
 }

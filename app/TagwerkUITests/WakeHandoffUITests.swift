@@ -18,7 +18,9 @@ final class WakeHandoffUITests: UITestCase {
         XCTAssertLessThanOrEqual(clock.frame.maxY, confirmation.frame.minY)
         XCTAssertLessThanOrEqual(confirmation.frame.maxY, control.frame.minY)
         XCTAssertTrue(control.isHittable)
-        XCTAssertEqual(control.label, "5 s Ruhe")
+        eventually(timeout: 12, "The handoff pause did not end") {
+            control.label == "5 s Ruhe" && status.label.contains("Tonstufe")
+        }
         XCTAssertGreaterThanOrEqual(control.frame.height, 44)
         try Self.exportLayout(app, screen: "Wecker › Bestätigung")
         control.tap()
@@ -36,6 +38,24 @@ final class WakeHandoffUITests: UITestCase {
         }
     }
 
+    func testMutedOutputKeepsTheAlarmUntilConfirmationAndCancelsRecovery() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation"])
+        tapButton("Ohne Medienlautstärke testen")
+        let warning = app.descendants(matching: .any)["wake.volume.warning"].firstMatch
+        XCTAssertTrue(warning.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(warning.label.contains("Medienlautstärke auf null"))
+        let pause = app.buttons["wake.sound.pause"].firstMatch
+        eventually(timeout: 12, "The handoff pause did not end at zero volume") { pause.label == "5 s Ruhe" }
+        let confirmation = app.buttons["Ich bin wach"].firstMatch
+        XCTAssertTrue(warning.exists && confirmation.isHittable && pause.isHittable)
+        XCTAssertLessThanOrEqual(confirmation.frame.maxY, warning.frame.minY)
+        XCTAssertLessThanOrEqual(warning.frame.maxY, pause.frame.minY)
+        try AuditAllowlist.audit(app, screen: "Wecker › Medienlautstärke null", for: [.textClipped, .contrast])
+        confirmation.tap()
+        waitUntilGone(confirmation)
+        XCTAssertTrue(app.staticTexts["Ersatzalarm aufgehoben"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
     func testLargeTextKeepsQuietAndEmergencyControlsAvailable() throws {
         launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.wakeConfirmation",
                                    "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
@@ -47,10 +67,12 @@ final class WakeHandoffUITests: UITestCase {
         XCTAssertTrue(exit.isHittable)
         let status = app.staticTexts["wake.sound.status"].firstMatch
         XCTAssertTrue(status.exists)
+        eventually(timeout: 12, "The handoff pause did not end at large type") { pause.label == "5 s Ruhe" }
         XCTAssertFalse(pause.frame.intersects(status.frame))
         try AuditAllowlist.audit(app, screen: "Wecker › Ruhe und Notausstieg", for: [.textClipped, .contrast])
         exit.tap()
         tapButton("Beenden")
+        waitUntilGone(exit)
         XCTAssertTrue(app.buttons["Ablauf testen"].waitForExistence(timeout: Self.timeout))
     }
 }

@@ -22,14 +22,23 @@ enum UITestLayoutPage: String, CaseIterable {
 /// Keep a draft open behind a silent alarm. Nothing is scheduled on the test device.
 private struct WakeConfirmationFixture: View {
     @State private var draft = ""
+    @State private var failure: String?
+
+    private func start(muted: Bool) {
+        Task {
+            do { try await UITestWakeSystem.shared.handOff(muted: muted) }
+            catch { failure = error.localizedDescription }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField(form: "Titel", text: $draft)
-                Button("Ablauf testen") {
-                    WakeWindow.shared.show(WakeRun(plan: WakePlan(), preview: true))
-                }
+                Button("Ablauf testen") { start(muted: false) }
+                Button("Ohne Medienlautstärke testen") { start(muted: true) }
+                if UITestWakeSystem.shared.recoveryCleared { Text("Ersatzalarm aufgehoben") }
+                if let failure { Text(failure) }
             }
             .navigationTitle("Wecker")
         }

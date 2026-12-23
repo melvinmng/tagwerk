@@ -202,6 +202,34 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))
     }
 
+    func testTomorrowAlarmVerifiesTheTimeAndKeepsTheAddButtonVisible() throws {
+        tab("Plugins")
+        let alarm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Wecker")).firstMatch
+        XCTAssertTrue(alarm.waitForExistence(timeout: Self.timeout))
+        alarm.tap()
+        tapButton("wake.tomorrow")
+        let editor = app.navigationBars["Nur morgen"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.buttons["Sichern"].firstMatch.tap()
+        waitUntilGone(editor)
+        let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
+        XCTAssertTrue(verified.waitForExistence(timeout: Self.timeout))
+        let next = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "in 1 Tag · ")).firstMatch
+        XCTAssertTrue(next.exists)
+        XCTAssertLessThanOrEqual(next.frame.maxY, verified.frame.minY)
+        let add = app.navigationBars.buttons["wake.add"].firstMatch
+        XCTAssertTrue(add.isHittable)
+        try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
+        let help = app.buttons["wake.soundHelp"].firstMatch
+        scrollClearOfTabBar(help).tap()
+        let tip = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Bildschirmsperre")).firstMatch
+        _ = scrollClearOfTabBar(tip)
+        XCTAssertTrue(add.isHittable)
+        try AuditAllowlist.audit(app, screen: "Wecker › Hinweise zum Weckton", for: [.textClipped])
+        add.tap()
+        XCTAssertTrue(app.staticTexts["Keine Challenge"].waitForExistence(timeout: Self.timeout))
+    }
+
     func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {
         openEditor()
         let sound = app.descendants(matching: .any)["wake.sound"].firstMatch

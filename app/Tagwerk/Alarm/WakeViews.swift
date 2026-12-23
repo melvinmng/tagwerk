@@ -124,8 +124,13 @@ struct WakeList: View {
                     }
                 } footer: {
                     if let checked = store.lastVerified {
-                        Label("Bei iOS geprüft um \(checked.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
-                            .foregroundStyle(.secondaryText)
+                        let time = checked.formatted(date: Calendar.current.isDate(checked, inSameDayAs: now) ? .omitted : .abbreviated,
+                                                     time: .shortened)
+                        Label {
+                            WrappingTextLabel(text: String(localized: "Weckzeiten mit iOS abgeglichen · \(time)"),
+                                              style: .footnote, color: UIColor(Color.secondaryText), identifier: "wake.verified")
+                        } icon: { Image(systemName: "checkmark.circle").accessibilityHidden(true) }
+                        .foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -187,6 +192,14 @@ struct WakeList: View {
                     } icon: { Image(systemName: "moon.stars.fill") }
                 }
                 .accessibilityLabel("Schlaf & Geräusche")
+                DisclosureGroup {
+                    WrappingTextLabel.footnote("Prüfe in den iOS-Einstellungen unter „Töne & Haptik“ den Regler „Klingelton und Hinweise“. In der Challenge gilt die Medienlautstärke.")
+                    WrappingTextLabel.footnote("Wenn Tagwerk ausgeblendet oder durch eine eigene iOS-App-Sperre geschützt ist, kann der Wecker trotz bestätigter Weckzeit ausbleiben. Die normale Bildschirmsperre ist davon unabhängig.")
+                    WrappingTextLabel.footnote("Stelle einen zweiten Wecker mit ein paar Minuten Abstand. Bei gleichzeitigem Start entscheidet iOS, welcher Wecker klingelt.")
+                } label: {
+                    FormActionLabel("Wenn der Wecker stumm bleibt", systemImage: "speaker.badge.exclamationmark")
+                }
+                .accessibilityIdentifier("wake.soundHelp")
             }
             if let error = store.error, error != store.warning?.localizedDescription {
                 Text(error).foregroundStyle(.redText)

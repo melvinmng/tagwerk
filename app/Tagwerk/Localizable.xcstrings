@@ -10323,6 +10323,7 @@
       }
     },
     "Bei iOS geprüft um %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17848,6 +17849,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reached"
+          }
+        }
+      }
+    },
+    "Ersatzalarm aufgehoben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup alarm cancelled"
           }
         }
       }
@@ -31912,6 +31923,16 @@
         }
       }
     },
+    "Ohne Medienlautstärke testen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try with muted media"
+          }
+        }
+      }
+    },
     "Ohne Mengen": {
       "localizations": {
         "en": {
@@ -33437,6 +33458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Check your GitHub sign-in and project permissions."
+          }
+        }
+      }
+    },
+    "Prüfe in den iOS-Einstellungen unter „Töne & Haptik“ den Regler „Klingelton und Hinweise“. In der Challenge gilt die Medienlautstärke.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In iOS Settings, check Ringtone and Alerts under Sounds & Haptics. Challenges use the media volume."
           }
         }
       }
@@ -36961,6 +36992,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recreate the photo."
+          }
+        }
+      }
+    },
+    "Stelle einen zweiten Wecker mit ein paar Minuten Abstand. Bei gleichzeitigem Start entscheidet iOS, welcher Wecker klingelt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a backup alarm a few minutes apart. If alarms start at the same time, iOS decides which one rings."
           }
         }
       }
@@ -41749,6 +41790,16 @@
         }
       }
     },
+    "Weckzeiten mit iOS abgeglichen · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm times checked with iOS · %@"
+          }
+        }
+      }
+    },
     "Weiter": {
       "localizations": {
         "en": {
@@ -42065,6 +42116,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show less"
+          }
+        }
+      }
+    },
+    "Wenn Tagwerk ausgeblendet oder durch eine eigene iOS-App-Sperre geschützt ist, kann der Wecker trotz bestätigter Weckzeit ausbleiben. Die normale Bildschirmsperre ist davon unabhängig.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you hide Tagwerk or lock the app in iOS, an alarm may stay silent even after iOS confirms its time. Locking the screen is fine."
+          }
+        }
+      }
+    },
+    "Wenn der Wecker stumm bleibt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the alarm stays silent"
           }
         }
       }

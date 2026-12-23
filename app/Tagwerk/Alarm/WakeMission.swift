@@ -184,7 +184,7 @@ struct WakeMission: View {
             if await WakeStore.shared.finish(run, snooze: snooze, emergency: emergency) {
                 if run.preview {
                     ringer.stop()
-                    if !WakeWindow.shared.closePreview(run.id) { dismiss() }
+                    dismiss()
                 }
             } else {
                 retrySnooze = snooze

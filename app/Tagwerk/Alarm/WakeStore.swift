@@ -41,7 +41,12 @@ struct WakeRun: Identifiable, Codable, Equatable {
 }
 
 @MainActor @Observable final class WakeStore {
-    static let shared = WakeStore()
+    static let shared: WakeStore = {
+        #if DEBUG && targetEnvironment(simulator)
+        if UITestMode.isActive { return UITestWakeSystem.shared.makeStore() }
+        #endif
+        return WakeStore()
+    }()
     private struct State: Codable, Equatable {
         var plans: [WakePlan] = []
         var tickets: [WakeTicket] = []
@@ -55,7 +60,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
     private(set) var lastVerified: Date?
     private(set) var busy = false
     var active: WakeRun? { state.pending?.first }
-    let ringer = WakeRinger(output: AlarmAudioOutput())
+    let ringer: WakeRinger
     private var audibleRun: UUID?
     private var backgrounded = false
     private var awaitingUnlock: [UUID] = []
@@ -66,7 +71,9 @@ struct WakeRun: Identifiable, Codable, Equatable {
     private var unreadable = false
 
     init(file: URL = URL.applicationSupportDirectory.appending(path: "wake-plans.json"),
-         system: any WakeScheduling = SystemWakeScheduler(), clock: @escaping () -> Date = { .now }) {
+         system: any WakeScheduling = SystemWakeScheduler(), output: any WakeAudioOutput = AlarmAudioOutput(),
+         clock: @escaping () -> Date = { .now }) {
+        ringer = WakeRinger(output: output)
         self.file = file
         self.system = system
         self.clock = clock
