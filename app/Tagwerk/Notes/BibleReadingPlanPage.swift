@@ -120,10 +120,13 @@ struct BibleReadingPlanPage: View {
         if case .behind(let days) = plan.status(today: today, calendar: calendar) {
             Text(BibleReadingPlanText.backlog(readingDays: days)).font(.subheadline).foregroundStyle(.secondaryText)
             if let record = store.activeReadingPlan {
-                Button("Ab heute neu verteilen") { store.redistributeReadingPlan(record, today: today) }
-                    .secondaryFormAction()
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("readingPlan.redistribute")
+                Button { store.redistributeReadingPlan(record, today: today) } label: {
+                    WrappingTextLabel(text: String(localized: "Ab heute neu verteilen"), alignment: .center)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .secondaryFormAction()
+                .tint(.primary)
+                .accessibilityIdentifier("readingPlan.redistribute")
             }
         }
     }

@@ -293,7 +293,7 @@ struct NotesListView: View {
                 Label(title, systemImage: "list.bullet.rectangle").foregroundStyle(.tint)
                 if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText) }
             }
-            .frame(minHeight: 44, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

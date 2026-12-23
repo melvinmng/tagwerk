@@ -320,6 +320,8 @@ struct VoiceDiagnosticsView: View {
             }
         }
         .navigationTitle("Sprachdienste")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
     }
 
     private func icon(_ outcome: VoiceCheck.Outcome) -> String {

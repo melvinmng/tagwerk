@@ -72,9 +72,12 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Finanzen › Sparzielrechner", for: [.textClipped])
         let target = app.buttons["Gesucht"].firstMatch
+        waitUntilScreenIsStable()
         XCTAssertTrue(target.isHittable)
-        target.tap()
+        XCTAssertEqual(target.value as? String, "Monatsrate")
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
         tapButton("Laufzeit")
+        eventually("The calculator still shows the monthly payment as its target") { target.value as? String == "Laufzeit" }
         XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
     }
 

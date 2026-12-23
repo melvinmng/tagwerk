@@ -219,6 +219,8 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         try inspect("voiceDiagnostics", title: "Sprachdienste")
         let online = app.buttons["Sprachdienste prüfen"].firstMatch
         scrollTo(online)
+        waitUntilScreenIsStable()
+        _ = reveal(online) { (app.navigationBars["Sprachdienste"].frame.maxY, app.frame.maxY - 34) }
         XCTAssertTrue(online.isHittable)
         try AuditAllowlist.audit(app, screen: "Details › Online-Sprachdienste", for: [.textClipped])
     }

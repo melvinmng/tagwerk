@@ -246,7 +246,11 @@ final class BibleReadingPlanProgressUITests: BibleReadingPlanUITestCase {
         try Self.exportLayout(app, screen: "Bible Study › Leseplan gelöscht")
         undo.tap()
         eventually("The closed plan was not restored") { planRow.label == "Leseplan" }
-        planRow.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(planRow.isHittable)
+        planRow.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Leseplan"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Neuen Leseplan anlegen"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
@@ -301,7 +305,11 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
     func testOverviewAuditLargestTextAndDark() throws {
         openOverview()
         _ = progressValue()
-        scrollPageClearOfBarEdges()
+        let redistribute = app.buttons["readingPlan.redistribute"].firstMatch
+        let start = app.buttons["readingPlan.startSession"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout))
+        _ = reveal(redistribute) { (app.navigationBars["Leseplan"].frame.maxY, start.frame.minY) }
+        XCTAssertFalse(redistribute.frame.intersects(start.frame))
         try audit("Bible Study › Leseplan")
     }
 }
