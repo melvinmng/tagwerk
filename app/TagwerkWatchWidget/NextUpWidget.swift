@@ -78,7 +78,9 @@ struct NextUpView: View {
         case .accessoryCircular:
             VStack(spacing: 1) {
                 Image(systemName: text.symbolName)
-                Text(text.time ?? text.suffix ?? "").font(.caption2).minimumScaleFactor(0.6).privacySensitive()
+                if let detail = text.time ?? text.suffix {
+                    Text(detail).font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.6).privacySensitive()
+                }
             }
         case .accessoryCorner:
             Image(systemName: text.symbolName)
@@ -91,23 +93,36 @@ struct NextUpView: View {
     }
 
     private var rectangular: some View {
-        HStack(alignment: .center, spacing: 6) {
-            VStack(alignment: .leading, spacing: 1) {
-                Label(text.caption, systemImage: text.symbolName).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                if let title = text.title {
-                    HStack(spacing: 4) {
-                        if let time = text.time { Text(time).monospacedDigit() }
-                        if let suffix = text.suffix { Text(suffix).foregroundStyle(.secondary) }
+        let text = self.text
+        return HStack(spacing: 6) {
+            if let title = text.title {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        // The task action already has a checkmark. Retain the flag for deadlines.
+                        if text.symbolName != "checkmark.circle" {
+                            Image(systemName: text.symbolName).accessibilityHidden(true)
+                        }
+                        Text(text.caption).foregroundStyle(.secondary)
+                        if let detail = text.time ?? text.suffix {
+                            Text(detail).fontWeight(.semibold).monospacedDigit().layoutPriority(1).privacySensitive()
+                        }
                     }
-                    .font(.headline).privacySensitive()
-                    Text(title).font(.caption).lineLimit(2).privacySensitive()
+                    .font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(title).font(.caption.weight(.medium)).lineLimit(2).privacySensitive()
                 }
+            } else {
+                Label(text.caption, systemImage: text.symbolName)
+                    .font(.caption).lineLimit(3)
             }
             Spacer(minLength: 0)
             if let task {
                 // Interactive in the Smart Stack; on a watch face a tap opens the app instead.
                 Button(intent: WatchCompleteTaskIntent(taskKey: task.key, version: task.version)) {
-                    Image(systemName: "checkmark.circle")
+                    Label("Aufgabe erledigen", systemImage: "checkmark.circle")
+                        .labelStyle(.iconOnly)
+                        .font(.title3)
+                        .frame(minWidth: 28, minHeight: 32)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .privacySensitive()
