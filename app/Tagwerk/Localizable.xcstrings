@@ -488,6 +488,16 @@
         }
       }
     },
+    "%@ frei · zuvor %@ überbucht": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ free · previously %2$@ overbooked"
+          }
+        }
+      }
+    },
     "%@ g": {
       "localizations": {
         "en": {
@@ -897,7 +907,28 @@
         }
       }
     },
+    "%@ s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s"
+          }
+        }
+      }
+    },
+    "%@ s · mit Nachfrage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ s · with follow-up"
+          }
+        }
+      }
+    },
     "%@ s%@ · Überbuchung vorher %lld min": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2218,6 +2249,7 @@
       }
     },
     "%lld Aufgaben gesendet, %lld gekürzt · %lld min frei · %lld Zeichen": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -20411,6 +20443,16 @@
         }
       }
     },
+    "Gesendet %lld · Ausgelassen %lld · %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent %1$lld · Omitted %2$lld · %3$lld characters"
+          }
+        }
+      }
+    },
     "Gesendet werden nur Betreff, Absendername und Text, nur auf dein Tippen.": {
       "localizations": {
         "en": {
@@ -36707,6 +36749,16 @@
         }
       }
     },
+    "Tageszuordnungen %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day assignments %lld"
+          }
+        }
+      }
+    },
     "Tagesübersicht": {
       "localizations": {
         "en": {
@@ -38892,6 +38944,16 @@
         }
       }
     },
+    "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves %1$lld · Extensions %2$lld · P1 added %3$lld"
+          }
+        }
+      }
+    },
     "Verschlüsselt nicht: Datenbank und Sicherung enthalten gesperrte Notizen im Klartext.": {
       "localizations": {
         "en": {
@@ -39846,6 +39908,7 @@
       }
     },
     "Vorschläge: %lld Blöcke, %lld Tage, %lld verschieben, %lld länger, %lld P1 ergänzt": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -42000,6 +42063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Time blocks"
+          }
+        }
+      }
+    },
+    "Zeitblöcke %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time blocks %lld"
           }
         }
       }

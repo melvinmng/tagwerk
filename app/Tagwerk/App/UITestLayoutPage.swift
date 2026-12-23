@@ -79,8 +79,8 @@ struct UITestLayoutSheet: View {
     private var history: some View {
         let run = PlanningRunLog(date: planning.now(), scope: "week", tasksSent: 42, omitted: 8, freeMinutes: 330,
                                  inputCharacters: 12345, model: "Sample · Extended planning", seconds: 4.3, retried: true,
-                                 blocks: 12, assignments: 8, moves: 3, dayChanges: 1, addedP1: 2,
-                                 violations: ["outsideWindow": 1, "overlap": 2], overbookedBefore: 30)
+                                 blocks: 0, assignments: 8, moves: 3, dayChanges: 1, addedP1: 2,
+                                 violations: ["outsideWorkHours": 1, "overlapsEvent": 2], overbookedBefore: 30)
         return NavigationStack { PlanningDiagnosticsView(loadRuns: { [run] }, clearRuns: {}) }
     }
 

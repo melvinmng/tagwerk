@@ -54,9 +54,9 @@ struct LeftoverSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if isDeciding {
-                        Button("Zurück") { isDeciding = false }
+                        Button("Zurück", systemImage: "chevron.backward") { isDeciding = false }.labelStyle(.iconOnly)
                     } else {
-                        Button("Schließen") { dismiss() }
+                        Button("Schließen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                     }
                 }
             }
@@ -106,19 +106,23 @@ struct LeftoverSheet: View {
 
     private func optionLabel(title: String, subtitle: String?, symbol: String, navigates: Bool = false) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondaryText) }
+            Image(systemName: symbol)
+                .font(.title3).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                WrappingTextLabel(text: title, style: .headline, color: UIColor(Color.accentColor))
+                if let subtitle {
+                    WrappingTextLabel(text: subtitle, style: .subheadline, color: UIColor(Color.secondaryText))
+                }
             }
-            Spacer()
             if navigates {
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-            } else {
-                Text("\(tasks.count)").font(.headline.monospacedDigit())
-                    .padding(8).background(.tint.opacity(0.12), in: Capsule())
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondaryText).accessibilityHidden(true)
             }
         }
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
     }
 

@@ -4643,5 +4643,12 @@
   "Monat mit KI planen": "Plan month with AI",
   "Uhrzeit, Wiederholung und Challenges": "Time, repeat and challenges",
   "Einmalig · %@": "One time · %@",
-  "Die Kategorie gilt für alle Artikel mit dem Namen „%@“.": "The category applies to all items named “%@”."
+  "Die Kategorie gilt für alle Artikel mit dem Namen „%@“.": "The category applies to all items named “%@”.",
+  "%@ s · mit Nachfrage": "%@ s · with follow-up",
+  "%@ s": "%@ s",
+  "Gesendet %lld · Ausgelassen %lld · %lld Zeichen": "Sent %1$lld · Omitted %2$lld · %3$lld characters",
+  "%@ frei · zuvor %@ überbucht": "%1$@ free · previously %2$@ overbooked",
+  "Zeitblöcke %lld": "Time blocks %lld",
+  "Tageszuordnungen %lld": "Day assignments %lld",
+  "Verschiebungen %lld · Verlängerungen %lld · P1 ergänzt %lld": "Moves %1$lld · Extensions %2$lld · P1 added %3$lld"
 }
