@@ -154,6 +154,27 @@ struct NoteMarkdownViewTests {
         return (NoteAttachmentStore(context: container.mainContext, directory: directory), container)
     }
 
+    @Test func drawingReceivesPressesOnItsAttachmentLink() async throws {
+        let (attachments, container) = try makeStore()
+        defer { withExtendedLifetime(container) {} }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 60)).image { context in
+            context.fill(CGRect(x: 0, y: 0, width: 80, height: 60))
+        }
+        let id = try attachments.addImage(image, to: UUID()).id
+        let body = NoteHTMLRenderer.html(markdown: "Text\n![Drawing](attachment:\(id.uuidString))\n\nMore text",
+                                         options: .init(attachments: [id: .init(name: "Drawing.png", kind: .drawing)], editLinks: true))
+        let webView = await load(NoteHTMLRenderer.page(body: body), configuration: NoteMarkdownView.makeConfiguration(attachments: attachments),
+                                 readyScript: Self.allImagesSettled)
+        let script = """
+        const image = document.querySelector("a.paper img");
+        const rect = image.getBoundingClientRect();
+        const target = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return image.naturalWidth > 0 && target === image.parentElement ? target.getAttribute("href") : null;
+        """
+        let href = try await webView.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .defaultClient) as? String
+        #expect(href == "attachment:\(id.uuidString)")
+    }
+
     @Test func schemeHandler_servesFirstPageOfPDF() async throws {
         let (attachments, container) = try makeStore()
         defer { withExtendedLifetime(container) {} }

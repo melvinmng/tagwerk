@@ -103,8 +103,10 @@ public enum NoteHTMLRenderer {
         a.e.block { display: block; }
         a.e.tail { display: block; min-height: 50vh; }
         a.img { display: inline-block; max-width: 100%; }
-        a.img.paper { display: block; }
-        a.img.paper img { width: 100%; background: #fff; border: 1px solid var(--line); box-sizing: border-box; }
+        /* Let the attachment link receive the long press instead of WebKit dragging the image or selecting a nearby line. */
+        a.img.paper { display: block; -webkit-user-select: none; -webkit-user-drag: none; }
+        a.img.paper img { display: block; width: 100%; background: #fff; border: 1px solid var(--line); box-sizing: border-box;
+                          pointer-events: none; -webkit-user-drag: none; }
         a.task-box { display: inline-flex; min-width:44px; min-height:44px; align-items: center; justify-content: center;
                      vertical-align: top; margin: calc((1.45em - 44px) / 2) calc(.4em + (1.1em - 44px) / 2) calc((1.45em - 44px) / 2) calc((1.1em - 44px) / 2); }
         a.task-box .box { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 1.1em; height: 1.1em;
