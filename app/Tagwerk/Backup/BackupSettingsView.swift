@@ -33,8 +33,8 @@ struct BackupSettingsView: View {
         Form {
             statusSection(service)
             actionsSection(service)
-            automaticSection(service)
             contentSection(service)
+            automaticSection(service)
             safetyCopySection(service)
         }
         .navigationTitle("Datensicherung")
@@ -149,7 +149,7 @@ struct BackupSettingsView: View {
     private func contentSection(_ service: BackupService) -> some View {
         @Bindable var settings = environment.settings
         return Section {
-            Toggle("Tagebuch und Bible Study einschließen", isOn: $settings.backupIncludesPrivateNotes)
+            WrappingToggle("Tagebuch und Bible Study einschließen", isOn: $settings.backupIncludesPrivateNotes)
             if environment.notes.lockedCount > 0 {
                 LabeledContent("Gesperrte Notizen · \(environment.notes.lockedCount)",
                                value: Self.lockedNotesValue(encrypted: settings.backupEncryptionEnabled))
