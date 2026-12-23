@@ -26565,6 +26565,16 @@
         }
       }
     },
+    "Letzte Messung vom %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest measurement on %@"
+          }
+        }
+      }
+    },
     "Letzte Sicherung": {
       "extractionState": "stale",
       "localizations": {

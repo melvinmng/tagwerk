@@ -6,6 +6,7 @@ import TagwerkCore
 struct WeightDetailView: View {
     @Bindable var model: TrendModel
     @State private var sheet: WeightSheetTarget?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct WeightSheetTarget: Identifiable {
         let weight: WeightValue?
@@ -22,14 +23,21 @@ struct WeightDetailView: View {
                     Text("Jahr").tag(WeightPeriod.year)
                 }
                 .pickerStyle(.segmented)
+                .listRowSeparator(.hidden, edges: .bottom)
                 headline
-                WeightChart(measurements: model.visibleMeasurements, meanLine: model.meanLine, targets: model.targetSegments,
-                            period: model.weightPeriod, calendar: model.calendar, summary: model.weightSummary)
-                if model.showsBodyFat { BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar) }
+                if hasChartData {
+                    WeightChart(measurements: model.visibleMeasurements, meanLine: model.meanLine, targets: model.targetSegments,
+                                period: model.weightPeriod, calendar: model.calendar, summary: model.weightSummary)
+                    if model.showsBodyFat { BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar) }
+                }
             } footer: {
-                Text("Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.")
+                if hasChartData {
+                    WrappingTextLabel.footnote("Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.")
+                }
             }
-            figures
+            if model.summary.latest != nil || model.plan.targetWeightKg != nil {
+                figures
+            }
             if model.offersBodyAccess {
                 Section {
                     Button("Gewicht aus Health lesen") { Task { await model.capture.allowBodyAccess(); await model.reload() } }
@@ -37,7 +45,9 @@ struct WeightDetailView: View {
                     Text("Tagwerk liest dann Messungen anderer Apps, zum Beispiel einer Waage. iOS teilt Tagwerk nicht mit, ob du das Lesen erlaubt hast; ohne Erlaubnis sieht es so aus, als gäbe es keine fremden Messungen.")
                 }
             }
-            measurementSection
+            if model.summary.latest != nil {
+                measurementSection
+            }
         }
         .navigationTitle("Gewicht")
         .navigationBarTitleDisplayMode(.inline)
@@ -54,6 +64,10 @@ struct WeightDetailView: View {
         .task { await model.reload() }
     }
 
+    private var hasChartData: Bool {
+        !model.visibleMeasurements.isEmpty || !model.meanLine.isEmpty || !model.targetSegments.isEmpty
+    }
+
     @ViewBuilder
     private var headline: some View {
         if let mean = model.summary.mean {
@@ -65,11 +79,23 @@ struct WeightDetailView: View {
         } else if let latest = model.summary.latest {
             VStack(alignment: .leading, spacing: 2) {
                 Text(WeightFormat.kilograms(latest.kilograms)).font(.title2.weight(.semibold)).monospacedDigit()
-                Text("Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen.")
-                    .font(.subheadline).foregroundStyle(.secondaryText)
+                let date = DateText.numericDate(latest.day, calendar: model.calendar)
+                WrappingTextLabel(text: String(localized: "Letzte Messung vom \(date)"), style: .subheadline,
+                                  color: UIColor(Color.secondaryText))
+                WrappingTextLabel.footnote("Für ein 7-Tage-Mittel fehlen Messungen: es braucht mindestens drei in sieben Tagen.")
             }
         } else {
-            Text("Noch keine Messung.").foregroundStyle(.secondaryText)
+            VStack(alignment: .leading, spacing: 10) {
+                WrappingTextLabel(text: String(localized: "Noch keine Messung."), style: .headline)
+                Button {
+                    sheet = WeightSheetTarget(weight: nil)
+                } label: {
+                    FormActionLabel("Gewicht erfassen", systemImage: "plus.circle")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("trend.firstWeight")
+            }
+            .padding(.vertical, 4)
         }
     }
 
@@ -103,11 +129,11 @@ struct WeightDetailView: View {
         }
     }
 
-    private func figure(_ title: LocalizedStringKey, _ value: String?) -> some View {
-        LabeledContent {
-            Text(value ?? "–").monospacedDigit()
-        } label: {
-            Text(title)
+    private func figure(_ title: LocalizedStringResource, _ value: String?) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            Text(value ?? "–").font(.body.weight(.medium)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }
@@ -150,18 +176,20 @@ struct WeightDetailView: View {
     }
 
     private func row(_ measurement: WeightMeasurement) -> some View {
-        HStack {
+        AdaptiveValueRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(measurement.date.formatted(measurementStyle))
-                Text(measurement.sourceName ?? String(localized: "Tagwerk")).font(.caption).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: measurement.date.formatted(measurementStyle), style: .subheadline)
+                WrappingTextLabel(text: measurement.sourceName ?? String(localized: "Tagwerk"), style: .caption1,
+                                  color: UIColor(Color.secondaryText))
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(WeightFormat.kilograms(measurement.kilograms)).monospacedDigit()
+        } value: {
+            VStack(alignment: typeSize >= .xxLarge ? .leading : .trailing, spacing: 2) {
+                Text(WeightFormat.kilograms(measurement.kilograms)).font(.headline).monospacedDigit()
                 if model.settings.bodyFatEnabled, let fat = measurement.bodyFatPercent {
                     Text(WeightFormat.bodyFat(fat)).font(.caption).foregroundStyle(.secondaryText).monospacedDigit()
                 }
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }

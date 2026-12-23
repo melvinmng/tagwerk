@@ -197,15 +197,17 @@ final class CaptureUITests: UITestCase {
             if !hint.isHittable { dragPage(towardsTop: false) }
             return hint.exists
         }
-        let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
-        scrollTo(link)
-        link.tap()
-        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout), "The trends page did not open")
-        try Self.exportLayout(app, screen: "Erfassen › Verlauf und Ziele")
+        try openWeightHistory(fromEmptyReview: true)
+        let add = app.buttons["trend.firstWeight"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht › Erste Messung")
+        add.tap()
+        XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
     /// C4: one measurement is not enough for a 7-day mean; the review names the latest measurement and says what is missing.
-    func testWeekReview_withOneWeight_showsLatestMeasurementAndMissingMean() {
+    func testWeekReview_withOneWeight_showsLatestMeasurementAndMissingMean() throws {
         tab("Erfassen")
         let buttons = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
         var button: XCUIElement?
@@ -226,6 +228,25 @@ final class CaptureUITests: UITestCase {
         scrollTo(hint, maxSwipes: 12)
         XCTAssertTrue(hint.isHittable, "The hint about the missing mean is missing")
         XCTAssertGreaterThanOrEqual(hint.frame.minY, latest.frame.maxY - 1)
+        try openWeightHistory(fromEmptyReview: false)
+        let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung vom'")).firstMatch
+        XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht › Einzelmessung")
+    }
+
+    private func openWeightHistory(fromEmptyReview: Bool) throws {
+        let link = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.trendLink).firstMatch
+        scrollTo(link)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout))
+        let weight = app.descendants(matching: .any)[AccessibilityID.Trend.weightRow].firstMatch
+        scrollTo(weight)
+        waitUntilScreenIsStable()
+        let screen = fromEmptyReview ? "Erfassen › Verlauf und Ziele" : "Erfassen › Verlauf und Ziele › Einzelmessung"
+        try Self.exportLayout(app, screen: screen)
+        weight.tap()
+        XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout))
     }
 
     /// Decision LM1b and LM4b: a food with values per 100 g is created, chosen with a typed amount in grams, and its item is exact.
