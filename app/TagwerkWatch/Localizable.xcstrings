@@ -18,6 +18,7 @@
       }
     },
     "%lld ml" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -28,11 +29,32 @@
       }
     },
     "+%lld" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%lld"
+          }
+        }
+      }
+    },
+    "+%lld ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld ml"
+          }
+        }
+      }
+    },
+    "+%lld ml erfassen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log +%lld ml"
           }
         }
       }
@@ -97,6 +119,26 @@
         }
       }
     },
+    "Hinweis ausblenden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss notice"
+          }
+        }
+      }
+    },
+    "Kein automatischer neuer Versuch." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No automatic retry."
+          }
+        }
+      }
+    },
     "Keine Gewohnheiten heute" : {
       "localizations" : {
         "en" : {
@@ -117,6 +159,16 @@
         }
       }
     },
+    "Krone für andere Menge drehen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn the crown for a different amount"
+          }
+        }
+      }
+    },
     "Nicht übertragen (%lld)" : {
       "localizations" : {
         "en" : {
@@ -133,6 +185,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo"
+          }
+        }
+      }
+    },
+    "Stand vom %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data from %@"
           }
         }
       }
@@ -208,6 +270,7 @@
       }
     },
     "von %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {

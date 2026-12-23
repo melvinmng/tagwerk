@@ -42,7 +42,10 @@ final class FakeCalendarStore: CalendarStore {
 
     func planCalendar(id: String?) -> ListInfo? { calendars.first { $0.id == id } }
 
+    var planCreationError: Error?
+
     func createPlanCalendar(named: String) throws -> ListInfo {
+        if let planCreationError { throw planCreationError }
         let info = ListInfo(id: "new-plan", title: named, colorHex: nil, kind: .calDAV)
         calendars.append(info)
         return info

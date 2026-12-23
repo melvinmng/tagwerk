@@ -19,7 +19,11 @@ final class TaskEditorModel {
 
     /// Projects that field changes apply to (GitHub issues in several projects); default: all.
     var targetProjects: Set<String>
-    var comment = ""
+    var comment = "" {
+        didSet { commentError = nil; commentSent = false }
+    }
+    private(set) var commentError: String?
+    private(set) var commentSent = false
 
     private let provider: any TaskProvider
     /// Fresh state after the user's own comment; handed to the list when the sheet closes.
@@ -67,6 +71,8 @@ final class TaskEditorModel {
     func postComment() async {
         let text = comment.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let addComment, !text.isEmpty, !isPostingComment else { return }
+        let submitted = comment
+        commentError = nil
         isPostingComment = true
         defer { isPostingComment = false }
         do {
@@ -76,10 +82,12 @@ final class TaskEditorModel {
                 draft.version = fresh.version
                 refreshed = fresh
             }
-            comment = ""
-            errorMessage = nil
+            if comment == submitted {
+                comment = ""
+                commentSent = true
+            }
         } catch {
-            errorMessage = TaskListModel.message(for: error)
+            commentError = TaskListModel.message(for: error)
         }
     }
 

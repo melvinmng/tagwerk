@@ -132,11 +132,25 @@ struct TaskEditorModelTests {
         #expect(provider.appliedEdits.last?.edit.targetSubContainerIDs == ["PVT_2"])
     }
 
+    @Test func editor_failedCommentRetainsTextAndReportsLocally() async {
+        let model = TaskEditorModel(item: item, provider: provider, addComment: { _, _, _ in
+            throw CancellationError()
+        })
+        model.comment = "Entwurf"
+        await model.postComment()
+        #expect(model.comment == "Entwurf")
+        #expect(model.commentError != nil && !model.commentSent)
+        #expect(model.errorMessage == nil)
+        model.comment = "Neu"
+        #expect(model.commentError == nil)
+    }
+
     @Test func editor_postComment_callsProvider() async {
         var posted: [(TaskID, String, String)] = []
         let model = TaskEditorModel(item: item, provider: provider, addComment: { posted.append(($0, $1, $2)); return nil })
         model.comment = "  Erledigt bis Freitag  "
         await model.postComment()
+        #expect(model.commentSent)
         #expect(posted.count == 1)
         #expect(posted.first?.1 == "Erledigt bis Freitag")
         #expect(posted.first?.2 == "1")

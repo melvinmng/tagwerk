@@ -183,11 +183,7 @@ struct TaskEditorView: View {
                 }
 
                 if model.canComment {
-                    Section("Kommentar") {
-                        TextField("Kommentar schreiben", text: $model.comment, axis: .vertical).lineLimit(2...6).keyboardDoneButton()
-                        Button("Senden") { Task { await model.postComment() } }
-                            .disabled(isReadOnly || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
+                    commentSection
                 }
 
                 if let url = model.original.url {
@@ -315,7 +311,7 @@ struct TaskEditorView: View {
                         Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
                     .accessibilityLabel("Sichern")
-                    .disabled(isReadOnly || model.isSaving || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -383,6 +379,30 @@ struct TaskEditorView: View {
         case .github: "GitHub"
         case .reminders: String(localized: "Erinnerungen")
         case .local: String(localized: "diesem Gerät")
+        }
+    }
+
+    private var commentSection: some View {
+        Section {
+            Text(verbatim: [model.original.container.name, issueTitle].compactMap { $0 }.joined(separator: " · "))
+                .font(.headline)
+            TextField("Kommentar schreiben", text: $model.comment, axis: .vertical)
+                .lineLimit(2...6).keyboardDoneButton().disabled(model.isPostingComment)
+            Text("Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.")
+                .font(.footnote).foregroundStyle(.secondaryText)
+            if let error = model.commentError {
+                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+            } else if model.commentSent {
+                Label("Kommentar gesendet", systemImage: "checkmark.circle").foregroundStyle(.greenText)
+            }
+            Button { Task { await model.postComment() } } label: {
+                if model.isPostingComment { ProgressView() }
+                else if model.commentError != nil { Text("Erneut auf GitHub senden") }
+                else { Text("Jetzt auf GitHub senden") }
+            }
+            .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: {
+            Text("Kommentar")
         }
     }
 

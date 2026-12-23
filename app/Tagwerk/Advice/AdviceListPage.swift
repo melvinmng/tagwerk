@@ -5,31 +5,52 @@ import TagwerkCore
 /// the card as a page of the stack that holds the list; turning it does not mark anything as seen.
 struct AdviceListPage: View {
     let model: AdviceModel
+    @State private var query = ""
 
     var body: some View {
-        List {
-            ForEach(model.deck.parts) { part in
-                Section {
-                    ForEach(model.deck.cards(in: part.number)) { card in
-                        NavigationLink {
-                            AdviceCardPage(card: card, model: model)
-                        } label: {
-                            row(card)
-                        }
-                        .accessibilityIdentifier(card.number == model.currentCard?.number ? AccessibilityID.Advice.todayRow
-                                                 : AccessibilityID.Advice.listRow(card.number))
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = model.deck.cards.filter { card in
+            search.isEmpty || [card.title, card.source, model.partText(card)].contains { $0.localizedStandardContains(search) }
+        }
+        let numbers = Set(matches.map(\.part))
+        let parts = model.deck.parts.filter { numbers.contains($0.number) }
+        ScrollViewReader { reader in
+            List {
+                if let today = model.currentCard, matches.contains(where: { $0.number == today.number }) {
+                    Button {
+                        withAnimation { reader.scrollTo(today.number, anchor: .center) }
+                    } label: {
+                        Label("Zur heutigen Karte", systemImage: "calendar")
                     }
-                } header: {
-                    // Own style instead of the system header: it wraps in large text and uses the app's secondary colour.
-                    Text(AdviceModel.partTitle(part))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .textCase(nil)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier(AccessibilityID.Advice.part(part.number))
+                }
+                ForEach(parts) { part in
+                    Section {
+                        ForEach(matches.filter { $0.part == part.number }) { card in
+                            NavigationLink {
+                                AdviceCardPage(card: card, model: model)
+                            } label: {
+                                row(card)
+                            }
+                            .id(card.number)
+                            .accessibilityIdentifier(card.number == model.currentCard?.number ? AccessibilityID.Advice.todayRow
+                                                     : AccessibilityID.Advice.listRow(card.number))
+                        }
+                    } header: {
+                        // Own style instead of the system header: it wraps in large text and uses the app's secondary colour.
+                        Text(AdviceModel.partTitle(part))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                            .textCase(nil)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier(AccessibilityID.Advice.part(part.number))
+                    }
                 }
             }
+        }
+        .searchable(text: $query, prompt: "Titel, Abschnitt oder Quelle")
+        .overlay {
+            if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }
         .navigationTitle(Text("Alle \(model.deck.count) Karten"))
         .navigationBarTitleDisplayMode(.inline)

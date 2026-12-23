@@ -5,6 +5,7 @@ import TagwerkCore
 /// controls, end, the next occurrences and what the change means. Changes reach the form only after the
 /// user's first choice, so opening the page never rewrites a rule.
 struct RecurrenceEditorView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var model: RecurrenceEditorModel
     @State private var offSeriesBlocks: [CalendarEvent] = []
     /// The rule saved at the source, shown as "Bisher" once the user changes it.
@@ -34,11 +35,11 @@ struct RecurrenceEditorView: View {
     var body: some View {
         Form {
             ruleSection
+            if model.frequency != nil { previewSection }
             presetSection
             if model.frequency != nil {
                 frequencySection
                 endSection
-                previewSection
             }
         }
         .navigationTitle("Wiederholung")
@@ -92,14 +93,11 @@ struct RecurrenceEditorView: View {
 
     private var presetSection: some View {
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    chip(String(localized: "Nie"), isSelected: model.isNever) { model.selectNever() }
-                    ForEach(RecurrencePreset.allCases, id: \.self) { preset in
-                        chip(Self.title(of: preset), isSelected: model.selectedPreset == preset) { model.apply(preset: preset) }
-                    }
+            LazyVGrid(columns: typeSize.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 138))], spacing: 8) {
+                chip(String(localized: "Nie"), isSelected: model.isNever) { model.selectNever() }
+                ForEach(RecurrencePreset.allCases, id: \.self) { preset in
+                    chip(Self.title(of: preset), isSelected: model.selectedPreset == preset) { model.apply(preset: preset) }
                 }
-                .padding(.vertical, 4)
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
         } footer: {
@@ -165,44 +163,42 @@ struct RecurrenceEditorView: View {
     }
 
     private var previewSection: some View {
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(model.nextOccurrences(5), id: \.self) { day in
-                        Text(DateText.shortWeekday(day, calendar: calendar) + " " + DateText.numericDay(day, calendar: calendar))
-                            .font(.subheadline.monospacedDigit())
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                    }
-                }
-            }
-            .accessibilityElement(children: .combine)
+        let dates = model.nextOccurrences(5)
+        return Section {
             if let suggested = model.suggestedDue {
+                Label("Das Fälligkeitsdatum ist kein Termin dieser Regel.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orangeText)
                 Button("Fälligkeit auf \(longDay(suggested)) setzen") {
                     model.updateStart(suggested)
                     onMoveDue(suggested)
                 }
             }
-        } header: {
-            Text("Nächste Termine")
+            if !offSeriesBlocks.isEmpty {
+                DisclosureGroup {
+                    ForEach(offSeriesBlocks, id: \.id) { block in
+                        Text((block.start..<block.end).formatted(date: .abbreviated, time: .shortened))
+                    }
+                } label: {
+                    Label("Blöcke außerhalb der Serie bleiben im Kalender · \(offSeriesBlocks.count)",
+                          systemImage: "exclamationmark.triangle").foregroundStyle(.orangeText)
+                }
+            }
+            if !dates.isEmpty {
+                DisclosureGroup {
+                    ForEach(dates, id: \.self) { day in Text(longDay(day)) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Nächste Termine")
+                        Text(dates.prefix(3).map { DateText.numericDay($0, calendar: calendar) }.joined(separator: " · "))
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
+                    }
+                }
+            }
         } footer: {
-            consequences
-        }
-    }
-
-    /// "Gilt ab …", the due-date notes and blocks that end up off the series.
-    @ViewBuilder private var consequences: some View {
-        VStack(alignment: .leading, spacing: 6) {
             if dueDay == nil {
                 Text("Fällig am \(longDay(model.start)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
             } else {
                 Text("Gilt ab \(longDay(model.start)).")
-            }
-            if model.suggestedDue != nil {
-                Text("Das Fälligkeitsdatum ist kein Termin dieser Regel.")
-            }
-            if !offSeriesBlocks.isEmpty {
-                Text("Geplante Blöcke an Tagen ohne Termin der Serie bleiben im Kalender: \(BlockListText.text(offSeriesBlocks, calendar: calendar))")
             }
         }
     }
@@ -211,11 +207,15 @@ struct RecurrenceEditorView: View {
 
     private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .regular))
-                .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(Capsule().fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15)))
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
+            HStack(spacing: 4) {
+                if isSelected { Image(systemName: "checkmark") }
+                Text(title).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.subheadline.weight(isSelected ? .semibold : .regular))
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10),
+                        in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

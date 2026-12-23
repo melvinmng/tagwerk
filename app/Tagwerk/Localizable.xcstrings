@@ -6263,6 +6263,16 @@
         }
       }
     },
+    "Aktuell": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        }
+      }
+    },
     "Aktuell offen": {
       "localizations": {
         "en": {
@@ -6672,6 +6682,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All repositories (%@)"
+          }
+        }
+      }
+    },
+    "Alle Schritte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All steps"
           }
         }
       }
@@ -10720,6 +10740,16 @@
         }
       }
     },
+    "Blöcke außerhalb der Serie bleiben im Kalender · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blocks outside the series stay in the calendar · %lld"
+          }
+        }
+      }
+    },
     "Blöcke löschen": {
       "localizations": {
         "en": {
@@ -12217,6 +12247,16 @@
         }
       }
     },
+    "Deine Werte ersetzen die markierten Felder auf %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your values will replace the marked fields on %@."
+          }
+        }
+      }
+    },
     "Den Vorschlag gibt es nicht mehr.": {
       "localizations": {
         "en": {
@@ -12406,6 +12446,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The calendar has changed. The probe was calculated again."
+          }
+        }
+      }
+    },
+    "Der Kommentar wird sofort veröffentlicht. Andere Änderungen bleiben im Entwurf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The comment is posted immediately. Other changes remain in the draft."
           }
         }
       }
@@ -14762,6 +14812,16 @@
         }
       }
     },
+    "Doppelte Meldung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate alert"
+          }
+        }
+      }
+    },
     "Doppelte Termine, Duplikate": {
       "localizations": {
         "en": {
@@ -14778,6 +14838,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duplicate events, duplicates, merge, events"
+          }
+        }
+      }
+    },
+    "Doppelte Zeitpunkte · %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplicate alert times · %lld"
           }
         }
       }
@@ -14845,6 +14915,7 @@
       }
     },
     "Du hast %@ gewählt": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16864,6 +16935,16 @@
         }
       }
     },
+    "Erneut auf GitHub senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry posting to GitHub"
+          }
+        }
+      }
+    },
     "Erneut laden": {
       "localizations": {
         "en": {
@@ -18841,6 +18922,16 @@
         }
       }
     },
+    "Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tagwerk needs full calendar access for time blocks."
+          }
+        }
+      }
+    },
     "Für alle Artikel „%@“": {
       "localizations": {
         "en": {
@@ -19182,6 +19273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All day"
+          }
+        }
+      }
+    },
+    "Ganztägig · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All day · %@"
           }
         }
       }
@@ -19661,6 +19762,7 @@
       }
     },
     "Geplante Blöcke an Tagen ohne Termin der Serie bleiben im Kalender: %@": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -22958,6 +23060,16 @@
         }
       }
     },
+    "Jetzt auf GitHub senden": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post to GitHub now"
+          }
+        }
+      }
+    },
     "Jetzt melden": {
       "localizations": {
         "en": {
@@ -23109,6 +23221,16 @@
         }
       }
     },
+    "Kalender konnte nicht eingerichtet werden. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not set up the calendar. Please try again."
+          }
+        }
+      }
+    },
     "Kalender „Tagwerk“ anlegen": {
       "localizations": {
         "en": {
@@ -23155,6 +23277,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Calendar events"
+          }
+        }
+      }
+    },
+    "Kalenderzugriff erlauben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow calendar access"
+          }
+        }
+      }
+    },
+    "Kalenderzugriff ist auf diesem Gerät eingeschränkt.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendar access is restricted on this device."
           }
         }
       }
@@ -24513,6 +24655,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Comment"
+          }
+        }
+      }
+    },
+    "Kommentar gesendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comment posted"
           }
         }
       }
@@ -26384,6 +26536,16 @@
         }
       }
     },
+    "Meine Werte übernehmen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use my values"
+          }
+        }
+      }
+    },
     "Melde dich": {
       "localizations": {
         "en": {
@@ -27993,6 +28155,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reload"
+          }
+        }
+      }
+    },
+    "Neu laden verwirft deinen Entwurf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reloading discards your draft."
           }
         }
       }
@@ -29616,6 +29788,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can only be moved to a later day."
+          }
+        }
+      }
+    },
+    "Nur deine Änderungen werden gesichert.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only your changes will be saved."
           }
         }
       }
@@ -36892,6 +37074,16 @@
         }
       }
     },
+    "Titel, Abschnitt oder Quelle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title, section or source"
+          }
+        }
+      }
+    },
     "Toilette": {
       "localizations": {
         "en": {
@@ -37170,6 +37362,7 @@
       }
     },
     "Trotzdem sichern": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -37517,6 +37710,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restore original reminders?"
+          }
+        }
+      }
+    },
+    "Ursprünglicher Wert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original value"
           }
         }
       }
@@ -41815,6 +42018,16 @@
         }
       }
     },
+    "Zum Löschen markiert": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked for deletion"
+          }
+        }
+      }
+    },
     "Zum Planen deiner Ziele sendet Tagwerk Angaben über deinen Körper und deine Ernährung an ChatGPT (OpenAI), über das Konto, mit dem du angemeldet bist.": {
       "localizations": {
         "en": {
@@ -42048,6 +42261,16 @@
         }
       }
     },
+    "Zur heutigen Karte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jump to today’s card"
+          }
+        }
+      }
+    },
     "Zur Übersetzung etwas sagen …": {
       "localizations": {
         "en": {
@@ -42124,6 +42347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back to the probe"
+          }
+        }
+      }
+    },
+    "Zurückholen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore"
           }
         }
       }
@@ -45148,6 +45381,16 @@
         }
       }
     },
+    "Änderungen sichern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        }
+      }
+    },
     "Öffne Tagwerk, um den Plan zu laden.": {
       "localizations": {
         "en": {
@@ -45730,6 +45973,16 @@
         }
       }
     },
+    "Übersprungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipped"
+          }
+        }
+      }
+    },
     "Übersprungene Termine wieder aktivieren": {
       "localizations": {
         "en": {
@@ -46073,6 +46326,7 @@
       }
     },
     "„Neu laden“ verwirft deine Änderungen. „Trotzdem sichern“ schreibt deine Werte und überschreibt dabei die markierten Felder auf %@.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -46083,6 +46337,7 @@
       }
     },
     "„Neu laden“ verwirft deine Änderungen. „Trotzdem sichern“ schreibt nur deine Änderungen und überschreibt nichts auf %@.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

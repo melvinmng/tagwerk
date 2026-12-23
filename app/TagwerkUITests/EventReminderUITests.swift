@@ -61,6 +61,7 @@ final class EventReminderUITests: UITestCase {
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
+        scrollTo(app.buttons["15 Minuten vorher"].firstMatch)
         tapButton("15 Minuten vorher")
         XCTAssertTrue(app.buttons["15 Minuten vorher"].firstMatch.isSelected, "The choice is not marked as selected")
         leavePage()
@@ -184,6 +185,7 @@ final class EventReminderUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Tagwerk-Mitteilungen"].firstMatch.waitForExistence(timeout: Self.timeout),
                       "The section of the notifications of Tagwerk is missing")
         // The choice comes first: after scrolling down to the second section the rows of the first lie under the navigation bar.
+        scrollTo(app.buttons["1 Stunde vorher"].firstMatch)
         tapButton("1 Stunde vorher")
         XCTAssertTrue(app.buttons["1 Stunde vorher"].firstMatch.isSelected, "The choice is not marked as selected")
         let alarmsHeader = app.staticTexts["Hinweise im Kalender (Apple)"].firstMatch
@@ -250,6 +252,7 @@ final class EventReminderUITests: UITestCase {
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout))
         // The first list of the page is the one of the notifications of Tagwerk; a tap starts an own list from the default.
+        scrollTo(app.buttons["1 Tag vorher"].firstMatch)
         tapButton("1 Tag vorher")
         leavePage()
         eventually("The row does not show the changed list") { self.rowValue != before }

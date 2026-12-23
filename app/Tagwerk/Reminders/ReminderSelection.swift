@@ -19,6 +19,7 @@ struct ReminderSelectionRows: View {
     var quietContext: (anchor: Date, quietHours: QuietHours?)? = nil
     /// The start of the entry when the list is written as calendar alarms; `nil` for Tagwerk notifications and defaults (KE6b).
     var calendarAlarmStart: Date? = nil
+    var duplicateOffsets: Set<ReminderOffset> = []
 
     /// When quiet hours deliver the reminder `offset` later than its own moment: "kommt 07:00".
     private func quietDelivery(of offset: ReminderOffset) -> Date? {
@@ -53,7 +54,13 @@ struct ReminderSelectionRows: View {
                 model.toggle(offset)
             } label: {
                 HStack {
-                    Text(ReminderText.describe(offset, subject: subject, isAllDay: model.isAllDay, locale: .current, calendar: calendar))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(ReminderText.describe(offset, subject: subject, isAllDay: model.isAllDay, locale: .current, calendar: calendar))
+                        if isSelected && duplicateOffsets.contains(offset) {
+                            Label("Doppelte Meldung", systemImage: "exclamationmark.triangle")
+                                .font(.footnote).foregroundStyle(.orangeText)
+                        }
+                    }
                     Spacer()
                     if let delivery = quietDelivery(of: offset) {
                         Text("kommt \(DateText.time(delivery, calendar: calendar, locale: .current))")

@@ -1,7 +1,11 @@
+import RemindersKit
 import SwiftUI
+import UIKit
 
 /// First-launch setup (mockup 4): one step at a time, each can be skipped.
 struct SetupView: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
     @State private var model: SetupModel
     @State private var loginModel: GitHubLoginModel
     @State private var chatGPTSignIn: ChatGPTSignInModel
@@ -18,14 +22,14 @@ struct SetupView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(Array(SetupStep.allCases.enumerated()), id: \.element) { index, step in
-                        stepRow(step, number: index + 1)
-                    }
-                }
-
                 if let step = model.current {
+                    let steps = SetupStep.allCases
+                    let number = (steps.firstIndex(of: step) ?? 0) + 1
                     Section {
+                        ProgressView(value: Double(number), total: Double(steps.count)) {
+                            Text("Schritt \(number) von \(steps.count)").font(.subheadline)
+                        }
+                        Text(step.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                         Text(step.explanation)
                         if step == .github {
                             GitHubLoginView(model: loginModel) { model.markSignedIn() }
@@ -44,21 +48,31 @@ struct SetupView: View {
                                 }
                                 .buttonStyle(.borderedProminent)
                             }
+                        } else if step == .planCalendar {
+                            planCalendarActions
                         } else {
-                            Button(step == .planCalendar ? "Kalender „Tagwerk“ anlegen" : "Erlauben") { Task { await model.grant() } }
+                            Button("Erlauben") { Task { await model.grant() } }
                                 .buttonStyle(.borderedProminent)
                         }
                         Button("Überspringen") {
                             if step == .github { loginModel.cancel() }
                             model.skip()
                         }
-                    } header: {
-                        Text(step.title)
                     } footer: {
                         Text("Du kannst das später in den Einstellungen ändern.")
                     }
+                    .disabled(model.busy)
+                    Section {
+                        DisclosureGroup("Alle Schritte") {
+                            ForEach(Array(steps.enumerated()), id: \.element) { index, item in
+                                stepRow(item, number: index + 1)
+                            }
+                        }
+                    }
                 }
-
+            }
+            .onChange(of: phase) { _, value in
+                if value == .active { model.refreshCalendarAccess() }
             }
             .navigationTitle("Willkommen")
         }
@@ -72,12 +86,36 @@ struct SetupView: View {
         }
     }
 
+    @ViewBuilder private var planCalendarActions: some View {
+        if model.calendarFailed {
+            Label("Kalender konnte nicht eingerichtet werden. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle")
+                .foregroundStyle(.orangeText)
+        }
+        if model.access == .fullAccess {
+            Button("Kalender „Tagwerk“ anlegen") { Task { await model.grant() } }
+                .buttonStyle(.borderedProminent)
+        } else {
+            Text("Für Zeitblöcke braucht Tagwerk vollen Kalenderzugriff.")
+            if model.access == .restricted {
+                Text("Kalenderzugriff ist auf diesem Gerät eingeschränkt.")
+            } else if model.access == .notDetermined {
+                Button("Kalenderzugriff erlauben") { Task { await model.grant() } }
+            } else {
+                Button("Einstellungen öffnen") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+            }
+        }
+    }
+
     private func stepRow(_ step: SetupStep, number: Int) -> some View {
         HStack(spacing: 12) {
             ZStack {
                 Circle().fill(isDone(step) ? Color.green : Color.secondary.opacity(0.2))
                 if isDone(step) {
                     Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.black)
+                } else if model.skipped.contains(step) {
+                    Image(systemName: "arrow.turn.up.right")
                 } else {
                     Text("\(number)").font(.caption)
                 }
@@ -85,9 +123,13 @@ struct SetupView: View {
             .frame(width: 24, height: 24)
             Text(step.title)
             Spacer()
-            if let result = model.results[step], result != .fullAccess {
-                Text(step.notDoneLabel).font(.caption).foregroundStyle(.secondaryText)
-            }
+            Group {
+                if step == model.current { Text("Aktuell").bold() }
+                else if model.skipped.contains(step) { Text("Übersprungen") }
+                else if isDone(step) { Text("Erledigt") }
+                else if model.results[step] != nil { Text(step.notDoneLabel) }
+                else { Text("Offen") }
+            }.font(.caption).foregroundStyle(.secondaryText)
         }
     }
 
