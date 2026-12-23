@@ -98,7 +98,7 @@ struct WeekReviewView: View {
         let caption = PlanHeaderText.caption(scope: .week, anchor: model.weekStart, today: model.today, range: range,
                                              calendar: model.calendar)
         let title = PlanHeaderText.title(scope: .week, anchor: model.weekStart, range: range, calendar: model.calendar)
-        return HStack(spacing: 8) {
+        return PeriodHeader {
             Button { picking = true } label: {
                 PageTitleLabel(caption: caption, title: title, isCurrent: current)
             }
@@ -115,7 +115,7 @@ struct WeekReviewView: View {
                     Task { await model.go(toWeekOf: day) }
                 }
             }
-            Spacer(minLength: 8)
+        } controls: {
             if !current { PageTodayButton { Task { await model.go(toWeekOf: model.today) } } }
             PageArrowCapsule(backLabel: String(localized: "Vorherige Woche"), forwardLabel: String(localized: "Nächste Woche"),
                              canGoForward: model.canGoForward) { direction in

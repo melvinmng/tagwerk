@@ -212,7 +212,7 @@ struct CaptureView: View {
 
     private var quickEntry: some View {
         VStack(spacing: 10) {
-            // Four buttons in one row; with large text they wrap into two rows of two, so no label is cut off.
+            // At the largest sizes each action gets the full width and shows its icon beside the label.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: QuickEntryLayout.columns(for: dynamicTypeSize)),
                       spacing: 8) {
                 quickButton("Essen", symbol: "fork.knife") { sheet = .newMeal() }
@@ -232,10 +232,13 @@ struct CaptureView: View {
                     Button {
                         Task { await model.addWater(amount) }
                     } label: {
-                        Text("+ \(amount) ml").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity)
+                        Text("+ \(amount) ml")
+                            .font(.subheadline.weight(.medium)).monospacedDigit()
+                            .foregroundStyle(.probeText)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Color.probeText.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.cyan)
+                    .buttonStyle(.plain)
                     .accessibilityLabel("\(amount) Milliliter Wasser erfassen")
                 }
             }
@@ -249,14 +252,21 @@ struct CaptureView: View {
     }
 
     private func quickButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.title3)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+        let layout = QuickEntryLayout.columns(for: dynamicTypeSize) == 1
+            ? AnyLayout(HStackLayout(spacing: 8))
+            : AnyLayout(VStackLayout(spacing: 4))
+        return Button(action: action) {
+            layout {
+                Image(systemName: symbol).font(.title3).foregroundStyle(.tint)
+                Text(title).font(.subheadline.weight(.semibold))
+                    .minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
     }
 
     // MARK: Sections
@@ -412,7 +422,7 @@ private struct DayNavigation: View {
     var body: some View {
         let isToday = day == model.today
         let title = CaptureText.relativeDay(day, today: model.today, calendar: model.calendar)
-        HStack(spacing: 8) {
+        PeriodHeader {
             Button { picking = true } label: {
                 PageTitleLabel(caption: caption, title: title, isCurrent: isToday)
             }
@@ -429,7 +439,7 @@ private struct DayNavigation: View {
                     model.navigate(to: day)
                 }
             }
-            Spacer(minLength: 8)
+        } controls: {
             if !isToday { PageTodayButton { model.navigate(to: model.today) } }
             PageArrowCapsule(backLabel: String(localized: "Vorheriger Tag"), forwardLabel: String(localized: "Nächster Tag"),
                              canGoForward: model.canGoForward) { model.navigate(by: $0) }
@@ -454,6 +464,7 @@ extension CaptureModel {
 }
 
 private struct DaySummary: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: CaptureModel
     let data: CaptureDay
     let onShowActive: () -> Void
@@ -464,7 +475,10 @@ private struct DaySummary: View {
             BudgetHead(budget: budget, activeEnergyNotConnected: model.activeEnergyNeedsAccess(for: budget), onShowActive: onShowActive)
             // ST1: water and protein, then steps and the weekly training; single tiles share one row.
             ForEach(Array(model.summaryRows(steps: data.steps, plan: data.figures.plan).enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 16) {
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+                layout {
                     ForEach(row, id: \.self) { tile($0) }
                 }
             }
@@ -624,8 +638,10 @@ private struct HealthCard: View {
 // MARK: - Quick entry layout
 
 enum QuickEntryLayout {
-    /// Buttons per row of the quick entry: all four in one row up to the default text sizes, two per row from "extra large" on.
-    static func columns(for size: DynamicTypeSize) -> Int { size >= .xLarge ? 2 : 4 }
+    static func columns(for size: DynamicTypeSize) -> Int {
+        if size >= .accessibility3 { return 1 }
+        return size >= .xLarge ? 2 : 4
+    }
 }
 
 // MARK: - Texts

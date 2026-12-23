@@ -1,6 +1,27 @@
 import SwiftUI
 import TagwerkCore
 
+/// Give the period picker the whole first line when the arrows and a second date action crowd the title.
+struct PeriodHeader<Title: View, Controls: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let title: () -> Title
+    @ViewBuilder let controls: () -> Controls
+
+    var body: some View {
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            title().frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 8) {
+                if stacked { Spacer(minLength: 0) }
+                controls()
+            }
+        }
+    }
+}
+
 /// Back and forward arrows as one glass capsule with 44-pt targets (mockups PK2, EK1).
 struct PageArrowCapsule: View {
     let backLabel: String

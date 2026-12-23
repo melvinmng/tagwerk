@@ -191,14 +191,8 @@ struct FoodAmountSheet: View {
                         Text(food.name)
                         Text(food.summary()).font(.caption).foregroundStyle(.secondaryText)
                     }
-                    HStack {
-                        Text("Menge")
-                        Spacer()
-                        DecimalField(value: $amount).accessibilityLabel("Menge")
-                            .accessibilityIdentifier(AccessibilityID.Food.amountField)
-                        Text(verbatim: food.reference.amountUnit).foregroundStyle(.secondaryText)
-                            .frame(width: 44, alignment: .leading)
-                    }
+                    NutritionValueRow(title: Text("Menge"), unit: food.reference.amountUnit, value: $amount,
+                                      identifier: AccessibilityID.Food.amountField)
                 } footer: {
                     if let item {
                         Text(IntakeFormat.kcal(item.kcal, estimated: false))

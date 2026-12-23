@@ -121,12 +121,7 @@ struct FoodEditSheet: View {
                         ForEach(ReferenceKind.allCases) { Text($0.title).tag($0) }
                     }
                     if referenceKind == .perPiece {
-                        HStack {
-                            Text("Gewicht je Stück")
-                            Spacer()
-                            DecimalField(value: $pieceGrams).id(fieldRevision).accessibilityLabel("Gewicht je Stück")
-                            Text("g").foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-                        }
+                        NutritionValueRow(title: Text("Gewicht je Stück"), unit: "g", value: $pieceGrams, revision: fieldRevision)
                     }
                 } footer: {
                     Text("Die Werte unten gelten für diese Menge. Beim Erfassen gibst du Gramm, Milliliter oder Stück ein.")
@@ -148,15 +143,11 @@ struct FoodEditSheet: View {
                     row("Fett", "g", $fat)
                     DisclosureGroup(isExpanded: $showsFurtherNutrients) {
                         ForEach(Nutrient.allCases, id: \.self) { nutrient in
-                            HStack {
-                                Text(verbatim: nutrient.displayName)
-                                Spacer()
-                                DecimalField(value: Binding(get: { nutrients[nutrient] },
-                                                            set: { nutrients[nutrient] = $0.map { max(0, $0) } }))
-                                    .id(fieldRevision)
-                                    .accessibilityLabel(Text(verbatim: nutrient.displayName))
-                                Text("g").foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-                            }
+                            NutritionValueRow(
+                                title: Text(verbatim: nutrient.displayName), unit: "g",
+                                value: Binding(get: { nutrients[nutrient] }, set: { nutrients[nutrient] = $0.map { max(0, $0) } }),
+                                revision: fieldRevision
+                            )
                         }
                     } label: {
                         HStack {
@@ -249,12 +240,7 @@ struct FoodEditSheet: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ unit: String, _ value: Binding<Double?>) -> some View {
-        HStack {
-            Text(title)
-            Spacer()
-            DecimalField(value: value).id(fieldRevision).accessibilityLabel(Text(title))
-            Text(unit).foregroundStyle(.secondaryText).frame(width: 34, alignment: .leading)
-        }
+        NutritionValueRow(title: Text(title), unit: unit, value: value, revision: fieldRevision)
     }
 
     // MARK: Result of the fields
