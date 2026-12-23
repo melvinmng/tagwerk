@@ -48,7 +48,11 @@ struct FinanceForecastOverviewHead: View {
         } value: {
             WrappingTextLabel(text: value, style: .subheadline, compact: true, digitWeight: .regular)
         }
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(value)
+        .accessibilityAddTraits(.isStaticText)
     }
 
     private func upcomingIncome() -> [(title: String, amount: String, date: String)] {

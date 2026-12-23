@@ -24412,16 +24412,6 @@
         }
       }
     },
-    "Karten suchen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search cards"
-          }
-        }
-      }
-    },
     "Kategorie": {
       "localizations": {
         "en": {
@@ -35407,16 +35397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Session running · %1$@ from %2$@"
-          }
-        }
-      }
-    },
-    "Sitzung starten": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start session"
           }
         }
       }

@@ -220,6 +220,7 @@ enum AccessibilityID {
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
         /// The title field of the task editor (a filled field has no placeholder to find it by).
         static let editorTitle = "tasks.editorTitle"
+        static let sharedTitle = "tasks.sharedTitle"
     }
 
     enum SettingsAccess {

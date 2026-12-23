@@ -624,7 +624,7 @@ struct TaskSections: View {
                     if moves { await model.moveTask(task.id, to: day) } else { await model.commitToShownDay(task.id) }
                 }
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.bordered).tint(.primary)
         }
         .contentShape(Rectangle())
         .onTapGesture { onOpenTask(task.id) }

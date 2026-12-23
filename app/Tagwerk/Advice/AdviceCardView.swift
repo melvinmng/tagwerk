@@ -62,10 +62,9 @@ struct AdviceCardView: View {
                     WrappingTextLabel(text: card.source, style: .subheadline, bold: true)
                 }
             } value: {
-                Text(model.positionText(card))
-                    .font(.footnote.monospacedDigit().weight(.medium))
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityLabel(String(localized: "Karte \(card.number) von \(model.deck.count)"))
+                WrappingTextLabel(text: model.positionText(card), style: .footnote, color: UIColor(Color.secondaryText),
+                                  compact: true, digitWeight: .medium,
+                                  spokenText: String(localized: "Karte \(card.number) von \(model.deck.count)"))
             }
             WrappingTextLabel(text: model.partText(card), style: .footnote, color: UIColor(Color.secondaryText))
             WrappingTextLabel(text: card.title, style: .title2, bold: true)

@@ -24,11 +24,12 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertFalse(cancel.frame.intersects(confirm.frame))
         }
         if target == "task" || target == "mailTask" {
-            let titleField = app.textFields["Titel"].firstMatch
-            let field = titleField.exists ? titleField : app.textViews["Titel"].firstMatch
+            let field = app.descendants(matching: .any).matching(identifier: AccessibilityID.Tasks.sharedTitle).firstMatch
             guard field.waitForExistence(timeout: Self.timeout) else {
                 return XCTFail("Missing multiline title in shared task")
             }
+            waitUntilScreenIsStable()
+            XCTAssertTrue(field.isHittable)
             XCTAssertEqual(field.value as? String, "Planning the spring picnic with the whole team")
             XCTAssertGreaterThan(field.frame.height, 35)
         }

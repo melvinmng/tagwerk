@@ -92,6 +92,9 @@ final class AccessibilityAuditAdviceLargeTextUITests: AdviceAuditCase {
     func testAuditAdviceListLargestTextAndDark() throws {
         openAdviceSheet()
         openList()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: Self.timeout) && search.isHittable)
+        try Self.exportLayout(app, screen: "AX5/dark Rat des Tages (Suche)")
         scrollPageClearOfBarEdges()
         attachScreenshot("ax5-list")
         try AuditAllowlist.audit(app, screen: "AX5/dark Rat des Tages (Alle Karten)", for: [.textClipped, .contrast])

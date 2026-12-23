@@ -289,11 +289,9 @@ struct CaptureView: View {
             Button { sheet = editor } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        WrappingRowLayout(spacing: 6) {
-                            Text("Letzter Eintrag")
-                            Text(date, style: .time).monospacedDigit().fixedSize(horizontal: true, vertical: false)
-                        }
-                        .font(.caption).foregroundStyle(.secondaryText)
+                        let time = CaptureText.time(date, calendar: model.calendar)
+                        WrappingTextLabel(text: [String(localized: "Letzter Eintrag"), time].joined(separator: " · "),
+                                          style: .caption, color: UIColor(Color.secondaryText))
                         WrappingTextLabel(text: title, lineLimit: dynamicTypeSize.isAccessibilitySize ? 0 : 2)
                     }
                     Image(systemName: "pencil")

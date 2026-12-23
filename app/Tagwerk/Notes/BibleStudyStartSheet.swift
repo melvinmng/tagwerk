@@ -283,19 +283,8 @@ struct BibleSessionStartLabel: View {
     let place: String
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            Text("Sitzung starten · \(place)").fixedSize()
-            VStack(spacing: 3) {
-                Text("Sitzung starten")
-                    .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(place)
-                    .font(.subheadline)
-                    .lineLimit(2)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Sitzung starten · \(place)")
+        WrappingTextLabel(text: String(localized: "Sitzung starten · \(place)"), style: .headline, color: .white,
+                          bold: true, lineLimit: 3, alignment: .center)
+            .frame(maxWidth: .infinity, minHeight: 44)
     }
 }

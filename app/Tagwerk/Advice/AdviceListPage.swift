@@ -45,8 +45,9 @@ struct AdviceListPage: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: typeSize.isAccessibilitySize ? Text("Karten suchen") : Text("Titel, Abschnitt oder Quelle"))
-        .toolbarBackground(.visible, for: .navigationBar)
+                    prompt: typeSize.isAccessibilitySize ? Text("Suchen") : Text("Titel, Abschnitt oder Quelle"))
+        .opaqueNavigationBar()
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .overlay {
             if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) }
         }

@@ -542,7 +542,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                             }
                         }
                     }
-                    .buttonStyle(.bordered).controlSize(largeText ? .regular : .small)
+                    .buttonStyle(.bordered).tint(.primary).controlSize(largeText ? .regular : .small)
                 }
                 if showsFollowUpMenu { FollowUpActionsMenu(task: task) }
                 grip(task)

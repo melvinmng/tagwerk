@@ -145,6 +145,8 @@ struct NewTaskSheet: View {
                 Section {
                     if hasPrefilledTitle {
                         TextField("Titel", text: $title, axis: .vertical)
+                            .accessibilityLabel("Titel")
+                            .accessibilityIdentifier(AccessibilityID.Tasks.sharedTitle)
                             .lineLimit(1...4)
                             .keyboardDoneButton()
                     } else {

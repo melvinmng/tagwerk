@@ -38,7 +38,7 @@ struct FollowUpSection: View {
                 Button(DayPanelText.commitTitle(day: model.today, today: model.today, calendar: model.calendar)) {
                     Task { await model.commitToShownDay(task.id) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.bordered).tint(.primary)
                 FollowUpActionsMenu(task: task)
             }
         }
