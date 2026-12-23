@@ -326,7 +326,11 @@ struct PreparationSection: View {
                     }
                 }
             }
-            NavigationLink("Termin zuordnen …") { EventLinkPicker(deadline: deadline, model: model) }
+            NavigationLink {
+                EventLinkPicker(deadline: deadline, model: model)
+            } label: {
+                FormActionLabel("Termin zuordnen", systemImage: "link.badge.plus")
+            }
         } header: {
             Text(DeadlineText(calendar: model.calendar).preparation(summary) ?? String(localized: "Zugeordnete Termine"))
                 .foregroundStyle(.secondaryText)

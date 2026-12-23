@@ -51,6 +51,15 @@ struct WakeTests {
         #expect(WakeFireText.day(later, now: now, calendar: calendar) == later.formatted(style))
     }
 
+    @Test func alarmDaysStartAtLocalMidnightAcrossTheAutumnClockChange() throws {
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 0, minute: 5)))
+        let late = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 25, hour: 23, minute: 55)))
+        #expect(late.timeIntervalSince(start) > 24 * 3600)
+        #expect(WakeFireText.day(late, now: start, calendar: calendar) == "heute")
+        let midnight = try #require(calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: late)))
+        #expect(WakeFireText.day(midnight, now: late, calendar: calendar) == "in 1 Tag")
+    }
+
     @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {
         let start = Date.now
         let plan = WakePlan()

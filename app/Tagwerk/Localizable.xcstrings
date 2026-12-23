@@ -38198,6 +38198,16 @@
         }
       }
     },
+    "Termin zuordnen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link event"
+          }
+        }
+      }
+    },
     "Termin zuordnen …": {
       "localizations": {
         "en": {
@@ -38543,7 +38553,18 @@
         }
       }
     },
+    "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Schedule”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
     "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -38553,7 +38574,18 @@
         }
       }
     },
+    "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Today”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
     "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -38563,7 +38595,18 @@
         }
       }
     },
+    "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Tomorrow”, then drag the task to a free slot in the timeline."
+          }
+        }
+      }
+    },
     "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

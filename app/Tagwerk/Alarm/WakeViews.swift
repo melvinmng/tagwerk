@@ -312,14 +312,14 @@ struct TomorrowAlarm: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(fire, style: .time).font(.title2.bold().monospacedDigit())
                             Text(plan.title).foregroundStyle(.primary)
-                            Text("Nur morgen").font(.caption).foregroundStyle(.secondaryText)
+                            Text(WakeFireText.day(fire, now: .now)).font(.caption).foregroundStyle(.secondaryText)
                         }
                         Spacer()
                         Image(systemName: "pencil").accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 } else {
-                    let date = day.formatted(.dateTime.weekday(.wide).day().month(.abbreviated))
+                    let date = WakeFireText.day(day, now: .now)
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             WrappingTextLabel(text: String(localized: "Wecker für morgen"), color: UIColor(Color.accentColor), bold: true)
@@ -382,6 +382,7 @@ struct WakeEditor: View {
             }
             .navigationTitle(once ? Text("Nur morgen") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -447,12 +448,14 @@ struct WakeEditor: View {
                     Button("Übersprungene Termine wieder aktivieren") { plan.skippedDays = nil }
                 }
                 if let special = plan.exception {
-                    Text(special.date.formatted())
+                    TimelineView(.everyMinute) { context in
+                        Text(WakeFireText.detail(special.date, now: context.date))
+                    }
                     Button("Einzeländerung entfernen") { plan.exception = nil }
                 }
             }
         } footer: {
-            if once {
+            if once && !plan.weekdays.isEmpty {
                 Text("Nur diese Ausführung wird geändert. Die Serie bleibt erhalten.").foregroundStyle(.secondaryText)
             } else {
                 TimelineView(.everyMinute) { context in

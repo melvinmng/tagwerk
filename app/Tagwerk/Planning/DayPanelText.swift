@@ -85,9 +85,9 @@ enum DayPanelText {
     /// Footer of the due section in list mode.
     static func commitFooter(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         switch relation(of: day, today: today, calendar: calendar) {
-        case .today: String(localized: "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.")
-        case .tomorrow: String(localized: "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.")
-        case .later: String(localized: "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.")
+        case .today: String(localized: "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.")
+        case .tomorrow: String(localized: "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.")
+        case .later: String(localized: "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.")
         }
     }
 

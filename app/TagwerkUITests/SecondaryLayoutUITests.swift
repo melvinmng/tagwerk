@@ -147,12 +147,30 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         )).firstMatch
         XCTAssertTrue(deadline.exists && deadline.isHittable)
         XCTAssertGreaterThan(deadline.frame.height, 60)
+        let action = app.buttons["Termin zuordnen"].firstMatch
+        XCTAssertTrue(action.isHittable)
+        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+        action.tap()
+        XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
     }
     func testLinkEvent() throws { try inspect("linkEvent", title: "Termin wählen") }
     func testLinkDeadline() throws { try inspect("linkDeadline", title: "Deadline wählen") }
     func testLinkTask() throws { try inspect("linkTask", title: "Aufgabe wählen") }
     func testRecurringEffort() throws { try inspect("recurringEffort", title: "Aufwand", largeText: true) }
-    func testRecurrence() throws { try inspect("recurrence", title: "Wiederholung") }
+    func testRecurrence() throws {
+        try inspect("recurrence", title: "Wiederholung")
+        let weekly = app.buttons["Wöchentlich"].firstMatch
+        let never = app.buttons["Nie"].firstMatch
+        XCTAssertTrue(never.isSelected)
+        let top = weekly.frame.minY
+        weekly.tap()
+        eventually("Missing weekly preset") { weekly.isSelected && !never.isSelected }
+        waitUntilScreenIsStable()
+        XCTAssertEqual(weekly.frame.minY, top, accuracy: 2)
+        try Self.exportLayout(app, screen: "Details › Wöchentliche Wiederholung")
+        never.tap()
+        eventually("Missing disabled recurrence") { never.isSelected && !weekly.isSelected }
+    }
 }
 
 final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {

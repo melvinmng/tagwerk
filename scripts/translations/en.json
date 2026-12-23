@@ -4744,5 +4744,9 @@
   "Open Food Facts": "Open Food Facts",
   "Rezepte mit ChatGPT": "Recipes with ChatGPT",
   "Zeile hinzufügen": "Add row",
-  "Spalte hinzufügen": "Add column"
+  "Spalte hinzufügen": "Add column",
+  "Termin zuordnen": "Link event",
+  "Tippe auf „Heute“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": "Tap “Today”, then drag the task to a free slot in the timeline.",
+  "Tippe auf „Morgen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": "Tap “Tomorrow”, then drag the task to a free slot in the timeline.",
+  "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": "Tap “Schedule”, then drag the task to a free slot in the timeline."
 }

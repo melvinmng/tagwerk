@@ -30,9 +30,15 @@ final class PluginLayoutUITests: UITestCase {
     func testAlarmAndSleep() throws {
         try inspect("Wecker")
         XCTAssertTrue(app.buttons["wake.add"].firstMatch.isHittable)
-        tapButton("Wecker für morgen")
+        let shortcut = app.buttons["wake.tomorrow"].firstMatch
+        XCTAssertEqual(shortcut.label, "Wecker für morgen")
+        XCTAssertEqual(shortcut.value as? String, "Einmalig · in 1 Tag")
+        shortcut.tap()
         let tomorrow = app.navigationBars["Nur morgen"]
         XCTAssertTrue(tomorrow.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Nur diese Ausführung wird geändert. Die Serie bleibt erhalten."].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "in 1 Tag · ")).firstMatch
+            .waitForExistence(timeout: Self.timeout))
         try Self.exportLayout(app, screen: "Wecker › Nur morgen")
         tomorrow.buttons["Abbrechen"].tap()
         waitUntilGone(tomorrow)

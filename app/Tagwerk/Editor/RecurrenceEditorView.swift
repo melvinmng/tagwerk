@@ -34,16 +34,19 @@ struct RecurrenceEditorView: View {
 
     var body: some View {
         Form {
-            ruleSection
-            if model.frequency != nil { previewSection }
+            let needsWarning = model.isUnsupportedOriginal && !model.isChanged
+            if needsWarning { ruleSection }
             presetSection
+            if !needsWarning && (!model.isNever || model.original != nil) { ruleSection }
             if model.frequency != nil {
+                previewSection
                 frequencySection
                 endSection
             }
         }
         .navigationTitle("Wiederholung")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 SheetToolbarButton(.done) { dismiss() }
@@ -214,16 +217,22 @@ struct RecurrenceEditorView: View {
     private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if isSelected { Image(systemName: "checkmark") }
+                if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
                 Text(title).fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .padding(.horizontal, 6)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .background(isSelected ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.10),
+            .background(isSelected ? Color.accentColor.opacity(0.17) : Color.primary.opacity(0.055),
                         in: RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                if isSelected { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.accentColor, lineWidth: 2) }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
