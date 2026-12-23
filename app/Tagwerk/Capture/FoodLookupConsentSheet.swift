@@ -93,7 +93,7 @@ struct FoodLookupConsentSheet: View {
                 if model == nil { model = FoodLookupConsentModel(settings: environment.settings) }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
         .interactiveDismissDisabled()
     }
 }

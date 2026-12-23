@@ -31136,6 +31136,16 @@
         }
       }
     },
+    "Nährwerte eintragen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter nutrition values"
+          }
+        }
+      }
+    },
     "Nötige Dauer": {
       "localizations": {
         "en": {

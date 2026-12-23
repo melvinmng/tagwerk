@@ -37,7 +37,7 @@ final class CaptureUITests: UITestCase {
         // Without a ChatGPT sign-in the sheet takes typed values: name, then kcal.
         typeIn("Was hast du gegessen?", text: "Apfel")
         try Self.exportLayout(app, screen: "Erfassen › Essen")
-        tapButton("Weiter")
+        tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
         XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
         try Self.exportLayout(app, screen: "Erfassen › Nährwerte")
@@ -112,13 +112,23 @@ final class CaptureUITests: UITestCase {
     }
 
     /// Decision NU3b: calories and macros are visible, the further nutrients fold out; an empty field stays unknown.
+    func testMealSettingsShortcutOpensTheSignInPage() {
+        tab("Erfassen")
+        onScreen(label: "Essen").tap()
+        let settings = app.buttons["Zu den KI-Einstellungen"].firstMatch
+        scrollTo(settings)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["KI"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
+    }
+
     func testMealSheet_furtherNutrients_expandAndSave() {
         tab("Erfassen")
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
         let before = budgetLine.label
         onScreen(label: "Essen").tap()
         typeIn("Was hast du gegessen?", text: "Haferbrei")
-        tapButton("Weiter")
+        tapButton("Nährwerte eintragen")
         let kcal = app.textFields["Kalorien"].firstMatch
         XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
         kcal.tap()

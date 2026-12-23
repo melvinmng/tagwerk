@@ -58,7 +58,7 @@ struct BarcodeScannerSheet: View {
                 ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
-        .presentationDetents([.large])
+        .formSheetPresentation(requiresFullHeight: true)
         .task {
             environment.connectivity.start()
             if model == nil {
@@ -91,7 +91,7 @@ struct BarcodeScannerSheet: View {
             case .cameraDenied:
                 cameraDeniedView(model)
             case .needsConsent(let code):
-                messageForm(code: code, message: Text("Dieser Strichcode ist nicht in „Meine Lebensmittel“. Bevor Tagwerk bei Open Food Facts nachfragt, brauchen wir deine Einwilligung."),
+                messageForm(code: code, message: String(localized: "Dieser Strichcode ist nicht in „Meine Lebensmittel“. Bevor Tagwerk bei Open Food Facts nachfragt, brauchen wir deine Einwilligung."),
                             model: model, offersRetry: false, offersLabelPhoto: false)
             case .lookingUp:
                 lookingUpView
@@ -101,13 +101,13 @@ struct BarcodeScannerSheet: View {
             case .ownFood:
                 ProgressView()
             case .notFound(let code):
-                messageForm(code: code, message: Text("Open Food Facts kennt diesen Strichcode nicht."), model: model, offersRetry: false,
+                messageForm(code: code, message: String(localized: "Open Food Facts kennt diesen Strichcode nicht."), model: model, offersRetry: false,
                             offersLabelPhoto: model.offersLabelPhoto)
             case .notInOwnFoods(let code):
-                messageForm(code: code, message: Text("Dieser Strichcode ist nicht in „Meine Lebensmittel“. Ohne Einwilligung fragt Tagwerk nicht bei Open Food Facts nach."),
+                messageForm(code: code, message: String(localized: "Dieser Strichcode ist nicht in „Meine Lebensmittel“. Ohne Einwilligung fragt Tagwerk nicht bei Open Food Facts nach."),
                             model: model, offersRetry: false, offersLabelPhoto: false)
             case .failed(let code, let message):
-                messageForm(code: code, message: Text(verbatim: message), model: model, offersRetry: true, offersLabelPhoto: false, isProblem: true)
+                messageForm(code: code, message: message, model: model, offersRetry: true, offersLabelPhoto: false, isProblem: true)
             }
         }
         .navigationDestination(isPresented: foundBinding(model)) {
@@ -200,20 +200,30 @@ struct BarcodeScannerSheet: View {
         @Bindable var model = model
         return Form {
             Section {
-                TextField("Strichcode-Nummer", text: $model.manualText)
-                    .keyboardType(.numberPad)
-                    .focused($manualFocused)
-                    .accessibilityIdentifier(AccessibilityID.FoodLookup.manualField)
-                Button("Suchen") {
+                VStack(alignment: .leading, spacing: 6) {
+                    WrappingTextLabel(text: String(localized: "Strichcode-Nummer"), style: .headline)
+                    TextField("", text: $model.manualText)
+                        .monospacedDigit()
+                        .keyboardType(.numberPad)
+                        .focused($manualFocused)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 44)
+                        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityLabel("Strichcode-Nummer")
+                        .accessibilityIdentifier(AccessibilityID.FoodLookup.manualField)
+                }
+                Button {
                     manualFocused = false
                     Task { await model.submitManual() }
+                } label: {
+                    FormActionLabel("Suchen", systemImage: "magnifyingglass")
                 }
                 .accessibilityIdentifier(AccessibilityID.FoodLookup.manualSubmit)
                 if let error = model.manualError {
                     Text(error).font(.subheadline).foregroundStyle(.orangeText)
                 }
             } footer: {
-                Text("Gib die Nummer unter dem Strichcode ein.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Gib die Nummer unter dem Strichcode ein.")
             }
             if model.isScannerAvailable {
                 Section {
@@ -239,27 +249,51 @@ struct BarcodeScannerSheet: View {
     }
 
     /// The result of a code that led to no food: what happened, the code, and the ways on.
-    private func messageForm(code: String, message: Text, model: BarcodeScanModel, offersRetry: Bool, offersLabelPhoto: Bool,
+    private func messageForm(code: String, message: String, model: BarcodeScanModel, offersRetry: Bool, offersLabelPhoto: Bool,
                              isProblem: Bool = false) -> some View {
         Form {
             Section {
-                message.foregroundStyle(isProblem ? Color.orangeText : Color.primary)
-                LabeledContent("Strichcode") { Text(verbatim: code).monospacedDigit() }
+                WrappingTextLabel(text: message, color: isProblem ? UIColor(Color.orangeText) : .label)
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: String(localized: "Strichcode"))
+                } value: {
+                    Text(verbatim: code)
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.55)
+                        .foregroundStyle(.secondaryText)
+                        .speechSpellsOutCharacters(true)
+                }
             }
             Section {
                 if offersRetry {
-                    Button("Erneut versuchen", systemImage: "arrow.clockwise") { Task { await model.retry() } }
-                        .accessibilityIdentifier(AccessibilityID.FoodLookup.scanRetry)
+                    Button {
+                        Task { await model.retry() }
+                    } label: {
+                        FormActionLabel("Erneut versuchen", systemImage: "arrow.clockwise")
+                    }
+                    .accessibilityIdentifier(AccessibilityID.FoodLookup.scanRetry)
                 }
                 if offersLabelPhoto {
-                    Button("Etikett fotografieren", systemImage: "camera") { finish(.newFood(BarcodeScanModel.foodSeed(barcode: code, withLabelPhoto: true))) }
+                    Button {
+                        finish(.newFood(BarcodeScanModel.foodSeed(barcode: code, withLabelPhoto: true)))
+                    } label: {
+                        FormActionLabel("Etikett fotografieren", systemImage: "camera")
+                    }
                 }
-                Button("Selbst anlegen", systemImage: "plus") { finish(.newFood(BarcodeScanModel.foodSeed(barcode: code, withLabelPhoto: false))) }
-                    .accessibilityIdentifier(AccessibilityID.FoodLookup.scanCreateFood)
-                Button("Erneut scannen", systemImage: "barcode.viewfinder") { model.rescan() }
-                    .accessibilityIdentifier(AccessibilityID.FoodLookup.scanAgain)
+                Button {
+                    finish(.newFood(BarcodeScanModel.foodSeed(barcode: code, withLabelPhoto: false)))
+                } label: {
+                    FormActionLabel("Selbst anlegen", systemImage: "plus")
+                }
+                .accessibilityIdentifier(AccessibilityID.FoodLookup.scanCreateFood)
+                Button {
+                    model.rescan()
+                } label: {
+                    FormActionLabel("Erneut scannen", systemImage: "barcode.viewfinder")
+                }
+                .accessibilityIdentifier(AccessibilityID.FoodLookup.scanAgain)
             } footer: {
-                Text("Beim Anlegen wird der Strichcode mit dem Lebensmittel gespeichert.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Beim Anlegen wird der Strichcode mit dem Lebensmittel gespeichert.")
             }
         }
     }

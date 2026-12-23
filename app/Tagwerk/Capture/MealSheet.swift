@@ -125,6 +125,7 @@ struct MealSheet: View {
                 }
             }
         }
+        .modifier(UITestAppearance())
     }
 
     // MARK: Input
@@ -209,12 +210,19 @@ struct MealSheet: View {
                         .fontWeight(.semibold)
                     Button("Ohne Schätzung eintragen") { startManual() }
                 } else {
-                    Text("Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an.")
-                        .font(.subheadline).foregroundStyle(.secondaryText)
-                    Button("Weiter") { startManual() }.fontWeight(.semibold)
-                    Button("Zu den KI-Einstellungen") {
-                        environment.requestedTab = 2
-                        dismiss()
+                    Button { startManual() } label: {
+                        FormActionLabel("Nährwerte eintragen", systemImage: "square.and.pencil")
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        WrappingTextLabel(text: String(localized: "Für Schätzungen aus Text oder Foto melde dich unter Einstellungen › KI bei ChatGPT an."),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        Button {
+                            environment.openSettings(SettingsTarget(path: SettingsDestination.ai.path, anchor: nil))
+                            dismiss()
+                        } label: {
+                            FormActionLabel("Zu den KI-Einstellungen", systemImage: "sparkles", tint: .assistantAccent)
+                        }
+                        .buttonStyle(.borderless)
                     }
                 }
             }
