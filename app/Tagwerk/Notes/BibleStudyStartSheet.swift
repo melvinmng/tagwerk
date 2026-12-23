@@ -71,6 +71,13 @@ struct BibleStudyStartSheet: View {
                 manualSections(customModel ?? model)
             }
         }
+        .navigationDestination(isPresented: $isPickingBook) {
+            let manual = customModel ?? model
+            BibleBookPicker(selected: manual.book) {
+                select($0, in: manual)
+                isPickingBook = false
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Button { start(selected) } label: {
@@ -156,23 +163,22 @@ struct BibleStudyStartSheet: View {
     // MARK: Book
 
     private func chips(_ model: BibleStudyStartModel) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(model.chipBooks) { book in
-                    chip(book.name(locale: locale), isSelected: book == model.book) { select(book, in: model) }
-                }
-                Button { isPickingBook = true } label: {
-                    Text("Anderes …").frame(minHeight: 44).padding(.horizontal, 12)
-                        .background(.quaternary, in: Capsule())
-                }
-                .buttonStyle(.plain)
-                .navigationDestination(isPresented: $isPickingBook) {
-                    BibleBookPicker(selected: model.book) {
-                        select($0, in: model)
-                        isPickingBook = false
+        VStack(alignment: .leading, spacing: 4) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(model.chipBooks) { book in
+                            chip(book.name(locale: locale), isSelected: book == model.book) { select(book, in: model) }
+                                .id(book.id)
+                        }
                     }
                 }
+                .onChange(of: model.book, initial: true) { _, book in reader.scrollTo(book.id, anchor: .center) }
             }
+            Button { isPickingBook = true } label: {
+                Label("Anderes …", systemImage: "books.vertical").frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
         }
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
@@ -180,7 +186,10 @@ struct BibleStudyStartSheet: View {
     @ViewBuilder
     private func chip(_ title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).frame(minHeight: 44).padding(.horizontal, 12)
+            HStack(spacing: 5) {
+                if isSelected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                Text(title)
+            }.frame(minHeight: 44).padding(.horizontal, 12)
         }
         .buttonStyle(.plain)
         .background(isSelected ? Color.accentColor.opacity(0.25) : Color.clear, in: Capsule())

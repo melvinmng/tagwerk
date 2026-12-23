@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import AVFoundation
 @preconcurrency import SoundAnalysis
 
@@ -40,7 +41,9 @@ private struct Night: Identifiable, Codable {
 @MainActor @Observable private final class SleepSession {
     static let shared = SleepSession()
     var start: Date?
-    var nights = UserDefaults.standard.data(forKey: "wake.nights").flatMap { try? JSONDecoder().decode([Night].self, from: $0) } ?? []
+    var nights: [Night] = UserDefaults.standard.data(forKey: "wake.nights").flatMap { try? JSONDecoder().decode([Night].self, from: $0) } ?? [] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(nights), forKey: "wake.nights") }
+    }
     var error: String?
     var recording = false
     var sound = false
@@ -98,7 +101,6 @@ private struct Night: Identifiable, Codable {
         if engine != nil || player != nil { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         if let start {
             nights.insert(Night(start: start, end: .now, snores: analyzer?.count), at: 0)
-            UserDefaults.standard.set(try? JSONEncoder().encode(nights), forKey: "wake.nights")
         }
         player = nil
         engine = nil
@@ -108,42 +110,84 @@ private struct Night: Identifiable, Codable {
 }
 
 struct SleepView: View {
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
+
     static func endSession() { SleepSession.shared.stop() }
+
     var body: some View {
         @Bindable var session = SleepSession.shared
-        let scale = max(43200, session.nights.map { $0.end.timeIntervalSince($0.start) }.max() ?? 0)
+        let scale = max(43_200, session.nights.map { $0.end.timeIntervalSince($0.start) }.max() ?? 0)
         Form {
             DaylightHeader(evening: true, title: String(localized: "Schlafzeit"),
-                           detail: session.start == nil ? String(localized: "Bereit für die Nacht") : String(localized: "Aufzeichnung läuft"))
+                           detail: session.start == nil ? String(localized: "Bereit für die Nacht") : String(localized: "Zeitmessung läuft"))
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             Section {
                 if let start = session.start {
-                    Text(start, style: .timer).font(.largeTitle.bold()).monospacedDigit()
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(start, style: .timer).font(.largeTitle.bold()).monospacedDigit()
+                        Text("Beginn: \(start.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.subheadline).foregroundStyle(.secondaryText)
+                        if session.sound { Label("Regenrauschen", systemImage: "cloud.rain") }
+                        if session.recording { Label("Schnarcherkennung aktiv", systemImage: "waveform") }
+                    }
                     Button("Aufzeichnung beenden") { session.stop() }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
                 } else {
-                    Toggle("Regenrauschen", isOn: $session.sound)
-                    Toggle("Schnarchen erkennen", isOn: $session.recording)
-                    Button("Schlafzeit starten") { Task { await session.begin() } }.buttonStyle(.borderedProminent).controlSize(.large).disabled(session.busy)
+                    Toggle(isOn: $session.sound) { Label("Regenrauschen", systemImage: "cloud.rain") }
+                    Toggle(isOn: $session.recording) { Label("Schnarchen erkennen", systemImage: "waveform") }
+                    if let error = session.error {
+                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.redText)
+                        if session.recording && AVAudioApplication.shared.recordPermission == .denied {
+                            Button("Einstellungen öffnen") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                            }
+                        }
+                    }
+                    Button { Task { await session.begin() } } label: {
+                        HStack {
+                            if session.busy { ProgressView() }
+                            Text("Schlafzeit starten")
+                        }.frame(maxWidth: .infinity)
+                    }.buttonStyle(.borderedProminent).controlSize(.large)
                 }
-                if let error = session.error { Text(error) }
             } footer: {
                 Text("Misst die Zeit bis zum Beenden. Geräusche werden lokal ausgewertet. Es werden keine Tonaufnahmen gespeichert.")
             }
-            Section("Verlauf") {
-                ForEach(session.nights) { night in
-                    VStack(alignment: .leading) {
-                        Text(night.start.formatted())
-                        let seconds = max(0, night.end.timeIntervalSince(night.start))
-                        Text(Duration.seconds(seconds).formatted(.time(pattern: .hourMinute)))
-                            .font(.title2.bold()).monospacedDigit()
-                        ProgressView(value: seconds, total: scale)
-                            .tint(.indigo).accessibilityHidden(true)
-                        if let count = night.snores { Text("Mögliche Schnarchphasen: \(count)") }
+            .disabled(session.busy)
+            if !session.nights.isEmpty {
+                Section("Verlauf") {
+                    ForEach(session.nights) { night in
+                        nightRow(night, scale: scale)
+                    }.onDelete { offsets in
+                        guard let index = offsets.first else { return }
+                        environment.undo.removeRows(offsets, from: $session.nights,
+                                                    title: session.nights[index].start.formatted(date: .abbreviated, time: .shortened))
                     }
-                }.onDelete { offsets in
-                    session.nights.remove(atOffsets: offsets)
-                    UserDefaults.standard.set(try? JSONEncoder().encode(session.nights), forKey: "wake.nights")
                 }
             }
-        }.navigationTitle("Schlaf")
+        }
+        .navigationTitle("Schlaf")
+        .onChange(of: session.recording) { _, _ in session.error = nil }
+    }
+
+    private func nightRow(_ night: Night, scale: TimeInterval) -> some View {
+        let duration = Duration.seconds(max(0, night.end.timeIntervalSince(night.start)))
+        let sameDay = Calendar.current.isDate(night.start, inSameDayAs: night.end)
+        let start = night.start.formatted(date: .abbreviated, time: .shortened)
+        let end = night.end.formatted(date: sameDay ? .omitted : .abbreviated, time: .shortened)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(duration.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)))
+                .font(.title2.bold()).monospacedDigit()
+            Text(verbatim: "\(start) – \(end)").font(.subheadline).foregroundStyle(.secondaryText)
+            ProgressView(value: max(0, night.end.timeIntervalSince(night.start)), total: scale)
+                .tint(.indigo).accessibilityHidden(true)
+            if let count = night.snores {
+                Label("Mögliche Schnarchphasen: \(count)", systemImage: "waveform").font(.footnote)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }

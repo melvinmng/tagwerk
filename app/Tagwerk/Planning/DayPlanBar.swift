@@ -312,7 +312,11 @@ struct DayPlanLeftOutSheet: View {
                                 .buttonStyle(.plain)
                             }
                             if entry.taskKey != MovementRule.key(for: day), entry.code != UnscheduledCode.rejectedByUser {
-                                Button("Auf morgen legen") {
+                                let calendar = environment.planning.calendar
+                                let target = day.adding(days: 1, calendar: calendar)
+                                let label = day == environment.planning.today ? String(localized: "Auf morgen legen")
+                                    : String(localized: "Auf \(DateText.numericDay(target, calendar: calendar)) legen")
+                                Button(label) {
                                     Task { await environment.dayPlanner.postpone(entry, from: day) }
                                 }
                                 .buttonStyle(.bordered)

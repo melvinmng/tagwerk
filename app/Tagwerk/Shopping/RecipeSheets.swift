@@ -221,6 +221,7 @@ struct RecipeInputView: View {
     @State private var recipeText = ""
     @State private var linkText = ""
     @State private var photos: [PickedPhoto] = []
+    @State private var photoUndoID: UUID?
     @State private var noteID: UUID?
     @State private var showsOtherNotes = false
     @State private var pickerItems: [PhotosPickerItem] = []
@@ -331,7 +332,11 @@ struct RecipeInputView: View {
                 add(images)
             }
         }
-        .onDisappear { cancel() }
+        .undoCapsuleHost(.sheet)
+        .onDisappear {
+            if let photoUndoID { environment.undo.dismiss(photoUndoID) }
+            cancel()
+        }
     }
 
     /// The buttons that end the input: one per purpose, or the single "Rezept holen" of the fixed purpose. Both are greyed out
@@ -430,6 +435,12 @@ struct RecipeInputView: View {
         }
     }
 
+    private func removePhotos(_ offsets: IndexSet) {
+        guard let index = offsets.first else { return }
+        photoUndoID = environment.undo.removeRows(offsets, from: $photos, limit: RecipePhotos.maximumCount,
+                                                  title: String(localized: "Foto \(index + 1)"))
+    }
+
     private var photoSection: some View {
         Section {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
@@ -439,14 +450,14 @@ struct RecipeInputView: View {
                         .accessibilityHidden(true)
                     Text("Foto \(index + 1)")
                     Spacer()
-                    Button { photos.removeAll { $0.id == photo.id } } label: {
+                    Button { removePhotos(IndexSet(integer: index)) } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(.secondaryText)
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Foto \(index + 1) entfernen")
                 }
             }
-            .onDelete { photos.remove(atOffsets: $0) }
+            .onDelete(perform: removePhotos)
             if RecipePhotos.remainingSlots(current: photos.count) > 0 {
                 PhotosPicker(selection: $pickerItems, maxSelectionCount: RecipePhotos.remainingSlots(current: photos.count),
                              selectionBehavior: .ordered, matching: .images) {
@@ -474,6 +485,7 @@ struct RecipeInputView: View {
     /// Adds photos in order, up to the limit; the rest is dropped and the limit is named.
     private func add(_ images: [UIImage]) {
         let take = RecipePhotos.accepted(current: photos.count, incoming: images.count)
+        if take > 0, let photoUndoID { environment.undo.dismiss(photoUndoID) }
         showsPhotoLimit = take < images.count
         photos.append(contentsOf: images.prefix(take).compactMap(PickedPhoto.init(image:)))
     }

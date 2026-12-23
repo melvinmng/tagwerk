@@ -6,11 +6,22 @@ import CoreMotion
 
 struct WakeCard: View {
     var body: some View {
+        TimelineView(.everyMinute) { _ in
+            card
+        }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading) {
             Label("Wecker", systemImage: "alarm").font(.headline)
             if let (plan, fire) = WakeStore.shared.next() {
                 Text(fire, style: .time).font(.largeTitle).monospacedDigit()
                 Text(fire.formatted(date: .abbreviated, time: .omitted) + " · " + plan.title).font(.subheadline)
+            } else if WakeStore.shared.error != nil {
+                Label("Wecker prüfen", systemImage: "exclamationmark.triangle").font(.subheadline)
+            } else {
+                Text(WakeStore.shared.plans.isEmpty ? String(localized: "Ersten Wecker einrichten") : String(localized: "Kein Alarm geplant"))
+                    .font(.subheadline).foregroundStyle(.secondaryText)
             }
         }
         .padding(.vertical, 4)
@@ -218,7 +229,16 @@ struct TomorrowAlarm: View {
                 draft = next?.0.editingOccurrence(on: day) ?? WakePlan(date: day)
             } label: {
                 if let (plan, fire) = next {
-                    LabeledContent(plan.title) { Text(fire, style: .time) }
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(fire, style: .time).font(.title2.bold().monospacedDigit())
+                            Text(plan.title).foregroundStyle(.primary)
+                            Text("Nur morgen").font(.caption).foregroundStyle(.secondaryText)
+                        }
+                        Spacer()
+                        Image(systemName: "pencil").accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
                 } else { Label("Wecker hinzufügen", systemImage: "alarm") }
             }
         }

@@ -206,10 +206,11 @@ struct EveningSheet: View {
             Spacer()
             Menu {
                 Button("Datum …", systemImage: "calendar") { pickingDateFor = task.id }
-                TomorrowSection(day: day.adding(days: 1, calendar: model.calendar))
-
                 if let next = model.planning.nextPlanDay {
-                    Button("Trotzdem auf morgen", systemImage: "arrow.right.circle") { resolve(task.id) { await model.planning.moveTask(task.id, to: next) } }
+                    let title = LeftoverSheetText.forceMoveTitle(day: next, today: model.planning.today, calendar: model.calendar)
+                    Button(title, systemImage: "arrow.right.circle") {
+                        resolve(task.id) { await model.planning.moveTask(task.id, to: next) }
+                    }
                 }
                 Button("Erledigt", systemImage: "checkmark.circle") {
                     resolve(task.id) { await model.taskList.complete(task.id); await model.planning.reload() }

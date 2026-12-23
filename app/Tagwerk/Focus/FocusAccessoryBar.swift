@@ -42,12 +42,13 @@ struct FocusAccessoryBar: View {
             Text(snapshot.phase == .finished ? FocusTimerText.phaseName(.finished) : FocusTimerText.clock(snapshot.remainingSeconds))
                 .font(.subheadline.monospacedDigit().weight(.semibold))
                 .foregroundStyle(tint)
+                .layoutPriority(1)
             if !isCompact && snapshot.phase != .finished {
                 Button {
                     Task { await snapshot.isPaused ? focus.resume() : focus.pause() }
                 } label: {
                     Image(systemName: snapshot.isPaused ? "play.fill" : "pause.fill")
-                        .frame(width: 36, height: 36)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityHidden(true)

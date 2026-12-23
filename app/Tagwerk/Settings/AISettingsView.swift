@@ -239,12 +239,38 @@ struct AIPrivacyView: View {
             Section {
                 Text(AIStatusMessage.privacyNotice)
                 Text("Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Tag planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.")
+            } header: {
+                Text("Daten und Freigaben").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("Beim Planen geht je Aufgabe auch eine erwartete Dauer in Minuten mit, abgeleitet aus deinen bisherigen Messungen. Die Messungen selbst und die Labels bleiben auf dem iPhone. Abschalten kannst du das unter Einstellungen › Fokus-Timer.")
+            } header: {
+                Text("Aufgaben und Planung").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("Für eine geteilte Mail sendet Tagwerk nur dann Betreff, Absendername und Text (höchstens 12 000 Zeichen) an ChatGPT, wenn du in der Einstellung „Mails von ChatGPT zusammenfassen“ zugestimmt hast und auf „Mit ChatGPT zusammenfassen“ tippst. Anhänge, Adressen, Empfänger und der Link zur Mail gehören nicht zur Zusammenfassung. Fragst du später den Assistenten nach der Aufgabe, kann deren Notiz mit dem Link an ChatGPT gehen, wie bei jeder Aufgabe. Der Eingang für geteilte Inhalte liegt nur auf diesem iPhone und gehört nicht zur Datensicherung.")
+            } header: {
+                Text("Geteilte Mails").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("Für ein Rezept sendet Tagwerk auf dein Tippen den Rezepttext, das Foto oder den gelesenen Text einer Seite an ChatGPT, bei „Rezept hinzufügen“ dazu die Namen deiner Kategorien, wenn du in der Einkaufsliste zugestimmt hast. Wählst du eine Notiz ohne Zutaten und Zubereitung als Quelle, geht ihr Text an ChatGPT; eine Notiz mit beiden Abschnitten liest Tagwerk auf dem iPhone. Übersetzt du eine Rezept-Notiz, geht ihr Text zeilenweise an ChatGPT; Überschriften, Anhänge und die Quelle bleiben auf dem iPhone. Private Notizen (Tagebuch, Bible Study, Dream Log) stehen dafür nie zur Auswahl.")
+            } header: {
+                Text("Rezepte").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("Notizen gehen nur mit dem Schalter „Notizen mit ChatGPT“ an den Assistenten: Titel und Ausschnitte der Treffer seiner Suche, bei Bedarf der ganze Text einer Notiz und, im Notiz-Chat, Änderungen daran. Mit dem Text einer Notiz gehen die Namen ihrer Anhänge mit; die Anhänge selbst und gelöschte Notizen gehen nie an ChatGPT. Gesperrte Notizen sieht der Assistent nur, solange du sie entsperrt hast, bis du Tagwerk verlässt. Ist der Schalter aus, erfährt der Assistent nur, wie viele Notizen zu einer Suche passen. Was der Assistent aus Notizen liest, gilt nur für das laufende Gespräch und geht beim Beenden der App, beim Wechsel des Chats und beim Löschen des Verlaufs verloren. Antworten des Assistenten und deine Nachrichten bleiben im Verlauf und können Notizinhalt zitieren. Tagebuch mit Gott, Bible Study und Dream Log verlassen das iPhone nie, auch nicht entsperrt.")
+            } header: {
+                Text("Notizen").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("Für die Zielplanung gehen Angaben über deinen Körper und deine Ernährung nur dann an ChatGPT, wenn du in den Einstellungen unter „Erfassen“ „Ziele mit ChatGPT planen“ eingeschaltet hast und im Chat „Ziele planen“ vor dem Gespräch ausgewählt hast, was mitgeht: Größe, Alter, Geschlecht, Gewicht, Durchschnittswerte der letzten Wochen und deine geltenden Ziele. Einzelne Mahlzeiten, Fotos, Notizen, Aufgaben und Termine gehören nie dazu. Dieses Datenpaket gilt nur für das laufende Gespräch und wird nicht im Verlauf gespeichert; der Verlauf hält fest, welche Gruppen gelesen wurden. Deine Nachrichten und die Antworten des Assistenten bleiben im Verlauf und können Zahlen daraus nennen, etwa dein Gewicht oder Durchschnittswerte. Tagwerk gibt keine medizinische Beratung.")
+            } header: {
+                Text("Zielplanung").foregroundStyle(.secondaryText)
+            }
+            Section {
                 Text("„Abmelden“ löscht die Anmeldung bei ChatGPT von diesem iPhone. Danach sind die KI-Funktionen aus, bis du dich wieder anmeldest.")
+            } header: {
+                Text("Abmelden").foregroundStyle(.secondaryText)
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -259,12 +285,14 @@ struct PlanningRulesSection: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var draft: String?
     @State private var editingIndex: Int?
+    @State private var removalID: UUID?
 
     var body: some View {
         let rules = environment.settings.aiPlanningRules
         Section {
             ForEach(Array(rules.enumerated()), id: \.offset) { index, rule in
                 Button {
+                    if let removalID { environment.undo.dismiss(removalID) }
                     editingIndex = index
                     draft = rule
                 } label: {
@@ -272,9 +300,16 @@ struct PlanningRulesSection: View {
                 }
                 .tint(.primary)
             }
-            .onDelete { offsets in environment.settings.aiPlanningRules.remove(atOffsets: offsets) }
+            .onDelete { offsets in
+                guard let index = offsets.first else { return }
+                let settings = environment.settings
+                removalID = environment.undo.removeRows(offsets, from: Binding(get: { settings.aiPlanningRules },
+                                                                    set: { settings.aiPlanningRules = $0 }),
+                                            limit: AppSettings.maximumPlanningRules, title: rules[index])
+            }
             if rules.count < AppSettings.maximumPlanningRules {
                 Button {
+                    if let removalID { environment.undo.dismiss(removalID) }
                     editingIndex = nil
                     draft = ""
                 } label: {
@@ -291,6 +326,7 @@ struct PlanningRulesSection: View {
         .alert(editingIndex == nil ? "Neue Vorgabe" : "Vorgabe", isPresented: Binding(get: { draft != nil }, set: { if !$0 { draft = nil } })) {
             TextField("z. B. Mails nicht nach 18 Uhr einplanen", text: Binding(get: { draft ?? "" }, set: { draft = $0 }))
             Button("Sichern") { save() }
+                .disabled((draft ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             Button("Abbrechen", role: .cancel) { draft = nil }
         } message: {
             Text("Nenne, woran die KI die Aufgaben erkennt, z. B. eine Liste oder ein Repo.")

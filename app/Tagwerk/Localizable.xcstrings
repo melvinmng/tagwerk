@@ -8498,6 +8498,16 @@
         }
       }
     },
+    "Auf %@ legen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to %@"
+          }
+        }
+      }
+    },
     "Auf Belegt setzen": {
       "localizations": {
         "en": {
@@ -8876,6 +8886,16 @@
         }
       }
     },
+    "Aufgaben und Planung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasks and planning"
+          }
+        }
+      }
+    },
     "Aufgaben werden geladen …": {
       "localizations": {
         "en": {
@@ -9114,6 +9134,7 @@
       }
     },
     "Aufzeichnung läuft": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9299,6 +9320,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Excerpt"
+          }
+        }
+      }
+    },
+    "Auswahl zurückgesetzt. Bitte erneut versuchen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selection reset. Please try again."
           }
         }
       }
@@ -9748,6 +9779,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start, end, days off"
+          }
+        }
+      }
+    },
+    "Beginn: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Started: %@"
           }
         }
       }
@@ -10350,6 +10391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Image"
+          }
+        }
+      }
+    },
+    "Bild wird geprüft …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking image…"
           }
         }
       }
@@ -11927,6 +11978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Replace data"
+          }
+        }
+      }
+    },
+    "Daten und Freigaben": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data and permissions"
           }
         }
       }
@@ -17136,6 +17197,16 @@
         }
       }
     },
+    "Ersten Wecker einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set your first alarm"
+          }
+        }
+      }
+    },
     "Erster Abschnitt: %@ · letzter Abschnitt: %@": {
       "localizations": {
         "de": {
@@ -20322,6 +20393,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shared (%lld)"
+          }
+        }
+      }
+    },
+    "Geteilte Mails": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shared emails"
           }
         }
       }
@@ -23704,6 +23785,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "None"
+          }
+        }
+      }
+    },
+    "Kein Alarm geplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No alarm scheduled"
           }
         }
       }
@@ -33052,6 +33143,16 @@
         }
       }
     },
+    "Sag „Hallo“, sobald „Jetzt!“ erscheint.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say “Hallo” when “Now!” appears."
+          }
+        }
+      }
+    },
     "Sag „Hallo“, wenn der Kreis groß ist.": {
       "localizations": {
         "en": {
@@ -33239,6 +33340,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detect snoring"
+          }
+        }
+      }
+    },
+    "Schnarcherkennung aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snoring detection on"
           }
         }
       }
@@ -37503,7 +37614,18 @@
         }
       }
     },
+    "Trotzdem auf %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to %@ anyway"
+          }
+        }
+      }
+    },
     "Trotzdem auf morgen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39017,6 +39139,16 @@
         }
       }
     },
+    "Vorschau nicht verfügbar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview unavailable"
+          }
+        }
+      }
+    },
     "Vorschlag": {
       "localizations": {
         "en": {
@@ -39786,6 +39918,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stop the alarm without another check?"
+          }
+        }
+      }
+    },
+    "Wecker prüfen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check alarms"
           }
         }
       }
@@ -41439,6 +41581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Times"
+          }
+        }
+      }
+    },
+    "Zeitmessung läuft": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer running"
           }
         }
       }

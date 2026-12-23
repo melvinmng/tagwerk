@@ -4584,5 +4584,20 @@
   "Beim nächsten Öffnen in Tagwerk prüfen und speichern.": "Review and save the next time you open Tagwerk.",
   "Gelöschten Eintrag wiederherstellen": "Restore deleted item",
   "Zuordnung gelöst": "Link removed",
-  "Zuordnung wiederherstellen": "Restore link"
+  "Zuordnung wiederherstellen": "Restore link",
+  "Zeitmessung läuft": "Timer running",
+  "Beginn: %@": "Started: %@",
+  "Schnarcherkennung aktiv": "Snoring detection on",
+  "Bild wird geprüft …": "Checking image…",
+  "Auswahl zurückgesetzt. Bitte erneut versuchen.": "Selection reset. Please try again.",
+  "Sag „Hallo“, sobald „Jetzt!“ erscheint.": "Say “Hallo” when “Now!” appears.",
+  "Wecker prüfen": "Check alarms",
+  "Ersten Wecker einrichten": "Set your first alarm",
+  "Kein Alarm geplant": "No alarm scheduled",
+  "Vorschau nicht verfügbar": "Preview unavailable",
+  "Trotzdem auf %@": "Move to %@ anyway",
+  "Auf %@ legen": "Move to %@",
+  "Daten und Freigaben": "Data and permissions",
+  "Aufgaben und Planung": "Tasks and planning",
+  "Geteilte Mails": "Shared emails"
 }

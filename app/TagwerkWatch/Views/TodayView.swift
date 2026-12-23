@@ -29,15 +29,18 @@ struct TodayView: View {
                         if let suffix = text.suffix { Text(suffix).font(.footnote).foregroundStyle(.secondary) }
                     }
                     if let title = text.title {
-                        Text(title).font(.title3).lineLimit(3)
+                        Text(title).font(.title3).fixedSize(horizontal: false, vertical: true)
                     }
-                    if let snapshot, !upcoming(snapshot, after: next, now: now, calendar: calendar).isEmpty {
+                    let entries = snapshot.map { upcoming($0, after: next, now: now, calendar: calendar) } ?? []
+                    if !entries.isEmpty {
                         Divider()
-                        ForEach(upcoming(snapshot, after: next, now: now, calendar: calendar)) { entry in
-                            HStack(spacing: 6) {
+                        ForEach(entries) { entry in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Text(DateText.time(entry.start, calendar: calendar)).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
-                                Text(entry.title).font(.footnote).lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                Text(entry.title).font(.footnote).lineLimit(2)
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }

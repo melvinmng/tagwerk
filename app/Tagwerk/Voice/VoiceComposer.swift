@@ -42,52 +42,64 @@ struct VoiceMicrophoneButton: View {
 /// The recording bar that replaces the field while dictating (SP1a full, SP6b compact).
 struct VoiceRecordingBar: View {
     let voice: VoiceInputModel
-    /// The compact form of the suggestion sheet: no "Fertig", a tap on the text ends the recording.
+    /// In compact mode tapping the transcript also ends the recording.
     var compact = false
     var canSend = true
     var tint: Color = .accentColor
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if !compact {
                 HStack(spacing: 6) {
-                    Circle().fill(.red).frame(width: 8, height: 8)
+                    Circle().fill(.red).frame(width: 8, height: 8).accessibilityHidden(true)
                     Text("Hört zu · auf dem iPhone").font(.caption).foregroundStyle(.secondaryText)
                     Spacer()
-                    LanguageChip(language: voice.language, style: .named) { voice.switchLanguage() }
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         Text(Self.clock(voice.elapsed())).font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    transcript
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if compact { voice.finish() } }
-                    LevelMeter(level: voice.level)
+            transcript
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { if compact { voice.finish() } }
+            LevelMeter(level: voice.level)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 6))
+            layout {
+                LanguageChip(language: voice.language, style: compact || typeSize >= .xLarge ? .short : .named) {
+                    voice.switchLanguage()
                 }
-                if compact { LanguageChip(language: voice.language, style: .short) { voice.switchLanguage() } }
-                Button { voice.cancel() } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 36, height: 36)
-                }
-                .buttonStyle(.bordered).clipShape(Circle())
-                .accessibilityLabel("Aufnahme verwerfen")
-                if !compact {
+                HStack(spacing: 6) {
+                    Spacer(minLength: 0)
+                    Button { voice.cancel() } label: {
+                        Image(systemName: "xmark").font(.body.weight(.semibold))
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Aufnahme verwerfen")
                     Button { voice.finish() } label: {
-                        Label("Fertig", systemImage: "stop.fill").font(.subheadline.weight(.semibold))
+                        ViewThatFits(in: .horizontal) {
+                            Label("Fertig", systemImage: "stop.fill").font(.subheadline.weight(.semibold)).fixedSize()
+                            Image(systemName: "stop.fill")
+                        }.frame(minWidth: 32, minHeight: 32)
                     }
                     .buttonStyle(.bordered)
                     .accessibilityLabel("Aufnahme beenden")
+                    Button { voice.send() } label: {
+                        Image(systemName: "arrow.up.circle.fill").font(.title)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(tint)
+                    .accessibilityLabel("Senden")
+                    .disabled(!canSend)
                 }
-                Button { voice.send() } label: {
-                    Image(systemName: "arrow.up.circle.fill").font(.title)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(tint)
-                .disabled(!canSend)
-                .accessibilityLabel("Senden")
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -101,7 +113,7 @@ struct VoiceRecordingBar: View {
         let placeholder = typed.isEmpty && machine.volatileText.isEmpty
         return Group {
             if placeholder {
-                Text(compact ? "Sprich jetzt …" : "Sprich jetzt, nichts wird gesendet, bevor du ↑ tippst.")
+                Text(compact || !canSend ? "Sprich jetzt …" : "Sprich jetzt, nichts wird gesendet, bevor du ↑ tippst.")
                     .foregroundStyle(.secondaryText)
             } else {
                 Text(typed) + Text(machine.volatileText.isEmpty ? "" : (typed.isEmpty ? "" : " ") + machine.volatileText)
@@ -109,6 +121,7 @@ struct VoiceRecordingBar: View {
             }
         }
         .lineLimit(compact ? 2 : 5)
+        .truncationMode(.head)
     }
 
     static func clock(_ seconds: TimeInterval) -> String {

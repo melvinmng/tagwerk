@@ -217,6 +217,10 @@ enum LeftoverSheetText {
             ? String(localized: "Morgen") : dayName(day, today: today, calendar: calendar)
     }
 
+    static func forceMoveTitle(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
+        String(localized: "Trotzdem auf \(dayName(day, today: today, calendar: calendar))")
+    }
+
     static func freeBlockSubtitle(day: PlanDay?, today: PlanDay, calendar: Calendar) -> String? {
         guard let day else { return nil }
         return String(localized: "Ab \(dayName(day, today: today, calendar: calendar)), vor der Fälligkeit, ohne Überschneidung")

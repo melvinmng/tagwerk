@@ -4,6 +4,7 @@ import TagwerkCore
 /// The page "Kategorien": reorder, rename, delete and add the categories of the shopping list.
 /// It has no navigation stack of its own.
 struct ShoppingCategoriesView: View {
+    @Environment(AppEnvironment.self) private var environment
     let store: ShoppingCategoryStore
     let model: ShoppingModel
 
@@ -99,7 +100,7 @@ struct ShoppingCategoriesView: View {
         .confirmationDialog(deleting.map { Self.deleteQuestion(name: $0.name, openCount: openCount($0.id)) } ?? "",
                             isPresented: deletingBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
-                if let deleting { store.delete(deleting.id) }
+                if let deleting { store.delete(deleting.id, undo: environment.undo) { model.refreshSections() } }
                 model.refreshSections()
             }
             Button("Abbrechen", role: .cancel) {}

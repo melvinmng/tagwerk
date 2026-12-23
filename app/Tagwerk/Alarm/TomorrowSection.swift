@@ -5,6 +5,7 @@ struct TomorrowSection: View {
     @Environment(AppEnvironment.self) private var environment
     let day: PlanDay
     @State private var plan: DayPlan?
+    @State private var loading = true
     var body: some View {
         let calendar = environment.planning.calendar
         let date = day.startDate(in: calendar)
@@ -31,9 +32,23 @@ struct TomorrowSection: View {
                         } else { Image(systemName: "checklist") }
                     }
                 }
-            } else { ProgressView() }
+            } else if loading {
+                ProgressView()
+            } else {
+                Label("Vorschau nicht verfügbar", systemImage: "calendar.badge.exclamationmark")
+                Button("Erneut versuchen") { Task { await load() } }.buttonStyle(.borderless)
+            }
         }
-        .task(id: day) { plan = await environment.planning.dayPlans(in: day...day, withDeadlines: false).first }
+        .task(id: day) { await load() }
         TomorrowAlarm(day: date)
+    }
+
+    private func load() async {
+        loading = true
+        plan = nil
+        let result = await environment.planning.dayPlans(in: day...day, withDeadlines: false).first
+        guard !Task.isCancelled else { return }
+        plan = result
+        loading = false
     }
 }

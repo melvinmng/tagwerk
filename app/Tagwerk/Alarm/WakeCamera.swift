@@ -70,6 +70,7 @@ struct WakeCamera: UIViewControllerRepresentable {
 struct WakeCaptureButton: View {
     let title: String
     let capture: (Data) async -> Bool
+    @Environment(\.openURL) private var openURL
     @State private var camera = false
     @State private var message = ""
     @State private var busy = false
@@ -97,8 +98,15 @@ struct WakeCaptureButton: View {
                     }
                 }
             }
-            if busy { ProgressView() }
-            if !message.isEmpty { Text(message).font(.footnote) }
+            if busy { ProgressView("Bild wird geprüft …") }
+            if !message.isEmpty {
+                Label(message, systemImage: "exclamationmark.triangle").font(.subheadline)
+                if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
+                    Button("Einstellungen öffnen") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }.buttonStyle(.bordered)
+                }
+            }
         }
     }
 }

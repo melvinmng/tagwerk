@@ -113,11 +113,32 @@ final class ShoppingCategoryStore {
 
     /// Removes the category and every assignment that points to it. Items of that category are sorted
     /// again like new ones; the reminders are not touched.
-    func delete(_ id: UUID) {
-        for record in records() where record.id == id { context.delete(record) }
-        let pointing = (try? context.fetch(FetchDescriptor<ShoppingAssignment>())) ?? []
-        for assignment in pointing where assignment.categoryID == id { context.delete(assignment) }
+    func delete(_ id: UUID, undo: UndoCenter? = nil, onRestore: @escaping @MainActor () -> Void = {}) {
+        guard let category = records().first(where: { $0.id == id }),
+              let pointing = try? context.fetch(FetchDescriptor<ShoppingAssignment>()) else { return }
+        let copy = ShoppingCategory(name: category.name, sortIndex: category.sortIndex,
+                                    builtinKey: category.builtinKey, createdAt: category.createdAt)
+        copy.id = id
+        let title = displayName(of: category, in: shoppingLanguage)
+        let removed = pointing.filter { $0.categoryID == id }.map { assignment in
+            let snapshot = ShoppingAssignment(nameKey: assignment.nameKey, categoryID: id,
+                                               sourceRaw: assignment.sourceRaw, updatedAt: assignment.updatedAt)
+            context.delete(assignment)
+            return snapshot
+        }
+        context.delete(category)
         save()
+        undo?.showDeletion(title) { [self] in
+            let current = records()
+            guard !current.contains(where: { $0.id == id || (copy.builtinKey != nil && $0.builtinKey == copy.builtinKey) }),
+                  (try? ShoppingCategoryRules.validatedName(copy.name, existing: current.map(\.name),
+                                                           alsoTaken: shownNames(of: current), isNew: true)) != nil else { return }
+            let existing = assignments()
+            context.insert(copy)
+            for assignment in removed where existing[assignment.nameKey] == nil { context.insert(assignment) }
+            save()
+            onRestore()
+        }
     }
 
     /// Appends the built-in categories that are missing; existing and own categories stay as they are.

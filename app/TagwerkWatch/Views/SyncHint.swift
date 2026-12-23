@@ -47,7 +47,7 @@ struct UndoRow: View {
                 Label {
                     VStack(alignment: .leading) {
                         Text("Rückgängig")
-                        Text(summary(of: offer.subject)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(summary(of: offer.subject)).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                     }
                 } icon: {
                     Image(systemName: "arrow.uturn.backward")
