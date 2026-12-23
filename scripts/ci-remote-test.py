@@ -9,7 +9,7 @@ prints the result of every job, the report of a repetition series and the failed
 
 Usage:
   scripts/ci-remote-test.py [options] Class[/testMethod] ...     run a selection of UI tests (several entries are fine)
-  scripts/ci-remote-test.py [options] --full                     run the full UI test set (about an hour per shard)
+  scripts/ci-remote-test.py [options] --full                     run the full UI test set across four shards
   scripts/ci-remote-test.py --attach RUN_ID                      wait for a run that was started before, then print the result
 
 Options:
@@ -19,7 +19,7 @@ Options:
   --screenshots        save demo screens of layout audits as layout-screens-* artifacts on GitHub (two days)
   --fast yes|no|auto   run the fast job (package and app unit tests) as well; auto: no for a selection, yes for --full
   --no-wait            dispatch, print the run id and the URL, do not wait (continue with --attach RUN_ID)
-  --timeout MINUTES    longest wait for the run to finish (default 150)
+  --timeout MINUTES    longest wait for the run to finish (default 300 with --full, otherwise 150)
   --out DIR            folder for the downloaded report (default: a new folder below the temporary folder)
   --dry-run            check everything and print the dispatch command, start nothing
   --allow-dirty        do not warn about uncommitted changes (they are not part of a run in any case)
@@ -505,7 +505,7 @@ def build_parser():
     parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--fast", choices=["yes", "no", "auto"], default="auto")
     parser.add_argument("--no-wait", action="store_true")
-    parser.add_argument("--timeout", type=int, default=150)
+    parser.add_argument("--timeout", type=int, help="Minutes to wait (default 300 with --full, otherwise 150)")
     parser.add_argument("--out")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--allow-dirty", action="store_true")
@@ -593,6 +593,9 @@ def decide_where(arguments, selection, plan, settings, override, branch_note=Non
 
 def main(argv):
     arguments = build_parser().parse_args(argv)
+    if arguments.timeout is None:
+        # A complete UI shard can use up to 250 minutes after waiting for a runner.
+        arguments.timeout = 300 if arguments.full else 150
     out_dir = Path(arguments.out) if arguments.out else Path(tempfile.mkdtemp(prefix="tagwerk-ci-"))
 
     if arguments.attach:
