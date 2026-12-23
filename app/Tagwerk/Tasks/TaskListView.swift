@@ -465,7 +465,7 @@ struct TaskListView: View {
             Button("Anderer Tag …", systemImage: "calendar") { bulkDate = .plan }
         }
         Section("Warte auf · nur in Tagwerk") {
-            Button("Warte auf …", systemImage: "hourglass") { runBulk { ids in await environment.waiting.requestSheet(forAll: ids) } }
+            Button("Warte auf …", systemImage: "hourglass") { runBulk { ids in environment.waiting.requestSheet(forAll: ids) } }
         }
         Section("Fälligkeit · ändert die Quelle") {
             Menu {

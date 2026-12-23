@@ -436,7 +436,9 @@ struct RecipeInputView: View {
     }
 
     private var photoSection: some View {
-        Section {
+        let count = photos.count
+        let remainingSlots = RecipePhotos.remainingSlots(current: count)
+        return Section {
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 HStack(spacing: 12) {
                     Image(uiImage: photo.image).resizable().scaledToFill().frame(width: 48, height: 48)
@@ -452,10 +454,10 @@ struct RecipeInputView: View {
                 }
             }
             .onDelete(perform: removePhotos)
-            if RecipePhotos.remainingSlots(current: photos.count) > 0 {
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: RecipePhotos.remainingSlots(current: photos.count),
+            if remainingSlots > 0 {
+                PhotosPicker(selection: $pickerItems, maxSelectionCount: remainingSlots,
                              selectionBehavior: .ordered, matching: .images) {
-                    Label(photos.isEmpty ? "Fotos auswählen" : "Weitere Fotos auswählen", systemImage: "photo.on.rectangle")
+                    Label(count == 0 ? "Fotos auswählen" : "Weitere Fotos auswählen", systemImage: "photo.on.rectangle")
                 }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button { showsCamera = true } label: { Label("Foto aufnehmen", systemImage: "camera") }
@@ -468,7 +470,7 @@ struct RecipeInputView: View {
             Text("Fotos des Rezepts")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            if showsPhotoLimit || RecipePhotos.remainingSlots(current: photos.count) == 0 {
+            if showsPhotoLimit || remainingSlots == 0 {
                 Text("Höchstens \(RecipePhotos.maximumCount) Fotos pro Rezept.").foregroundStyle(.secondaryText)
             } else {
                 Text("Zum Beispiel die Seiten aus einem Kochbuch oder mehrere Screenshots: bis zu \(RecipePhotos.maximumCount) Fotos, die zusammen als ein Rezept gelesen werden. Die Fotos werden verkleinert und nicht gespeichert.").foregroundStyle(.secondaryText)
