@@ -4623,5 +4623,6 @@
   "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
     "one": "%lld task without a time · %@ – over by %@",
     "other": "%lld tasks without a time · %@ – over by %@"
-  }
+  },
+  "Ordner": "Folder"
 }

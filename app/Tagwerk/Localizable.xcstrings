@@ -5072,6 +5072,7 @@
       }
     },
     "+%lld": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5082,6 +5083,7 @@
       }
     },
     "+%lld offen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -24295,6 +24297,7 @@
       }
     },
     "Keine Einträge": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -31139,12 +31142,11 @@
       }
     },
     "Ordner": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folders"
+            "value": "Folder"
           }
         }
       }
