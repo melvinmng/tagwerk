@@ -32,7 +32,7 @@ class FinanceCalculatorUITestCase: FinanceUITestCase {
 }
 
 final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
-    func testSavingsPlanReferenceCase() {
+    func testSavingsPlanReferenceCase() throws {
         openCalculator("savingsPlan")
         typeValue("200", field: "monthlyRate")
         typeValue("20", field: "years")
@@ -42,6 +42,7 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("deposits", beginsWith: "48.000,00")
         amount("realValue", beginsWith: "61.030,24")
         XCTAssertFalse(app.staticTexts["financeCalculator.result.tax"].exists)
+        try Self.exportLayout(app, screen: "Finanzen › Sparplan")
     }
 
     func testSavedLoanReopensWithTheReferenceValues() {
@@ -65,13 +66,38 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         amount("neededAmount", beginsWith: "1.485,95")
     }
 
-    func testInvestmentReferenceCase() {
+    func testSavingsGoalCalculator() throws {
+        openCalculator("savingsGoal")
+        let goal = app.textFields["financeCalculator.field.target"].firstMatch
+        XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Finanzen › Sparzielrechner", for: [.textClipped])
+    }
+
+    func testAnnualPaymentsShowAllYearsOnRequest() throws {
+        openCalculator("investment")
+        typeValue("4", field: "years")
+        let toggle = app.switches["financeCalculator.annualPayments"].firstMatch
+        scrollTo(toggle)
+        flip(toggle)
+        let show = app.buttons["Alle Jahre anzeigen"].firstMatch
+        scrollTo(show)
+        show.tap()
+        let first = app.textFields["financeCalculator.cashFlow.1"].firstMatch
+        scrollTo(first)
+        let last = app.textFields["financeCalculator.cashFlow.4"].firstMatch
+        scrollTo(last)
+        XCTAssertTrue(last.isHittable)
+        try Self.exportLayout(app, screen: "Finanzen › Jahreswerte")
+    }
+
+    func testInvestmentReferenceCase() throws {
         openCalculator("investment")
         typeValue("10000", field: "purchase")
         typeValue("3000", field: "surplus")
         typeValue("4", field: "years")
         typeValue("4", field: "discountRate")
         amount("netPresentValue", beginsWith: "889,69")
+        try Self.exportLayout(app, screen: "Finanzen › Investitionsrechnung")
     }
 
     func testSimplifiedTaxIsOptionalAndChangesTheSavingsResult() {

@@ -15,6 +15,37 @@ struct FinanceHeadlineAmount: View {
     }
 }
 
+/// Keep the entire amount on one line beside the title when possible. The pencil belongs to
+/// the edit action, never to the independent inclusion switch underneath a planned item.
+struct FinanceEntryHeading: View {
+    let title: String
+    let amount: String
+
+    var body: some View {
+        let name = Text(verbatim: title).font(.headline)
+        let value = Text(verbatim: amount).font(.body.monospacedDigit().weight(.medium))
+        let edit = Image(systemName: "pencil").font(.subheadline)
+            .foregroundStyle(.secondaryText).accessibilityHidden(true)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                name.fixedSize()
+                Spacer(minLength: 0)
+                value.fixedSize()
+                edit
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    name.fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    edit
+                }
+                value.fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+}
+
 /// One account on the overview: name, a line that says what kind of money it is and when the balance was written, and the balance.
 /// A tap opens the history. VoiceOver reads one sentence ("Studienkredit, Schulden, minus 3.200,00 Euro, Stand vom 10. Dezember");
 /// with a large text the amount moves below the name and is never shortened.

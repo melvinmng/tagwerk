@@ -19,6 +19,7 @@ struct FinanceGoalsPage: View {
                 }
                 ForEach(model.store.goals(), id: \.id) { goal in
                     Button { sheet = Sheet(recordID: goal.id) } label: { row(goal, model: model) }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("financeGoals.goal.\(goal.title)")
                         .swipeActions {
                             Button(role: .destructive) { model.store.deleteGoal(goal.id, undo: environment.undo) } label: { Label("Löschen", systemImage: "trash") }
@@ -43,11 +44,10 @@ struct FinanceGoalsPage: View {
     private func row(_ goal: FinanceGoalRecord, model: FinanceModel) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             let tracked = model.trackedGoal(goal)
-            Text(verbatim: goal.title).font(.headline)
-            if let tracked { goalStatus(tracked.status) }
+            FinanceEntryHeading(title: goal.title, amount: FinanceText.amount(goal.targetCents))
             if let date = FinanceDay(key: goal.targetDayKey) {
-                Text("\(FinanceText.amount(goal.targetCents)) bis \(FinanceText.fullDate(date, calendar: model.calendar))")
-                    .foregroundStyle(.secondaryText)
+                Text("bis \(FinanceText.fullDate(date, calendar: model.calendar))")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
             }
             if let tracked {
                 // ProgressView expects a floating-point fraction, never a floating-point amount.
@@ -55,13 +55,24 @@ struct FinanceGoalsPage: View {
                     Text(verbatim: tracked.progress.formatted(.percent.precision(.fractionLength(0))))
                 }
                 Text("\(FinanceText.forecastAmount(tracked.saved)) bisher gespart")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
                 if !tracked.status.isReached && !tracked.status.isDue {
                     Text("\(FinanceText.forecastAmount(tracked.status.requiredPerMonth)) je Monat nötig")
-                    LabeledContent("Monatlich geplant", value: FinanceText.forecastAmount(tracked.assignedPerMonth))
+                        .font(.subheadline.monospacedDigit())
+                    AdaptiveValueRow {
+                        Text("Monatlich geplant")
+                    } value: {
+                        Text(verbatim: FinanceText.forecastAmount(tracked.assignedPerMonth)).monospacedDigit()
+                    }
+                    .font(.subheadline)
                 }
+                goalStatus(tracked.status).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 4)
+        .multilineTextAlignment(.leading)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder private func goalStatus(_ status: SavingsGoalStatus) -> some View {

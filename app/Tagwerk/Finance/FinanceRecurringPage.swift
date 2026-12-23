@@ -37,8 +37,9 @@ struct FinanceRecurringPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { sheet = Sheet(recordID: nil) } label: { Label("Posten hinzufügen", systemImage: "plus.circle") }
-                    .accessibilityIdentifier("financeRecurring.add")
+                AddToolbarButton(title: "Posten hinzufügen", identifier: "financeRecurring.add") {
+                    sheet = Sheet(recordID: nil)
+                }
             }
         }
         .sheet(item: $sheet) { FinanceRecurringSheet(recordID: $0.recordID) }
@@ -49,8 +50,7 @@ struct FinanceRecurringPage: View {
             sheet = Sheet(recordID: record.id)
         } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: record.title).font(.headline)
-                Text(verbatim: FinanceText.amount(record.amountCents)).monospacedDigit()
+                FinanceEntryHeading(title: record.title, amount: FinanceText.amount(record.amountCents))
                 let monthly = model.monthlyAmount(for: record)
                 if !record.isPaused && monthly.cents != Int64(record.amountCents) {
                     Text("Ø \(FinanceText.forecastAmount(monthly)) je Monat").font(.subheadline)
@@ -61,6 +61,7 @@ struct FinanceRecurringPage: View {
                     .font(.footnote).foregroundStyle(.secondaryText)
             }
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("financeRecurring.item.\(record.title)")
         .swipeActions {
             Button(role: .destructive) { delete(record, model: model) } label: { Label("Löschen", systemImage: "trash") }

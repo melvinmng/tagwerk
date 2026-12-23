@@ -138,6 +138,7 @@ struct FinanceCalculatorPage: View {
             money(.residual)
             percent(.discountRate)
             Toggle("Je Jahr eintragen", isOn: $draft.usesAnnualPayments)
+                .accessibilityIdentifier("financeCalculator.annualPayments")
             if draft.usesAnnualPayments, let years = Int(draft.fields[.years, default: ""]), (1...40).contains(years) {
                 CashFlowSeriesEditor(years: years, surplus: draft.fields[.surplus] ?? "",
                                      residual: draft.fields[.residual] ?? "", annualPayments: $draft.annualPayments)
@@ -348,12 +349,15 @@ struct FinanceResultAmount: View {
     }
 
     var body: some View {
-        LabeledContent {
+        AdaptiveValueRow {
+            Text(title).fixedSize(horizontal: false, vertical: true)
+        } value: {
             Text(verbatim: FinanceText.calculatorMoney(value))
-                .monospacedDigit()
+                .font(.body.monospacedDigit().weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(FinanceText.spokenAmount(Int(value.cents)))
                 .accessibilityIdentifier("financeCalculator.result.\(key)")
-        } label: { Text(title) }
+        }
     }
 }
 
@@ -380,8 +384,16 @@ struct CashFlowSeriesEditor: View {
         let active = all.filter { added.contains($0) || !(annualPayments[$0] ?? "").isEmpty }
         let available = all.filter { !active.contains($0) }
         VStack(alignment: .leading, spacing: 6) {
-            LabeledContent("Jahresüberschuss", value: amount(surplus).map { FinanceText.amount($0) } ?? "–")
-            LabeledContent("Restwert", value: amount(residual).map { FinanceText.amount($0) } ?? "–")
+            AdaptiveValueRow {
+                Text("Jahresüberschuss")
+            } value: {
+                Text(verbatim: amount(surplus).map { FinanceText.amount($0) } ?? "–").monospacedDigit()
+            }
+            AdaptiveValueRow {
+                Text("Restwert")
+            } value: {
+                Text(verbatim: amount(residual).map { FinanceText.amount($0) } ?? "–").monospacedDigit()
+            }
             Text("Leere Felder übernehmen den Jahresüberschuss und im letzten Jahr den Restwert.")
                 .font(.footnote).foregroundStyle(.secondaryText)
         }

@@ -27,7 +27,7 @@ struct PercentField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if typeSize.isAccessibilitySize {
+            if typeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 4) {
                     title
                     field
@@ -69,6 +69,8 @@ struct PercentField: View {
             TextField(text: $text, prompt: Text(verbatim: "0")) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(minHeight: 44)
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
                 .accessibilityIdentifier(identifier)

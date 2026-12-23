@@ -34,7 +34,7 @@ struct MoneyField: View {
         let isTypingNegativeAmount = isFocused && allowsNegative && (trimmed == "\u{2212}" || trimmed == "-")
         let showsError = !isTypingNegativeAmount && Self.isInvalid(trimmed, allowsNegative: allowsNegative, locale: locale)
         VStack(alignment: .leading, spacing: 4) {
-            if typeSize.isAccessibilitySize {
+            if typeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 4) {
                     title
                     field
@@ -76,6 +76,8 @@ struct MoneyField: View {
             TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00")) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .frame(minHeight: 44)
                 .focused($isFocused)
                 .keyboardDoneButton(focus: $isFocused)
                 .accessibilityIdentifier(identifier)
