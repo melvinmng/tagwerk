@@ -10,6 +10,12 @@ struct DayPanelTextTests {
     let tomorrow = PlanDay(year: 2026, month: 11, day: 19)
     let friday = PlanDay(year: 2026, month: 11, day: 20)
 
+    @Test func shortViewportsKeepTheTaskPanelHeaderInReach() {
+        #expect(DayPanelLayout.listHeight(viewport: 800, header: 52) == 360)
+        #expect(DayPanelLayout.listHeight(viewport: 230, header: 110) == 104)
+        #expect(DayPanelLayout.listHeight(viewport: 0, header: 52) == 0)
+    }
+
     @Test func commitTitle_today_tomorrow_later() {
         #expect(DayPanelText.commitTitle(day: today, today: today, calendar: calendar) == "Heute")
         #expect(DayPanelText.commitTitle(day: tomorrow, today: today, calendar: calendar) == "Morgen")

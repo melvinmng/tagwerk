@@ -153,8 +153,8 @@ struct UnplannedDrawer: View {
     private func row(_ task: TaskItem) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).lineLimit(2)
-                HStack(spacing: 6) {
+                Text(task.title).fixedSize(horizontal: false, vertical: true)
+                WrappingRowLayout(spacing: 6) {
                     if let due = task.due {
                         Text(DueText.text(due, now: model.now(), calendar: model.calendar))
                     }
@@ -170,7 +170,7 @@ struct UnplannedDrawer: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus.circle.fill").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                Image(systemName: "plus.circle.fill").font(.title3).minimumTapTarget()
             }
             .accessibilityLabel("Auf einen Tag einplanen")
             .accessibilityValue(task.title)

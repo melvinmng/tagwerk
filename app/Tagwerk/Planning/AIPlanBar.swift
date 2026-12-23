@@ -35,11 +35,20 @@ struct AIPlanBar: View {
                 content
             }
             .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(isPeriodPanel ? 12 : 0)
+            .background(isPeriodPanel ? Color(.secondarySystemGroupedBackground) : .clear,
+                        in: RoundedRectangle(cornerRadius: 16))
             .sheet(isPresented: $showsResult) { PlanResultSheet(scope: scope) }
             .sheet(item: Binding(get: { discussedBatch.map(DiscussedBatch.init) }, set: { discussedBatch = $0?.id })) { batch in
                 PlanBatchConversationSheet(batchID: batch.id)
             }
         }
+    }
+
+    /// The idle period action is its own surface. Only messages and multi-row results need a panel.
+    private var isPeriodPanel: Bool {
+        scope != .day && (!environment.ai.isSignedIn || planner.state != .idle || planner.notice != nil || !batches.isEmpty)
     }
 
     private var statusLayout: AnyLayout {

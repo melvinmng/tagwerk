@@ -17,11 +17,11 @@ struct MonthView: View {
 
     var body: some View {
         ScrollView {
-            AIPlanBar(scope: .month)
-                .padding(12)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-                .padding(.horizontal)
-                .padding(.bottom, 8)
+            if model.days.contains(where: { !$0.isPast }) {
+                AIPlanBar(scope: .month)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+            }
             // The container wraps only the grid: the vertical scroll view stays the one the navigation bar tracks, and the
             // swipe over the day below keeps stepping the selected day.
             PagedContainer(canGoBack: true, canGoForward: true, isLocked: false, contentID: { model.days.first?.day },
@@ -112,46 +112,18 @@ struct MonthView: View {
         Button("Arbeitszeit an diesem Tag …", systemImage: "clock") { hoursDay = day }
     }
 
-    private func suggestionSymbol(_ plan: DayPlan) -> String {
-        if plan.suggestions.contains(where: { $0.kind == .dayChange }) { return "clock.badge" }
-        if plan.suggestions.contains(where: { $0.kind == .move }) { return "arrow.uturn.right" }
-        return "sparkles"
-    }
-
     private func cell(_ plan: DayPlan) -> some View {
-        let inMonth = plan.day.month == model.anchor.month
         let hasDeadline = !plan.deadlines.isEmpty
         let selected = plan.day == model.monthSelection
-        let today = plan.day == model.today
-        return VStack(spacing: 4) {
-            Text("\(plan.day.day)")
-                .font(.callout.weight(today || selected ? .bold : .regular))
-                .monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.65)
-                .foregroundStyle(hasDeadline ? Color.redText : (inMonth ? Color.primary : Color.secondaryText))
-            HStack(spacing: 3) {
-                if hasDeadline { Image(systemName: "flag.fill").foregroundStyle(.redText) }
-                if !plan.suggestions.isEmpty {
-                    Image(systemName: suggestionSymbol(plan)).foregroundStyle(.assistantAccent)
-                }
-                CapacityBar(capacity: plan.capacity).frame(maxWidth: 26)
-            }
-            .font(.system(size: 10, weight: .semibold))
-            .frame(height: 12)
-            .padding(.horizontal, 3)
-        }
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .contentShape(Rectangle())
-        .background(selected ? Color.accentColor.opacity(0.14) : (hasDeadline ? Color.red.opacity(0.08) : .clear),
-                    in: RoundedRectangle(cornerRadius: 10))
-        .overlay {
-            if today { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2) }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(plan.day.startDate(in: model.calendar).formatted(date: .complete, time: .omitted))
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityValue(hasDeadline ? String(localized: "Deadline, \(CapacityText.summaryWithUntimed(plan.capacity))")
-                            : CapacityText.summaryWithUntimed(plan.capacity))
+        let capacity = CapacityText.summaryWithUntimed(plan.capacity)
+        let description = hasDeadline ? String(localized: "Deadline, \(capacity)") : capacity
+        let details = plan.suggestions.isEmpty ? description : description + ", " + String(localized: "\(plan.suggestions.count) Vorschläge")
+        return MonthDateCell(day: plan.day, inMonth: plan.day.month == model.anchor.month, today: plan.day == model.today,
+                             selected: selected, plan: plan)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(plan.day.startDate(in: model.calendar).formatted(date: .complete, time: .omitted))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(details)
     }
 }
 
@@ -174,34 +146,23 @@ private struct MonthDayDetail: View {
                     .foregroundStyle(CapacityText.isOverloaded(plan.capacity) ? Color.redText : Color.secondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            ForEach(plan.deadlines) { deadline in
+            let content = model.weekContent(for: plan)
+            ForEach(content.deadlines) { deadline in
                 DeadlineLine(deadline: deadline)
                     .deadlineInteractions(deadline, model: model, actions: deadlineActions)
             }
-            // All-day events of deadline calendars already appear as deadlines above.
-            ForEach((model.allDayEvents(for: plan) + (plan.events + plan.blocks).filter { !$0.isAllDay })
-                .sorted { $0.start < $1.start }) { event in
-                Button { onOpenEvent(event) } label: {
-                    let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
-                    layout {
-                        Text(event.isAllDay ? String(localized: "ganztägig") : event.start.formatted(date: .omitted, time: .shortened))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(minWidth: 64, alignment: .leading)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(event.title).fixedSize(horizontal: false, vertical: true)
-                            if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
-                                EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)
-                            }
-                        }
-                    }
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+            ForEach(content.allDay) { event in
+                Button { onOpenEvent(event) } label: { eventLabel(event) }
+                    .buttonStyle(.plain)
+            }
+            ForEach(content.timed) { entry in
+                if let deadline = entry.deadline {
+                    eventLabel(entry.event, deadline: deadline)
+                        .deadlineInteractions(deadline, model: model, actions: deadlineActions)
+                } else {
+                    Button { onOpenEvent(entry.event) } label: { eventLabel(entry.event) }
+                        .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             ForEach(plan.assigned) { task in
                 Button { onOpenTask(task.id) } label: {
@@ -213,7 +174,7 @@ private struct MonthDayDetail: View {
                 .buttonStyle(.plain)
             }
             ForEach(plan.suggestions) { suggestion in SuggestionRow(suggestion: suggestion) }
-            if plan.events.isEmpty && plan.blocks.isEmpty && plan.assigned.isEmpty && plan.deadlines.isEmpty
+            if !content.hasEntries && plan.assigned.isEmpty && content.deadlines.isEmpty
                 && plan.suggestions.isEmpty {
                 Text("Nichts geplant").font(.subheadline).foregroundStyle(.secondaryText)
             }
@@ -223,6 +184,31 @@ private struct MonthDayDetail: View {
         }
         .padding(12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func eventLabel(_ event: CalendarEvent, deadline: ImportantDeadline? = nil) -> some View {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            Text(event.isAllDay ? String(localized: "ganztägig") : event.start.formatted(date: .omitted, time: .shortened))
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 64, alignment: .leading)
+            HStack(alignment: .firstTextBaseline) {
+                if let deadline {
+                    DeadlineLine(deadline: deadline)
+                } else {
+                    Text(event.title).fixedSize(horizontal: false, vertical: true)
+                }
+                if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
+                    EventReminderMarkView(mark: mark).font(.caption).layoutPriority(1)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

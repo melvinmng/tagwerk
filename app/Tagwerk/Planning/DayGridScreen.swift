@@ -2,6 +2,12 @@ import RemindersKit
 import SwiftUI
 import TagwerkCore
 
+enum DayPanelLayout {
+    static func listHeight(viewport: CGFloat, header: CGFloat) -> CGFloat {
+        min(max(0, viewport - header - 16), max(160, viewport * 0.45))
+    }
+}
+
 /// The day in the hour grid (design §13.15): its own scroll view, the "Ohne Uhrzeit" bar to drag tasks onto a
 /// time (D1), "Frei" selection (F1), merge suggestions (M1) and the lunch bar (L1).
 struct DayGridScreen<Summary: View, Header: View>: View {
@@ -79,9 +85,16 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                     Button {
                         selection = selection == nil ? [] : nil
                     } label: {
-                        (selection == nil ? Text("Auswählen") : Text("Fertig")).touchTargetLabel()
+                        if typeSize.isAccessibilitySize {
+                            if selection == nil {
+                                Label("Auswählen", systemImage: "checklist").labelStyle(.iconOnly).minimumTapTarget()
+                            } else {
+                                Label("Fertig", systemImage: "checkmark").labelStyle(.iconOnly).minimumTapTarget()
+                            }
+                        } else {
+                            (selection == nil ? Text("Auswählen") : Text("Fertig")).touchTargetLabel()
+                        }
                     }
-                    .touchTargetInset(vertical: 13)
                     .font(.subheadline)
                 }
                 canvas
@@ -303,6 +316,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var leftovers: [TaskItem] { model.leftovers(on: plan.day).filter { !toScheduleIDs.contains($0.id) } }
     private var commitTitle: String { DayPanelText.commitTitle(day: plan.day, today: model.today, calendar: model.calendar) }
 
+    /// The fixed bar must leave space to scroll the tasks, even in a short landscape window.
+    private var compactPanel: Bool {
+        typeSize.isAccessibilitySize || (scrollFrame.height > 0 && scrollFrame.height < 360)
+    }
+
     /// "Noch einzuplanen", planned tasks, "Von heute übrig", tasks due on the day and "Überfällig"; rows drag by
     /// their grip onto the grid.
     @ViewBuilder
@@ -317,6 +335,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 if panelExpanded {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
+                            if compactPanel {
+                                WrappingRowLayout(spacing: 8) { panelDetails(planned) }
+                                    .padding(.top, 8)
+                            }
                             panelSection(String(localized: "Noch einzuplanen"), toSchedule, commit: nil)
                             panelSection(String(localized: "Ohne Uhrzeit"), planned, commit: nil)
                             leftoverSection
@@ -336,7 +358,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                         .padding(.bottom, 8)
                     }
                     .scrollDisabled(dragging)
-                    .frame(maxHeight: max(160, scrollFrame.height * 0.45))
+                    .frame(maxHeight: DayPanelLayout.listHeight(viewport: scrollFrame.height, header: panelTitleHeight))
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelBodyHeight = $0 }
                     .opacity(dragging ? 0 : 1)
@@ -359,16 +381,23 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     }
 
     private func panelHeader(_ planned: [TaskItem]) -> some View {
-        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(WrappingRowLayout(spacing: 6))
-        return Button {
+        Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
             HStack(spacing: 6) {
-                layout {
-                    panelHeaderLabels(count: planned.count, minutes: minutes)
+                WrappingRowLayout(spacing: 8) {
+                    Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+                    if compactPanel {
+                        if !overdueToday.isEmpty {
+                            overdueCount
+                        } else if !followUps.isEmpty {
+                            followUpCount
+                        } else if !planned.isEmpty {
+                            Text(planned.count.formatted()).font(.caption).foregroundStyle(.secondaryText)
+                        }
+                    } else {
+                        panelDetails(planned)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -385,9 +414,18 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         .accessibilityHint(panelExpanded ? "Liste einklappen" : "Liste aufklappen")
     }
 
+    private var overdueCount: some View {
+        Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+    }
+
+    private var followUpCount: some View {
+        Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
+    }
+
     @ViewBuilder
-    private func panelHeaderLabels(count: Int, minutes: Int) -> some View {
-        Text("Ohne Uhrzeit").font(.subheadline.weight(.semibold))
+    private func panelDetails(_ planned: [TaskItem]) -> some View {
+        let count = planned.count
+        let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
         if count > 0 {
             Text(minutes > 0 ? "\(count) · \(CapacityText.duration(minutes))" : "\(count)")
                 .font(.subheadline.monospacedDigit()).foregroundStyle(.secondaryText)
@@ -399,15 +437,11 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         if !openToday.isEmpty {
             Text("\(openToday.count) offen").font(.caption).foregroundStyle(.secondaryText)
         }
-        if !followUps.isEmpty {
-            Text(DayWaitingText.panelSummary(count: followUps.count)).font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-        }
+        if !followUps.isEmpty && (!compactPanel || !overdueToday.isEmpty) { followUpCount }
         if !leftovers.isEmpty {
             Text("\(leftovers.count) von heute").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
         }
-        if !overdueToday.isEmpty {
-            Text("\(overdueToday.count) überfällig").font(.caption.weight(.semibold)).foregroundStyle(.orangeText)
-        }
+        if !overdueToday.isEmpty && !compactPanel { overdueCount }
     }
 
     /// What the row button does: commit the task to the shown day, or move it there with its blocks (leftovers).
@@ -431,9 +465,12 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private var leftoverSection: some View {
         let tasks = leftovers
         if !tasks.isEmpty {
-            HStack {
-                Text("Von heute übrig").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
-                Spacer()
+            let layout = typeSize >= .xxLarge
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout())
+            layout {
+                Text("Von heute übrig").font(.caption.weight(.semibold)).foregroundStyle(.secondaryText)
+                if typeSize < .xxLarge { Spacer(minLength: 0) }
                 Button(DayPanelText.moveAllTitle(day: plan.day, today: model.today, calendar: model.calendar)) {
                     let day = plan.day
                     Task { await model.moveTasks(tasks.map(\.id), to: day) }

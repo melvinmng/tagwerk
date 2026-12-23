@@ -48,15 +48,13 @@ struct WeekView: View {
 
     private var weekList: some View {
         List {
-            // The AI bar as its own card under the header (mockup V1), like in the month.
-            Section {
-                AIPlanBar(scope: .week)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            if model.days.contains(where: { !$0.isPast }) {
+                Section {
+                    AIPlanBar(scope: .week)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
             }
             let marks = model.currentExtras
             ForEach(model.days) { plan in
@@ -165,12 +163,18 @@ struct DeadlineLine: View {
     let deadline: ImportantDeadline
 
     var body: some View {
-        HStack(spacing: 6) {
-            Label(deadline.title, systemImage: deadline.kind == .epic ? "diamond.fill" : "flag.fill")
-                .foregroundStyle(.redText).font(.subheadline)
-            if deadline.kind == .markedEvent { DeadlineBadge(text: String(localized: "markiert")) }
-            Spacer(minLength: 0)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: deadline.kind == .epic ? "diamond.fill" : "flag.fill")
+                .font(.caption).foregroundStyle(.redText)
+                .accessibilityLabel("Deadline")
+            VStack(alignment: .leading, spacing: 3) {
+                Text(deadline.title).font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if deadline.kind == .markedEvent { DeadlineBadge(text: String(localized: "markiert")) }
+            }
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }
