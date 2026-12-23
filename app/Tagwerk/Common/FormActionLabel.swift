@@ -5,15 +5,17 @@ struct FormActionLabel: View {
     private let title: String
     private let symbol: String
     private let destructive: Bool
+    private let tint: Color
 
-    init(_ title: LocalizedStringResource, systemImage: String, destructive: Bool = false) {
-        self.init(verbatim: String(localized: title), systemImage: systemImage, destructive: destructive)
+    init(_ title: LocalizedStringResource, systemImage: String, destructive: Bool = false, tint: Color = .accentColor) {
+        self.init(verbatim: String(localized: title), systemImage: systemImage, destructive: destructive, tint: tint)
     }
 
-    init(verbatim title: String, systemImage: String, destructive: Bool = false) {
+    init(verbatim title: String, systemImage: String, destructive: Bool = false, tint: Color = .accentColor) {
         self.title = title
         self.symbol = systemImage
         self.destructive = destructive
+        self.tint = tint
     }
 
     var body: some View {
@@ -21,7 +23,7 @@ struct FormActionLabel: View {
             Image(systemName: symbol)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(width: 26)
-                .foregroundStyle(destructive ? Color.redText : Color.accentColor)
+                .foregroundStyle(destructive ? Color.redText : tint)
                 .accessibilityHidden(true)
             WrappingTextLabel(text: title, color: destructive ? UIColor(Color.redText) : .label)
         }

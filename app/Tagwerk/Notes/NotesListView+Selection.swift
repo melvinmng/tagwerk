@@ -27,7 +27,18 @@ extension NotesListView {
     }
 
     /// "Angeheftet", "Heute", "Letzte 7 Tage" or the month and year ("Oktober 2026").
-    static func groupTitle(_ group: NoteDateGroups.Group, calendar: Calendar, locale: Locale = .current) -> String {
+    static func groupTitle(_ group: NoteDateGroups.Group, calendar: Calendar, locale: Locale = .current,
+                           order: NoteSortOrder? = nil) -> String {
+        let period = periodTitle(group, calendar: calendar, locale: locale)
+        if case .pinned = group { return period }
+        switch order {
+        case .modified: return String(localized: "Bearbeitet · \(period)", locale: locale)
+        case .created: return String(localized: "Erstellt · \(period)", locale: locale)
+        case .title, nil: return period
+        }
+    }
+
+    private static func periodTitle(_ group: NoteDateGroups.Group, calendar: Calendar, locale: Locale) -> String {
         switch group {
         case .pinned: return String(localized: "Angeheftet")
         case .today: return String(localized: "Heute")

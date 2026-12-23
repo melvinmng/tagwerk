@@ -131,20 +131,13 @@ struct FollowUpBar<Exchange: View>: View {
             ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 4))
         return layout {
-            ZStack(alignment: .leading) {
-                if text.isEmpty {
-                    WrappingTextLabel(text: String(localized: placeholder), color: UIColor(Color.secondaryText))
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+            WrappingFieldPrompt(placeholder, isEmpty: text.isEmpty) {
                 TextField("", text: $text)
-                    .accessibilityLabel(Text(placeholder))
                     .accessibilityIdentifier("followUp.message")
                     .focused(isFocused)
                     .submitLabel(.send)
                     .onSubmit { send(text) }
                     .disabled(availability != .available)
-                    .frame(minHeight: 44)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)

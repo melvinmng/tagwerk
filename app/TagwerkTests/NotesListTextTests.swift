@@ -88,9 +88,29 @@ struct NotesListTextTests {
         #expect(footer(free) == "heute 08:12")
     }
 
-    @Test func listFootnote_staysTrueOnceThoughtsCanBeSent() {
-        #expect(NotesListView.listFootnote ==
-                "Notizen liegen nur auf diesem iPhone. An ChatGPT geht eine Brain-Dump-Notiz nur, wenn du bei ihr auf „Vorschläge holen“ tippst, und eine Notiz nur, wenn du sie bei „Rezept hinzufügen“ als Quelle wählst.")
+    @Test func footnoteDistinguishesPrivateFoldersFromOptionalSharing() {
+        let id = UUID()
+        let privateText = NotesListView.listFootnote(scope: .folder(id), privateFolderIDs: [id])
+        #expect(privateText == "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.")
+        let publicText = NotesListView.listFootnote(scope: .all, privateFolderIDs: [id])
+        #expect(publicText.contains("„Notizen mit ChatGPT“"))
+        #expect(publicText.contains("Private Ordner bleiben ausgeschlossen."))
+        #expect(NotesListView.listFootnote(scope: .folder(UUID()), privateFolderIDs: [id]) == publicText)
+    }
+
+    @Test func recipesSummarizeOnlyTheAvailableSections() {
+        let one = "# Suppe\nPortionen: 1\n## Zutaten\n- Wasser\n## Zubereitung\n1. Aufkochen"
+        let two = "# Salat\n## Zutaten\n- Salat\n- Gurke"
+        #expect(NotesListView.notePreview(one, isRecipeFolder: true) == "1 Portion · 1 Zutat · 1 Schritt")
+        #expect(NotesListView.notePreview(two, isRecipeFolder: true) == "2 Zutaten")
+        #expect(NotesListView.notePreview(one, isRecipeFolder: false) == NoteText.preview(one))
+        #expect(NotesListView.notePreview("Idee\nMittagessen", isRecipeFolder: true) == "Mittagessen")
+    }
+
+    @Test func datedEntriesDistinguishTheEntryDateFromTheListOrder() {
+        #expect(NotesListView.groupTitle(.today, calendar: calendar, order: .modified) == "Bearbeitet · Heute")
+        #expect(NotesListView.groupTitle(.today, calendar: calendar, order: .created) == "Erstellt · Heute")
+        #expect(NotesListView.groupTitle(.pinned, calendar: calendar, order: .modified) == "Angeheftet")
     }
 
     // MARK: Fixed folders (P5)

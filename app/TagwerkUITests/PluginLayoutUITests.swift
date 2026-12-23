@@ -46,10 +46,19 @@ final class PluginLayoutUITests: UITestCase {
     func testMorning() throws { try inspect("Tagesstart") }
     func testEvening() throws { try inspect("Tagesabschluss") }
     func testNotes() throws { try inspect("Notizen") }
-    func testRecipes() throws { try inspect("Rezepte") }
+    func testRecipes() throws {
+        try inspect("Rezepte")
+        let recipe = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Demo Linsensuppe")).firstMatch
+        XCTAssertTrue(recipe.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(recipe.label.contains("4 Portionen · 5 Zutaten · 2 Schritte"))
+    }
     func testFinance() throws { try inspect("Finanzen") }
     func testFriends() throws { try inspect("Freunde") }
-    func testJournal() throws { try inspect("Journal", title: "Tagebuch mit Gott") }
+    func testJournal() throws {
+        try inspect("Journal", title: "Tagebuch mit Gott")
+        XCTAssertTrue(app.buttons["Heute schreiben"].firstMatch.isHittable)
+        XCTAssertTrue(app.staticTexts["Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet."].firstMatch.exists)
+    }
     func testBibleStudy() throws { try inspect("Bible Study", title: "Bible Study starten") }
 
     func testShopping() throws {

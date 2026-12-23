@@ -4679,5 +4679,15 @@
   "%@ Mio. €": "€%@m",
   "1 weitere Person zeigen": "Show 1 more person",
   "%lld weitere Personen zeigen": "Show %lld more people",
-  "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": "After a meeting or call, Tagwerk reminds you again after the selected interval. For messages, it uses a quarter of that time. You can adjust the interval for each person."
+  "Nach einem Treffen oder Telefonat erinnert dich Tagwerk nach dem gewählten Zeitraum erneut. Für Nachrichten gilt ein Viertel dieser Zeit. Du kannst den Abstand für jede Person einzeln ändern.": "After a meeting or call, Tagwerk reminds you again after the selected interval. For messages, it uses a quarter of that time. You can adjust the interval for each person.",
+  "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.": "Notes in this private folder are never sent to ChatGPT.",
+  "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.": "The assistant can access notes only when “Notes with ChatGPT” is enabled. You can also share specific content for suggestions, recipes or translations. Private folders are always excluded.",
+  "Bearbeitet · %@": "Edited · %@",
+  "Erstellt · %@": "Created · %@",
+  "1 Portion": "1 serving",
+  "%lld Portionen": "%lld servings",
+  "1 Zutat": "1 ingredient",
+  "%lld Zutaten": "%lld ingredients",
+  "1 Schritt": "1 step",
+  "%lld Schritte": "%lld steps"
 }

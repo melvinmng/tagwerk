@@ -2821,6 +2821,16 @@
         }
       }
     },
+    "%lld Portionen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld servings"
+          }
+        }
+      }
+    },
     "%lld Posten · %@ Fixkosten je Monat": {
       "localizations": {
         "en": {
@@ -2877,6 +2887,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Schritte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld steps"
           }
         }
       }
@@ -3357,6 +3377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld time blocks displaced"
+          }
+        }
+      }
+    },
+    "%lld Zutaten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ingredients"
           }
         }
       }
@@ -5463,12 +5493,32 @@
         }
       }
     },
+    "1 Portion": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 serving"
+          }
+        }
+      }
+    },
     "1 Posten · %@ Fixkosten je Monat": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 item · %@ monthly fixed costs"
+          }
+        }
+      }
+    },
+    "1 Schritt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 step"
           }
         }
       }
@@ -5569,6 +5619,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 time block displaced"
+          }
+        }
+      }
+    },
+    "1 Zutat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ingredient"
           }
         }
       }
@@ -9938,6 +9998,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Edited"
+          }
+        }
+      }
+    },
+    "Bearbeitet · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited · %@"
           }
         }
       }
@@ -17511,6 +17581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Created"
+          }
+        }
+      }
+    },
+    "Erstellt · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Created · %@"
           }
         }
       }
@@ -30304,7 +30384,18 @@
         }
       }
     },
+    "Notizen in diesem privaten Ordner werden nicht an ChatGPT gesendet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes in this private folder are never sent to ChatGPT."
+          }
+        }
+      }
+    },
     "Notizen liegen nur auf diesem iPhone. An ChatGPT geht eine Brain-Dump-Notiz nur, wenn du bei ihr auf „Vorschläge holen“ tippst, und eine Notiz nur, wenn du sie bei „Rezept hinzufügen“ als Quelle wählst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30712,6 +30803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only me"
+          }
+        }
+      }
+    },
+    "Nur mit „Notizen mit ChatGPT“ kann der Assistent auf Notizen zugreifen. Du kannst einzelne Inhalte auch für Vorschläge, Rezepte oder Übersetzungen freigeben. Private Ordner bleiben ausgeschlossen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The assistant can access notes only when “Notes with ChatGPT” is enabled. You can also share specific content for suggestions, recipes or translations. Private folders are always excluded."
           }
         }
       }
