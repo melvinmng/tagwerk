@@ -63,9 +63,11 @@ struct AIPlanBar: View {
     private var content: some View {
         if !environment.ai.isSignedIn {
             HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                WrappingTextLabel(text: String(localized: "Mit ChatGPT planen: in Einstellungen › KI anmelden"),
-                                  style: .subheadline, color: UIColor(named: "TextSecondary") ?? .label)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "sparkles").foregroundStyle(.assistantAccent).accessibilityHidden(true)
+                }
+                WrappingTextLabel(text: String(localized: "KI-Planung · Anmelden unter Einstellungen › KI"),
+                                  style: .caption1, color: UIColor(Color.secondaryText))
             }
         } else if planner.isPlanning {
             statusLayout {

@@ -311,7 +311,7 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         }
         // When the waiting task is last, the large multiline footer straddles the tab bar.
         // Show the preceding task alongside the waiting task in this layout.
-        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "„Heute“ legt")).firstMatch
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Tippe auf „Heute“")).firstMatch
         let bottom = app.tabBars.firstMatch.frame.minY
         if footer.exists, footer.frame.minY < bottom, footer.frame.maxY > bottom {
             dragPageSlowly(by: bottom - 16 - waitingBadge.frame.maxY)

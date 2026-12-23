@@ -4661,5 +4661,12 @@
   "Als Deadline %lld": "Shown as deadlines %lld",
   "Notiz mit ChatGPT auswerten": "Analyze note with ChatGPT",
   "Mit ChatGPT schätzen": "Estimate with ChatGPT",
-  "Etikett mit ChatGPT lesen": "Read label with ChatGPT"
+  "Etikett mit ChatGPT lesen": "Read label with ChatGPT",
+  "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Today”, then drag the task into the time grid.",
+  "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Tomorrow”, then drag the task into the time grid.",
+  "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.": "Tap “Schedule”, then drag the task into the time grid.",
+  "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.": "In the task menu, tap “Today” under “Schedule”.",
+  "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.": "In the task menu, tap “Tomorrow” under “Schedule”.",
+  "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": "Choose a day under “Schedule” in the task menu.",
+  "KI-Planung · Anmelden unter Einstellungen › KI": "AI planning · Sign in under Settings › AI"
 }

@@ -193,17 +193,24 @@ struct DayView: View {
                 overviewDay = expanded ? nil : day
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "square.grid.2x2").foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                    }
                     WrappingTextLabel(text: String(localized: "Tagesübersicht"), style: .subheadline, bold: true)
-                    Spacer(minLength: 0)
                     Image(systemName: expanded ? "chevron.up" : "chevron.down")
                         .font(.caption.bold()).foregroundStyle(.secondaryText)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 14)
-                .frame(minHeight: 44)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Tagesübersicht")
             .accessibilityIdentifier("planning.day.overview")
             .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
             if expanded {
@@ -225,6 +232,7 @@ struct DayView: View {
                 model.showsHourGrid = showsGrid
             } label: {
                 Image(systemName: showsGrid ? "list.bullet" : "calendar.day.timeline.left")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .touchTargetLabel()
             }
             .accessibilityLabel(showsGrid ? "Als Liste zeigen" : "Als Stundenraster zeigen")
@@ -255,7 +263,7 @@ struct DayView: View {
         return List {
             Section {
                 summary(plan)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -276,6 +284,8 @@ struct DayView: View {
             TaskSections(model: model, plan: plan, onOpenTask: onOpenTask, onEditRecurring: onEditRecurring,
                          menuActions: plannedActions)
         }
+        .listSectionSpacing(.compact)
+        .contentMargins(.bottom, 28, for: .scrollContent)
         .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, isEnabled: !isPreview,
                                   openingRowID: rows.first.map { AnyHashable($0.id) }))
     }
@@ -299,6 +309,7 @@ struct DayView: View {
                              color: .gray, isRunning: remaining != nil)
             }
             .foregroundStyle(.primary)
+            .accessibilityIdentifier("planning.list.lunch")
         case .travel(let segment):
             TravelRow(segment: segment, transport: segment.transport ?? model.settings.travelTransport,
                       time: clock(segment.range.lowerBound, on: plan.day),
@@ -490,11 +501,12 @@ struct TaskSections: View {
 
     var body: some View {
         let today = model.today
-        if showsPlanned {
+        // The due section already explains how to commit the first task.
+        if showsPlanned && (!plan.assigned.isEmpty || plan.openToday.isEmpty) {
             Section {
                 if plan.assigned.isEmpty {
-                    Text(DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar))
-                        .font(.subheadline).foregroundStyle(.secondaryText)
+                    WrappingTextLabel(text: DayPanelText.emptyPlannedHint(day: plan.day, today: today, calendar: model.calendar),
+                                      style: .subheadline, color: UIColor(Color.secondaryText))
                 }
                 ForEach(plan.assigned) { task in taskRow(task, isPastDue: plan.isPastDue.contains(task.id)) }
             } header: {
@@ -532,7 +544,8 @@ struct TaskSections: View {
             } header: {
                 Text(DayPanelText.dueSectionTitle(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
             } footer: {
-                Text(DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar)).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: DayPanelText.commitFooter(day: plan.day, today: today, calendar: model.calendar),
+                                  style: .footnote, color: UIColor(Color.secondaryText))
             }
         }
         if model.showsOverdue(on: plan.day), !model.overdue.isEmpty {
@@ -582,14 +595,17 @@ struct TaskSections: View {
                 WrappingRowLayout(spacing: 6) {
                     if let recurring, recurring.minutes > 0 {
                         Text("\(CapacityText.duration(recurring.minutes)) reserviert")
-                    } else {
-                        Text(EstimateHours.text(minutes: task.estimateMinutes))
+                    } else if let minutes = task.estimateMinutes {
+                        Text(EstimateHours.text(minutes: minutes))
                     }
                     if overdue, let due = task.due {
-                        Text("fällig \(DueText.text(due, now: model.now(), calendar: model.calendar))").foregroundStyle(.redText)
+                        let date = DueText.text(due, now: model.now(), calendar: model.calendar)
+                        WrappingTextLabel(text: String(localized: "fällig \(date)"), style: .footnote,
+                                          color: UIColor(Color.redText), compact: true, bold: true)
                     } else if overdue, let planned = model.planStore.assignment(for: task.id) {
-                        Text("geplant \(planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month()))")
-                            .foregroundStyle(.orangeText)
+                        let date = planned.startDate(in: model.calendar).formatted(.dateTime.weekday(.abbreviated).day().month())
+                        WrappingTextLabel(text: String(localized: "geplant \(date)"), style: .footnote,
+                                          color: UIColor(Color.orangeText), compact: true, bold: true)
                     }
                     if let note = waitingNote(for: task) { Label(note, systemImage: "hourglass") }
                 }

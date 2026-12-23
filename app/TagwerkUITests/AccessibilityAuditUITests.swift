@@ -104,20 +104,11 @@ extension UITestCase {
     /// Both sheets are closed again at the end, so the test can go on with another tab.
     func auditBarcodeScan(_ audit: (String) throws -> Void) throws {
         tab("Erfassen")
-        // In the large text sizes the buttons of the quick entry lie below the fold of the page: drag until "Essen" can be hit.
-        // The whole button has to lie in front of the page: a button of which only a strip shows above the tab bar is "hittable", but the
-        // tap goes to its middle, behind the bar.
-        let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen"))
-        var opened = false
-        for _ in 0..<12 where !opened {
-            if let button = meal.allElementsBoundByIndex.first(where: { isClearOfBars($0) }) {
-                button.tap()
-                opened = true
-            } else {
-                dragPage(towardsTop: false)
-            }
-        }
-        XCTAssertTrue(opened, "The button Essen is not reachable by scrolling")
+        // The tab remembers its scroll position, including a previous visit to the daily balance.
+        // Quick entry is first in the log, so a missing lazy row lies above that position.
+        let meal = app.buttons.matching(NSPredicate(format: "label == %@", "Essen")).firstMatch
+        dragUntilClearOfBars(meal, towardsTopWhileAbsent: true, what: "Quick meal entry")
+        meal.tap()
         selectSegment("Meine Lebensmittel")
         let row = app.buttons[AccessibilityID.FoodLookup.scanRow].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: Self.timeout), "The row Strichcode scannen is missing")

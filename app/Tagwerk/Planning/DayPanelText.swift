@@ -85,18 +85,18 @@ enum DayPanelText {
     /// Footer of the due section in list mode.
     static func commitFooter(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         switch relation(of: day, today: today, calendar: calendar) {
-        case .today: String(localized: "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.")
-        case .tomorrow: String(localized: "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.")
-        case .later: String(localized: "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.")
+        case .today: String(localized: "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.")
+        case .tomorrow: String(localized: "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.")
+        case .later: String(localized: "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.")
         }
     }
 
     /// Shown in list mode when nothing is committed to the day yet.
     static func emptyPlannedHint(day: PlanDay, today: PlanDay, calendar: Calendar) -> String {
         switch relation(of: day, today: today, calendar: calendar) {
-        case .today: String(localized: "Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe.")
-        case .tomorrow: String(localized: "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.")
-        case .later: String(localized: "Nutze „Einplanen“ unten oder im Menü einer Aufgabe.")
+        case .today: String(localized: "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.")
+        case .tomorrow: String(localized: "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.")
+        case .later: String(localized: "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.")
         }
     }
 }

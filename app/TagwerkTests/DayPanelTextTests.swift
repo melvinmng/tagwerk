@@ -62,12 +62,12 @@ struct DayPanelTextTests {
         #expect(DayPanelText.moveAllTitle(day: tomorrow, today: today, calendar: calendar) == "Alle auf morgen")
         #expect(DayPanelText.moveAllTitle(day: friday, today: today, calendar: calendar) == "Alle einplanen")
         #expect(DayPanelText.commitFooter(day: today, today: today, calendar: calendar)
-                == "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.commitFooter(day: tomorrow, today: today, calendar: calendar)
-                == "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.commitFooter(day: friday, today: today, calendar: calendar)
-                == "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.")
+                == "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.")
         #expect(DayPanelText.emptyPlannedHint(day: tomorrow, today: today, calendar: calendar)
-                == "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.")
+                == "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.")
     }
 }

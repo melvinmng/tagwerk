@@ -23701,6 +23701,16 @@
         }
       }
     },
+    "KI-Planung · Anmelden unter Einstellungen › KI": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI planning · Sign in under Settings › AI"
+          }
+        }
+      }
+    },
     "KI-Wochenplan erstellen": {
       "extractionState": "stale",
       "localizations": {
@@ -27615,6 +27625,7 @@
       }
     },
     "Mit ChatGPT planen: in Einstellungen › KI anmelden": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30653,6 +30664,7 @@
       }
     },
     "Nutze „Einplanen“ unten oder im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30663,6 +30675,7 @@
       }
     },
     "Nutze „Heute“ unten oder „Einplanen“ im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30673,6 +30686,7 @@
       }
     },
     "Nutze „Morgen“ unten oder „Einplanen“ im Menü einer Aufgabe.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -37820,6 +37834,56 @@
         }
       }
     },
+    "Tippe auf „Einplanen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Schedule”, then drag the task into the time grid."
+          }
+        }
+      }
+    },
+    "Tippe auf „Heute“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Today”, then drag the task into the time grid."
+          }
+        }
+      }
+    },
+    "Tippe auf „Morgen“. Danach kannst du die Aufgabe ins Raster ziehen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap “Tomorrow”, then drag the task into the time grid."
+          }
+        }
+      }
+    },
+    "Tippe im Aufgabenmenü unter „Einplanen“ auf „Heute“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the task menu, tap “Today” under “Schedule”."
+          }
+        }
+      }
+    },
+    "Tippe im Aufgabenmenü unter „Einplanen“ auf „Morgen“.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the task menu, tap “Tomorrow” under “Schedule”."
+          }
+        }
+      }
+    },
     "Tippe unter „Fokusfilter“ auf „Filter hinzufügen“ und wähle „Tagwerk“.": {
       "localizations": {
         "en": {
@@ -41772,6 +41836,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose the unpacked folder here."
+          }
+        }
+      }
+    },
+    "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a day under “Schedule” in the task menu."
           }
         }
       }
@@ -47309,6 +47383,7 @@
       }
     },
     "„Einplanen“ legt die Aufgabe für diesen Tag fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -47329,6 +47404,7 @@
       }
     },
     "„Heute“ legt die Aufgabe für heute fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -47349,6 +47425,7 @@
       }
     },
     "„Morgen“ legt die Aufgabe für morgen fest; dann lässt sie sich ins Raster ziehen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
