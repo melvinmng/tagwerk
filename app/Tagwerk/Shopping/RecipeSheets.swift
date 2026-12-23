@@ -892,7 +892,7 @@ struct RecipeResultView: View {
                 .accessibilityLabel(candidate.listName)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
                 Button { editedRowID = row.id } label: { rowText(candidate, mark: draft.followUp.mark(of: row.id)) }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.plain)
                     .accessibilityHint("Öffnet die Werte der Zutat")
                     .multilineTextAlignment(.leading)
             }
@@ -920,16 +920,16 @@ struct RecipeResultView: View {
 
     private func rowText(_ candidate: RecipeImporter.Candidate, mark: ProposalMark?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(candidate.listName).foregroundStyle(.primary)
+            WrappingTextLabel(text: candidate.listName, bold: true)
             if candidate.shoppingName != nil, candidate.shoppingName != candidate.name {
                 Text("Rezept: \(candidate.name)").font(.footnote).foregroundStyle(Color.secondaryText)
             }
             // A fixed grey: the hierarchical `.secondary` takes the tint of the button around the row and fails the contrast audit.
-            Text(secondLine(candidate, quantity: RecipeImporter.listItem(for: candidate, locale: listLocale).quantity))
-                .font(.subheadline).foregroundStyle(Color.secondaryText)
+            WrappingTextLabel(text: secondLine(candidate, quantity: RecipeImporter.listItem(for: candidate, locale: listLocale).quantity),
+                              style: .subheadline, color: UIColor(Color.secondaryText))
             PreviewRowMark(mark: mark)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
 

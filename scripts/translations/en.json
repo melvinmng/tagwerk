@@ -4670,5 +4670,6 @@
   "Wähle im Aufgabenmenü unter „Einplanen“ den gewünschten Tag.": "Choose a day under “Schedule” in the task menu.",
   "KI-Planung · Anmelden unter Einstellungen › KI": "AI planning · Sign in under Settings › AI",
   "Einklappen": "Collapse",
-  "z. B. Privat": "e.g. Personal"
+  "z. B. Privat": "e.g. Personal",
+  "%lld von %lld ausgewählt · %@": "%1$lld of %2$lld selected · %3$@"
 }

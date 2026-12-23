@@ -72,7 +72,7 @@ struct ShoppingSortResultSheet: View {
                     Section("Neue Kategorien") {
                         ForEach(draft.newCategories, id: \.self) { name in
                             checkRow(isOn: !draft.deselectedCategories.contains(name)) {
-                                Text("Neue Kategorie „\(name)“ anlegen")
+                                WrappingTextLabel(text: String(localized: "Neue Kategorie „\(name)“ anlegen"))
                             } toggle: {
                                 draft.toggleCategory(name)
                             }
@@ -86,8 +86,9 @@ struct ShoppingSortResultSheet: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 checkRow(isOn: !categoryOff && !draft.deselectedItems.contains(change.id)) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(change.itemName)
-                                        Text(verbatim: "\(change.fromCategory) → \(change.toCategory)").font(.subheadline).foregroundStyle(.secondaryText)
+                                        WrappingTextLabel(text: change.itemName, bold: true)
+                                        WrappingTextLabel(text: "\(change.fromCategory) → \(change.toCategory)", style: .subheadline,
+                                                          color: UIColor(Color.secondaryText))
                                         PreviewRowMark(mark: draft.followUp.mark(of: change.id))
                                     }
                                 } toggle: {
@@ -104,7 +105,7 @@ struct ShoppingSortResultSheet: View {
                                     categoryMenu(change)
                                     if draft.hasFollowUp {
                                         Button("Mit ChatGPT zu diesem Artikel schreiben", systemImage: "sparkles") { draft.followUp.focus = change.id }
-                                            .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                                            .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.assistantAccent).minimumTapTarget()
                                     }
                                 }
                             }
@@ -118,11 +119,15 @@ struct ShoppingSortResultSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(draft.changes.isEmpty ? "Schließen" : "Verwerfen", action: onDiscard)
+                    if draft.changes.isEmpty { SheetToolbarButton(.close, action: onDiscard) }
+                    else { Button("Verwerfen", action: onDiscard) }
                 }
                 if !draft.changes.isEmpty {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Vorschlag übernehmen") { onApply(draft.selection) }.disabled(draft.selection.changes.isEmpty)
+                        Button("Vorschlag übernehmen", systemImage: "checkmark") { onApply(draft.selection) }
+                            .labelStyle(.iconOnly)
+                            .accessibilityShowsLargeContentViewer()
+                            .disabled(draft.selection.changes.isEmpty)
                     }
                 }
             }
@@ -179,10 +184,12 @@ struct ShoppingSortResultSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
-                label().foregroundStyle(.primary)
-                Spacer(minLength: 0)
+                label().frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

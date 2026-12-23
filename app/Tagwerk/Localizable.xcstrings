@@ -4146,6 +4146,7 @@
       }
     },
     "%lld von %lld Artikeln · %@": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4235,6 +4236,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld of %lld applied"
+          }
+        }
+      }
+    },
+    "%lld von %lld ausgewählt · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld selected · %3$@"
           }
         }
       }

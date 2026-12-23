@@ -92,9 +92,24 @@ struct NoteEditorView: View {
                         saveText()
                         isAddingToShopping = true
                     } label: {
-                        Label("Zutaten auf die Einkaufsliste", systemImage: "cart.badge.plus")
-                            .frame(maxWidth: .infinity, minHeight: 36)
-                    }.buttonStyle(.bordered).padding(.horizontal).background(.background)
+                        HStack(spacing: 10) {
+                            Image(systemName: "cart.badge.plus")
+                                .foregroundStyle(Color.accentColor)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .accessibilityHidden(true)
+                            WrappingTextLabel(text: String(localized: "Zutaten auf die Einkaufsliste"), style: .subheadline, bold: true)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zutaten auf die Einkaufsliste")
+                    .padding(.horizontal)
+                    .padding(.vertical, 4)
+                    .background(.background)
                 }
             }
             .navigationTitle(heading?.title ?? String(localized: "Notiz"))

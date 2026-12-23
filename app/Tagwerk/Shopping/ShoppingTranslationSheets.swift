@@ -1,7 +1,7 @@
 import SwiftUI
 import TagwerkCore
 
-/// The card above the input field after the language of the list changed (mockup SPC1a): it offers to translate the open items
+/// The card at the top of the list after the language changed (mockup SPC1a): it offers to translate the open items
 /// with ChatGPT or to leave them as they are.
 struct ShoppingTranslationCard: View {
     let offer: ShoppingTranslationModel.Offer
@@ -11,19 +11,21 @@ struct ShoppingTranslationCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            Text(offer.message ?? Self.text(language: offer.language, count: offer.openCount))
-                .font(.subheadline).foregroundStyle(.secondaryText)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { translateButton; keepButton }
-                VStack(alignment: .leading, spacing: 8) { translateButton; keepButton }
+            Text(title)
+                .font(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: offer.message ?? Self.text(language: offer.language, count: offer.openCount),
+                              style: .subheadline, color: UIColor(Color.secondaryText))
+            PairedActionLayout {
+                translateButton
+                keepButton
+            }
+            if !isSignedIn {
+                WrappingTextLabel.footnote("Anmeldung unter Einstellungen › KI")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        // A solid fill instead of a material: the audit measures text on a material against whatever scrolls behind it.
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal, 16).padding(.top, 8)
+        .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
     }
 
@@ -41,17 +43,30 @@ struct ShoppingTranslationCard: View {
 
     private var translateButton: some View {
         Button(action: onTranslate) {
-            VStack(spacing: 2) {
-                Label(offer.message == nil ? "Mit ChatGPT übersetzen" : "Noch einmal versuchen", systemImage: "sparkles")
-                if !isSignedIn { Text("Anmeldung unter Einstellungen › KI").font(.caption2) }
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
+                Text(offer.message == nil ? "Mit ChatGPT übersetzen" : "Noch einmal versuchen")
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .font(.subheadline.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
         .disabled(!isSignedIn)
     }
 
     private var keepButton: some View {
-        Button("So lassen", action: onKeep).buttonStyle(.bordered)
+        Button(action: onKeep) {
+            Text("So lassen")
+                .font(.subheadline.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
     }
 }
 
@@ -82,8 +97,8 @@ struct ShoppingTranslationResultSheet: View {
                         translationNotice
                         ForEach(applicable) { change in row(change) }
                     } header: {
-                        Text("\(selected.count) von \(applicable.count) Artikeln · \(ShoppingTranslationModel.languageName(language))")
-                            .foregroundStyle(.secondaryText)
+                        let name = ShoppingTranslationModel.languageName(language)
+                        WrappingTextLabel.footnote("\(selected.count) von \(applicable.count) ausgewählt · \(name)")
                     }
                 }
                 if applicable.isEmpty { Section { translationNotice } }
@@ -121,7 +136,7 @@ struct ShoppingTranslationResultSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Verwerfen", action: onDiscard) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen") { onApply(selected) }.disabled(selected.isEmpty)
+                    SheetToolbarButton(.apply) { onApply(selected) }.disabled(selected.isEmpty)
                 }
             }
         }
@@ -130,17 +145,20 @@ struct ShoppingTranslationResultSheet: View {
 
     private var translationNotice: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Mengen bleiben, wie sie sind. Die Namen ändern sich in Apple Erinnerungen; in einer geteilten Liste sehen auch die anderen die neuen Namen.")
+            WrappingTextLabel.footnote("Mengen bleiben, wie sie sind. Die Namen ändern sich in Apple Erinnerungen; in einer geteilten Liste sehen auch die anderen die neuen Namen.")
             if preview.leftOut > 0 {
-                Text("\(preview.leftOut) weitere Artikel: danach noch einmal über „•••“ übersetzen.")
+                WrappingTextLabel.footnote("\(preview.leftOut) weitere Artikel: danach noch einmal über „•••“ übersetzen.")
             }
         }
-        .font(.footnote).foregroundStyle(Color.secondaryText)
     }
 
     private func row(_ change: ShoppingTranslationPlan.Change) -> some View {
         let isOn = !deselected.contains(change.id)
-        return VStack(alignment: .leading, spacing: 4) {
+        let stacked = typeSize >= .xxLarge || change.quantity != nil
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             Button {
                 draft.toggle(change.id)
             } label: {
@@ -148,9 +166,10 @@ struct ShoppingTranslationResultSheet: View {
                     Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isOn ? Color.accentColor : Color.secondaryText)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(isOn ? change.newName : change.oldName).foregroundStyle(.primary)
-                        Text(isOn ? change.oldName : String(localized: "Bleibt unverändert · Vorschlag „\(change.newName)“"))
-                            .font(.subheadline).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: isOn ? change.newName : change.oldName, bold: true)
+                        WrappingTextLabel(text: isOn ? change.oldName : String(localized: "Bleibt unverändert · Vorschlag „\(change.newName)“"),
+                                          style: .subheadline, color: UIColor(Color.secondaryText))
+                        PreviewRowMark(mark: draft.followUp.mark(of: change.id))
                         if typeSize >= .xxLarge, let quantity = change.quantity {
                             Text(quantity).font(.subheadline.weight(.medium)).foregroundStyle(.secondaryText)
                         }
@@ -164,14 +183,12 @@ struct ShoppingTranslationResultSheet: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.accessibilityLabel(change, isSelected: isOn))
             .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
-            // The name can be typed over by hand (AN9a) and the row can be talked about with ChatGPT. The buttons sit below the
-            // name, so the name keeps the width of the row at large text sizes.
             HStack(spacing: 8) {
-                PreviewRowMark(mark: draft.followUp.mark(of: change.id))
-                Spacer(minLength: 0)
+                if stacked { Spacer(minLength: 0) }
                 Button("Neuen Namen eingeben", systemImage: "pencil") {
                     newName = change.newName
                     renamedID = change.id
@@ -179,7 +196,7 @@ struct ShoppingTranslationResultSheet: View {
                 .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
                 if draft.hasFollowUp {
                     Button("Mit ChatGPT zu diesem Artikel schreiben", systemImage: "sparkles") { draft.followUp.focus = change.id }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless).minimumTapTarget()
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.assistantAccent).minimumTapTarget()
                 }
             }
         }

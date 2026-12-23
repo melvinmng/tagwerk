@@ -119,7 +119,7 @@ class RecipeScreensAuditCase: UITestCase {
         // depends on how fast the run is. The other shopping audit waits for it in the same way (`waitUntilStaysGone`).
         waitUntilStaysGone(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "hinzugefügt")).firstMatch)
         try audit("Einkaufsliste › Karte „übersetzen“")
-        tapButton("Mit ChatGPT übersetzen")
+        tapScrolling("Mit ChatGPT übersetzen")
         tapScrolling("Einverstanden und übersetzen")
         XCTAssertTrue(app.navigationBars["Übersetzung"].waitForExistence(timeout: Self.timeout), "The preview did not open")
         try audit("Einkaufsliste › Übersetzung")
