@@ -4,14 +4,19 @@ import TagwerkCore
 /// Fit a complete figure first. Even a very long amount can use more than one line.
 struct FinanceHeadlineAmount: View {
     let cents: Int
+    var identifier: String?
 
     var body: some View {
-        let amount = Text(verbatim: FinanceText.amount(cents)).accessibilityLabel(FinanceText.spokenAmount(cents))
         ViewThatFits(in: .horizontal) {
-            amount.font(.largeTitle.bold().monospacedDigit()).fixedSize()
-            amount.font(.title2.bold().monospacedDigit()).fixedSize()
-            amount.font(.headline.monospacedDigit()).fixedSize(horizontal: false, vertical: true)
+            figure(.largeTitle).fixedSize()
+            figure(.title2).fixedSize()
+            figure(.headline).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func figure(_ style: UIFont.TextStyle) -> some View {
+        WrappingTextLabel(text: FinanceText.amount(cents), style: style, identifier: identifier, compact: true,
+                          digitWeight: .bold, spokenText: FinanceText.spokenAmount(cents))
     }
 }
 

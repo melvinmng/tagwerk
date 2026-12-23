@@ -8,6 +8,17 @@ struct FinanceTextTests {
     let calendar = testCalendar()
     let german = Locale(identifier: "de_DE")
 
+    @Test func axisAmount_distinguishesSmallBalancesAndUsesCompactUnitsForLargeValues() {
+        let ticks: [Int64] = [-12_500, 0, 12_500, 25_000, 100_000, 150_000, 100_000_000]
+        let labels = ticks.map { FinanceText.axisAmount($0, locale: german) }
+        #expect(Set(labels).count == ticks.count)
+        #expect(labels[0].hasPrefix("−125"))
+        #expect(labels[2].hasPrefix("125"))
+        #expect(labels[5].contains("1,5"))
+        #expect(FinanceText.axisAmount(156, locale: german).contains("1,56"))
+        #expect(!labels[6].contains("1.000.000"))
+    }
+
     // MARK: Entry row
 
     @Test func entrySubtitle_neverShowsAnAmount() {

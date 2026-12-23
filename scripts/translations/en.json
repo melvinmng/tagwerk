@@ -4675,5 +4675,6 @@
   "Tagwerk ruft die KI nur auf, wenn du sie selbst startest, zum Beispiel mit „Mit KI planen“ oder einer Nachricht an den Assistenten. Im Hintergrund geschieht das nie, und Tagwerk fragt nicht bei jedem Aufruf erneut nach.": "Tagwerk only calls the AI when you start it yourself, for example with “Plan with AI” or a message to the assistant. It never does so in the background, and Tagwerk doesn’t ask again on every call.",
   "Gewohnheiten auswählen": "Choose habits",
   "Standard-Checkliste einfügen": "Insert default checklist",
-  "%lld von %lld ausgewählt": "%lld of %lld selected"
+  "%lld von %lld ausgewählt": "%lld of %lld selected",
+  "%@ Mio. €": "€%@m"
 }

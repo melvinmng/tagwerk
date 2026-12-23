@@ -39,6 +39,17 @@ enum FinanceText {
         return cents < 0 ? "\u{2212}" + text : text
     }
 
+    /// Avoid rounding distinct small tick marks to the same zero-thousand label.
+    static func axisAmount(_ cents: Int64, locale: Locale = .current) -> String {
+        if cents.magnitude < 100_000 {
+            return amount(Int(cents), wholeEuros: cents.isMultiple(of: 100), locale: locale)
+        }
+        let inMillions = cents.magnitude >= 100_000_000
+        let scaled = Decimal(cents) / (inMillions ? 100_000_000 : 100_000)
+        let number = scaled.formatted(.number.locale(locale).precision(.fractionLength(0...2)))
+        return inMillions ? String(localized: "\(number) Mio. €", locale: locale) : String(localized: "\(number) T€", locale: locale)
+    }
+
     /// The amount for VoiceOver: "2.340,18 Euro", "minus 3.200,00 Euro". The words replace the sign, which is read unreliably.
     static func spokenAmount(_ cents: Int, wholeEuros: Bool = false, locale: Locale = .current) -> String {
         let text = Self.magnitude(cents, wholeEuros: wholeEuros)

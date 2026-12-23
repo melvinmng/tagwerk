@@ -13,6 +13,8 @@ struct WrappingTextLabel: UIViewRepresentable {
     var lineLimit = 0
     var alignment: NSTextAlignment = .natural
     var richText: AttributedString?
+    var digitWeight: UIFont.Weight?
+    var spokenText: String?
 
     /// Preserve emphasized phrases, including their translated position, when a paragraph wraps.
     static func paragraph(_ resource: LocalizedStringResource) -> Self {
@@ -37,6 +39,7 @@ struct WrappingTextLabel: UIViewRepresentable {
         label.text = text
         label.textColor = color
         label.accessibilityIdentifier = identifier
+        label.accessibilityLabel = spokenText
         // The UI test override lives in SwiftUI's environment. UIKit normally inherits the system size.
         if let size = UITestMode.dynamicTypeSize {
             let category = UIContentSizeCategory(size)
@@ -44,6 +47,9 @@ struct WrappingTextLabel: UIViewRepresentable {
             label.font = .preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
         } else {
             label.font = .preferredFont(forTextStyle: style, compatibleWith: label.traitCollection)
+        }
+        if let digitWeight {
+            label.font = .monospacedDigitSystemFont(ofSize: label.font.pointSize, weight: digitWeight)
         }
         guard let descriptor = label.font.fontDescriptor.withSymbolicTraits(.traitBold) else { return }
         let emphasis = UIFont(descriptor: descriptor, size: 0)

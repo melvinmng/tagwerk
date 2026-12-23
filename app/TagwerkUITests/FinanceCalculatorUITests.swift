@@ -71,6 +71,11 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         let goal = app.textFields["financeCalculator.field.target"].firstMatch
         XCTAssertTrue(goal.waitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Finanzen › Sparzielrechner", for: [.textClipped])
+        let target = app.buttons["Gesucht"].firstMatch
+        XCTAssertTrue(target.isHittable)
+        target.tap()
+        tapButton("Laufzeit")
+        XCTAssertTrue(app.textFields["financeCalculator.field.monthlyRate"].waitForExistence(timeout: Self.timeout))
     }
 
     func testAnnualPaymentsShowAllYearsOnRequest() throws {
@@ -106,9 +111,10 @@ final class FinanceCalculatorUITests: FinanceCalculatorUITestCase {
         typeValue("20", field: "years")
         typeValue("6", field: "yearlyReturn")
         let switcher = app.switches["financeCalculator.deductTax"]
-        scrollTo(switcher, maxSwipes: 16)
+        dragUntilClearOfBars(switcher, towardsTopWhileAbsent: false, what: "Tax switch")
         XCTAssertEqual(switcher.value as? String, "0")
-        flip(switcher)
+        tapSettingsSwitch(switcher)
+        eventually("The tax switch should be on before checking the calculation") { switcher.value as? String == "1" }
         amount("tax", beginsWith: "7.617,47")
         amount("afterTax", beginsWith: "83.070,26")
     }

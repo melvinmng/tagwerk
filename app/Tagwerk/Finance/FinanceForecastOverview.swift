@@ -10,14 +10,11 @@ struct FinanceForecastOverviewHead: View {
         let upcoming = upcomingIncome()
         VStack(alignment: .leading, spacing: 8) {
             Text("Frei bis Monatsende").font(.subheadline).foregroundStyle(.secondaryText)
-            FinanceHeadlineAmount(cents: Int(free.free.cents))
-                .accessibilityIdentifier("financeForecast.freeUntilMonthEnd")
+            FinanceHeadlineAmount(cents: Int(free.free.cents), identifier: "financeForecast.freeUntilMonthEnd")
             VStack(alignment: .leading, spacing: 4) {
-                LabeledContent("Abzug für fällige Posten", value: FinanceText.forecastAmount(free.due))
-                LabeledContent("Puffer", value: FinanceText.forecastAmount(free.buffer))
+                breakdown("Abzug für fällige Posten", value: FinanceText.forecastAmount(free.due))
+                breakdown("Puffer", value: FinanceText.forecastAmount(free.buffer))
             }
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondaryText)
             if !upcoming.isEmpty {
                 Text("Erwartete Einnahmen")
                     .font(.subheadline.weight(.semibold))
@@ -25,9 +22,12 @@ struct FinanceForecastOverviewHead: View {
                 ForEach(upcoming.indices, id: \.self) { index in
                     let entry = upcoming[index]
                     VStack(alignment: .leading, spacing: 2) {
-                        LabeledContent { Text(verbatim: entry.amount).monospacedDigit() } label: { Text(verbatim: entry.title) }
-                            .font(.subheadline)
-                        Text(verbatim: entry.date).font(.footnote).foregroundStyle(.secondaryText)
+                        AdaptiveValueRow {
+                            WrappingTextLabel(text: entry.title, style: .subheadline, bold: true)
+                        } value: {
+                            WrappingTextLabel(text: entry.amount, style: .subheadline, compact: true, digitWeight: .medium)
+                        }
+                        WrappingTextLabel(text: entry.date, style: .footnote, color: UIColor(Color.secondaryText))
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -40,6 +40,15 @@ struct FinanceForecastOverviewHead: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private func breakdown(_ title: LocalizedStringResource, value: String) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, color: UIColor(Color.secondaryText))
+        } value: {
+            WrappingTextLabel(text: value, style: .subheadline, compact: true, digitWeight: .regular)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func upcomingIncome() -> [(title: String, amount: String, date: String)] {

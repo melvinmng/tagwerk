@@ -54,7 +54,7 @@ struct FinanceCalculatorPage: View {
                         summary(current, calculated: calculated)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.down")
+                        Image(systemName: "chevron.down").font(.caption.bold()).accessibilityHidden(true)
                     }
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
@@ -65,7 +65,7 @@ struct FinanceCalculatorPage: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("financeCalculator.summary")
-                .background(.bar)
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
             }
         }
         .navigationTitle(kind.title)
@@ -98,20 +98,19 @@ struct FinanceCalculatorPage: View {
             money(.monthlyRate)
             integer(.years)
             percent(.yearlyReturn)
-            Picker("Zahlungszeitpunkt", selection: $draft.timing) {
-                Text("Monatsende").tag(PaymentTiming.endOfMonth)
-                Text("Monatsanfang").tag(PaymentTiming.startOfMonth)
+            FormChoiceRow(title: "Zahlungszeitpunkt", selection: $draft.timing,
+                          options: [PaymentTiming.endOfMonth, .startOfMonth]) { timing in
+                timing == .endOfMonth ? String(localized: "Monatsende") : String(localized: "Monatsanfang")
             }
             .accessibilityIdentifier("financeCalculator.timing")
             percent(.yearlyIncrease)
             percent(.yearlyCosts, allowsNegative: false)
             percent(.inflation)
-            Toggle("Steuer beim Verkauf am Ende abziehen", isOn: $draft.deductTax)
+            WrappingToggle("Steuer beim Verkauf am Ende abziehen", isOn: $draft.deductTax)
                 .accessibilityIdentifier("financeCalculator.deductTax")
         case .savingsGoal:
-            Picker("Gesucht", selection: $draft.seeksGoalDuration) {
-                Text("Rate gesucht").tag(false)
-                Text("Dauer gesucht").tag(true)
+            FormChoiceRow(title: "Gesucht", selection: $draft.seeksGoalDuration, options: [false, true]) { seeksDuration in
+                seeksDuration ? String(localized: "Laufzeit") : String(localized: "Monatsrate")
             }
             money(.target)
             money(.start)
@@ -121,9 +120,8 @@ struct FinanceCalculatorPage: View {
         case .loan:
             money(.principal)
             percent(.yearlyRate)
-            Picker("Berechnungsart", selection: $draft.usesInitialRepayment) {
-                Text("Laufzeit").tag(false)
-                Text("Anfängliche Tilgung").tag(true)
+            FormChoiceRow(title: "Berechnungsart", selection: $draft.usesInitialRepayment, options: [false, true]) { usesRepayment in
+                usesRepayment ? String(localized: "Anfängliche Tilgung") : String(localized: "Laufzeit")
             }
             if draft.usesInitialRepayment { percent(.initialRepayment, allowsNegative: false) } else { integer(.months) }
             integer(.horizon)
@@ -155,27 +153,35 @@ struct FinanceCalculatorPage: View {
         if let calculated {
             switch calculated {
             case .savingsPlan(let plan):
-                LabeledContent("Endwert", value: FinanceText.calculatorMoney(plan.futureValue))
+                summaryValue("Endwert", value: FinanceText.calculatorMoney(plan.futureValue))
             case .requiredRate(.reachedWithoutRates), .requiredMonths(.some(0)):
                 Text("Ziel ohne weitere Raten erreicht.")
             case .requiredRate(.rate(let rate)):
-                LabeledContent("Nötige Monatsrate", value: FinanceText.calculatorMoney(rate))
+                summaryValue("Nötige Monatsrate", value: FinanceText.calculatorMoney(rate))
             case .requiredMonths(.some(let months)):
-                LabeledContent("Nötige Dauer", value: FinanceText.duration(months))
+                summaryValue("Nötige Dauer", value: FinanceText.duration(months))
             case .requiredMonths(.none):
                 Text("Ziel in 600 Monaten nicht erreicht")
             case .loan(let loan):
-                LabeledContent("Monatsrate", value: FinanceText.calculatorMoney(loan.monthlyPayment))
+                summaryValue("Monatsrate", value: FinanceText.calculatorMoney(loan.monthlyPayment))
             case .investment(let investment):
-                LabeledContent("Kapitalwert", value: FinanceText.calculatorMoney(investment.netPresentValue))
+                summaryValue("Kapitalwert", value: FinanceText.calculatorMoney(investment.netPresentValue))
             case .purchasingPower(let value, _):
-                LabeledContent("Kaufkraft in heutigen Euro", value: FinanceText.calculatorMoney(value))
+                summaryValue("Kaufkraft in heutigen Euro", value: FinanceText.calculatorMoney(value))
             }
         } else if case .failure(let issue) = input {
             Text("Eingaben prüfen")
                 .accessibilityHint(FinanceText.calculatorIssue(issue, kind: kind))
         } else {
             Text("Prüfe die Beträge, Prozentsätze und die Laufzeit.")
+        }
+    }
+
+    private func summaryValue(_ title: LocalizedStringKey, value: String) -> some View {
+        AdaptiveValueRow {
+            Text(title).foregroundStyle(.secondaryText)
+        } value: {
+            Text(verbatim: value).foregroundStyle(.primary)
         }
     }
 
@@ -299,11 +305,14 @@ struct FinanceCalculatorPage: View {
     }
 
     private func integer(_ field: FinanceCalculatorField) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            WrappingTextLabel(text: field.title, style: .subheadline)
-                .accessibilityHidden(true)
-            TextField("", text: binding(field))
+        AdaptiveValueRow {
+            WrappingTextLabel(text: field.title).accessibilityHidden(true)
+        } value: {
+            TextField("", text: binding(field), prompt: Text(verbatim: "0"))
                 .keyboardType(.numberPad)
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .frame(minWidth: 80, maxWidth: 132, minHeight: 44)
                 .keyboardDoneButton()
                 .accessibilityLabel(field.title)
                 .accessibilityIdentifier("financeCalculator.field.\(field.rawValue)")
@@ -352,11 +361,8 @@ struct FinanceResultAmount: View {
         AdaptiveValueRow {
             Text(title).fixedSize(horizontal: false, vertical: true)
         } value: {
-            Text(verbatim: FinanceText.calculatorMoney(value))
-                .font(.body.monospacedDigit().weight(.medium))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(FinanceText.spokenAmount(Int(value.cents)))
-                .accessibilityIdentifier("financeCalculator.result.\(key)")
+            WrappingTextLabel(text: FinanceText.calculatorMoney(value), identifier: "financeCalculator.result.\(key)",
+                              compact: true, digitWeight: .medium, spokenText: FinanceText.spokenAmount(Int(value.cents)))
         }
     }
 }

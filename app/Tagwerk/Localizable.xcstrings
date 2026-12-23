@@ -272,6 +272,16 @@
         }
       }
     },
+    "%@ Mio. €": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "€%@m"
+          }
+        }
+      }
+    },
     "%@ Pause": {
       "localizations": {
         "en": {
@@ -12327,6 +12337,7 @@
       }
     },
     "Dauer gesucht": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -32945,6 +32956,7 @@
       }
     },
     "Rate gesucht": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

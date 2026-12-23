@@ -31,7 +31,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         }
     }
 
-    func testForecastChartAndTableUseTheSameMonths() {
+    func testForecastChartAndTableUseTheSameMonths() throws {
         openForecastArea("forecast")
         let chart = element("financeForecast.chart")
         XCTAssertTrue(chart.waitForExistence(timeout: Self.timeout), "The chart is missing")
@@ -41,6 +41,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         let first = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "financeForecast.month.")).firstMatch
         scrollTo(first, maxSwipes: 8)
         XCTAssertTrue(first.exists, "The first monthly section did not show")
+        try Self.exportLayout(app, screen: "Finanzen › Monatstabelle")
         let last = app.staticTexts["financeForecast.month.12"]
         scrollTo(last, maxSwipes: 40)
         XCTAssertTrue(last.exists, "The twelfth monthly section did not show")
@@ -101,9 +102,13 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
 
         let saved = app.buttons["financeRecurring.item.Versicherung"]
         waitUntilGone(title)
-        // The add button is below all groups. The new row is above it, possibly outside the loaded cells.
-        dragUntilClearOfBars(saved, towardsTopWhileAbsent: true, what: "Saved recurring item")
-        XCTAssertTrue(saved.exists)
+        eventually("After adding from the toolbar, the new item should be visible in its group") {
+            saved.exists && saved.isHittable && saved.frame.maxY < self.app.tabBars.firstMatch.frame.minY
+        }
+        try Self.exportLayout(app, screen: "Finanzen › Wiederkehrender Posten hinzugefügt")
+        saved.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(title.value as? String, "Versicherung")
     }
 
     func testForecastAudit() throws {

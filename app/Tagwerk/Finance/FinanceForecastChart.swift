@@ -5,6 +5,7 @@ import TagwerkFinance
 struct FinanceForecastChart: View {
     let snapshot: FinanceForecastSnapshot
     let calendar: Calendar
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let points = Array(snapshot.forecast.months.enumerated())
@@ -25,25 +26,34 @@ struct FinanceForecastChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 .foregroundStyle(.secondaryText)
         }
+        .chartXScale(range: .plotDimension(startPadding: 22, endPadding: 22))
         .chartXAxis {
-            AxisMarks(values: [0, 3, 6, 9, 11]) { value in
+            AxisMarks(values: typeSize >= .xxLarge ? [0, 5, 11] : [0, 4, 8, 11]) { value in
                 AxisTick()
                 if let index = value.as(Int.self), points.indices.contains(index) {
-                    AxisValueLabel { Text(verbatim: FinanceText.monthName(points[index].element.month, calendar: calendar, abbreviated: true)) }
-                }
-            }
-        }
-        .chartYAxis {
-            AxisMarks { value in
-                AxisGridLine()
-                if let cents = value.as(Int64.self) {
                     AxisValueLabel {
-                        Text("\((Decimal(cents) / 100_000).formatted(.number.precision(.fractionLength(0)))) T€")
+                        Text(verbatim: FinanceText.monthName(points[index].element.month, calendar: calendar, abbreviated: true))
+                            .fixedSize()
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
         }
-        .frame(height: 220)
+        .chartYAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine()
+                if let cents = value.as(Int64.self) {
+                    AxisValueLabel {
+                        Text(verbatim: FinanceText.axisAmount(cents))
+                            .fixedSize()
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
+            }
+        }
+        // The month table provides every value at the user's full text size.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: typeSize.isAccessibilitySize ? 260 : 220)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(FinanceText.forecastSummary(snapshot, calendar: calendar))
         .accessibilityIdentifier("financeForecast.chart")

@@ -4,6 +4,7 @@ import TagwerkFinance
 struct FinanceRecurringPage: View {
     @Environment(AppEnvironment.self) private var environment
     @State private var sheet: Sheet?
+    @State private var newlyAddedID: UUID?
 
     private struct Sheet: Identifiable {
         let recordID: UUID?
@@ -11,6 +12,19 @@ struct FinanceRecurringPage: View {
     }
 
     var body: some View {
+        ScrollViewReader { reader in
+            recurringList
+                .sheet(item: $sheet, onDismiss: {
+                    guard let id = newlyAddedID else { return }
+                    newlyAddedID = nil
+                    withAnimation { reader.scrollTo(id, anchor: .center) }
+                }) { selection in
+                    FinanceRecurringSheet(recordID: selection.recordID) { newlyAddedID = $0 }
+                }
+        }
+    }
+
+    private var recurringList: some View {
         let model = environment.finance
         List {
             ForEach(model.recurringGroups) { group in
@@ -19,7 +33,7 @@ struct FinanceRecurringPage: View {
                         Text("Keine Posten in dieser Gruppe").foregroundStyle(.secondaryText)
                     }
                     ForEach(group.records, id: \.id) { record in
-                        itemRow(record, model: model)
+                        itemRow(record, model: model).id(record.id)
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -42,7 +56,6 @@ struct FinanceRecurringPage: View {
                 }
             }
         }
-        .sheet(item: $sheet) { FinanceRecurringSheet(recordID: $0.recordID) }
     }
 
     private func itemRow(_ record: FinanceRecurringRecord, model: FinanceModel) -> some View {

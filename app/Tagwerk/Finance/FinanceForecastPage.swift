@@ -132,10 +132,13 @@ struct FinanceForecastTable: View {
                 amount("Sparen", month.savings)
                 amount("Einmalposten", month.plannedNet)
                 amount("Variable Ausgaben (≈ geschätzt)", month.variable)
-                LabeledContent("Mitte (≈ geschätzt)", value: FinanceText.forecastAmount(month.middle))
-                LabeledContent {
+                amount("Mitte (≈ geschätzt)", month.middle)
+                AdaptiveValueRow {
+                    Text("Spanne der Schätzung").foregroundStyle(.secondaryText)
+                } value: {
                     Text("\(FinanceText.forecastAmount(month.lower)) bis \(FinanceText.forecastAmount(month.upper))")
-                } label: { Text("Spanne der Schätzung") }
+                        .monospacedDigit()
+                }
             } header: {
                 Text(verbatim: FinanceText.monthName(month.month, calendar: calendar))
                     .accessibilityIdentifier("financeForecast.month.\(index + 1)")
@@ -144,6 +147,11 @@ struct FinanceForecastTable: View {
     }
 
     private func amount(_ label: LocalizedStringKey, _ amount: Money) -> some View {
-        LabeledContent { Text(verbatim: FinanceText.forecastAmount(amount)) } label: { Text(label) }
+        AdaptiveValueRow {
+            Text(label).foregroundStyle(.secondaryText)
+        } value: {
+            WrappingTextLabel(text: FinanceText.forecastAmount(amount), compact: true, digitWeight: .regular)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

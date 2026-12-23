@@ -120,8 +120,7 @@ struct FinanceOverviewPage: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 WrappingTextLabel(text: String(localized: "Vermögen"), style: .subheadline)
-                FinanceHeadlineAmount(cents: model.netWorthCents)
-                    .accessibilityIdentifier(AccessibilityID.Finance.netWorth)
+                FinanceHeadlineAmount(cents: model.netWorthCents, identifier: AccessibilityID.Finance.netWorth)
                 if !model.hasStaleBalances, let day = model.balancesDay {
                     WrappingTextLabel(text: String(localized: "Stände vom \(FinanceText.shortDate(day, calendar: model.calendar))"),
                                       style: .footnote)
