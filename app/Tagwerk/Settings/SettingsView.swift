@@ -76,6 +76,8 @@ struct SettingsView: View {
                 }
             }
         }
+        // Keep the original notice and its timer when switching tabs, but reserve space above the tab bar.
+        .undoCapsuleHost(.sheet)
     }
 
     private var settingsForm: some View {

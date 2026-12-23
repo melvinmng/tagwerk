@@ -218,6 +218,7 @@ struct ChecklistItemSheet: View {
     let bedtimeMinutes: Int
     let isNew: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var item: ChecklistItem
     @State private var remindsMe: Bool
     @State private var refused = false
@@ -268,9 +269,12 @@ struct ChecklistItemSheet: View {
             .navigationTitle(isNew ? "Neuer Punkt" : "Punkt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig", action: save)
+                    Button("Fertig", systemImage: "checkmark", action: save)
+                        .labelStyle(.iconOnly)
                         .disabled(item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -278,7 +282,8 @@ struct ChecklistItemSheet: View {
                 item.offsetMinutes = reminds ? (item.offsetMinutes ?? 30) : nil
             }
         }
-        .presentationDetents([.medium])
+        .presentationBackground(Color(.systemGroupedBackground))
+        .presentationDetents(typeSize >= .xxLarge ? [.large] : [.medium, .large])
     }
 
     private func save() {

@@ -471,14 +471,20 @@ extension UITestCase {
                 waitUntilScreenIsStable()
             }
         }
-        var steps = 0
-        while !(row.exists && row.isHittable), steps < 20 {
-            let list = app.collectionViews.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
-            steps += 1
+        let undo = app.buttons["Rückgängig"].firstMatch
+        func reachable() -> Bool {
+            guard row.exists && row.isHittable else { return false }
+            // A notice from the previous tab can cover the centre even if a sliver of the row is hittable.
+            return !undo.exists || row.frame.maxY <= undo.frame.minY - 8
         }
-        XCTAssertTrue(row.exists && row.isHittable, "Settings row \(title) is not reachable by scrolling", file: file, line: line)
+        for _ in 0..<20 {
+            if reachable() { break }
+            dragPage(towardsTop: false, inUpperHalf: true)
+            waitUntilScreenIsStable(file: file, line: line)
+        }
+        guard reachable() else {
+            return XCTFail("Settings row \(title) is not reachable by scrolling", file: file, line: line)
+        }
         row.tap()
     }
 

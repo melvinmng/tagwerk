@@ -116,13 +116,13 @@ struct PasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Passwort", text: $password).textContentType(.newPassword)
-                    SecureField("Passwort wiederholen", text: $repeated).textContentType(.newPassword)
+                    passwordField("Passwort", text: $password)
+                    passwordField("Passwort wiederholen", text: $repeated)
                 } footer: {
                     if let problem {
                         Text(problem).foregroundStyle(.redText)
                     } else {
-                        Text("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.").foregroundStyle(.secondaryText)
+                        WrappingTextLabel.footnote("Mindestens \(BackupCrypto.minimumPasswordLength) Zeichen. Notiere das Passwort an einem sicheren Ort: Tagwerk kennt es nicht und kann es nicht zurücksetzen.")
                     }
                 }
                 Section {
@@ -147,6 +147,20 @@ struct PasswordSheet: View {
             }
         }
         .interactiveDismissDisabled(isWorking)
+    }
+
+    private func passwordField(_ title: LocalizedStringResource, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+                .accessibilityHidden(true)
+            SecureField("", text: text)
+                .textContentType(.newPassword)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityLabel(Text(title))
+        }
+        .padding(.vertical, 4)
     }
 
     private var isValid: Bool {

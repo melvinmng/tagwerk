@@ -50,12 +50,21 @@ struct ParkedShareSheet: View {
             }
             .undoCapsuleHost(.sheet)
             .overlay {
-                if model.parked.isEmpty { ContentUnavailableView("Nichts geteilt", systemImage: "tray") }
+                if model.parked.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "tray").font(.largeTitle).foregroundStyle(.secondaryText).accessibilityHidden(true)
+                        WrappingTextLabel(text: String(localized: "Nichts geteilt"), style: .title3,
+                                          bold: true, alignment: .center)
+                    }
+                    .padding()
+                }
             }
             .navigationTitle("Geteilt")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Fertig", systemImage: "checkmark") { dismiss() }.labelStyle(.iconOnly)
+                }
             }
         }
         .presentationDetents([.medium, .large])

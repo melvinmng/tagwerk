@@ -139,6 +139,8 @@ final class NoteLockUITests: NoteLockUITestCase {
         XCTAssertTrue(card(Self.giftTitle).waitForNonExistence(timeout: Self.timeout), "The note was not moved to the trash")
         app.navigationBars.buttons.firstMatch.tap()
         openNotesSettings()
+        XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Rückgängig"].firstMatch.isHittable)
         let list = app.descendants(matching: .any)["notes.lock.list"].firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: Self.timeout), "The list of locked notes is missing")
         list.tap()

@@ -126,13 +126,21 @@ struct ShoppingInputBar: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 4))
         return layout {
-            TextField("Artikel hinzufügen", text: $text, prompt: model.openItems.isEmpty && model.completedItems.isEmpty
-                      ? Text("z. B. 1 l Milch") : Text("Artikel hinzufügen"))
-                .accessibilityLabel("Artikel hinzufügen")
-                .focused($isFocused)
-                .submitLabel(.done)
-                .onSubmit(submit)
-                .frame(minHeight: 44)
+            ZStack(alignment: .leading) {
+                if text.isEmpty {
+                    let placeholder = model.openItems.isEmpty && model.completedItems.isEmpty
+                        ? String(localized: "z. B. 1 l Milch") : String(localized: "Artikel hinzufügen")
+                    WrappingTextLabel(text: placeholder, color: UIColor(Color.secondaryText))
+                        .accessibilityHidden(true)
+                        .allowsHitTesting(false)
+                }
+                TextField("", text: $text)
+                    .accessibilityLabel("Artikel hinzufügen")
+                    .focused($isFocused)
+                    .submitLabel(.done)
+                    .onSubmit(submit)
+                    .frame(minHeight: 44)
+            }
             HStack(spacing: 4) {
                 // The language of the list is also the language of new items from recipes and the assistant, so the mark stays when
                 // the microphone is off.
@@ -156,7 +164,8 @@ struct ShoppingInputBar: View {
             }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(minHeight: 44)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 22))
+        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 22))
     }
 
     private func prepareVoice() {
