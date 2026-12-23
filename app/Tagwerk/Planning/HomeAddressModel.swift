@@ -48,6 +48,7 @@ final class HomeAddressModel {
     @ObservationIgnored private let debounce: Duration
     /// Counts the requests; an answer of an earlier one is dropped.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var dismissRemoval: (@MainActor () -> Void)?
 
     init(settings: AppSettings, suggester: any AddressSuggesting, lookUp: @escaping (String) async throws -> PlaceLookup,
          reload: @escaping () async -> Void, debounce: Duration = .milliseconds(300)) {
@@ -69,6 +70,10 @@ final class HomeAddressModel {
         generation += 1
         let mine = generation
         let text = trimmedQuery
+        if !text.isEmpty {
+            dismissRemoval?()
+            dismissRemoval = nil
+        }
         // The text of the stored address (set by a choice) is no new search.
         guard text.count >= Self.minimumQueryLength, text != settings.homeAddress else {
             suggestions = []
@@ -137,8 +142,11 @@ final class HomeAddressModel {
         status = .idle
     }
 
-    /// Removes the home address.
-    func clear() async {
+    /// Only the generic place name is shown in the notice. Undo reuses the saved coordinates.
+    func clear(undo: UndoCenter? = nil) async {
+        let address = settings.homeAddress
+        let latitude = settings.homeLatitude
+        let longitude = settings.homeLongitude
         generation += 1
         settings.homeAddress = nil
         settings.homeLatitude = nil
@@ -146,10 +154,29 @@ final class HomeAddressModel {
         query = ""
         suggestions = []
         status = .idle
+        if let address, !address.isEmpty, let undo {
+            undo.showDeletion(String(localized: "Zuhause")) { [self] in
+                dismissRemoval = nil
+                guard settings.homeAddress == nil, trimmedQuery.isEmpty else { return }
+                generation += 1
+                settings.homeAddress = address
+                settings.homeLatitude = latitude
+                settings.homeLongitude = longitude
+                query = address
+                suggestions = []
+                status = latitude == nil ? .idle : .saved(address)
+                Task { await self.reload() }
+            }
+            if let id = undo.notice?.id {
+                dismissRemoval = { [weak undo] in undo?.dismiss(id) }
+            }
+        }
         await reload()
     }
 
     private func store(_ text: String, _ found: PlaceLookup) {
+        dismissRemoval?()
+        dismissRemoval = nil
         settings.homeAddress = text
         settings.homeLatitude = found.latitude
         settings.homeLongitude = found.longitude

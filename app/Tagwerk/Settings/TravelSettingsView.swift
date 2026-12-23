@@ -37,6 +37,7 @@ struct TravelSettingsView: View {
             }
         }
         .navigationTitle("Fahrzeit")
+        .opaqueNavigationBar()
         .onAppear {
             if address == nil {
                 address = HomeAddressModel(settings: environment.settings, suggester: environment.addressSuggester,
@@ -64,7 +65,7 @@ struct TravelSettingsView: View {
                     }
                     Button("Zuhause entfernen", role: .destructive) { removingAddress = true }
                         .confirmationDialog("Zuhause entfernen?", isPresented: $removingAddress, titleVisibility: .visible) {
-                            Button("Entfernen", role: .destructive) { Task { await model.clear() } }
+                            Button("Entfernen", role: .destructive) { Task { await model.clear(undo: environment.undo) } }
                         }
                 }
             } header: {
