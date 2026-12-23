@@ -10,6 +10,8 @@ struct PluginHome: View {
                     .listRowBackground(Color(.secondarySystemGroupedBackground))
                 TasksEntrySection(plugins: true)
             }
+            // The final tile must scroll above a notice carried over from another tab.
+            .undoCapsuleHost(.sheet)
             .navigationTitle("Plugins")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { SearchButton() } }
             .navigationDestination(for: TasksDestination.self) { DestinationPage(destination: $0) }

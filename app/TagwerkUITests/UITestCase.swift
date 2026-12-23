@@ -439,7 +439,7 @@ extension UITestCase {
     func openShoppingList(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Einkaufsliste")).firstMatch
-        scrollTo(entry, maxSwipes: 16, file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout),
                       "Shopping list did not open", file: file, line: line)
@@ -471,6 +471,12 @@ extension UITestCase {
                 waitUntilScreenIsStable()
             }
         }
+        scrollClearOfNotice(row, file: file, line: line)
+        row.tap()
+    }
+
+    /// The floating notice can survive navigation. Make the whole row visible before tapping when it is present.
+    func scrollClearOfNotice(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let undo = app.buttons["Rückgängig"].firstMatch
         func reachable() -> Bool {
             guard row.exists && row.isHittable else { return false }
@@ -483,16 +489,15 @@ extension UITestCase {
             waitUntilScreenIsStable(file: file, line: line)
         }
         guard reachable() else {
-            return XCTFail("Settings row \(title) is not reachable by scrolling", file: file, line: line)
+            return XCTFail("Row \(row) is not reachable above the undo notice", file: file, line: line)
         }
-        row.tap()
     }
 
     /// Plugins › Notizen.
     func openNotes(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         let entry = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Notizen")).firstMatch
-        scrollTo(entry, maxSwipes: 16, file: file, line: line)
+        scrollClearOfNotice(entry, file: file, line: line)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Notizen"].waitForExistence(timeout: Self.timeout), "Notes did not open", file: file, line: line)
     }

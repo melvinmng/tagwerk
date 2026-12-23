@@ -12,7 +12,7 @@ final class PluginLayoutUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
         if name == "Wecker" { try Self.exportLayout(app, screen: "Plugins › Übersicht") }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-        scrollTo(tile, maxSwipes: 16)
+        scrollClearOfNotice(tile)
         XCTAssertGreaterThanOrEqual(tile.frame.height, 44, "\(name) is too small to tap reliably")
         tile.tap()
     }

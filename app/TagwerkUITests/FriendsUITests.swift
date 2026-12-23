@@ -18,7 +18,7 @@ class FriendsUITestCase: UITestCase {
 
     override var extraLaunchArguments: [String] { friendsArguments + auditLaunchArguments }
 
-    /// The row "Freunde" at the head of "Aufgaben".
+    /// The friends tile on the plugins page.
     var entryRow: XCUIElement { app.buttons[AccessibilityID.Friends.entryRow].firstMatch }
 
     /// The row of a person on the page "Freunde", named by the first name.
@@ -27,13 +27,13 @@ class FriendsUITestCase: UITestCase {
     /// The button "Heute gesehen" of a row that has no date yet.
     func seenTodayButton(_ name: String) -> XCUIElement { app.buttons[AccessibilityID.Friends.seenToday(name)].firstMatch }
 
-    /// Aufgaben › Freunde.
+    /// Plugins › Freunde.
     func openFriends(file: StaticString = #filePath, line: UInt = #line) {
         tab("Plugins", file: file, line: line)
         // The tab keeps its navigation stack: after a trip to another tab the page is still open, and the entry row lies below it.
         if app.navigationBars["Freunde"].exists { return }
         // In the largest text size the head of the list pushes the row below the fold, where the list has not built it yet.
-        scrollTo(entryRow, maxSwipes: 16, file: file, line: line)
+        scrollClearOfNotice(entryRow, file: file, line: line)
         entryRow.tap()
         XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout), "The page \"Freunde\" did not open",
                       file: file, line: line)
