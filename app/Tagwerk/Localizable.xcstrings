@@ -10853,6 +10853,16 @@
         }
       }
     },
+    "Bis zu %lld Zeichen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld characters"
+          }
+        }
+      }
+    },
     "Bis zum nächsten Tag ist keine Strecke von %@ frei, die keine Frist gefährdet.": {
       "localizations": {
         "en": {
@@ -19447,6 +19457,7 @@
       }
     },
     "Füge die Zutatenliste oder das ganze Rezept ein. Es werden höchstens %lld Zeichen gelesen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -30784,6 +30795,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only the due date changes."
+          }
+        }
+      }
+    },
+    "Nur die ersten %lld Zeichen werden gelesen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the first %lld characters will be read."
           }
         }
       }
@@ -43906,6 +43927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use ingredients"
+          }
+        }
+      }
+    },
+    "Zutatenliste oder ganzes Rezept einfügen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste the ingredients or the entire recipe"
           }
         }
       }

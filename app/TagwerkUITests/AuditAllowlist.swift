@@ -673,7 +673,7 @@ enum AuditAllowlist {
             + "after an audit pass of the same launch had timed out; the retry of the test passed, and so did the shards of the runs before "
             + "it on the same view code. The behaviour the entries above record for rows of lists. In the AX5 run of the sheet these texts grow."),
         Entry(auditType: .textClipped, labels: [
-            "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …", "Füge die Zutatenliste oder das ganze Rezept ein\\. .*",
+            "Rezept mit ChatGPT anlegen", "Neues Rezept", "Demo Linsensuppe", "Andere Notiz wählen …",
             "(?s)(Um ein Rezept zu lesen|Gesendet wird|Nicht gesendet werden|Nur auf dein Tippen|Wenn du zu einem Vorschlag etwas zurückschreibst|Eine Notiz mit den Abschnitten|Die gewählte Liste erscheint|Portionen: \\d+\\nZutaten).*",
             "Du kannst das in den Einstellungen unter „Einkaufsliste“ widerrufen\\.", "Mikrofon in Gesprächen",
             "Beides legt auf Wunsch eine Notiz im Ordner „Rezepte“ an\\.",

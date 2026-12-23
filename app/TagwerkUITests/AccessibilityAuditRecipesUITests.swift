@@ -77,12 +77,19 @@ class RecipeScreensAuditCase: UITestCase {
         try audit("Rezept anlegen (Eingabe)")
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout), "Recipe text field missing")
+        XCTAssertEqual(editor.label, "Rezepttext")
+        let initialHeight = editor.frame.height
         editor.tap()
-        editor.typeText("Gemüsepfanne für 2: 2 Paprika, 150 g Reis, Salz")
+        let example = "Gemüsepfanne für 2: 2 Paprika, 150 g Reis, Salz"
+        editor.typeText(example)
         // The keyboard is a process of its own, and animations of the app cannot be turned off there: wait for the button above it
         // (the symbol "Tastatur ausblenden"; it exists as soon as the keyboard is up), close it, and wait until the keyboard is really gone.
         tapButton("Tastatur ausblenden")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: Self.timeout), "The keyboard did not close")
+        waitUntilScreenIsStable()
+        XCTAssertEqual(editor.value as? String, example)
+        XCTAssertEqual(editor.frame.height, initialHeight, accuracy: 3)
+        try Self.exportLayout(app, screen: "Rezept anlegen › Rezepttext")
         tapScrolling("Rezept holen")
         waitFor("Einverstanden")
         // The decline button is the lowest control of the sheet (below the fold in the large text size): audit only when it exists.

@@ -419,17 +419,41 @@ struct RecipeInputView: View {
     // MARK: Sources
 
     private var textSection: some View {
-        Section {
-            TextEditor(text: $recipeText)
-                .frame(minHeight: 220)
-                .accessibilityLabel("Rezepttext")
-                .keyboardDoneButton()
+        let prompt = String(localized: "Zutatenliste oder ganzes Rezept einfügen")
+        let overLimit = recipeText.trimmingCharacters(in: .whitespacesAndNewlines).count > RecipeText.maximumLength
+        return Section {
+            // Size the editing surface to the full prompt even when it wraps past the minimum height.
+            WrappingTextLabel(text: prompt, color: UIColor(Color.secondaryText))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 160, alignment: .topLeading)
+                .opacity(recipeText.isEmpty ? 1 : 0)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+                .overlay {
+                    TextEditor(text: $recipeText)
+                        .scrollContentBackground(.hidden)
+                        .accessibilityLabel("Rezepttext")
+                        .accessibilityHint(prompt)
+                        .keyboardDoneButton()
+                }
         } header: {
             Text("Rezepttext")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Füge die Zutatenliste oder das ganze Rezept ein. Es werden höchstens \(RecipeText.maximumLength) Zeichen gelesen.")
-                .foregroundStyle(.secondaryText)
+            if overLimit {
+                Label {
+                    WrappingTextLabel(text: String(localized: "Nur die ersten \(RecipeText.maximumLength) Zeichen werden gelesen."),
+                                      style: .footnote, color: UIColor(Color.orangeText))
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orangeText)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                WrappingTextLabel(text: String(localized: "Bis zu \(RecipeText.maximumLength) Zeichen"), style: .footnote,
+                                  color: UIColor(Color.secondaryText))
+            }
         }
     }
 

@@ -4703,5 +4703,8 @@
   "Dauer um 15 Minuten verlängern": "Extend duration by 15 minutes",
   "Startdatum": "Start date",
   "Startzeit": "Start time",
-  "Endzeit": "End time"
+  "Endzeit": "End time",
+  "Zutatenliste oder ganzes Rezept einfügen": "Paste the ingredients or the entire recipe",
+  "Nur die ersten %lld Zeichen werden gelesen.": "Only the first %lld characters will be read.",
+  "Bis zu %lld Zeichen": "Up to %lld characters"
 }
