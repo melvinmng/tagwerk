@@ -89,6 +89,14 @@ final class NotionImportModel {
         self.target = fixedTarget ?? .journal
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    /// Show a review or result with invented content without opening a file picker.
+    convenience init(store: NoteStore, calendar: Calendar, target: NotionImportTarget, layoutPhase: Phase) {
+        self.init(store: store, calendar: calendar, fixedTarget: target)
+        phase = layoutPhase
+    }
+    #endif
+
     var showsTargetChoice: Bool { fixedTarget == nil }
 
     /// Reading and failures belong to the first screen: they show the instructions again.

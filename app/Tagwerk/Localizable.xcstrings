@@ -22787,6 +22787,16 @@
         }
       }
     },
+    "In Tagwerk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Tagwerk"
+          }
+        }
+      }
+    },
     "In allen Bereichen suchen": {
       "localizations": {
         "en": {
@@ -40941,6 +40951,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Is recognised as the time block of a task and counts as planned work, not as an event."
+          }
+        }
+      }
+    },
+    "Wird aus Notion angehängt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appended from Notion"
           }
         }
       }

@@ -18,6 +18,37 @@ final class ImportLayoutUITests: UITestCase {
         waitUntilGone(bar)
     }
 
+    private func reviewImport(_ page: String, row: String, title: String) throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.\(page)"])
+        waitFor("2 · Vorschau")
+        let detail = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+        scrollTo(detail)
+        try Self.exportLayout(app, screen: "Notion › Vorschau \(page)")
+        detail.tap()
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Notion › \(title)", for: [.textClipped])
+    }
+
+    func testJournalConflicts() throws {
+        try reviewImport("journalReview", row: "Text an bestehende Einträge anhängen", title: "1 Tag mit Eintrag")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@", "Finish the reading notes")).firstMatch.exists)
+    }
+
+    func testJournalWithoutDate() throws {
+        try reviewImport("journalReview", row: "Ohne erkennbares Datum", title: "Ohne erkennbares Datum")
+    }
+
+    func testBibleStudyWithoutBook() throws {
+        try reviewImport("bookReview", row: "Kein Bibelbuch", title: "Kein Bibelbuch")
+    }
+
+    func testImportSummary() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.importSummary"])
+        waitFor("3 · Ergebnis")
+        XCTAssertTrue(app.buttons["Zum Tagebuch"].firstMatch.exists)
+        try AuditAllowlist.audit(app, screen: "Notion › Ergebnis", for: [.textClipped])
+    }
+
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
     func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }

@@ -9,6 +9,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
+    case journalReview, bookReview, importSummary
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
@@ -48,6 +49,21 @@ struct UITestLayoutSheet: View {
         let start = planning.today.startDate(in: planning.calendar).addingTimeInterval(10 * 3600)
         return CalendarEvent(id: "report-review", externalID: nil, calendarID: "demo", title: "Review project milestones",
                              start: start, end: start.addingTimeInterval(3600), isAllDay: false, url: nil, isBusy: true, version: "1")
+    }
+
+    private var importModel: NotionImportModel {
+        let books = page == .bookReview
+        let day = planning.today
+        let conflict = NotionImportConflict(id: "example", day: day, existingExcerpt: "Finish the reading notes after the workshop.",
+                                           importedExcerpt: "Add the notes about the second chapter and the discussion.")
+        let review = NotionImportModel.Preview(
+            payload: books ? .bibleStudy([]) : .journal(NotionJournalPlan(entries: [], skipped: [])),
+            counts: NotionImportPreview(newCount: 2, conflictCount: 1, alreadyImportedCount: 1), foundCount: 5,
+            firstDay: books ? nil : day.adding(days: -5, calendar: planning.calendar), lastDay: books ? nil : day,
+            leftOutTitles: ["An entry without a date or book association"], conflicts: books ? [] : [conflict])
+        let summary = NotionImportModel.Summary(created: 2, appended: 1, skipped: 2, leftOutTitles: review.leftOutTitles)
+        return NotionImportModel(store: environment.notes, calendar: planning.calendar, target: books ? .bibleStudy : .journal,
+                                 layoutPhase: page == .importSummary ? .done(summary) : .preview(review))
     }
 
     var body: some View {
@@ -96,6 +112,8 @@ struct UITestLayoutSheet: View {
             RescheduleDateSheet(item: task, planning: page == .planDate, calendar: planning.calendar, now: planning.now()) { _ in }
         case .bulkDate:
             BulkDateSheet(title: "Datum wählen", calendar: planning.calendar) { _ in }
+        case .journalReview, .bookReview, .importSummary:
+            NotionImportView(layoutModel: importModel)
         case .monthTasks:
             PlanTaskPicker(model: planning, day: planning.today)
         case .morningRecord:

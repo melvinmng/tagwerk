@@ -18,6 +18,13 @@ struct NotionImportView: View {
         self.onShowFolder = onShowFolder
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    init(layoutModel: NotionImportModel) {
+        self.init(fixedTarget: layoutModel.fixedTarget)
+        _model = State(initialValue: layoutModel)
+    }
+    #endif
+
     var body: some View {
         NavigationStack {
             Group {
@@ -131,7 +138,10 @@ struct NotionImportView: View {
             if let first = preview.firstDay, let last = preview.lastDay {
                 LabeledContent("Zeitraum", value: Self.period(first, last, calendar: environment.planning.calendar))
             }
-            Text("\(preview.importCount) Änderungen").font(.title2.bold())
+        }
+        Section {
+            Text("\(preview.importCount) Änderungen").font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
             LabeledContent("Neu anlegen", value: "\(counts.newCount)")
             if counts.conflictCount > 0 {
                 if preview.conflicts.isEmpty {
@@ -172,11 +182,16 @@ struct NotionImportView: View {
         return List {
             Section {
                 ForEach(conflicts) { conflict in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.dayTitle(conflict.day, calendar: calendar))
-                        Text(Self.excerptLine(conflict)).font(.footnote).foregroundStyle(.secondaryText)
+                    let day = Self.dayTitle(conflict.day, calendar: calendar)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(day).font(.headline)
+                        excerpt("In Tagwerk", text: conflict.existingExcerpt, symbol: "doc.text")
+                        excerpt("Wird aus Notion angehängt", text: conflict.importedExcerpt, symbol: "text.append")
                     }
-                    .accessibilityElement(children: .combine)
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(day)
+                    .accessibilityValue(Self.excerptLine(conflict))
                 }
             } header: {
                 Text("An diesen Tagen wird der Text aus Notion unter deinem Eintrag angehängt.").textCase(nil)
@@ -184,6 +199,15 @@ struct NotionImportView: View {
         }
         .navigationTitle(Self.conflictTitle(conflicts.count))
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func excerpt(_ source: LocalizedStringKey, text: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Label(source, systemImage: symbol).font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
+            Text(text.isEmpty ? String(localized: "kein Text") : text)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// The pages without a usable date or without a book: listed by their title, not imported.

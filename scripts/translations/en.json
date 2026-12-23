@@ -4621,5 +4621,7 @@
   "Keine offenen Aufgaben": "No open tasks",
   "Keine passenden Termine": "No matching events",
   "Spalte %lld": "Column %lld",
-  "%lld Notizen": "%lld notes"
+  "%lld Notizen": "%lld notes",
+  "In Tagwerk": "In Tagwerk",
+  "Wird aus Notion angehängt": "Appended from Notion"
 }
