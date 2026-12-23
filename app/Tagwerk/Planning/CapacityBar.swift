@@ -85,21 +85,36 @@ enum CapacityText {
         return parts.joined(separator: " · ")
     }
 
-    /// Hint line under the explanation: the tasks of the day without a time block, their effort and whether they fit into
-    /// the free time ("noch frei" today). They use no free time; `nil` without such tasks. A day off names only the effort.
-    static func untimedHint(_ capacity: DayCapacity) -> String? {
+    /// Keep the workload neutral and highlight only the missing time.
+    struct UntimedDetails {
+        let workload: String
+        var overflow: String?
+
+        var spoken: String {
+            [workload, overflow].compactMap { $0 }.joined(separator: " – ")
+        }
+    }
+
+    static func untimedDetails(_ capacity: DayCapacity) -> UntimedDetails? {
         let count = capacity.untimedCount
         guard count > 0 else { return nil }
         let time = duration(capacity.untimedMinutes)
         let effort = count == 1 && capacity.estimatedCount == 1 ? String(localized: "\(time) (Standard)") : time
-        if capacity.isDayOff { return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort)") }
-        let over = duration(capacity.untimedOverflowMinutes)
-        switch (capacity.remainingMinutes != nil, capacity.untimedOverflowMinutes > 0) {
-        case (false, false): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt in die freie Zeit")
-        case (true, false): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt heute noch")
-        case (false, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – \(over) zu viel")
-        case (true, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – heute \(over) zu viel")
+        let workload = String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort)")
+        guard !capacity.isDayOff else { return UntimedDetails(workload: workload) }
+        let today = capacity.remainingMinutes != nil
+        if capacity.untimedOverflowMinutes > 0 {
+            let over = duration(capacity.untimedOverflowMinutes)
+            return UntimedDetails(workload: workload, overflow: today ? String(localized: "heute \(over) zu viel")
+                                                                     : String(localized: "\(over) zu viel"))
         }
+        let hint = today ? String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt heute noch")
+                         : String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt in die freie Zeit")
+        return UntimedDetails(workload: hint)
+    }
+
+    static func untimedHint(_ capacity: DayCapacity) -> String? {
+        untimedDetails(capacity)?.spoken
     }
 
     /// One task carries its estimate inline. With multiple tasks, distinguish estimates from entered times.

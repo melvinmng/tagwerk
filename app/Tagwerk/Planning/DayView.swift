@@ -382,9 +382,22 @@ struct CapacityCard: View {
                         .accessibilityHidden(true)
                 }
                 DayCapacityBreakdown(capacity: plan.capacity)
-                if !plan.isPast, let hint = CapacityText.untimedHint(plan.capacity) {
-                    WrappingTextLabel(text: hint, style: .caption1,
-                                      color: UIColor(plan.capacity.untimedOverflowMinutes > 0 ? Color.redText : Color.secondaryText))
+                if !plan.isPast, let hint = CapacityText.untimedDetails(plan.capacity) {
+                    WrappingRowLayout(spacing: 6) {
+                        WrappingTextLabel(text: hint.workload, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+                        if let overflow = hint.overflow {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.redText)
+                                    .accessibilityHidden(true)
+                                WrappingTextLabel(text: overflow, style: .caption1, color: UIColor(Color.redText),
+                                                  compact: true, bold: true)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(hint.spoken)
                     if let note = CapacityText.estimateNote(plan.capacity) {
                         WrappingTextLabel(text: note, style: .caption1, color: UIColor(Color.secondaryText))
                     }

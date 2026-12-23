@@ -1223,6 +1223,16 @@
         }
       }
     },
+    "%@ · %@ · noch nichts im Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ · nothing in the calendar yet"
+          }
+        }
+      }
+    },
     "%@ · %lld mit, %lld ohne Schätzung": {
       "localizations": {
         "de": {
@@ -2047,6 +2057,7 @@
       }
     },
     "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "variations": {
@@ -2087,6 +2098,7 @@
       }
     },
     "%lld Aufgabe(n) ohne Uhrzeit · %@ – heute %@ zu viel": {
+      "extractionState": "stale",
       "localizations": {
         "de": {
           "variations": {
@@ -2296,6 +2308,16 @@
         }
       }
     },
+    "%lld Aufgaben nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tasks not scheduled"
+          }
+        }
+      }
+    },
     "%lld Aufgaben ohne Uhrzeit passen nicht mehr in den Tag.": {
       "localizations": {
         "en": {
@@ -2373,6 +2395,16 @@
         }
       }
     },
+    "%lld Blöcke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld blocks"
+          }
+        }
+      }
+    },
     "%lld Blöcke verdrängt": {
       "localizations": {
         "en": {
@@ -2394,6 +2426,7 @@
       }
     },
     "%lld Blöcke · %@ · noch nichts im Kalender": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3285,6 +3318,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld Warnungen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld warnings"
           }
         }
       }
@@ -5332,6 +5375,16 @@
         }
       }
     },
+    "1 Aufgabe nicht eingeplant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task not scheduled"
+          }
+        }
+      }
+    },
     "1 Aufgabe ohne Uhrzeit passt nicht mehr in den Tag.": {
       "localizations": {
         "en": {
@@ -5342,12 +5395,32 @@
         }
       }
     },
+    "1 Aufgabe passt nicht (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 task doesn’t fit (%@)"
+          }
+        }
+      }
+    },
     "1 Aufgabe passt nicht: %@ (%@)": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "1 task doesn’t fit: %@ (%@)"
+          }
+        }
+      }
+    },
+    "1 Block": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 block"
           }
         }
       }
@@ -5608,6 +5681,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 event overlapped"
+          }
+        }
+      }
+    },
+    "1 Warnung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 warning"
           }
         }
       }
@@ -32583,7 +32666,18 @@
         }
       }
     },
+    "Plan angewendet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan applied"
+          }
+        }
+      }
+    },
     "Plan angewendet · %@ · %lld Blöcke": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -40667,12 +40761,33 @@
         }
       }
     },
+    "Vorschlag mit %lld Blöcken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with %lld blocks"
+          }
+        }
+      }
+    },
     "Vorschlag mit %lld Blöcken, %lld Warnungen, %lld Aufgaben nicht eingeplant": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Proposal with %lld blocks, %lld warnings, %lld tasks not scheduled"
+          }
+        }
+      }
+    },
+    "Vorschlag mit 1 Block": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proposal with 1 block"
           }
         }
       }
@@ -45433,6 +45548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "today %@"
+          }
+        }
+      }
+    },
+    "heute %@ zu viel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "over by %@ today"
           }
         }
       }

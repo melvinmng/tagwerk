@@ -322,6 +322,9 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         XCTAssertTrue(assistant.isHittable)
         XCTAssertEqual(planButton.frame.midY, assistant.frame.midY, accuracy: 2)
         XCTAssertEqual(planButton.frame.width, assistant.frame.width, accuracy: 2)
+        let applied = element(AccessibilityID.DayPlanner.applied)
+        XCTAssertTrue(applied.label.contains("Plan angewendet") && applied.label.contains("5 Blöcke"))
+        XCTAssertFalse(applied.frame.intersects(undoButton.frame))
         XCTAssertLessThanOrEqual(undoButton.frame.maxY, planButton.frame.minY)
         try Self.exportLayout(app, screen: "Planen › Planung nach Übernahme")
     }

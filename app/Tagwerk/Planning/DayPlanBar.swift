@@ -255,25 +255,29 @@ struct DayPlanBar: View {
     // MARK: After applying
 
     private func applied(_ status: DayPlanner.AppliedStatus) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 8))
+        let detail = DayPlanText.appliedDetail(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total)
         return VStack(alignment: .leading, spacing: 6) {
-            layout {
-                let title = DayPlanText.appliedTitle(time: status.appliedAt.formatted(.dateTime.hour().minute()), blocks: status.total)
-                if typeSize.isAccessibilitySize {
-                    WrappingTextLabel(text: title, identifier: AccessibilityID.DayPlanner.applied)
-                } else {
-                    Label(title, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
-                    Spacer(minLength: 0)
+            AdaptiveValueRow {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.greenText)
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        WrappingTextLabel(text: DayPlanText.appliedHeading, style: .subheadline, bold: true)
+                        WrappingTextLabel(text: detail, style: .caption1, color: UIColor(Color.secondaryText))
+                    }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel([DayPlanText.appliedHeading, detail].joined(separator: " · "))
+                .accessibilityIdentifier(AccessibilityID.DayPlanner.applied)
+            } value: {
                 Button {
                     Task { await dayPlanner.undo(day: plan.day) }
                 } label: {
                     Text("Rückgängig")
-                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 32)
+                        .frame(maxWidth: typeSize >= .xxLarge ? .infinity : nil, minHeight: 32)
                 }
                 .secondaryFormAction()
                 .tint(Color.primary)

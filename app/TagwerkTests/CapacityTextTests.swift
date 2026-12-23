@@ -104,6 +104,26 @@ struct CapacityTextTests {
         #expect(CapacityText.untimedHint(reportedDay(now: 804)) == "6 Aufgaben ohne Uhrzeit · 3 h – passen heute noch")
     }
 
+    @Test func excessIsSeparatedFromTheWorkloadAndSpokenAfterIt() throws {
+        let overloaded = try #require(CapacityText.untimedDetails(reportedDay(now: 960)))
+        #expect(overloaded.workload == "6 Aufgaben ohne Uhrzeit · 3 h")
+        #expect(overloaded.overflow == "heute 1 h zu viel")
+        #expect(overloaded.spoken == "6 Aufgaben ohne Uhrzeit · 3 h – heute 1 h zu viel")
+        #expect(CapacityText.untimedDetails(reportedDay(now: 804))?.overflow == nil)
+        #expect(CapacityText.untimedDetails(capacity(untimed: 45, count: 1, dayOff: true))?.overflow == nil)
+    }
+
+    @Test func singularPlanCountsStayConsistentWithThePreviewAndVoiceOver() {
+        #expect(DayPlanText.appliedDetail(time: "08:30", blocks: 1) == "08:30 · 1 Block")
+        #expect(DayPlanText.appliedDetail(time: "08:30", blocks: 3) == "08:30 · 3 Blöcke")
+        #expect(DayPlanText.previewSummary(blocks: 1, minutes: 45) == "1 Block · 45 min · noch nichts im Kalender")
+        #expect(DayPlanText.previewAnnouncement(blocks: 1, warnings: 1, leftOver: 1)
+                == "Vorschlag mit 1 Block, 1 Warnung, 1 Aufgabe nicht eingeplant")
+        #expect(DayPlanText.previewAnnouncement(blocks: 2, warnings: 0, leftOver: 3)
+                == "Vorschlag mit 2 Blöcken, 0 Warnungen, 3 Aufgaben nicht eingeplant")
+        #expect(DayPlanText.leftOutLine(count: 1, firstTitle: nil, minutes: 15) == "1 Aufgabe passt nicht (15 min)")
+    }
+
     @Test func untimedHint_today_exceeds() {
         // At 16:00 120 min are still free; 180 min of tasks are 1 h more.
         #expect(CapacityText.untimedHint(reportedDay(now: 960)) == "6 Aufgaben ohne Uhrzeit · 3 h – heute 1 h zu viel")

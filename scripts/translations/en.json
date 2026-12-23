@@ -106,10 +106,7 @@
   "%@ l": "%@ L",
   "%@ um %@": "%1$@ at %2$@",
   "%@ über Ziel": "%@ over goal",
-  "%lld Blöcke": {
-    "one": "%lld block",
-    "other": "%lld blocks"
-  },
+  "%lld Blöcke": "%lld blocks",
   "%lld Deadlines": {
     "one": "%lld deadline",
     "other": "%lld deadlines"
@@ -4751,5 +4748,16 @@
   "Tippe auf „Einplanen“ und ziehe die Aufgabe dann auf eine freie Zeit im Ablauf.": "Tap “Schedule”, then drag the task to a free slot in the timeline.",
   "Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.": "Variety controls how strongly the planner favors lighter tasks after a focus period. Demanding tasks can still follow one another when time is tight.",
   "Wische nach rechts, um eine Notiz wiederherzustellen.": "Swipe right to restore a note.",
-  "Sortieren": "Sort"
+  "Sortieren": "Sort",
+  "heute %@ zu viel": "over by %@ today",
+  "%@ · %@ · noch nichts im Kalender": "%1$@ · %2$@ · nothing in the calendar yet",
+  "1 Aufgabe passt nicht (%@)": "1 task doesn’t fit (%@)",
+  "Plan angewendet": "Plan applied",
+  "1 Block": "1 block",
+  "Vorschlag mit 1 Block": "Proposal with 1 block",
+  "Vorschlag mit %lld Blöcken": "Proposal with %lld blocks",
+  "1 Warnung": "1 warning",
+  "%lld Warnungen": "%lld warnings",
+  "1 Aufgabe nicht eingeplant": "1 task not scheduled",
+  "%lld Aufgaben nicht eingeplant": "%lld tasks not scheduled"
 }
