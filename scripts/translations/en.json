@@ -224,9 +224,6 @@
   "%@ nach Hause": "%@ home",
   "%@ offen": "%@ open",
   "%@ reserviert": "%@ reserved",
-  "%@ s%@ · Überbuchung vorher %lld min": {
-    "shouldTranslate": false
-  },
   "%@ von %@": "%1$@ of %2$@",
   "%@ von %@ eingeplant": "%1$@ of %2$@ scheduled",
   "%@ vorgeschlagen · nach dem Übernehmen %@ frei": "%1$@ suggested · %2$@ free after accepting",
@@ -254,9 +251,6 @@
   "%lld Aufgaben": {
     "one": "%lld task",
     "other": "%lld tasks"
-  },
-  "%lld Aufgaben gesendet, %lld gekürzt · %lld min frei · %lld Zeichen": {
-    "shouldTranslate": false
   },
   "%lld Aufgaben löschen?": {
     "one": "Delete %lld task?",
@@ -1020,9 +1014,6 @@
   "Vorschlag · verschieben": "Suggestion · move",
   "Vorschläge": "Suggestions",
   "Vorschläge in der Planen-Ansicht anlegen": "Create suggestions in the Plan view",
-  "Vorschläge: %lld Blöcke, %lld Tage, %lld verschieben, %lld länger, %lld P1 ergänzt": {
-    "shouldTranslate": false
-  },
   "Warte auf Bestätigung …": "Waiting for confirmation …",
   "Was hast du gegessen?": "What did you eat?",
   "Was steht heute an?": "What’s on today?",

@@ -939,18 +939,6 @@
         }
       }
     },
-    "%@ s%@ · Überbuchung vorher %lld min": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ s%2$@ · Überbuchung vorher %3$lld min"
-          }
-        }
-      },
-      "shouldTranslate": false
-    },
     "%@ sichern": {
       "localizations": {
         "en": {
@@ -2257,18 +2245,6 @@
           }
         }
       }
-    },
-    "%lld Aufgaben gesendet, %lld gekürzt · %lld min frei · %lld Zeichen": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lld Aufgaben gesendet, %2$lld gekürzt · %3$lld min frei · %4$lld Zeichen"
-          }
-        }
-      },
-      "shouldTranslate": false
     },
     "%lld Aufgaben löschen?": {
       "localizations": {
@@ -40448,18 +40424,6 @@
           }
         }
       }
-    },
-    "Vorschläge: %lld Blöcke, %lld Tage, %lld verschieben, %lld länger, %lld P1 ergänzt": {
-      "extractionState": "stale",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Vorschläge: %1$lld Blöcke, %2$lld Tage, %3$lld verschieben, %4$lld länger, %5$lld P1 ergänzt"
-          }
-        }
-      },
-      "shouldTranslate": false
     },
     "Vorzeichen wechseln": {
       "localizations": {
