@@ -5,6 +5,7 @@ import TagwerkCore
 struct ShoppingItemSheet: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: ShoppingModel
     let item: ShoppingItem
     /// Reports the text of a write error to the page.
@@ -50,7 +51,7 @@ struct ShoppingItemSheet: View {
                 }
                 Section {
                     Button("Löschen", role: .destructive) {
-                        perform { try await model.delete(id: item.id) }
+                        perform { try await model.delete(id: item.id, undo: environment.undo) }
                     }
                 }
             }
@@ -65,7 +66,7 @@ struct ShoppingItemSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func save() {

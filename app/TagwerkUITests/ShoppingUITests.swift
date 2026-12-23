@@ -1,6 +1,30 @@
 import XCTest
 
 final class ShoppingUITests: UITestCase {
+    func testDeletingFromTheEditorOffersTheSameUndoAsTheList() throws {
+        openShoppingList()
+        let field = app.textFields["Artikel hinzufügen"]
+        field.tap()
+        field.typeText("Milch\n")
+        let row = app.descendants(matching: .any)["Milch, nicht erledigt"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Artikel"].waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "Einkaufsliste › Artikel", for: [.textClipped])
+        let delete = app.buttons["Löschen"].firstMatch
+        scrollTo(delete)
+        delete.tap()
+        waitUntilGone(app.navigationBars["Artikel"])
+        waitUntilGone(row)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(undo.isHittable)
+        XCTAssertLessThanOrEqual(undo.frame.maxY, field.frame.minY + 1)
+        undo.tap()
+        waitUntilGone(undo)
+        XCTAssertTrue(row.waitForExistence(timeout: Self.timeout))
+    }
+
     func testFullSwipeRemovesAndUndoRestoresTheShoppingItem() {
         openShoppingList()
         let field = app.textFields["Artikel hinzufügen"]
