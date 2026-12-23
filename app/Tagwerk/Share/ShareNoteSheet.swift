@@ -71,16 +71,13 @@ struct ShareNoteSheet: View {
                             .keyboardDoneButton()
                     }
                 } else if saveFailed || checkpointFailed {
-                    Label("Speichern fehlgeschlagen. Bitte erneut versuchen.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orangeText)
+                    status("Speichern fehlgeschlagen. Bitte erneut versuchen.",
+                           symbol: "exclamationmark.triangle.fill", tint: .orangeText)
                 } else if unavailable {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "lock.fill").foregroundStyle(.orangeText).accessibilityHidden(true)
-                        WrappingTextLabel(text: String(localized: "Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch."))
-                    }
+                    status("Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch.",
+                           symbol: "lock.fill", tint: .orangeText)
                 } else {
-                    Label("Notiz gesichert", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.greenText)
+                    status("Notiz gesichert", symbol: "checkmark.circle.fill", tint: .greenText)
                 }
                 if !remaining.isEmpty {
                     Section {
@@ -109,6 +106,7 @@ struct ShareNoteSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(destination == nil ? Text("Neue Notiz") : Text("Anhänge"))
             .navigationBarTitleDisplayMode(.inline)
+            .opaqueNavigationBar()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if destination == nil { SheetToolbarButton(.cancel) { dismiss() } }
@@ -131,6 +129,16 @@ struct ShareNoteSheet: View {
                 }
             }
             .interactiveDismissDisabled(checkpointFailed || saveFailed)
+        }
+    }
+
+    private func status(_ text: LocalizedStringResource, symbol: String, tint: Color) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityHidden(true)
+            WrappingTextLabel(text: String(localized: text), bold: true)
         }
     }
 

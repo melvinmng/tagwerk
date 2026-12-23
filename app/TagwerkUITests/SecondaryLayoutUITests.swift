@@ -138,7 +138,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         eventually("The decision buttons must give the keyboard and send action enough room") {
             let keyboard = self.app.keyboards.firstMatch
             return !accept.exists && !discard.exists && keyboard.exists && send.isHittable && send.isEnabled
-                && send.frame.maxY <= keyboard.frame.minY
+                && send.frame.maxY + 6 <= keyboard.frame.minY && field.frame.maxY + 6 <= keyboard.frame.minY
         }
         try Self.exportLayout(app, screen: "Planen › Einzelner Vorschlag mit Tastatur")
     }

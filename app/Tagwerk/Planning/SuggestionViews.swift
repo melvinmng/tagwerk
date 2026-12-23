@@ -460,10 +460,13 @@ struct SuggestionDetail: View {
         let isWaiting = SuggestionText.isWaiting(current, planning: planning)
         VStack(spacing: 0) {
             detailList(current, facts: facts, isWaiting: isWaiting)
+                .padding(.bottom, isTyping ? 12 : 0)
+                .background(Color(.systemGroupedBackground))
             if !isTyping && !isRecordingVoice { decision(current, isWaiting: isWaiting) }
         }
         .navigationTitle("Vorschlag")
         .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }
         .onChange(of: live == nil) { _, gone in if gone { onDone() } }
     }
@@ -514,12 +517,11 @@ struct SuggestionDetail: View {
             Section {
             } footer: {
                 if current.isRuleBased {
-                    Text("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Ablehnen entfernt nur diesen Vorschlag. Die anderen bleiben, wie sie sind; neu gerechnet wird erst mit „Neu berechnen“. Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
+                } else if isWaiting {
+                    WrappingTextLabel.footnote("Übernimm zuerst die längere Arbeitszeit.")
                 } else {
-                    Text(isWaiting ? "Übernimm zuerst die längere Arbeitszeit."
-                         : "Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Erst „Übernehmen“ legt den Block im Plan-Kalender an.")
                 }
             }
         }
@@ -654,12 +656,13 @@ struct SuggestionMoveSection: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orangeText)
             }
         } header: {
-            Text("Von Hand ändern").foregroundStyle(Color.primary)
+            Text("Von Hand ändern").foregroundStyle(.secondaryText)
         } footer: {
-            Text(!suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move)
-                 ? "Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst."
-                 : "Es bleibt ein Vorschlag, bis du ihn übernimmst.")
-                .foregroundStyle(.secondaryText)
+            if !suggestion.isMovement && (suggestion.kind == .block || suggestion.kind == .move) {
+                WrappingTextLabel.footnote("Ein anderer Tag macht aus dem Block eine Verschiebung. Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+            } else {
+                WrappingTextLabel.footnote("Es bleibt ein Vorschlag, bis du ihn übernimmst.")
+            }
         }
     }
 
