@@ -65,6 +65,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
     private var backgrounded = false
     private var awaitingUnlock: [UUID] = []
     private var installingRecoveryID: UUID?
+    private var retryingRecoveryID: UUID?
     private(set) var recoveryFailed = false
     var error: String?
     var plans: [WakePlan] { state.plans }
@@ -449,7 +450,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
                 }
             } catch {
                 // A failed read is not proof of absence. Do not risk a second alert.
-                recoveryFailed = true
+                retryProtection(runID, reservation: id, until: date)
                 return
             }
             ticket.id = id
@@ -475,7 +476,26 @@ struct WakeRun: Identifiable, Codable, Equatable {
             }
             // Retain the mapping even if the acknowledgement could not be read.
             // The next check reuses the same ID, and finishing can still cancel it.
-            recoveryFailed = true
+            retryProtection(runID, reservation: ticket.id, until: date)
+        }
+    }
+
+    /// A transient scheduling failure need not be followed by a volume or scene change.
+    /// Retry the existing reservation while the app can run, without extending the quiet interval.
+    private func retryProtection(_ runID: UUID, reservation id: UUID, until date: Date) {
+        recoveryFailed = true
+        guard retryingRecoveryID != id else { return }
+        retryingRecoveryID = id
+        Task { [weak self] in
+            defer { if self?.retryingRecoveryID == id { self?.retryingRecoveryID = nil } }
+            for delay in [1, 2, 4, 8] {
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                guard let self, self.recoveryFailed, self.active?.recoveryID == id,
+                      self.needsRecovery(runID) else { return }
+                let earliest = self.clock().addingTimeInterval(1)
+                await self.protect(runID, until: max(date, earliest))
+                if !self.recoveryFailed { return }
+            }
         }
     }
 

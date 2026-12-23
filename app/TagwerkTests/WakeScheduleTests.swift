@@ -407,6 +407,31 @@ struct WakeScheduleTests {
         #expect(system.live.isEmpty)
     }
 
+    @Test func failedRecoveryRetriesWithoutAnotherSceneOrAudioEvent() async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(await open().save(WakePlan(time: 360, date: start)))
+        let source = try #require(system.writes.first)
+        system.live.removeAll()
+        let store = open(after: 3600)
+        system.rejectWrites = true
+        await store.begin(source.id)
+        let run = try #require(store.active)
+        let backup = try #require(run.recoveryID)
+        #expect(store.recoveryFailed)
+        #expect(system.live.isEmpty)
+        system.rejectWrites = false
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while store.recoveryFailed, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(!store.recoveryFailed)
+        #expect(system.writes.count == 2)
+        #expect(system.writes.last?.id == backup)
+        #expect(system.writes.last?.date == run.quietUntil)
+        #expect(await store.finish(run))
+        #expect(system.live.isEmpty)
+    }
+
     @Test func retryAfterARejectedBackupReusesTheReservation() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         #expect(await open().save(WakePlan(time: 360, date: start)))
