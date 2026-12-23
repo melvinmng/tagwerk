@@ -220,7 +220,7 @@ private struct WaitingChips<Content: View>: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(ProjectBoardFlowLayout(spacing: 8))
+            : AnyLayout(WrappingRowLayout(spacing: 8))
         layout { content }
             .frame(maxWidth: .infinity, alignment: .leading)
     }

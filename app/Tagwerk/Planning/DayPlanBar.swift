@@ -176,7 +176,7 @@ struct DayPlanBar: View {
         } else {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                : AnyLayout(ProjectBoardFlowLayout(spacing: 10))
+                : AnyLayout(WrappingRowLayout(spacing: 10))
             layout { previewButtons(batch, blocks: blocks.count) }
         }
     }

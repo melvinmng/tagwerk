@@ -17,6 +17,7 @@ struct SearchSnippetLine: View {
 
 /// An event hit: date and time on the left, highlighted title, calendar and place, series note.
 struct SearchEventRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let row: EventRow
     let match: SearchMatch
     let calendarName: String?
@@ -29,12 +30,16 @@ struct SearchEventRow: View {
 
     var body: some View {
         let event = row.event
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .trailing, spacing: 2) {
+        let stacked = typeSize >= .xxLarge
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            VStack(alignment: stacked ? .leading : .trailing, spacing: 2) {
                 Text(SearchTexts.eventDate(event, now: now, calendar: calendar)).font(.caption.weight(.semibold))
                 Text(SearchTexts.eventTime(event, calendar: calendar)).font(.caption).foregroundStyle(.secondaryText)
             }
-            .frame(minWidth: 72, alignment: .trailing)
+            .frame(minWidth: 72, alignment: stacked ? .leading : .trailing)
             .monospacedDigit()
 
             VStack(alignment: .leading, spacing: 2) {
@@ -53,8 +58,9 @@ struct SearchEventRow: View {
                     Text(series).font(.caption).foregroundStyle(.secondaryText)
                 }
             }
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -278,9 +284,10 @@ struct SearchShoppingRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Button { onCheckOff?() } label: {
-                Image(systemName: "circle").font(.title3).foregroundStyle(.secondaryText)
+                Image(systemName: "circle").font(.title3).foregroundStyle(.secondaryText).touchTargetLabel()
             }
             .buttonStyle(.plain)
+            .touchTargetInset(horizontal: 10, vertical: 9)
             .disabled(onCheckOff == nil)
             .accessibilityLabel("Abhaken")
             VStack(alignment: .leading, spacing: 2) {

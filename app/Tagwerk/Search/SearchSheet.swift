@@ -5,6 +5,7 @@ import UIKit
 
 /// The search sheet: a field, the kind marks and the sections of the hits (spec §6).
 struct SearchSheet: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: SearchModel
     /// Shows a day in "Planen"; the sheet closes first.
     let onShowDay: (PlanDay) -> Void
@@ -306,7 +307,14 @@ struct SearchSheet: View {
                 .padding(.horizontal, 12)
                 .frame(minHeight: 44)
                 .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-                Button("Abbrechen") { dismiss() }
+                if typeSize.isAccessibilitySize {
+                    Button { dismiss() } label: {
+                        Label("Abbrechen", systemImage: "chevron.down.circle").labelStyle(.iconOnly).minimumTapTarget()
+                    }
+                    .accessibilityShowsLargeContentViewer()
+                } else {
+                    Button("Abbrechen") { dismiss() }.fixedSize()
+                }
             }
             filterMarks(reader)
         }

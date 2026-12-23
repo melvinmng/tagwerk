@@ -28,6 +28,7 @@ struct TaskListView: View {
     @State private var selection = Set<TaskID>()
     @State private var bulkDate: BulkDateTarget?
     @State private var confirmsBulkDelete = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var undoClearance: CGFloat = 128
     @Environment(\.openURL) private var openURL
     @Environment(AppEnvironment.self) private var environment
@@ -407,7 +408,10 @@ struct TaskListView: View {
     private var selectionBar: some View {
         let minutes = environment.planning.plannedMinutes(for: Array(selection))
         let remaining = environment.planning.days.first { $0.day == environment.planning.today }?.capacity.remainingMinutes
-        return HStack {
+        let layout = typeSize >= .xxLarge
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(selection.count) ausgewählt · \(CapacityText.duration(minutes))").font(.subheadline.weight(.semibold))
                 if let remaining {
@@ -415,18 +419,20 @@ struct TaskListView: View {
                         .font(.caption).foregroundStyle(minutes > remaining ? Color.redText : Color.secondaryText)
                 }
             }
-            Spacer()
-            Menu {
-                bulkMenu
-            } label: {
-                Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2)
-            }
-            // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
-            .menuOrder(.fixed)
-            .disabled(selection.isEmpty)
-            Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
-                .buttonStyle(.borderedProminent)
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                Menu {
+                    bulkMenu
+                } label: {
+                    Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2).minimumTapTarget()
+                }
+                // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
+                .menuOrder(.fixed)
                 .disabled(selection.isEmpty)
+                Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(selection.isEmpty)
+            }
         }
         .padding()
         .background(.bar)

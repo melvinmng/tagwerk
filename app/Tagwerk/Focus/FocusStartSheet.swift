@@ -52,7 +52,7 @@ struct FocusStartSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     VStack(alignment: .leading, spacing: 12) {
-                        ProjectBoardFlowLayout(spacing: 10) {
+                        WrappingRowLayout(spacing: 10) {
                             ForEach(FocusStart.presets, id: \.self) { minutes in
                                 capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
                             }

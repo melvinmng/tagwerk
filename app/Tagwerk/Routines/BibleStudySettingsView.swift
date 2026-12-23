@@ -86,7 +86,7 @@ struct BibleStudySettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(BibleStudySuggestionText.title(suggestion, locale: locale)).font(.body.weight(.semibold))
                         Text(BibleStudySuggestionText.reason(suggestion, locale: locale)).font(.footnote).foregroundStyle(.secondaryText)
-                        ProjectBoardFlowLayout(spacing: 8) {
+                        WrappingRowLayout(spacing: 8) {
                             Button("Nicht jetzt") { environment.snoozeBibleStudySuggestion() }
                                 .buttonStyle(.bordered)
                                 .frame(minHeight: 44)

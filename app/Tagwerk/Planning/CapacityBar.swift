@@ -163,7 +163,7 @@ struct DayCapacityBreakdown: View {
             .background(.quaternary)
             .clipShape(Capsule())
             .accessibilityHidden(true)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 ForEach(segments, id: \.self) { part in
                     HStack(spacing: 4) {
                         Circle().fill(part.color).frame(width: 7, height: 7).accessibilityHidden(true)

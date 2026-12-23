@@ -94,7 +94,7 @@ struct BibleSessionBar: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Erinnerung", systemImage: "bell").font(.subheadline.weight(.semibold))
             Text(BibleStudySuggestionText.card(item, locale: locale)).font(.subheadline)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Nicht jetzt") {
                     environment.snoozeBibleStudySuggestion()
                     suggestion = nil

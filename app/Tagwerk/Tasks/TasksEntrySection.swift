@@ -266,7 +266,7 @@ struct TasksEntrySection: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Liste „\(title)“ als Einkaufsliste verwenden?", systemImage: "cart").font(.headline)
             Text(Self.suggestionText(openCount: suggestedOpenCount)).font(.subheadline).foregroundStyle(.secondaryText)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Verwenden") { Task { await environment.setShoppingList(listID) } }
                     .buttonStyle(.borderedProminent)
                 Button("Andere Liste …") { environment.pluginPath.append(.shoppingSettings) }

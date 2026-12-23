@@ -362,7 +362,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let minutes = planned.reduce(0) { $0 + model.suggestedBlockMinutes(for: $1, on: plan.day) }
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(ProjectBoardFlowLayout(spacing: 6))
+            : AnyLayout(WrappingRowLayout(spacing: 6))
         return Button {
             withAnimation(.snappy) { panelExpanded.toggle() }
         } label: {
@@ -601,7 +601,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             Text(events.isEmpty ? "Termine antippen, um sie auszuwählen"
                  : "\(events.count) ausgewählt · „Frei“ gibt \(CapacityText.duration(model.freedMinutes(of: events, in: plan))) frei")
                 .font(.subheadline)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Alle Termine") { selection = Set(plan.events.filter { !$0.isAllDay }.map(\.id)) }
                 Button("Belegt") { askOrApplyFree(free: false) }.buttonStyle(.bordered).disabled(events.isEmpty)
                 Button("Auf Frei setzen") { askOrApplyFree(free: true) }.buttonStyle(.borderedProminent).disabled(events.isEmpty)
@@ -634,7 +634,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             let range = changedLunch ?? model.lunch(on: plan.day)
             Text(DayPanelText.lunchLine(range, day: plan.day, today: model.today, calendar: model.calendar))
                 .font(.subheadline)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Für alle Tage") {
                     Task { await model.applyLunchToAllDays(from: plan.day) }
                     withAnimation { lunchChanged = false }
@@ -672,7 +672,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                    isOn: Binding(get: { alwaysMerge.contains(suggestion.id) },
                                  set: { on in if on { alwaysMerge.insert(suggestion.id) } else { alwaysMerge.remove(suggestion.id) } }))
                 .font(.caption)
-            ProjectBoardFlowLayout(spacing: 8) {
+            WrappingRowLayout(spacing: 8) {
                 Button("Getrennt lassen") {
                     Task { await model.decideMerge(suggestion, merge: false, always: alwaysMerge.contains(suggestion.id)) }
                 }
