@@ -48,4 +48,32 @@ struct GridCollapseLayoutTests {
         let uncapped = TimelineGridMetrics.entriesWidth(gridWidth: 402, scaledLabelWidth: 500)
         #expect(uncapped == 402 - TimelineGridMetrics.hourLabelWidthLimit - TimelineGridMetrics.labelGap)
     }
+
+    @Test func oneQuarterOfAnHour_usesOneVisualLineAndStaysInsideItsSlot() {
+        let height = TimelineGridMetrics.quarterHourHeight
+        #expect(height * 4 == TimelineGridMetrics.hourHeight)
+        let fit = TimelineEntryFit(height: height, titleLine: 15, detailLine: 14)
+        #expect(fit.inline)
+        #expect(fit.verticalInset == 0)
+    }
+
+    @MainActor
+    @Test(arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge, .accessibilityExtraExtraExtraLarge])
+    func entryLabelsOnlyUseCompleteLines(size: UIContentSizeCategory) {
+        let traits = UITraitCollection(preferredContentSizeCategory: size)
+        let title = ceil(UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits).lineHeight)
+        let detail = ceil(UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits).lineHeight)
+        var previousLines = 0
+        for quarters in 1...8 {
+            let height = TimelineGridMetrics.quarterHourHeight * CGFloat(quarters)
+            let fit = TimelineEntryFit(height: height, titleLine: title, detailLine: detail)
+            #expect(fit.titleLines >= previousLines)
+            #expect((0...6).contains(fit.verticalInset))
+            if !fit.inline {
+                #expect(2 * fit.verticalInset + CGFloat(fit.titleLines) * title + 1 + detail <= height)
+            }
+            previousLines = fit.titleLines
+        }
+        #expect(previousLines >= 1)
+    }
 }

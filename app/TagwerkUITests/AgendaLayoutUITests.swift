@@ -27,6 +27,17 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         try checkGroup(AccessibilityID.DayPlanner.allDay, screen: "Planen › Ganztägige Termine")
     }
 
+    func testShortAppointmentsStayInTheirTimeSlots() throws {
+        openPlannerDay()
+        let short = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übergabe für die nächste Schicht")).firstMatch
+        let next = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rückruf beim Team")).firstMatch
+        guard revealForTap(short), revealForTap(next) else { return }
+        XCTAssertTrue(short.label.contains("16:00–16:15"))
+        XCTAssertTrue(next.label.contains("16:15–16:45"))
+        XCTAssertLessThanOrEqual(short.frame.maxY, next.frame.minY + 1)
+        try Self.exportLayout(app, screen: "Planen › Kurze Termine")
+    }
+
     func testWeekAndMonth() throws { try checkPeriods(prefix: "") }
     func testLargeTextWeekAndMonth() throws { try checkPeriods(prefix: "AX3/dark ") }
 

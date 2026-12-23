@@ -621,6 +621,8 @@ enum DemoData {
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
         }
         if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+            try event("Übergabe für die nächste Schicht im Empfangsbereich", work, at(0, 16), at(0, 16, 15))
+            try event("Rückruf beim Team", work, at(0, 16, 15), at(0, 16, 45))
             try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
             try event("Rückmeldung zum Entwurf", uni, at(1, 13), at(1, 14))
             try event("Gemeinsame Empfehlung für die nächsten beiden Projektphasen festlegen", uni, at(13, 9), at(13, 10))

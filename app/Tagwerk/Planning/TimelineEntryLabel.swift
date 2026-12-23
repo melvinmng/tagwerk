@@ -1,0 +1,86 @@
+import SwiftUI
+import TagwerkCore
+
+/// The height of an appointment is fixed by the time scale. Use whole lines only, with the time
+/// beside the title if a second line would extend into the next appointment.
+struct TimelineEntryFit: Equatable {
+    let titleLines: Int
+    let verticalInset: CGFloat
+    var inline: Bool { titleLines == 0 }
+
+    init(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat) {
+        let line = max(1, ceil(titleLine))
+        let detail = ceil(detailLine) + 1
+        let capacity = Int((height - detail - 2) / line)
+        titleLines = min(3, max(0, capacity))
+        verticalInset = titleLines == 0 ? 0 : min(6, floor((height - detail - CGFloat(titleLines) * line) / 2))
+    }
+}
+
+struct TimelineEntryLabel: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let title: String
+    let mark: EventReminderMark?
+    let picked: Bool
+    let detail: String
+    let spokenDetail: String
+    let height: CGFloat
+    let width: CGFloat
+
+    var body: some View {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
+        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        let small = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
+        let fit = TimelineEntryFit(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
+        Group {
+            if fit.inline {
+                inline(caption: caption)
+            } else {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        selection
+                        WrappingTextLabel(text: title, style: .caption1, compact: true, bold: true, lineLimit: fit.titleLines)
+                        bell
+                    }
+                    .font(.caption.weight(.semibold))
+                    Text(detail).font(.caption2).foregroundStyle(.gridTimeText).lineLimit(1)
+                        .accessibilityLabel(spokenDetail)
+                }
+                .padding(.vertical, fit.verticalInset)
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: fit.inline ? .leading : .topLeading)
+    }
+
+    /// Keep a full-size title where possible and reserve the reminder mark even in a narrow overlap column.
+    /// The complete range and all flags stay in the spoken label regardless of the visible width.
+    private func inline(caption: UIFont) -> some View {
+        let size = floor(caption.pointSize * min(1, (height - 1) / caption.lineHeight))
+        // Make space for a complete time range at the trailing edge even when a large title fills the line.
+        let timeSize = max(10, min(size - 1, floor(width * 0.46 / 7.5)))
+        let showDetail = width >= 168
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
+            selection
+            Text(title).lineLimit(1)
+            bell
+            if showDetail {
+                Spacer(minLength: 0)
+                Text(detail).font(.system(size: timeSize)).foregroundStyle(.gridTimeText)
+                    .lineLimit(1).frame(maxWidth: width * 0.46, alignment: .trailing).layoutPriority(1)
+            }
+        }
+        .font(.system(size: size, weight: .semibold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, mark.map(EventReminderMarkText.text), spokenDetail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+
+    @ViewBuilder private var selection: some View {
+        if picked { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor).layoutPriority(1) }
+    }
+
+    @ViewBuilder private var bell: some View {
+        if let mark { EventReminderMarkView(mark: mark).layoutPriority(2) }
+    }
+}
