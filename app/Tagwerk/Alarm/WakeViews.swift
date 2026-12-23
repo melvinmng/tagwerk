@@ -331,6 +331,7 @@ struct TomorrowAlarm: View {
                     .accessibilityValue(Text("Einmalig · \(date)"))
                 }
             }
+            .accessibilityIdentifier("wake.tomorrow")
         } header: {
             if next != nil { Text("Wecker für morgen") }
         }

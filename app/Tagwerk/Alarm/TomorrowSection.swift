@@ -9,28 +9,31 @@ struct TomorrowSection: View {
     var body: some View {
         let calendar = environment.planning.calendar
         let date = day.startDate(in: calendar)
-        Section("Morgen") {
+        // Keep the alarm reachable even before a long list of appointments and deadlines.
+        TomorrowAlarm(day: date)
+        Section {
             if let plan {
                 let events = (plan.events + plan.blocks).sorted { $0.start < $1.start }
                 let recurring = plan.recurring.filter { !$0.isDone }
                 let tasks = environment.routines.tasks(of: day)
-                if events.isEmpty && tasks.isEmpty && recurring.isEmpty { Text("Keine Termine oder Aufgaben") }
+                if events.isEmpty && tasks.isEmpty && recurring.isEmpty {
+                    WrappingTextLabel(text: String(localized: "Keine Termine oder Aufgaben"), color: UIColor(Color.secondaryText))
+                }
                 ForEach(events.indices, id: \.self) { i in
                     let event = events[i]
-                    LabeledContent(event.title) {
-                        if !event.isAllDay { Text(event.start, style: .time) }
-                        else { Text("Ganztägig") }
-                    }
+                    let time = event.isAllDay ? String(localized: "Ganztägig") : DateText.time(event.start, calendar: calendar)
+                    row(event.title, icon: "calendar", detail: time)
                 }
                 ForEach(recurring) { task in
-                    Label(task.title, systemImage: "repeat")
+                    row(task.title, icon: "repeat")
                 }
                 ForEach(tasks, id: \.id) { task in
-                    LabeledContent(task.title) {
-                        if let due = task.due {
-                            Text(due.startDate(in: calendar).formatted(date: .abbreviated, time: due.hour == nil ? .omitted : .shortened))
-                        } else { Image(systemName: "checklist") }
+                    let dueText = task.due.map { due in
+                        var format = Date.FormatStyle(date: .abbreviated, time: due.hour == nil ? .omitted : .shortened)
+                        format.timeZone = calendar.timeZone
+                        return due.startDate(in: calendar).formatted(format)
                     }
+                    row(task.title, icon: "checklist", detail: dueText)
                 }
             } else if loading {
                 ProgressView()
@@ -38,9 +41,31 @@ struct TomorrowSection: View {
                 Label("Vorschau nicht verfügbar", systemImage: "calendar.badge.exclamationmark")
                 Button("Erneut versuchen") { Task { await load() } }.buttonStyle(.borderless)
             }
+        } header: {
+            Text("Morgen").accessibilityIdentifier("routine.tomorrow")
         }
         .task(id: day) { await load() }
-        TomorrowAlarm(day: date)
+    }
+
+    private func row(_ title: String, icon: String, detail: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundStyle(.secondaryText)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 26)
+                .accessibilityHidden(true)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: title)
+            } value: {
+                if let detail {
+                    Text(detail).font(.subheadline.weight(.medium)).monospacedDigit()
+                        .foregroundStyle(.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 
     private func load() async {

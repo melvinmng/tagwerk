@@ -26,7 +26,7 @@ final class RoutineUITests: UITestCase {
     }
 
     /// RO3: journal and Bible Study sit in one section "Zeit mit Gott" in the evening wrap-up.
-    func testEveningShowsTimeWithGodWithState() {
+    func testEveningShowsTimeWithGodWithState() throws {
         tab("Erfassen")
         captureButton("Tagesabschluss").tap()
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout), "The evening sheet did not open")
@@ -34,6 +34,12 @@ final class RoutineUITests: UITestCase {
         scrollTo(heading)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tagebuch schreiben")).firstMatch.exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Bible Study starten")).firstMatch.exists)
+        let alarm = app.buttons["wake.tomorrow"].firstMatch
+        scrollTo(alarm)
+        let tomorrow = app.staticTexts["routine.tomorrow"].firstMatch
+        scrollTo(tomorrow)
+        XCTAssertLessThanOrEqual(alarm.frame.maxY, tomorrow.frame.minY)
+        try Self.exportLayout(app, screen: "Tagesabschluss › Morgen")
     }
 
     /// RO3: with the place set to "In beiden", the morning start offers Bible Study, and no journal row.
