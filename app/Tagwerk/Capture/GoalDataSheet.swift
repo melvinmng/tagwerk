@@ -96,7 +96,7 @@ struct GoalDataSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         onCancel()
                         dismiss()
                     }

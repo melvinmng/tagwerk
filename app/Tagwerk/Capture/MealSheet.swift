@@ -61,7 +61,7 @@ struct MealSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         estimateTask?.cancel()
                         followUpTask?.cancel()
                         dismiss()
@@ -69,7 +69,7 @@ struct MealSheet: View {
                 }
                 if phase == .editing {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern") {
+                        SheetToolbarButton(.save) {
                             guard !saving else { return }
                             saving = true
                             let meal = draft.value
@@ -873,7 +873,7 @@ struct MealItemEditor: View {
             .navigationTitle(item.name.isEmpty ? "Posten" : item.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         onSave(Self.updated(item, name: name, amount: amount, kcal: kcal, protein: protein, carbs: carbs, fat: fat,

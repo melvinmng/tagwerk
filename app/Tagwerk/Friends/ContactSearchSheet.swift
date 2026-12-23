@@ -137,11 +137,11 @@ struct ContactSearchSheet<Fallback: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { onFinish(nil) }
+                        SheetToolbarButton(.cancel) { onFinish(nil) }
                     }
                     if !single {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Fertig") { Task { await finish() } }
+                            SheetToolbarButton(.done) { Task { await finish() } }
                                 .disabled(selected.isEmpty || saving)
                                 .accessibilityIdentifier("contacts.confirm")
                         }

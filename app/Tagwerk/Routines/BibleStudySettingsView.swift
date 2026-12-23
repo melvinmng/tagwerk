@@ -194,9 +194,9 @@ struct BibleStudyTimeSheet: View {
             .navigationTitle("Zeit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         environment.settings.bibleStudyReminderTimes = BibleStudyReminderTimes.saving(time, into: others)
                         if takesOverDays {
                             environment.settings.bibleStudyReminderEnabled = true

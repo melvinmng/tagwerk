@@ -138,7 +138,7 @@ struct IssueTargetSheet: View {
             .navigationTitle("Ziel wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         if let result = model.result { onApply(result.repository, result.projectIDs, result.assignees) }

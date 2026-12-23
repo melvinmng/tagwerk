@@ -68,9 +68,9 @@ struct ProposalAdjustSheet: View {
             .navigationTitle("Vorschlag anpassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         if let editor { assistant.adjust(call, arguments: editor.arguments(), mark: showsAnswer ? .byAssistant : .byUser) }
                         dismiss()
                     }

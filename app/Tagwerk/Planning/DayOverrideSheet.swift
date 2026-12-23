@@ -52,9 +52,9 @@ struct DayOverrideSheet: View {
             .navigationTitle("Arbeitszeit an diesem Tag")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         onSave(isOff ? .off : .hours(WorkHours(startMinutes: minutes(start), endMinutes: minutes(end))))
                         dismiss()
                     }
@@ -107,7 +107,7 @@ struct BlockSheet: View {
             .navigationTitle("Zeitblock")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("In Kalender") {
                         onCreate(start, minutes ?? 60)

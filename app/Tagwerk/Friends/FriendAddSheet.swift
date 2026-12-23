@@ -50,7 +50,7 @@ struct FriendAddSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.addCancel)
+                    SheetToolbarButton(.cancel, action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.addCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Anlegen") { onSave(givenName, familyName, circle) }

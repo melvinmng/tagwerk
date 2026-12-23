@@ -33,7 +33,7 @@ struct AdviceSheet: View {
                     .accessibilityIdentifier(AccessibilityID.Advice.allCards)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { dismiss() }
+                    SheetToolbarButton(.done) { dismiss() }
                 }
             }
         }

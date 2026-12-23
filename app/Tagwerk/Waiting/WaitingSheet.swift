@@ -50,19 +50,13 @@ struct WaitingSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { environment.waiting.sheet = nil } label: {
-                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Abbrechen")
+                    SheetToolbarButton(.cancel) { environment.waiting.sheet = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    SheetToolbarButton(.save) {
                         let model = self.model
                         Task { await environment.waiting.save(model.draft, for: model.tasks, deleteFutureBlocks: model.deletesBlocks) }
-                    } label: {
-                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("Sichern")
                     .accessibilityIdentifier(AccessibilityID.Waiting.sheetSave)
                 }
             }

@@ -38,7 +38,7 @@ struct NotionImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
+                    SheetToolbarButton(.close) { dismiss() }
                 }
             }
         }

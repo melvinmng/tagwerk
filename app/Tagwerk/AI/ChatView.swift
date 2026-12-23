@@ -62,7 +62,7 @@ struct ChatView: View {
                 ToolbarItem(placement: .principal) {
                     Label("ChatGPT", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.headline)
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button("Verlauf löschen", role: .destructive) { askingClear = true }
@@ -117,7 +117,7 @@ struct ChatView: View {
                         AIPrivacyView()
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
-                                    Button("Fertig") { showingPrivacy = false }
+                                    SheetToolbarButton(.done) { showingPrivacy = false }
                                 }
                             }
                     }

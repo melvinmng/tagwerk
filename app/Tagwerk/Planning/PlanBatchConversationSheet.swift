@@ -59,7 +59,7 @@ struct PlanBatchConversationSheet: View {
             .navigationTitle("Alle Vorschläge besprechen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .presentationDetents([.large])

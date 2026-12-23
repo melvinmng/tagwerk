@@ -211,7 +211,7 @@ struct FoodAmountSheet: View {
             .navigationTitle("Menge")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Hinzufügen") {
                         if let item { onAdd(item) }
@@ -260,7 +260,7 @@ struct FoodPickerSheet: View {
             .navigationTitle("Meine Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
             .foodSheets(coordinator)
         }

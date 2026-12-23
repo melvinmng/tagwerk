@@ -89,7 +89,7 @@ struct TravelOverrideView: View {
         }
         .navigationTitle("Fahrzeit")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sichern") { save() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.save) { save() } } }
         .confirmationDialog("Dieser Termin wiederholt sich", isPresented: $askingSeries, titleVisibility: .visible) {
             Button("Nur diesen Termin") { apply(series: false) }
             Button("Diesen und alle folgenden") { apply(series: true) }

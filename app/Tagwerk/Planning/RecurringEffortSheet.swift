@@ -35,9 +35,9 @@ struct RecurringEffortSheet: View {
             .navigationTitle("Aufwand")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         Task {
                             await model.setRecurringEffort(minutes, task: item.taskID, day: day, forAll: forAll)
                             dismiss()

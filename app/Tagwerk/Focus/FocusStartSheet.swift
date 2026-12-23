@@ -82,7 +82,7 @@ struct FocusStartSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Schließen", systemImage: "xmark") { environment.focus.pendingStart = nil }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.close) { environment.focus.pendingStart = nil }
                 }
             }
         }

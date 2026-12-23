@@ -42,7 +42,7 @@ struct HabitSuggestionSheet: View {
             .navigationTitle("Vorschlag übernehmen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         model.adopt(chosen)

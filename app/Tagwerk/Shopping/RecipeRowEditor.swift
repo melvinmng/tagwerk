@@ -47,14 +47,13 @@ struct RecipeRowEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Übernehmen", systemImage: "checkmark") {
+                    SheetToolbarButton(.apply) {
                         onSave(row.edited(name: name, category: category))
                         dismiss()
                     }
-                    .labelStyle(.iconOnly)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

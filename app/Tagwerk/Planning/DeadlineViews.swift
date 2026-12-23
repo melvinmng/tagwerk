@@ -182,7 +182,7 @@ private struct MarkReassignSheet: View {
             .searchable(text: $search, prompt: "Termin suchen")
             .navigationTitle("Termin wählen")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 
@@ -328,7 +328,7 @@ struct PreparationSheet: View {
             .undoCapsuleHost(.sheet)
             .navigationTitle("Vorbereitung")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -463,7 +463,7 @@ struct DeadlinePickerSheet: View {
         NavigationStack {
             DeadlinePicker(event: event, model: model) { dismiss() }
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } } }
         }
     }
 }

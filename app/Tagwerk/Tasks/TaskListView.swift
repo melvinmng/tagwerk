@@ -264,7 +264,7 @@ struct TaskListView: View {
                             .navigationTitle("GitHub")
                             .toolbar {
                                 ToolbarItem(placement: .cancellationAction) {
-                                    Button("Schließen") { gitHubLogin.cancel(); self.gitHubLogin = nil }
+                                    SheetToolbarButton(.close) { gitHubLogin.cancel(); self.gitHubLogin = nil }
                                 }
                             }
                     }
@@ -728,7 +728,7 @@ struct BulkDateSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") {
                         onPick(date)

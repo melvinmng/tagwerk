@@ -78,9 +78,9 @@ struct WorkoutSheet: View {
             .navigationTitle("Training")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         guard !saving else { return }
                         saving = true
                         let workout = makeWorkout()

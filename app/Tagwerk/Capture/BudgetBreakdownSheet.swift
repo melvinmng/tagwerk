@@ -61,7 +61,7 @@ struct BudgetBreakdownSheet: View {
             .navigationTitle(title(for: data.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .accessibilityIdentifier(AccessibilityID.Capture.breakdown)

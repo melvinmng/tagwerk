@@ -30,7 +30,7 @@ struct FocusTimerView: View {
             .navigationTitle("Fokus-Timer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Schließen") { focus.isPresented = false } }
+                ToolbarItem(placement: .topBarLeading) { SheetToolbarButton(.close) { focus.isPresented = false } }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { FocusSettingsView() } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel(Text("Fokus-Einstellungen"))

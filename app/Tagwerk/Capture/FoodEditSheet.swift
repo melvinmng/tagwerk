@@ -181,9 +181,9 @@ struct FoodEditSheet: View {
             .navigationTitle(seed.isExisting ? "Lebensmittel" : "Neues Lebensmittel")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { save() }
+                    SheetToolbarButton(.save) { save() }
                         .disabled(!canSave)
                         .accessibilityIdentifier(AccessibilityID.Food.saveButton)
                 }

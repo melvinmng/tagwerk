@@ -51,7 +51,7 @@ struct RecipeSheet: View {
             .navigationTitle("Rezept hinzufügen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 if let onDiscard {
                     ToolbarItem(placement: .bottomBar) {
                         Button("Verwerfen", role: .destructive) {

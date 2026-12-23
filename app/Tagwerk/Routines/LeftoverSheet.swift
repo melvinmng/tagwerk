@@ -56,7 +56,7 @@ struct LeftoverSheet: View {
                     if isDeciding {
                         Button("Zurück", systemImage: "chevron.backward") { isDeciding = false }.labelStyle(.iconOnly)
                     } else {
-                        Button("Schließen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                        SheetToolbarButton(.close) { dismiss() }
                     }
                 }
             }

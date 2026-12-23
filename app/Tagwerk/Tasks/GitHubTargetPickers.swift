@@ -126,7 +126,7 @@ struct RepositoryPickerSheet: View {
             .navigationTitle("Repository wählen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
         .presentationDetents([.large])
@@ -283,9 +283,9 @@ struct ProjectPickerSheet: View {
             .navigationTitle(draft.isEmpty ? String(localized: "Projekte") : String(localized: "Projekte (\(draft.count))"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") {
+                    SheetToolbarButton(.done) {
                         onDone(draft)
                         dismiss()
                     }

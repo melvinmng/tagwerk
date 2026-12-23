@@ -298,7 +298,7 @@ struct PlanResultSheet: View {
                 SuggestionDetail(suggestion: suggestion, onDone: { path.removeAll() })
             }
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
         }
         .sheet(item: $editing) { TaskEditorSheet(task: $0) }

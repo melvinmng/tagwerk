@@ -36,7 +36,7 @@ struct FinanceIntroSheet: View {
             .navigationTitle("Finanzen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
         .presentationDetents([.large])

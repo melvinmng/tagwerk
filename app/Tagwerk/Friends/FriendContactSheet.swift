@@ -100,10 +100,10 @@ struct FriendContactSheet: View {
             .toolbar {
                 if !putsPromptActionsInForm {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Abbrechen") { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
+                        SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(AccessibilityID.Friends.contactCancel)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Sichern", action: save)
+                        SheetToolbarButton(.save, action: save)
                             .disabled(cannotSave)
                             .accessibilityIdentifier(AccessibilityID.Friends.contactSave)
                     }

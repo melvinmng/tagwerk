@@ -66,7 +66,7 @@ struct WeightSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("\(WeightFormat.kilograms(kilograms)) sichern", systemImage: "checkmark", action: save)

@@ -54,7 +54,7 @@ struct ForeignIntakeSheet: View {
             }
             .navigationTitle("Aus Health · andere Apps")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }

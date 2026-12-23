@@ -172,7 +172,7 @@ private struct AddCalendarSheet: View {
             .onAppear { if accountID == nil { accountID = accounts.first?.id } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Anlegen") {

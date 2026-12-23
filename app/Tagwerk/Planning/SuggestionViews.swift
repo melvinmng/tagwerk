@@ -376,7 +376,7 @@ struct SuggestionSheet: View {
     var body: some View {
         NavigationStack {
             SuggestionDetail(suggestion: suggestion, onDone: { dismiss() })
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly) } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } } }
         }
         .presentationDetents(typeSize.isAccessibilitySize || suggestion.isRuleBased ? [.large] : [.fraction(0.3), .medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))

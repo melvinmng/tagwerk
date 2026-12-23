@@ -69,7 +69,7 @@ struct DrinkSheet: View {
             .navigationTitle("Trinken")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } }
             }
             .onAppear { time = model.entryDate }
             .sheet(item: $editing) { drink in
@@ -108,9 +108,9 @@ struct DrinkEditSheet: View {
             .navigationTitle("Wasser")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") {
+                    SheetToolbarButton(.save) {
                         onSave(drink)
                         dismiss()
                     }

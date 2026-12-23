@@ -60,10 +60,10 @@ struct FinanceSheetActions: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { dismiss() }.accessibilityIdentifier(cancelID)
+                    SheetToolbarButton(.cancel) { dismiss() }.accessibilityIdentifier(cancelID)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern", action: save)
+                    SheetToolbarButton(.save, action: save)
                         .disabled(!canSave)
                         .accessibilityIdentifier(saveID)
                 }

@@ -110,7 +110,7 @@ struct NoteEditorView: View {
                     // The page shows; a tap on its text writes. "Fertig" is the way back.
                     if mode == .edit {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Fertig", systemImage: "checkmark") { finishEditing() }.labelStyle(.iconOnly)
+                            SheetToolbarButton(.done) { finishEditing() }
                         }
                     }
                 } else {

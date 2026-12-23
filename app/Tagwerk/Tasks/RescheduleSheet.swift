@@ -52,7 +52,7 @@ struct RescheduleDateSheet: View {
             .navigationTitle(planning ? String(localized: "Einplanen") : String(localized: "Fälligkeit ändern"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
     }

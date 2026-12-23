@@ -164,7 +164,7 @@ struct CollapsedGroupList: View {
             .navigationTitle("\(rows.count) Termine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { dismiss() } }
             }
         }
         .presentationDetents(typeSize.isAccessibilitySize || rows.count > 3 ? [.large] : [.medium, .large])

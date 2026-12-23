@@ -37,7 +37,7 @@ struct NoteLockIntroSheet: View {
             .navigationTitle("Notiz sperren")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
         .presentationDetents([.large])

@@ -72,7 +72,7 @@ struct ShareShoppingSheet: View {
             .navigationTitle("Einkauf")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(checkpointFailed) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() }.disabled(checkpointFailed) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         guard !isAdding else { return }

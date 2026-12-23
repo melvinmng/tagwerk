@@ -33,7 +33,7 @@ struct MailTaskSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") {
+                    SheetToolbarButton(.cancel) {
                         model.cancel()
                         dismiss()
                     }

@@ -117,7 +117,7 @@ struct RestoreComparisonSheet: View {
             .navigationTitle("Wiederherstellen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
             }
         }
     }

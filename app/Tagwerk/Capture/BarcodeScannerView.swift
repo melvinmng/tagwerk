@@ -55,7 +55,7 @@ struct BarcodeScannerSheet: View {
             .navigationTitle("Strichcode")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
             }
         }
         .presentationDetents([.large])

@@ -162,7 +162,7 @@ struct WakeList: View {
         .toolbar {
             if selecting {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen") { selection.removeAll(); selecting = false }
+                    SheetToolbarButton(.cancel) { selection.removeAll(); selecting = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Überspringen") { skip(selection) }
@@ -380,9 +380,9 @@ struct WakeEditor: View {
             .navigationTitle(once ? Text("Nur morgen") : Text("Wecker"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Sichern") { Task { await save() } }
+                    SheetToolbarButton(.save) { Task { await save() } }
                         .disabled(!plan.options.ready || store.busy || checking)
                 }
             }

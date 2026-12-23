@@ -36,7 +36,7 @@ struct WeekPlanningSheet: View {
             .navigationTitle("Wochenplanung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Schließen") { close() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.close) { close() } }
             }
             .safeAreaInset(edge: .bottom) { navigation }
             .task { await model.load() }

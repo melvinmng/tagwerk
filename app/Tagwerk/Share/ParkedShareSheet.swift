@@ -63,7 +63,7 @@ struct ParkedShareSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig", systemImage: "checkmark") { dismiss() }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.done) { dismiss() }
                 }
             }
         }

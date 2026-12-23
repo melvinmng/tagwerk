@@ -161,9 +161,9 @@ struct TableEditorSheet: View {
             .navigationTitle("Tabelle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen", action: onCancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel, action: onCancel) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Fertig") { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
+                    SheetToolbarButton(.done) { onDone(model.table) }.accessibilityIdentifier(AccessibilityID.NoteEditor.tableDone)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { bar }

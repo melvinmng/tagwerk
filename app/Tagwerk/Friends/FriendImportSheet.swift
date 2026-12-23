@@ -52,7 +52,7 @@ struct FriendImportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.importCancel)
+                    SheetToolbarButton(.cancel, action: onCancel).accessibilityIdentifier(AccessibilityID.Friends.importCancel)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Übernehmen") { onConfirm(circle) }

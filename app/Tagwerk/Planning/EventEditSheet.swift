@@ -151,22 +151,20 @@ struct EventEditSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Abbrechen", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if let applyToProbe {
-                        Button("Übernehmen", systemImage: "checkmark") {
+                        SheetToolbarButton(.apply) {
                             draft.alarms = alarmsToWrite()
                             applyToProbe(draft)
                             dismiss()
                         }
-                        .labelStyle(.iconOnly)
                         .disabled(!draft.hasValidRange)
                     } else {
-                        Button("Sichern", systemImage: "checkmark") {
+                        SheetToolbarButton(.save) {
                             if existing?.isRecurring == true { askingSpan = true } else { save(span: .thisEvent) }
                         }
-                        .labelStyle(.iconOnly)
                         .disabled(!canSave)
                     }
                 }

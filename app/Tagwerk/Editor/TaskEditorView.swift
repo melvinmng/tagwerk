@@ -281,17 +281,14 @@ struct TaskEditorView: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Abbrechen", systemImage: "xmark").labelStyle(.iconOnly)
-                    }
-                    .accessibilityLabel("Abbrechen")
+                    SheetToolbarButton(.cancel) { dismiss() }
                 }
                 // Starting the timer closes the editor, so it is offered only while nothing would be lost.
                 ToolbarItem(placement: .secondaryAction) {
                     if !model.original.isCompleted && !model.hasChanges { FocusStartButton(task: model.original) }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    SheetToolbarButton(.save) {
                         // The reach question only comes when the effort of a recurring reminder changed (R1);
                         // a changed rule that leaves planned blocks off the series names them in the same step.
                         let effortChanged = isRecurring && plannedEdit.map { $0.recurringMinutes != $0.originalRecurringMinutes } == true
@@ -307,10 +304,7 @@ struct TaskEditorView: View {
                         } else {
                             Task { await finish(model.save()) }
                         }
-                    } label: {
-                        Label("Sichern", systemImage: "checkmark").labelStyle(.iconOnly)
                     }
-                    .accessibilityLabel("Sichern")
                     .disabled(isReadOnly || model.isSaving || model.isPostingComment || model.draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

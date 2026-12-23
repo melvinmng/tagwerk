@@ -137,7 +137,7 @@ struct PasswordSheet: View {
             .navigationTitle(purpose == .enable ? "Passwort festlegen" : "Neues Passwort")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() }.disabled(isWorking) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() }.disabled(isWorking) }
             }
             .alert("Ohne Passwort ist die Sicherung unbrauchbar", isPresented: $isConfirming) {
                 Button("Verstanden, verschlüsseln") { derive() }

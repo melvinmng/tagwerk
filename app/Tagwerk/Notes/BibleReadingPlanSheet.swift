@@ -24,7 +24,7 @@ struct BibleReadingPlanSheet: View {
             .navigationTitle("Leseplan")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(editing == nil ? "Anlegen" : "Sichern") { save() }
                         .disabled(!(model?.canSave ?? false))

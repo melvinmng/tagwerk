@@ -13,6 +13,16 @@ final class ImportLayoutUITests: UITestCase {
         }
         let cancel = bar.buttons["Abbrechen"].firstMatch
         eventually("Cannot close import for \(target)") { cancel.exists && cancel.isHittable }
+        if target == "note" || target == "task" {
+            let actionName = target == "note" ? "Sichern" : "Hinzufügen"
+            let confirm = bar.buttons[actionName].firstMatch
+            guard confirm.waitForExistence(timeout: Self.timeout) else {
+                return XCTFail("Missing \(actionName) in \(title)")
+            }
+            XCTAssertEqual(cancel.label, "Abbrechen")
+            XCTAssertEqual(confirm.label, actionName)
+            XCTAssertFalse(cancel.frame.intersects(confirm.frame))
+        }
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
         cancel.tap()
         waitUntilGone(bar)

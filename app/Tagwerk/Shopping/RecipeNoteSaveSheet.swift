@@ -27,7 +27,7 @@ struct RecipeNoteSaveSheet: View {
                 .navigationTitle("Rezept anlegen")
                 .modifier(LargeTitleAtAccessibilitySizes())
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.cancel) { dismiss() } }
                 }
                 .navigationDestination(item: $result) { found in
                     RecipeNoteSaveView(result: found.recipe, reviser: found.reviser, store: store) { id in
