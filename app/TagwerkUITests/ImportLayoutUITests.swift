@@ -130,6 +130,27 @@ final class ImportLayoutUITests: UITestCase {
         waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
     }
 
+    func testPendingAttachmentsPreserveTheRetryActionAtLargeText() throws {
+        launchApp(extraArguments: ["-TagwerkUITestScreen", "layout.pendingAttachments",
+                                   "-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"])
+        let bar = app.navigationBars["Anhänge"]
+        XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout))
+        let retry = bar.buttons["Erneut versuchen"]
+        let later = bar.buttons["Später"]
+        XCTAssertTrue(retry.isHittable && later.isHittable)
+        XCTAssertLessThanOrEqual(later.frame.maxX, retry.frame.minX)
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "December.pdf")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Fehlende Anhänge", for: [.textClipped])
+        retry.tap()
+        let unavailable = app.staticTexts["Die Notiz ist gesperrt oder nicht verfügbar. Prüfe sie vor dem nächsten Versuch."]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(retry.isHittable && later.isHittable)
+        try Self.exportLayout(app, screen: "AX3/dark Teilen › Notiz nicht verfügbar")
+        later.tap()
+        waitUntilGone(bar)
+    }
+
     func testSharedTask() throws { try inspect("task", title: "Neue Aufgabe") }
     func testSharedMail() throws { try inspect("mailTask", title: "Mail zu Aufgabe") }
     func testSharedNote() throws { try inspect("note", title: "Neue Notiz") }

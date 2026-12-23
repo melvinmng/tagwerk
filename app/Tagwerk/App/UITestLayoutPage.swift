@@ -11,7 +11,7 @@ enum UITestLayoutPage: String, CaseIterable {
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict, orphanedMark
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
-    case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure
+    case journalReview, bookReview, importSummary, shareText, shareFiles, shareFailure, pendingAttachments
     case noteChange, moveNotes, recipeLanguage, mealItem, checklist, backupPassword, changePassword
     case foodPortion, workout, externalIntake, additionalGoals, mealConsent, labelConsent, lookupConsent, goalConsent
     case shoppingChanges, table, collection, focusWeek, filters, calculator, recurring, suggestions, categories, recipeNotes, bibleBook, voiceDiagnostics
@@ -75,6 +75,17 @@ struct UITestLayoutSheet: View {
         let device = BackupService.Counts(tasks: 42, notes: 128, habits: 6, meals: 401, friends: 12, privateNotes: 75, finance: 3)
         return RestoreComparisonSheet(inspection: inspection, device: device, encryptionEnabled: false,
                                       onReplace: {}, onCancel: {}, onProtect: {})
+    }
+
+    private var pendingAttachments: ShareInboxItem {
+        let files = [
+            ShareInboxFile(name: "Discussion and follow-up – December.pdf", relativePath: "minutes.pdf",
+                           typeIdentifier: "com.adobe.pdf", byteCount: 342_000),
+            ShareInboxFile(name: "Whiteboard.jpg", relativePath: "board.jpg", typeIdentifier: "public.jpeg", byteCount: 2_500_000)
+        ]
+        var item = ShareInboxItem(createdAt: planning.now(), target: .note, title: "Meeting notes", files: files)
+        item.importedNoteID = UUID()
+        return item
     }
 
     private var history: some View {
@@ -302,6 +313,8 @@ struct UITestLayoutSheet: View {
             MailSummaryConsentSheet(onAgree: {}, onDecline: {})
         case .parked:
             ParkedShareSheet()
+        case .pendingAttachments:
+            ShareNoteSheet(item: pendingAttachments, onFinished: {})
         case .shareText, .shareFiles, .shareFailure:
             ShareLayoutPreview(page: page)
         }
