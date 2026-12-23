@@ -4627,5 +4627,10 @@
   "Ordner": "Folder",
   "%lld fällig": "%lld due",
   "%@ (Standard)": "%@ (default)",
-  "%lld mit Standarddauer berechnet": "Default duration used for %lld"
+  "%lld mit Standarddauer berechnet": "Default duration used for %lld",
+  "%lld Artikel": "%lld items",
+  "1 erledigten Artikel entfernen?": "Remove 1 completed item?",
+  "Gesamte Liste leeren? 1 Artikel wird gelöscht.": "Clear the entire list? 1 item will be deleted.",
+  "Der Artikel verschwindet auch aus Apple Erinnerungen.": "The item will also be removed from Apple Reminders.",
+  "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.": "The original shopping list is no longer selected or available."
 }

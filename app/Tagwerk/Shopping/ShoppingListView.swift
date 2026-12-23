@@ -61,24 +61,24 @@ struct ShoppingListView: View {
                                 titleVisibility: .visible) {
                 Button("Entfernen", role: .destructive) {
                     Task {
-                        await model.removeAllCompleted()
+                        await model.removeAllCompleted(undo: environment.undo, didRestore: refreshCompletedTotal)
                         completedTotal = await model.allCompletedCount()
                     }
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text(Self.remindersNotice)
+                Text(Self.remindersNotice(count: completedTotal))
             }
             .confirmationDialog(Self.clearListQuestion(count: clearListTotal), isPresented: $confirmsClearList, titleVisibility: .visible) {
                 Button("Liste leeren", role: .destructive) {
                     Task {
-                        await model.clearList()
+                        await model.clearList(undo: environment.undo, didRestore: refreshCompletedTotal)
                         completedTotal = await model.allCompletedCount()
                     }
                 }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
-                Text(Self.remindersNotice)
+                Text(Self.remindersNotice(count: clearListTotal))
             }
             .task {
                 // A reason that arrived while the page was not shown is stale by now.
@@ -438,15 +438,19 @@ struct ShoppingListView: View {
 
     /// "12 erledigte Artikel entfernen?"
     static func removeCompletedQuestion(count: Int) -> String {
-        String(localized: "\(count) erledigte Artikel entfernen?")
+        count == 1 ? String(localized: "1 erledigten Artikel entfernen?") : String(localized: "\(count) erledigte Artikel entfernen?")
     }
 
     /// "Gesamte Liste leeren? 20 Artikel werden gelöscht."
     static func clearListQuestion(count: Int) -> String {
-        String(localized: "Gesamte Liste leeren? \(count) Artikel werden gelöscht.")
+        count == 1 ? String(localized: "Gesamte Liste leeren? 1 Artikel wird gelöscht.")
+            : String(localized: "Gesamte Liste leeren? \(count) Artikel werden gelöscht.")
     }
 
-    static var remindersNotice: String { String(localized: "Sie verschwinden auch aus Apple Erinnerungen.") }
+    static func remindersNotice(count: Int) -> String {
+        count == 1 ? String(localized: "Der Artikel verschwindet auch aus Apple Erinnerungen.")
+            : String(localized: "Sie verschwinden auch aus Apple Erinnerungen.")
+    }
 
     private func refreshCompletedTotal() {
         Task { completedTotal = await model.allCompletedCount() }

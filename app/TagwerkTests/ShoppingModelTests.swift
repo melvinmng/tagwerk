@@ -377,6 +377,65 @@ struct ShoppingModelTests {
         #expect(total == 3)
     }
 
+    @Test(arguments: [true, false])
+    func undoBulkRemovalRestoresOnlyDeletedItemsAndPreservesHistory(completedOnly: Bool) async throws {
+        defer { withExtendedLifetime(container) {} }
+        await model.reload()
+        let before = Array(store.records.values)
+        store.failingDeleteIDs = ["eggs-new"]
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        var refreshed = false
+        let removed: Int
+        if completedOnly {
+            removed = await model.removeAllCompleted(undo: undo) { refreshed = true }
+        } else {
+            removed = await model.clearList(undo: undo) { refreshed = true }
+        }
+        #expect(removed == (completedOnly ? 2 : 4))
+        #expect(undo.notice?.title == "\(removed) Artikel")
+        #expect(store.records["eggs-new"] != nil)
+        #expect(store.records["rice"] == nil)
+        #expect((store.records["milk"] != nil) == completedOnly)
+        undo.perform()
+        let refresh = try #require(model.reloadAfterDeletionUndo)
+        await refresh.value
+        #expect(refreshed)
+        #expect(store.createCount == removed)
+        #expect(store.records.count == before.count)
+        #expect(store.records["essay"] != nil && store.records["foreign-done"] != nil)
+        for item in before {
+            #expect(store.records.values.contains { $0.listID == item.listID && $0.title == item.title
+                && $0.notes == item.notes && $0.completedAt == item.completedAt && $0.isCompleted == item.isCompleted })
+        }
+        #expect(model.openItems.map(\.name) == ["Bananen", "Milch"])
+        #expect(model.completedItems.map(\.name) == ["Eier", "Eier"])
+        #expect(undo.notice == nil)
+    }
+
+    @Test func emptyRemovalDoesNotReplaceAnUndoOffer() async throws {
+        await model.reload()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        _ = await model.removeAllCompleted(undo: undo)
+        let offer = try #require(undo.notice?.id)
+        let secondCount = await model.removeAllCompleted(undo: undo)
+        #expect(secondCount == 0)
+        #expect(undo.notice?.id == offer)
+    }
+
+    @Test func undoCannotRestoreToAnotherList() async throws {
+        defer { withExtendedLifetime(container) {} }
+        await model.reload()
+        let undo = UndoCenter(timersEnabled: { false }, announce: { _ in })
+        try await model.delete(id: "milk", undo: undo)
+        settings.shoppingListID = "uni"
+        store.defaultList = "uni"
+        undo.perform()
+        let refresh = try #require(model.reloadAfterDeletionUndo)
+        await refresh.value
+        #expect(model.undoFailure != nil)
+        #expect(store.createCount == 0)
+    }
+
     @Test func removeAllCompleted_deletesOlderThanSevenDaysToo() async {
         await model.reload()
         let removed = await model.removeAllCompleted()

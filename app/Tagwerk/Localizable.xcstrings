@@ -1791,6 +1791,16 @@
         }
       }
     },
+    "%lld Artikel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items"
+          }
+        }
+      }
+    },
     "%lld Artikel aus dem Rezept hinzugefügt.": {
       "localizations": {
         "en": {
@@ -5451,6 +5461,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 custom reminder"
+          }
+        }
+      }
+    },
+    "1 erledigten Artikel entfernen?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove 1 completed item?"
           }
         }
       }
@@ -12495,6 +12515,16 @@
         }
       }
     },
+    "Der Artikel verschwindet auch aus Apple Erinnerungen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The item will also be removed from Apple Reminders."
+          }
+        }
+      }
+    },
     "Der Assistent findet Notizen über seine Suche (Titel und ein kurzer Ausschnitt), liest bei Bedarf die ganze Notiz und kann Notizen ändern, anlegen und löschen; jede Änderung bestätigst du einzeln. Gelesene Notiztexte werden nicht im Verlauf gespeichert, die Antworten des Assistenten schon. Tagebuch mit Gott, Bible Study und Dream Log bleiben immer auf dem iPhone.": {
       "localizations": {
         "en": {
@@ -14479,6 +14509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The chosen voice is no longer on this iPhone. Tagwerk reads with the best downloaded voice."
+          }
+        }
+      }
+    },
+    "Die ursprüngliche Einkaufsliste ist nicht mehr ausgewählt oder verfügbar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original shopping list is no longer selected or available."
           }
         }
       }
@@ -20114,6 +20154,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear the whole list? %lld items will be deleted."
+          }
+        }
+      }
+    },
+    "Gesamte Liste leeren? 1 Artikel wird gelöscht.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the entire list? 1 item will be deleted."
           }
         }
       }

@@ -174,6 +174,33 @@ public final class EventKitGateway: ReminderStore {
         return Self.record(reminder, calendar: calendar)
     }
 
+    /// Undo must never fall back to the default list or add the automatic due-time alarm of a new reminder.
+    public func restoreDeleted(_ record: ReminderRecord) throws {
+        guard let list = store.calendar(withIdentifier: record.listID) else { throw TaskWriteError.notFound }
+        let reminder = EKReminder(eventStore: store)
+        reminder.calendar = list
+        Self.applyRestoredFields(record, to: reminder, calendar: calendar)
+        if let recurrence = record.recurrence { try replaceRecurrence(of: reminder, with: recurrence) }
+        try store.save(reminder, commit: true)
+    }
+
+    static func applyRestoredFields(_ record: ReminderRecord, to reminder: EKReminder, calendar: Calendar) {
+        reminder.title = record.title
+        reminder.notes = record.notes
+        reminder.dueDateComponents = components(record.due)
+        reminder.priority = record.ekPriority
+        if let (anchor, allDay) = alarmAnchor(of: reminder, calendar: calendar) {
+            applyAlarmChanges(to: reminder, anchor: anchor, isAllDay: allDay, removing: [], adding: record.alarms, calendar: calendar)
+        } else {
+            for case .absolute(let date) in record.alarms { reminder.addAlarm(EKAlarm(absoluteDate: date)) }
+        }
+        // Setting the completion date also marks the reminder complete. A second write of isCompleted would reset it to now.
+        if record.isCompleted {
+            if let date = record.completedAt { reminder.completionDate = date }
+            else { reminder.isCompleted = true }
+        }
+    }
+
     // MARK: Alarms
 
     public func setAlarms(_ offsets: [ReminderOffset], forReminder id: String) throws {

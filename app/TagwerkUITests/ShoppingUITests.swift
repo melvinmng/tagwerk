@@ -123,11 +123,16 @@ final class ShoppingUITests: UITestCase {
         XCTAssertTrue(removeCompleted.isEnabled, "\"Erledigte entfernen\" must be enabled with a completed item")
         removeCompleted.tap()
 
-        waitFor("1 erledigte Artikel entfernen?")
-        waitFor("Sie verschwinden auch aus Apple Erinnerungen.")
+        waitFor("1 erledigten Artikel entfernen?")
+        waitFor("Der Artikel verschwindet auch aus Apple Erinnerungen.")
         tapButton("Entfernen")
         let completedSection = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Erledigt")).firstMatch
         waitUntilGone(completedSection)
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        undo.tap()
+        XCTAssertTrue(completedSection.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(row.exists, "Restoring a completed item must keep it completed")
     }
 
     /// An entry of the menu "Mehr". The entries carry their number in the label ("Erledigte entfernen (1)"), and a menu item does not
