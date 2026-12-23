@@ -71,6 +71,7 @@ enum AccessibilityID {
         static let importConfirm = "friendImport.confirm"
         static let importCancel = "friendImport.cancel"
         /// The sheet "Kontakt festhalten".
+        static let contactForm = "friendContact.form"
         static let contactKind = "friendContact.kind"
         static let contactWhen = "friendContact.when"
         static let contactDate = "friendContact.date"

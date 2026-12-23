@@ -15,7 +15,7 @@ struct ShoppingTranslationCard: View {
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            WrappingTextLabel(text: offer.message ?? Self.text(language: offer.language, count: offer.openCount),
+            WrappingTextLabel(text: offer.message ?? openItemsText,
                               style: .subheadline, color: UIColor(Color.secondaryText))
             ActionGridLayout {
                 translateButton
@@ -33,12 +33,9 @@ struct ShoppingTranslationCard: View {
         offer.language == .english ? "Einkaufsliste jetzt auf Englisch" : "Einkaufsliste jetzt auf Deutsch"
     }
 
-    /// "Neue Artikel kommen auf Englisch. Die 10 offenen Artikel bleiben, wie sie sind."
-    static func text(language: VoiceLanguage, count: Int) -> String {
-        let first = language == .english ? String(localized: "Neue Artikel kommen auf Englisch.") : String(localized: "Neue Artikel kommen auf Deutsch.")
-        let second = count == 1 ? String(localized: "Der offene Artikel bleibt, wie er ist.")
-                                : String(localized: "Die \(count) offenen Artikel bleiben, wie sie sind.")
-        return first + " " + second
+    private var openItemsText: String {
+        if offer.openCount == 1 { return String(localized: "Der offene Artikel bleibt, wie er ist.") }
+        return String(localized: "Die \(offer.openCount) offenen Artikel bleiben, wie sie sind.")
     }
 
     private var translateButton: some View {

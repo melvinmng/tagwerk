@@ -29671,6 +29671,7 @@
       }
     },
     "Neue Artikel kommen auf Deutsch.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -29681,6 +29682,7 @@
       }
     },
     "Neue Artikel kommen auf Englisch.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

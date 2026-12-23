@@ -219,7 +219,16 @@ final class CaptureUITests: UITestCase {
             XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
             XCTAssertTrue(carbs.exists && carbs.isHittable)
             try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
-            // The system audit can move the list back to the meal rows and recycle the entire nutrient card.
+            // The audit can leave the list on either side of the card. Search back as far as the quick
+            // actions before scanning forward again. Neighbouring days can have off-screen copies.
+            if !toggle.exists {
+                let quickActions = app.buttons.matching(identifier: AccessibilityID.Capture.quickWeight)
+                for _ in 0..<20 {
+                    if toggle.exists || quickActions.allElementsBoundByIndex.contains(where: { $0.isHittable }) { break }
+                    dragPage(towardsTop: true, inUpperHalf: true)
+                    waitUntilScreenIsStable()
+                }
+            }
             dragUntilClearOfBars(toggle, towardsTopWhileAbsent: false, what: "Nutrient disclosure")
             XCTAssertEqual(toggle.label, label)
             toggle.tap()

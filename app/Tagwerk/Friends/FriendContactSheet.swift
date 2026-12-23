@@ -44,7 +44,7 @@ struct FriendContactSheet: View {
                     Section {
                         WrappingTextLabel(text: prompt.title, style: .headline, identifier: AccessibilityID.Friends.contactPromptTitle)
                             .accessibilityAddTraits(.isHeader)
-                        if putsPromptActionsInForm {
+                        if putsPromptActionsInForm, model.name(of: friendID) != prompt.firstName {
                             WrappingTextLabel(text: model.name(of: friendID), style: .subheadline, color: UIColor(Color.secondaryText))
                         }
                     }
@@ -99,6 +99,7 @@ struct FriendContactSheet: View {
                     }
                 }
             }
+            .accessibilityIdentifier(AccessibilityID.Friends.contactForm)
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             .navigationTitle(putsPromptActionsInForm ? "" : model.name(of: friendID))
             .navigationBarTitleDisplayMode(.inline)

@@ -123,8 +123,11 @@ class RecipeScreensAuditCase: UITestCase {
         // The notice above the input ("1 hinzugefügt") fades out after four seconds; audited while it is visible, it adds a finding that
         // depends on how fast the run is. The other shopping audit waits for it in the same way (`waitUntilStaysGone`).
         waitUntilStaysGone(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "hinzugefügt")).firstMatch)
+        let translate = app.buttons["Mit ChatGPT übersetzen"].firstMatch
+        revealAboveInputBar(translate, input: field)
+        XCTAssertLessThanOrEqual(translate.frame.maxY, field.frame.minY)
         try audit("Einkaufsliste › Karte „übersetzen“")
-        tapAboveInputBar(app.buttons["Mit ChatGPT übersetzen"].firstMatch)
+        tapAboveInputBar(translate, input: field)
         guard app.navigationBars["Mit ChatGPT übersetzen"].waitForExistence(timeout: Self.timeout) else {
             return XCTFail("The translation consent page did not open")
         }
@@ -176,19 +179,25 @@ class RecipeScreensAuditCase: UITestCase {
     }
 
     /// The floating input covers part of the list. A row can report a hittable edge while its centre is still behind it.
-    private func tapAboveInputBar(_ row: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+    private func tapAboveInputBar(_ row: XCUIElement, input: XCUIElement? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        revealAboveInputBar(row, input: input, file: file, line: line)
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+
+    private func revealAboveInputBar(_ row: XCUIElement, input: XCUIElement?, file: StaticString = #filePath, line: UInt = #line) {
         let page = app.frame
         for step in 0...12 {
             waitUntilScreenIsStable(file: file, line: line)
             if row.exists {
                 let frame = row.frame
                 let top = app.navigationBars.firstMatch.frame.maxY
-                if frame.midY >= top + 16, frame.midY <= page.height * 0.65, row.isHittable {
-                    row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                    return
-                }
+                let bottom = input.map { $0.frame.minY - 12 } ?? (page.height * 0.65)
+                let visible = input == nil
+                    ? frame.midY >= top + 16 && frame.midY <= bottom
+                    : frame.minY >= top && frame.maxY <= bottom
+                if visible && row.isHittable { return }
                 guard step < 12 else { break }
-                dragPageSlowly(by: page.midY - frame.midY)
+                dragPageSlowly(by: (top + bottom) / 2 - frame.midY)
             } else {
                 dragPageSlowly(by: -page.height * 0.3)
             }

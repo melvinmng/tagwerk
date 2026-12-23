@@ -147,6 +147,8 @@ enum UndoCapsuleMetrics {
 enum UndoCapsulePlacement: Equatable {
     case tabLevel(accessoryVisible: Bool)
     case sheet
+    /// Reserve the whole footer outside a sheet's navigation stack, including at the largest text sizes.
+    case belowNavigation
 }
 
 /// Draws the notice of the `UndoCenter` if this surface is the topmost host. A sheet that stays open after "Erledigt" hangs it on
@@ -173,12 +175,19 @@ private struct UndoCapsuleHost: ViewModifier {
                 capsule.padding(.bottom, UndoCapsuleMetrics.bottomInset(accessoryVisible: accessoryVisible))
             }
         case .sheet:
-            content.safeAreaInset(edge: .bottom, spacing: 0) {
-                capsule
-                    .padding(.top, visibleNotice == nil ? 0 : 6)
-                    .background(visibleNotice == nil ? Color.clear : Color(.systemGroupedBackground))
+            content.safeAreaInset(edge: .bottom, spacing: 0) { sheetFooter }
+        case .belowNavigation:
+            VStack(spacing: 0) {
+                content.frame(maxHeight: .infinity)
+                sheetFooter
             }
         }
+    }
+
+    private var sheetFooter: some View {
+        capsule
+            .padding(.top, visibleNotice == nil ? 0 : 6)
+            .background(visibleNotice == nil ? Color.clear : Color(.systemGroupedBackground))
     }
 
     @ViewBuilder private var capsule: some View {
