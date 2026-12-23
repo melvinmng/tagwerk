@@ -8,7 +8,7 @@ import TagwerkCore
 enum UITestLayoutPage: String, CaseIterable {
     case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
-    case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
+    case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence, taskConflict
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
     case dueDate, planDate, bulkDate, monthTasks, morningRecord
     case journalReview, bookReview, importSummary
@@ -146,6 +146,20 @@ struct UITestLayoutSheet: View {
         case .recurringEffort:
             let item = RecurringItem(taskID: taskID, title: deadline.title, minutes: 45)
             RecurringEffortSheet(item: item, day: planning.today, model: planning)
+        case .taskConflict:
+            NavigationStack {
+                Form {
+                    ConflictBanner(sourceName: "GitHub", changes: [
+                        ConflictChange(field: "Titel", before: "Kapitel besprechen", after: "Kapitel mit dem Team besprechen",
+                                       mine: "Termin zur gemeinsamen Korrektur des Kapitels vereinbaren"),
+                        ConflictChange(field: "Priorität", before: "P3", after: "P1", mine: nil)
+                    ], onReload: {}, onSaveAnyway: {})
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
+                .navigationTitle("Aufgabe")
+                .navigationBarTitleDisplayMode(.inline)
+            }
         case .recurrence:
             NavigationStack {
                 RecurrenceEditorView(original: nil, start: planning.today, dueDay: deadline.day,

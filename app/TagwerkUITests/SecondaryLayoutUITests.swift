@@ -35,6 +35,16 @@ class SecondaryLayoutTestCase: UITestCase {
 }
 
 final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
+    func testTaskConflictShowsBothResolutionsAtLargeText() throws {
+        try inspect("taskConflict", title: "Aufgabe", largeText: true)
+        let keep = app.buttons["Meine Werte übernehmen"].firstMatch
+        let reload = app.buttons["Neu laden"].firstMatch
+        scrollTo(keep, maxSwipes: 16)
+        scrollTo(reload)
+        XCTAssertLessThanOrEqual(keep.frame.maxY, reload.frame.minY)
+        try Self.exportLayout(app, screen: "Aufgabe › Konflikt › Aktionen")
+    }
+
     func testPlanningHistory() throws {
         try inspect("planningHistory", title: "Diagnose")
         XCTAssertTrue(app.staticTexts["Sample · Extended planning"].firstMatch.exists)
