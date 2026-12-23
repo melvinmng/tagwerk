@@ -81,7 +81,7 @@ struct CollapsedGroupBlock: View {
 
     /// The titles that fit into `slots` lines; when not all fit, the last line says how many are left out
     /// ("+2 weitere"), so at least one title and that line are shown when there is room for two lines.
-    static func visibleTitles(_ titles: [String], slots: Int) -> (lines: [String], hidden: Int) {
+    nonisolated static func visibleTitles(_ titles: [String], slots: Int) -> (lines: [String], hidden: Int) {
         if titles.count <= slots { return (titles, 0) }
         guard slots >= 2 else { return ([], titles.count) }
         let shown = slots - 1
