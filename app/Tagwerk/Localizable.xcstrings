@@ -43610,7 +43610,18 @@
         }
       }
     },
+    "Zum Tag in „Planen“": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show day in “Plan”"
+          }
+        }
+      }
+    },
     "Zum Tag in „Planen“ ›": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

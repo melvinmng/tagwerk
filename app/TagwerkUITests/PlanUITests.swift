@@ -16,10 +16,10 @@ final class PlanUITests: UITestCase {
         app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH[c] %@", caption)).firstMatch
     }
 
-    /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen" › "Sichern", then back to "Planen". The row lies at the edge of
+    /// Aufgaben › "Literatur sichten" › editor › "Zeitblock hinzufügen". The row lies at the edge of
     /// the tab bar with the row "Projektfortschritt" at the head of the list, so the page is moved up first and the tap is retried
     /// when the editor did not open (a tap on a row that was still scrolling or not hittable does nothing).
-    private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
+    private func draftLiteratureBlock(file: StaticString = #filePath, line: UInt = #line) {
         tab("Aufgaben", file: file, line: line)
         let task = app.descendants(matching: .any)[AccessibilityID.Tasks.row("Literatur sichten")]
         XCTAssertTrue(task.waitForExistence(timeout: Self.timeout), "The task row is missing", file: file, line: line)
@@ -37,8 +37,29 @@ final class PlanUITests: UITestCase {
         let addBlock = app.buttons["Zeitblock hinzufügen"].firstMatch
         scrollTo(addBlock, file: file, line: line)
         addBlock.tap()
+    }
+
+    private func addTimeBlockToTheLiteratureTask(file: StaticString = #filePath, line: UInt = #line) {
+        draftLiteratureBlock(file: file, line: line)
         tapButton("Sichern", file: file, line: line)
         tab("Planen", file: file, line: line)
+    }
+
+    func testRemovingDraftBlockOffersUndoBeforeSaving() throws {
+        draftLiteratureBlock()
+        let remove = app.buttons["Entfernen"].firstMatch
+        scrollTo(remove)
+        try Self.exportLayout(app, screen: "Aufgabe › Neuer Zeitblock")
+        remove.tap()
+        let undo = app.buttons["Rückgängig"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(remove.exists)
+        undo.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: Self.timeout))
+        tapButton("Sichern")
+        tab("Planen")
+        let block = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Literatur sichten, ")).firstMatch
+        XCTAssertTrue(block.waitForExistence(timeout: Self.timeout), "Saving omitted the restored time block")
     }
 
     func testDayViewBlockAndPaging() {
