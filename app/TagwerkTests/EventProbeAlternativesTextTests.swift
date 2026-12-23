@@ -19,9 +19,11 @@ struct EventProbeAlternativesTextTests {
     }
 
     private func capacity(freeMinutes: Int) -> DayCapacity {
-        TagwerkCore.capacity(CapacityInput(hours: WorkHours(startMinutes: 540, endMinutes: 1080), lunchStartMinutes: 720,
-                                           lunchMinutes: 60, bufferMinutes: 0, busyIntervals: [], untimedPlannedMinutes: 480 - freeMinutes,
-                                           estimatedCount: 0))
+        let work = WorkHours(startMinutes: 540, endMinutes: 1020)
+        let busy = 540..<(1020 - freeMinutes)
+        return TagwerkCore.capacity(CapacityInput(hours: work, lunchStartMinutes: 720, lunchMinutes: 0,
+                                                  bufferMinutes: 0, busyIntervals: [busy], untimedPlannedMinutes: 0,
+                                                  estimatedCount: 0))
     }
 
     private func deadline(_ title: String, day: Int, hour: Int? = nil) -> ImportantDeadline {
