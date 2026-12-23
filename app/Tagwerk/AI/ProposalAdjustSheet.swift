@@ -50,13 +50,15 @@ struct ProposalAdjustSheet: View {
                     editor.fields
                         .disabled(followUp.state == .sending)
                     Section {} footer: {
-                        Text("Geändert wird nur der Vorschlag. Ausgeführt wird erst, wenn du die Karte bestätigst.")
+                        WrappingTextLabel.footnote("Geändert wird nur der Vorschlag. Ausgeführt wird erst, wenn du die Karte bestätigst.")
                     }
                     if isMarked {
                         Section {
-                            Button("Zurück zum Vorschlag der KI", role: .destructive) {
+                            Button(role: .destructive) {
                                 assistant.resetAdjustment(call)
                                 dismiss()
+                            } label: {
+                                FormActionLabel("Zurück zum Vorschlag der KI", systemImage: "arrow.uturn.backward", destructive: true)
                             }
                             .disabled(followUp.state == .sending)
                         }
@@ -64,7 +66,10 @@ struct ProposalAdjustSheet: View {
                     followUpSection(editor)
                 }
             }
+            .listSectionSpacing(.compact)
             .scrollDismissesKeyboard(.interactively)
+            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .navigationTitle("Vorschlag anpassen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -88,8 +93,7 @@ struct ProposalAdjustSheet: View {
             }
         }
         .undoCapsuleHost(.sheet)
-        .presentationDetents([.large])
-        .modifier(UITestAppearance())
+        .formSheetPresentation(requiresFullHeight: true)
     }
 
     // MARK: Follow-up
@@ -109,7 +113,16 @@ struct ProposalAdjustSheet: View {
                 }
             }
         } header: {
-            if availability != .hidden { Label("Mit ChatGPT besprechen", systemImage: "sparkles") }
+            if availability != .hidden {
+                Label {
+                    WrappingTextLabel(text: String(localized: "Mit ChatGPT besprechen"), style: .subheadline, bold: true)
+                } icon: {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(Color.assistantAccent)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityHidden(true)
+                }
+            }
         }
     }
 
@@ -166,3 +179,19 @@ struct ProposalAdjustSheet: View {
         return NSDictionary(dictionary: left).isEqual(to: right)
     }
 }
+
+#if DEBUG && targetEnvironment(simulator)
+extension ProposalAdjustSheet {
+    /// A draft without a pending conversation. The form uses its real editor, while no tool can be confirmed or sent.
+    static func layoutDraft(assistant: AssistantModel, name: String, arguments: String) -> Self {
+        let call = ToolCall(id: "layout", name: name, arguments: Data(arguments.utf8))
+        var context = assistant.proposalEditorContext()
+        context.gitHubDirectory = { nil }
+        context.assignment = { _ in ProposalAssignment(repository: "sample/app", current: ["reviewer"]) }
+        context.shoppingItemName = { _ in "Organic whole grain rice" }
+        var sheet = Self(assistant: assistant, call: call)
+        sheet._editor = State(initialValue: ProposalEditors.make(for: call, context: context))
+        return sheet
+    }
+}
+#endif

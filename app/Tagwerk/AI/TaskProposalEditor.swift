@@ -195,7 +195,7 @@ private struct TaskProposalFields: View {
                 priorityRow
                 effortRows
             } footer: {
-                if editor.kind == .update { Text("Felder, die du nicht änderst, bleiben unverändert.") }
+                if editor.kind == .update { WrappingTextLabel.footnote("Felder, die du nicht änderst, bleiben unverändert.") }
             }
         case .reschedule:
             Section {
@@ -214,25 +214,28 @@ private struct TaskProposalFields: View {
 
     private var textSection: some View {
         Section {
-            TextField("Titel", text: $editor.title)
+            TextField("Titel", text: $editor.title, axis: .vertical)
+                .lineLimit(1...4)
+                .keyboardDoneButton()
+                .accessibilityIdentifier("proposal.title")
             TextField("Notiz", text: $editor.notes, axis: .vertical).keyboardDoneButton()
         }
     }
 
     // MARK: Due date
 
-    private var dueLabel: LocalizedStringKey { editor.kind == .update ? "Frist ändern" : "Fällig" }
+    private var dueLabel: LocalizedStringResource { editor.kind == .update ? "Frist ändern" : "Fällig" }
 
     @ViewBuilder
     private var dueRows: some View {
-        Toggle(dueLabel, isOn: Binding(
+        WrappingToggle(dueLabel, isOn: Binding(
             get: { editor.due != nil },
             set: { isOn in
                 editor.due = isOn ? ProposalDue(day: PlanDay(date: editor.context.now(), calendar: calendar), minutes: nil) : nil
             }))
         if let due = editor.due {
             if editor.supportsDueTime {
-                Toggle("Uhrzeit", isOn: Binding(
+                WrappingToggle("Uhrzeit", isOn: Binding(
                     get: { due.minutes != nil },
                     set: { isOn in editor.due?.minutes = isOn ? 9 * 60 : nil }))
             }
@@ -264,17 +267,15 @@ private struct TaskProposalFields: View {
     // MARK: Priority and effort
 
     private var priorityRow: some View {
-        Picker("Priorität", selection: $editor.priority) {
-            ForEach(editor.priorityChoices, id: \.self) { value in
-                Text(value?.label ?? (editor.kind == .update ? String(localized: "Unverändert") : String(localized: "Keine"))).tag(value)
-            }
+        FormChoiceRow(title: "Priorität", selection: $editor.priority, options: editor.priorityChoices) { value in
+            value?.label ?? (editor.kind == .update ? String(localized: "Unverändert") : String(localized: "Keine"))
         }
     }
 
     @ViewBuilder
     private var effortRows: some View {
-        let label: LocalizedStringKey = editor.kind == .update ? "Aufwand ändern" : "Aufwand"
-        Toggle(label, isOn: Binding(
+        let label: LocalizedStringResource = editor.kind == .update ? "Aufwand ändern" : "Aufwand"
+        WrappingToggle(label, isOn: Binding(
             get: { editor.minutes != nil },
             set: { editor.minutes = $0 ? 30 : nil }))
         if editor.minutes != nil {

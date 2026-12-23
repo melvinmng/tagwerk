@@ -6,6 +6,7 @@ import TagwerkCore
 
 /// Secondary sheets and pushed pages reached after picking a record or starting a multi-step flow.
 enum UITestLayoutPage: String, CaseIterable {
+    case proposalTask, proposalEvent, proposalHours, proposalLunch, proposalShopping, proposalGoals, proposalComment, proposalAssignment
     case planningHistory, gitHubLogin, restoreComparison, leftovers, waterEdit, bibleTime, ingredient
     case workingHours, moveBlock, prepare, linkEvent, linkDeadline, linkTask, recurringEffort, recurrence
     case planResult, planDiscussion, issueTarget, gitHubContacts, loanSchedule
@@ -86,6 +87,30 @@ struct UITestLayoutSheet: View {
 
     var body: some View {
         switch page {
+        case .proposalTask:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "create_task",
+                arguments: #"{"title":"Send the revised meeting notes to the project group","due":"2027-01-08T10:30","priority":"P2","minutes":45,"source":"local"}"#)
+        case .proposalEvent:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "create_event",
+                arguments: #"{"title":"Review project goals for the spring workshop","start":"2027-01-08T10:00","end":"2027-01-08T11:00","all_day":false,"location":"Room 2, Community Centre"}"#)
+        case .proposalHours:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "set_day_hours",
+                arguments: #"{"day":"2027-01-08","start":"08:00","end":"16:00","off":false}"#)
+        case .proposalLunch:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "set_lunch",
+                arguments: #"{"day":"2027-01-08","start":"12:30","minutes":45}"#)
+        case .proposalShopping:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "update_shopping",
+                arguments: #"{"add":[{"name":"Wholegrain bread with pumpkin and sunflower seeds","quantity":"500 g"}],"check_off":["sample-rice"]}"#)
+        case .proposalGoals:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "propose_nutrition_goals",
+                arguments: #"{"kcal":2000,"protein_g":120,"water_ml":2000,"reason":"Example"}"#)
+        case .proposalComment:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "add_comment",
+                arguments: #"{"id":"github:example","body":"Please review the adjusted dates before our next planning meeting."}"#)
+        case .proposalAssignment:
+            ProposalAdjustSheet.layoutDraft(assistant: environment.assistant, name: "assign_task",
+                arguments: #"{"id":"github:example","add":["project-review-coordinator"],"remove":["reviewer"]}"#)
         case .planningHistory:
             history
         case .restoreComparison:

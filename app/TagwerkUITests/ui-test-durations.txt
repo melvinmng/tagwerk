@@ -69,7 +69,7 @@ ShoppingUITests 210
 TaskFlowUITests 345
 TaskLoadUITests 375
 UndoCapsuleUITests 330
-VoiceChoiceUITests 35
+VoiceChoiceUITests 110
 EventReminderMarkUITests 330
 # nightly-only classes (full set only)
 AccessibilityAuditAdviceLargeTextUITests 240
@@ -126,6 +126,7 @@ PlanningSettingsLayoutUITests 210
 PluginLayoutUITests 550
 PreferenceSettingsLayoutUITests 245
 PrivacyLayoutUITests 280
+ProposalLayoutUITests 425
 PuzzleLayoutUITests 175
 SetupLayoutUITests 130
 SourceSettingsLayoutUITests 210

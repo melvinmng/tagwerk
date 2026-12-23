@@ -29,7 +29,8 @@ class SecondaryLayoutTestCase: UITestCase {
         } else if page == "planDiscussion" {
             XCTAssertTrue(app.staticTexts["Complete the quarterly progress report for the entire project"].firstMatch.exists)
         }
-        try AuditAllowlist.audit(app, screen: "Details › \(title)", for: [.textClipped])
+        let screen = page.hasPrefix("proposal") ? "Vorschlag › \(page)" : "Details › \(title)"
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
     }
 }
 
@@ -263,4 +264,72 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
     func testTranslateConsent() throws { try inspect("translateConsent", title: "Mit ChatGPT übersetzen") }
     func testMailConsent() throws { try inspect("mailConsent", title: "Mails von ChatGPT zusammenfassen") }
     func testParked() throws { try inspect("parked", title: "Geteilt") }
+}
+
+/// Each draft opens the actual adjustment form. No call is pending and no action is confirmed.
+final class ProposalLayoutUITests: SecondaryLayoutTestCase {
+    private func checkField(_ id: String, contains text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = app.descendants(matching: .any)[id].firstMatch
+        guard field.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Missing field \(id)", file: file, line: line)
+        }
+        XCTAssertTrue((field.value as? String ?? "").contains(text), file: file, line: line)
+        XCTAssertGreaterThan(field.frame.height, 45, file: file, line: line)
+    }
+
+    func testTask() throws {
+        try inspect("proposalTask", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.title", contains: "project group")
+        let priority = app.buttons["Priorität"].firstMatch
+        scrollTo(priority)
+        XCTAssertEqual(priority.value as? String, "P2")
+        try Self.exportLayout(app, screen: "Vorschlag › Fälligkeit und Priorität")
+    }
+
+    func testEvent() throws {
+        try inspect("proposalEvent", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.title", contains: "workshop")
+        let calendar = app.buttons["Kalender"].firstMatch
+        scrollTo(calendar)
+        XCTAssertEqual(calendar.value as? String, "Standard")
+        try Self.exportLayout(app, screen: "Vorschlag › Zeitraum und Kalender")
+    }
+
+    func testWorkHours() throws {
+        try inspect("proposalHours", title: "Vorschlag anpassen", largeText: true)
+        XCTAssertTrue(app.switches["Frei"].firstMatch.exists)
+    }
+
+    func testLunchBreak() throws {
+        try inspect("proposalLunch", title: "Vorschlag anpassen", largeText: true)
+        XCTAssertTrue(app.switches["Mittagspause"].firstMatch.exists)
+    }
+
+    func testShopping() throws {
+        try inspect("proposalShopping", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.item", contains: "sunflower seeds")
+        let item = app.descendants(matching: .any)["proposal.item"].firstMatch
+        fullSwipeLeft(item)
+        XCTAssertTrue(item.waitForNonExistence(timeout: Self.timeout))
+        tapButton("Rückgängig")
+        checkField("proposal.item", contains: "sunflower seeds")
+    }
+
+    func testGoals() throws {
+        try inspect("proposalGoals", title: "Vorschlag anpassen", largeText: true)
+        let amount = app.descendants(matching: .any).matching(NSPredicate(format: "value ENDSWITH %@", " kcal")).firstMatch
+        XCTAssertTrue(amount.exists, "The adjusted amount must include its unit")
+    }
+
+    func testComment() throws {
+        try inspect("proposalComment", title: "Vorschlag anpassen", largeText: true)
+        checkField("proposal.comment", contains: "planning meeting")
+    }
+
+    func testAssignment() throws {
+        try inspect("proposalAssignment", title: "Vorschlag anpassen", largeText: true)
+        let assignees = app.buttons["Zugewiesen"].firstMatch
+        XCTAssertEqual(assignees.value as? String, "project-review-coordinator")
+        XCTAssertGreaterThan(assignees.frame.height, 80)
+    }
 }
