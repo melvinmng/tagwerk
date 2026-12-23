@@ -843,6 +843,7 @@ enum AuditAllowlist {
                 abandoned = true
                 break
             }
+            if pass == passes.first { try UITestCase.exportLayout(app, screen: screen) }
             let rejected = try rejectedFindings(app, screen: screen, pass: pass)
             guard !rejected.isEmpty else { continue }
             // Another pass confirms or drops each finding (`AuditConfirmation`; Dynamic Type needs three passes in all, the other

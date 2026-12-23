@@ -151,7 +151,7 @@ struct DayView: View {
         DeadlineCard(model: model, actions: deadlineActions, day: plan.day)
         let events = model.allDayEvents(for: plan)
         if !events.isEmpty {
-            DaySummaryGroup(title: "Ganztägig", icon: "calendar", day: plan.day,
+            DaySummaryGroup(identifier: AccessibilityID.DayPlanner.allDay, title: "Ganztägig", icon: "calendar", day: plan.day,
                             count: events.count, previewCount: min(2, events.count)) { count in
                 ForEach(events.prefix(count)) { event in
                     Button { sheetEntry = .event(event, plan.links[event.id]) } label: {

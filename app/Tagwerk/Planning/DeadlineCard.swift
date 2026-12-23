@@ -15,7 +15,7 @@ struct DeadlineCard: View {
         let orphans = model.orphanedMarks
         if !deadlines.isEmpty || !orphans.isEmpty {
             let limit = DeadlineText.previewCount(deadlines, through: max(day, model.today.adding(days: 1, calendar: model.calendar)))
-            DaySummaryGroup(title: "Deadlines", icon: "flag", day: day,
+            DaySummaryGroup(identifier: AccessibilityID.DayPlanner.deadlines, title: "Deadlines", icon: "flag", day: day,
                             count: deadlines.count + orphans.count, previewCount: limit + orphans.count) { count in
                 ForEach(deadlines.prefix(count - orphans.count)) { deadline in
                     DeadlineRowLabel(deadline: deadline, model: model)

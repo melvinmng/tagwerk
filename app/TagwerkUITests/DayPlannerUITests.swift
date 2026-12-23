@@ -301,10 +301,10 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
             (name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : [])
     }
 
-    func testPlanningChoicesDoNotOverlap() { checkChoices(stacked: false) }
-    func testLargeTextStacksPlanningChoices() { checkChoices(stacked: true) }
+    func testPlanningChoicesDoNotOverlap() throws { try checkChoices(stacked: false) }
+    func testLargeTextStacksPlanningChoices() throws { try checkChoices(stacked: true) }
 
-    private func checkChoices(stacked: Bool) {
+    private func checkChoices(stacked: Bool) throws {
         openPlannerDay()
         let assistant = app.buttons["planning.assistant.day"].firstMatch
         guard assistant.waitForExistence(timeout: Self.timeout) else {
@@ -312,6 +312,7 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
             return
         }
         guard revealForTap(planButton) else { return }
+        try Self.exportLayout(app, screen: stacked ? "AX3-dark-Planungsarten" : "Planungsarten")
         let ruleFrame = planButton.frame
         let assistantFrame = assistant.frame
         XCTAssertGreaterThanOrEqual(ruleFrame.height, 44)

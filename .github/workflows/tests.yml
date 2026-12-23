@@ -169,6 +169,10 @@ on:
         type: choice
         options: ["none", "collect", "collect-all"]
         default: "none"
+      screenshots:
+        description: "Save the demo screens of the layout and accessibility audits for visual inspection"
+        type: boolean
+        default: false
       token:
         description: "Request token of the helper script for agents (part of the run name); leave empty when starting a run by hand"
         type: string
@@ -589,6 +593,7 @@ jobs:
           # repetition series never retries (TAGWERK_UI_REPEAT ignores this setting).
           TAGWERK_UI_TEST_SET: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
           TAGWERK_UI_TEST_RETRIES: "1"
+          TEST_RUNNER_TAGWERK_LAYOUT_DIR: ${{ github.event_name == 'workflow_dispatch' && inputs.screenshots && format('{0}/tagwerk-layout', runner.temp) || '' }}
           TAGWERK_TEST_LOG_DIR: ${{ runner.temp }}/tagwerk-test-logs
           TAGWERK_TEST_RESULTS_DIR: ${{ runner.temp }}/tagwerk-test-results
           # Watchdog limits per xcodebuild call (see the header): a UI test call needs about 60 minutes per shard of the pull request
@@ -700,6 +705,16 @@ jobs:
               fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload demo screens of the layout audits
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.screenshots }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: layout-screens-${{ matrix.shard }}
+          path: ${{ runner.temp }}/tagwerk-layout/*.png
+          compression-level: 0
+          if-no-files-found: warn
+          retention-days: 2
 
       - name: Upload test logs and result bundles
         # Also for a green job in which a test passed only on the retry: the retry hides the failure message, and without the

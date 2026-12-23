@@ -1,0 +1,47 @@
+import XCTest
+
+/// Check the planning surfaces against a day with several imminent and later deadlines and long all-day titles.
+final class AgendaLayoutUITests: DayPlannerUITestCase {
+    override var extraLaunchArguments: [String] {
+        let appearance = name.contains("LargeText") ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
+        return ["-TagwerkUITestNow", "2026-12-14T09:30", "-TagwerkDemoAI", "-TagwerkUITestBusyAgenda"] + appearance
+    }
+
+    private func checkGroup(_ identifier: String, screen: String) throws {
+        let toggle = app.buttons[identifier].firstMatch
+        guard revealForTap(toggle) else { return }
+        XCTAssertEqual(toggle.value as? String, "Eingeklappt")
+        toggle.tap()
+        eventually("Missing expanded agenda group") { toggle.value as? String == "Aufgeklappt" }
+        guard revealForTap(toggle) else { return }
+        try AuditAllowlist.audit(app, screen: screen, for: [.textClipped])
+        toggle.tap()
+        eventually("Agenda group did not collapse") { toggle.value as? String == "Eingeklappt" }
+    }
+
+    func testDeadlineAndAllDayGroupsExpandIndependently() throws {
+        openPlannerDay()
+        let imminent = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rückmeldung zum Entwurf")).firstMatch
+        XCTAssertTrue(imminent.waitForExistence(timeout: Self.timeout))
+        try checkGroup(AccessibilityID.DayPlanner.deadlines, screen: "Planen › Viele Deadlines")
+        try checkGroup(AccessibilityID.DayPlanner.allDay, screen: "Planen › Ganztägige Termine")
+    }
+
+    func testWeekAndMonth() throws { try checkPeriods(prefix: "") }
+    func testLargeTextWeekAndMonth() throws { try checkPeriods(prefix: "AX3/dark ") }
+
+    private func checkPeriods(prefix: String) throws {
+        waitFor("Sprechstunde")
+        for (label, scope) in [("Woche", "week"), ("Monat", "month")] {
+            tapButton(label)
+            let control = app.buttons["planning.assistant.\(scope)"].firstMatch
+            guard control.waitForExistence(timeout: Self.timeout) else {
+                XCTFail("Missing planning action for \(scope)")
+                return
+            }
+            waitUntilScreenIsStable()
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
+        }
+    }
+}

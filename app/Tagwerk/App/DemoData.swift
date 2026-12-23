@@ -617,6 +617,13 @@ enum DemoData {
             try event("Projektwoche", work, at(0, 0), at(1, 0), allDay: true)
             try event("Anmeldung Abschlussarbeit", uni, at(0, 0), at(1, 0), allDay: true)
         }
+        if UITestMode.isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestBusyAgenda") {
+            try event("Abstimmung zum Jahresabschluss mit dem gesamten Projektteam", uni, at(0, 17), at(0, 18))
+            try event("Rückmeldung zum Entwurf", uni, at(1, 13), at(1, 14))
+            try event("Gemeinsame Empfehlung für die nächsten beiden Projektphasen festlegen", uni, at(13, 9), at(13, 10))
+            try event("Freier Tag", work, at(0, 0), at(1, 0), allDay: true)
+            try event("Aktionstag des Teams für die Vorbereitung der Abschlussveranstaltung", work, at(0, 0), at(1, 0), allDay: true)
+        }
         try event("Klausur Statistik", uni, at(3, 10), at(3, 12))
         try event("Abgabe Hausarbeit", uni, at(40, 0), at(41, 0), allDay: true)
         try event("Teamtreffen", work, at(1, 9, 30), at(1, 11), location: "Zoom")

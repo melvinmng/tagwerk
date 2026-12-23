@@ -3,6 +3,7 @@ import TagwerkCore
 
 /// A compact preview with its expansion control at the top, so the timeline stays within reach on busy days.
 struct DaySummaryGroup<Rows: View>: View {
+    let identifier: String
     let title: LocalizedStringKey
     let icon: String
     let day: PlanDay
@@ -38,6 +39,7 @@ struct DaySummaryGroup<Rows: View>: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier(identifier)
                 .accessibilityValue(expanded ? Text("Aufgeklappt") : Text("Eingeklappt"))
             } else {
                 heading.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)

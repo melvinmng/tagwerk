@@ -16,6 +16,7 @@ Options:
   --repeat N           repeat the selection N times, spread over up to 4 macOS jobs, no retry (default 1)
   --collect            audit collect mode for the repetitions: the audits do not fail, the report lists the findings
   --collect-all        like --collect and also the findings that the allowlist accepts (for allowlist maintenance)
+  --screenshots        save demo screens of layout audits as layout-screens-* artifacts on GitHub (two days)
   --fast yes|no|auto   run the fast job (package and app unit tests) as well; auto: no for a selection, yes for --full
   --no-wait            dispatch, print the run id and the URL, do not wait (continue with --attach RUN_ID)
   --timeout MINUTES    longest wait for the run to finish (default 150)
@@ -501,6 +502,7 @@ def build_parser():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--collect", action="store_true")
     parser.add_argument("--collect-all", action="store_true")
+    parser.add_argument("--screenshots", action="store_true")
     parser.add_argument("--fast", choices=["yes", "no", "auto"], default="auto")
     parser.add_argument("--no-wait", action="store_true")
     parser.add_argument("--timeout", type=int, default=150)
@@ -537,6 +539,8 @@ def run_on_github(arguments, branch, head_sha, plan, selection, collect, out_dir
     """The GitHub path: dispatch, find the run, wait, print the result. Returns the exit code."""
     token = new_token()
     fields = dispatch_arguments(selection, arguments.repeat, arguments.fast, collect, token)
+    if arguments.screenshots:
+        fields["screenshots"] = "true"
     print(f"Branch {branch} at {head_sha[:10]}: {plan.get('reason', '')}")
     if arguments.dry_run:
         print("Dry run, dispatching: gh workflow run", WORKFLOW_FILE, "--ref", branch, *[f"-f {name}={value!r}" for name, value in fields.items()])
@@ -597,6 +601,11 @@ def main(argv):
     if arguments.where not in ("auto", "github", "local"):
         print(f"TAGWERK_CI_WHERE={arguments.where!r} is not valid (auto, github or local).", file=sys.stderr)
         return EXIT_USAGE
+    if arguments.screenshots:
+        if arguments.where == "local":
+            print("--screenshots requires GitHub Actions.", file=sys.stderr)
+            return EXIT_USAGE
+        arguments.where = "github"
     selection = normalize_selection(arguments.tests)
     explain_only = arguments.explain and not selection and not arguments.full
     if bool(selection) == arguments.full and not explain_only:

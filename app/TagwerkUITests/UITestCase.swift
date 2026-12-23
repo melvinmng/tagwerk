@@ -8,6 +8,18 @@ import XCTest
 class UITestCase: XCTestCase {
     private(set) var app: XCUIApplication!
 
+    /// Optional manual CI artifact. Never capture a live account, another app or system UI.
+    static func exportLayout(_ app: XCUIApplication, screen: String) throws {
+        guard let path = ProcessInfo.processInfo.environment["TAGWERK_LAYOUT_DIR"], !path.isEmpty,
+              app.launchArguments.contains("-TagwerkUITest"), app.state == .runningForeground else { return }
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        let name = screen.components(separatedBy: allowed.inverted).filter { !$0.isEmpty }.joined(separator: "-")
+        let file = directory.appendingPathComponent(String(name.prefix(72)) + "-" + UUID().uuidString.prefix(8) + ".png")
+        try app.screenshot().pngRepresentation.write(to: file, options: .atomic)
+    }
+
     /// Default wait for an element that the app shows after some work.
     static let timeout: TimeInterval = 10
 
