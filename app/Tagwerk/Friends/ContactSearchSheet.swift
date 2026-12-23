@@ -9,6 +9,8 @@ private struct ContactRow: Identifiable, Sendable {
     let name: String
     let organization: String
 
+    var company: String? { organization.isEmpty || organization == name ? nil : organization }
+
     func matches(_ terms: [Substring]) -> Bool {
         terms.allSatisfy { name.localizedStandardContains(String($0)) || organization.localizedStandardContains(String($0)) }
     }
@@ -98,16 +100,17 @@ struct ContactSearchSheet<Fallback: View>: View {
                                                 .accessibilityHidden(true)
                                         }
                                         VStack(alignment: .leading) {
-                                            Text(row.name).foregroundStyle(.primary)
-                                            if !row.organization.isEmpty && row.organization != row.name {
-                                                Text(row.organization).font(.subheadline).foregroundStyle(.secondaryText)
+                                            WrappingTextLabel(text: row.name)
+                                            if let company = row.company {
+                                                WrappingTextLabel(text: company, style: .subheadline,
+                                                                  color: UIColor(named: "TextSecondary") ?? .secondaryLabel)
                                             }
                                         }
-                                        Spacer()
                                     }
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityLabel([row.name, row.company].compactMap { $0 }.joined(separator: ", "))
                                 .accessibilityAddTraits(selected.contains(row.id) ? .isSelected : [])
                             }
                         }

@@ -7,7 +7,9 @@ class SecondaryLayoutTestCase: UITestCase {
     func inspect(_ page: String, title: String, largeText: Bool = false) throws {
         let appearance = largeText ? ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark"] : []
         let demo = ["planResult", "planDiscussion"].contains(page) ? ["-TagwerkDemoAI"] : []
-        launchApp(extraArguments: Self.morningClockArguments + demo + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
+        let contacts = page == "gitHubContacts" ? ["-TagwerkUITestGitHubWaiting", "-TagwerkUITestFriends"] : []
+        let launch = Self.morningClockArguments + demo + contacts
+        launchApp(extraArguments: launch + ["-TagwerkUITestFinance", "-TagwerkUITestScreen", "layout.\(page)"] + appearance)
         let marker: XCUIElement
         switch page {
         case "monthTasks": marker = app.searchFields.firstMatch
@@ -90,7 +92,21 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
     func testCollection() throws { try inspect("collection", title: "Sammlung") }
     func testFilters() throws { try inspect("filters", title: "Fokus-Filter", largeText: true) }
     func testIssueTarget() throws { try inspect("issueTarget", title: "Ziel wählen") }
-    func testGitHubContacts() throws { try inspect("gitHubContacts", title: "GitHub-Kontakte") }
+    func testGitHubContacts() throws {
+        try inspect("gitHubContacts", title: "GitHub-Kontakte", largeText: true)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "@alex")).firstMatch
+        guard row.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing contact mapping") }
+        XCTAssertTrue(row.label.contains("Alex Weber"))
+        row.tap()
+        XCTAssertTrue(app.navigationBars["@alex"].waitForExistence(timeout: Self.timeout))
+        let choose = app.buttons["Aus Kontakten auswählen …"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "GitHub › Kontakt zuordnen", for: [.textClipped])
+        choose.tap()
+        XCTAssertTrue(app.navigationBars["Kontakte"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Mia Sommer"].firstMatch.waitForExistence(timeout: Self.timeout))
+        try AuditAllowlist.audit(app, screen: "GitHub › Kontakt wählen", for: [.textClipped])
+    }
     func testLoanSchedule() throws { try inspect("loanSchedule", title: "Tilgungsplan", largeText: true) }
     func testCalculator() throws { try inspect("calculator", title: "Rechner") }
     func testRecurring() throws { try inspect("recurring", title: "Wiederkehrend") }
