@@ -100,6 +100,10 @@ final class PlanUITests: UITestCase {
         scrollTo(row)
         row.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout), "The sheet of the event did not open")
+        let address = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Ort", "Hauptstraße 5"
+        )).firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: Self.timeout), "The address must remain associated with its label")
         try Self.exportLayout(app, screen: "Planen › Termin")
         tapButton("Fertig")
         waitUntilGone(app.buttons["Fertig"].firstMatch)
