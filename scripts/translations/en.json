@@ -4636,5 +4636,6 @@
   "1 wartet": "1 waiting",
   "%lld warten": "%lld waiting",
   "Liste fehlt": "List missing",
-  "Noch ein Feld antippen": "Tap one more tile"
+  "Noch ein Feld antippen": "Tap one more tile",
+  "%@%@": "%1$@%2$@"
 }

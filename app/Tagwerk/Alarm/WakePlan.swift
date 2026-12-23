@@ -234,7 +234,7 @@ extension WakeStep {
         case .shake: return String(localized: "\(motionGoal)-mal schütteln")
         case .memory, .colors: return String(localized: "\(difficulty + 1) Felder")
         case .beat: return String(localized: "\(difficulty)-mal „Hallo“")
-        case .photo, .code, .hunt: return "\(captureGoal) × \(kind.name)"
+        case .photo, .code, .hunt: return String(localized: "\(captureGoal) × \(kind.name)")
         case .math: return difficulty < 4 ? String(localized: "Addition") : String(localized: "Multiplikation")
         case .symbol: return String(localized: "Plus oder Minus")
         case .typing: return phrase
