@@ -96,7 +96,7 @@ struct TasksEntrySection: View {
         let columns = typeSize >= .xxLarge
             ? [GridItem(.flexible())]
             : [GridItem(.adaptive(minimum: 145), spacing: 10)]
-        LazyVGrid(columns: columns, spacing: 10) {
+        return LazyVGrid(columns: columns, spacing: 10) {
             content()
         }
         .buttonStyle(PluginTile())

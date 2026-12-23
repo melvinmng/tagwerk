@@ -6,7 +6,7 @@ struct PlanningChoiceStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let ink = assistant ? Color.assistantAccent : Color.primary
-        configuration.label
+        return configuration.label
             .font(.subheadline.weight(.semibold))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

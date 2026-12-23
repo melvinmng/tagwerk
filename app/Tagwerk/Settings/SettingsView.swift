@@ -69,7 +69,7 @@ struct SettingsView: View {
 
     private var settingsForm: some View {
         let settings = environment.settings
-        Form {
+        return Form {
             area(.planning, "Planung und Zeiten", icon: "calendar", detail: "Arbeitszeit, Tagesplaner und Pausen")
             if expanded == .planning { planningRows }
             area(.sources, "Quellen und Zugriff", icon: "rectangle.connected.to.line.below", detail: "Kalender, Listen, GitHub und Berechtigungen")
