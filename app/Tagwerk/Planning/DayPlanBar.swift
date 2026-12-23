@@ -343,10 +343,7 @@ struct DayPlanLeftOutSheet: View {
                             if entry.taskKey == MovementRule.key(for: day) {
                                 UnscheduledRow(entry: entry)
                             } else {
-                                Button { editing = environment.planning.taskList.items.first { $0.id.key == entry.taskKey } } label: {
-                                    UnscheduledRow(entry: entry)
-                                }
-                                .buttonStyle(.plain)
+                                UnscheduledRow(entry: entry) { editing = $0 }
                             }
                             if entry.taskKey != MovementRule.key(for: day), entry.code != UnscheduledCode.rejectedByUser {
                                 let calendar = environment.planning.calendar

@@ -42654,7 +42654,6 @@
       }
     },
     "Woche ab %@": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -47891,6 +47890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opens the “Workout” sheet in Tagwerk."
+          }
+        }
+      }
+    },
+    "Öffnet das Ergebnis der Planung": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the planning results"
           }
         }
       }

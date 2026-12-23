@@ -4781,5 +4781,6 @@
   "Verschiebt die Aufgabe und ihre Zeitblöcke zurück": "Moves the task and its time blocks back",
   "Verschiebt die Aufgaben und ihre Zeitblöcke zurück": "Moves the tasks and their time blocks back",
   "Stellt den Plan vor der Übernahme wieder her": "Restores the plan from before you applied the suggestions",
-  "Stellt die gelöschten Daten wieder her": "Restores the deleted data"
+  "Stellt die gelöschten Daten wieder her": "Restores the deleted data",
+  "Öffnet das Ergebnis der Planung": "Opens the planning results"
 }

@@ -74,7 +74,7 @@ enum DemoData {
             if UITestMode.isPlannerDayRequested { await seedPlannerDay(environment) }
             await planSamples(environment)
             if case .layout(let page) = UITestMode.screen, page == .planResult || page == .planDiscussion {
-                UITestLayoutSheet.seedSuggestions(environment.planning)
+                UITestLayoutSheet.seedSuggestions(environment.planning, withUnscheduled: page == .planResult)
             }
             await environment.planning.reload()
             try seedIntake(environment)

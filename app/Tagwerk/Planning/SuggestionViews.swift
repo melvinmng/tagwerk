@@ -306,6 +306,9 @@ struct SuggestionRow: View {
         layout {
             VStack(alignment: .leading, spacing: 3) {
                 header(facts)
+                if let placement = SuggestionText.placement(suggestion, includeDay: onOpen != nil, calendar: environment.planning.calendar) {
+                    WrappingTextLabel(text: placement, style: .subheadline, identifier: "suggestion.placement", digitWeight: .medium)
+                }
                 if suggestion.kind == .dayChange {
                     Text(SuggestionText.detail(suggestion, planning: environment.planning)).font(.caption).foregroundStyle(.secondaryText)
                 } else {
@@ -375,6 +378,11 @@ struct SuggestionRow: View {
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let priority = facts.priority { PriorityMark(mark: priority) }
+            if onOpen != nil && !typeSize.isAccessibilitySize {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -487,7 +495,12 @@ struct SuggestionDetail: View {
                 rulesReason(current)
             } else if !current.reason.isEmpty {
                 Section {
-                    Label("„\(current.reason)“", systemImage: "sparkles").foregroundStyle(.assistantAccent)
+                    Label {
+                        WrappingTextLabel(text: String(localized: "„\(current.reason)“"), color: UIColor(Color.assistantAccent))
+                    } icon: {
+                        Image(systemName: "sparkles").foregroundStyle(.assistantAccent)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    }
                 } header: {
                     Text("Begründung").foregroundStyle(.secondaryText)
                 }
@@ -538,16 +551,7 @@ struct SuggestionDetail: View {
     }
 
     private func decision(_ current: PlanSuggestion, isWaiting: Bool) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            Button(role: .destructive) {
-                Task { await environment.dismissSuggestion(current); onDone() }
-            } label: { Text(current.isRuleBased ? "Ablehnen" : "Verwerfen").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44) }
-                .secondaryFormAction()
-                .foregroundStyle(.redText)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
+        ActionGridLayout {
             Button {
                 Task { await environment.acceptSuggestion(current); onDone() }
             } label: {
@@ -558,13 +562,22 @@ struct SuggestionDetail: View {
                     Text("Übernehmen")
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 32)
             }
-                .primaryFormAction()
-                .tint(Color.primary)
-                .foregroundStyle(Color(.systemBackground))
-                .disabled(isWaiting)
-                .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+            .primaryFormAction()
+            .tint(Color.primary)
+            .disabled(isWaiting)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.detailAccept)
+            Button(role: .destructive) {
+                Task { await environment.dismissSuggestion(current); onDone() }
+            } label: {
+                Text(current.isRuleBased ? "Ablehnen" : "Verwerfen")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .secondaryFormAction()
+            .foregroundStyle(.redText)
+            .accessibilityIdentifier(AccessibilityID.DayPlanner.detailReject)
         }
         .padding(.horizontal)
         .padding(.vertical, 8)

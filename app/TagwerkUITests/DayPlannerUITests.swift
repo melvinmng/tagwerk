@@ -208,7 +208,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
     }
 
     /// AT-21: ✕ in the sheet of a placement removes only that placement; "Neu berechnen" plans the rest again.
-    func testRejectSinglePlacement() {
+    func testRejectSinglePlacement() throws {
         openPlannerDay()
         planTheDay()
         let review = placement("Code-Review PR 412")
@@ -216,6 +216,10 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         review.tap()
         let reject = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
         XCTAssertTrue(reject.waitForExistence(timeout: Self.timeout), "The sheet of the placement has no \"Ablehnen\"")
+        let accept = app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch
+        XCTAssertTrue(accept.isHittable && reject.isHittable)
+        XCTAssertLessThan(accept.frame.maxX, reject.frame.minX)
+        try Self.exportLayout(app, screen: "Planen › Vorschlag nach Regeln")
         reject.tap()
         waitUntilGone(reject)
         eventually("The rejected task is not named as left out") {

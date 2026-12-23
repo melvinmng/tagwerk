@@ -26,7 +26,7 @@ struct UITestLayoutSheet: View {
 
     private static let batchID = UUID()
 
-    static func seedSuggestions(_ planning: PlanningModel) {
+    static func seedSuggestions(_ planning: PlanningModel, withUnscheduled: Bool) {
         let block = PlanSuggestion(id: UUID(), kind: .block, taskKey: "local:example-report",
                                    title: "Complete the quarterly progress report for the entire project",
                                    day: planning.today, startMinutes: 13 * 60, minutes: 60,
@@ -34,7 +34,8 @@ struct UITestLayoutSheet: View {
         let remaining = UnscheduledTask(taskKey: "local:example-review", title: "Prepare slides for the review",
                                         reason: "No time left before the meeting.", code: "takenByHigherRank")
         let batch = SuggestionBatch(id: batchID, scope: .day, days: [planning.today], createdAt: planning.now(),
-                                    suggestions: [block], unscheduled: [remaining], risks: [], estimates: [:], origin: .ai)
+                                    suggestions: [block], unscheduled: withUnscheduled ? [remaining] : [],
+                                    risks: [], estimates: [:], origin: .ai)
         planning.suggestionStore?.replace(with: batch)
     }
 

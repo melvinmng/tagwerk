@@ -95,14 +95,54 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
     func testPlanResult() throws {
         try inspect("planResult", title: "Ergebnis der Planung")
         let title = onScreenElement("suggestion.row")
+        let slot = onScreenElement("suggestion.placement")
+        XCTAssertTrue(slot.label.hasSuffix(" · 13:00–14:00"))
+        XCTAssertLessThanOrEqual(title.frame.maxY, slot.frame.minY + 1)
         let accept = onScreen(label: "Übernehmen")
         let dismiss = onScreen(label: "Verwerfen")
         XCTAssertGreaterThan(title.frame.width, app.frame.width * 0.6)
-        XCTAssertLessThan(title.frame.maxY, min(accept.frame.minY, dismiss.frame.minY))
+        XCTAssertLessThan(slot.frame.maxY, min(accept.frame.minY, dismiss.frame.minY))
         XCTAssertFalse(accept.frame.intersects(dismiss.frame))
         XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
         XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
     }
+
+    func testCompleteProposalCanBeReviewedBeforeAcceptance() throws {
+        try inspect("planDiscussion", title: "Alle Vorschläge besprechen")
+        let discussion = app.navigationBars["Alle Vorschläge besprechen"].firstMatch
+        discussion.buttons["Fertig"].firstMatch.tap()
+        XCTAssertTrue(discussion.waitForNonExistence(timeout: Self.timeout))
+
+        // There is no "Nicht eingeplant" link for a plan that fits. The summary still opens all proposals.
+        let results = onScreenElement("planning.results", revealingByScrollingUp: true)
+        XCTAssertTrue(results.label.contains("1 Vorschlag"))
+        XCTAssertGreaterThanOrEqual(results.frame.height, 44)
+        try Self.exportLayout(app, screen: "Planen › Vollständig eingeplant")
+        results.tap()
+        XCTAssertTrue(app.navigationBars["Ergebnis der Planung"].waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(app.staticTexts["Nicht eingeplant"].exists)
+        onScreenElement("suggestion.row").tap()
+        XCTAssertTrue(app.navigationBars["Vorschlag"].waitForExistence(timeout: Self.timeout))
+        let accept = app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch
+        let discard = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
+        XCTAssertTrue(accept.isHittable && discard.isHittable)
+        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(discard.frame.height, 44)
+        XCTAssertLessThan(accept.frame.maxX, discard.frame.minX)
+        try AuditAllowlist.audit(app, screen: "Planen › Einzelner Vorschlag", for: [.textClipped])
+        let field = app.textFields["followUp.message"].firstMatch
+        scrollTo(field)
+        field.tap()
+        field.typeText("Lieber später am Nachmittag")
+        let send = app.buttons["followUp.send"].firstMatch
+        eventually("The decision buttons must give the keyboard and send action enough room") {
+            let keyboard = self.app.keyboards.firstMatch
+            return !accept.exists && !discard.exists && keyboard.exists && send.isHittable && send.isEnabled
+                && send.frame.maxY <= keyboard.frame.minY
+        }
+        try Self.exportLayout(app, screen: "Planen › Einzelner Vorschlag mit Tastatur")
+    }
+
     func testPlanResultLargeText() throws {
         try inspect("planResult", title: "Ergebnis der Planung", largeText: true)
         let accept = app.buttons["Übernehmen"].firstMatch
