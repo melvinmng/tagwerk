@@ -9,18 +9,20 @@ import TagwerkCore
 enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     case settings(SettingsDestination)
     case share(ShareTarget)
+    case challenge(WakeChallenge)
     case githubRepositoryPicker
     case githubProjectPicker
 
     static var allCases: [UITestScreen] {
         SettingsDestination.allCases.map(Self.settings) + ShareTarget.allCases.map(Self.share)
-            + [.githubRepositoryPicker, .githubProjectPicker]
+            + WakeChallenge.allCases.map(Self.challenge) + [.githubRepositoryPicker, .githubProjectPicker]
     }
 
     var rawValue: String {
         switch self {
         case .settings(let page): "settings.\(page.rawValue)"
         case .share(let target): "share.\(target.rawValue)"
+        case .challenge(let kind): "challenge.\(kind.rawValue)"
         case .githubRepositoryPicker: "github.repositoryPicker"
         case .githubProjectPicker: "github.projectPicker"
         }
@@ -42,14 +44,14 @@ enum UITestScreen: RawRepresentable, Hashable, CaseIterable {
     var settingsPath: [SettingsDestination] {
         switch self {
         case .settings(let destination): destination.path
-        case .share, .githubRepositoryPicker, .githubProjectPicker: []
+        case .share, .challenge, .githubRepositoryPicker, .githubProjectPicker: []
         }
     }
 
     /// The import previews and GitHub pickers use invented content without touching the live inbox or a remote account.
     var isSheet: Bool {
         switch self {
-        case .share, .githubRepositoryPicker, .githubProjectPicker: true
+        case .share, .challenge, .githubRepositoryPicker, .githubProjectPicker: true
         case .settings: false
         }
     }
@@ -84,6 +86,19 @@ extension AppEnvironment {
     }
 }
 
+/// Only an unsaved step is edited. These fixtures never schedule alarms.
+private struct ChallengeEditorFixture: View {
+    @State private var step: WakeStep
+
+    init(kind: WakeChallenge) {
+        _step = State(initialValue: WakeStep(kind: kind))
+    }
+
+    var body: some View {
+        NavigationStack { WakeStepEditor(step: $step) }
+    }
+}
+
 /// UI test mode only: sheets with invented data, opened over the tabs by `-TagwerkUITestScreen`.
 struct UITestSheets: ViewModifier {
     @Environment(AppEnvironment.self) private var environment
@@ -99,6 +114,8 @@ struct UITestSheets: ViewModifier {
                                       recent: ["beispiel/app", "beispiel/studium"]) { _ in }
             case .share(let target):
                 ShareImportSheet(item: Self.sharedItem(target))
+            case .challenge(let kind):
+                ChallengeEditorFixture(kind: kind).modifier(UITestAppearance())
             case .settings:
                 EmptyView()
             }

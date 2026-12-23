@@ -35,7 +35,9 @@ struct WakeMission: View {
                                 }
                             }.accessibilityHidden(true)
                         }
-                        Text(step.kind.name).font(.title.bold()).multilineTextAlignment(.center)
+                        Label(step.kind.name, systemImage: step.kind.symbol)
+                            .font(.title2.bold()).multilineTextAlignment(.center)
+                            .accessibilityLabel(step.kind.name)
                             .accessibilityAddTraits(.isHeader)
                         WakePuzzle(step: step) {
                             guard !finishing else { return }
@@ -152,8 +154,6 @@ struct WakePuzzle: View {
             case .steps, .squat, .shake: WakeMotion(step: step, pass: pass)
             case .beat: BeatChallenge(level: level, pass: pass)
             case .photo, .code, .hunt:
-                Image(systemName: step.kind == .code ? "barcode.viewfinder" : "viewfinder")
-                    .font(.system(size: 68)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
                 if let target {
                     Text("Fotografiere diesen Gegenstand").font(.headline)
                     Text(target.name).font(.largeTitle.bold())

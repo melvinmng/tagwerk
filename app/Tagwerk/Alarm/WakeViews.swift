@@ -4,6 +4,25 @@ import Speech
 import AVFoundation
 import CoreMotion
 
+extension WakeChallenge {
+    var symbol: String {
+        switch self {
+        case .colors: "square.grid.3x3.fill"
+        case .typing: "keyboard"
+        case .math: "plus.forwardslash.minus"
+        case .symbol: "questionmark.square"
+        case .memory: "square.grid.2x2"
+        case .steps: "figure.walk"
+        case .code: "barcode.viewfinder"
+        case .shake: "iphone.radiowaves.left.and.right"
+        case .photo: "camera"
+        case .squat: "figure.strengthtraining.traditional"
+        case .hunt: "viewfinder"
+        case .beat: "waveform"
+        }
+    }
+}
+
 enum WakeFireText {
     static func day(_ fire: Date, now: Date, calendar: Calendar = .current) -> String {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
@@ -358,9 +377,12 @@ struct WakeEditor: View {
             DatePicker("Uhrzeit", selection: time, displayedComponents: .hourAndMinute).datePickerStyle(.wheel)
             if !once {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack {
+                    let layout = textSize >= .xxLarge
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout())
+                    layout {
                         Text(repeatSummary).font(.subheadline).foregroundStyle(.secondaryText)
-                        Spacer()
+                        if textSize < .xxLarge { Spacer(minLength: 0) }
                         Button {
                             setWeekdays(plan.weekdays.count == 7 ? [] : Set(1...7))
                         } label: {
@@ -429,10 +451,11 @@ struct WakeEditor: View {
                     addChallenge
                 }
             } else {
-                if plan.options.steps.count <= 2 && !textSize.isAccessibilitySize {
+                if plan.options.steps.count <= 2 && textSize < .xxLarge {
                     HStack(spacing: 8) { challengeTiles }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 240 : 124))]) {
+                    let columns = textSize >= .xxLarge ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 124))]
+                    LazyVGrid(columns: columns, spacing: 8) {
                         challengeTiles
                     }
                 }
@@ -501,8 +524,13 @@ struct WakeEditor: View {
                 deleteChallenge(step)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(step.repetitions)×").font(.headline).foregroundStyle(.tint)
-                    Text(step.kind.name).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Image(systemName: step.kind.symbol).foregroundStyle(Color.accentColor)
+                        Spacer(minLength: 0)
+                        Text("\(step.repetitions)×").font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                    }
+                    Text(step.kind.name).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                     if let missing = step.missingSetup {
                         Label(missing, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption.bold()).foregroundStyle(.orangeText)
@@ -524,25 +552,25 @@ struct WakeEditor: View {
         addChallenge
     }
 
-    private func challengeChoices(_ kinds: [WakeChallenge], symbol: String) -> some View {
+    private func challengeChoices(_ kinds: [WakeChallenge]) -> some View {
         ForEach(kinds) { kind in
-            Button(kind.name, systemImage: symbol) { plan.options.steps.append(WakeStep(kind: kind)) }
+            Button(kind.name, systemImage: kind.symbol) { plan.options.steps.append(WakeStep(kind: kind)) }
         }
     }
 
     private var addChallenge: some View {
         Menu {
             Section("Denken") {
-                challengeChoices([.math, .symbol, .typing, .memory, .colors], symbol: "brain")
+                challengeChoices([.math, .symbol, .typing, .memory, .colors])
             }
             Section("Bewegung · Sensoren") {
-                challengeChoices([.steps, .squat, .shake], symbol: "figure.walk")
+                challengeChoices([.steps, .squat, .shake])
             }
             Section("Umgebung · Kamera") {
-                challengeChoices([.hunt, .photo, .code], symbol: "camera")
+                challengeChoices([.hunt, .photo, .code])
             }
             Section("Sprache · Mikrofon") {
-                challengeChoices([.beat], symbol: "mic")
+                challengeChoices([.beat])
             }
         } label: {
             Image(systemName: "plus").font(.title3.weight(.medium))
@@ -654,12 +682,34 @@ enum WakeRequirements {
 }
 
 struct WakeStepEditor: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var step: WakeStep
     @State private var preview: WakeRun?
     var body: some View {
         Form {
             Section("Schwierigkeit") {
-                Text("\(step.repetitions) × \(step.challengeSummary)").font(.title2.bold())
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    Image(systemName: step.kind.symbol)
+                        .font(.title2.weight(.semibold))
+                        .frame(minWidth: 48, minHeight: 48)
+                        .foregroundStyle(Color.accentColor)
+                        .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(step.challengeSummary).font(.title3.bold())
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("wake.challenge.summary")
+                        if let missing = step.missingSetup {
+                            Label(missing, systemImage: "exclamationmark.triangle")
+                                .font(.subheadline).foregroundStyle(.orangeText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
                 Picker("Schwierigkeit", selection: $step.difficulty) {
                     ForEach(1...5, id: \.self) { Text(String($0)).tag($0) }
                 }.pickerStyle(.segmented)
@@ -692,13 +742,23 @@ struct WakeStepEditor: View {
                 if !step.barcode.isEmpty { Text("Code gespeichert") }
             default: EmptyView()
             }
-            Button("Challenge testen") {
+            Button {
                 var plan = WakePlan()
                 plan.options.steps = [step]
                 preview = WakeRun(plan: plan, preview: true)
-            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!step.ready)
+            } label: {
+                Label("Challenge testen", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(!step.ready)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
         }
         .navigationTitle(step.kind.name)
+        .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $preview) { WakeMission(run: $0) }
     }
 }

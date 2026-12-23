@@ -1,8 +1,15 @@
 import Foundation
 import Testing
+import UIKit
 @testable import Tagwerk
 
 struct WakeTests {
+    @MainActor @Test func eachChallengeHasADistinctAvailableSymbol() {
+        let symbols = WakeChallenge.allCases.map(\.symbol)
+        #expect(Set(symbols).count == WakeChallenge.allCases.count)
+        for symbol in symbols { #expect(UIImage(systemName: symbol) != nil, "Missing symbol: \(symbol)") }
+    }
+
     @Test(arguments: 1...5) func challengeTargetsFollowDifficulty(level: Int) {
         #expect(WakeStep(kind: .steps, difficulty: level).motionGoal == level * 10)
         #expect(WakeStep(kind: .squat, difficulty: level).motionGoal == level * 2)

@@ -71,6 +71,7 @@ private struct SquatCycle {
 }
 
 struct WakeMotion: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let step: WakeStep
     let pass: () -> Void
     @State private var manager = CMMotionManager()
@@ -80,7 +81,7 @@ struct WakeMotion: View {
     private var goal: Int { step.motionGoal }
 
     var body: some View {
-        VStack {
+        VStack(spacing: 14) {
             let counter = Text("\(count) von \(goal)").font(.largeTitle.bold()).monospacedDigit()
             if step.kind == .steps {
                 ZStack {
@@ -88,8 +89,17 @@ struct WakeMotion: View {
                     Circle().trim(from: 0, to: CGFloat(min(count, goal)) / CGFloat(goal))
                         .stroke(Daylight.gold, style: StrokeStyle(lineWidth: 13, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    counter.padding(20).minimumScaleFactor(0.55)
-                }.frame(width: 210, height: 210).padding()
+                    if !typeSize.isAccessibilitySize {
+                        counter.padding(20).lineLimit(1).minimumScaleFactor(0.65)
+                    } else {
+                        Image(systemName: step.kind.symbol).font(.largeTitle).foregroundStyle(Daylight.gold)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? 130 : 210)
+                .padding(10)
+                if typeSize.isAccessibilitySize { counter }
                 Text("Gehe mit deinem iPhone weiter.")
             } else if step.kind == .shake {
                 HStack(spacing: 5) {
@@ -110,6 +120,7 @@ struct WakeMotion: View {
             if step.kind == .squat { Text("Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.") }
             if unavailable { Text("Sensor nicht verfügbar.") }
         }
+        .multilineTextAlignment(.center)
         .onChange(of: count) { old, new in if old < goal && new >= goal { pass() } }
         .task {
             if step.kind == .steps {
