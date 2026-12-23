@@ -103,6 +103,30 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.waitForExistence(timeout: Self.timeout))
     }
 
+    func testNotesChatLeavesRoomForTheKeyboard() throws {
+        launchApp(extraArguments: ["-TagwerkUITestTextSize", "accessibility3", "-TagwerkUITestDark", "-TagwerkDemoAI"])
+        openNotes()
+        onScreen(label: "Assistent").tap()
+        let accept = app.buttons["Einverstanden"].firstMatch
+        XCTAssertTrue(accept.waitForExistence(timeout: Self.timeout))
+        scrollTo(accept, maxSwipes: 28)
+        accept.tap()
+        let context = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Notizen · ohne")).firstMatch
+        XCTAssertTrue(context.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(context.label.contains("Tagebuch mit Gott"))
+        let input = app.textFields["Nachricht …"].firstMatch
+        eventually("The message field is not reachable") { input.exists && input.isHittable }
+        input.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: Self.timeout))
+        input.typeText("Test")
+        let send = app.buttons["Senden"].firstMatch
+        eventually("The keyboard covers the note composer") {
+            input.isHittable && send.isHittable && input.frame.maxY <= keyboard.frame.minY + 1
+        }
+        try Self.exportLayout(app, screen: "AX3-dark-Notizen-Chat-Tastatur")
+    }
+
     func testChatBeforeSigningIn() throws {
         openChat(signedIn: false)
         XCTAssertTrue(app.buttons["Mit ChatGPT anmelden"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -112,6 +136,11 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
 
     func testVoiceIntroductionKeepsTheChatFieldReachable() throws {
         openChat(signedIn: true)
+        let microphone = app.buttons["Sprechen"].firstMatch
+        let input = app.textFields["Nachricht …"].firstMatch
+        XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
+        XCTAssertGreaterThanOrEqual(microphone.frame.height, 44)
+        XCTAssertEqual(microphone.frame.midY, input.frame.midY, accuracy: 3)
         onScreen(label: "Sprechmodus starten").tap()
         let cancel = app.buttons["Abbrechen"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))

@@ -174,14 +174,7 @@ struct ChatView: View {
     // MARK: Parts
 
     private var contextChip: some View {
-        Label(contextText, systemImage: isNotesContext ? "lock" : "scope")
-            .font(.caption)
-            .foregroundStyle(.secondaryText)
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            .accessibilityLabel(Self.contextAccessibilityLabel(for: contextText))
+        ChatContextChip(text: contextText, isPrivate: isNotesContext, editing: composing)
     }
 
     /// The chip text already starts with "Kontext:" in most contexts; only the bare planning text lacks it.
@@ -284,6 +277,7 @@ struct ChatView: View {
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(.horizontal)
+                .padding(.vertical, 8)
             }
             .onChange(of: explainingVoiceMode) { _, visible in
                 if visible { proxy.scrollTo("voiceExplanation", anchor: .top) }
@@ -406,8 +400,8 @@ struct ChatView: View {
             if let voice, voice.isRecording {
                 VoiceRecordingBar(voice: voice, canSend: canSend)
             } else {
-                HStack(alignment: .bottom, spacing: 8) {
-                    HStack(alignment: .bottom, spacing: 4) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 4) {
                         TextField("Nachricht …", text: $draft, axis: .vertical)
                             .lineLimit(1...(typeSize.isAccessibilitySize ? 3 : 5))
                             .focused($composing)
@@ -427,7 +421,8 @@ struct ChatView: View {
                     }
                     if offersVoiceMode {
                         Button(action: requestVoiceMode) {
-                            Image(systemName: "waveform.circle.fill").font(.title).minimumTapTarget()
+                            Image(systemName: "waveform.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).minimumTapTarget()
                         }
                         .disabled(!canSend)
                         .accessibilityLabel("Sprechmodus starten")
@@ -440,7 +435,8 @@ struct ChatView: View {
                             environment.voiceOutput.stop()
                             Task { await assistant.send(text, spoken: spoken) }
                         } label: {
-                            Image(systemName: "arrow.up.circle.fill").font(.title).minimumTapTarget()
+                            Image(systemName: "arrow.up.circle.fill").font(.title)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge).minimumTapTarget()
                         }
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !canSend)
                         .accessibilityLabel("Senden")
@@ -453,6 +449,35 @@ struct ChatView: View {
         .padding(.vertical, 8)
         .background(.bar)
         .keepsKeyboardOnTap()
+    }
+}
+
+/// Long note titles and the list of private folders can span more lines than fit above the keyboard.
+/// Keep the entire label available to read and let just the excess scroll.
+private struct ChatContextChip: View {
+    @Environment(\.verticalSizeClass) private var verticalSize
+    let text: String
+    let isPrivate: Bool
+    let editing: Bool
+    @State private var contentHeight: CGFloat = 44
+
+    var body: some View {
+        let limit: CGFloat = editing || verticalSize == .compact ? 82 : 150
+        ScrollView {
+            Label(text, systemImage: isPrivate ? "lock" : "scope")
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityLabel(ChatView.contextAccessibilityLabel(for: text))
+                .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+        }
+        .scrollDisabled(contentHeight <= limit)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(contentHeight, limit))
+        .padding(.horizontal)
+        .padding(.vertical, 6)
     }
 }
 
