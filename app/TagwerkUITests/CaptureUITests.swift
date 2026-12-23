@@ -17,18 +17,21 @@ final class CaptureUITests: UITestCase {
         return tiles.allElementsBoundByIndex.first { $0.isHittable }?.value as? String ?? ""
     }
 
-    func testLogMealAndWater() {
+    func testLogMealAndWater() throws {
         tab("Erfassen")
         // The demo data adds meals depending on the time of day, so the checks compare with the value before.
         XCTAssertTrue(budgetLine.waitForExistence(timeout: Self.timeout), "The budget line is missing")
         let kcalBefore = budgetLine.label
+        try Self.exportLayout(app, screen: "Erfassen › Übersicht")
         onScreen(label: "Essen").tap()
 
         // Without a ChatGPT sign-in the sheet takes typed values: name, then kcal.
         typeIn("Was hast du gegessen?", text: "Apfel")
+        try Self.exportLayout(app, screen: "Erfassen › Essen")
         tapButton("Weiter")
         let kcal = app.textFields["Kalorien"].firstMatch
         XCTAssertTrue(kcal.waitForExistence(timeout: Self.timeout), "The values form did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Nährwerte")
         kcal.tap()
         kcal.typeText("95")
         tapButton("Sichern")
@@ -63,13 +66,14 @@ final class CaptureUITests: UITestCase {
 
     /// Deleting a drink in the sheet "Trinken" shows the capsule inside the sheet (it covers the capsule of the tab), and "Rückgängig"
     /// brings the entry back. The demo data holds two drinks of the day.
-    func testDrinkSheet_deleteOffersUndoInsideTheSheet() {
+    func testDrinkSheet_deleteOffersUndoInsideTheSheet() throws {
         tab("Erfassen")
         onScreen(label: "Trinken").tap()
         // The row reads "<time>, <amount> ml"; the control that adds water above the list has no time.
         let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
         let before = rows.count
+        try Self.exportLayout(app, screen: "Erfassen › Trinken")
         XCTAssertGreaterThan(before, 0)
         rows.firstMatch.swipeLeft()
         tapButton("Löschen")
@@ -134,7 +138,7 @@ final class CaptureUITests: UITestCase {
 
     /// Decision KG1c: the fourth quick button opens the weight sheet; saving shows the confirmation with "Rückgängig", and undoing
     /// takes the entry away again.
-    func testQuickEntry_weight_savesAndOffersUndo() {
+    func testQuickEntry_weight_savesAndOffersUndo() throws {
         tab("Erfassen")
         // The neighbouring days keep their page previews in the tree with the same identifiers, and `firstMatch` may be such a copy
         // beside the screen; the button the user can tap is the one that is hittable.
@@ -147,6 +151,7 @@ final class CaptureUITests: UITestCase {
         button?.tap()
         // The sheet starts with a value (the demo data holds no weight yet), so saving needs no typing.
         XCTAssertTrue(app.navigationBars["Gewicht"].waitForExistence(timeout: Self.timeout), "The weight sheet did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Gewicht")
         app.buttons[AccessibilityID.Capture.weightSave].firstMatch.tap()
         let confirmation = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'kg erfasst'")).firstMatch
         XCTAssertTrue(confirmation.waitForExistence(timeout: Self.timeout), "The confirmation with the weight is missing")
@@ -155,7 +160,7 @@ final class CaptureUITests: UITestCase {
     }
 
     /// C4: a week without a measurement keeps the weight section with a hint, and the section leads on to "Verlauf und Ziele".
-    func testWeekReview_withoutWeight_showsHintAndLinkToTrends() {
+    func testWeekReview_withoutWeight_showsHintAndLinkToTrends() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick").tap()
         let hint = app.descendants(matching: .any).matching(identifier: AccessibilityID.WeekReview.noWeight).firstMatch
@@ -167,6 +172,7 @@ final class CaptureUITests: UITestCase {
         scrollTo(link)
         link.tap()
         XCTAssertTrue(app.navigationBars["Verlauf und Ziele"].waitForExistence(timeout: Self.timeout), "The trends page did not open")
+        try Self.exportLayout(app, screen: "Erfassen › Verlauf und Ziele")
     }
 
     /// C4: one measurement is not enough for a 7-day mean; the review names the latest measurement and says what is missing.

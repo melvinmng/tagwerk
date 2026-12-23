@@ -129,7 +129,7 @@ final class RoutineUITests: UITestCase {
         XCTAssertTrue(app.staticTexts["Belastet mich etwas?"].firstMatch.exists)
     }
 
-    func testWeeklyPlanningHasOneForwardAction() {
+    func testWeeklyPlanningHasOneForwardAction() throws {
         tab("Erfassen")
         onScreen(label: "Wochenrückblick", matching: true).tap()
         let start = app.buttons["Wochenplanung starten"].firstMatch
@@ -140,8 +140,10 @@ final class RoutineUITests: UITestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
         XCTAssertTrue(step("Schritt 1 von 5").waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wochenplanung › Schritt 1")
         XCTAssertFalse(app.buttons["Überspringen"].exists)
         tapButton("Weiter")
         XCTAssertTrue(step("Schritt 2 von 5 · danach: Fälligkeiten der neuen Woche").waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wochenplanung › Schritt 2")
     }
 }

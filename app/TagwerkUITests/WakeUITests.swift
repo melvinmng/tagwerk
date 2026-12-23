@@ -153,7 +153,7 @@ final class WakeUITests: UITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["wake.row.typing"].firstMatch.exists)
     }
 
-    func testOfflineTypingThenMath() {
+    func testOfflineTypingThenMath() throws {
         openEditor()
         for title in ["Abtippen", "Rechnen"] {
             tapFormButton("Challenge hinzufügen")
@@ -163,12 +163,14 @@ final class WakeUITests: UITestCase {
         tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        try Self.exportLayout(app, screen: "Wecker › Abtippen im Test")
         typeIn("Antwort", text: "Heute starte ich wach")
         tapButton("Prüfen")
         let sum = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+ [+] [0-9]+")).firstMatch
         guard sum.waitForExistence(timeout: Self.timeout) else { return XCTFail("Math did not follow typing") }
         let operands = sum.label.components(separatedBy: " + ").compactMap { Int($0) }
         XCTAssertEqual(operands.count, 2)
+        try Self.exportLayout(app, screen: "Wecker › Rechnen im Test")
         typeIn("Antwort", text: String(operands.reduce(0, +)))
         tapButton("Prüfen")
         XCTAssertTrue(preview.waitForExistence(timeout: Self.timeout))

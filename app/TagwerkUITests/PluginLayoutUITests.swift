@@ -7,9 +7,10 @@ final class PluginLayoutUITests: UITestCase {
         return Self.morningClockArguments + ["-TagwerkUITestFinance", "-TagwerkUITestFriends"] + appearance
     }
 
-    private func open(_ name: String) {
+    private func open(_ name: String) throws {
         tab("Plugins")
         XCTAssertTrue(app.navigationBars["Plugins"].waitForExistence(timeout: Self.timeout))
+        if name == "Wecker" { try Self.exportLayout(app, screen: "Plugins › Übersicht") }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         scrollTo(tile, maxSwipes: 16)
         XCTAssertGreaterThanOrEqual(tile.frame.height, 44, "\(name) is too small to tap reliably")
@@ -17,7 +18,7 @@ final class PluginLayoutUITests: UITestCase {
     }
 
     private func inspect(_ name: String, title: String? = nil) throws {
-        open(name)
+        try open(name)
         let destination = title ?? name
         guard app.navigationBars[destination].waitForExistence(timeout: Self.timeout) else {
             XCTFail("The tile \(name) did not open \(destination)")
@@ -45,7 +46,7 @@ final class PluginLayoutUITests: UITestCase {
     func testBibleStudy() throws { try inspect("Bible Study", title: "Bible Study starten") }
 
     func testShopping() throws {
-        open("Einkaufsliste")
+        try open("Einkaufsliste")
         XCTAssertTrue(app.textFields["Artikel hinzufügen"].waitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "Plugins › Einkaufsliste", for: [.textClipped])
     }

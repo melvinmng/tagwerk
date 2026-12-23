@@ -20,8 +20,9 @@ final class SettingsNavigationUITests: UITestCase {
         XCTAssertTrue(app.buttons["Demo Freizeit"].waitForExistence(timeout: Self.timeout))
     }
 
-    func testSettingsPageOpensFromItsRow() {
+    func testSettingsPageOpensFromItsRow() throws {
         tab("Einstellungen")
+        try Self.exportLayout(app, screen: "Einstellungen › Übersicht")
         // "Einkaufsliste" is the page closest to the top of the list; the launch starts at the top.
         openSettingsRow("Einkaufsliste", fromTop: false)
         XCTAssertTrue(app.navigationBars["Einkaufsliste"].waitForExistence(timeout: Self.timeout), "Shopping settings did not open")
