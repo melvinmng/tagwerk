@@ -25,6 +25,14 @@ struct UndoCenterTests {
 
     @MainActor final class Counter { var count = 0 }
 
+    @Test func deletionSpeaksAboutRestoringDataRatherThanReopeningATask() throws {
+        let center = makeCenter(timers: false)
+        center.showDeletion("2 Personen") {}
+        let notice = try #require(center.notice)
+        #expect(notice.actionHint.key == "Stellt die gelöschten Daten wieder her")
+        #expect(notice.caption.key == "Gelöscht")
+    }
+
     @Test func removedRowsReturnInOrderWithoutReplacingEdits() {
         let center = makeCenter(timers: false)
         let log = SpokenLog()

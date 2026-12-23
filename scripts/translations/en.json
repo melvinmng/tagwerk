@@ -4775,5 +4775,11 @@
   "Zuordnung bearbeiten": "Edit assignment",
   "%@ Fokus": "%@ of focus",
   "Notiz ohne Vorlage": "Note without a template",
-  "Notiz ohne Sitzung": "Note outside a session"
+  "Notiz ohne Sitzung": "Note outside a session",
+  "Stellt verworfene Vorschläge wieder her": "Restores discarded suggestions",
+  "Entfernt die Kopie aus dem Kalender": "Removes the copy from the calendar",
+  "Verschiebt die Aufgabe und ihre Zeitblöcke zurück": "Moves the task and its time blocks back",
+  "Verschiebt die Aufgaben und ihre Zeitblöcke zurück": "Moves the tasks and their time blocks back",
+  "Stellt den Plan vor der Übernahme wieder her": "Restores the plan from before you applied the suggestions",
+  "Stellt die gelöschten Daten wieder her": "Restores the deleted data"
 }

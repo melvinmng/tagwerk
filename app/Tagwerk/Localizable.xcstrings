@@ -17145,6 +17145,16 @@
         }
       }
     },
+    "Entfernt die Kopie aus dem Kalender": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes the copy from the calendar"
+          }
+        }
+      }
+    },
     "Entpacke die ZIP-Datei in der Dateien-App (Tipp auf die Datei). Tagwerk liest keine ZIP-Datei selbst.": {
       "localizations": {
         "en": {
@@ -36998,6 +37008,16 @@
         }
       }
     },
+    "Stellt den Plan vor der Übernahme wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the plan from before you applied the suggestions"
+          }
+        }
+      }
+    },
     "Stellt den Vermerk wieder her": {
       "localizations": {
         "en": {
@@ -37024,6 +37044,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restores the old names"
+          }
+        }
+      }
+    },
+    "Stellt die gelöschten Daten wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores the deleted data"
+          }
+        }
+      }
+    },
+    "Stellt verworfene Vorschläge wieder her": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restores discarded suggestions"
           }
         }
       }
@@ -40056,6 +40096,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Move: %1$@ → %2$@"
+          }
+        }
+      }
+    },
+    "Verschiebt die Aufgabe und ihre Zeitblöcke zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the task and its time blocks back"
+          }
+        }
+      }
+    },
+    "Verschiebt die Aufgaben und ihre Zeitblöcke zurück": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moves the tasks and their time blocks back"
           }
         }
       }

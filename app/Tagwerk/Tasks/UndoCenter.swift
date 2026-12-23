@@ -97,7 +97,7 @@ final class UndoCenter {
         var notice = Notice(title: title, action: restore)
         notice.caption = "Gelöscht"
         notice.symbol = "trash.circle.fill"
-        notice.actionHint = "Gelöschten Eintrag wiederherstellen"
+        notice.actionHint = "Stellt die gelöschten Daten wieder her"
         notice.onExpire = onExpire
         show(notice)
     }

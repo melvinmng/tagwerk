@@ -9,7 +9,7 @@ struct UndoCapsuleContent: View {
     var symbol = "checkmark.circle.fill"
     var actionTitle: LocalizedStringResource = "Rückgängig"
     var actionSymbol = "arrow.uturn.backward"
-    var actionHint: LocalizedStringResource = "Markiert die Aufgabe wieder als offen"
+    let actionHint: LocalizedStringResource
     /// `false` hides the button: a plain confirmation that cannot be undone.
     var showsAction = true
     /// Total time of the countdown in seconds.
