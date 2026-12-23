@@ -86,6 +86,10 @@ final class CaptureUITests: UITestCase {
         let rows = app.buttons.matching(NSPredicate(format: "label MATCHES %@", #"[0-9]{1,2}[:.][0-9]{2}, [0-9]+ ml"#))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: Self.timeout), "The drinks are not listed in the sheet")
         let before = rows.count
+        let add = app.buttons["250 ml hinzufügen"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
+        XCTAssertGreaterThanOrEqual(add.frame.width, app.frame.width * 0.6)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
         try Self.exportLayout(app, screen: "Erfassen › Trinken")
         XCTAssertGreaterThan(before, 0)
         rows.firstMatch.swipeLeft()

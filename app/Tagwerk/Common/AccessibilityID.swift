@@ -21,6 +21,7 @@ enum AccessibilityID {
         static let startSheetStart = "focus.startSheet.start"
         static let pomodoro = "focus.startSheet.pomodoro"
         static let customDuration = "focus.startSheet.customDuration"
+        static func presetDuration(_ minutes: Int) -> String { "focus.startSheet.preset.\(minutes)" }
     }
 
     enum Advice {

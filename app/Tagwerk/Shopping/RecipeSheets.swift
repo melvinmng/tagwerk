@@ -329,9 +329,15 @@ struct RecipeInputView: View {
                 .listRowInsets(EdgeInsets())
             } else {
                 Button { tapRead(purpose) } label: {
-                    Text("Rezept holen").fontWeight(.semibold).frame(maxWidth: .infinity)
+                    Text("Rezept holen")
+                        .fontWeight(.semibold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                 }
+                .primaryFormAction()
                 .disabled(!canRead || reading != nil)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             }
         } footer: {
             // Without a line there is no footer at all: an empty stack would be an element without a description for VoiceOver.

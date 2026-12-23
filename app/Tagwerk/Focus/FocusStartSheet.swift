@@ -60,9 +60,14 @@ struct FocusStartSheet: View {
                         duration
                     }
                     NavigationLink { FocusSettingsView() } label: {
-                        Label("Fokus-Einstellungen", systemImage: "slider.horizontal.3")
-                            .font(.subheadline)
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                        HStack(spacing: 8) {
+                            FormActionLabel("Fokus-Einstellungen", systemImage: "slider.horizontal.3")
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
                     }
                 }
                 .padding()
@@ -71,7 +76,7 @@ struct FocusStartSheet: View {
                 Button(action: start) {
                     Label("Starten", systemImage: "play.fill").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryFormAction()
                 .controlSize(.large)
                 .accessibilityIdentifier(AccessibilityID.Focus.startSheetStart)
                 .padding(.horizontal)
@@ -79,6 +84,7 @@ struct FocusStartSheet: View {
                 .background(.bar)
             }
             .navigationTitle("Fokus starten")
+            .opaqueNavigationBar(Color(.systemBackground))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -113,10 +119,13 @@ struct FocusStartSheet: View {
 
     private var duration: some View {
         VStack(alignment: .leading, spacing: 12) {
-            WrappingRowLayout(spacing: 8) {
+            ActionGridLayout {
                 ForEach(FocusStart.presets, id: \.self) { minutes in
                     capsule(String(localized: "\(minutes) min"), isSelected: selection == .preset(minutes)) { selection = .preset(minutes) }
+                        .accessibilityIdentifier(AccessibilityID.Focus.presetDuration(minutes))
                 }
+            }
+            ActionGridLayout {
                 if let blockMinutes {
                     capsule(String(localized: "Bis Blockende · \(blockMinutes) min"), isSelected: selection == .blockEnd) { selection = .blockEnd }
                 }
@@ -148,9 +157,9 @@ struct FocusStartSheet: View {
                 .font(.subheadline.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 6)
                 .padding(.vertical, 9)
-                .frame(minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(.primary)
                 .background(isSelected ? Color.accentColor.opacity(0.14) : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 16))
                 .overlay {

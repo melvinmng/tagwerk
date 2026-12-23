@@ -149,6 +149,14 @@ final class TaskFlowUITests: UITestCase {
         try Self.exportLayout(app, screen: "Fokus › Starten")
         tapSettingsSwitch(mode)
         XCTAssertTrue(custom.waitForExistence(timeout: Self.timeout) && custom.isEnabled)
+        let first = app.buttons[AccessibilityID.Focus.presetDuration(15)].firstMatch
+        let last = app.buttons[AccessibilityID.Focus.presetDuration(60)].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: Self.timeout) && last.exists)
+        XCTAssertEqual(first.frame.minX, custom.frame.minX, accuracy: 1)
+        XCTAssertEqual(last.frame.maxX, custom.frame.maxX, accuracy: 1)
+        XCTAssertLessThanOrEqual(last.frame.maxY, custom.frame.minY)
+        last.tap()
+        eventually("The last preset is not selected") { last.isSelected && !first.isSelected }
         try Self.exportLayout(app, screen: "Fokus › Dauer")
         tapSettingsSwitch(mode)
         waitUntilGone(custom)

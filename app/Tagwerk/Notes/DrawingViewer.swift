@@ -33,15 +33,20 @@ struct DrawingViewer: View {
             .navigationTitle("Zeichnung")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fertig", action: onClose) }
+                ToolbarItem(placement: .cancellationAction) { SheetToolbarButton(.done, action: onClose) }
                 ToolbarItemGroup(placement: .confirmationAction) {
                     Button {
                         if let url = store.exportURL(for: id) { sharing = NoteInsertState.Sharing(urls: [url]) }
                     } label: { Image(systemName: "square.and.arrow.up").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Teilen")
-                    Button("Bearbeiten") {
+                    Button {
                         if let strokes { editing = DrawingSession(editing: id, drawing: strokes) }
+                    } label: {
+                        Label("Bearbeiten", systemImage: "pencil")
+                            .labelStyle(.iconOnly)
                     }
+                    .accessibilityLabel("Bearbeiten")
+                    .accessibilityShowsLargeContentViewer()
                     .disabled(strokes == nil)
                     .accessibilityIdentifier(AccessibilityID.NoteEditor.drawingEdit)
                 }
