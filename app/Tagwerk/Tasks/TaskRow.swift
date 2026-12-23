@@ -27,8 +27,10 @@ struct TaskRow: View {
     private var stacked: Bool { typeSize >= .xxLarge }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 12) {
+        let completionWidth: CGFloat = stacked ? 32 : 24
+        let gap: CGFloat = 12
+        VStack(alignment: .leading, spacing: stacked ? 6 : 2) {
+            HStack(alignment: .top, spacing: gap) {
                 Button(action: onComplete) {
                     Image(systemName: isReadOnly ? "circle.dashed" : "circle")
                         .font(.title3)
@@ -38,18 +40,18 @@ struct TaskRow: View {
                         .touchTargetLabel()
                 }
                 .buttonStyle(.plain)
-                .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
+                .touchTargetInset(horizontal: (44 - completionWidth) / 2, vertical: stacked ? 0 : 9)
                 .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
 
-                VStack(alignment: .leading, spacing: 2) {
-                    titleLine.fixedSize(horizontal: false, vertical: true)
-                    if !stacked { details }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                titleLine
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if !stacked { priorityMark }
             }
-            // The column used for completion should not narrow a long waiting note or its follow-up date.
-            if stacked { details }
+            // Keep the metadata in the same row when the font changes. It may use the full width
+            // below the completion control at large sizes and below the priority in all sizes.
+            details
+                .padding(.leading, stacked ? 0 : completionWidth + gap)
         }
         .frame(minHeight: 44, alignment: .top)
         .contentShape(Rectangle())

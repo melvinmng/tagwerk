@@ -115,6 +115,15 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
     func testCreatePlanAudit() throws {
         openCreateSheet()
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout), "The result line is missing")
+        let date = app.datePickers["readingPlan.setup.start"].firstMatch
+        XCTAssertTrue(date.isHittable)
+        XCTAssertEqual(date.label, "Beginn")
+        for (index, label) in ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"].enumerated() {
+            let day = app.switches["readingPlan.setup.weekday.\(index + 1)"].firstMatch
+            XCTAssertTrue(day.isHittable)
+            XCTAssertEqual(day.label, label)
+            XCTAssertGreaterThanOrEqual(day.frame.height, 44)
+        }
         try AuditAllowlist.audit(app, screen: "Bible Study › Leseplan anlegen", for: .all)
     }
 }

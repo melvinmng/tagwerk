@@ -204,6 +204,7 @@ struct TaskListView: View {
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
             .navigationBarTitleDisplayMode(.large)
+            .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)

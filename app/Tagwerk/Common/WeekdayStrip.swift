@@ -30,8 +30,9 @@ struct WeekdayStrip: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: count), spacing: 4) {
                 ForEach(Array(days.enumerated()), id: \.element) { index, day in
                     let active = selected.contains(day)
+                    let abbreviation = short[index].trimmingCharacters(in: CharacterSet(charactersIn: "."))
                     Button { toggle(day) } label: {
-                        Text(short[index].trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+                        Text(abbreviation)
                             .font(.subheadline.weight(active ? .bold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
@@ -48,6 +49,7 @@ struct WeekdayStrip: View {
                     .disabled(unavailable.contains(day))
                     .opacity(unavailable.contains(day) ? 0.55 : 1)
                     .accessibilityLabel(names[index])
+                    .accessibilityInputLabels([Text(names[index]), Text(abbreviation)])
                     .accessibilityIdentifier("\(identifierPrefix).\(day)")
                     .accessibilityAddTraits(active ? [.isToggle, .isSelected] : .isToggle)
                 }
