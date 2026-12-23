@@ -94,9 +94,9 @@ enum CapacityText {
         let over = duration(capacity.untimedOverflowMinutes)
         switch (capacity.remainingMinutes != nil, capacity.untimedOverflowMinutes > 0) {
         case (false, false): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt in die freie Zeit")
-        case (true, false): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt in die noch freie Zeit")
-        case (false, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – \(over) mehr als frei")
-        case (true, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – \(over) mehr als noch frei")
+        case (true, false): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – passt heute noch")
+        case (false, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – \(over) zu viel")
+        case (true, true): return String(localized: "\(count) Aufgabe(n) ohne Uhrzeit · \(effort) – heute \(over) zu viel")
         }
     }
 
@@ -116,9 +116,16 @@ enum CapacityText {
         return String(localized: "\(effort) ohne Uhrzeit (\(duration(capacity.untimedOverflowMinutes)) zu viel)")
     }
 
-    /// `summary` with the short hint appended: "6 h 40 frei von 6 h 40 · 3 h ohne Uhrzeit".
+    /// Show the available duration only when it adds information to the free time.
+    /// The event probe retains both numbers for its before/after comparison.
+    private static func displaySummary(_ capacity: DayCapacity) -> String {
+        guard !capacity.isDayOff, capacity.freeMinutes == capacity.availableMinutes else { return summary(capacity) }
+        return String(localized: "\(duration(capacity.freeMinutes)) frei")
+    }
+
+    /// The week and month also show the effort without a time block.
     static func summaryWithUntimed(_ capacity: DayCapacity) -> String {
-        [summary(capacity), untimedCompact(capacity)].compactMap { $0 }.joined(separator: " · ")
+        [displaySummary(capacity), untimedCompact(capacity)].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// Whether the day is shown in red: time blocks overbook it, or the tasks without a time block exceed the free time.
@@ -128,7 +135,7 @@ enum CapacityText {
 
     /// Today: "1 h 10 noch frei" or "30 min zu viel", from now on.
     static func remaining(_ capacity: DayCapacity) -> String {
-        guard let remaining = capacity.remainingMinutes else { return summary(capacity) }
+        guard let remaining = capacity.remainingMinutes else { return displaySummary(capacity) }
         if capacity.isDayOff && capacity.plannedMinutes == 0 { return String(localized: "kein Arbeitstag") }
         return remaining < 0 ? String(localized: "\(duration(-remaining)) zu viel")
             : String(localized: "\(duration(remaining)) noch frei")

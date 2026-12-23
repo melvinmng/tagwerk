@@ -91,23 +91,23 @@ struct CapacityTextTests {
     }
 
     @Test func untimedHint_reportedDay_fitsIntoTheTimeStillFree() {
-        #expect(CapacityText.untimedHint(reportedDay(now: 804)) == "6 Aufgaben ohne Uhrzeit · 3 h – passen in die noch freie Zeit")
+        #expect(CapacityText.untimedHint(reportedDay(now: 804)) == "6 Aufgaben ohne Uhrzeit · 3 h – passen heute noch")
     }
 
     @Test func untimedHint_today_exceeds() {
         // At 16:00 120 min are still free; 180 min of tasks are 1 h more.
-        #expect(CapacityText.untimedHint(reportedDay(now: 960)) == "6 Aufgaben ohne Uhrzeit · 3 h – 1 h mehr als noch frei")
+        #expect(CapacityText.untimedHint(reportedDay(now: 960)) == "6 Aufgaben ohne Uhrzeit · 3 h – heute 1 h zu viel")
     }
 
     @Test func untimedHint_futureDay_fitsAndExceeds() {
         #expect(CapacityText.untimedHint(reportedDay()) == "6 Aufgaben ohne Uhrzeit · 3 h – passen in die freie Zeit")
         let tooMuch = capacity(busy: [720..<840], untimed: 450, count: 15)
-        #expect(CapacityText.untimedHint(tooMuch) == "15 Aufgaben ohne Uhrzeit · 7 h 30 – 50 min mehr als frei")
+        #expect(CapacityText.untimedHint(tooMuch) == "15 Aufgaben ohne Uhrzeit · 7 h 30 – 50 min zu viel")
     }
 
     @Test func untimedHint_singular() {
         #expect(CapacityText.untimedHint(capacity(untimed: 30, count: 1)) == "1 Aufgabe ohne Uhrzeit · 30 min – passt in die freie Zeit")
-        #expect(CapacityText.untimedHint(capacity(untimed: 30, count: 1, now: 600)) == "1 Aufgabe ohne Uhrzeit · 30 min – passt in die noch freie Zeit")
+        #expect(CapacityText.untimedHint(capacity(untimed: 30, count: 1, now: 600)) == "1 Aufgabe ohne Uhrzeit · 30 min – passt heute noch")
     }
 
     @Test func untimedHint_withoutTasks_isNil() {
@@ -138,9 +138,18 @@ struct CapacityTextTests {
         #expect(CapacityText.untimedCompact(capacity(busy: [720..<840])) == nil)
     }
 
+    @Test func dayAndPeriodShowASecondDurationOnlyWhenThereAreBlocks() {
+        #expect(CapacityText.remaining(reportedDay()) == "6 h 40 frei")
+        let withBlock = capacity(blocks: [600..<645])
+        #expect(CapacityText.remaining(withBlock) == "7 h 15 frei von 8 h")
+        #expect(CapacityText.summaryWithUntimed(withBlock) == "7 h 15 frei von 8 h")
+        #expect(CapacityText.remaining(capacity(dayOff: true, lunch: false)) == "kein Arbeitstag")
+        #expect(CapacityText.summaryWithUntimed(capacity(lunch: false, busy: [530..<1080])) == "0 min frei")
+    }
+
     @Test func summaryWithUntimed_joinsBoth() {
-        #expect(CapacityText.summaryWithUntimed(reportedDay()) == "6 h 40 frei von 6 h 40 · 3 h ohne Uhrzeit")
-        #expect(CapacityText.summaryWithUntimed(capacity(busy: [720..<840])) == "6 h 40 frei von 6 h 40")
+        #expect(CapacityText.summaryWithUntimed(reportedDay()) == "6 h 40 frei · 3 h ohne Uhrzeit")
+        #expect(CapacityText.summaryWithUntimed(capacity(busy: [720..<840])) == "6 h 40 frei")
     }
 
     @Test func summaryWithUntimed_dayOff_keepsTheEffort() {

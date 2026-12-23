@@ -1970,7 +1970,7 @@
         }
       }
     },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als frei": {
+    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
       "localizations": {
         "de": {
           "variations": {
@@ -1978,13 +1978,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ mehr als frei"
+                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ zu viel"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ mehr als frei"
+                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ zu viel"
                 }
               }
             }
@@ -1996,13 +1996,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld task without a time · %@ – %@ more than free"
+                  "value": "%lld task without a time · %@ – over by %@"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld tasks without a time · %@ – %@ more than free"
+                  "value": "%lld tasks without a time · %@ – over by %@"
                 }
               }
             }
@@ -2010,7 +2010,7 @@
         }
       }
     },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als noch frei": {
+    "%lld Aufgabe(n) ohne Uhrzeit · %@ – heute %@ zu viel": {
       "localizations": {
         "de": {
           "variations": {
@@ -2018,13 +2018,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – %@ mehr als noch frei"
+                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – heute %@ zu viel"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – %@ mehr als noch frei"
+                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – heute %@ zu viel"
                 }
               }
             }
@@ -2036,13 +2036,53 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld task without a time · %@ – %@ more than still free"
+                  "value": "%lld task without a time · %@ – over by %@ today"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld tasks without a time · %@ – %@ more than still free"
+                  "value": "%lld tasks without a time · %@ – over by %@ today"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt heute noch": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – passt heute noch"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – passen heute noch"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld task without a time · %@ – fits today"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tasks without a time · %@ – fit today"
                 }
               }
             }
@@ -2076,53 +2116,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld task without a time · %@ – fits into the free time"
+                  "value": "%lld task without a time · %@ – fits in the day"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld tasks without a time · %@ – fit into the free time"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt in die noch freie Zeit": {
-      "localizations": {
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgabe ohne Uhrzeit · %@ – passt in die noch freie Zeit"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld Aufgaben ohne Uhrzeit · %@ – passen in die noch freie Zeit"
-                }
-              }
-            }
-          }
-        },
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld task without a time · %@ – fits into the time still free"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld tasks without a time · %@ – fit into the time still free"
+                  "value": "%lld tasks without a time · %@ – fit in the day"
                 }
               }
             }

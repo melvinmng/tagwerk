@@ -3373,20 +3373,8 @@
   "Änderungen in Tagwerk": "Changes in Tagwerk",
   "Aufgabe anlegen": "Create task",
   "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt in die freie Zeit": {
-    "one": "%lld task without a time · %@ – fits into the free time",
-    "other": "%lld tasks without a time · %@ – fit into the free time"
-  },
-  "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt in die noch freie Zeit": {
-    "one": "%lld task without a time · %@ – fits into the time still free",
-    "other": "%lld tasks without a time · %@ – fit into the time still free"
-  },
-  "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als frei": {
-    "one": "%lld task without a time · %@ – %@ more than free",
-    "other": "%lld tasks without a time · %@ – %@ more than free"
-  },
-  "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ mehr als noch frei": {
-    "one": "%lld task without a time · %@ – %@ more than still free",
-    "other": "%lld tasks without a time · %@ – %@ more than still free"
+    "one": "%lld task without a time · %@ – fits in the day",
+    "other": "%lld tasks without a time · %@ – fit in the day"
   },
   "%lld Aufgabe(n) ohne Uhrzeit · %@": {
     "one": "%lld task without a time · %@",
@@ -4623,5 +4611,17 @@
   "Spalte %lld": "Column %lld",
   "%lld Notizen": "%lld notes",
   "In Tagwerk": "In Tagwerk",
-  "Wird aus Notion angehängt": "Appended from Notion"
+  "Wird aus Notion angehängt": "Appended from Notion",
+  "%lld Aufgabe(n) ohne Uhrzeit · %@ – passt heute noch": {
+    "one": "%lld task without a time · %@ – fits today",
+    "other": "%lld tasks without a time · %@ – fit today"
+  },
+  "%lld Aufgabe(n) ohne Uhrzeit · %@ – heute %@ zu viel": {
+    "one": "%lld task without a time · %@ – over by %@ today",
+    "other": "%lld tasks without a time · %@ – over by %@ today"
+  },
+  "%lld Aufgabe(n) ohne Uhrzeit · %@ – %@ zu viel": {
+    "one": "%lld task without a time · %@ – over by %@",
+    "other": "%lld tasks without a time · %@ – over by %@"
+  }
 }
