@@ -86,9 +86,16 @@ struct SourceSelectionView: View {
         .navigationTitle(title)
     }
 
-    private func emptySource(_ title: LocalizedStringKey, symbol: String, detail: LocalizedStringResource) -> some View {
+    private func emptySource(_ title: LocalizedStringResource, symbol: String, detail: LocalizedStringResource) -> some View {
         ContentUnavailableView {
-            Label(title, systemImage: symbol)
+            VStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.largeTitle.weight(.medium))
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: String(localized: title), style: .title2, bold: true, alignment: .center)
+                    .accessibilityAddTraits(.isHeader)
+            }
         } description: {
             WrappingTextLabel(text: String(localized: detail), color: UIColor(Color.secondaryText), alignment: .center)
                 .frame(maxWidth: 420)

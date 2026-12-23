@@ -164,6 +164,20 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
     func testFoodPortion() throws { try inspect("foodPortion", title: "Menge", largeText: true) }
     func testWaterEdit() throws { try inspect("waterEdit", title: "Wasser", largeText: true) }
     func testWorkout() throws { try inspect("workout", title: "Training") }
+
+    func testWorkoutAtLargeText() throws {
+        try inspect("workout", title: "Training", largeText: true)
+        let activity = app.buttons["Art"].firstMatch
+        XCTAssertEqual(activity.value as? String, "Krafttraining")
+        activity.tap()
+        tapButton("Wandern")
+        eventually("The workout type did not update") { activity.value as? String == "Wandern" }
+        let calories = app.textFields["Kalorien (optional)"].firstMatch
+        scrollTo(calories)
+        XCTAssertGreaterThanOrEqual(calories.frame.height, 44)
+        try Self.exportLayout(app, screen: "Training › Kalorien bei großer Schrift")
+    }
+
     func testExternalIntake() throws { try inspect("externalIntake", title: "Aus Health · andere Apps", largeText: true) }
     func testAdditionalGoals() throws { try inspect("additionalGoals", title: "Weitere Ziele") }
     func testMealConsent() throws { try inspect("mealConsent", title: "Mit ChatGPT schätzen") }

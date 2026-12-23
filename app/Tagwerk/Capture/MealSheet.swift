@@ -856,8 +856,12 @@ struct MealItemEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $name)
-                    TextField("Menge, z. B. „2 Stück“", text: $amount)
+                    WrappingFieldPrompt("Name", isEmpty: name.isEmpty) {
+                        TextField("", text: $name)
+                    }
+                    WrappingFieldPrompt("Menge, z. B. „2 Stück“", isEmpty: amount.isEmpty) {
+                        TextField("", text: $amount)
+                    }
                 }
                 Section {
                     row("Kalorien", "kcal", $kcal)

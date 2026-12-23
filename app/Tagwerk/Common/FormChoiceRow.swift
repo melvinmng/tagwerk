@@ -7,6 +7,13 @@ struct FormChoiceRow<Option: Hashable>: View {
     @Binding var selection: Option
     let options: [Option]
     let name: (Option) -> String
+    private var symbol: ((Option) -> String)?
+
+    init(title: LocalizedStringResource, selection: Binding<Option>, options: [Option],
+         symbol: @escaping (Option) -> String, name: @escaping (Option) -> String) {
+        self.init(title: title, selection: selection, options: options, name: name)
+        self.symbol = symbol
+    }
 
     init(title: LocalizedStringResource, selection: Binding<Option>, options: [Option], name: @escaping (Option) -> String) {
         self.init(verbatim: String(localized: title), selection: selection, options: options, name: name)
@@ -23,7 +30,11 @@ struct FormChoiceRow<Option: Hashable>: View {
         Menu {
             Picker(selection: $selection) {
                 ForEach(options, id: \.self) { option in
-                    Text(name(option)).tag(option)
+                    if let symbol {
+                        Label(name(option), systemImage: symbol(option)).tag(option)
+                    } else {
+                        Text(name(option)).tag(option)
+                    }
                 }
             } label: { Text(title) }
             .labelsHidden()
@@ -33,6 +44,12 @@ struct FormChoiceRow<Option: Hashable>: View {
                     .allowsHitTesting(false)
             } value: {
                 HStack(spacing: 5) {
+                    if let symbol {
+                        Image(systemName: symbol(selection))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityHidden(true)
+                    }
                     WrappingTextLabel(text: name(selection), color: UIColor(Color.secondaryText), compact: true)
                         .allowsHitTesting(false)
                     Image(systemName: "chevron.up.chevron.down")
