@@ -89,7 +89,10 @@ final class NoteInsertUITests: UITestCase {
         tapButton("Fertig")
         let picture = app.webViews.images.firstMatch
         XCTAssertTrue(picture.waitForExistence(timeout: 3 * Self.timeout), "The page shows no picture for the drawing")
-        picture.press(forDuration: 1.0)
+        // The image element is registered by WebKit before the document has its final scroll offset.
+        eventually("The drawing has no rendered area") { picture.isHittable && picture.frame.height > 44 }
+        waitUntilScreenIsStable()
+        picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0)
         tapButton("Löschen")
         let undo = app.buttons["Rückgängig"].firstMatch
         eventually("The drawing is still visible or undo is out of reach") { !picture.exists && undo.isHittable }
@@ -215,8 +218,11 @@ final class NoteInsertUITests: UITestCase {
         XCTAssertTrue(done.waitForExistence(timeout: Self.timeout), "A tap on the table did not open the editor")
         let field = tableCell(3)
         XCTAssertEqual(field.value as? String, "eins", "The sheet shows another cell")
-        field.tap()
+        // Tap on the trailing side of the text, otherwise the insertion point can precede "eins".
+        waitUntilScreenIsStable()
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         field.typeText(" und mehr")
+        eventually("The text was not appended to the cell") { field.value as? String == "eins und mehr" }
         done.tap()
         eventually("The sheet did not close") { !done.exists }
         app.buttons["Mehr"].firstMatch.tap()

@@ -30,16 +30,18 @@ struct FormChoiceRow<Option: Hashable>: View {
         } label: {
             AdaptiveValueRow {
                 WrappingTextLabel(text: title)
+                    .allowsHitTesting(false)
             } value: {
                 HStack(spacing: 5) {
                     WrappingTextLabel(text: name(selection), color: UIColor(Color.secondaryText), compact: true)
+                        .allowsHitTesting(false)
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondaryText)
                         .accessibilityHidden(true)
                 }
             }
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))

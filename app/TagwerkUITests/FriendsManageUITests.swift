@@ -104,7 +104,10 @@ final class FriendsManageUITests: FriendsUITestCase {
         replaceStepperValue(stepper, text: "14")
         eventually("The interval did not change to two weeks") { (stepper.value as? String)?.contains("2 Wochen") == true }
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        scrollTo(row("Lea"))
+        XCTAssertTrue(app.navigationBars["Freunde"].waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        // The red row moved up from "Bald" while the list retained its scroll offset.
+        dragUntilClearOfBars(row("Lea"), towardsTopWhileAbsent: true, what: "Lea in the due section")
         XCTAssertTrue(row("Lea").label.contains("Melde dich"), "Lea is not red with a rhythm of two weeks: \(row("Lea").label)")
     }
 
@@ -247,7 +250,11 @@ final class FriendsManageUITests: FriendsUITestCase {
         // David (circle "Freunde") was met 41 days ago: with four weeks he is red.
         XCTAssertTrue(row("David").label.contains("Melde dich"), "David does not start red: \(row("David").label)")
         openFriendsSettings()
-        app.buttons[AccessibilityID.Friends.settingsCircle("friends")].tap()
+        let friends = app.buttons[AccessibilityID.Friends.settingsCircle("friends")].firstMatch
+        XCTAssertTrue(friends.waitForExistence(timeout: Self.timeout))
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(friends))
+        friends.coordinate(withNormalizedOffset: CGVector(dx: 0.82, dy: 0.5)).tap()
         let sixWeeks = app.buttons["alle 6 Wochen"].firstMatch
         XCTAssertTrue(sixWeeks.waitForExistence(timeout: Self.timeout), "The circle offers no \"alle 6 Wochen\"")
         sixWeeks.tap()

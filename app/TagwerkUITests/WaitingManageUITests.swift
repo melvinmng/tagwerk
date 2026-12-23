@@ -186,7 +186,11 @@ final class WaitingManageUITests: WaitingUITestCase {
     func testDetachedRowsAudit() throws {
         openTasks()
         expandWaiting()
-        dragUntilClearOfBars(detached("Steuerbescheid abwarten"), towardsTopWhileAbsent: false, what: "The detached reminder")
+        let reminder = detached("Steuerbescheid abwarten")
+        dragUntilClearOfBars(reminder, towardsTopWhileAbsent: false, what: "The detached reminder")
+        waitUntilScreenIsStable()
+        scrollPageClearOfBarEdges(keepingVisible: reminder)
+        XCTAssertTrue(isClearOfBars(reminder))
         try audit("Aufgaben")
     }
 }
