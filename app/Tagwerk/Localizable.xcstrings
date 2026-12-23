@@ -203,6 +203,7 @@
       }
     },
     "%@ 15 Minuten früher oder kürzer": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -213,6 +214,7 @@
       }
     },
     "%@ 15 Minuten später oder länger": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10068,6 +10070,26 @@
         }
       }
     },
+    "Beginn 15 Minuten früher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move start 15 minutes earlier"
+          }
+        }
+      }
+    },
+    "Beginn 15 Minuten später": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move start 15 minutes later"
+          }
+        }
+      }
+    },
     "Beginn bei Zielschlafzeit": {
       "extractionState": "stale",
       "localizations": {
@@ -12466,6 +12488,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Change duration or travel time"
+          }
+        }
+      }
+    },
+    "Dauer um 15 Minuten kürzen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shorten duration by 15 minutes"
+          }
+        }
+      }
+    },
+    "Dauer um 15 Minuten verlängern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extend duration by 15 minutes"
           }
         }
       }
@@ -34154,6 +34196,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Write down what comes to mind. Sort your thoughts."
+          }
+        }
+      }
+    },
+    "Schreibgeschützt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only"
           }
         }
       }

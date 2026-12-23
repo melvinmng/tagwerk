@@ -66,6 +66,10 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         event.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
+        let heading = app.staticTexts["entry.title"].firstMatch
+        XCTAssertTrue(heading.label.contains("Aktionstag des Teams"))
+        XCTAssertGreaterThan(heading.frame.height, 40)
+        XCTAssertEqual(app.staticTexts["entry.time"].firstMatch.label, "Ganztägig")
         try Self.exportLayout(app, screen: "Planen › Ganztägiger Termin")
     }
 

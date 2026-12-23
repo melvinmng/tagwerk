@@ -17,6 +17,24 @@ struct EventProbeTextTests {
     private var day: PlanDay { PlanDay(date: Date(timeIntervalSince1970: 1_797_000_000), calendar: calendar) }
     private let hours = WorkHours(startMinutes: 540, endMinutes: 1080)
 
+    @Test func eventScheduleKeepsTheLastOccupiedDayAcrossTheSpringClockChange() throws {
+        let sunday = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29)))
+        let monday = try #require(calendar.date(byAdding: .day, value: 1, to: sunday))
+        let tuesday = try #require(calendar.date(byAdding: .day, value: 1, to: monday))
+        let single = EventScheduleText(start: sunday, end: monday, allDay: true, calendar: calendar)
+        #expect(single.date.contains("29."))
+        #expect(!single.date.contains("30."))
+        #expect(single.time == "Ganztägig")
+        let weekend = EventScheduleText(start: sunday, end: tuesday, allDay: true, calendar: calendar)
+        #expect(weekend.date.contains("29.") && weekend.date.contains("30."))
+        #expect(!weekend.date.contains("31."))
+        let overnight = EventScheduleText(start: monday.addingTimeInterval(-3600), end: monday, allDay: false, calendar: calendar)
+        #expect(overnight.date.contains("29.") && overnight.date.contains("23:00"))
+        #expect(overnight.time.contains("30.") && overnight.time.contains("00:00"))
+        let morning = EventScheduleText(start: monday, end: monday.addingTimeInterval(3600), allDay: false, calendar: calendar)
+        #expect(morning.time == "00:00–01:00")
+    }
+
     private func capacity(busy: [Range<Int>] = []) -> DayCapacity {
         TagwerkCore.capacity(CapacityInput(hours: hours, lunchStartMinutes: 720, lunchMinutes: 60, bufferMinutes: 10,
                                            busyIntervals: busy, untimedPlannedMinutes: 0, estimatedCount: 0))

@@ -4695,5 +4695,10 @@
   "Kopfzeile": "Header",
   "Zeile %lld": "Row %lld",
   "Online-Sprachdienste": "Online voice services",
-  "Sitzung starten": "Start session"
+  "Sitzung starten": "Start session",
+  "Schreibgeschützt": "Read-only",
+  "Beginn 15 Minuten früher": "Move start 15 minutes earlier",
+  "Beginn 15 Minuten später": "Move start 15 minutes later",
+  "Dauer um 15 Minuten kürzen": "Shorten duration by 15 minutes",
+  "Dauer um 15 Minuten verlängern": "Extend duration by 15 minutes"
 }

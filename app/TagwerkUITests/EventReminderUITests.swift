@@ -59,6 +59,11 @@ final class EventReminderUITests: UITestCase {
     func testEventRowOpensThePageAndStoresAChoice() throws {
         openSprechstunde()
         XCTAssertEqual(rowValue, "Keine", "A new appointment should show no reminder")
+        let earlier = app.buttons["Beginn 15 Minuten früher"].firstMatch
+        let later = app.buttons["Beginn 15 Minuten später"].firstMatch
+        XCTAssertGreaterThanOrEqual(earlier.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+        XCTAssertFalse(earlier.frame.intersects(later.frame))
         try Self.exportLayout(app, screen: "Planen › Termindetails")
         reminderRow.tap()
         XCTAssertTrue(app.navigationBars["Erinnerungen"].waitForExistence(timeout: Self.timeout), "The page did not open")
@@ -155,8 +160,10 @@ final class EventReminderUITests: UITestCase {
     private func expandSheet(file: StaticString = #filePath, line: UInt = #line) {
         let bar = app.navigationBars["Erinnerungen"]
         XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "The page is not open", file: file, line: line)
-        bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        if bar.frame.minY >= 150 {
+            bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)))
+        }
         eventually("The sheet did not reach its full height", file: file, line: line) { bar.frame.minY < 150 }
     }
 

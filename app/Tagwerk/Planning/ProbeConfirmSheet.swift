@@ -55,14 +55,19 @@ struct ProbeConfirmSheet: View {
         Section {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(draft.title).font(.headline)
-                    Text(whenText).font(.subheadline).foregroundStyle(.secondaryText)
+                    let schedule = EventScheduleText(start: draft.start, end: draft.end, allDay: draft.isAllDay, calendar: calendar)
+                    WrappingTextLabel(text: draft.title, style: .headline)
+                    WrappingTextLabel(text: schedule.date, style: .subheadline, color: UIColor(Color.secondaryText))
+                    WrappingTextLabel(text: schedule.time, style: .subheadline, digitWeight: .medium)
                     if let place = placeText {
-                        Text(place).font(.subheadline).foregroundStyle(.secondaryText)
+                        WrappingTextLabel(text: place, style: .subheadline, color: UIColor(Color.secondaryText))
                     }
                 }
             } icon: {
-                Image(systemName: "calendar.badge.plus").foregroundStyle(Color.probeText)
+                Image(systemName: "calendar.badge.plus")
+                    .foregroundStyle(Color.probeText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
             }
         }
     }
@@ -143,12 +148,6 @@ struct ProbeConfirmSheet: View {
     }
 
     // MARK: Texts
-
-    private var whenText: String {
-        let day = EventProbeText.longDay(PlanDay(date: draft.start, calendar: calendar), calendar: calendar)
-        if draft.isAllDay { return String(localized: "\(day) · ganztägig") }
-        return "\(day) · \(EventProbeText.clock(draft.start, calendar: calendar))–\(EventProbeText.clock(draft.end, calendar: calendar))"
-    }
 
     private var placeText: String? {
         guard let place = draft.location?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty else { return nil }

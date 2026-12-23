@@ -50,6 +50,8 @@ struct EntrySheet: View {
             })
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(Color(.systemGroupedBackground), for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { ToolbarItem(placement: .confirmationAction) { SheetToolbarButton(.done) { dismiss() } } }
         }
         // "Erledigt" for the linked task leaves the sheet open: the capsule with "Rückgängig" belongs inside it.
@@ -85,27 +87,30 @@ struct EntrySheet: View {
         let isBlock = taskID != nil && model.canEditAsBlock(event)
         let deadline = model.importantDeadline(for: event)
         Section {
-            Text((deadline != nil ? "⚑ " : "") + event.title).font(.headline)
-            Text(timeText(event) + (deadline.map { " · " + DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) } ?? ""))
-                .foregroundStyle(.secondaryText)
+            let relative = deadline.map { DeadlineText(calendar: model.calendar).relative($0.day, today: model.today) }
+            eventHeader(event, deadline: relative)
             if let calendar = model.calendarTitle(event.calendarID) {
-                LabeledContent("Kalender", value: calendar + (event.isEditable ? "" : " 🔒"))
+                eventAttribute("Kalender", value: calendar, locked: !event.isEditable)
             }
-            if event.isRecurring { Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText) }
-            if let location = event.location, !location.isEmpty { LabeledContent("Ort", value: location) }
+            if event.isRecurring {
+                Label("Wiederholt sich", systemImage: "arrow.trianglehead.2.clockwise").foregroundStyle(.secondaryText)
+            }
+            if let location = event.location, !location.isEmpty {
+                eventAttribute("Ort", value: location)
+            }
             TravelInfoRow(event: event, model: model)
             if let notes = event.notes, !notes.isEmpty, !CalendarBlockRules.isBlockNote(notes) {
-                Text(notes).font(.subheadline).foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: notes, style: .subheadline, color: UIColor(Color.secondaryText))
             }
         }
 
         if !event.isAllDay {
             Section {
-                stepRow(String(localized: "Beginn"), value: event.start.formatted(date: .omitted, time: .shortened), enabled: model.canDrag(event)) { step in
+                stepRow(.start, value: EventProbeText.clock(event.start, calendar: model.calendar), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: (range.lowerBound + step)..<(range.upperBound + step))
                 }
-                stepRow(String(localized: "Dauer"), value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
+                stepRow(.duration, value: CapacityText.duration(minutesRange(event).count), enabled: model.canDrag(event)) { step in
                     let range = minutesRange(event)
                     change(event, to: range.lowerBound..<max(range.lowerBound + 15, range.upperBound + step))
                 }
@@ -274,12 +279,21 @@ struct EntrySheet: View {
     /// "Erinnerungen" with the short form of the alarms; opens the page in the navigation stack of the sheet.
     private func eventRemindersRow(_ reminders: EventReminderModel) -> some View {
         Button { showingReminders = true } label: {
-            LabeledContent("Erinnerungen") {
-                HStack(spacing: 4) {
-                    Text(reminders.rowSummary(calendar: model.calendar))
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            AdaptiveValueRow {
+                WrappingTextLabel(text: String(localized: "Erinnerungen"))
+            } value: {
+                HStack(spacing: 8) {
+                    WrappingTextLabel(text: reminders.rowSummary(calendar: model.calendar),
+                                      color: UIColor(Color.secondaryText), compact: true)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityHidden(true)
                 }
             }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
         // One element for VoiceOver: "Erinnerungen, 15 Minuten vorher + 1 weitere, Taste".
@@ -460,25 +474,51 @@ struct EntrySheet: View {
 
     // MARK: Helpers
 
-    private func stepRow(_ title: String, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
-        let controls = HStack(spacing: 8) {
-            Button { step(-15) } label: { Image(systemName: "minus").frame(minWidth: 24, minHeight: 28) }
-                .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten früher oder kürzer")
-            Text(value).monospacedDigit().frame(minWidth: 64)
-            Button { step(15) } label: { Image(systemName: "plus").frame(minWidth: 24, minHeight: 28) }
-                .buttonStyle(.bordered).disabled(!enabled).accessibilityLabel("\(title) 15 Minuten später oder länger")
-        }
-        return ViewThatFits(in: .horizontal) {
-            HStack {
-                Text(title)
-                Spacer(minLength: 8)
-                controls
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                controls
+    private enum TimeControl {
+        case start, duration
+
+        var title: String {
+            switch self {
+            case .start: String(localized: "Beginn")
+            case .duration: String(localized: "Dauer")
             }
         }
+
+        func action(increasing: Bool) -> String {
+            switch (self, increasing) {
+            case (.start, false): String(localized: "Beginn 15 Minuten früher")
+            case (.start, true): String(localized: "Beginn 15 Minuten später")
+            case (.duration, false): String(localized: "Dauer um 15 Minuten kürzen")
+            case (.duration, true): String(localized: "Dauer um 15 Minuten verlängern")
+            }
+        }
+    }
+
+    private func stepRow(_ control: TimeControl, value: String, enabled: Bool, step: @escaping (Int) -> Void) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: control.title)
+        } value: {
+            HStack(spacing: 8) {
+                stepButton(control, increasing: false, enabled: enabled) { step(-15) }
+                WrappingTextLabel(text: value, compact: true, alignment: .center, digitWeight: .medium)
+                    .frame(minWidth: 64)
+                stepButton(control, increasing: true, enabled: enabled) { step(15) }
+            }
+        }
+    }
+
+    private func stepButton(_ control: TimeControl, increasing: Bool, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: increasing ? "plus" : "minus")
+                .font(.body.weight(.medium))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(width: 44, height: 44)
+                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .disabled(!enabled)
+        .accessibilityLabel(control.action(increasing: increasing))
     }
 
     private func minutesRange(_ event: CalendarEvent) -> Range<Int> {
@@ -508,9 +548,43 @@ struct EntrySheet: View {
         )
     }
 
-    private func timeText(_ event: CalendarEvent) -> String {
-        if event.isAllDay { return String(localized: "\(event.start.formatted(date: .complete, time: .omitted)) · ganztägig") }
-        return event.start.formatted(date: .complete, time: .shortened) + " – " + event.end.formatted(date: .omitted, time: .shortened)
+    private func eventHeader(_ event: CalendarEvent, deadline: String?) -> some View {
+        let schedule = EventScheduleText(start: event.start, end: event.end, allDay: event.isAllDay, calendar: model.calendar)
+        return VStack(alignment: .leading, spacing: 6) {
+            if let deadline {
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.redText)
+                        .accessibilityHidden(true)
+                    WrappingTextLabel(text: String(localized: "Deadline") + " · " + deadline,
+                                      style: .subheadline, color: UIColor(Color.redText), bold: true)
+                }
+            }
+            WrappingTextLabel(text: event.title, style: .title3, identifier: "entry.title", bold: true)
+                .accessibilityAddTraits(.isHeader)
+            WrappingTextLabel(text: schedule.date, style: .subheadline, color: UIColor(Color.secondaryText),
+                              identifier: "entry.date")
+            WrappingTextLabel(text: schedule.time, identifier: "entry.time", digitWeight: .medium)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func eventAttribute(_ title: LocalizedStringResource, value: String, locked: Bool = false) -> some View {
+        AdaptiveValueRow {
+            WrappingTextLabel(text: String(localized: title))
+        } value: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if locked {
+                    Image(systemName: "lock.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityLabel("Schreibgeschützt")
+                }
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     /// "Duplizieren" with its target (mockup DU1); disabled with a reason when the day has no free stretch.
