@@ -19,6 +19,9 @@ final class SearchUITests: UITestCase {
         XCTAssertTrue(filter.isHittable)
         XCTAssertGreaterThanOrEqual(filter.frame.height, 43.5)
         XCTAssertLessThan(filter.frame.height, app.frame.height / 8)
+        let last = app.buttons["Aufgaben"].firstMatch
+        XCTAssertTrue(last.isHittable)
+        XCTAssertLessThanOrEqual(last.frame.maxX, app.frame.maxX - 8, "The last search filter runs off the screen")
         XCTAssertGreaterThan(hit.frame.midY, filter.frame.maxY)
         try Self.exportLayout(app, screen: "AX3-dark-Suche-Treffer")
         hit.tap()

@@ -74,7 +74,7 @@ struct MoneyField: View {
 
     private var field: some View {
         HStack(spacing: 4) {
-            TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00")) { title }
+            TextField(text: $text, prompt: Text(verbatim: prompt ?? "0,00").foregroundStyle(.secondaryText)) { title }
                 .keyboardType(.decimalPad)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()

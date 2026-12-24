@@ -347,16 +347,13 @@ struct SearchSheet: View {
     private func filterMarks(_ reader: ScrollViewProxy) -> some View {
         VStack(spacing: 4) {
             HStack(spacing: 4) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(SearchFilter.allCases, id: \.self) { filter in
-                            markButton(title: Self.title(of: filter), isSelected: model.filter == filter) { model.filter = filter }
-                                .accessibilityAddTraits(model.filter == filter ? .isSelected : [])
-                        }
-                    }
+                ViewThatFits(in: .horizontal) {
+                    marks(compact: false)
+                    marks(compact: true)
+                    ScrollView(.horizontal, showsIndicators: false) { marks(compact: true) }
+                        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 }
-                .frame(height: filterHeight)
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                .frame(maxWidth: .infinity, minHeight: filterHeight, maxHeight: filterHeight, alignment: .leading)
                 if model.results.sections.count > 1 { jumpMenu(reader) }
             }
             if model.filter != .events {
@@ -380,12 +377,23 @@ struct SearchSheet: View {
         }
     }
 
-    private func markButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            WrappingTextLabel(text: title, style: .subheadline, compact: true, bold: isSelected)
+    private func marks(compact: Bool) -> some View {
+        HStack(spacing: compact ? 4 : 8) {
+            ForEach(SearchFilter.allCases, id: \.self) { filter in
+                markButton(filter, compact: compact)
+            }
+        }
+        .fixedSize()
+    }
+
+    private func markButton(_ filter: SearchFilter, compact: Bool) -> some View {
+        let title = Self.title(of: filter)
+        let isSelected = model.filter == filter
+        return Button { model.filter = filter } label: {
+            WrappingTextLabel(text: title, style: compact ? .caption1 : .subheadline, compact: true, bold: isSelected)
                 .fixedSize()
-                .padding(.horizontal, 14)
-                .frame(height: filterHeight)
+                .padding(.horizontal, compact ? 7 : 14)
+                .frame(minWidth: 44, minHeight: filterHeight)
                 .background(isSelected ? Color.accentColor.opacity(0.16) : Color(.secondarySystemBackground), in: Capsule())
                 .overlay {
                     if isSelected { Capsule().strokeBorder(Color.accentColor, lineWidth: 1.5) }
@@ -394,6 +402,8 @@ struct SearchSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer { Text(title) }
     }
 
     static func title(of filter: SearchFilter) -> String {

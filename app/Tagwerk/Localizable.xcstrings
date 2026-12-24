@@ -18140,6 +18140,16 @@
         }
       }
     },
+    "Es gab nichts zum Sichern.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There was nothing to save."
+          }
+        }
+      }
+    },
     "Es gibt keine Artikel zum Sortieren.": {
       "localizations": {
         "en": {

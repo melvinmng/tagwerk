@@ -127,18 +127,25 @@ struct SettingsView: View {
             withAnimation { expanded = expanded == key ? nil : key }
         } label: {
             HStack {
-                Image(systemName: icon)
-                    .frame(minWidth: 36, minHeight: 36)
-                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon)
+                        .frame(minWidth: 36, minHeight: 36)
+                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
+                            .font(.footnote.bold())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .accessibilityHidden(true)
+                    }
                     Text(detail).font(.caption).foregroundStyle(.secondaryText)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: expanded == key ? "chevron.up" : "chevron.down")
-                    .font(.footnote.bold()).accessibilityHidden(true)
             }
             .frame(minHeight: 48)
             .contentShape(Rectangle())

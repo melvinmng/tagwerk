@@ -103,6 +103,8 @@ struct ShareView<Model: SharePresentation>: View {
                 }
             }
         }
+        .listSectionSpacing(.compact)
+        .contentMargins(.top, 8, for: .scrollContent)
         .safeAreaInset(edge: .bottom) {
             if !scrollsActions {
                 saveActions

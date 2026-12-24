@@ -22,7 +22,7 @@ private final class PreviewShare: SharePresentation {
                            text: "Agenda and follow-up")
         title = item.title
         payload = page == .shareFailure ? nil : item
-        state = page == .shareFailure ? .failed("No items were shared.") : .ready
+        state = page == .shareFailure ? .failed(String(localized: "Es gab nichts zum Sichern.")) : .ready
     }
 
     func load() async {}

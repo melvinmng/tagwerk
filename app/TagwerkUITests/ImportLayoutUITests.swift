@@ -122,7 +122,10 @@ final class ImportLayoutUITests: UITestCase {
         XCTAssertTrue(app.navigationBars["In Tagwerk sichern"].waitForExistence(timeout: Self.timeout))
         try AuditAllowlist.audit(app, screen: "AX3/dark Teilen › Dateien", for: [.textClipped])
         scrollTo(withoutFiles, maxSwipes: 16)
+        waitUntilScreenIsStable()
         XCTAssertEqual(withoutFiles.label, "Ohne Dateien sichern")
+        XCTAssertLessThanOrEqual(withoutFiles.frame.maxY, app.frame.maxY - 8,
+                                 "The action for saving without attachments is cut off at the bottom")
         let keep = app.buttons["Als Notiz mit Dateien"].firstMatch
         XCTAssertTrue(keep.isHittable)
         XCTAssertLessThanOrEqual(keep.frame.maxY, withoutFiles.frame.minY)
@@ -144,6 +147,7 @@ final class ImportLayoutUITests: UITestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(cancel.isHittable)
         XCTAssertFalse(app.buttons["share.save"].exists)
+        XCTAssertTrue(app.staticTexts["Es gab nichts zum Sichern."].firstMatch.exists)
         try AuditAllowlist.audit(app, screen: "AX5/dark Teilen › Fehler", for: [.textClipped])
         cancel.tap()
         waitUntilGone(app.navigationBars["In Tagwerk sichern"].firstMatch)
