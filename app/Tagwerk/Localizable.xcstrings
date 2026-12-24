@@ -9018,6 +9018,16 @@
         }
       }
     },
+    "Auf dem iPhone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On iPhone"
+          }
+        }
+      }
+    },
     "Auf dem iPhone %lld, in der Sicherung %lld": {
       "localizations": {
         "en": {
@@ -28451,6 +28461,16 @@
         }
       }
     },
+    "Mit ChatGPT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With ChatGPT"
+          }
+        }
+      }
+    },
     "Mit ChatGPT anmelden": {
       "localizations": {
         "en": {
@@ -47552,6 +47572,7 @@
       }
     },
     "strukturiert": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

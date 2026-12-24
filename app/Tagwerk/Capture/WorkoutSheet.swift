@@ -30,7 +30,7 @@ struct WorkoutSheet: View {
                     }
                     .prominentValue()
                     .listRowBackground(Color.teal.opacity(0.1))
-                    FormDateTimePicker(title: "Beginn", selection: $start, latest: Date())
+                    FormDateTimePicker(title: "Beginn", selection: $start, latest: model.currentDate)
                     AdaptiveValueRow {
                         WrappingTextLabel(text: String(localized: "Ende"))
                     } value: {

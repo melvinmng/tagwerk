@@ -14,6 +14,12 @@ struct AdaptiveValueLayoutTests {
         #expect(!layout.requiresStack(width: nil, idealWidths: [80, 450]))
     }
 
+    @Test func stepperControlsMoveDownOnlyWhenTheWholeValueNeedsMoreWidth() {
+        let controls = AdaptiveValueLayout(typeSize: .accessibility5, stackAtLargeType: false)
+        #expect(!controls.requiresStack(width: 330, idealWidths: [118, 92]))
+        #expect(controls.requiresStack(width: 330, idealWidths: [248, 92]))
+    }
+
     @Test func largeFontKeepsTheSameLeadingEdgeForShortValues() {
         for size in [DynamicTypeSize.xxLarge, .accessibility1, .accessibility5] {
             #expect(AdaptiveValueLayout(typeSize: size).requiresStack(width: 400, idealWidths: [90, 160]))

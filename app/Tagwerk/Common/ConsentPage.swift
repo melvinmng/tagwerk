@@ -13,21 +13,24 @@ struct ConsentPage<Details: View>: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     details()
-                    VStack(spacing: 10) {
+                    VStack(spacing: 6) {
                         if let agreeID {
                             agreement.accessibilityIdentifier(agreeID)
                         } else {
                             agreement
                         }
-                        Button("Nicht jetzt", action: onDecline)
-                            .frame(minHeight: 44)
+                        Button(action: onDecline) {
+                            Text("Nicht jetzt")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
                     }
-                    .padding(.top, 4)
                 }
                 .frame(maxWidth: 620, alignment: .leading)
-                .padding()
+                .padding(.horizontal)
+                .padding(.vertical, 12)
             }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text(title))

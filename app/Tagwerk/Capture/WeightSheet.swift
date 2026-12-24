@@ -26,7 +26,7 @@ struct WeightSheet: View {
         let start = existing?.kilograms ?? latest?.kilograms ?? WeightRules.startKilograms
         prefilled = start
         _kilograms = State(initialValue: start)
-        _date = State(initialValue: existing?.date ?? model.weightEntryDate)
+        _date = State(initialValue: existing?.date ?? model.currentDate)
         _tracksBodyFat = State(initialValue: existing?.bodyFatPercent != nil)
         _bodyFat = State(initialValue: existing?.bodyFatPercent ?? latest?.bodyFatPercent ?? 20)
     }
@@ -46,7 +46,7 @@ struct WeightSheet: View {
                     .padding(.vertical, 8)
                     .listRowBackground(Color.teal.opacity(0.10))
                     .accessibilityIdentifier(AccessibilityID.Capture.weightField)
-                    FormDateTimePicker(title: "Zeitpunkt", selection: $date, latest: Date.now.addingTimeInterval(60))
+                    FormDateTimePicker(title: "Zeitpunkt", selection: $date, latest: model.currentDate.addingTimeInterval(60))
                     if model.settings.bodyFatEnabled {
                         Toggle("Körperfett", isOn: $tracksBodyFat)
                         if tracksBodyFat {

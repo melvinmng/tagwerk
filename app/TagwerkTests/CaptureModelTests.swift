@@ -40,6 +40,17 @@ struct CaptureModelTests {
                             now: { clock.now }, waitsForHealth: true)
     }
 
+    @Test func entryPickerAndDefaultWorkoutUseTheSameClock() {
+        let model = make()
+        for hour in [0, 9, 23] {
+            clock.now = calendar.startOfDay(for: now).addingTimeInterval(Double(hour * 3600 + 30 * 60))
+            let start = model.entryDate.addingTimeInterval(-45 * 60)
+            #expect(model.currentDate == clock.now)
+            #expect(start <= model.currentDate)
+            #expect(start.addingTimeInterval(45 * 60) == model.currentDate)
+        }
+    }
+
     /// A model with stored goal plans and stored Health values, like the app builds it.
     func makeWithBudget(_ health: FakeHealthStore, plans: [GoalPlan] = []) -> CaptureModel {
         let clock = self.clock

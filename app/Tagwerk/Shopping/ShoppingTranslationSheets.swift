@@ -4,6 +4,7 @@ import TagwerkCore
 /// The card at the top of the list after the language changed (mockup SPC1a): it offers to translate the open items
 /// with ChatGPT or to leave them as they are.
 struct ShoppingTranslationCard: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let offer: ShoppingTranslationModel.Offer
     let isSignedIn: Bool
     let onTranslate: () -> Void
@@ -41,9 +42,9 @@ struct ShoppingTranslationCard: View {
     private var translateButton: some View {
         Button(action: onTranslate) {
             HStack(spacing: 6) {
-                Image(systemName: "sparkles")
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .accessibilityHidden(true)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: "sparkles").accessibilityHidden(true)
+                }
                 Text(offer.message == nil ? "Mit ChatGPT übersetzen" : "Noch einmal versuchen")
                     .fixedSize(horizontal: false, vertical: true)
             }

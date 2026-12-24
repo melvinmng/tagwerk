@@ -102,9 +102,8 @@ struct ValueStepper: View {
             rowLayout {
                 if showsTitle { WrappingTextLabel(text: String(localized: title), compact: true) }
                 if !stacksControls { Spacer(minLength: 4) }
-                HStack(spacing: 4) {
-                    valueView
-                    if stacksControls { Spacer(minLength: 4) }
+                controlsLayout {
+                    valueView.frame(maxWidth: stacksControls ? .infinity : nil, alignment: .leading)
                     HStack(spacing: 4) {
                         stepButton("minus", direction: -1, label: "Weniger").disabled(value <= range.lowerBound)
                         stepButton("plus", direction: 1, label: "Mehr").disabled(value >= range.upperBound)
@@ -134,6 +133,14 @@ struct ValueStepper: View {
 
     /// Keep a number with its unit and let the title use the full row at larger text sizes.
     private var stacksControls: Bool { !showsTitle || prominent || dynamicTypeSize >= .xxLarge }
+
+    /// A short value can sit beside the stepper at AX5. Give a longer value
+    /// the full width before wrapping its unit onto a line of its own.
+    private var controlsLayout: AnyLayout {
+        stacksControls
+            ? AnyLayout(AdaptiveValueLayout(typeSize: dynamicTypeSize, stackAtLargeType: false))
+            : AnyLayout(HStackLayout(spacing: 4))
+    }
 
     private var rowLayout: AnyLayout {
         stacksControls ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 4))

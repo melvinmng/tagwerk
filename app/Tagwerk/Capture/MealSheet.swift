@@ -336,7 +336,7 @@ struct MealSheet: View {
                 Picker("Mahlzeit", selection: $draft.kind) {
                     ForEach(MealKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
                 }
-                DatePicker("Zeit", selection: $draft.date, in: ...Date())
+                DatePicker("Zeit", selection: $draft.date, in: ...model.currentDate)
             }
 
             if draft.isManualSingle {

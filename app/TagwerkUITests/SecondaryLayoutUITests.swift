@@ -252,6 +252,13 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
 
     func testWorkoutAtLargeText() throws {
         try inspect("workout", title: "Training", largeText: true)
+        // The fixed morning clock and the bound of the native picker must agree.
+        let start = app.descendants(matching: .any)["moment.time"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: Self.timeout))
+        let displayedStart = [start.label, start.value as? String ?? ""].joined(separator: " ")
+        XCTAssertTrue(displayedStart.contains("8:45"), "Wrong start for the 45-minute workout: \(displayedStart)")
+        let end = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "9:30")).firstMatch
+        XCTAssertTrue(end.exists, "The default duration should end at the fixed morning time")
         let activity = app.buttons["Art"].firstMatch
         XCTAssertEqual(activity.value as? String, "Krafttraining")
         activity.tap()
