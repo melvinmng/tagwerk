@@ -53,9 +53,16 @@ struct GitHubProjectsPage: View {
 
     var body: some View {
         @Bindable var settings = environment.settings
-        SourceSelectionView(title: "Projekte", items: projectItems,
-                            defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
-                            selection: $settings.selectedProjectIDs, source: .projects)
+        if environment.isGitHubActive {
+            SourceSelectionView(title: "Projekte", items: projectItems,
+                                defaultSelection: environment.gitHub.defaultSelectedProjectIDs,
+                                selection: $settings.selectedProjectIDs, source: .projects,
+                                reloading: environment.taskList.loadingSources.contains(.github),
+                                onReload: { Task { await environment.taskList.reload(only: [.github]) } })
+        } else {
+            Form { GitHubLoginView(model: environment.makeGitHubLoginModel()) }
+                .navigationTitle("Projekte")
+        }
     }
 
     private var projectItems: [ListInfo] {

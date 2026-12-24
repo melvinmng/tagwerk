@@ -11,6 +11,11 @@ enum RepositoryChoice {
         var all: [String]
         /// Number of all repositories, whatever the query.
         var total: Int
+
+        /// The recent section already offers these choices, including the current checkmark.
+        var remaining: [String] {
+            recent.isEmpty ? all : all.filter { !recent.contains($0) }
+        }
     }
 
     struct Parts: Equatable {
@@ -87,6 +92,7 @@ struct RepositoryPickerSheet: View {
 
     var body: some View {
         let sections = RepositoryChoice.sections(repositories: repositories, recent: recent, query: query)
+        let remaining = sections.remaining
         NavigationStack {
             List {
                 if !sections.recent.isEmpty {
@@ -96,12 +102,16 @@ struct RepositoryPickerSheet: View {
                         Text("Zuletzt verwendet").foregroundStyle(.secondaryText)
                     }
                 }
-                if !sections.all.isEmpty {
+                if !remaining.isEmpty {
                     Section {
-                        ForEach(sections.all, id: \.self) { row($0) }
+                        ForEach(remaining, id: \.self) { row($0) }
                     } header: {
-                        Text("Alle Repositories (\(RepositoryChoice.countText(shown: sections.all.count, total: sections.total)))")
-                            .foregroundStyle(.secondaryText)
+                        let count = RepositoryChoice.countText(shown: remaining.count, total: sections.total)
+                        if sections.recent.isEmpty {
+                            Text("Alle Repositories (\(count))").foregroundStyle(.secondaryText)
+                        } else {
+                            Text("Weitere Repositories (\(count))").foregroundStyle(.secondaryText)
+                        }
                     }
                 }
             }

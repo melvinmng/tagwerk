@@ -25,11 +25,12 @@ final class GitHubRepositoryPickerUITests: UITestCase {
     func testRepositoryPicker_listsRecentRepositoriesFirstAndTheCountOfAll() throws {
         XCTAssertTrue(app.navigationBars["Repository wählen"].waitForExistence(timeout: Self.timeout), "The picker did not open")
         XCTAssertTrue(app.staticTexts["Zuletzt verwendet"].firstMatch.waitForExistence(timeout: Self.timeout), "No section of recent repositories")
-        XCTAssertTrue(app.staticTexts["Alle Repositories (28)"].firstMatch.waitForExistence(timeout: Self.timeout), "The count of all repositories is wrong")
+        XCTAssertTrue(app.staticTexts["Weitere Repositories (26 von 28)"].firstMatch.waitForExistence(timeout: Self.timeout), "The count of all repositories is wrong")
         let current = app.buttons["beispiel/app"].firstMatch
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "beispiel/app")).count, 1)
         XCTAssertTrue(current.isSelected)
         XCTAssertGreaterThanOrEqual(current.frame.height, 44)
-        XCTAssertLessThanOrEqual(current.frame.maxY, app.staticTexts["Alle Repositories (28)"].firstMatch.frame.minY)
+        XCTAssertLessThanOrEqual(current.frame.maxY, app.staticTexts["Weitere Repositories (26 von 28)"].firstMatch.frame.minY)
         try Self.exportLayout(app, screen: "GitHub › Zuletzt verwendet")
     }
 }

@@ -13,6 +13,8 @@ struct SourceSelectionView: View {
 
     enum Source { case calendars, reminders, projects }
     var source: Source = .calendars
+    var reloading = false
+    var onReload: (() -> Void)?
 
     @State private var onlyActive = false
 
@@ -94,6 +96,19 @@ struct SourceSelectionView: View {
         } description: {
             WrappingTextLabel(text: String(localized: detail), color: UIColor(Color.secondaryText), alignment: .center)
                 .frame(maxWidth: 420)
+        } actions: {
+            if let onReload {
+                if reloading {
+                    ProgressView("Projekte werden geladen …")
+                } else {
+                    Button(action: onReload) {
+                        Label("Erneut laden", systemImage: "arrow.clockwise")
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(minHeight: 34)
+                    }
+                    .secondaryFormAction()
+                }
+            }
         }
     }
 

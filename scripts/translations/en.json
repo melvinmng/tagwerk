@@ -4806,5 +4806,9 @@
   "Pause · %lld s": "Paused · %lld s",
   "Ton stumm": "Muted",
   "Wecker aktiv": "Alarm active",
-  "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": "Weight varies from day to day. The average shows the trend."
+  "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": "Weight varies from day to day. The average shows the trend.",
+  "Weitere Repositories (%@)": "Other repositories (%@)",
+  "Issues und Projekte": "Issues and projects",
+  "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen.": "You’ll get a code to confirm on github.com. Then you can choose your projects.",
+  "Projekte werden geladen …": "Loading projects…"
 }

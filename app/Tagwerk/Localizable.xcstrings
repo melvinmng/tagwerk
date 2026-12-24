@@ -15681,6 +15681,16 @@
         }
       }
     },
+    "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’ll get a code to confirm on github.com. Then you can choose your projects."
+          }
+        }
+      }
+    },
     "Du hast %@ gewählt": {
       "extractionState": "stale",
       "localizations": {
@@ -24121,6 +24131,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create issue"
+          }
+        }
+      }
+    },
+    "Issues und Projekte": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Issues and projects"
           }
         }
       }
@@ -33498,6 +33518,16 @@
         }
       }
     },
+    "Projekte werden geladen …": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading projects…"
+          }
+        }
+      }
+    },
     "Projektfortschritt": {
       "localizations": {
         "en": {
@@ -42131,6 +42161,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "More sources"
+          }
+        }
+      }
+    },
+    "Weitere Repositories (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other repositories (%@)"
           }
         }
       }

@@ -59,7 +59,10 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         eventually("The reminder source did not return to its original state") { list.isSelected == previous }
         XCTAssertFalse(app.buttons["Demo Einkauf"].exists, "The shopping source cannot be toggled as a task list")
     }
-    func testGithubProjects() throws { try inspect(.githubProjects) }
+    func testGithubProjects() throws {
+        try inspect(.githubProjects)
+        XCTAssertTrue(app.buttons["Mit GitHub anmelden"].firstMatch.isHittable)
+    }
     func testShopping() throws { try inspect(.shopping) }
     func testLanguages() throws {
         try inspect(.languages)
