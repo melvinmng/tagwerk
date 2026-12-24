@@ -6,6 +6,24 @@ enum DayPanelLayout {
     static func listHeight(viewport: CGFloat, header: CGFloat) -> CGFloat {
         min(max(0, viewport - header - 16), max(160, viewport * 0.45))
     }
+
+    /// Only adjust the initial alignment when its top edge would split a decision.
+    /// Reveal a nearby heading, otherwise start immediately below the card so
+    /// large text never pushes the current time out of the visible schedule.
+    static func openingOffset(ideal: CGFloat, viewport: CGFloat, suggestions: [CGRect]) -> CGFloat {
+        guard let card = suggestions.first(where: { $0.minY < ideal && ideal < $0.maxY }) else { return ideal }
+        let hidden = ideal - card.minY
+        let visible = card.maxY - ideal
+        if hidden <= min(visible, viewport / 10) { return max(0, card.minY) }
+        return card.maxY
+    }
+}
+
+private enum SuggestionFrames: PreferenceKey {
+    static let defaultValue: [CGRect] = []
+    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+        value.append(contentsOf: nextValue())
+    }
 }
 
 /// The day in the hour grid (design §13.15): its own scroll view, the "Ohne Uhrzeit" bar to drag tasks onto a
@@ -63,6 +81,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     /// The day whose grid is being aligned to the current time, until `nowAlignmentEnds` or the first touch scroll.
     /// The content above the grid can still grow while it loads, so the alignment repeats in that window only.
     @State private var canvasTopInContent: CGFloat = 0
+    @State private var suggestionFrames: [CGRect] = []
     /// The day this screen showed when it first appeared: only that day is aligned to the current time, and only
     /// when it is today. Paging to another day never scrolls.
     @State private var openedDay: PlanDay?
@@ -79,7 +98,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 summary()
-                ForEach(daySuggestions) { suggestion in mergeCard(suggestion) }
+                ForEach(daySuggestions) { suggestion in
+                    mergeCard(suggestion)
+                        .background {
+                            GeometryReader { geometry in
+                                Color.clear.preference(key: SuggestionFrames.self,
+                                                       value: [geometry.frame(in: .named("gridContent"))])
+                            }
+                        }
+                }
                 HStack {
                     timelineHeader()
                     Button {
@@ -105,6 +132,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
             .padding(.horizontal)
             .coordinateSpace(.named("gridContent"))
+            .onPreferenceChange(SuggestionFrames.self) { suggestionFrames = $0 }
         }
         .scrollPosition($scrollPosition)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, offset in
@@ -136,7 +164,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
                 }
             }
         }
-        .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
+        .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
+                          isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
                           viewport: Int(scrollFrame.height.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
         }
@@ -186,6 +215,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let day: PlanDay
         /// Grid top in the scroll content, rounded: changes when the content above it grows.
         let canvasTop: Int
+        let suggestions: [CGRect]
         let isMeasured: Bool
         /// Height of the visible grid, rounded: the target is a third of it, so a change of it while aligning aligns again.
         /// Without it "Heute" aligned to a stale height when the bar re-laid out after the title width was measured (PL16b).
@@ -217,7 +247,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
                                             viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: CGFloat(target))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: scrollFrame.height,
+                                                               suggestions: suggestionFrames))
     }
 
     /// "Heute" and the return after a longer absence align to "now" as when the day was opened (PL4b); a jump to
@@ -719,27 +750,44 @@ struct DayGridScreen<Summary: View, Header: View>: View {
 
     private func mergeCard(_ suggestion: MergeSuggestion) -> some View {
         let kept = (plan.events + plan.blocks).first { $0.id == suggestion.keptID }
-        let calendarName = model.calendarTitle(suggestion.placeholderCalendarID) ?? "Kalender"
+        let calendarName = model.calendarTitle(suggestion.placeholderCalendarID) ?? String(localized: "Kalender")
         return VStack(alignment: .leading, spacing: 8) {
-            Label("Derselbe Termin?", systemImage: "rectangle.on.rectangle").font(.subheadline.weight(.semibold))
-            Text("„\(suggestion.placeholderTitle)“ aus „\(calendarName)“ liegt zur selben Zeit wie „\(kept?.title ?? "")“.")
-                .font(.subheadline).foregroundStyle(.secondaryText)
+            Label("Derselbe Termin?", systemImage: "rectangle.on.rectangle")
+                .font(.subheadline.weight(.semibold))
+                .accessibilityIdentifier("plan.merge.question")
+            if let kept, kept.title == suggestion.placeholderTitle,
+               let other = model.calendarTitle(kept.calendarID), other != calendarName {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: kept.title).font(.headline)
+                    Text(verbatim: [calendarName, other].joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                Text("„\(suggestion.placeholderTitle)“ aus „\(calendarName)“ liegt zur selben Zeit wie „\(kept?.title ?? "")“.")
+                    .font(.subheadline).foregroundStyle(.secondaryText)
+            }
             Toggle("Künftig immer bei „\(suggestion.placeholderTitle)“ aus „\(calendarName)“",
                    isOn: Binding(get: { alwaysMerge.contains(suggestion.id) },
                                  set: { on in if on { alwaysMerge.insert(suggestion.id) } else { alwaysMerge.remove(suggestion.id) } }))
                 .font(.caption)
-            WrappingRowLayout(spacing: 8) {
-                Button("Getrennt lassen") {
+            ActionGridLayout {
+                Button {
                     Task { await model.decideMerge(suggestion, merge: false, always: alwaysMerge.contains(suggestion.id)) }
+                } label: {
+                    Text("Getrennt lassen").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.bordered)
-                Button("Zusammenfassen") {
+                Button {
                     Task { await model.decideMerge(suggestion, merge: true, always: alwaysMerge.contains(suggestion.id)) }
+                } label: {
+                    Text("Zusammenfassen").frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .font(.subheadline.weight(.medium))
         }
         .padding(12)
-        .background(Color.assistantAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 }

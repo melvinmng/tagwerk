@@ -16,6 +16,20 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.listHeight(viewport: 0, header: 52) == 0)
     }
 
+    @Test func openingTodayAvoidsCuttingThroughMergeDecisions() {
+        let cards = [CGRect(x: 0, y: 440, width: 360, height: 190),
+                     CGRect(x: 0, y: 642, width: 360, height: 530)]
+        func opening(_ ideal: CGFloat) -> CGFloat {
+            DayPanelLayout.openingOffset(ideal: ideal, viewport: 600, suggestions: cards)
+        }
+        #expect(opening(32) == 32)
+        #expect(opening(491) == 440)
+        #expect(opening(599) == 630)
+        #expect(opening(635) == 635)
+        #expect(opening(1050) == 1172)
+        #expect(opening(1320) == 1320)
+    }
+
     @Test func commitTitle_today_tomorrow_later() {
         #expect(DayPanelText.commitTitle(day: today, today: today, calendar: calendar) == "Heute")
         #expect(DayPanelText.commitTitle(day: tomorrow, today: today, calendar: calendar) == "Morgen")

@@ -45,6 +45,25 @@ final class MainTabLayoutUITests: UITestCase {
         XCTAssertTrue(app.buttons["Nächster Tag"].firstMatch.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: prefix + "Planen")
+        if !large {
+            // Opening a different tab and returning must not leave the merge
+            // actions on screen with the actual question behind the date bar.
+            let controls = app.buttons["Nächster Tag"].firstMatch
+            let top = controls.frame.maxY
+            let window = app.frame
+            let decisions = app.buttons.matching(NSPredicate(format: "label == %@", "Zusammenfassen"))
+            func onScreen(_ frame: CGRect) -> Bool {
+                window.contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+            for decision in decisions.allElementsBoundByIndex {
+                let action = decision.frame
+                guard onScreen(action), action.midY > top else { continue }
+                let questions = app.descendants(matching: .any).matching(identifier: "plan.merge.question")
+                XCTAssertTrue(questions.allElementsBoundByIndex.contains {
+                    onScreen($0.frame) && $0.frame.minY >= top && $0.frame.maxY < action.minY
+                }, "The calendar decision must be visible together with its question")
+            }
+        }
     }
 
     func testMainTabs() throws { try inspectTabs(large: false) }

@@ -50,6 +50,18 @@ struct GridCollapseLayoutTests {
         #expect(display(148, width: 30, start: "10:00", end: "12:30") == "10:00")
     }
 
+    @MainActor @Test func calendarNamesUseSpareLinesWithoutMovingTheTimeOutOfItsSlot() {
+        func lines(_ height: CGFloat, timeLines: Int = 1) -> Int {
+            let fit = TimelineEntryFit(height: height, titleLine: 15, detailLine: 14)
+            return fit.sourceLines(height: height, titleLine: 15, detailLine: 14, timeLines: timeLines)
+        }
+        #expect(lines(22) == 0)
+        #expect(lines(52) == 0)
+        #expect(lines(105) == 2)
+        #expect(lines(105, timeLines: 2) == 1)
+        #expect(lines(148) == 3)
+    }
+
     @Test func staggeredEntriesKeepTheSameColumnBoundariesThroughAnOverlapChain() {
         // The middle appointment overlaps the first, then two later appointments. Local counts of two
         // and three would put the end of the first appointment over the start of the middle one.

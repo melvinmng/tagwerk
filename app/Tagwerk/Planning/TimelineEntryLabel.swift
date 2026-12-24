@@ -32,6 +32,15 @@ struct TimelineEntryFit: Equatable {
         return used + 2 * ceil(detailLine) + 2 <= height
     }
 
+    /// Two narrow columns can have ample height for the calendar names. Reserve
+    /// the title and the complete time first, including a wrapped end time.
+    func sourceLines(height: CGFloat, titleLine: CGFloat, detailLine: CGFloat, timeLines: Int) -> Int {
+        guard !inline else { return 0 }
+        let line = ceil(detailLine) + 1
+        let used = 2 * verticalInset + CGFloat(titleLines) * ceil(titleLine) + CGFloat(timeLines) * line
+        return min(3, max(0, Int(floor((height - used - 1) / line))))
+    }
+
     /// Keep a full-width title in an hour slot even with the largest text setting. A modest
     /// adjustment makes room for a readable time below. Short appointments stay on one line.
     static func titleFont(height: CGFloat, preferred: UIFont) -> UIFont {
@@ -126,10 +135,14 @@ struct TimelineEntryLabel: View {
                         .lineLimit(time.contains("\n") ? 2 : 1)
                         .minimumScaleFactor(0.9)
                         .accessibilityLabel(spokenTime)
-                    if let source, canWrap, !time.contains("\n") {
-                        Text(source).font(.system(size: small.pointSize, weight: .medium))
-                            .lineLimit(1).minimumScaleFactor(0.9)
-                            .accessibilityHidden(true)
+                    if let source, canWrap {
+                        let lines = fit.sourceLines(height: height, titleLine: caption.lineHeight,
+                                                    detailLine: small.lineHeight, timeLines: time.contains("\n") ? 2 : 1)
+                        if lines > 0 {
+                            Text(source).font(.system(size: small.pointSize, weight: .medium))
+                                .lineLimit(lines).minimumScaleFactor(0.9)
+                                .accessibilityHidden(true)
+                        }
                     }
                 }
                 .padding(.vertical, fit.verticalInset)
