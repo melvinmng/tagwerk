@@ -66,6 +66,8 @@ struct WakeRun: Identifiable, Codable, Equatable {
     private var awaitingUnlock: [UUID] = []
     private var installingRecoveryID: UUID?
     private var retryingRecoveryID: UUID?
+    @ObservationIgnored private var retryingSchedule = false
+    private static let retryDelays = [1, 2, 4, 8]
     private(set) var recoveryFailed = false
     var error: String?
     var plans: [WakePlan] { state.plans }
@@ -271,6 +273,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
     }
 
     private func reconcile() async {
+        defer { if warning == .unconfirmed { retryScheduleCheck() } }
         let now = clock()
         // The schedule can change at midnight while an already firing exception
         // is still waiting for its stop intent. Retain its lookup across that boundary.
@@ -332,6 +335,22 @@ struct WakeRun: Identifiable, Codable, Equatable {
         }
         warning = failed ? .unconfirmed : nil
         if !failed { lastVerified = clock() }
+    }
+
+    /// A failed read can be the last event until an alarm is due. Re-read the
+    /// current plans and system state, never replay a stale scheduling request.
+    private func retryScheduleCheck() {
+        guard !retryingSchedule else { return }
+        retryingSchedule = true
+        Task { [weak self] in
+            defer { self?.retryingSchedule = false }
+            for delay in Self.retryDelays {
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                guard let self, self.warning == .unconfirmed, !self.unreadable else { return }
+                await self.restoreSeries()
+                if self.warning != .unconfirmed { return }
+            }
+        }
     }
 
     private func ensureRegistered(_ ticket: WakeTicket, for plan: WakePlan, live: [UUID: WakeRegistration]) async throws {
@@ -487,7 +506,7 @@ struct WakeRun: Identifiable, Codable, Equatable {
         retryingRecoveryID = id
         Task { [weak self] in
             defer { if self?.retryingRecoveryID == id { self?.retryingRecoveryID = nil } }
-            for delay in [1, 2, 4, 8] {
+            for delay in Self.retryDelays {
                 do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                 guard let self, self.recoveryFailed, self.active?.recoveryID == id,
                       self.needsRecovery(runID) else { return }

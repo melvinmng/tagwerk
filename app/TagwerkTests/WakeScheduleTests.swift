@@ -175,6 +175,31 @@ struct WakeScheduleTests {
         #expect(store.warning == nil)
     }
 
+    @Test(arguments: [false, true])
+    func transientScheduleReadFailureRecoversWithoutASecondForegroundEvent(missing: Bool) async throws {
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = open()
+        #expect(await store.save(WakePlan(date: start)))
+        let ticket = try #require(system.writes.first)
+        if missing { system.live.removeAll() }
+        system.readsFail = true
+        await store.restoreSeries()
+        #expect(store.warning == .unconfirmed)
+        #expect(store.lastVerified == nil)
+        #expect(system.writes == [ticket])
+        system.readsFail = false
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while store.warning == .unconfirmed, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(store.warning == nil)
+        #expect(store.lastVerified == start)
+        #expect(system.writes == (missing ? [ticket, ticket] : [ticket]))
+        #expect(system.live.keys.sorted() == [ticket.id])
+        #expect(system.cancellations.isEmpty)
+        #expect(system.accessRequests == 1)
+    }
+
     @Test func onlyMissingUpcomingOccurrencesAreRepaired() async throws {
         defer { try? FileManager.default.removeItem(at: file) }
         let store = open()
