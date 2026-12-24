@@ -656,8 +656,7 @@ struct TimelineCanvas: View {
     }
 
     private func clock(_ minutes: Int) -> String {
-        plan.day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(minutes * 60))
-            .formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: plan.day, calendar: model.calendar)
     }
 
     private func timeText(_ range: Range<Int>) -> String {

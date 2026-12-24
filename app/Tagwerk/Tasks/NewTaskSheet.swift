@@ -2,7 +2,7 @@ import GitHubKit
 import SwiftUI
 import TagwerkCore
 
-/// Creates a local task or a reminder.
+/// Creates a local task, reminder or GitHub issue.
 struct NewTaskSheet: View {
     let model: TaskListModel
     /// Called after the task was created (the thoughts note counts it as derived).
@@ -78,7 +78,12 @@ struct NewTaskSheet: View {
 
     private var gitHub: GitHubTaskProvider? { model.provider(for: .github) as? GitHubTaskProvider }
 
-    private var targets: [TaskSource] { Self.availableTargets(in: model) }
+    /// A project may preselect a source before the list of writable sources finishes loading.
+    /// Keep that selection visible without offering it again after a switch away.
+    private var targets: [TaskSource] {
+        let available = Self.availableTargets(in: model)
+        return available.contains(target) ? available : available + [target]
+    }
 
     /// People offered for the chosen repository: the signed-in user first, also while loading or after a failed load.
     private var assigneeCandidates: [String] {

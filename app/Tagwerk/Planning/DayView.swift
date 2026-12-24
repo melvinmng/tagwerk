@@ -130,7 +130,7 @@ struct DayView: View {
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                             : AnyLayout(HStackLayout(spacing: 12))
                         layout {
-                            Text(event.start, style: .time)
+                            Text(DateText.time(event.start, calendar: model.calendar))
                                 .font(.title3.bold()).monospacedDigit()
                                 .fixedSize(horizontal: true, vertical: false)
                             VStack(alignment: .leading, spacing: 3) {
@@ -326,7 +326,7 @@ struct DayView: View {
         case .lunch(let start, let minutes):
             let remaining = model.runningRemaining(range: start..<(start + minutes), on: plan.day)
             Button { sheetEntry = .lunch(day: plan.day, range: start..<(start + minutes)) } label: {
-                TimelineLine(time: plan.day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(start * 60)),
+                TimelineLine(time: clock(start, on: plan.day),
                              title: String(localized: "Mittagspause"),
                              detail: remaining.map { NowText.runningDetail(remainingMinutes: $0) } ?? CapacityText.duration(minutes),
                              color: .gray, isRunning: remaining != nil)
@@ -355,7 +355,7 @@ struct DayView: View {
     }
 
     private func clock(_ minutes: Int, on day: PlanDay) -> String {
-        day.startDate(in: model.calendar).addingTimeInterval(TimeInterval(minutes * 60)).formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: day, calendar: model.calendar)
     }
 }
 

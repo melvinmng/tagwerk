@@ -196,7 +196,7 @@ private struct MonthDayDetail: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
         return layout {
-            Text(event.start.formatted(date: .omitted, time: .shortened))
+            Text(DateText.time(event.start, calendar: model.calendar))
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondaryText)
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: 64, alignment: .leading)

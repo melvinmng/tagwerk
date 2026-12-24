@@ -91,17 +91,9 @@ extension TimelineLine where Accessory == EmptyView {
                   color: event.isBusy ? .blue : .gray, reminderMark: reminderMark) { EmptyView() }
     }
 
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
-        self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
+    init(time: String, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil) {
+        self.init(time: time, title: title, detail: detail, color: color,
                   isRunning: isRunning, reminderMark: reminderMark) { EmptyView() }
-    }
-}
-
-extension TimelineLine {
-    init(time: Date, title: String, detail: String, color: Color, isRunning: Bool = false, reminderMark: EventReminderMark? = nil,
-         @ViewBuilder accessory: () -> Accessory) {
-        self.init(time: time.formatted(date: .omitted, time: .shortened), title: title, detail: detail, color: color,
-                  isRunning: isRunning, reminderMark: reminderMark, accessory: accessory)
     }
 }
 
@@ -126,7 +118,7 @@ struct TimelineTrips: View {
     }
 
     private func clock(_ minutes: Int) -> String {
-        day.startDate(in: calendar).addingTimeInterval(TimeInterval(minutes * 60)).formatted(date: .omitted, time: .shortened)
+        DateText.time(elapsedMinutes: minutes, on: day, calendar: calendar)
     }
 }
 
@@ -144,7 +136,7 @@ struct EventEntryRow: View {
         let isDeadline = marks.deadlineEventIDs.contains(event.id)
         let remaining = model.runningRemaining(of: event, on: plan.day)
         Button(action: onOpen) {
-            TimelineLine(time: event.start, title: (isDeadline ? "⚑ " : "") + event.title,
+            TimelineLine(time: DateText.time(event.start, calendar: model.calendar), title: (isDeadline ? "⚑ " : "") + event.title,
                          detail: detail(remaining: remaining),
                          color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil,
                          reminderMark: model.reminderMark(for: event, taskID: nil)) {
@@ -158,7 +150,7 @@ struct EventEntryRow: View {
     private func detail(remaining: Int?) -> String {
         // A running entry shows what is left instead of its end (PL3c).
         var parts = [remaining.map { NowText.runningDetail(remainingMinutes: $0) }
-            ?? String(localized: "bis \(event.end.formatted(date: .omitted, time: .shortened))")]
+            ?? String(localized: "bis \(DateText.time(event.end, calendar: model.calendar))")]
         if !event.isBusy { parts.append(String(localized: "Frei")) }
         if !event.mergedCalendarIDs.isEmpty { parts.append(String(localized: "\(event.mergedCalendarIDs.count + 1) Kalender")) }
         let text = DeadlineText(calendar: model.calendar)
@@ -187,7 +179,7 @@ struct BlockEntryRow: View {
         let trimmed = marks.trimmedBlocks[event.id]
         HStack(spacing: 8) {
             Button(action: onOpen) {
-                TimelineLine(time: event.start,
+                TimelineLine(time: DateText.time(event.start, calendar: model.calendar),
                              title: (trimmed != nil ? "✓ " : "")
                                  + (plan.day == model.today && model.focusTaskIDs.contains(taskID) ? "★ " : "") + event.title,
                              detail: trimmed.map { FocusTimerText.trimDetail($0) } ?? runningOrPlannedDetail(remaining: remaining),

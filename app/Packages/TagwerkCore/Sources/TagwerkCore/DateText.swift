@@ -16,6 +16,12 @@ public enum DateText {
         return time(date, calendar: calendar, locale: locale)
     }
 
+    /// Travel and free slots use elapsed minutes. On clock-change days these differ from clock minutes.
+    public static func time(elapsedMinutes: Int, on day: PlanDay, calendar: Calendar, locale: Locale = .current) -> String {
+        let instant = day.startDate(in: calendar).addingTimeInterval(TimeInterval(elapsedMinutes) * 60)
+        return time(instant, calendar: calendar, locale: locale)
+    }
+
     /// "Sa." in German, "Sat" in English.
     public static func shortWeekday(_ day: PlanDay, calendar: Calendar, locale: Locale = .current) -> String {
         let symbols = localized(calendar, locale).shortWeekdaySymbols
