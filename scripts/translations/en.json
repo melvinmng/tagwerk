@@ -945,9 +945,7 @@
   "Termin ändern": "Change event",
   "Termine antippen, um sie auszuwählen": "Tap events to select them",
   "Termine aus Deadline-Kalendern (z. B. Klausuren) gelten als wichtige Deadlines. Aufgaben ohne Aufwand zählen mit der Standarddauer. Gleiche Termine in mehreren Kalendern fasst Tagwerk erst nach deiner Zustimmung zusammen.": "Events from deadline calendars (e.g. exams) count as important deadlines. Tasks without effort count at the default duration. Tagwerk only merges identical events in multiple calendars after you agree.",
-  "Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.": {
-    "shouldTranslate": false
-  },
+  "Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.": "Events in the next 7 days. A merged event is shown once, using the copy from another calendar.",
   "Termine zusammenfassen (mit Rückfrage)": "Merge events (with confirmation)",
   "Tippen": "Type",
   "Titel": "Title",
@@ -1115,9 +1113,7 @@
   "nach Fälligkeit": "after due date",
   "nein": "no",
   "nicht angemeldet": "not signed in",
-  "nicht ausgewählt": {
-    "shouldTranslate": false
-  },
+  "nicht ausgewählt": "Not selected",
   "nicht erlaubt": "not allowed",
   "nicht verfügbar": "not available",
   "noch nicht eingeplant": "not scheduled yet",
@@ -1137,9 +1133,7 @@
   "von dir verschoben · KI: %@": "moved by you · AI: %@",
   "wiederkehrend": "recurring",
   "wird aktualisiert …": "updating …",
-  "wird gelesen": {
-    "shouldTranslate": false
-  },
+  "wird gelesen": "Included",
   "wird immer zusammengefasst": "always merged",
   "z. B. Mails nicht nach 18 Uhr einplanen": "e.g. don’t schedule emails after 6 PM",
   "zuletzt %@": "last %@",

@@ -18,9 +18,9 @@ struct CalendarDiagnosticsView: View {
                         AdaptiveValueRow {
                             WrappingTextLabel(text: row.title, style: .headline)
                         } value: {
-                            Text(row.isRead ? "wird gelesen" : "nicht ausgewählt")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(row.isRead ? Color.greenText : Color.orangeText)
+                            WrappingTextLabel(text: row.isRead ? String(localized: "wird gelesen") : String(localized: "nicht ausgewählt"),
+                                              style: .caption1, color: UIColor(row.isRead ? Color.greenText : Color.orangeText),
+                                              compact: true, bold: true)
                         }
                         if row.isRead && row.events > 0 {
                             ProgressView(value: Double(min(row.shown, row.events)), total: Double(row.events))
@@ -32,6 +32,7 @@ struct CalendarDiagnosticsView: View {
                         }
                         WrappingTextLabel(text: details(row), style: .footnote, color: UIColor(Color.secondaryText))
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
@@ -66,10 +67,12 @@ struct CalendarDiagnosticsView: View {
                         Text(verbatim: "id: \(event.id)").font(.caption2.monospaced()).textSelection(.enabled)
                         Text(verbatim: "externalID: \(event.externalID ?? "–")").font(.caption2.monospaced()).textSelection(.enabled)
                     }
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 }
             } header: {
-                Text(sample.calendarTitle)
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel(text: sample.calendarTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             }
         }
     }

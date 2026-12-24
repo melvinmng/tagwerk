@@ -7,6 +7,7 @@ import TagwerkCore
 struct SettingsView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
     @State private var calendars: [ListInfo] = []
@@ -57,8 +58,9 @@ struct SettingsView: View {
                     destinationView(destination)
                         .navigationBarTitleDisplayMode(.inline)
                         .opaqueNavigationBar()
-                        .onAppear {
-                            // A deep link can push a page before the root form has loaded its source lists.
+                        .onChange(of: scenePhase, initial: true) { _, phase in
+                            // Also reload after granting access in the system settings.
+                            guard phase == .active else { return }
                             switch destination {
                             case .deadlineCalendars, .calendars, .reminderLists: loadSources()
                             default: break
@@ -335,10 +337,8 @@ struct SettingsView: View {
         !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The page of a destination. The pages with a choice of sources get their lists here, like the rows that lead to them.
     @ViewBuilder
     private func destinationView(_ destination: SettingsDestination) -> some View {
-        @Bindable var settings = environment.settings
         switch destination {
         case .languages: LanguageSettingsView()
         case .ai: AISettingsView()
@@ -348,20 +348,12 @@ struct SettingsView: View {
         case .shopping: ShoppingSettingsView()
         case .siri: SiriShortcutsSettingsView()
         case .workSchedule: WorkScheduleSettingsView()
-        case .deadlineCalendars:
-            SourceSelectionView(title: "Deadline-Kalender", items: calendars, defaultSelection: [],
-                                selection: $settings.deadlineCalendarIDs)
+        case .deadlineCalendars: DeviceSourcesView(kind: .deadlineCalendars, items: $calendars)
         case .travel: TravelSettingsView()
         case .mergeRules: MergeRulesView(model: environment.planning)
         case .calendarDiagnostics: CalendarDiagnosticsView(model: environment.planning)
-        case .calendars:
-            CalendarSourcesView(calendars: $calendars)
-        case .reminderLists:
-            SourceSelectionView(title: "Erinnerungslisten", items: reminderLists,
-                                defaultSelection: Set(reminderLists.map(\.id)),
-                                selection: $settings.selectedReminderListIDs,
-                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:],
-                                source: .reminders)
+        case .calendars: DeviceSourcesView(kind: .calendars, items: $calendars)
+        case .reminderLists: DeviceSourcesView(kind: .reminders, items: $reminderLists)
         case .githubProjects: GitHubProjectsPage()
         case .routines: RoutineSettingsView()
         case .bibleStudy: BibleStudySettingsView()

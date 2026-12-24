@@ -123,24 +123,40 @@ struct SourceSelectionView: View {
     }
 }
 
-struct CalendarSourcesView: View {
+/// A navigation destination can be created before the settings form reads EventKit.
+/// Observe the collection in the destination so even a direct link sees the loaded sources.
+struct DeviceSourcesView: View {
+    enum Kind { case calendars, deadlineCalendars, reminders }
+
     @Environment(AppEnvironment.self) private var environment
-    @Binding var calendars: [ListInfo]
+    let kind: Kind
+    @Binding var items: [ListInfo]
     @State private var adding = false
 
     var body: some View {
         @Bindable var settings = environment.settings
-        SourceSelectionView(title: "Kalender", items: calendars,
-                            defaultSelection: CalendarSelection.defaultSelected(calendars),
-                            selection: $settings.selectedCalendarIDs)
-            .toolbar {
-                if environment.gateway.calendarAccessState == .fullAccess {
-                    Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
+        switch kind {
+        case .deadlineCalendars:
+            SourceSelectionView(title: "Deadline-Kalender", items: items, defaultSelection: [],
+                                selection: $settings.deadlineCalendarIDs)
+        case .reminders:
+            SourceSelectionView(title: "Erinnerungslisten", items: items, defaultSelection: Set(items.map(\.id)),
+                                selection: $settings.selectedReminderListIDs,
+                                lockedIDs: settings.shoppingListID.map { [$0: "Einkaufsliste"] } ?? [:],
+                                source: .reminders)
+        case .calendars:
+            SourceSelectionView(title: "Kalender", items: items,
+                                defaultSelection: CalendarSelection.defaultSelected(items),
+                                selection: $settings.selectedCalendarIDs)
+                .toolbar {
+                    if environment.gateway.calendarAccessState == .fullAccess {
+                        Button("Kalender hinzufügen", systemImage: "plus") { adding = true }
+                    }
                 }
-            }
-            .sheet(isPresented: $adding) {
-                CalendarCreationSheet { _ in calendars = environment.gateway.calendars() }
-            }
+                .sheet(isPresented: $adding) {
+                    CalendarCreationSheet { _ in items = environment.gateway.calendars() }
+                }
+        }
     }
 }
 

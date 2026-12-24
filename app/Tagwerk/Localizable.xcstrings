@@ -38840,7 +38840,14 @@
       }
     },
     "Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events in the next 7 days. A merged event is shown once, using the copy from another calendar."
+          }
+        }
+      }
     },
     "Termine ganztägig": {
       "extractionState": "stale",
@@ -47065,7 +47072,14 @@
       }
     },
     "nicht ausgewählt": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not selected"
+          }
+        }
+      }
     },
     "nicht eingetragen": {
       "localizations": {
@@ -47972,7 +47986,14 @@
       }
     },
     "wird gelesen": {
-      "shouldTranslate": false
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Included"
+          }
+        }
+      }
     },
     "wird immer zusammengefasst": {
       "localizations": {

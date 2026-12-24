@@ -28,10 +28,26 @@ class SettingsLayoutTestCase: UITestCase {
 
 final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
     func testWorkSchedule() throws { try inspect(.workSchedule) }
-    func testDeadlineCalendars() throws { try inspect(.deadlineCalendars) }
+    func testDeadlineCalendars() throws {
+        try inspect(.deadlineCalendars)
+        let calendar = app.buttons["Demo Uni"].firstMatch
+        guard calendar.exists else { return XCTFail("Missing deadline calendar after resizing") }
+        XCTAssertTrue(calendar.isSelected)
+        _ = scrollClearOfTabBar(calendar)
+        calendar.tap()
+        eventually("The calendar is still selected") { !calendar.isSelected }
+        calendar.tap()
+        eventually("The deadline calendar was not restored") { calendar.isSelected }
+    }
     func testTravel() throws { try inspect(.travel) }
     func testMergeRules() throws { try inspect(.mergeRules) }
-    func testCalendarDiagnostics() throws { try inspect(.calendarDiagnostics) }
+    func testCalendarDiagnostics() throws {
+        try inspect(.calendarDiagnostics)
+        let summary = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                                                            "Demo Uni", "Deadline-Kalender")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(summary.label.contains("wird gelesen"))
+    }
     func testDayPlanner() throws { try inspect(.dayPlanner) }
 }
 
