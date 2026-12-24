@@ -18,7 +18,6 @@ struct ChatView: View {
     /// Sheet height; the voice mode uses half height so the calendar stays visible (SP5a).
     @State private var detent: PresentationDetent = .large
     @State private var explainingVoiceMode = false
-    @State private var proposalControlsHeight: CGFloat = 48
     /// The note card whose proposal is shown in `NoteChangeSheet`.
     @State private var noteDetail: NoteDetailRequest?
     /// The card whose sheet "Vorschlag anpassen" is open; set by "Anpassen" on a card with an editor.
@@ -294,6 +293,9 @@ struct ChatView: View {
                         Text("Der Assistent hat zu viele Schritte gebraucht und angehalten. Formuliere die Bitte genauer.")
                             .font(.caption).foregroundStyle(.secondaryText)
                     }
+                    if !voiceModeRunning, let pending = conversation?.pendingActions, !pending.isEmpty {
+                        proposalActions(pending).keepsKeyboardOnTap()
+                    }
                     // A long explanation must scroll with the conversation, leaving the input reachable.
                     if explainingVoiceMode {
                         VoiceModeExplanation(onStart: startVoiceMode, onCancel: { explainingVoiceMode = false })
@@ -307,6 +309,7 @@ struct ChatView: View {
             .onChange(of: explainingVoiceMode) { _, visible in
                 if visible { proxy.scrollTo("voiceExplanation", anchor: .top) }
             }
+            .onChange(of: assistant.composesRevision) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: conversation?.messages.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             .onChange(of: conversation?.streamingText) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .scrollDismissesKeyboard(.interactively)
@@ -412,43 +415,38 @@ struct ChatView: View {
         .background(Color.assistantAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 13))
     }
 
-    private func proposalControls(_ pending: [ToolCall]) -> some View {
-        // Assignments, note edits and goals still need individual confirmation.
+    /// Keep the group actions with the cards in the same scroll view. A second, fixed-height
+    /// scroll view between the cards and the keyboard can cut a confirmation button in half.
+    @ViewBuilder private func proposalActions(_ pending: [ToolCall]) -> some View {
         let batch = assistant.batchConfirmable.count
-        let limit: CGFloat = composing ? 144 : 224
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                ActionGridLayout {
-                    if assistant.composesRevision {
-                        revisionChip(count: pending.count)
-                    } else {
-                        reviseAllButton(count: pending.count)
-                    }
-                    if pending.count > 1 && batch > 1 { confirmAllButton(batch) }
-                }
-                if pending.count > 1,
-                   let notice = AssistantModel.singleConfirmationNotice(for: pending, me: assistant.gitHubDirectory()?.login) {
+        if pending.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                if let notice = AssistantModel.singleConfirmationNotice(for: pending, me: assistant.gitHubDirectory()?.login) {
                     Text(notice).font(.footnote).foregroundStyle(.secondaryText)
                 }
-                if assistant.composesRevision {
-                    Text(pending.count == 1
-                         ? String(localized: "Du sendest den Vorschlag mit deinen Änderungen an ChatGPT.")
-                         : String(localized: "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT."))
-                        .font(.footnote).foregroundStyle(.secondaryText)
+                ActionGridLayout {
+                    if !assistant.composesRevision { reviseAllButton(count: pending.count) }
+                    if batch > 1 { confirmAllButton(batch) }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { proposalControlsHeight = $0 }
+            .padding(.top, 6)
         }
-        // Even long confirmation notices must leave room for the input and the conversation above the keyboard.
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(proposalControlsHeight, limit))
+        if assistant.composesRevision {
+            Text(pending.count == 1
+                 ? String(localized: "Du sendest den Vorschlag mit deinen Änderungen an ChatGPT.")
+                 : String(localized: "Du sendest die offenen Vorschläge mit deinen Änderungen an ChatGPT."))
+                .font(.footnote).foregroundStyle(.secondaryText)
+        }
     }
 
     private var composer: some View {
         VStack(spacing: 6) {
             if let pending = conversation?.pendingActions, !pending.isEmpty {
-                proposalControls(pending)
+                if assistant.composesRevision {
+                    revisionChip(count: pending.count)
+                } else if pending.count == 1 {
+                    reviseAllButton(count: 1)
+                }
             }
             if let voice { VoiceNoticeRow(voice: voice) }
             if let voice, voice.isRecording {

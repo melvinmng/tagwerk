@@ -150,18 +150,22 @@ final class AssistantBatchLayoutUITests: AssistantCardUITestCase {
         let revise = app.buttons["Alle anpassen …"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: Self.timeout))
         waitUntilScreenIsStable()
-        XCTAssertTrue(revise.isHittable)
+        let input = app.textFields["chat.composer"].firstMatch
+        XCTAssertTrue(revise.isHittable && confirm.isHittable)
         XCTAssertFalse(revise.frame.intersects(confirm.frame))
+        XCTAssertLessThanOrEqual(confirm.frame.maxY, input.frame.minY)
         try Self.exportLayout(app, screen: "AX3-dark-Chat-Zwei-Vorschläge")
         revise.tap()
         waitFor("Zu allen 2 Vorschlägen")
         let cancel = app.buttons["Bezug entfernen"].firstMatch
-        let input = app.textFields["chat.composer"].firstMatch
         let keyboard = app.keyboards.firstMatch
         eventually("The keyboard must leave the revision reference and message field accessible") {
             keyboard.exists && input.isHittable && cancel.isHittable
                 && cancel.frame.maxY <= input.frame.minY && input.frame.maxY <= keyboard.frame.minY + 1
         }
+        waitUntilScreenIsStable()
+        XCTAssertTrue(confirm.exists)
+        XCTAssertLessThanOrEqual(confirm.frame.maxY, cancel.frame.minY)
         try Self.exportLayout(app, screen: "AX3-dark-Chat-Bezug")
         cancel.tap()
         XCTAssertTrue(revise.waitForExistence(timeout: Self.timeout))
