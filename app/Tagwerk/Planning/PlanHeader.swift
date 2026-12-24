@@ -185,6 +185,7 @@ struct PlanTitleButton: View {
         .accessibilityLabel(title)
         .accessibilityValue(caption.capitalized)
         .accessibilityHint("Datum wählen")
+        .accessibilityShowsLargeContentViewer { Text(title) }
         .accessibilityAddTraits(.isHeader)
         .popover(isPresented: $picking) {
             DateJumpPopover(selected: model.anchor, today: model.today, calendar: model.calendar, todayTitle: "Heute",

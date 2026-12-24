@@ -274,6 +274,7 @@ struct DayView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     summary(plan)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .buttonStyle(.borderless)
                 .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 .listRowBackground(Color.clear)
@@ -305,6 +306,7 @@ struct DayView: View {
                          menuActions: plannedActions)
         }
         .listSectionSpacing(.compact)
+        .contentMargins(.top, 0, for: .scrollContent)
         .contentMargins(.bottom, 28, for: .scrollContent)
         .modifier(NowListBehavior(model: model, day: plan.day, tick: $nowTick, readingAnchor: readingAnchor,
                                   isEnabled: !isPreview,
@@ -368,6 +370,7 @@ struct CapacityCard: View {
             details
             if !plan.isPast && !plan.capacity.isDayOff {
                 DayPlanBar(plan: plan)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)

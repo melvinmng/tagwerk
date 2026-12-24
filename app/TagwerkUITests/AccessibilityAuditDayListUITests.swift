@@ -140,6 +140,25 @@ final class AccessibilityAuditDayListLargeTextUITests: DayListAuditCase {
         ["-TagwerkUITestTextSize", "accessibility5", "-TagwerkUITestDark"] + AuditAllowlist.fixedClockArguments
     }
 
+    func testLargestTypeGivesEachPlanningActionItsOwnSpace() throws {
+        showDayList()
+        let plan = app.buttons[AccessibilityID.DayPlanner.plan].firstMatch
+        dragUntilClearOfBars(plan, towardsTopWhileAbsent: true, what: "Plan the day")
+        let top = controlRowBottom - app.navigationBars.firstMatch.frame.maxY + 12
+        dragPage(toPlace: plan, atTopBelowNavigationBar: top)
+        let signIn = app.buttons["planning.signIn"].firstMatch
+        let note = app.descendants(matching: .any)[AccessibilityID.DayPlanner.note].firstMatch
+        XCTAssertTrue(isClearOfBars(plan) && isClearOfBars(signIn))
+        XCTAssertTrue(note.exists)
+        try Self.exportLayout(app, screen: "AX5-dark-Planen-Liste-Planungsarten")
+        // The German sign-in title takes several lines at AX5. A 44-point row
+        // puts its first and last lines over the other action and the hint.
+        XCTAssertGreaterThan(plan.frame.height, 50)
+        XCTAssertGreaterThan(signIn.frame.height, plan.frame.height + 40)
+        XCTAssertGreaterThanOrEqual(signIn.frame.minY, plan.frame.maxY)
+        XCTAssertGreaterThanOrEqual(note.frame.minY, signIn.frame.maxY - 1)
+    }
+
     func testAuditDayListLargestTextAndDark() throws {
         showDayList()
         alignSchedule()

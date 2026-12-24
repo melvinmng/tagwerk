@@ -92,6 +92,7 @@ struct DayPlanBar: View {
             }
             if showNote && grouped { planningNote }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var planningNote: some View {

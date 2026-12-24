@@ -355,8 +355,8 @@ final class PlanningChoicesUITests: DayPlannerUITestCase {
         try Self.exportLayout(app, screen: screen)
         let ruleFrame = planButton.frame
         let assistantFrame = assistant.frame
-        XCTAssertGreaterThanOrEqual(ruleFrame.height, 44)
-        XCTAssertGreaterThanOrEqual(assistantFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(ruleFrame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(assistantFrame.height, Self.minimumTapTarget)
         XCTAssertFalse(ruleFrame.intersects(assistantFrame))
         if stacked {
             XCTAssertGreaterThanOrEqual(assistantFrame.minY, ruleFrame.maxY)
