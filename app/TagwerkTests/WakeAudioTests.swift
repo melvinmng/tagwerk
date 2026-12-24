@@ -14,9 +14,9 @@ private final class WakeTestAudio: WakeAudioOutput {
     var microphones: [Bool] = []
     var resets = 0
     var stops = 0
-    var lowered: (@MainActor @Sendable () -> Void)?
+    var lowered: (@MainActor @Sendable (TimeInterval) -> Void)?
 
-    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable (TimeInterval) -> Void) {
         self.lowered = lowered
     }
 
@@ -144,21 +144,57 @@ struct WakeAudioTests {
         #expect(!ringer.quiet)
     }
 
+    @Test func lateVolumeNotificationsCannotRestartAnExpiredOrCancelledPause() throws {
+        let audio = WakeTestAudio()
+        let ringer = WakeRinger(output: audio, now: { audio.time })
+        ringer.start(WakeRun(plan: WakePlan()), microphone: false) { _ in }
+        defer { ringer.stop() }
+        let lowered = try #require(audio.lowered)
+
+        ringer.silenceBriefly()
+        audio.time = 4.99
+        audio.outputVolume = 0.6
+        // Both the next poll and the notification arrive after the deadline.
+        audio.time = 5.01
+        ringer.tick()
+        #expect(!ringer.quiet)
+        lowered(4.99)
+        #expect(!ringer.quiet)
+        #expect((audio.signals.last?.level ?? 0) > 0)
+
+        audio.time = 7
+        audio.outputVolume = 0.5
+        lowered(7)
+        #expect(ringer.remaining == 5)
+        audio.time = 8
+        audio.outputVolume = 0.4
+        ringer.resume()
+        lowered(7.99)
+        #expect(!ringer.quiet)
+        #expect((audio.signals.last?.level ?? 0) > 0)
+
+        // A later, separate press must still pause the same run.
+        audio.time = 9.25
+        audio.outputVolume = 0.3
+        lowered(9)
+        #expect(ringer.remaining == 4.75)
+    }
+
     @Test func anImmediateVolumeChangeCannotMuteAnotherAlarmAfterCompletion() throws {
         let audio = WakeTestAudio()
         let ringer = WakeRinger(output: audio, now: { audio.time })
         ringer.start(WakeRun(plan: WakePlan()), microphone: false) { _ in }
         let lowered = try #require(audio.lowered)
-        lowered()
+        lowered(audio.time)
         #expect(ringer.remaining == 5)
         audio.time = 3
-        lowered()
+        lowered(audio.time)
         ringer.tick()
         #expect(ringer.remaining == 2)
         ringer.stop()
         ringer.start(WakeRun(plan: WakePlan()), microphone: false) { _ in }
         defer { ringer.stop() }
-        lowered()
+        lowered(audio.time)
         #expect(!ringer.quiet)
     }
 

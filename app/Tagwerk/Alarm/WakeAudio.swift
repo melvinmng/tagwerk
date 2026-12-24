@@ -28,7 +28,7 @@ struct WakeSignal: Equatable {
 @MainActor
 protocol WakeAudioOutput: AnyObject {
     var outputVolume: Float { get }
-    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void)
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable (TimeInterval) -> Void)
     func play(_ signal: WakeSignal, microphone: Bool) throws
     func reset()
     func stop()
@@ -46,11 +46,13 @@ final class AlarmAudioOutput: WakeAudioOutput {
         return session.isOutputMuted ? 0 : session.outputVolume
     }
 
-    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable (TimeInterval) -> Void) {
         let session = AVAudioSession.sharedInstance()
         observation = session.observe(\.outputVolume, options: [.old, .new]) { _, change in
             guard let before = change.oldValue, let after = change.newValue, after < before else { return }
-            Task { @MainActor in lowered() }
+            // Account for delivery delays while the main actor is busy with a challenge.
+            let observedAt = WakeRinger.timestamp()
+            Task { @MainActor in lowered(observedAt) }
         }
     }
 

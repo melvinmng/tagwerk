@@ -13,7 +13,7 @@ final class UITestWakeSystem: WakeScheduling, WakeAudioOutput {
     private var preparingAt: Date?
     private var requestedRecovery = false
     private var simulateDecrease = false
-    @ObservationIgnored private var volumeLowered: (@MainActor @Sendable () -> Void)?
+    @ObservationIgnored private var volumeLowered: (@MainActor @Sendable (TimeInterval) -> Void)?
     private(set) var outputVolume: Float = 0.8
     var recoveryCleared: Bool { requestedRecovery && alarms.isEmpty }
 
@@ -30,7 +30,7 @@ final class UITestWakeSystem: WakeScheduling, WakeAudioOutput {
     }
     func cancel(_ id: UUID) throws { alarms.removeValue(forKey: id) }
 
-    func observeVolume(_ lowered: @escaping @MainActor @Sendable () -> Void) {
+    func observeVolume(_ lowered: @escaping @MainActor @Sendable (TimeInterval) -> Void) {
         volumeLowered = lowered
     }
 
@@ -39,7 +39,7 @@ final class UITestWakeSystem: WakeScheduling, WakeAudioOutput {
         guard simulateDecrease, let volumeLowered else { return }
         simulateDecrease = false
         outputVolume = 0.6
-        volumeLowered()
+        volumeLowered(WakeRinger.timestamp())
     }
 
     func play(_ signal: WakeSignal, microphone: Bool) throws {}

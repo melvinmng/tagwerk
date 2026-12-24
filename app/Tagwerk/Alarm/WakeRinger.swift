@@ -15,6 +15,7 @@ final class WakeRinger {
     private var microphone = false
     private var previousVolume: Float?
     private var resumeAt: TimeInterval?
+    private var lastResume: TimeInterval?
     private var interrupted = false
     @ObservationIgnored private var updating = false
     private var status: Status?
@@ -50,9 +51,11 @@ final class WakeRinger {
         if delay > 0 { resumeAt = now() + delay }
         tick()
         let id = run.id
-        output?.observeVolume { [weak self] in
-            guard let self, self.runID == id, !self.interrupted else { return }
-            self.silenceBriefly()
+        output?.observeVolume { [weak self] observedAt in
+            guard let self, self.runID == id, !self.interrupted, self.resumeAt == nil else { return }
+            if let lastResume = self.lastResume, observedAt <= lastResume { return }
+            self.resumeAt = observedAt + WakeSignal.quietDuration
+            self.tick()
         }
         ticker = Task { [weak self] in
             while !Task.isCancelled {
@@ -77,7 +80,9 @@ final class WakeRinger {
     }
 
     func resume() {
+        lastResume = now()
         resumeAt = nil
+        previousVolume = nil
         tick()
     }
 
@@ -99,7 +104,6 @@ final class WakeRinger {
         updating = true
         defer { updating = false }
         let time = now()
-        if let deadline = resumeAt, time >= deadline { resumeAt = nil }
         if let output, !interrupted {
             let volume = output.outputVolume
             // iOS reports the changed volume, not which key or control changed it.
@@ -107,6 +111,12 @@ final class WakeRinger {
                 resumeAt = time + WakeSignal.quietDuration
             }
             previousVolume = volume
+        }
+        // Consume any change since the preceding sample within the existing pause.
+        // Expiring first could turn its final 125 ms into another five seconds.
+        if let deadline = resumeAt, time >= deadline {
+            resumeAt = nil
+            lastResume = time
         }
         let left = max(0, (resumeAt ?? time) - time)
         if left != remaining { remaining = left }
@@ -144,6 +154,7 @@ final class WakeRinger {
         runID = nil
         interrupted = false
         resumeAt = nil
+        lastResume = nil
         previousVolume = nil
         status = nil
         remaining = 0
