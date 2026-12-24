@@ -456,6 +456,7 @@ enum AccessibilityID {
     enum DayPlanner {
         static let deadlines = "planning.day.deadlines"
         static let allDay = "planning.day.allDay"
+        static let tomorrow = "planning.day.tomorrow"
         static let capacity = "dayPlanner.capacity"
         static let nextEvent = "dayPlanner.nextEvent"
         /// "Tag planen" of the capacity card: the only button that starts the rule-based planner.

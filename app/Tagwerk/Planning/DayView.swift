@@ -454,6 +454,7 @@ struct CapacityCard: View {
 /// Keep the evening shortcuts together, separate from the two ways of proposing a day plan.
 private struct DayRoutineLinks: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: PlanningModel
     let plan: DayPlan
 
@@ -463,14 +464,14 @@ private struct DayRoutineLinks: View {
         if model.eveningEntry != nil || leftovers || wrapUp {
             VStack(alignment: .leading, spacing: 6) {
                 if let entry = model.eveningEntry {
-                    eveningLine(entry).frame(minHeight: 44)
+                    eveningLine(entry)
                     if leftovers || wrapUp { Divider() }
                 }
                 if leftovers {
                     LeftoverLine(count: model.openFromToday.count) { environment.routines.openLeftover() }
                     if wrapUp { Divider() }
                 }
-                if wrapUp { wrapUpLine.frame(minHeight: 44) }
+                if wrapUp { wrapUpLine }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -478,53 +479,52 @@ private struct DayRoutineLinks: View {
         }
     }
 
-    /// "🛏 Tagesabschluss · Schlafzeit 23:00 · Checkliste 0 von 3 ›", independent of "Morgen planen"; after "Abschließen"
-    /// with a checkmark. Opens the sheet; nothing is written by looking at it.
     private var wrapUpLine: some View {
         let routines = environment.routines
         let isDone = routines.eveningLine?.isDone == true
-        return Button {
+        return shortcut(title: String(localized: "Tagesabschluss"), detail: routines.captureEveningDetail(routines.eveningDay),
+                        icon: isDone ? "checkmark.circle.fill" : "bed.double", tint: isDone ? .green : .accentColor) {
             routines.openEvening()
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : "bed.double")
-                    .foregroundStyle(isDone ? Color.green : Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Tagesabschluss").font(.subheadline.weight(.semibold))
-                    Text(routines.captureEveningDetail(routines.eveningDay)).font(.caption).foregroundStyle(.secondaryText)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
-            }
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .accessibilityHint("Öffnet den Tagesabschluss")
     }
 
-    /// "☾ Morgen planen · Do. 19. Nov. · 3 h 15 frei · 2 von heute übrig" (MP2): a tap only shows that day;
-    /// nothing is sent.
+    /// The shortcut only shows the next planning day. A separate action starts planning.
     private func eveningLine(_ entry: PlanningModel.EveningEntry) -> some View {
-        Button {
+        let title = DayPanelText.eveningTitle(day: entry.day, today: model.today, calendar: model.calendar)
+        let detail = DayPanelText.eveningDetail(day: entry.day, freeMinutes: entry.freeMinutes, leftCount: entry.leftCount,
+                                               calendar: model.calendar)
+        return shortcut(title: title, detail: detail, icon: "moon.stars") {
             model.jump(to: entry.day)
-        } label: {
+        }
+        .accessibilityIdentifier(AccessibilityID.DayPlanner.tomorrow)
+    }
+
+    private func shortcut(title: String, detail: String, icon: String, tint: Color = .accentColor,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: "moon.stars").foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(DayPanelText.eveningTitle(day: entry.day, today: model.today, calendar: model.calendar))
-                        .font(.subheadline.weight(.semibold))
-                    Text(DayPanelText.eveningDetail(day: entry.day, freeMinutes: entry.freeMinutes, leftCount: entry.leftCount,
-                                                    calendar: model.calendar))
-                        .font(.caption).foregroundStyle(.secondaryText)
+                if !typeSize.isAccessibilitySize {
+                    Image(systemName: icon).foregroundStyle(tint).accessibilityHidden(true)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondaryText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(detail).font(.caption).foregroundStyle(.secondaryText)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(.secondaryText)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityHidden(true)
             }
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
-
 }
 
 /// Below the timeline: planned tasks (list mode), "Heute offen, nicht zugeordnet" and "Überfällig"
