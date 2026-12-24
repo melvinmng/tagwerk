@@ -349,15 +349,13 @@ struct TaskListView: View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
-                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item)) {
+                waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
             if isWritable(item) { Task { await model.complete(item.id) } } else { showsOfflineInfo = true }
         }
         .modifier(ListReadingRow(scope: model.filter, rowID: item.id, anchor: readingAnchor))
         .tag(item.id)
         .id(item.id)
         .listRowBackground(model.highlightedTaskID == item.id ? Color.accentColor.opacity(0.25) : nil)
-        .onTapGesture { openOrSelect(item) }
-        .accessibilityAction(.default) { openOrSelect(item) }
         .contextMenu {
             TaskContextMenu(item: item, actions: menuActions(for: item))
         }

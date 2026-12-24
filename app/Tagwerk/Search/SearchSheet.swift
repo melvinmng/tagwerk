@@ -582,13 +582,9 @@ struct SearchSheet: View {
             SearchTaskRow(item: item, match: match, now: now, calendar: calendar,
                           isReadOnly: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
                           reminderMark: environment.taskList.reminderMarks[item.id.key],
-                          waiting: environment.taskList.waitingBadge(for: item)) { complete(item) }
-                .contentShape(Rectangle())
-                .onTapGesture { open(item) }
-                .accessibilityAction(.default) { open(item) }
+                          waiting: environment.taskList.waitingBadge(for: item), onOpen: { open(item) }) { complete(item) }
                 .contextMenu { taskMenu(item) }
-                .accessibilityAddTraits(.isButton)
-                .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item),
+                .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item).filter { $0 != .complete },
                                                          isPlanned: environment.planning.plannedInfo(for: item.id).day != nil,
                                                          isFocusRunning: environment.focus.isRunning,
                                                          actions: taskMenuActions(item)))

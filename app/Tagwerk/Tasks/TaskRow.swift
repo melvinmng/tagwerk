@@ -64,6 +64,7 @@ struct TaskRow: View {
     var waitingActions: WaitingRowActions?
     /// Title with highlighted passages (search); replaces the plain title, the issue number stays in front.
     var titleText: AttributedString?
+    let onOpen: () -> Void
     let onComplete: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -72,42 +73,41 @@ struct TaskRow: View {
     var body: some View {
         let completionWidth: CGFloat = stacked ? 32 : 24
         let gap: CGFloat = 12
-        TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil, inset: completionWidth + gap) {
-            HStack(alignment: .top, spacing: gap) {
-                Button(action: onComplete) {
-                    Image(systemName: isReadOnly ? "circle.dashed" : "circle")
-                        .font(.title3)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .foregroundStyle(.secondaryText)
-                        .opacity(isReadOnly ? 0.45 : 1)
-                        .touchTargetLabel()
-                }
-                .buttonStyle(.plain)
-                .fixedSize()
-                .touchTargetInset(horizontal: (44 - completionWidth) / 2, vertical: stacked ? 0 : 9)
-                .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
-
+        // The row and the completion circle have independent hit regions. A nested
+        // button could become the row's activation target when its details wrapped.
+        Button(action: onOpen) {
+            TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil, inset: completionWidth + gap) {
                 titleLine
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: stacked ? 44 : 26, alignment: .topLeading)
+                    .padding(.leading, completionWidth + gap)
+                details
+                priorityMark
             }
-            details
-            priorityMark
+            .frame(minHeight: 44, alignment: .top)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: 44, alignment: .top)
-        .contentShape(Rectangle())
-        // One element per row (screen reader, Voice Control, audit): the circle, due date, priority and list were
-        // separate elements. The circle stays a button for touch; "Erledigt" is an action of the row.
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
         .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
                                                            reminderMark: reminderMark, waiting: waiting?.spoken))
-        .accessibilityAddTraits(.isButton)
-        // The first button is the completion circle. The row itself must open the
-        // task even if the title and metadata grow to several lines.
-        .accessibilityActivationPoint(.center)
         .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
         .waitingRowActions(waitingActions)
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
+        .overlay(alignment: .topLeading) {
+            Button(action: onComplete) {
+                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
+                    .font(.title3)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(.secondaryText)
+                    .opacity(isReadOnly ? 0.45 : 1)
+                    .touchTargetLabel()
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .touchTargetInset(horizontal: (44 - completionWidth) / 2, vertical: stacked ? 0 : 9)
+            // Expose completion once as a named action on the task.
+            .accessibilityHidden(true)
+        }
     }
 
     @ViewBuilder private var details: some View {

@@ -34,6 +34,23 @@ final class SearchUITests: UITestCase {
         try Self.exportLayout(app, screen: "AX3-dark-Suche-Aufgabe geöffnet")
     }
 
+    func testLargeTextCircleCompletesOnlyTheTaskAndUndoRestoresIt() throws {
+        openSearch(typing: "Karteikarten\n")
+        let row = app.buttons[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        eventually("The task did not appear") { row.exists && row.isHittable }
+        waitUntilScreenIsStable()
+        // The circle is a touch control. VoiceOver has a named action on the same row.
+        row.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 16, dy: 22)).tap()
+        let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
+        guard undo.waitForExistence(timeout: Self.timeout) else { return XCTFail("No undo after tapping the circle") }
+        XCTAssertFalse(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.exists)
+        undo.tap()
+        eventually("The task did not return to today") {
+            row.exists && row.label.contains("heute") && !undo.exists
+        }
+        try Self.exportLayout(app, screen: "AX3/dark Suche › Kreis und Rückgängig")
+    }
+
     func testSearchFindsTaskAndOpensIt() throws {
         // The magnifier of "Planen"; "Karteikarten" is a task of the demo data.
         openSearch(typing: "Karteikarten")

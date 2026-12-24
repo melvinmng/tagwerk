@@ -97,15 +97,20 @@ struct SearchTaskRow: View {
     var reminderMark: ReminderMark?
     /// The waiting mark of the task, so a hit says that the task waits.
     var waiting: WaitingBadge?
+    let onOpen: () -> Void
     let onComplete: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             TaskRow(item: item, section: section(for: item, now: now, calendar: calendar), now: now, calendar: calendar,
                     isReadOnly: isReadOnly, reminderMark: reminderMark, waiting: waiting,
-                    titleText: SearchTexts.highlighted(item.title, ranges: match.titleRanges), onComplete: onComplete)
+                    titleText: SearchTexts.highlighted(item.title, ranges: match.titleRanges), onOpen: onOpen, onComplete: onComplete)
             if let snippet = match.snippet {
-                SearchSnippetLine(snippet: snippet).padding(.leading, 34)
+                SearchSnippetLine(snippet: snippet)
+                    .padding(.leading, 34)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: onOpen)
             }
         }
     }
