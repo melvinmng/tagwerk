@@ -950,12 +950,20 @@ enum AuditAllowlist {
     /// attempt are dropped, so no finding is lost or counted twice. An attempt starts only when the app answers quickly again
     /// (`UITestCase.waitUntilAppAnswersQuickly`): the audit that ran out of time may still be working in the app, and a second one on
     /// top of it makes both slower (in two of the three runs the runner or the whole simulator hung after the repeated attempts).
-    /// A screenshot that timed out inside the audit is handled the same way. Every other error, and a timeout in the last attempt,
-    /// still fails the test.
+    /// Run 51477043274 exhausted all three attempts with both resizing checks together.
+    /// After a timeout, retry those checks individually within the remaining attempt count.
+    /// A screenshot timeout is handled the same way. All other errors and final timeouts fail the test.
     private static func runAudit(_ app: XCUIApplication, for auditTypes: XCUIAccessibilityAuditType,
                                  attempts: Int = 3, collect: (XCUIAccessibilityAuditIssue) -> Void) throws {
+        // A resize pass can still be changing the list after XCTest has returned -56.
+        // In 51477043274 snapshots of 0.44–1.40 s met the usual 1.5 s limit even
+        // though the following Dynamic Type pass ran out of time again.
+        func waitForRetry(_ pass: XCUIAccessibilityAuditType) {
+            let resizes = !pass.intersection([.dynamicType, .textClipped]).isEmpty
+            UITestCase.waitUntilAppAnswersQuickly(app, threshold: resizes ? 0.35 : 1.5)
+        }
         for attempt in 1...attempts {
-            if attempt > 1 { UITestCase.waitUntilAppAnswersQuickly(app) }
+            if attempt > 1 { waitForRetry(auditTypes) }
             var issues: [XCUIAccessibilityAuditIssue] = []
             let started = Date()
             do {
@@ -965,6 +973,14 @@ enum AuditAllowlist {
                 }
             } catch where isAuditTimeout(error) && attempt < attempts {
                 print("Accessibility audit timed out after \(seconds(since: started)) s (attempt \(attempt) of \(attempts), \(describe(auditTypes)), \(UITestCase.hostLoad()), \(describe(error))), running it again")
+                let passes = AuditRetry.passes(for: auditTypes)
+                if passes.count > 1 {
+                    for pass in passes {
+                        waitForRetry(pass)
+                        try runAudit(app, for: pass, attempts: attempts - attempt, collect: collect)
+                    }
+                    return
+                }
                 continue
             } catch {
                 if isAuditTimeout(error) {
