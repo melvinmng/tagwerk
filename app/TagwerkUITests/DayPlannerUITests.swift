@@ -140,7 +140,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         XCTAssertFalse(placement("E-Mails beantworten").exists, "A placement appeared without a tap")
         let link = app.buttons["planning.signIn"].firstMatch
         guard revealForTap(link) else { return }
-        XCTAssertGreaterThanOrEqual(link.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTapTarget)
         XCTAssertLessThanOrEqual(abs(planButton.frame.width - link.frame.width), 2)
         XCTAssertFalse(planButton.frame.intersects(link.frame))
         let note = element(AccessibilityID.DayPlanner.note)
@@ -194,7 +194,7 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         for button in [planButton, undoButton] {
             // XCUI derives the height from fractional screen coordinates.
             let height = button.frame.height
-            XCTAssertGreaterThanOrEqual(height, 44 - 0.001)
+            XCTAssertGreaterThanOrEqual(height, Self.minimumTapTarget)
             XCTAssertLessThanOrEqual(height, 48 + 0.001)
         }
         undoButton.tap()

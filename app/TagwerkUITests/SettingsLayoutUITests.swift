@@ -52,7 +52,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         try inspect(.reminderLists)
         let list = app.buttons["Demo Aufgaben"].firstMatch
         let previous = list.isSelected
-        XCTAssertGreaterThanOrEqual(list.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(list.frame.height, Self.minimumTapTarget)
         list.tap()
         eventually("The reminder source did not toggle") { list.isSelected != previous }
         list.tap()
@@ -85,7 +85,7 @@ final class SourceSettingsLayoutUITests: SettingsLayoutTestCase {
         }
         let restore = app.buttons["Wiederherstellen"].firstMatch
         dragUntilClearOfBars(restore, towardsTopWhileAbsent: false, what: "Restore")
-        XCTAssertGreaterThanOrEqual(restore.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(restore.frame.height, Self.minimumTapTarget)
         waitUntilScreenIsStable()
         try AuditAllowlist.audit(app, screen: "AX5/dark Datensicherung › Aktionen", for: [.textClipped])
 

@@ -57,8 +57,8 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         let choose = app.buttons["deadline.reassign"].firstMatch
         let remove = app.buttons["deadline.removeMark"].firstMatch
         scrollTo(choose)
-        XCTAssertGreaterThanOrEqual(choose.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(choose.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(remove.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(choose.frame.intersects(remove.frame))
         choose.tap()
         XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
@@ -103,8 +103,8 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertGreaterThan(title.frame.width, app.frame.width * 0.6)
         XCTAssertLessThan(slot.frame.maxY, min(accept.frame.minY, dismiss.frame.minY))
         XCTAssertFalse(accept.frame.intersects(dismiss.frame))
-        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(dismiss.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(accept.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(dismiss.frame.height, Self.minimumTapTarget)
     }
 
     func testCompleteProposalCanBeReviewedBeforeAcceptance() throws {
@@ -116,7 +116,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         // There is no "Nicht eingeplant" link for a plan that fits. The summary still opens all proposals.
         let results = onScreenElement("planning.results", revealingByScrollingUp: true)
         XCTAssertTrue(results.label.contains("1 Vorschlag"))
-        XCTAssertGreaterThanOrEqual(results.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(results.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Vollständig eingeplant")
         results.tap()
         XCTAssertTrue(app.navigationBars["Ergebnis der Planung"].waitForExistence(timeout: Self.timeout))
@@ -126,8 +126,8 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         let accept = app.buttons[AccessibilityID.DayPlanner.detailAccept].firstMatch
         let discard = app.buttons[AccessibilityID.DayPlanner.detailReject].firstMatch
         XCTAssertTrue(accept.isHittable && discard.isHittable)
-        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(discard.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(accept.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(discard.frame.height, Self.minimumTapTarget)
         XCTAssertLessThan(accept.frame.maxX, discard.frame.minX)
         try AuditAllowlist.audit(app, screen: "Planen › Einzelner Vorschlag", for: [.textClipped])
         let field = app.textFields["followUp.message"].firstMatch
@@ -199,7 +199,7 @@ final class AgendaToolsLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertGreaterThan(deadline.frame.height, 60)
         let action = app.buttons["Termin zuordnen"].firstMatch
         XCTAssertTrue(action.isHittable)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(action.frame.height, Self.minimumTapTarget)
         action.tap()
         XCTAssertTrue(app.navigationBars["Termin wählen"].waitForExistence(timeout: Self.timeout))
     }
@@ -259,7 +259,7 @@ final class CaptureToolsLayoutUITests: SecondaryLayoutTestCase {
         eventually("The workout type did not update") { activity.value as? String == "Wandern" }
         let calories = app.textFields["Kalorien (optional)"].firstMatch
         scrollTo(calories)
-        XCTAssertGreaterThanOrEqual(calories.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(calories.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Training › Kalorien bei großer Schrift")
     }
 
@@ -282,8 +282,8 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         } + [next]
         for (index, tool) in tools.enumerated() {
             XCTAssertTrue(tool.isHittable)
-            XCTAssertGreaterThanOrEqual(tool.frame.width, 44)
-            XCTAssertGreaterThanOrEqual(tool.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(tool.frame.width, Self.minimumTapTarget)
+            XCTAssertGreaterThanOrEqual(tool.frame.height, Self.minimumTapTarget)
             if index > 0 { XCTAssertLessThanOrEqual(tools[index - 1].frame.maxX, tool.frame.minX + 0.5) }
         }
         let header = app.descendants(matching: .any)[AccessibilityID.NoteEditor.tableCell(row: 0, column: 0)].firstMatch
@@ -315,7 +315,7 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         for (index, day) in days.enumerated() {
             guard day.exists else { return XCTFail("Missing day \(index)") }
             XCTAssertGreaterThanOrEqual(day.frame.width, 43.5)
-            XCTAssertGreaterThanOrEqual(day.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(day.frame.height, Self.minimumTapTarget)
             XCTAssertLessThanOrEqual(day.frame.height, 120, "Sparse weeks must not leave the chart mostly empty")
             if index > 0 { XCTAssertLessThanOrEqual(days[index - 1].frame.maxX, day.frame.minX + 0.5) }
         }
@@ -355,7 +355,7 @@ final class ModuleToolsLayoutUITests: SecondaryLayoutTestCase {
         dragUntilClearOfBars(project, towardsTopWhileAbsent: false, what: "Project")
         waitUntilScreenIsStable()
         let height = project.frame.height
-        XCTAssertGreaterThanOrEqual(height, 44)
+        XCTAssertGreaterThanOrEqual(height, Self.minimumTapTarget)
         project.tap()
         eventually("The project row must announce its selection") { project.isSelected }
         waitUntilScreenIsStable()
@@ -479,7 +479,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         let microphone = app.buttons["Sprechen"].firstMatch
         let input = app.textFields["Nachricht …"].firstMatch
         XCTAssertTrue(microphone.waitForExistence(timeout: Self.timeout))
-        XCTAssertGreaterThanOrEqual(microphone.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(microphone.frame.height, Self.minimumTapTarget)
         XCTAssertEqual(microphone.frame.midY, input.frame.midY, accuracy: 3)
         onScreen(label: "Sprechmodus starten").tap()
         let cancel = app.buttons["Abbrechen"].firstMatch
@@ -488,7 +488,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus")
         scrollTo(cancel)
         XCTAssertTrue(app.textFields["Nachricht …"].firstMatch.isHittable)
-        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "AX3-dark-Chat-Sprechmodus-Aktionen")
         cancel.tap()
         waitUntilGone(cancel)
@@ -511,7 +511,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         let replace = app.buttons["restore.replace"].firstMatch
         scrollTo(replace)
         XCTAssertLessThanOrEqual(protect.frame.maxY, replace.frame.minY)
-        XCTAssertGreaterThanOrEqual(protect.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(protect.frame.height, Self.minimumTapTarget)
         try AuditAllowlist.audit(app, screen: "Details › Wiederherstellung vor dem Ersetzen", for: [.textClipped])
     }
 
@@ -524,7 +524,7 @@ final class PrivacyLayoutUITests: SecondaryLayoutTestCase {
         XCTAssertLessThanOrEqual(password.frame.maxY, repeatField.frame.minY)
         scrollTo(action)
         XCTAssertFalse(action.isEnabled)
-        XCTAssertGreaterThanOrEqual(action.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(action.frame.height, Self.minimumTapTarget)
     }
     func testChangePassword() throws { try inspect("changePassword", title: "Neues Passwort", largeText: true) }
     func testFinanceIntro() throws { try inspect("financeIntro", title: "Finanzen") }

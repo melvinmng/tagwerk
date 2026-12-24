@@ -573,7 +573,9 @@ struct SearchSheet: View {
                           isReadOnly: environment.taskList.sourceStates[item.id.source]?.isOffline == true,
                           reminderMark: environment.taskList.reminderMarks[item.id.key],
                           waiting: environment.taskList.waitingBadge(for: item)) { complete(item) }
+                .contentShape(Rectangle())
                 .onTapGesture { open(item) }
+                .accessibilityAction(.default) { open(item) }
                 .contextMenu { taskMenu(item) }
                 .accessibilityAddTraits(.isButton)
                 .modifier(SearchTaskAccessibilityActions(entries: taskMenuEntries(item),

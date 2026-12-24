@@ -30,7 +30,7 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         for button in [read, copy] {
             XCTAssertTrue(button.waitForExistence(timeout: Self.timeout))
             // The accessibility frame is reconstructed from fractional screen coordinates.
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001)
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget)
         }
         XCTAssertFalse(read.frame.intersects(copy.frame))
         XCTAssertFalse(app.buttons["Alle anpassen …"].firstMatch.exists)
@@ -73,8 +73,8 @@ final class AssistantCardLargeTextUITests: AssistantCardUITestCase {
         for (name, button) in [("Verwerfen", decline), ("Anpassen", adjust), ("Bestätigen", confirm)] {
             XCTAssertGreaterThanOrEqual(button.frame.minX, screen.minX, "\(name) leaves the screen on the left")
             XCTAssertLessThanOrEqual(button.frame.maxX, screen.maxX + 1, "\(name) leaves the screen on the right")
-            XCTAssertGreaterThanOrEqual(button.frame.width, 44, "\(name) is too narrow")
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(name) is too short")
+            XCTAssertGreaterThanOrEqual(button.frame.width, Self.minimumTapTarget, "\(name) is too narrow")
+            XCTAssertGreaterThanOrEqual(button.frame.height, Self.minimumTapTarget, "\(name) is too short")
         }
         XCTAssertLessThanOrEqual(decline.frame.maxY, adjust.frame.minY + 1)
         // "Bestätigen" in its own row below the other two (they may share a row or wrap themselves).
@@ -125,8 +125,8 @@ final class AssistantReviseAllUITests: AssistantCardUITestCase {
         waitUntilScreenIsStable()
         let cancel = app.buttons["Bezug entfernen"].firstMatch
         XCTAssertTrue(cancel.isHittable)
-        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(cancel.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(cancel.frame.width, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Chat › Vorschlag im Chat anpassen")
         let field = app.textFields["Nachricht …"].firstMatch
         field.tap()

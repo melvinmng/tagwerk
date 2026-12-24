@@ -25,7 +25,7 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
     func testAuditWaitingListLargestTextAndDark() throws {
         openTasks()
         expandWaiting()
-        XCTAssertGreaterThanOrEqual(waitingHeader.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(waitingHeader.frame.height, Self.minimumTapTarget)
         let logo = taskOnScreen("Logo-Varianten")
         XCTAssertTrue(logo.label.contains("Mira"))
         XCTAssertTrue(logo.label.contains("nachfassen"))

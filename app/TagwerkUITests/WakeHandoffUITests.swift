@@ -21,7 +21,7 @@ final class WakeHandoffUITests: UITestCase {
         eventually(timeout: 12, "The handoff pause did not end") {
             control.label == "5 s Ruhe" && status.label.contains("Tonstufe")
         }
-        XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(control.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Wecker › Bestätigung")
         control.tap()
         eventually("Pause did not start") { control.label == "Ton an" && status.label.contains("Ton in") }

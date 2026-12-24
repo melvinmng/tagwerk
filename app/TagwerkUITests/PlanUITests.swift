@@ -159,7 +159,7 @@ final class PlanUITests: UITestCase {
         let automatic = app.buttons["Automatisch"].firstMatch
         let fixed = app.buttons["Feste Dauer"].firstMatch
         XCTAssertTrue(automatic.isSelected)
-        XCTAssertGreaterThanOrEqual(fixed.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(fixed.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Fahrzeit")
         fixed.tap()
         eventually("A fixed duration should replace automatic travel") { fixed.isSelected && !automatic.isSelected }

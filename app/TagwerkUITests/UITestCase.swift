@@ -23,6 +23,10 @@ class UITestCase: XCTestCase {
     /// Default wait for an element that the app shows after some work.
     static let timeout: TimeInterval = 10
 
+    /// Snapshot coordinates can subtract to 43.99999999999997 for an exact 44-point target.
+    /// Only tolerate floating-point noise, far less than a single physical pixel.
+    static let minimumTapTarget: CGFloat = 44 - 0.001
+
     /// Pins the time of day of the app to the morning (the date stays today's; see `UITestMode.now`). Tests that depend on the
     /// time (the hour grid scrolls to "now", a new time block starts at the next full hour) use it, so they give the same result
     /// at every hour of the day, also shortly before midnight, when the next full hour is already the next day.

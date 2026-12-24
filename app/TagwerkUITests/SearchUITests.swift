@@ -22,7 +22,13 @@ final class SearchUITests: UITestCase {
         XCTAssertGreaterThan(hit.frame.midY, filter.frame.maxY)
         try Self.exportLayout(app, screen: "AX3-dark-Suche-Treffer")
         hit.tap()
-        XCTAssertTrue(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.waitForExistence(timeout: Self.timeout))
+        let editor = app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch
+        guard editor.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("Activating a task result must open the editor without completing the task")
+        }
+        XCTAssertEqual(editor.value as? String, "Karteikarten")
+        XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
+        try Self.exportLayout(app, screen: "AX3-dark-Suche-Aufgabe geöffnet")
     }
 
     func testSearchFindsTaskAndOpensIt() throws {
@@ -74,7 +80,7 @@ final class SearchUITests: UITestCase {
         XCTAssertTrue(stop.exists && pause.exists && done.exists)
         XCTAssertLessThanOrEqual(stop.frame.maxY, pause.frame.minY)
         XCTAssertLessThanOrEqual(pause.frame.maxY, done.frame.minY)
-        XCTAssertGreaterThanOrEqual(pause.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(pause.frame.height, Self.minimumTapTarget)
         try AuditAllowlist.audit(app, screen: "AX3/dark Fokus › Pause", for: [.textClipped])
     }
 

@@ -84,7 +84,7 @@ final class CaptureUITests: UITestCase {
         let add = app.buttons["250 ml hinzufügen"].firstMatch
         scrollTo(add)
         XCTAssertTrue(add.isHittable && add.isEnabled)
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         XCTAssertGreaterThanOrEqual(add.frame.minX, 0)
         XCTAssertLessThanOrEqual(add.frame.maxX, app.frame.width)
         try AuditAllowlist.audit(app, screen: "AX3/dark Erfassen › Trinken", for: [.textClipped, .contrast])
@@ -102,7 +102,7 @@ final class CaptureUITests: UITestCase {
         let add = app.buttons["250 ml hinzufügen"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
         XCTAssertGreaterThanOrEqual(add.frame.width, app.frame.width * 0.6)
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Trinken")
         XCTAssertGreaterThan(before, 0)
         rows.firstMatch.swipeLeft()
@@ -216,7 +216,7 @@ final class CaptureUITests: UITestCase {
             }
             waitUntilScreenIsStable()
             XCTAssertTrue(isClearOfBars(toggle))
-            XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(toggle.frame.height, Self.minimumTapTarget)
             XCTAssertTrue(carbs.exists && carbs.isHittable)
             try AuditAllowlist.audit(app, screen: "Erfassen › Nährwertkarte › \(label)", for: [.textClipped])
             // The audit can leave the list on either side of the card. Search back as far as the quick
@@ -259,7 +259,7 @@ final class CaptureUITests: UITestCase {
         try openWeightHistory(fromEmptyReview: true)
         let add = app.buttons["trend.firstWeight"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: Self.timeout) && add.isHittable)
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Erste Messung")
         add.tap()
         XCTAssertTrue(app.buttons[AccessibilityID.Capture.weightSave].firstMatch.waitForExistence(timeout: Self.timeout))

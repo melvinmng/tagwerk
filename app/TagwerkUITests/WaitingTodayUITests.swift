@@ -298,9 +298,10 @@ final class WaitingTodayLargeTextUITests: WaitingTodayUITestCase {
         }
         XCTAssertTrue(followUpHeader.isHittable && followUpHeader.frame.minY >= controlRowBottom)
         try AuditAllowlist.audit(app, screen: "AX5/dark Planen (Liste)", for: [.textClipped, .contrast])
-        scrollToEndOfList()
+        // The badge follows this section. After an audit the list can also be back
+        // at its beginning. Find the row directly, even on days with extra events.
         let waitingBadge = app.staticTexts["wartet auf Kanzlei Brandt"].firstMatch
-        dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: true, what: "The waiting badge")
+        dragUntilClearOfBars(waitingBadge, towardsTopWhileAbsent: false, what: "The waiting badge")
         let title = app.staticTexts["Vertrag zurückschicken"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
         // The tall title precedes the badge. Keep both within the visible list, below the day switch.

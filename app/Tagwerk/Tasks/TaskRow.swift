@@ -83,6 +83,7 @@ struct TaskRow: View {
                         .touchTargetLabel()
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
                 .touchTargetInset(horizontal: (44 - completionWidth) / 2, vertical: stacked ? 0 : 9)
                 .accessibilityLabel(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt")
 
@@ -101,6 +102,9 @@ struct TaskRow: View {
         .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
                                                            reminderMark: reminderMark, waiting: waiting?.spoken))
         .accessibilityAddTraits(.isButton)
+        // The first button is the completion circle. The row itself must open the
+        // task even if the title and metadata grow to several lines.
+        .accessibilityActivationPoint(.center)
         .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
         .waitingRowActions(waitingActions)
         .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))

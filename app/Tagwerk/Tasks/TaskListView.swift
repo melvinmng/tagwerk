@@ -330,6 +330,21 @@ struct TaskListView: View {
             .id(mark.taskKey)
     }
 
+    private func openOrSelect(_ item: TaskItem) {
+        guard !isSelecting else {
+            if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+            return
+        }
+        openingTaskID = item.id
+        Task {
+            let containers = item.editableFields.contains(.container)
+                ? await model.containers(for: item.id.source) : []
+            guard openingTaskID == item.id else { return }
+            editingContainers = containers
+            editing = item
+        }
+    }
+
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
@@ -341,20 +356,8 @@ struct TaskListView: View {
         .tag(item.id)
         .id(item.id)
         .listRowBackground(model.highlightedTaskID == item.id ? Color.accentColor.opacity(0.25) : nil)
-        .onTapGesture {
-            guard !isSelecting else {
-                if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
-                return
-            }
-            openingTaskID = item.id
-            Task {
-                let containers = item.editableFields.contains(.container)
-                    ? await model.containers(for: item.id.source) : []
-                guard openingTaskID == item.id else { return }
-                editingContainers = containers
-                editing = item
-            }
-        }
+        .onTapGesture { openOrSelect(item) }
+        .accessibilityAction(.default) { openOrSelect(item) }
         .contextMenu {
             TaskContextMenu(item: item, actions: menuActions(for: item))
         }

@@ -45,7 +45,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
         let month = app.buttons["Monatsansicht ›"].firstMatch
         XCTAssertTrue(month.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Heute"].firstMatch.isHittable)
-        XCTAssertGreaterThanOrEqual(month.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(month.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Datum wählen")
         month.tap()
         XCTAssertTrue(app.buttons["planning.assistant.month"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -61,7 +61,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
             (scopes.frame.maxY, drawer.exists ? drawer.frame.minY : tabs.frame.minY)
         }) else { return }
         XCTAssertTrue(event.label.contains("Ganztägig"))
-        XCTAssertGreaterThanOrEqual(event.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(event.frame.height, Self.minimumTapTarget)
         try Self.exportLayout(app, screen: "Planen › Monatsdetails")
         event.tap()
         XCTAssertTrue(app.buttons["Fertig"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -95,7 +95,7 @@ final class AgendaLayoutUITests: DayPlannerUITestCase {
                 }
             }
             XCTAssertEqual(control.label, "\(label) mit KI planen")
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(control.frame.height, Self.minimumTapTarget)
             try AuditAllowlist.audit(app, screen: "\(prefix)Planen › \(label)", for: [.textClipped])
         }
     }

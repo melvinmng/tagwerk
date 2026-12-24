@@ -43,8 +43,8 @@ final class FriendsMorningLargeTextUITests: FriendsMorningTestCase {
 
         XCTAssertTrue(save.exists && save.isHittable, "The save button is not reachable by scrolling")
         XCTAssertTrue(cancel.exists && cancel.isHittable, "The cancel button is not reachable by scrolling")
-        XCTAssertGreaterThanOrEqual(save.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(cancel.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(save.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(cancel.frame.height, Self.minimumTapTarget)
         waitUntilScreenIsStable()
         XCTAssertGreaterThanOrEqual(save.frame.minY, form.frame.minY)
         XCTAssertLessThanOrEqual(cancel.frame.maxY, form.frame.maxY)

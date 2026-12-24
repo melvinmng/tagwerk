@@ -20,8 +20,8 @@ class ChallengeLayoutTestCase: UITestCase {
             scrollTo(levels[0])
             for i in levels.indices {
                 XCTAssertTrue(levels[i].isHittable)
-                XCTAssertGreaterThanOrEqual(levels[i].frame.width, 44)
-                XCTAssertGreaterThanOrEqual(levels[i].frame.height, 44)
+                XCTAssertGreaterThanOrEqual(levels[i].frame.width, Self.minimumTapTarget)
+                XCTAssertGreaterThanOrEqual(levels[i].frame.height, Self.minimumTapTarget)
                 if i > 0 { XCTAssertLessThanOrEqual(levels[i - 1].frame.maxX, levels[i].frame.minX) }
             }
             XCTAssertTrue(levels[1].isSelected)
@@ -68,8 +68,8 @@ class ChallengeLayoutTestCase: UITestCase {
             for (sign, label) in zip(signs, labels) {
                 XCTAssertTrue(sign.exists)
                 XCTAssertEqual(sign.label, label)
-                XCTAssertGreaterThanOrEqual(sign.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(sign.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(sign.frame.width, Self.minimumTapTarget)
+                XCTAssertGreaterThanOrEqual(sign.frame.height, Self.minimumTapTarget)
             }
             XCTAssertLessThanOrEqual(signs[0].frame.maxX, signs[1].frame.minX)
             XCTAssertLessThanOrEqual(signs[0].frame.maxY, signs[2].frame.minY)
@@ -94,7 +94,7 @@ class ChallengeLayoutTestCase: UITestCase {
             let alternative = app.buttons["Ersatzaufgabe"].firstMatch
             let pause = app.buttons["wake.sound.pause"].firstMatch
             XCTAssertTrue(alternative.isHittable && pause.isHittable)
-            XCTAssertGreaterThanOrEqual(alternative.frame.height, 44 - 0.001)
+            XCTAssertGreaterThanOrEqual(alternative.frame.height, Self.minimumTapTarget)
             XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, pause.frame.minY)
             let level = app.staticTexts["wake.sound.status"].firstMatch
             XCTAssertEqual(level.label, "Test ohne Ton")

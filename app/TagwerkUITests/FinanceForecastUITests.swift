@@ -146,7 +146,7 @@ final class FinanceForecastLargeTextUITests: FinanceForecastUITestCase {
         let save = app.buttons["financeGoal.save"]
         let cancel = app.buttons["financeGoal.cancel"]
         XCTAssertTrue(save.isHittable && save.isEnabled && cancel.isHittable)
-        XCTAssertGreaterThanOrEqual(save.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(save.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(save.frame.intersects(cancel.frame))
         try AuditAllowlist.audit(app, screen: "AX5/dark Finanzen › Sparziel ändern", for: [.textClipped])
         cancel.tap()

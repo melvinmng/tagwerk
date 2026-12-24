@@ -96,8 +96,8 @@ final class GitHubSearchUITests: UITestCase {
         expectFilledSheet(repository: "beispiel/studium", projects: "Studium und Klausuren")
         let repo = app.buttons["Repository"].firstMatch
         let projects = app.buttons["Projekte"].firstMatch
-        XCTAssertGreaterThanOrEqual(repo.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(projects.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(repo.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(projects.frame.height, Self.minimumTapTarget)
         XCTAssertLessThanOrEqual(repo.frame.maxY, projects.frame.minY)
         try Self.exportLayout(app, screen: "GitHub › Zuordnung zum Projekt")
         app.buttons["Abbrechen"].firstMatch.tap()

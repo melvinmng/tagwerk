@@ -29,7 +29,7 @@ final class GitHubRepositoryPickerUITests: UITestCase {
         let current = app.buttons["beispiel/app"].firstMatch
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "beispiel/app")).count, 1)
         XCTAssertTrue(current.isSelected)
-        XCTAssertGreaterThanOrEqual(current.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(current.frame.height, Self.minimumTapTarget)
         XCTAssertLessThanOrEqual(current.frame.maxY, app.staticTexts["Weitere Repositories (26 von 28)"].firstMatch.frame.minY)
         try Self.exportLayout(app, screen: "GitHub › Zuletzt verwendet")
     }

@@ -95,9 +95,9 @@ final class FriendsCalendarLargeTextUITests: FriendsCalendarUITestCase {
         openSuggestion()
         try AuditAllowlist.audit(app, screen: "AX5/dark Freunde (Kalendervorschlag)", for: [.textClipped, .contrast])
         scrollTo(accept)
-        XCTAssertGreaterThanOrEqual(accept.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(accept.frame.height, Self.minimumTapTarget)
         scrollTo(decline)
-        XCTAssertGreaterThanOrEqual(decline.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(decline.frame.height, Self.minimumTapTarget)
 
         dragUntilClearOfBars(explanation, towardsTopWhileAbsent: false, what: "The calendar explanation")
         XCTAssertGreaterThan(explanation.frame.height, standardHeight, "The calendar explanation did not grow at AX5")

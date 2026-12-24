@@ -21,7 +21,7 @@ final class VoiceChoiceUITests: UITestCase {
         guard choice.exists, sample.exists else { return XCTFail("Missing loaded voice or its sample") }
         let footer = app.tabBars.firstMatch
         guard reveal(sample, bounds: { (bar.frame.maxY, footer.frame.minY) }) else { return }
-        XCTAssertGreaterThanOrEqual(sample.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(sample.frame.height, Self.minimumTapTarget)
         XCTAssertGreaterThanOrEqual(sample.frame.minY, choice.frame.maxY)
         XCTAssertFalse(choice.isSelected)
         try AuditAllowlist.audit(app, screen: "AX3/dark Stimmen › Geladene Stimmen", for: [.textClipped])

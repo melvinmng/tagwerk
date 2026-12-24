@@ -13,7 +13,7 @@ final class PluginLayoutUITests: UITestCase {
         if name == "Wecker" { try Self.exportLayout(app, screen: "Plugins › Übersicht") }
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         scrollClearOfNotice(tile)
-        XCTAssertGreaterThanOrEqual(tile.frame.height, 44, "\(name) is too small to tap reliably")
+        XCTAssertGreaterThanOrEqual(tile.frame.height, Self.minimumTapTarget, "\(name) is too small to tap reliably")
         tile.tap()
     }
 
@@ -129,7 +129,7 @@ final class PluginLayoutUITests: UITestCase {
                       "Finanzen", "Freunde", "Journal", "Bible Study"] {
             let item = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
             _ = scrollClearOfTabBar(item, maxSwipes: 16)
-            XCTAssertGreaterThanOrEqual(item.frame.height, 44, "Tile too small: \(title)")
+            XCTAssertGreaterThanOrEqual(item.frame.height, Self.minimumTapTarget, "Tile too small: \(title)")
             XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
             if ["Finanzen", "Bible Study"].contains(title) {
                 try Self.exportLayout(app, screen: "Plugins › \(title) – Liste bei großer Schrift")

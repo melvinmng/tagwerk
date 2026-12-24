@@ -130,7 +130,7 @@ final class BibleReadingPlanUITests: BibleReadingPlanUITestCase {
             let day = app.switches["readingPlan.setup.weekday.\(index + 1)"].firstMatch
             XCTAssertTrue(day.isHittable)
             XCTAssertEqual(day.label, label)
-            XCTAssertGreaterThanOrEqual(day.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(day.frame.height, Self.minimumTapTarget)
         }
         try AuditAllowlist.audit(app, screen: "Bible Study › Leseplan anlegen", for: .all)
     }
@@ -306,7 +306,7 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
         guard range.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing chapter range") }
         let whole = app.buttons["Ganzes Buch"].firstMatch
         XCTAssertTrue(whole.isSelected)
-        XCTAssertGreaterThanOrEqual(range.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(range.frame.height, Self.minimumTapTarget)
         XCTAssertFalse(range.frame.intersects(whole.frame))
         selectSegment("Kapitel von–bis")
         XCTAssertTrue(app.buttons["readingPlan.setup.fromChapter"].firstMatch.waitForExistence(timeout: Self.timeout))
@@ -329,7 +329,7 @@ final class BibleReadingPlanLargeTextUITests: BibleReadingPlanUITestCase {
         let custom = app.buttons["Eigene Stelle"].firstMatch
         XCTAssertTrue(plan.isSelected && custom.isHittable)
         XCTAssertFalse(plan.frame.intersects(custom.frame))
-        XCTAssertGreaterThanOrEqual(custom.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(custom.frame.height, Self.minimumTapTarget)
         let start = app.buttons["bibleStudy.start"].firstMatch
         XCTAssertTrue(start.isHittable)
         XCTAssertEqual(start.label, "Sitzung starten · Römer 4,1–25")
