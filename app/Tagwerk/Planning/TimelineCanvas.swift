@@ -430,6 +430,7 @@ struct TimelineCanvas: View {
                                detail: detail, source: plan.copySources[entry.id], suffix: style.suffix,
                                spokenDetail: spoken + style.suffix,
                                startTime: trimmed == nil && remaining == nil ? clock(range.lowerBound) : nil,
+                               remainingMinutes: trimmed == nil ? remaining : nil,
                                height: entryHeight, width: max(0, columnWidth - focusInset))
             .padding(.trailing, focusInset)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

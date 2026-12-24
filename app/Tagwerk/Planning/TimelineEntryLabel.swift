@@ -11,12 +11,20 @@ struct TimelineEntryFit: Equatable {
     /// Match the visible text's scale limit. A tall, narrow appointment has room for both
     /// ends of the interval on separate lines, including any AM/PM markers.
     static func visibleDetail(_ detail: String, suffix: String, start: String?, width: CGFloat,
-                              font: UIFont, canWrap: Bool = false) -> String {
+                              font: UIFont, canWrap: Bool = false, remainingMinutes: Int? = nil) -> String {
         func fits(_ text: String, scale: CGFloat = 1) -> Bool {
             ceil((text as NSString).size(withAttributes: [.font: font]).width * scale) + 1 <= width
         }
         if !suffix.isEmpty && fits(detail + suffix) { return detail + suffix }
-        guard let start, !fits(detail, scale: 0.9) else { return detail }
+        guard !fits(detail, scale: 0.9) else { return detail }
+        // In overlap columns the number matters more than the running status.
+        // Leave the full status in the spoken label.
+        if let remainingMinutes {
+            let duration = CapacityText.duration(remainingMinutes)
+            let compact = String(localized: "noch \(duration)")
+            return fits(compact, scale: 0.9) ? compact : duration
+        }
+        guard let start else { return detail }
         let prefix = start + "–"
         if canWrap && detail.hasPrefix(prefix) {
             let end = String(detail.dropFirst(prefix.count))
@@ -97,6 +105,7 @@ struct TimelineEntryLabel: View {
     let suffix: String
     let spokenDetail: String
     let startTime: String?
+    let remainingMinutes: Int?
     let height: CGFloat
     let width: CGFloat
 
@@ -129,7 +138,8 @@ struct TimelineEntryLabel: View {
                     let canWrap = fit.fitsSecondTimeLine(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
                     let extras = canWrap ? suffix : sourceSuffix + suffix
                     let time = TimelineEntryFit.visibleDetail(detail, suffix: extras, start: startTime,
-                                                             width: width - 6 - trailing, font: small, canWrap: canWrap)
+                                                             width: width - 6 - trailing, font: small,
+                                                             canWrap: canWrap, remainingMinutes: remainingMinutes)
                     Text(time)
                         .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText)
                         .lineLimit(time.contains("\n") ? 2 : 1)
@@ -161,7 +171,8 @@ struct TimelineEntryLabel: View {
         let timeSize = max(10, min(size - 1, floor(width * 0.46 / 7.5)))
         let timeWidth = width * 0.46
         let font = UIFont.systemFont(ofSize: timeSize)
-        let visible = TimelineEntryFit.visibleDetail(detail, suffix: sourceSuffix + suffix, start: startTime, width: timeWidth, font: font)
+        let visible = TimelineEntryFit.visibleDetail(detail, suffix: sourceSuffix + suffix, start: startTime,
+                                                      width: timeWidth, font: font, remainingMinutes: remainingMinutes)
         let detailWidth = min(timeWidth, ceil((visible as NSString).size(withAttributes: [.font: font]).width) + 2)
         let showDetail = width >= 168
         return HStack(alignment: .firstTextBaseline, spacing: 4) {

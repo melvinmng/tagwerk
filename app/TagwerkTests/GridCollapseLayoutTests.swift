@@ -36,6 +36,18 @@ struct GridCollapseLayoutTests {
     }
 
     @MainActor
+    @Test func runningEntriesKeepTheirRemainingMinutesWhenColumnsNarrow() {
+        let font = UIFont.systemFont(ofSize: 11)
+        func display(width: CGFloat) -> String {
+            TimelineEntryFit.visibleDetail(NowText.runningDetail(remainingMinutes: 10), suffix: "", start: nil,
+                                          width: width, font: font, remainingMinutes: 10)
+        }
+        #expect(display(width: 200) == "läuft · noch 10 min")
+        #expect(display(width: 70) == "noch 10 min")
+        #expect(display(width: 45) == "10 min")
+    }
+
+    @MainActor
     @Test func longNarrowEntriesKeepBothEndsOfTheirTimeRange() {
         let font = UIFont.systemFont(ofSize: 11)
         func display(_ height: CGFloat, width: CGFloat, start: String, end: String) -> String {
