@@ -50,7 +50,19 @@ final class PluginLayoutUITests: UITestCase {
     }
 
     func testMorning() throws { try inspect("Tagesstart") }
-    func testEvening() throws { try inspect("Tagesabschluss") }
+    func testEvening() throws {
+        try inspect("Tagesabschluss")
+        let setup = app.buttons["evening.setupChecklist"].firstMatch
+        scrollTo(setup)
+        XCTAssertTrue(setup.isHittable)
+        setup.tap()
+        let settings = app.navigationBars["Routinen"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.buttons["Standard-Checkliste einfügen"].firstMatch.exists)
+        settings.buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(setup.waitForExistence(timeout: Self.timeout))
+    }
     func testNotes() throws { try inspect("Notizen") }
     func testRecipes() throws {
         try inspect("Rezepte")

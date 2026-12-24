@@ -4810,5 +4810,9 @@
   "Weitere Repositories (%@)": "Other repositories (%@)",
   "Issues und Projekte": "Issues and projects",
   "Du erhältst einen Code, den du auf github.com bestätigst. Danach kannst du deine Projekte auswählen.": "You’ll get a code to confirm on github.com. Then you can choose your projects.",
-  "Projekte werden geladen …": "Loading projects…"
+  "Projekte werden geladen …": "Loading projects…",
+  "Checkliste einrichten": "Set up checklist",
+  "Dein Traum": "Your dream",
+  "Deine Gedanken": "Your thoughts",
+  "Bei doppelten Terminen fragt Tagwerk, ob du sie zusammenfassen möchtest. Mit „Künftig immer“ speicherst du deine Wahl hier.": "For duplicate events, Tagwerk asks if you want to merge them. Choose “Always” to save your decision here."
 }

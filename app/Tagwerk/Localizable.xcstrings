@@ -10322,6 +10322,16 @@
         }
       }
     },
+    "Bei doppelten Terminen fragt Tagwerk, ob du sie zusammenfassen möchtest. Mit „Künftig immer“ speicherst du deine Wahl hier.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For duplicate events, Tagwerk asks if you want to merge them. Choose “Always” to save your decision here."
+          }
+        }
+      }
+    },
     "Bei gleichem Zins bleibt nach 600 Monaten eine Restschuld.": {
       "localizations": {
         "en": {
@@ -11771,6 +11781,16 @@
         }
       }
     },
+    "Checkliste einrichten": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up checklist"
+          }
+        }
+      }
+    },
     "Code erfassen": {
       "localizations": {
         "en": {
@@ -12912,6 +12932,16 @@
         }
       }
     },
+    "Dein Traum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your dream"
+          }
+        }
+      }
+    },
     "Dein erster Baustein": {
       "localizations": {
         "en": {
@@ -12928,6 +12958,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "This chat has no access to your meal, drink or workout entries. You confirm changes before they take effect."
+          }
+        }
+      }
+    },
+    "Deine Gedanken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your thoughts"
           }
         }
       }
@@ -33709,6 +33749,7 @@
       }
     },
     "Punkte in den Einstellungen anlegen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

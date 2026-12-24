@@ -68,8 +68,14 @@ struct EveningSheet: View {
 
                 Section {
                     if items.isEmpty {
-                        WrappingTextLabel(text: String(localized: "Punkte in den Einstellungen anlegen"),
-                                          color: UIColor(Color.secondaryText))
+                        NavigationLink {
+                            RoutineSettingsView()
+                                .opaqueNavigationBar()
+                                .undoCapsuleHost(.sheet)
+                        } label: {
+                            FormActionLabel("Checkliste einrichten", systemImage: "checklist")
+                        }
+                        .accessibilityIdentifier("evening.setupChecklist")
                     } else {
                         let done = items.filter { value.checkedItemIDs.contains($0.id) }.count
                         VStack(alignment: .leading, spacing: 8) {

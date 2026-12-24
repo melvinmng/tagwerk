@@ -9,20 +9,42 @@ struct MergeRulesView: View {
 
     var body: some View {
         List {
-            Section {
-                if rules.isEmpty { Text("Keine Regeln").foregroundStyle(.secondaryText) }
-                ForEach(rules, id: \.key) { rule in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("„\(rule.title)“ aus „\(rule.calendar)“")
-                        Text(rule.merges ? "wird immer zusammengefasst" : "bleibt immer getrennt")
-                            .font(.caption).foregroundStyle(.secondaryText)
+            if !rules.isEmpty {
+                Section {
+                    ForEach(rules, id: \.key) { rule in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Image(systemName: rule.merges ? "square.stack.3d.up" : "rectangle.split.2x1")
+                                .foregroundStyle(Color.accentColor)
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                WrappingTextLabel(text: String(localized: "„\(rule.title)“ aus „\(rule.calendar)“"), bold: true)
+                                WrappingTextLabel(text: rule.merges ? String(localized: "wird immer zusammengefasst")
+                                                                   : String(localized: "bleibt immer getrennt"),
+                                                  style: .subheadline, color: UIColor(Color.secondaryText))
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .accessibilityElement(children: .combine)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button("Löschen", role: .destructive) { delete(rule.key) }
+                        }
                     }
-                    .swipeActions {
-                        Button("Löschen", role: .destructive) { delete(rule.key) }
-                    }
+                } footer: {
+                    WrappingTextLabel.footnote("Entstehen über „Künftig immer“ auf einer Vorschlagskarte. Nach dem Löschen fragt Tagwerk wieder.")
                 }
-            } footer: {
-                WrappingTextLabel.footnote("Entstehen über „Künftig immer“ auf einer Vorschlagskarte. Nach dem Löschen fragt Tagwerk wieder.")
+            }
+        }
+        .overlay {
+            if rules.isEmpty {
+                ContentUnavailableView {
+                    Label("Keine Regeln", systemImage: "square.stack.3d.up")
+                        .foregroundStyle(.primary)
+                } description: {
+                    WrappingTextLabel(text: String(localized: "Bei doppelten Terminen fragt Tagwerk, ob du sie zusammenfassen möchtest. Mit „Künftig immer“ speicherst du deine Wahl hier."),
+                                      color: UIColor(Color.secondaryText), alignment: .center)
+                        .frame(maxWidth: 420)
+                }
             }
         }
         .undoCapsuleHost(.sheet)
