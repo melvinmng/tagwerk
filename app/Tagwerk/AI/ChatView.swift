@@ -374,8 +374,7 @@ struct ChatView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .secondaryFormAction()
-        .tint(.assistantAccent)
+        .buttonStyle(PlanningChoiceStyle(tone: .assistant))
         .disabled(!canSend)
     }
 
@@ -387,8 +386,7 @@ struct ChatView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .primaryFormAction()
-        .tint(.primary)
+        .buttonStyle(PlanningChoiceStyle(tone: .prominent))
         .disabled(conversation?.isBusy == true)
     }
 
@@ -430,6 +428,10 @@ struct ChatView: View {
                 }
             }
             .padding(.top, 6)
+        } else if pending.count == 1 && typeSize.isAccessibilitySize && !assistant.composesRevision {
+            // At the largest sizes this action needs multiple lines. Keep them with
+            // the proposal so the keyboard cannot squeeze them into the input.
+            reviseAllButton(count: 1)
         }
         if assistant.composesRevision {
             Text(pending.count == 1
@@ -444,7 +446,7 @@ struct ChatView: View {
             if let pending = conversation?.pendingActions, !pending.isEmpty {
                 if assistant.composesRevision {
                     revisionChip(count: pending.count)
-                } else if pending.count == 1 {
+                } else if pending.count == 1 && !typeSize.isAccessibilitySize {
                     reviseAllButton(count: 1)
                 }
             }
@@ -511,8 +513,11 @@ struct ChatView: View {
 /// Keep the entire label available to read and let just the excess scroll.
 enum ChatContextFit {
     /// Keep a separator with the text after it, even when only one line fits above the keyboard.
-    static func displayedText(_ text: String) -> String {
-        text.replacingOccurrences(of: " · ", with: " ·\u{00a0}")
+    static func displayedText(_ text: String, compact: Bool = false) -> String {
+        let prefix = String(localized: "Kontext: \("")")
+        let dropPrefix = compact && text.hasPrefix(prefix) && text.count > prefix.count
+        let visible = dropPrefix ? String(text.dropFirst(prefix.count)) : text
+        return visible.replacingOccurrences(of: " · ", with: " ·\u{00a0}")
     }
 
     /// Keep a whole number of lines between the fixed insets. The composer needs the rest of the sheet.
@@ -534,14 +539,16 @@ private struct ChatContextChip: View {
     var body: some View {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
         let font = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
-        let limit = ChatContextFit.viewportHeight(lineHeight: font.lineHeight, compact: editing || verticalSize == .compact)
+        let compact = editing || verticalSize == .compact
+        let limit = ChatContextFit.viewportHeight(lineHeight: font.lineHeight, compact: compact)
+        let visible = ChatContextFit.displayedText(text, compact: compact && typeSize.isAccessibilitySize)
         let scrolls = contentHeight > limit
         HStack(alignment: .top, spacing: 6) {
             Image(systemName: isPrivate ? "lock" : "scope")
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .accessibilityHidden(true)
             ScrollView {
-                WrappingTextLabel(text: ChatContextFit.displayedText(text), style: .caption1, color: UIColor(Color.secondaryText),
+                WrappingTextLabel(text: visible, style: .caption1, color: UIColor(Color.secondaryText),
                                   spokenText: ChatView.contextAccessibilityLabel(for: text))
                     .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
             }

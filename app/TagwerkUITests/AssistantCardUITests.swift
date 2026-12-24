@@ -69,6 +69,12 @@ final class AssistantCardLargeTextUITests: AssistantCardUITestCase {
 
         waitUntilScreenIsStable()
         try Self.exportLayout(app, screen: "AX5-Chat-Vorschlag")
+        let revise = app.buttons["Im Chat anpassen …"].firstMatch
+        let input = app.textFields["chat.composer"].firstMatch
+        XCTAssertTrue(revise.isHittable && input.isHittable)
+        XCTAssertGreaterThan(revise.frame.height, 80, "The two-line action must contain its whole title")
+        XCTAssertGreaterThanOrEqual(revise.frame.minY, confirm.frame.maxY)
+        XCTAssertLessThanOrEqual(revise.frame.maxY, input.frame.minY)
         let screen = app.windows.firstMatch.frame
         for (name, button) in [("Verwerfen", decline), ("Anpassen", adjust), ("Bestätigen", confirm)] {
             XCTAssertGreaterThanOrEqual(button.frame.minX, screen.minX, "\(name) leaves the screen on the left")

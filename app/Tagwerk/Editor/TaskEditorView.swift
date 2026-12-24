@@ -531,7 +531,7 @@ struct TaskEditorView: View {
 
     private func longDay(_ day: PlanDay) -> String {
         day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.wide))
     }
 
     // MARK: Assignees

@@ -204,10 +204,10 @@ struct RecurrenceEditorView: View {
             }
         } footer: {
             if dueDay == nil {
-                Text("Fällig am \(longDay(model.start)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
+                Text("Fällig am \(longDay(model.start, inSentence: true)). Eine Serie braucht ein Fälligkeitsdatum. Es ist der erste Termin.")
                     .foregroundStyle(.secondaryText)
             } else {
-                Text("Gilt ab \(longDay(model.start)).").foregroundStyle(.secondaryText)
+                Text("Gilt ab \(longDay(model.start, inSentence: true)).").foregroundStyle(.secondaryText)
             }
         }
     }
@@ -270,9 +270,9 @@ struct RecurrenceEditorView: View {
         return localized.standaloneWeekdaySymbols[(weekday - 1) % 7]
     }
 
-    private func longDay(_ day: PlanDay) -> String {
+    private func longDay(_ day: PlanDay, inSentence: Bool = false) -> String {
         day.startDate(in: calendar).formatted(
-            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(.abbreviated))
+            Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day().month(inSentence ? .wide : .abbreviated))
     }
 
     static func title(of preset: RecurrencePreset) -> String {
