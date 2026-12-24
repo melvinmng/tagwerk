@@ -79,8 +79,10 @@ struct WakeAudioTests {
                 previous = rms
             }
         }
-        let backup = try AVAudioPlayer(data: AlarmAudioOutput.backupTone)
-        #expect(backup.duration > 0.5)
+        let backupData = try #require(AlarmAudioOutput.backupTone)
+        let backup = try AVAudioPlayer(data: backupData)
+        #expect(abs(backup.duration - 3) < 0.01)
+        #expect(backup.numberOfChannels == 1)
     }
 
     @Test func escalationNeverDropsAtALoopBoundaryOrAfterAnInterruption() {

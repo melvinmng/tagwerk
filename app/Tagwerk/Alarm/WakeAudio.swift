@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import UIKit
 
 /// A run has one clock, independent of the number of tasks, sheets or interruptions.
 struct WakeSignal: Equatable {
@@ -67,7 +68,8 @@ final class AlarmAudioOutput: WakeAudioOutput {
         // Never stop a working loop before its replacement is playing.
         if let url = Bundle.main.url(forResource: signal.resource, withExtension: "wav"),
            let next = try? AVAudioPlayer(contentsOf: url), start(next, signal: signal) { return }
-        let backup = try AVAudioPlayer(data: Self.backupTone)
+        guard let data = Self.backupTone else { throw CocoaError(.fileReadNoSuchFile) }
+        let backup = try AVAudioPlayer(data: data)
         guard start(backup, signal: signal) else { throw CocoaError(.fileReadUnknown) }
     }
 
@@ -101,18 +103,6 @@ final class AlarmAudioOutput: WakeAudioOutput {
         mode = nil
     }
 
-    /// The backup is independent of every resource in the app bundle.
-    static let backupTone: Data = {
-        let rate = 22_050
-        let length = rate / 6
-        var samples = [Int16]()
-        for frequency in [880.0, 1318.51, 987.77, 1318.51] {
-            for index in 0..<length {
-                let ramp = min(1.0, Double(index) / 125, Double(length - 1 - index) / 270)
-                let phase = Double(index) * 2 * Double.pi * frequency / Double(rate)
-                samples.append(Int16(21_000 * ramp * sin(phase)))
-            }
-        }
-        return VoiceDiagnostics.wav(samples: samples, sampleRate: rate)
-    }()
+    /// The unmodified original is packaged separately from AlarmKit's loose wave files.
+    static let backupTone = NSDataAsset(name: "WakeBackup")?.data
 }

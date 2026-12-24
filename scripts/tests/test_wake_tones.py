@@ -23,22 +23,21 @@ def samples(path):
 
 
 class WakeToneTests(unittest.TestCase):
-    def test_bundled_audio_matches_the_generator(self):
-        generate = runpy.run_path(str(ROOT / "scripts" / "generate-wake-tones.py"))["main"]
+    def test_bundled_audio_matches_the_retimed_original(self):
+        generate = runpy.run_path(str(ROOT / "scripts" / "prepare-wake-tones.py"))["main"]
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
             generate(Path(folder))
             for name in ("Rise.wav", "Dawn.wav", "Pulse.wav"):
                 with self.subTest(file=name):
                     shipped, rendered = samples(SOUNDS / name), samples(Path(folder) / name)
                     self.assertEqual(len(shipped), len(rendered))
-                    # Permit one quantization step for platform differences in the math library.
-                    self.assertLessEqual(max(abs(x - y) for x, y in zip(shipped, rendered)), 1)
+                    self.assertEqual(shipped, rendered)
 
     def test_each_stage_has_more_attacks_and_the_loop_keeps_the_final_stage(self):
-        for name in ("Rise.wav", "Dawn.wav"):
+        for name, counts in [("Rise.wav", [18, 24, 30, 36]), ("Dawn.wav", [12, 18, 24, 36])]:
             signal = samples(SOUNDS / name)
             self.assertEqual(len(signal), 4 * STAGE)
-            for index, attacks in enumerate([12, 18, 24, 36]):
+            for index, attacks in enumerate(counts):
                 with self.subTest(file=name, stage=index + 1):
                     phrase = signal[STAGE * index:STAGE * (index + 1)]
                     # Five-millisecond peak windows distinguish attacks from individual wave cycles.
@@ -46,4 +45,4 @@ class WakeToneTests(unittest.TestCase):
                     loud = [max(map(abs, phrase[i:i + width])) > 0.36 * 32768
                             for i in range(0, STAGE, width)]
                     self.assertEqual(sum(value and (i == 0 or not loud[i - 1]) for i, value in enumerate(loud)), attacks)
-        self.assertEqual(samples(SOUNDS / "Pulse.wav"), samples(SOUNDS / "Rise.wav")[-STAGE:])
+            self.assertEqual(samples(SOUNDS / "Pulse.wav"), signal[-STAGE:])
