@@ -21,8 +21,15 @@ final class ListReadingAnchor<Scope: Equatable> {
 
     /// The point can lie in an inset or on the moving "now" line. Find the nearest
     /// visible row, but leave the list alone when the reader is outside this section.
-    func take(on scope: Scope, from size: DynamicTypeSize) -> AnyHashable? {
-        guard let rows = entries.removeValue(forKey: size), !viewport.isEmpty else { return nil }
+    func take(on scope: Scope, from size: DynamicTypeSize, lastRow: AnyHashable? = nil) -> AnyHashable? {
+        defer { entries[size] = nil }
+        guard let rows = entries[size], !viewport.isEmpty else { return nil }
+        // A person who reached the end of the list should stay there, even when the
+        // new type size leaves room for fewer rows above the final action.
+        if let lastRow, isVisible(lastRow, on: scope, at: size),
+           let frame = rows[lastRow]?.frame, viewport.maxY - frame.maxY < viewport.height * 0.25 {
+            return lastRow
+        }
         let point = viewport.minY + viewport.height * ListReadingAlignment.row.y
         var nearest: AnyHashable?
         var best = min(72, viewport.height / 5)
@@ -70,6 +77,7 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
     let scope: Scope
     let anchor: ListReadingAnchor<Scope>?
     let proxy: ScrollViewProxy
+    var lastRow: AnyHashable? = nil
     @Environment(\.dynamicTypeSize) private var size
     @State private var target: Target?
 
@@ -88,12 +96,16 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
                               height: max(0, frame.height - insets.top - insets.bottom))
             } action: { anchor?.viewport = $0 }
             .onChange(of: size) { previous, current in
-                target = anchor?.take(on: scope, from: previous).map { Target(id: $0, scope: scope, size: current) }
+                let visible = anchor?.take(on: scope, from: previous, lastRow: lastRow)
+                // A sequence of size changes can recycle intermediate cells before they
+                // settle. Stay with the reader's original row until they move again.
+                target = (target?.id ?? visible).map { Target(id: $0, scope: scope, size: current) }
             }
             .onChange(of: scope) { target = nil }
+            .onChange(of: lastRow) { target = nil }
             .onDisappear { target = nil }
             .onScrollPhaseChange { _, phase in
-                if phase == .interacting { target = nil }
+                if phase == .interacting || phase == .animating { target = nil }
             }
             .task(id: target) {
                 guard let target, let anchor, target.scope == scope, target.size == size else { return }
@@ -104,13 +116,14 @@ struct KeepReadingPosition<Scope: Equatable>: ViewModifier {
                 restore(target)
                 do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
                 if !anchor.isVisible(target.id, on: scope, at: size) { restore(target) }
-                if self.target == target { self.target = nil }
             }
     }
 
     private func restore(_ target: Target) {
         var transaction = Transaction(animation: nil)
         transaction.scrollContentOffsetAdjustmentBehavior = .disabled
-        withTransaction(transaction) { proxy.scrollTo(target.id, anchor: ListReadingAlignment.row) }
+        withTransaction(transaction) {
+            proxy.scrollTo(target.id, anchor: target.id == lastRow ? .bottom : ListReadingAlignment.row)
+        }
     }
 }

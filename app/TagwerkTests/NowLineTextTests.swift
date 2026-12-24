@@ -30,6 +30,22 @@ struct NowLineTextTests {
         #expect(anchor.take(on: today, from: .large) == nil)
     }
 
+    @MainActor @Test func listAtTheBottomKeepsTheLastActionThroughAFontChange() {
+        let anchor = ListReadingAnchor<String>()
+        anchor.viewport = CGRect(x: 0, y: 120, width: 390, height: 675)
+        let middle = CGRect(x: 16, y: 320, width: 358, height: 95)
+        let action = CGRect(x: 16, y: 635, width: 358, height: 130)
+        for size in [DynamicTypeSize.large, .xxLarge] {
+            anchor.record("task", on: "all", at: size, frame: middle)
+            anchor.record("note", on: "all", at: size, frame: action)
+        }
+        #expect(anchor.take(on: "all", from: .large, lastRow: "note") == AnyHashable("note"))
+        #expect(anchor.take(on: "all", from: .xxLarge, lastRow: "other") == AnyHashable("task"))
+        anchor.record("task", on: "all", at: .small, frame: middle)
+        anchor.record("note", on: "all", at: .small, frame: action.offsetBy(dx: 0, dy: 110))
+        #expect(anchor.take(on: "all", from: .small, lastRow: "note") == AnyHashable("task"))
+    }
+
     @MainActor @Test func listAnchorKeepsDistinctIDsAndIgnoresAnotherFilter() {
         let anchor = ListReadingAnchor<String>()
         let id = UUID()

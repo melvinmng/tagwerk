@@ -42,6 +42,16 @@ struct TaskListView: View {
         let waitingHints = model.waitingDetached
         let waitingCount = waitingTasks.count + waitingHints.count
         let waitingExpanded = environment.settings.waitingSectionExpanded
+        let lastRow: AnyHashable? = {
+            if waitingCount > 0 {
+                guard waitingExpanded else { return Self.waitingAnchor }
+                if let mark = waitingHints.last { return mark.taskKey }
+                return waitingTasks.last?.id
+            }
+            if let item = sections.last?.1.last { return item.id }
+            if let mark = followUpHints.last { return mark.taskKey }
+            return followUps.last?.id
+        }()
         NavigationStack(path: Bindable(environment).tasksPath) {
             ScrollViewReader { proxy in
             List(selection: $selection) {
@@ -175,7 +185,7 @@ struct TaskListView: View {
                     }
                 }
             }
-            .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy))
+            .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy, lastRow: lastRow))
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
             .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
@@ -318,6 +328,7 @@ struct TaskListView: View {
         DetachedWaitingRow(mark: mark, today: model.waitingToday, calendar: model.calendar,
                            onRemove: { environment.waiting.removeDetached(mark) })
             .modifier(ListReadingRow(scope: model.filter, rowID: mark.taskKey, anchor: readingAnchor))
+            .id(mark.taskKey)
     }
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
