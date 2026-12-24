@@ -84,11 +84,15 @@ struct TimelineEntryLabel: View {
     let mark: EventReminderMark?
     let picked: Bool
     let detail: String
+    let source: String?
     let suffix: String
     let spokenDetail: String
     let startTime: String?
     let height: CGFloat
     let width: CGFloat
+
+    private var sourceSuffix: String { source.map { " · " + $0 } ?? "" }
+    private var spokenTime: String { spokenDetail + sourceSuffix }
 
     var body: some View {
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
@@ -114,13 +118,19 @@ struct TimelineEntryLabel: View {
                     }
                     .font(.system(size: caption.pointSize, weight: .semibold))
                     let canWrap = fit.fitsSecondTimeLine(height: height, titleLine: caption.lineHeight, detailLine: small.lineHeight)
-                    let time = TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime,
+                    let extras = canWrap ? suffix : sourceSuffix + suffix
+                    let time = TimelineEntryFit.visibleDetail(detail, suffix: extras, start: startTime,
                                                              width: width - 6 - trailing, font: small, canWrap: canWrap)
                     Text(time)
                         .font(.system(size: small.pointSize)).foregroundStyle(.gridTimeText)
                         .lineLimit(time.contains("\n") ? 2 : 1)
                         .minimumScaleFactor(0.9)
-                        .accessibilityLabel(spokenDetail)
+                        .accessibilityLabel(spokenTime)
+                    if let source, canWrap, !time.contains("\n") {
+                        Text(source).font(.system(size: small.pointSize, weight: .medium))
+                            .lineLimit(1).minimumScaleFactor(0.9)
+                            .accessibilityHidden(true)
+                    }
                 }
                 .padding(.vertical, fit.verticalInset)
             }
@@ -138,7 +148,7 @@ struct TimelineEntryLabel: View {
         let timeSize = max(10, min(size - 1, floor(width * 0.46 / 7.5)))
         let timeWidth = width * 0.46
         let font = UIFont.systemFont(ofSize: timeSize)
-        let visible = TimelineEntryFit.visibleDetail(detail, suffix: suffix, start: startTime, width: timeWidth, font: font)
+        let visible = TimelineEntryFit.visibleDetail(detail, suffix: sourceSuffix + suffix, start: startTime, width: timeWidth, font: font)
         let detailWidth = min(timeWidth, ceil((visible as NSString).size(withAttributes: [.font: font]).width) + 2)
         let showDetail = width >= 168
         return HStack(alignment: .firstTextBaseline, spacing: 4) {
@@ -155,7 +165,7 @@ struct TimelineEntryLabel: View {
         }
         .font(.system(size: size, weight: .semibold))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([title, mark.map(EventReminderMarkText.text), spokenDetail].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([title, mark.map(EventReminderMarkText.text), spokenTime].compactMap { $0 }.joined(separator: ", "))
         .accessibilityAddTraits(picked ? .isSelected : [])
     }
 

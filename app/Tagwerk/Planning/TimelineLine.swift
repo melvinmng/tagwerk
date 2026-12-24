@@ -84,8 +84,9 @@ struct TimelineLine<Accessory: View>: View {
 
 extension TimelineLine where Accessory == EmptyView {
     /// Share the same full-width title and availability detail in both period views and while paging.
-    init(allDay event: CalendarEvent, reminderMark: EventReminderMark? = nil) {
-        let detail = event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")]
+    init(allDay event: CalendarEvent, source: String? = nil, reminderMark: EventReminderMark? = nil) {
+        var detail = event.isBusy ? [String(localized: "Ganztägig")] : [String(localized: "Ganztägig"), String(localized: "Frei")]
+        if let source { detail.append(source) }
         self.init(time: "", title: event.title, detail: detail.joined(separator: " · "),
                   color: event.isBusy ? .blue : .gray, reminderMark: reminderMark) { EmptyView() }
     }
@@ -132,7 +133,7 @@ struct TimelineTrips: View {
 /// An event as a row of the day list and the week: button to its sheet, with the marks of deadlines and preparation.
 struct EventEntryRow: View {
     let model: PlanningModel
-    let day: PlanDay
+    let plan: DayPlan
     let event: CalendarEvent
     let marks: DayPageExtras
     /// The trips shown under the event (week); the day list has rows of their own for them.
@@ -141,13 +142,14 @@ struct EventEntryRow: View {
 
     var body: some View {
         let isDeadline = marks.deadlineEventIDs.contains(event.id)
-        let remaining = model.runningRemaining(of: event, on: day)
+        let remaining = model.runningRemaining(of: event, on: plan.day)
         Button(action: onOpen) {
             TimelineLine(time: event.start, title: (isDeadline ? "⚑ " : "") + event.title,
                          detail: detail(remaining: remaining),
                          color: isDeadline ? .red : (event.isBusy ? .blue : .gray), isRunning: remaining != nil,
                          reminderMark: model.reminderMark(for: event, taskID: nil)) {
-                TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: day, calendar: model.calendar)
+                CalendarCopyCaption(source: plan.copySources[event.id])
+                TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: plan.day, calendar: model.calendar)
             }
         }
         .foregroundStyle(.primary)
@@ -191,6 +193,7 @@ struct BlockEntryRow: View {
                              detail: trimmed.map { FocusTimerText.trimDetail($0) } ?? runningOrPlannedDetail(remaining: remaining),
                              color: .green, isRunning: remaining != nil,
                              reminderMark: model.reminderMark(for: event, taskID: taskID)) {
+                    CalendarCopyCaption(source: plan.copySources[event.id])
                     TimelineTrips(trips: trips, transport: model.settings.travelTransport, day: plan.day, calendar: model.calendar)
                 }
             }
@@ -204,5 +207,19 @@ struct BlockEntryRow: View {
         (remaining.map { NowText.runningDetail(remainingMinutes: $0) }
             ?? CapacityText.duration(Int(event.end.timeIntervalSince(event.start) / 60))) + " · "
             + (model.canEditAsBlock(event) ? String(localized: "Zeitblock") : String(localized: "verknüpft"))
+    }
+}
+
+struct CalendarCopyCaption: View {
+    let source: String?
+
+    var body: some View {
+        if let source {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: "calendar").font(.caption).foregroundStyle(.secondaryText)
+                    .accessibilityHidden(true)
+                WrappingTextLabel(text: source, style: .caption1, color: UIColor(Color.secondaryText), compact: true)
+            }
+        }
     }
 }

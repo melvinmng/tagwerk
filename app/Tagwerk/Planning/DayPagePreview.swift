@@ -63,13 +63,14 @@ struct WeekPagePreview: View {
         let marks = DayPageExtras(deadlineEventIDs: Set(content.timed.compactMap { $0.deadline?.eventID }))
         VStack(alignment: .leading, spacing: 8) {
             ForEach(content.allDay) { event in
-                TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                TimelineLine(allDay: event, source: plan.copySources[event.id],
+                             reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
             }
             ForEach(content.timed) { entry in
                 if let taskID = entry.taskID {
                     BlockEntryRow(model: model, plan: plan, event: entry.event, taskID: taskID, marks: marks, trips: entry.trips) {}
                 } else {
-                    EventEntryRow(model: model, day: plan.day, event: entry.event, marks: marks, trips: entry.trips) {}
+                    EventEntryRow(model: model, plan: plan, event: entry.event, marks: marks, trips: entry.trips) {}
                 }
             }
             ForEach(plan.assigned) { task in Text(task.title).font(.subheadline).lineLimit(1) }

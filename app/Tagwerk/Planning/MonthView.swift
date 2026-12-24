@@ -153,7 +153,8 @@ private struct MonthDayDetail: View {
             }
             ForEach(content.allDay) { event in
                 Button { onOpenEvent(event) } label: {
-                    TimelineLine(allDay: event, reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
+                    TimelineLine(allDay: event, source: plan.copySources[event.id],
+                                 reminderMark: model.reminderMark(for: event, taskID: plan.links[event.id]))
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                 }

@@ -137,6 +137,7 @@ struct DayView: View {
                                 Text("Nächster Termin").font(.caption.weight(.medium)).foregroundStyle(.secondaryText)
                                 Text(event.title).font(.headline).multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
+                                CalendarCopyCaption(source: plan.copySources[event.id])
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             if !typeSize.isAccessibilitySize {
                                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondaryText)
@@ -160,7 +161,10 @@ struct DayView: View {
                             Image(systemName: event.isBusy ? "circle.fill" : "circle")
                                 .font(.caption2).foregroundStyle(event.isBusy ? Color.blue : Color.secondaryText)
                                 .accessibilityHidden(true)
-                            WrappingTextLabel(text: event.title)
+                            VStack(alignment: .leading, spacing: 3) {
+                                WrappingTextLabel(text: event.title)
+                                CalendarCopyCaption(source: plan.copySources[event.id])
+                            }
                             Spacer(minLength: 0)
                             if let mark = model.reminderMark(for: event, taskID: plan.links[event.id]) {
                                 EventReminderMarkView(mark: mark)
@@ -311,7 +315,7 @@ struct DayView: View {
     private func timelineRow(_ row: TimelineRow, plan: DayPlan, marks: DayPageExtras) -> some View {
         switch row {
         case .event(let event):
-            EventEntryRow(model: model, day: plan.day, event: event, marks: marks) { sheetEntry = .event(event, nil) }
+            EventEntryRow(model: model, plan: plan, event: event, marks: marks) { sheetEntry = .event(event, nil) }
                 .contextMenu { eventMenu(event, taskID: nil) }
         case .block(let event, let taskID):
             BlockEntryRow(model: model, plan: plan, event: event, taskID: taskID, marks: marks) {

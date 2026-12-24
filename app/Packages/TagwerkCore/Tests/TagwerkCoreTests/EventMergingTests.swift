@@ -19,6 +19,17 @@ struct EventMergingTests {
         #expect(mergeSuggestions(twins).count == 1)
     }
 
+    @Test func visibleCopiesGetSourceNamesOnlyWhileBothCalendarsAreShown() {
+        let copies = [event("a", "work"), event("b", "shared", title: " seminar ")]
+        let other = [event("c", "office", minutes: 30), event("d", "shared", title: "Break")]
+        #expect(calendarCopyIDs(in: copies + other) == ["a", "b"])
+        #expect(calendarCopyIDs(in: mergingDuplicates(copies + other, links: [:])).isEmpty)
+        #expect(calendarCopyIDs(in: [event("a", "work"), event("b", "work")]).isEmpty)
+        var allDay = copies[1]
+        allDay.isAllDay = true
+        #expect(calendarCopyIDs(in: [copies[0], allDay]).isEmpty)
+    }
+
     @Test func sameTitleAndTime_inTwoCalendars_becomesOne() {
         let merged = mergingDuplicates([event("a", "work"), event("b", "shared", title: " seminar ")], links: [:])
         #expect(merged.map(\.id) == ["a"])

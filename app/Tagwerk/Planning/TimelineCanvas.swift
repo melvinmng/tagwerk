@@ -376,19 +376,19 @@ struct TimelineCanvas: View {
         let members = group.map { entries[$0] }
         let span = (group.map { ranges[$0].lowerBound }.min() ?? 0)..<(group.map { ranges[$0].upperBound }.max() ?? 0)
         let marks = pageExtras ?? model.currentExtras
-        let styles = members.map { EntryStyle(entry: $0, model: model, extras: pageExtras) }
         let hasDeadline = members.contains { member in
             if case .event(let event, _) = member { return marks.deadlineEventIDs.contains(event.id) }
             return false
         }
         let rows = zip(members, group).map { member, index in
             let style = EntryStyle(entry: member, model: model, extras: pageExtras)
-            return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: style.suffix,
+            let source = plan.copySources[member.id].map { " · " + $0 } ?? ""
+            return CollapsedGroupRow(entry: member, time: timeText(ranges[index]), title: style.title, suffix: source + style.suffix,
                                      color: style.isFree ? .secondary : style.color, reminderMark: style.reminderMark)
         }
         let groupHeight = max(TimelineGridMetrics.quarterHourHeight, height(span.count))
         return CollapsedGroupBlock(count: members.count, timeText: timeText(span), startText: clock(span.lowerBound),
-                                   endText: clock(span.upperBound), titles: styles.map(\.title), hasDeadline: hasDeadline,
+                                   endText: clock(span.upperBound), titles: rows.map(\.title), hasDeadline: hasDeadline,
                                    isRunning: members.contains { runningRemaining($0) != nil },
                                    height: groupHeight) {
             openGroup = CollapsedGroup(rows: rows)
@@ -427,7 +427,8 @@ struct TimelineCanvas: View {
         let focusInset: CGFloat = focusEvent == nil ? 0 : (narrow ? FocusPlanButton.minimumSize.width : 62)
         ZStack {
             TimelineEntryLabel(title: (trimmed == nil ? "" : "✓ ") + style.title, mark: style.reminderMark, picked: isPicked,
-                               detail: detail, suffix: style.suffix, spokenDetail: spoken + style.suffix,
+                               detail: detail, source: plan.copySources[entry.id], suffix: style.suffix,
+                               spokenDetail: spoken + style.suffix,
                                startTime: trimmed == nil && remaining == nil ? clock(range.lowerBound) : nil,
                                height: entryHeight, width: max(0, columnWidth - focusInset))
             .padding(.trailing, focusInset)

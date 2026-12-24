@@ -83,6 +83,8 @@ struct DayPlan: Identifiable, Equatable {
     let isPast: Bool
     /// Travel time before events with a place, in time order (#168).
     var travel: [TravelSegment] = []
+    /// A calendar name only for rows that would otherwise appear identical.
+    var copySources: [String: String] = [:]
 }
 
 /// Planning changes made in the task editor; applied together with "Sichern" (design §13.4 C4, §13.8 G4).
@@ -2346,10 +2348,17 @@ final class PlanningModel {
         // Merging only affects the display; capacity above used every event (overlaps are unified).
         // Merged copies were removed in `markedEvents` (only after the user's answer, design §13.15 M1).
         let shown = dayEvents
+        let copies = calendarCopyIDs(in: shown)
+        var sources: [String: String] = [:]
+        if !copies.isEmpty {
+            let names = Dictionary(calendarStore.eventCalendars().map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            for event in shown where copies.contains(event.id) { sources[event.id] = names[event.calendarID] }
+        }
         return DayPlan(day: day, capacity: capacity(input), capacityInput: input, deadlines: deadlines.filter { $0.day == day },
                        events: shown.filter { links[$0.id] == nil }, blocks: shown.filter { links[$0.id] != nil && !$0.isAllDay },
                        assigned: assignedSorted, openToday: openToday, links: links.filter { id, _ in linkedEvents.contains { $0.id == id } },
-                       isPastDue: pastDue, recurring: recurring, planInput: planInput, isPast: day < today, travel: travel)
+                       isPastDue: pastDue, recurring: recurring, planInput: planInput, isPast: day < today, travel: travel,
+                       copySources: sources)
     }
 
     /// Unlinked copies (same title and time in another calendar) of linked events: their time is already

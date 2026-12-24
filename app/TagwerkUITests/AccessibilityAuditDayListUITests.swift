@@ -93,6 +93,11 @@ final class AccessibilityAuditDayListUITests: DayListAuditCase {
 
     func testAuditDayListSchedule() throws {
         showSchedule()
+        let labels = seminarRows.allElementsBoundByIndex.map(\.label)
+        XCTAssertEqual(labels.count, 2)
+        for source in ["Demo Termine", "Demo Freigabe"] {
+            XCTAssertEqual(labels.filter { $0.contains(source) }.count, 1)
+        }
         try AuditAllowlist.audit(app, screen: "Planen (Liste)", for: .all.subtracting(.dynamicType))
     }
 
