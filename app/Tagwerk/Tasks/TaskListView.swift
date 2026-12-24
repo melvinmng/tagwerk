@@ -372,9 +372,8 @@ struct TaskListView: View {
         .confirmationDialog("Nachfassen", isPresented: dialogBinding($movingFollowUp, for: item)) {
             WaitingMoveButtons(item: item)
         }
-        .confirmationDialog(WaitingModel.answerQuestion(for: item), isPresented: answerBinding(for: item),
-                            titleVisibility: .visible) {
-            WaitingAnswerButtons(task: item)
+        .sheet(isPresented: answerBinding(for: item)) {
+            WaitingAnswerSheet(task: item)
         }
         .confirmationDialog(Self.deleteQuestion(for: item), isPresented: dialogBinding($deleting, for: item),
                             titleVisibility: .visible) {

@@ -41,6 +41,10 @@ struct FormChoiceRow<Option: Hashable>: View {
         } label: {
             FormChoiceLabel(title: title, value: name(selection), symbol: symbol?(selection))
         }
+        // The entire row opens the picker, including the space between the two labels.
+        .buttonStyle(.plain)
+        .contentShape(Rectangle())
+        .accessibilityActivationPoint(.center)
         .accessibilityLabel(Text(title))
         .accessibilityValue(name(selection))
     }

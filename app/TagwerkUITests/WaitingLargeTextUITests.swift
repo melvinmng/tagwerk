@@ -46,6 +46,10 @@ final class WaitingLargeTextUITests: WaitingUITestCase {
         menuButton("Antwort erhalten").tap()
         XCTAssertTrue(app.buttons["Heute einplanen"].firstMatch.waitForExistence(timeout: Self.timeout))
         try audit("Antwort erhalten (Dialog)")
+        let unplanned = app.buttons["Ohne Einplanung"].firstMatch
+        dragUntilClearOfBars(unplanned, towardsTopWhileAbsent: false, what: "Keep unscheduled")
+        XCTAssertGreaterThanOrEqual(unplanned.frame.height, Self.minimumTapTarget)
+        try Self.exportLayout(app, screen: "AX5/dark Antwort erhalten › Alle Aktionen")
     }
 
     func testAuditDetachedRowsLargestTextAndDark() throws {

@@ -105,7 +105,9 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         // Einstellungen › Tagesplaner › Standard-Anspruch je Liste: "Lokal" gets "Hoch".
         openDayPlannerSettings()
         let localList = app.buttons[AccessibilityID.TaskLoad.settingsListDefault("local")].firstMatch
-        scrollTo(localList)
+        dragUntilClearOfBars(localList, towardsTopWhileAbsent: false, what: "Local list default")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(localList))
         localList.tap()
         onScreen(label: "Hoch").tap()
         eventually("The default of the list \"Lokal\" did not change to \"Hoch\"") { localList.value as? String == "Hoch" }

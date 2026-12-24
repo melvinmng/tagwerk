@@ -277,6 +277,13 @@ final class WaitingListUITests: WaitingUITestCase {
         openTasks()
         askAnswer(for: "Angebot Druckerei prüfen")
         _ = dialogButton("Heute einplanen")
+        let question = app.staticTexts["Wie geht es weiter?"].firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(app.staticTexts["Angebot Druckerei prüfen"].firstMatch.exists)
         try audit("Antwort erhalten (Dialog)")
+        app.navigationBars["Antwort erhalten"].buttons["Abbrechen"].firstMatch.tap()
+        waitUntilGone(question)
+        XCTAssertTrue(label(of: "Angebot Druckerei prüfen").contains("wartet auf Anna Weber"),
+                      "Cancel must preserve the waiting mark")
     }
 }
