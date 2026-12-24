@@ -49003,6 +49003,16 @@
         }
       }
     },
+    "„%@“ abhaken": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark “%@” complete"
+          }
+        }
+      }
+    },
     "„%@“ allein verlangt %lld min bei einer Fokuslänge von %lld min.": {
       "localizations": {
         "en": {

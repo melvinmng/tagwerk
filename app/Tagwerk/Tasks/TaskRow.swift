@@ -7,7 +7,6 @@ import TagwerkCore
 private struct TaskRowLayout: Layout {
     let stacked: Bool
     let hasPriority: Bool
-    let inset: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(proposal, subviews, in: nil)
@@ -27,17 +26,15 @@ private struct TaskRowLayout: Layout {
         let titleProposal = ProposedViewSize(width: titleWidth, height: nil)
         let heading = title.sizeThatFits(titleProposal)
         let width = proposedWidth ?? heading.width + reserved
-        let leading: CGFloat = stacked ? 0 : inset
-        let detailWidth = max(0, width - leading)
-        let detailProposal = ProposedViewSize(width: detailWidth, height: nil)
+        let detailProposal = ProposedViewSize(width: width, height: nil)
         let items = views.dropFirst().dropLast(badge == nil ? 0 : 1)
-        let flow = WrappingRowLayout(spacing: 8).rows(width: detailWidth, sizes: items.map { $0.sizeThatFits(detailProposal) })
+        let flow = WrappingRowLayout(spacing: 8).rows(width: width, sizes: items.map { $0.sizeThatFits(detailProposal) })
         let top = max(heading.height, badgeSize.height) + (stacked ? 6 : 2)
         if let bounds {
             title.place(at: bounds.origin, proposal: titleProposal)
             badge?.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: .unspecified)
             for (item, point) in zip(items, flow.origins) {
-                item.place(at: CGPoint(x: bounds.minX + leading + point.x, y: bounds.minY + top + point.y),
+                item.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + top + point.y),
                            proposal: detailProposal)
             }
         }
@@ -71,29 +68,9 @@ struct TaskRow: View {
     private var stacked: Bool { typeSize >= .xxLarge }
 
     var body: some View {
-        let completionWidth: CGFloat = stacked ? 32 : 24
-        let gap: CGFloat = 12
-        // The row and the completion circle have independent hit regions. A nested
-        // button could become the row's activation target when its details wrapped.
-        Button(action: onOpen) {
-            TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil, inset: completionWidth + gap) {
-                titleLine
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: stacked ? 44 : 26, alignment: .topLeading)
-                    .padding(.leading, completionWidth + gap)
-                details
-                priorityMark
-            }
-            .frame(minHeight: 44, alignment: .top)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
-                                                           reminderMark: reminderMark, waiting: waiting?.spoken))
-        .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
-        .waitingRowActions(waitingActions)
-        .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
-        .overlay(alignment: .topLeading) {
+        // A button laid over a larger button shares part of its accessibility frame.
+        // Keep the entire open action, including its details, beside the circle.
+        HStack(alignment: .top, spacing: 12) {
             Button(action: onComplete) {
                 Image(systemName: isReadOnly ? "circle.dashed" : "circle")
                     .font(.title3)
@@ -102,12 +79,31 @@ struct TaskRow: View {
                     .opacity(isReadOnly ? 0.45 : 1)
                     .touchTargetLabel()
             }
-            .buttonStyle(.plain)
             .fixedSize()
-            .touchTargetInset(horizontal: (44 - completionWidth) / 2, vertical: stacked ? 0 : 9)
-            // Expose completion once as a named action on the task.
-            .accessibilityHidden(true)
+            .accessibilityLabel(isReadOnly ? Text("Nur lesbar, GitHub offline") : Text("„\(item.title)“ abhaken"))
+            .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
+            .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
+
+            Button(action: onOpen) {
+                TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil) {
+                    titleLine
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: stacked ? 44 : 26, alignment: .topLeading)
+                    details
+                    priorityMark
+                }
+                .frame(minHeight: 44, alignment: .top)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(TaskRowText.accessibilityLabel(item: item, isRecurring: isRecurring, now: now, calendar: calendar,
+                                                               reminderMark: reminderMark, waiting: waiting?.spoken))
+            .accessibilityAction(named: Text(isReadOnly ? "Nur lesbar, GitHub offline" : "Erledigt"), onComplete)
+            .waitingRowActions(waitingActions)
+            .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
+            .accessibilitySortPriority(1)
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var details: some View {

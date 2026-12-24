@@ -39,8 +39,12 @@ final class SearchUITests: UITestCase {
         let row = app.buttons[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
         eventually("The task did not appear") { row.exists && row.isHittable }
         waitUntilScreenIsStable()
-        // The circle is a touch control. VoiceOver has a named action on the same row.
-        row.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 16, dy: 22)).tap()
+        let circle = app.buttons[AccessibilityID.Tasks.completion("Karteikarten")].firstMatch
+        guard circle.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing completion control") }
+        XCTAssertFalse(row.frame.intersects(circle.frame), "Opening and completing share an activation point")
+        XCTAssertGreaterThanOrEqual(circle.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThanOrEqual(circle.frame.width, Self.minimumTapTarget)
+        circle.tap()
         let undo = app.buttons.matching(NSPredicate(format: "label == %@", "Rückgängig")).firstMatch
         guard undo.waitForExistence(timeout: Self.timeout) else { return XCTFail("No undo after tapping the circle") }
         XCTAssertFalse(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.exists)
