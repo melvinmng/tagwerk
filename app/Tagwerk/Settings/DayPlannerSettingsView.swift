@@ -41,8 +41,7 @@ struct DayPlannerSettingsView: View {
                               name: Self.minutesText)
                     .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
             } footer: {
-                Text("Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.")
-                    .foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Je mehr Abwechslung du wählst, desto eher folgt nach der Fokuszeit eine leichtere Aufgabe.")
             }
             Section {
                 FormChoiceRow(title: "Pause nach einer Fokusstrecke", selection: recoveryMinutes,
@@ -52,7 +51,7 @@ struct DayPlannerSettingsView: View {
             } header: {
                 Text("Erholung").foregroundStyle(.secondaryText)
             } footer: {
-                Text("Die Pause bleibt als freie Zeit stehen.").foregroundStyle(.secondaryText)
+                WrappingTextLabel.footnote("Die Pause bleibt als freie Zeit stehen.")
             }
             movementSection
             if environment.ai.isSignedIn {
@@ -60,8 +59,7 @@ struct DayPlannerSettingsView: View {
                     Toggle("Fehlenden Anspruch von der KI schätzen lassen", isOn: aiLoadRating)
                     if environment.settings.aiLoadRatingEnabled { TaskLoadEstimateButton() }
                 } footer: {
-                    Text("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Bei „Anspruch schätzen“ erhält ChatGPT für offene Aufgaben ohne Einstufung Kennung, Titel, Dauer, Priorität und Fälligkeit. Beim ausdrücklichen KI-Planen können Schätzungen für die übermittelten Aufgaben mitkommen.")
                 }
             }
             Section {
@@ -74,10 +72,8 @@ struct DayPlannerSettingsView: View {
                 Text("Standard-Anspruch je Liste").foregroundStyle(.secondaryText)
             } footer: {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Gilt für Aufgaben ohne eigene Angabe. Eine Angabe an der Aufgabe geht immer vor.")
-                        .foregroundStyle(.secondaryText)
-                    Text("Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.")
-                        .foregroundStyle(.secondaryText)
+                    WrappingTextLabel.footnote("Gilt für Aufgaben ohne eigene Angabe. Eine Angabe an der Aufgabe geht immer vor.")
+                    WrappingTextLabel.footnote("Der Tagesplaner rechnet nur, wenn du auf „Tag planen“ tippst. Er braucht weder Netz noch KI.")
                 }
             }
         }
@@ -133,7 +129,7 @@ struct DayPlannerSettingsView: View {
                 }
             }
         } footer: {
-            Text("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.").foregroundStyle(.secondaryText)
+            WrappingTextLabel.footnote("Der Tagesplaner schlägt Bewegung vor, wenn nach den Aufgaben noch Platz ist.")
         }
     }
 

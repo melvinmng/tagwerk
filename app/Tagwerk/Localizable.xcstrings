@@ -6323,6 +6323,7 @@
       }
     },
     "Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -24281,6 +24282,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter each year separately"
+          }
+        }
+      }
+    },
+    "Je mehr Abwechslung du wählst, desto eher folgt nach der Fokuszeit eine leichtere Aufgabe.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The more variety you choose, the more likely a lighter task will follow a focus period."
           }
         }
       }
