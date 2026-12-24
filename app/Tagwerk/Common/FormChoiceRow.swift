@@ -55,9 +55,7 @@ struct FormChoiceLabel: View {
 
     var body: some View {
         AdaptiveValueRow {
-            Text(verbatim: title)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            WrappingTextLabel(text: title)
         } value: {
             HStack(spacing: 5) {
                 if loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
@@ -67,9 +65,7 @@ struct FormChoiceLabel: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityHidden(true)
                 }
-                Text(verbatim: value)
-                    .foregroundStyle(.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption.weight(.medium))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -77,7 +73,6 @@ struct FormChoiceLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }

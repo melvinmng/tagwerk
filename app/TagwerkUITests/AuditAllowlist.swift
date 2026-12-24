@@ -819,15 +819,23 @@ enum AuditAllowlist {
             // for that: they are collected as unconfirmed, with the reason, next to the report of the instability itself.
             let outcomes: [(finding: AuditFinding, outcome: AuditConfirmation.Outcome)]
             do {
+                // Both Dynamic Type and clipping change the system text size. On a
+                // busy host, running them in one request can inspect the next font
+                // while rows are still moving from the previous one. Confirm each
+                // resize separately, preserving every check and confirmation count.
+                let confirmations = rejected.contains(where: \.isDynamicType) ? AuditRetry.passes(for: pass) : [pass]
                 outcomes = try AuditConfirmation.judge(rejected) {
-                    // A pass that confirms a finding must not run in the same slow moment that produced it (the audit resizes the text
-                    // and reads the layout; on a starved runner that read comes too early), so the next pass waits until the app is quick.
-                    UITestCase.waitUntilAppAnswersQuickly(app)
-                    guard try settled() else {
-                        abandoned = true
-                        throw ConfirmationAborted()
+                    var findings: [AuditFinding] = []
+                    for confirmation in confirmations {
+                        let resizes = !confirmation.intersection([.dynamicType, .textClipped]).isEmpty
+                        UITestCase.waitUntilAppAnswersQuickly(app, threshold: resizes ? 0.35 : 1.5)
+                        guard try settled() else {
+                            abandoned = true
+                            throw ConfirmationAborted()
+                        }
+                        findings += try rejectedFindings(app, screen: screen, pass: confirmation)
                     }
-                    return try rejectedFindings(app, screen: screen, pass: pass)
+                    return findings
                 }
             } catch is ConfirmationAborted {
                 for finding in rejected {
