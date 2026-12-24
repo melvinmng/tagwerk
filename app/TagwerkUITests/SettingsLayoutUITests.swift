@@ -52,11 +52,16 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
         scrollClearOfTabBar(identifiers).tap()
         let details = app.navigationBars["Termin-IDs"]
         guard details.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
-        for kind in ["id", "externalID"] {
-            let code = app.staticTexts["calendarDiagnostics." + kind].firstMatch
-            XCTAssertTrue(code.waitForExistence(timeout: Self.timeout))
-            XCTAssertFalse(code.label.isEmpty)
+        let local = app.descendants(matching: .any)["calendarDiagnostics.id"].firstMatch
+        let external = app.descendants(matching: .any)["calendarDiagnostics.externalID"].firstMatch
+        for code in [local, external] {
+            guard code.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing identifier text") }
+            let content = code.value as? String ?? code.label
+            XCTAssertFalse(content.isEmpty)
+            XCTAssertFalse(content.contains("…"))
+            XCTAssertGreaterThan(code.frame.height, 0)
         }
+        XCTAssertLessThanOrEqual(local.frame.maxY, external.frame.minY)
         try AuditAllowlist.audit(app, screen: "Einstellungen › Termin-IDs", for: [.textClipped])
     }
     func testDayPlanner() throws { try inspect(.dayPlanner) }

@@ -94,12 +94,7 @@ struct CalendarDiagnosticsView: View {
     private func identifier(_ name: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             WrappingTextLabel(text: name, style: .caption1, color: UIColor(Color.secondaryText), bold: true)
-            Text(verbatim: value)
-                .font(.footnote.monospaced())
-                .lineLimit(nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-                .accessibilityIdentifier("calendarDiagnostics." + name)
+            CalendarIdentifier(name: name, value: value)
         }
     }
     #endif
@@ -125,3 +120,41 @@ struct CalendarDiagnosticsView: View {
         }
     }
 }
+
+#if DEBUG
+/// EventKit identifiers can be longer than a line and contain no spaces.
+/// Keep the original value selectable and size the whole text view to its wrapped text.
+private struct CalendarIdentifier: UIViewRepresentable {
+    let name: String
+    let value: String
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.isEditable = false
+        view.isSelectable = true
+        view.isScrollEnabled = false
+        view.backgroundColor = .clear
+        view.textColor = .label
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.textContainer.lineBreakMode = .byCharWrapping
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        let traits = UITraitCollection(preferredContentSizeCategory: category)
+        let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).pointSize
+        view.font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        view.accessibilityIdentifier = "calendarDiagnostics." + name
+        if view.text != value { view.text = value }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        guard width > 0 else { return .zero }
+        let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: ceil(size.height))
+    }
+}
+#endif
