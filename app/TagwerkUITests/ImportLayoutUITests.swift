@@ -42,6 +42,16 @@ final class ImportLayoutUITests: UITestCase {
             XCTAssertLessThanOrEqual(excerpt.frame.maxY, list.frame.minY)
         }
         try AuditAllowlist.audit(app, screen: "Teilen › \(title)", for: [.textClipped])
+        if target == "task" {
+            let list = app.buttons["Liste"].firstMatch
+            guard list.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing reminder list menu") }
+            XCTAssertEqual(list.value as? String, "Standard")
+            list.tap()
+            onScreen(label: "Demo Aufgaben").tap()
+            eventually("The selected reminder list is missing from the form") { list.value as? String == "Demo Aufgaben" }
+            let title = app.descendants(matching: .any)[AccessibilityID.Tasks.sharedTitle].firstMatch
+            XCTAssertEqual(title.value as? String, "Planning the spring picnic with the whole team")
+        }
         cancel.tap()
         waitUntilGone(bar)
     }

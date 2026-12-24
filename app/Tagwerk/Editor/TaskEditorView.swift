@@ -105,8 +105,8 @@ struct TaskEditorView: View {
                             }
                     }
                     if model.isVisible(.container), !containers.isEmpty {
-                        Picker("Liste", selection: containerID) {
-                            ForEach(containers, id: \.id) { Text($0.name).tag($0.id) }
+                        FormChoiceRow(title: "Liste", selection: containerID, options: containers.map(\.id)) { id in
+                            containers.first { $0.id == id }?.name ?? model.draft.container.name
                         }
                     }
                 } header: {

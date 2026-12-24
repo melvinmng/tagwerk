@@ -229,11 +229,8 @@ struct NewTaskSheet: View {
                 }
 
                 if target == .reminders, !reminderLists.isEmpty {
-                    Picker("Liste", selection: $listID) {
-                        Text("Standard").tag(String?.none)
-                        ForEach(reminderLists, id: \.id) { list in
-                            Text(list.name).tag(Optional(list.id))
-                        }
+                    FormChoiceRow(title: "Liste", selection: $listID, options: [nil] + reminderLists.map { Optional($0.id) }) { id in
+                        reminderLists.first { $0.id == id }?.name ?? String(localized: "Standard")
                     }
                 }
 
