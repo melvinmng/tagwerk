@@ -43,7 +43,7 @@ struct FinanceForecastOverviewHead: View {
                     WrappingTextLabel(text: String(localized: "Schätzung in 12 Monaten: \(FinanceText.forecastAmount(last.middle, estimate: true))"),
                                       style: .subheadline)
                         .fixedSize(horizontal: false, vertical: true)
-                    FinanceForecastSparkline(forecast: snapshot)
+                    FinanceForecastSparkline(forecast: snapshot.forecast)
                         .frame(width: stack ? nil : 96)
                 }
                 .padding(.top, 4)

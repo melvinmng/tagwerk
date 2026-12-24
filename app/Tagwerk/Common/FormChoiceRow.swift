@@ -41,10 +41,6 @@ struct FormChoiceRow<Option: Hashable>: View {
         } label: {
             FormChoiceLabel(title: title, value: name(selection), symbol: symbol?(selection))
         }
-        // The entire row opens the picker, including the space between the two labels.
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .accessibilityActivationPoint(.center)
         .accessibilityLabel(Text(title))
         .accessibilityValue(name(selection))
     }
@@ -59,8 +55,9 @@ struct FormChoiceLabel: View {
 
     var body: some View {
         AdaptiveValueRow {
-            WrappingTextLabel(text: title)
-                .allowsHitTesting(false)
+            Text(verbatim: title)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
         } value: {
             HStack(spacing: 5) {
                 if loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
@@ -70,8 +67,9 @@ struct FormChoiceLabel: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityHidden(true)
                 }
-                WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
-                    .allowsHitTesting(false)
+                Text(verbatim: value)
+                    .foregroundStyle(.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption.weight(.medium))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -79,6 +77,7 @@ struct FormChoiceLabel: View {
                     .accessibilityHidden(true)
             }
         }
+        .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }

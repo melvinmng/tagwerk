@@ -257,19 +257,6 @@ extension UITestCase {
     /// settled, so the end state is the same on every run. Drags of a fixed length (`dragPage`) carry the page a different distance each
     /// time, and a loop that stops as soon as the element can be hit (`dragUntilHittable`) stops wherever the last drag ended.
     ///
-    /// Measured on 2026-12-06 (the evening audits of "Planen", frames in pt on the 874 pt screen of the pool simulator, navigation bar
-    /// down to 116 pt; now line = frame of the capsule "Jetzt, …", row = top of "Unerledigtes verschieben"):
-    ///
-    ///                              drags until hittable (6 runs)                 placement at -2 (5 runs)
-    ///     Planen (Abend)           now line 1172 (5x) and 1078 (1x), row 114/20   now line 1172, row 114 (5x)
-    ///     AX5/dark Planen (Abend)  now line 2080 to 2472, row -152 to 239         now line 2346, row 114 (5x)
-    ///
-    /// Placing the row at 16 pt below the bar (row at 132 to 136 pt) gave a nearly identical end state every time as well, and the
-    /// default-size audit of that state failed in 8 of 9 runs: 7 times "Audit failed to complete in time" (three attempts of 15 s each) and
-    /// once with an unlabelled "Potentially inaccessible text" finding, at host loads between 3 and 33. In alternation with two of
-    /// them, four runs of the old drags (row at 114, 114, 114 and 271 pt) passed at similar loads. The state with the row at 114 pt is the
-    /// one that 5 of 6 runs of the old drags ended in, and 10 of 10 runs with the placement passed in it. The cause of the audit time at
-    /// 132 pt is not known; the position is chosen, not derived.
     func dragPage(toPlace marker: XCUIElement, atTopBelowNavigationBar distance: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         let navigationBar = app.navigationBars.firstMatch
         let target = (navigationBar.exists ? navigationBar.frame.maxY : 0) + distance
@@ -280,6 +267,22 @@ extension UITestCase {
             waitUntilScreenIsStable(file: file, line: line)
         }
         XCTFail("The page did not reach the intended position within 12 drags (top of the element at \(marker.frame.minY), target \(target))", file: file, line: line)
+    }
+
+    /// The calendar controls extend below the navigation bar. Align the actual
+    /// action between them and the floating task panel, with room for its card.
+    func positionPlannerAction(_ action: XCUIElement, nearBottom: Bool = false,
+                               file: StaticString = #filePath, line: UInt = #line) {
+        let header = max(app.buttons["Nächster Tag"].firstMatch.frame.maxY, app.buttons["Tag"].firstMatch.frame.maxY)
+        let panel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Ohne Uhrzeit")).firstMatch
+        let bottom = panel.exists ? panel.frame.minY : app.tabBars.firstMatch.frame.minY
+        let target = nearBottom ? bottom - 16 - action.frame.height : header + 20
+        let navigation = app.navigationBars.firstMatch
+        dragPage(toPlace: action, atTopBelowNavigationBar: target - (navigation.exists ? navigation.frame.maxY : 0),
+                 file: file, line: line)
+        XCTAssertGreaterThan(action.frame.minY, header, file: file, line: line)
+        XCTAssertLessThan(action.frame.maxY, bottom, file: file, line: line)
+        XCTAssertTrue(action.isHittable, file: file, line: line)
     }
 
     /// The distance a finger moves before a scroll view starts to follow it; the content lags behind the finger by about this much.
@@ -324,10 +327,6 @@ extension UITestCase {
 class EveningAuditCase: UITestCase {
     override var extraLaunchArguments: [String] { UITestCase.eveningClockArguments }
 
-    /// Where the top of the leftover row lies in the audited state, relative to the lower edge of the navigation bar: 2 pt behind it, which
-    /// puts the row in the first line below the bar (see `dragPage(toPlace:atTopBelowNavigationBar:)` for the measurements behind it).
-    static let leftoverRowOffsetBelowNavigationBar: CGFloat = -2
-
     /// "Planen" (capacity card with the leftover row) and "Tagesabschluss" (leftover section) in one launch.
     func auditLeftovers(planScreen: String, eveningScreen: String, audit: (String) throws -> Void) throws {
         try auditLeftoverPlan(screen: planScreen, audit: audit)
@@ -345,9 +344,7 @@ class EveningAuditCase: UITestCase {
         alignDayGridToNow()
         dragUntilHittable(row)
         XCTAssertTrue(row.isHittable, "The leftover row cannot be scrolled into view")
-        // `dragUntilHittable` stops as soon as a sliver of the row shows, and a drag ends in inertia, so the end state differed from run to
-        // run (see `dragPage(toPlace:atTopBelowNavigationBar:)`); the placement makes it the same every time.
-        dragPage(toPlace: row, atTopBelowNavigationBar: Self.leftoverRowOffsetBelowNavigationBar)
+        positionPlannerAction(row)
         try audit(screen)
     }
 
