@@ -15,6 +15,16 @@ final class MainTabLayoutUITests: UITestCase {
             let bar = app.navigationBars[title].firstMatch
             XCTAssertTrue(bar.waitForExistence(timeout: Self.timeout), "Missing navigation title")
             waitUntilScreenIsStable()
+            // A navigation bar can retain its accessibility name while the large title is covered.
+            // Check the actual title alongside the controls, including at the largest text size.
+            let heading = bar.staticTexts[title].firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: Self.timeout), "Missing title text for \(title)")
+            let titleFrame = heading.frame
+            let actionFrame = bar.buttons.firstMatch.frame
+            XCTAssertFalse(titleFrame.isEmpty)
+            XCTAssertTrue(app.frame.contains(titleFrame))
+            XCTAssertGreaterThanOrEqual(titleFrame.midY, actionFrame.minY)
+            XCTAssertLessThanOrEqual(titleFrame.midY, actionFrame.maxY)
             let control: XCUIElement
             switch title {
             case "Aufgaben":
@@ -33,6 +43,20 @@ final class MainTabLayoutUITests: UITestCase {
             XCTAssertGreaterThanOrEqual(control.frame.minX, 0)
             XCTAssertLessThanOrEqual(control.frame.maxX, app.frame.maxX)
             try Self.exportLayout(app, screen: prefix + title)
+            if title == "Aufgaben" {
+                for label in ["Auswählen", "Suchen", "Neue Aufgabe", "Assistent"] {
+                    let action = bar.buttons[label].firstMatch
+                    XCTAssertTrue(action.isHittable, "Task action not reachable: \(label)")
+                    XCTAssertFalse(action.frame.intersects(titleFrame), "The title covers \(label)")
+                }
+                bar.buttons["Auswählen"].firstMatch.tap()
+                let done = bar.buttons["Fertig"].firstMatch
+                XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
+                XCTAssertTrue(bar.buttons["Alle"].firstMatch.isHittable)
+                try Self.exportLayout(app, screen: prefix + "Aufgaben auswählen")
+                done.tap()
+                XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.waitForExistence(timeout: Self.timeout))
+            }
             if large && title == "Aufgaben" {
                 XCTAssertGreaterThanOrEqual(control.frame.height, 43.5)
                 control.tap()

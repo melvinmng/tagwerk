@@ -53,7 +53,7 @@ struct SettingsView: View {
                     }
                 }
                 .navigationTitle("Einstellungen")
-                .navigationBarTitleDisplayMode(typeSize >= .xxLarge ? .inline : .large)
+                .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: SettingsDestination.self) { destination in
                     destinationView(destination)
                         .navigationBarTitleDisplayMode(.inline)

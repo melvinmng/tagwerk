@@ -153,7 +153,7 @@ struct ShoppingListView: View {
     private var pageWithSheets: some View {
         content
             .navigationTitle("Einkaufsliste")
-            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .large)
+            .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .toolbar {

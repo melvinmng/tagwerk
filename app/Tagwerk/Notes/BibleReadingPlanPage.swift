@@ -38,7 +38,7 @@ struct BibleReadingPlanPage: View {
         }
         .navigationTitle("Leseplan")
         .opaqueNavigationBar()
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let record { ToolbarItem(placement: .topBarTrailing) { menu(record) } }
         }

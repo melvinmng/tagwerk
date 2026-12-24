@@ -186,6 +186,7 @@ struct TaskListView: View {
                 }
             }
             .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy, lastRow: lastRow))
+            .contentMargins(.top, 12, for: .scrollContent)
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
             .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
@@ -217,21 +218,22 @@ struct TaskListView: View {
             .safeAreaInset(edge: .bottom) { bottomBar }
             .onChange(of: gitHubOfflineSince == nil) { _, online in if online { showsOfflineInfo = false } }
             .navigationTitle("Aufgaben")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(.inline)
             .opaqueNavigationBar()
             .scrollEdgeEffectStyle(.hard, for: .top)
             .navigationDestination(for: TasksDestination.self) { destination in
                 DestinationPage(destination: destination)
             }
             .toolbar {
-                if gitHubOfflineSince != nil {
-                    ToolbarItem(placement: .topBarTrailing) { offlineIndicator }
-                }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(isSelecting ? "Fertig" : "Auswählen") {
+                    Button(isSelecting ? "Fertig" : "Auswählen", systemImage: isSelecting ? "checkmark.circle.fill" : "checkmark.circle") {
                         isSelecting.toggle()
                         selection.removeAll()
                     }
+                    .labelStyle(.iconOnly)
+                }
+                if gitHubOfflineSince != nil {
+                    ToolbarItem(placement: .topBarLeading) { offlineIndicator }
                 }
                 if isSelecting {
                     ToolbarItem(placement: .topBarLeading) {
