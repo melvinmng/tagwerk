@@ -74,18 +74,36 @@ class ChallengeLayoutTestCase: UITestCase {
             XCTAssertLessThanOrEqual(signs[0].frame.maxX, signs[1].frame.minX)
             XCTAssertLessThanOrEqual(signs[0].frame.maxY, signs[2].frame.minY)
         }
-        if prepared { XCTAssertTrue(app.buttons["Kamera öffnen"].firstMatch.exists) }
-        if kind == "colors" || kind == "memory" {
+        let sensor = ["steps", "shake", "squat", "beat"].contains(kind)
+        if sensor {
+            let warning = kind == "beat" ? "Spracherkennung nicht verfügbar." : "Sensor nicht verfügbar."
+            let notice = app.staticTexts[warning].firstMatch
+            if prepared {
+                let progress = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "0 von ")).firstMatch
+                XCTAssertTrue(progress.waitForExistence(timeout: Self.timeout))
+                XCTAssertFalse(notice.exists)
+            } else {
+                XCTAssertTrue(notice.waitForExistence(timeout: Self.timeout))
+                XCTAssertFalse(app.staticTexts["Jetzt!"].exists)
+                XCTAssertFalse(app.staticTexts["Gehe mit deinem iPhone weiter."].exists)
+            }
+        } else if prepared {
+            XCTAssertTrue(app.buttons["Kamera öffnen"].firstMatch.exists)
+        }
+        if kind == "colors" || kind == "memory" || sensor {
             let alternative = app.buttons["Ersatzaufgabe"].firstMatch
             let pause = app.buttons["wake.sound.pause"].firstMatch
             XCTAssertTrue(alternative.isHittable && pause.isHittable)
-            XCTAssertGreaterThanOrEqual(alternative.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(alternative.frame.height, 44 - 0.001)
             XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, pause.frame.minY)
+            let level = app.staticTexts["wake.sound.status"].firstMatch
+            XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, level.frame.minY)
             if kind == "colors" {
                 XCTAssertTrue(app.staticTexts["Noch 3 goldene Felder antippen"].firstMatch.exists)
             }
         }
-        try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)", for: [.textClipped, .contrast])
+        let state = sensor && !prepared ? " › nicht verfügbar" : ""
+        try AuditAllowlist.audit(app, screen: "Wecker › Vorschau › \(kind)\(state)", for: [.textClipped, .contrast])
     }
 }
 
@@ -116,8 +134,9 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
 
 final class PhysicalChallengeLayoutUITests: ChallengeLayoutTestCase {
     func testSteps() throws { try inspect("steps", largeText: true) }
-    func testSquats() throws { try inspect("squat") }
-    func testShake() throws { try inspect("shake") }
+    func testStepsReady() throws { try inspect("steps", largeText: true, prepared: true) }
+    func testSquats() throws { try inspect("squat", prepared: true) }
+    func testShake() throws { try inspect("shake", prepared: true) }
     func testBarcode() throws { try inspect("code", requiresSetup: true) }
     func testReferencePhoto() throws { try inspect("photo", requiresSetup: true) }
     func testObject() throws { try inspect("hunt", requiresSetup: true) }
@@ -125,4 +144,5 @@ final class PhysicalChallengeLayoutUITests: ChallengeLayoutTestCase {
     func testPhotoPreview() throws { try inspect("photo", prepared: true) }
     func testObjectPreview() throws { try inspect("hunt", prepared: true) }
     func testBeat() throws { try inspect("beat", largeText: true) }
+    func testBeatReady() throws { try inspect("beat", largeText: true, prepared: true) }
 }

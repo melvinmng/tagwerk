@@ -15,6 +15,11 @@ final class WakeUITests: UITestCase {
 
     private func tapFormButton(_ title: String) {
         let button = app.buttons[title].firstMatch
+        revealFormControl(button)
+        button.tap()
+    }
+
+    private func revealFormControl(_ button: XCUIElement) {
         scrollTo(button)
         waitUntilScreenIsStable()
         // The form can expose just the top edge of the row. Drag below the time wheel.
@@ -26,7 +31,6 @@ final class WakeUITests: UITestCase {
         }
         XCTAssertTrue(button.isHittable)
         XCTAssertLessThanOrEqual(button.frame.maxY, app.frame.maxY)
-        button.tap()
     }
 
     func testOpenAlarmAndConfigureChallengeWithoutScheduling() throws {
@@ -245,15 +249,14 @@ final class WakeUITests: UITestCase {
     func testEscalatingSoundIsOfferedAlongsideTheSystemTone() throws {
         openEditor()
         let sound = app.descendants(matching: .any)["wake.sound"].firstMatch
-        scrollTo(sound)
-        waitUntilScreenIsStable()
-        XCTAssertTrue(sound.isHittable)
+        revealFormControl(sound)
         XCTAssertTrue(sound.label.contains("Ansteigend") || (sound.value as? String)?.contains("Ansteigend") == true)
         try Self.exportLayout(app, screen: "Wecker › Ton")
         sound.tap()
         let system = app.buttons["iOS-Standard"].firstMatch
         XCTAssertTrue(system.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.buttons["Morgenlicht"].exists)
+        try Self.exportLayout(app, screen: "Wecker › Tonauswahl")
         system.tap()
         eventually("System tone was not selected") {
             sound.label.contains("iOS-Standard") || (sound.value as? String)?.contains("iOS-Standard") == true

@@ -95,7 +95,7 @@ private struct ChallengeEditorFixture: View {
 
     init(kind: WakeChallenge) {
         var initial = WakeStep(kind: kind)
-        if ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") {
+        if UITestMode.isChallengeReady {
             switch kind {
             case .hunt: initial.targets = [.chair]
             case .code: initial.barcode = "0123456789012"

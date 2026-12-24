@@ -126,7 +126,8 @@ ImportLayoutUITests 610
 MainTabLayoutUITests 145
 ModuleSettingsLayoutUITests 305
 ModuleToolsLayoutUITests 860
-PhysicalChallengeLayoutUITests 620
+# Ready and unavailable states for steps and speech. The two previews took 65 s and 55 s in 51474971188.
+PhysicalChallengeLayoutUITests 740
 PlanningChoicesUITests 200
 PlanningSettingsLayoutUITests 230
 PluginLayoutUITests 685

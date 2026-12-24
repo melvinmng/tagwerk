@@ -763,11 +763,17 @@ struct WakeEditor: View {
 
     @ViewBuilder private var sound: some View {
         Section {
-            FormChoiceRow(title: "Ton", selection: $plan.options.sound,
-                          options: WakeSound.allCases.map(\.rawValue)) { value in
-                (WakeSound(rawValue: value) ?? .system).title
+            let choices = Picker("Ton", selection: $plan.options.sound) {
+                ForEach(WakeSound.allCases, id: \.rawValue) { tone in
+                    Text(tone.title).tag(tone.rawValue)
+                }
             }
             .accessibilityIdentifier("wake.sound")
+            if textSize.isAccessibilitySize {
+                choices.pickerStyle(.inline)
+            } else {
+                choices.pickerStyle(.menu).tint(.primary)
+            }
         } footer: {
             if plan.options.tone == .system {
                 Text("Die Wecklautstärke regelt iOS.").foregroundStyle(.secondaryText)

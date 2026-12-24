@@ -29,7 +29,8 @@ final class AssistantCardUITests: AssistantCardUITestCase {
         let copy = app.buttons["Kopieren"].firstMatch
         for button in [read, copy] {
             XCTAssertTrue(button.waitForExistence(timeout: Self.timeout))
-            XCTAssertGreaterThanOrEqual(button.frame.height, 44)
+            // The accessibility frame is reconstructed from fractional screen coordinates.
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.001)
         }
         XCTAssertFalse(read.frame.intersects(copy.frame))
         XCTAssertFalse(app.buttons["Alle anpassen …"].firstMatch.exists)

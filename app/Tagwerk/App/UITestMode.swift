@@ -81,6 +81,9 @@ enum UITestMode {
     #if DEBUG && targetEnvironment(simulator)
     static var isActive: Bool { ProcessInfo.processInfo.arguments.contains(launchArgument) }
 
+    /// Show the ready preview without starting a real sensor or microphone.
+    static var isChallengeReady: Bool { isActive && ProcessInfo.processInfo.arguments.contains("-TagwerkUITestChallengeReady") }
+
     /// Whether the daily advice stays on in this UI test run (`-TagwerkUITestAdvice`).
     static var isAdviceRequested: Bool { isActive && ProcessInfo.processInfo.arguments.contains(adviceArgument) }
 
@@ -206,6 +209,7 @@ enum UITestMode {
     }
     #else
     static var isActive: Bool { false }
+    static var isChallengeReady: Bool { false }
     static var isAdviceRequested: Bool { false }
     static var isReadingPlanRequested: Bool { false }
     static var isFriendsRequested: Bool { false }
