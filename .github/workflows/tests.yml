@@ -110,7 +110,7 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.token != '' && 
 # Durations and the timeouts derived from them (runner xcode-27 with 3 cores and 7 GB RAM):
 #   fast  37 min in total (first run, cold build): packages 4.5 + 5.4 + 5.0 + 3.7 + 6.5 min (almost only compiling), app scheme
 #         about 10 min -> job 55 min, test step 45 min
-#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 7608 / 10445 s with the layout coverage.
+#   ui    scripts/ui-test-shards.py plan 4 --set pr / --set full peaks at 7665 / 10470 s with the layout coverage.
 #         The complete run 51250176786 reached its previous limit before the final test had finished. A loaded runner
 #         took 1.24 times the plan after a boot of up to 604 s (runs 48415225224 and 48433311481). Keep a full retry
 #         window too: 459 s and 552 s remaining in 48472803458 and 48330882058 were insufficient.

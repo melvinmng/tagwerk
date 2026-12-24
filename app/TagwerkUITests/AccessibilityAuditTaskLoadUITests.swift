@@ -26,7 +26,23 @@ final class AccessibilityAuditTaskLoadUITests: TaskLoadAuditCase {
     }
 
     func testAuditDayPlannerSettings() throws { try auditSettingsPage(audit) }
-    func testAuditTaskEditor() throws { try auditEditor(audit) }
+    func testAuditTaskEditor() throws {
+        try auditEditor { screen in
+            try AuditAllowlist.audit(app, screen: screen, for: .all.subtracting(.dynamicType))
+        }
+    }
+
+    /// The clipping audit alone took 14.8 s of the 15 s available in run 51552850810.
+    /// Start Dynamic Type with the same task in a fresh editor, before any other font changes.
+    func testAuditTaskEditorTypeSizes() throws {
+        try auditEditor { screen in
+            UITestCase.waitUntilAppAnswersQuickly(app, threshold: 0.25)
+            try AuditAllowlist.audit(app, screen: screen, for: .dynamicType)
+        }
+        waitUntilScreenIsStable()
+        XCTAssertEqual(app.textFields[AccessibilityID.Tasks.editorTitle].firstMatch.value as? String, taskTitle)
+        XCTAssertTrue(option("none").isSelected)
+    }
 }
 
 /// AX5 and dark mode: clipped text and contrast (the Dynamic Type check belongs to the default-size run). With these text sizes the
