@@ -291,10 +291,19 @@ struct NoteHTMLRendererTests {
 
     @Test func page_headingSizes() {
         let page = NoteHTMLRenderer.page(body: "")
-        // 24 pt and 17 pt over the 17 pt body text, so both follow the text size.
-        #expect(page.contains("h1 { font-size: 1.41em; font-weight: 700; }"))
+        // Headings scale with the body. The title stays at most seven points larger.
+        #expect(page.contains("h1 { font-size: min(1.41em, 1em + 7px); font-weight: 700; }"))
         #expect(page.contains("h2 { font-size: 1em; font-weight: 600; }"))
         #expect(page.contains("line-height") && page.contains("/1.45"))
+    }
+
+    @Test func longTitlesAtLargeTypeHaveALanguageForHyphenationAndALeadingInset() {
+        let body = NoteHTMLRenderer.html(markdown: "# Demo Linsensuppe", options: .init(editLinks: true))
+        let page = NoteHTMLRenderer.page(body: body, textScale: 53.0 / 17, locale: Locale(identifier: "de_DE"))
+        #expect(page.contains("<html lang=\"de\">"))
+        #expect(page.contains("hyphens: auto") && page.contains(":first-child { margin-top: .25em; }"))
+        #expect(page.contains("53.00px") && page.contains(edit(1, "Demo Linsensuppe")))
+        #expect(NoteHTMLRenderer.page(body: body, locale: Locale(identifier: "en_US")).contains("<html lang=\"en\">"))
     }
 
     @Test func pageEmphasizesPlainTitlesWithoutChangingEditTargets() {
