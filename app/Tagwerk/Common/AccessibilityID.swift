@@ -219,6 +219,7 @@ enum AccessibilityID {
 
     enum Tasks {
         static let sourceFilter = "tasks.sourceFilter"
+        static let selectionSummary = "tasks.selectionSummary"
         /// A task row (task list, search results); the title makes it unique.
         static func row(_ title: String) -> String { "tasks.row.\(title)" }
         static func completion(_ title: String) -> String { "tasks.complete.\(title)" }

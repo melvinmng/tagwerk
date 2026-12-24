@@ -147,6 +147,8 @@ enum UndoCapsuleMetrics {
 enum UndoCapsulePlacement: Equatable {
     case tabLevel(accessoryVisible: Bool)
     case sheet
+    /// Place the notice and a persistent action bar in the same bottom inset.
+    case aboveFooter
     /// Reserve the whole footer outside a sheet's navigation stack, including at the largest text sizes.
     case belowNavigation
 }
@@ -175,16 +177,21 @@ private struct UndoCapsuleHost: ViewModifier {
                 capsule.padding(.bottom, UndoCapsuleMetrics.bottomInset(accessoryVisible: accessoryVisible))
             }
         case .sheet:
-            content.safeAreaInset(edge: .bottom, spacing: 0) { sheetFooter }
+            content.safeAreaInset(edge: .bottom, spacing: 0) { insetCapsule }
+        case .aboveFooter:
+            VStack(spacing: 0) {
+                insetCapsule
+                content
+            }
         case .belowNavigation:
             VStack(spacing: 0) {
                 content.frame(maxHeight: .infinity)
-                sheetFooter
+                insetCapsule
             }
         }
     }
 
-    private var sheetFooter: some View {
+    private var insetCapsule: some View {
         capsule
             .padding(.top, visibleNotice == nil ? 0 : 6)
             .background(visibleNotice == nil ? Color.clear : Color(.systemGroupedBackground))

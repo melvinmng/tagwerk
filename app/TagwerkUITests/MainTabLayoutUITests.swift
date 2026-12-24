@@ -56,6 +56,8 @@ final class MainTabLayoutUITests: UITestCase {
                 let task = "Bericht überarbeiten"
                 let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(task)].firstMatch
                 let complete = app.descendants(matching: .any)[AccessibilityID.Tasks.completion(task)].firstMatch
+                let count = app.staticTexts[AccessibilityID.Tasks.selectionSummary].firstMatch
+                let selectionTarget = scrollClearOfTabBar(row, above: count)
                 eventually("Selection and completion need distinct, reachable targets") {
                     row.exists && complete.exists && row.isHittable && complete.isHittable && row.frame.maxX <= complete.frame.minX
                 }
@@ -64,10 +66,9 @@ final class MainTabLayoutUITests: UITestCase {
                 let actions = app.buttons["Aktionen"].firstMatch
                 XCTAssertFalse(actions.exists)
                 try Self.exportLayout(app, screen: prefix + "Aufgaben auswählen")
-                row.tap()
-                let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 ausgewählt")).firstMatch
+                selectionTarget.tap()
                 eventually("Tapping the title should select the task and reveal its actions") {
-                    count.exists && actions.exists && actions.isHittable
+                    count.exists && count.label.hasPrefix("1 ausgewählt") && actions.exists && actions.isHittable
                 }
                 XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
                 try Self.exportLayout(app, screen: prefix + "Eine Aufgabe ausgewählt")
@@ -75,6 +76,10 @@ final class MainTabLayoutUITests: UITestCase {
                 XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.waitForExistence(timeout: Self.timeout))
             }
             if large && title == "Aufgaben" {
+                if !control.exists || !control.isHittable || control.frame.minY < bar.frame.maxY {
+                    dragPage(towardsTop: true, inUpperHalf: true)
+                }
+                XCTAssertTrue(control.isHittable)
                 XCTAssertGreaterThanOrEqual(control.frame.height, 43.5)
                 control.tap()
                 tapButton("Lokal")

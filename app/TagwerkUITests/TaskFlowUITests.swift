@@ -22,6 +22,10 @@ final class TaskFlowUITests: UITestCase {
         eventually("The trailing action should complete just its own task") {
             !row.exists && undo.exists && undo.isHittable && selected.exists && count.exists
         }
+        let actions = app.buttons["Aktionen"].firstMatch
+        eventually("Undo must stay above the selection and leave its actions reachable") {
+            actions.exists && actions.isHittable && undo.frame.maxY <= min(count.frame.minY, actions.frame.minY)
+        }
         try Self.exportLayout(app, screen: "Aufgaben › Auswahl und Rückgängig")
         undo.tap()
         eventually("Undo should restore the task without discarding the selection") {

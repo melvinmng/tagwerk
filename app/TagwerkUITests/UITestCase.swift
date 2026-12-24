@@ -201,15 +201,23 @@ class UITestCase: XCTestCase {
     /// Scrolls a list row until it lies completely above the floating tab bar, then returns its centre as a coordinate. An element
     /// that is only `isHittable` can still sit half behind the tab bar; XCUITest then picks a hit point in the visible part, which for a
     /// task row is the completion circle at its leading edge, so a tap meant to open the row completed the task (nightly of 30.11.).
-    func scrollClearOfTabBar(_ row: XCUIElement, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
-        let tabBarTop = app.tabBars.firstMatch.frame.minY
+    /// With a persistent footer, leave room above its first label for the top padding.
+    func scrollClearOfTabBar(_ row: XCUIElement, above footer: XCUIElement? = nil, maxSwipes: Int = 8,
+                             file: StaticString = #filePath, line: UInt = #line) -> XCUICoordinate {
+        let bottom: CGFloat
+        if let footer {
+            XCTAssertTrue(footer.waitForExistence(timeout: Self.timeout), "Missing list footer", file: file, line: line)
+            bottom = footer.frame.minY - 16
+        } else {
+            bottom = app.tabBars.firstMatch.frame.minY
+        }
         var swipes = 0
-        while !(row.exists && row.isHittable && row.frame.maxY < tabBarTop), swipes < maxSwipes {
-            dragPage(towardsTop: false)
+        while !(row.exists && row.isHittable && row.frame.maxY < bottom), swipes < maxSwipes {
+            dragPage(towardsTop: false, inUpperHalf: footer != nil)
             swipes += 1
         }
-        XCTAssertTrue(row.exists && row.isHittable && row.frame.maxY < tabBarTop,
-                      "\(row) is not reachable above the tab bar by scrolling", file: file, line: line)
+        XCTAssertTrue(row.exists && row.isHittable && row.frame.maxY < bottom,
+                      "\(row) is not reachable above the bottom controls by scrolling", file: file, line: line)
         return row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     }
 

@@ -188,7 +188,7 @@ struct TaskListView: View {
             .modifier(KeepReadingPosition(scope: model.filter, anchor: readingAnchor, proxy: proxy, lastRow: lastRow))
             .contentMargins(.top, 12, for: .scrollContent)
             // Preserve the list's bottom margin unless a floating undo capsule needs extra clearance.
-            .contentMargins(.bottom, environment.undo.notice == nil ? nil : undoClearance, for: .scrollContent)
+            .contentMargins(.bottom, environment.undo.notice == nil || isSelecting ? nil : undoClearance, for: .scrollContent)
             .environment(\.editMode, .constant(isSelecting ? .active : .inactive))
             // Initial too: after a cold start the list may appear only after the task was marked.
             .onChange(of: model.highlightedTaskID, initial: true) { _, id in
@@ -453,6 +453,7 @@ struct TaskListView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(selection.isEmpty ? "\(selection.count) ausgewählt" : "\(selection.count) ausgewählt · \(CapacityText.duration(minutes))")
                     .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier(AccessibilityID.Tasks.selectionSummary)
                 if let remaining {
                     Text("heute noch \(CapacityText.duration(max(0, remaining))) frei")
                         .font(.caption).foregroundStyle(minutes > remaining ? Color.redText : Color.secondaryText)
@@ -476,7 +477,7 @@ struct TaskListView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)
         .padding(.vertical, selection.isEmpty ? 8 : 12)
-        .background(.bar)
+        .background(Color(.systemGroupedBackground))
         .sheet(item: $bulkDate) { target in
             BulkDateSheet(title: target == .plan ? "Einplanen am" : "Fällig am", calendar: model.calendar) { date in
                 switch target {
@@ -542,9 +543,9 @@ struct TaskListView: View {
         Task { await action(ids) }
     }
 
-    /// The selection bar while selecting. The confirmations of the last actions are the central capsule (`UndoCenter`).
+    /// Keep the selection and its actions reachable during the entire undo window.
     @ViewBuilder private var bottomBar: some View {
-        if isSelecting { selectionBar }
+        if isSelecting { selectionBar.undoCapsuleHost(.aboveFooter) }
     }
 
     /// Time of the cached GitHub data while GitHub is offline.
