@@ -56,7 +56,13 @@ final class AccessibilityAuditTaskLoadLargeTextUITests: TaskLoadAuditCase {
             XCTAssertEqual(none.frame.minY, quarter.frame.minY, accuracy: 1)
         }
         try audit("Aufgaben › Aufwand")
+        // The accessibility pass can restore the editor to the previous rating row.
+        dragUntilClearOfBars(quarter, towardsTopWhileAbsent: true, what: "Quarter-hour preset after audit")
+        waitUntilScreenIsStable()
+        XCTAssertTrue(isClearOfBars(quarter))
         quarter.tap()
         eventually("The estimate was not applied") { quarter.isSelected }
+        XCTAssertFalse(none.isSelected)
+        try Self.exportLayout(app, screen: "AX5/dark Aufgaben › Aufwand gewählt")
     }
 }

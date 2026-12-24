@@ -139,17 +139,22 @@ final class FriendsManageUITests: FriendsUITestCase {
         openFriends()
         openAddMenu(AccessibilityID.Friends.addFromContacts)
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
-        try audit("Personen übernehmen")
         let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
         XCTAssertEqual(circle.value as? String, "Freunde · alle 4 Wochen")
+        XCTAssertTrue(isClearOfBars(circle))
+        try Self.exportLayout(app, screen: "Personen übernehmen › Standardkreis")
         circle.tap()
         let close = app.buttons["Enge Freunde · alle 2 Wochen"].firstMatch
-        XCTAssertTrue(close.waitForExistence(timeout: Self.timeout))
+        guard close.waitForExistence(timeout: Self.timeout) else {
+            return XCTFail("The circle menu did not offer the configured two-week rhythm")
+        }
         close.tap()
         eventually("The import must show the rhythm of the new circle before saving") {
             circle.value as? String == "Enge Freunde · alle 2 Wochen"
         }
-        try Self.exportLayout(app, screen: "Personen übernehmen › Kreis geändert")
+        // The longer selection is the one that is most likely to truncate.
+        try audit("Personen übernehmen")
+        XCTAssertEqual(circle.value as? String, "Enge Freunde · alle 2 Wochen")
         app.buttons[AccessibilityID.Friends.importCancel].firstMatch.tap()
         XCTAssertTrue(circle.waitForNonExistence(timeout: Self.timeout))
     }

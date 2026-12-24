@@ -26,7 +26,10 @@ struct EstimateField: View {
                             .keyboardDoneButton(focus: $isTyping)
                             .frame(minWidth: 44, maxWidth: size >= .xxLarge ? .infinity : 88, minHeight: 44)
                             .accessibilityLabel("Geschätzter Aufwand in Stunden")
-                        Text("h").foregroundStyle(.secondaryText).fixedSize().accessibilityHidden(true)
+                        WrappingTextLabel(text: String(localized: "h"), color: UIColor(Color.secondaryText),
+                                          compact: true, lineLimit: 1)
+                            .fixedSize()
+                            .accessibilityHidden(true)
                     }
                     .padding(.horizontal, 8)
                     .background(Color.accentColor.opacity(0.10), in: .rect(cornerRadius: 12))

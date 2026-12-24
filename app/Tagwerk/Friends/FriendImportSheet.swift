@@ -26,6 +26,8 @@ struct FriendImportSheet: View {
                         let days = environment.settings.friendRhythm.days(circle: option, custom: nil)
                         return FriendText.circleLine(option, rhythmDays: days)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityActivationPoint(.center)
                     .accessibilityIdentifier(AccessibilityID.Friends.importCircle)
                     if picked.withoutName > 0 {
                         Text(FriendText.withoutNameNote(count: picked.withoutName)).foregroundStyle(.secondaryText)

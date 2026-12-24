@@ -368,8 +368,11 @@ class EveningAuditCase: UITestCase {
         XCTAssertTrue(opened, "The entry Tagesabschluss is not reachable by scrolling")
         XCTAssertTrue(app.navigationBars["Tagesabschluss"].waitForExistence(timeout: Self.timeout))
         let leftovers = app.staticTexts["Unerledigt von heute"].firstMatch
-        scrollTo(leftovers, maxSwipes: 16)
+        let move = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unerledigtes verschieben")).firstMatch
+        // At AX5 the header can be visible while the entire action is still below the fold.
+        dragUntilClearOfBars(move, towardsTopWhileAbsent: false, what: "Move unfinished tasks")
         waitUntilScreenIsStable()
+        XCTAssertTrue(leftovers.exists && isClearOfBars(move))
         try audit(screen)
     }
 }
