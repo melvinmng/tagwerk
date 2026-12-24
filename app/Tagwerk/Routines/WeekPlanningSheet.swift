@@ -90,11 +90,7 @@ struct WeekPlanningSheet: View {
         let review = model.weekReview
         Section {
             if let result = review.review {
-                if result.isEmpty { Text("In dieser Woche wurde nichts erfasst.").foregroundStyle(.secondaryText) }
-                Label("\(result.completedTasks) Aufgaben", systemImage: "checkmark.circle")
-                Label(IntakeFormat.weekTraining(minutes: result.workoutMinutes, count: result.workoutCount,
-                                                goal: result.goals.workoutMinutesPerWeek), systemImage: "figure.run")
-                Label(WeekReviewView.waterText(result), systemImage: "drop.fill")
+                WeekSummaryRows(review: result, gitHub: review.gitHub)
             } else {
                 ProgressView()
             }

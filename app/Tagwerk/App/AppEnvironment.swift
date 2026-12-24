@@ -1482,7 +1482,7 @@ final class AppEnvironment {
     func makeWeekPlanningModel() -> WeekPlanningModel {
         let taskList = self.taskList, planning = self.planning
         return WeekPlanningModel(
-            weekReview: makeWeekReviewModel(), calendar: capture.calendar,
+            weekReview: makeWeekReviewModel(), calendar: capture.calendar, now: { UITestMode.now() },
             tasks: { taskList.items.filter { !$0.isCompleted } },
             deadlineEvents: { range in
                 await planning.planInputs(in: range).flatMap { day in

@@ -15355,7 +15355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This week · W%lld"
+            "value": "Current · Week %lld"
           }
         }
       }
@@ -24030,6 +24030,7 @@
       }
     },
     "In dieser Woche wurde nichts erfasst.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -39471,7 +39472,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Training this week"
+            "value": "Workouts this week"
           }
         }
       }
@@ -39568,7 +39569,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Training · week"
+            "value": "Workouts this week"
           }
         }
       }

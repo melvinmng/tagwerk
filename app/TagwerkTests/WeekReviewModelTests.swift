@@ -454,6 +454,18 @@ struct WeekReviewModelTests {
         #expect(model.goalAge?.weeks == 3)
     }
 
+    @Test func goalAge_weekBeforeFirstPlan_keepsBudgetWithoutShowingALaterStartDate() async {
+        let start = PlanDay(year: 2026, month: 11, day: 18)
+        let model = makeWithBudgets(FakeHealthStore(), plans: [plan(from: start, kcal: 2175)])
+        await model.reload()
+        #expect(model.goalAge?.validFrom == start)
+        await model.goBack()
+        #expect(model.review?.goals.kcal == 2175)
+        #expect(model.goalAge == nil)
+        await model.goForward()
+        #expect(model.goalAge?.validFrom == start)
+    }
+
     @Test func goalAge_withoutAStoredPlan_isHidden() async {
         let model = make(FakeHealthStore())
         await model.reload()

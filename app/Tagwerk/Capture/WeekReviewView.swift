@@ -72,29 +72,7 @@ struct WeekReviewView: View {
 
     private func summary(_ review: WeekReview, proxy: ScrollViewProxy) -> some View {
         Section {
-            summaryMetric("Erledigt", icon: "checkmark.circle.fill",
-                          value: String(localized: "\(review.completedTasks) Aufgaben"),
-                          detail: WeekReviewModel.completedFooter(model.gitHub))
-            if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
-                summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
-            } else {
-                if review.workoutMinutes > 0 {
-                    let goal = review.goals.workoutMinutesPerWeek
-                    let duration = IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount, goal: goal)
-                    summaryMetric("Training", icon: "figure.run", value: duration,
-                                  progress: goal > 0 ? min(1, Double(review.workoutMinutes) / Double(goal)) : nil)
-                } else {
-                    summaryHint(IntakeFormat.weekTraining(minutes: 0, count: 0, goal: 0), icon: "figure.run")
-                }
-                if review.daysWithWater > 0 {
-                    summaryMetric("Wasser", icon: "drop.fill", value: Self.waterText(review))
-                } else {
-                    summaryHint(Self.waterText(review), icon: "drop.fill")
-                }
-                if review.daysWithMeals == 0 {
-                    summaryHint(String(localized: "Keine Mahlzeiten erfasst"), icon: "fork.knife")
-                }
-            }
+            WeekSummaryRows(review: review, gitHub: model.gitHub)
             Button {
                 withAnimation { proxy.scrollTo("week.reflection", anchor: .top) }
             } label: {
@@ -108,37 +86,6 @@ struct WeekReviewView: View {
             .accessibilityLabel("Woche reflektieren")
         } header: {
             header(review.isCurrentWeek ? "Bisherige Wochenbilanz" : "Wochenbilanz")
-        }
-    }
-
-    private func summaryMetric(_ title: LocalizedStringResource, icon: String, value: String,
-                               detail: String? = nil, progress: Double? = nil) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 5) {
-                AdaptiveValueRow {
-                    WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
-                } value: {
-                    WrappingTextLabel(text: value, style: .subheadline, compact: true)
-                }
-                if let detail {
-                    WrappingTextLabel(text: detail, style: .footnote, color: UIColor(Color.secondaryText))
-                }
-                if let progress {
-                    ProgressView(value: progress).tint(.teal).accessibilityHidden(true)
-                }
-            }
-            .padding(.vertical, 3)
-        } icon: {
-            Image(systemName: icon)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func summaryHint(_ text: String, icon: String) -> some View {
-        Label {
-            WrappingTextLabel(text: text, style: .subheadline, color: UIColor(Color.secondaryText))
-        } icon: {
-            Image(systemName: icon).foregroundStyle(.secondaryText)
         }
     }
 
@@ -337,8 +284,81 @@ struct WeekReviewView: View {
             Text("Schritte kommen aus Health (iPhone und Apple Watch, von Health zusammengeführt).").foregroundStyle(.secondaryText)
         }
     }
+}
 
-    static func waterText(_ review: WeekReview) -> String {
+/// The review and the first step of weekly planning show the same metrics and empty states.
+struct WeekSummaryRows: View {
+    let review: WeekReview
+    let gitHub: GitHubClosed
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            rows.labelStyle(.titleOnly)
+        } else {
+            rows
+        }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
+        summaryMetric("Erledigt", icon: "checkmark.circle.fill",
+                      value: String(localized: "\(review.completedTasks) Aufgaben"),
+                      detail: WeekReviewModel.completedFooter(gitHub))
+        if review.workoutMinutes == 0 && review.daysWithWater == 0 && review.daysWithMeals == 0 {
+            summaryHint(String(localized: "Keine Mahlzeiten, Getränke oder Trainings erfasst."), icon: "list.bullet")
+        } else {
+            if review.workoutMinutes > 0 {
+                let goal = review.goals.workoutMinutesPerWeek
+                let duration = IntakeFormat.weekTraining(minutes: review.workoutMinutes, count: review.workoutCount, goal: goal)
+                summaryMetric("Training", icon: "figure.run", value: duration,
+                              progress: goal > 0 ? min(1, Double(review.workoutMinutes) / Double(goal)) : nil)
+            } else {
+                summaryHint(IntakeFormat.weekTraining(minutes: 0, count: 0, goal: 0), icon: "figure.run")
+            }
+            if review.daysWithWater > 0 {
+                summaryMetric("Wasser", icon: "drop.fill", value: waterText)
+            } else {
+                summaryHint(waterText, icon: "drop.fill")
+            }
+            if review.daysWithMeals == 0 {
+                summaryHint(String(localized: "Keine Mahlzeiten erfasst"), icon: "fork.knife")
+            }
+        }
+    }
+
+    private func summaryMetric(_ title: LocalizedStringResource, icon: String, value: String,
+                               detail: String? = nil, progress: Double? = nil) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 5) {
+                AdaptiveValueRow {
+                    WrappingTextLabel(text: String(localized: title), style: .subheadline, bold: true)
+                } value: {
+                    WrappingTextLabel(text: value, style: .subheadline, compact: true)
+                }
+                if let detail {
+                    WrappingTextLabel(text: detail, style: .footnote, color: UIColor(Color.secondaryText))
+                }
+                if let progress {
+                    ProgressView(value: progress).tint(.teal).accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 3)
+        } icon: {
+            Image(systemName: icon)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func summaryHint(_ text: String, icon: String) -> some View {
+        Label {
+            WrappingTextLabel(text: text, style: .subheadline, color: UIColor(Color.secondaryText))
+        } icon: {
+            Image(systemName: icon).foregroundStyle(.secondaryText)
+        }
+    }
+
+    private var waterText: String {
         guard let average = review.averageWaterMilliliters else { return String(localized: "Kein Wasser erfasst") }
         let days = review.days.filter { !$0.isFuture }.count
         return String(localized: "Ziel an \(review.waterGoalDays) von \(days) Tagen · Ø \(IntakeFormat.liters(average))")

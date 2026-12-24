@@ -74,9 +74,11 @@ struct PlanHeaderTextTests {
 
     @Test func captionIncludesTheCurrentPeriodInEnglish() {
         let locale = Locale(identifier: "en_GB")
+        let daily = PlanHeaderText.caption(scope: .day, anchor: today, today: today, range: today...today, calendar: calendar, locale: locale)
         let weekly = PlanHeaderText.caption(scope: .week, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
         let monthly = PlanHeaderText.caption(scope: .month, anchor: today, today: today, range: week, calendar: calendar, locale: locale)
-        #expect(weekly == "THIS WEEK · W47")
+        #expect(daily == "TODAY · WEEK 47")
+        #expect(weekly == "CURRENT · WEEK 47")
         #expect(monthly == "THIS MONTH · 2026")
     }
 

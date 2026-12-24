@@ -3,7 +3,11 @@ import XCTest
 final class RoutineUITests: UITestCase {
     /// Pinned to the morning (09:30), so the morning card, the hour grid and the wrap-up give the same result at every hour of the day,
     /// also shortly before midnight.
-    override var extraLaunchArguments: [String] { Self.morningClockArguments }
+    override var extraLaunchArguments: [String] {
+        // Sunday's planner reviews the current week. Use Thursday to exercise the empty previous week every day.
+        if name.contains("WeeklyPlanning") { return Self.morningClockArguments + ["-TagwerkUITestWeekday", "5"] }
+        return Self.morningClockArguments
+    }
 
     // The deep links `tagwerk://routine/start` and `tagwerk://routine/evening` are covered by the AppRoute unit tests;
     // the system confirmation of a custom URL scheme makes them unreliable in a UI test, so the sheets open from the
@@ -146,6 +150,9 @@ final class RoutineUITests: UITestCase {
             app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         }
         XCTAssertTrue(step("Schritt 1 von 5").waitForExistence(timeout: Self.timeout))
+        XCTAssertTrue(step("Keine Mahlzeiten, Getränke oder Trainings erfasst.").waitForExistence(timeout: Self.timeout))
+        XCTAssertFalse(step("Kein Training").exists)
+        XCTAssertFalse(step("Kein Wasser erfasst").exists)
         try Self.exportLayout(app, screen: "Wochenplanung › Schritt 1")
         XCTAssertFalse(app.buttons["Überspringen"].exists)
         tapButton("Weiter")

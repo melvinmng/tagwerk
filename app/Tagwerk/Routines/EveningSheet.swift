@@ -310,6 +310,8 @@ struct JournalSheetTarget: Identifiable {
 struct RoutinesSection: View {
     let model: RoutinesModel
     let day: PlanDay
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 22
 
     var body: some View {
         ActionGridLayout {
@@ -325,8 +327,12 @@ struct RoutinesSection: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
-                    Image(systemName: symbol).foregroundStyle(.tint)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityHidden(true)
+                    if !typeSize.isAccessibilitySize {
+                        Image(systemName: symbol)
+                            .frame(width: iconWidth)
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                    }
                     Text(title).fixedSize(horizontal: false, vertical: true)
                 }
                 .font(.subheadline.weight(.semibold))
