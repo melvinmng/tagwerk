@@ -8,12 +8,14 @@ struct WakeSoundControls: View {
 
     private var seconds: Int { Int(ringer.remaining.rounded(.up)) }
     private var status: String {
+        if ringer.quiet && (preview || ringer.problem != nil) {
+            return String(localized: "Pause · \(seconds) s")
+        }
         if ringer.problem != nil {
-            if ringer.quiet { return String(localized: "Pause · \(seconds) s") }
             return ringer.problem == .zeroVolume ? String(localized: "Ton stumm") : String(localized: "Wecker aktiv")
         }
         if ringer.quiet { return String(localized: "Ton in \(seconds) s") }
-        if preview { return String(localized: "Vorschau · \(ringer.stage)/4") }
+        if preview { return String(localized: "Test ohne Ton") }
         return String(localized: "Tonstufe \(ringer.stage) von 4")
     }
 
@@ -89,7 +91,7 @@ struct WakeSoundControls: View {
 
     private var pauseLabel: String {
         if !ringer.quiet { return String(localized: "5 s Ruhe") }
-        return ringer.problem == nil ? String(localized: "Ton an") : String(localized: "Fortsetzen")
+        return !preview && ringer.problem == nil ? String(localized: "Ton an") : String(localized: "Fortsetzen")
     }
 
     private var pause: some View {

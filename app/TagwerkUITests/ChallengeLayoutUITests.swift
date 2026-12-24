@@ -97,6 +97,7 @@ class ChallengeLayoutTestCase: UITestCase {
             XCTAssertGreaterThanOrEqual(alternative.frame.height, 44 - 0.001)
             XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, pause.frame.minY)
             let level = app.staticTexts["wake.sound.status"].firstMatch
+            XCTAssertEqual(level.label, "Test ohne Ton")
             XCTAssertLessThanOrEqual(alternative.frame.maxY + 10, level.frame.minY)
             if kind == "colors" {
                 XCTAssertTrue(app.staticTexts["Noch 3 goldene Felder antippen"].firstMatch.exists)
@@ -128,6 +129,7 @@ final class PuzzleLayoutUITests: ChallengeLayoutTestCase {
         preview.tap()
         XCTAssertTrue(app.navigationBars["Preview"].waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(app.staticTexts[phrase].firstMatch.waitForExistence(timeout: Self.timeout))
+        XCTAssertEqual(app.staticTexts["wake.sound.status"].firstMatch.label, "Silent preview")
         try AuditAllowlist.audit(app, screen: "Alarms › Preview › Typing · Level 5", for: [.textClipped, .contrast])
     }
 }

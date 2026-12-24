@@ -15903,6 +15903,16 @@
         }
       }
     },
+    "Durchgänge": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rounds"
+          }
+        }
+      }
+    },
     "Durchschnitte über %lld Tage; Tage ohne Eintrag zählen nicht mit. Tagwerk gibt keine medizinische Beratung.": {
       "localizations": {
         "en": {
@@ -22402,6 +22412,16 @@
         }
       }
     },
+    "Halte das iPhone gut fest. Lass zwischen den Bewegungen eine kurze Pause.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold your iPhone firmly. Pause briefly between shakes."
+          }
+        }
+      }
+    },
     "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.": {
       "localizations": {
         "en": {
@@ -25955,11 +25975,22 @@
       }
     },
     "Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Rings once after dismissal or the last challenge."
+          }
+        }
+      }
+    },
+    "Klingelt nach „Ich bin wach“ oder der letzten Challenge noch einmal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rings again after you tap “I'm awake” or complete the last challenge."
           }
         }
       }
@@ -38912,6 +38943,16 @@
         }
       }
     },
+    "Test ohne Ton": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silent preview"
+          }
+        }
+      }
+    },
     "Text": {
       "localizations": {
         "en": {
@@ -41153,6 +41194,7 @@
       }
     },
     "Vorschau · %lld/4": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -42752,6 +42794,7 @@
       }
     },
     "Wiederholungen": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

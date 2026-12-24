@@ -146,13 +146,13 @@ struct WakeMotion: View {
                 }.font(.system(size: 66)).foregroundStyle(Daylight.gold).accessibilityHidden(true)
                 counter
             }
-            if step.kind == .squat && !unavailable {
-                WrappingTextLabel(
-                    text: String(localized: "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still."),
-                    color: .white, alignment: .center
-                )
-                .padding(14)
-                .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
+            if !unavailable && (step.kind == .squat || step.kind == .shake) {
+                let instruction = step.kind == .squat
+                    ? String(localized: "Halte das iPhone ruhig an der Brust. Gehe langsam in die Knie, richte dich auf und halte kurz still.")
+                    : String(localized: "Halte das iPhone gut fest. Lass zwischen den Bewegungen eine kurze Pause.")
+                WrappingTextLabel(text: instruction, color: .white, alignment: .center)
+                    .padding(14)
+                    .background(Daylight.nightControl, in: RoundedRectangle(cornerRadius: 16))
             }
         }
         .multilineTextAlignment(.center)

@@ -757,7 +757,7 @@ struct WakeEditor: View {
                 }
             }
         } footer: {
-            Text("Klingelt einmal nach dem Abschalten oder nach der letzten Challenge.").foregroundStyle(.secondaryText)
+            Text("Klingelt nach „Ich bin wach“ oder der letzten Challenge noch einmal.").foregroundStyle(.secondaryText)
         }
     }
 
@@ -936,7 +936,7 @@ struct WakeStepEditor: View {
             } header: {
                 Text("Schwierigkeit").foregroundStyle(.secondaryText)
             }
-            ValueStepper("Wiederholungen", value: $step.repetitions, in: 1...20, display: { String($0) })
+            ValueStepper("Durchgänge", value: $step.repetitions, in: 1...20, display: { String($0) })
             switch step.kind {
             case .hunt:
                 Section {

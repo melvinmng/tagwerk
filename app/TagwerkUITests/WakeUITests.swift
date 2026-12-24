@@ -182,6 +182,8 @@ final class WakeUITests: UITestCase {
         tapFormButton("Ablauf testen")
         let prompt = app.staticTexts["Heute starte ich wach"]
         XCTAssertTrue(prompt.waitForExistence(timeout: Self.timeout))
+        let sound = app.staticTexts["wake.sound.status"].firstMatch
+        XCTAssertEqual(sound.label, "Test ohne Ton")
         try AuditAllowlist.audit(app, screen: "Wecker › Abtippen im Test", for: [.textClipped, .contrast])
         typeIn("Antwort", text: "Heute starte ich wach")
         let pause = app.buttons["wake.sound.pause"].firstMatch
@@ -191,7 +193,7 @@ final class WakeUITests: UITestCase {
             XCTAssertLessThanOrEqual(pause.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
         }
         pause.tap()
-        eventually("Missing quiet interval during typing") { pause.label == "Ton an" }
+        eventually("Missing quiet interval during typing") { pause.label == "Fortsetzen" && sound.label.hasPrefix("Pause") }
         XCTAssertEqual(answer.value as? String, "Heute starte ich wach")
         XCTAssertTrue(app.buttons["Prüfen"].firstMatch.isEnabled)
         try Self.exportLayout(app, screen: "Wecker › Ruhe während der Texteingabe")
