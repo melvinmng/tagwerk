@@ -22,9 +22,8 @@ struct FinancePlannedSheet: View {
             Form {
                 Section {
                     TextField(form: "Titel", text: $draft.title).accessibilityIdentifier("financePlanned.title")
-                    Picker("Art", selection: $draft.direction) {
-                        Text("Einnahme").tag(FinanceItemDirection.income)
-                        Text("Ausgabe").tag(FinanceItemDirection.expense)
+                    FormChoiceRow(title: "Art", selection: $draft.direction, options: [.income, .expense]) {
+                        $0 == .income ? String(localized: "Einnahme") : String(localized: "Ausgabe")
                     }
                     MoneyField(title: Text("Betrag"), text: $amount, identifier: "financePlanned.amount")
                     DatePicker("Datum", selection: $date, displayedComponents: .date)

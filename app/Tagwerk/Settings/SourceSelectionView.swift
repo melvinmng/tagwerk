@@ -192,16 +192,14 @@ private struct AddCalendarSheet: View {
                     Text("Kalendername")
                         .font(.subheadline.weight(.medium))
                         .accessibilityHidden(true)
-                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat"))
+                    TextField("Kalendername", text: $name, prompt: Text("z. B. Privat").foregroundStyle(.secondaryText))
                         .accessibilityLabel("Kalendername")
                 }
                 if accounts.isEmpty {
                     Text("Keine Kalenderquelle verfügbar").foregroundStyle(.secondaryText)
                 } else {
-                    Picker("Konto", selection: $accountID) {
-                        ForEach(accounts) { account in
-                            Text(account.title).tag(Optional(account.id))
-                        }
+                    FormChoiceRow(title: "Konto", selection: $accountID, options: accounts.map { Optional($0.id) }) { id in
+                        accounts.first { $0.id == id }?.title ?? "–"
                     }
                 }
                 if let errorMessage { Text(errorMessage).foregroundStyle(.redText) }

@@ -75,6 +75,14 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         assertCaption("von dir gesetzt", "After choosing \"Hoch\"")
         XCTAssertTrue(option("high").isSelected && !option("none").isSelected, "The selection did not move to \"Hoch\"")
         try Self.exportLayout(app, screen: "Aufgaben › Aufwand und Quelle")
+        let priority = onScreen(label: "Priorität")
+        XCTAssertEqual(priority.value as? String, "P4")
+        priority.tap()
+        onScreen(label: "P2").tap()
+        eventually("The priority field does not show the selected value") {
+            self.app.buttons["Priorität"].firstMatch.value as? String == "P2"
+        }
+        XCTAssertTrue(option("high").isSelected, "Changing the priority changed the load")
 
         option("none").tap()
         assertCaption("keine Angabe", "\"Keine Angabe\" takes the rating off again")
@@ -147,16 +155,18 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         eventually("\"Stark\" is not selected") { variety.buttons["Stark"].isSelected }
 
         let focus = app.buttons[AccessibilityID.TaskLoad.settingsFocus].firstMatch
-        XCTAssertTrue(focus.label.contains("90 min"), "The standard focus length is not 90 min: \(focus.label)")
+        XCTAssertEqual(focus.label, "Fokuslänge")
+        XCTAssertEqual(focus.value as? String, "90 min")
         focus.tap()
         onScreen(label: "120 min").tap()
-        eventually("The focus length did not change to 120 min") { focus.label.contains("120 min") }
+        eventually("The focus length did not change to 120 min") { focus.value as? String == "120 min" }
 
         let recovery = app.buttons[AccessibilityID.TaskLoad.settingsRecovery].firstMatch
-        XCTAssertTrue(recovery.label.contains("Aus"), "The pause is not off by default: \(recovery.label)")
+        XCTAssertEqual(recovery.label, "Pause nach einer Fokusstrecke")
+        XCTAssertEqual(recovery.value as? String, "Aus")
         recovery.tap()
         onScreen(label: "15 min").tap()
-        eventually("The pause did not change to 15 min") { recovery.label.contains("15 min") }
+        eventually("The pause did not change to 15 min") { recovery.value as? String == "15 min" }
 
         // Back to the list: the row shows the variety, and the page shows the values again.
         app.navigationBars.buttons.firstMatch.tap()
@@ -165,7 +175,8 @@ final class TaskLoadUITests: TaskLoadUITestCase {
         XCTAssertTrue(row.label.contains("Stark"), "The row does not show the variety: \(row.label)")
         row.tap()
         XCTAssertTrue(app.segmentedControls[AccessibilityID.TaskLoad.settingsVariety].firstMatch.buttons["Stark"].waitForExistence(timeout: Self.timeout))
-        XCTAssertTrue(app.buttons[AccessibilityID.TaskLoad.settingsFocus].firstMatch.label.contains("120 min"))
+        XCTAssertEqual(focus.value as? String, "120 min")
+        XCTAssertEqual(recovery.value as? String, "15 min")
     }
 
     func testSettingsSearchFindsTheDayPlanner() {

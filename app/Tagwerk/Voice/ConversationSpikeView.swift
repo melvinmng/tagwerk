@@ -139,10 +139,9 @@ struct ConversationSpikeSection: View {
 
     var body: some View {
         Section {
-            Picker("Sprache", selection: $model.language) {
-                ForEach(VoiceLanguage.allCases, id: \.self) { Text($0 == .german ? "Deutsch" : "English").tag($0) }
-            }
-            .disabled(model.isRunning)
+            FormChoiceRow(title: "Sprache", selection: $model.language, options: VoiceLanguage.allCases,
+                          name: LanguageSettingsText.name)
+                .disabled(model.isRunning)
             Button {
                 if model.isRunning { model.cancel() } else { Task { await model.run() } }
             } label: {

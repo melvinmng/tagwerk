@@ -492,12 +492,8 @@ struct PriorityPicker: View {
     var choices: [Priority?] = [nil] + Priority.allCases.map { $0 }
 
     var body: some View {
-        Picker(selection: $priority) {
-            ForEach(choices, id: \.self) { value in
-                Text(value?.label ?? "Keine").tag(value)
-            }
-        } label: {
-            WrappingTextLabel(text: String(localized: "Priorität")).fixedSize(horizontal: false, vertical: true)
+        FormChoiceRow(title: "Priorität", selection: $priority, options: choices) { priority in
+            priority?.label ?? String(localized: "Keine")
         }
     }
 }

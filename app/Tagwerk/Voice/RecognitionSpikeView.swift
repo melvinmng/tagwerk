@@ -112,13 +112,11 @@ struct RecognitionSpikeSection: View {
 
     var body: some View {
         Section {
-            Picker("Sprache", selection: $model.language) {
-                ForEach(VoiceLanguage.allCases, id: \.self) { Text($0 == .german ? "Deutsch" : "English").tag($0) }
-            }
-            .disabled(model.isRecording)
-            Picker("Erkenner", selection: $model.kind) {
-                Text("Diktat").tag(TranscriberKind.dictation)
-                Text("Sprache").tag(TranscriberKind.speech)
+            FormChoiceRow(title: "Sprache", selection: $model.language, options: VoiceLanguage.allCases,
+                          name: LanguageSettingsText.name)
+                .disabled(model.isRecording)
+            FormChoiceRow(title: "Erkenner", selection: $model.kind, options: [.dictation, .speech]) {
+                $0 == .dictation ? String(localized: "Diktat") : String(localized: "Sprache")
             }
             .disabled(model.isRecording)
             Button {

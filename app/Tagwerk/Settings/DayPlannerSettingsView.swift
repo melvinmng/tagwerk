@@ -36,23 +36,19 @@ struct DayPlannerSettingsView: View {
         Form {
             Section {
                 varietyPicker
-                Picker("Fokuslänge", selection: focusMinutes) {
-                    ForEach(Self.choices(Self.focusChoices, including: environment.settings.dayPlannerRules.focusMinutes), id: \.self) {
-                        Text(Self.minutesText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
+                FormChoiceRow(title: "Fokuslänge", selection: focusMinutes,
+                              options: Self.choices(Self.focusChoices, including: focusMinutes.wrappedValue),
+                              name: Self.minutesText)
+                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsFocus)
             } footer: {
                 Text("Abwechslung bestimmt, wie stark der Planer nach der Fokuszeit leichtere Aufgaben bevorzugt. Wenn es zeitlich nötig ist, können anspruchsvolle Aufgaben aufeinanderfolgen.")
                     .foregroundStyle(.secondaryText)
             }
             Section {
-                Picker("Pause nach einer Fokusstrecke", selection: recoveryMinutes) {
-                    ForEach(Self.choices(Self.recoveryChoices, including: environment.settings.dayPlannerRules.recoveryMinutes), id: \.self) {
-                        Text(Self.recoveryText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRecovery)
+                FormChoiceRow(title: "Pause nach einer Fokusstrecke", selection: recoveryMinutes,
+                              options: Self.choices(Self.recoveryChoices, including: recoveryMinutes.wrappedValue),
+                              name: Self.recoveryText)
+                    .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsRecovery)
             } header: {
                 Text("Erholung").foregroundStyle(.secondaryText)
             } footer: {
@@ -93,7 +89,7 @@ struct DayPlannerSettingsView: View {
 
     @ViewBuilder private var varietyPicker: some View {
         if typeSize.isAccessibilitySize {
-            Picker("Abwechslung", selection: variety) { varietyOptions }
+            FormChoiceRow(title: "Abwechslung", selection: variety, options: Variety.allCases, name: Self.varietyName)
                 .accessibilityIdentifier(AccessibilityID.TaskLoad.settingsVariety)
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -119,12 +115,10 @@ struct DayPlannerSettingsView: View {
             Toggle("Bewegungsblock", isOn: rulesBinding(\.movement.isEnabled))
                 .accessibilityIdentifier("dayPlanner.movement")
             if rule.isEnabled {
-                Picker("Dauer", selection: rulesBinding(\.movement.durationMinutes)) {
-                    ForEach(Self.choices(Array(stride(from: 15, through: 90, by: 5)), including: rule.durationMinutes), id: \.self) {
-                        Text(Self.minutesText($0)).tag($0)
-                    }
-                }
-                .accessibilityIdentifier("dayPlanner.movement.duration")
+                FormChoiceRow(title: "Dauer", selection: rulesBinding(\.movement.durationMinutes),
+                              options: Self.choices(Array(stride(from: 15, through: 90, by: 5)), including: rule.durationMinutes),
+                              name: Self.minutesText)
+                    .accessibilityIdentifier("dayPlanner.movement.duration")
                 DatePicker("Frühester Beginn", selection: movementTime(\.movement.windowStartMinutes), displayedComponents: .hourAndMinute)
                     .accessibilityIdentifier("dayPlanner.movement.start")
                 DatePicker("Spätestes Ende", selection: movementTime(\.movement.windowEndMinutes), displayedComponents: .hourAndMinute)

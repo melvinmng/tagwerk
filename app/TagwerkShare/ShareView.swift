@@ -231,7 +231,7 @@ struct ShareView<Model: SharePresentation>: View {
         if lines.contains(where: { $0 != .filesDropped }) {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(lines.filter { $0 != .filesDropped }, id: \.self) { hint in
-                    Text(Self.text(of: hint))
+                    Text(Self.text(of: hint)).foregroundStyle(.secondaryText)
                 }
             }
         }

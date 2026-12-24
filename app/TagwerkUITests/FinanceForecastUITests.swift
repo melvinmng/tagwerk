@@ -104,6 +104,12 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         XCTAssertTrue(adjustment.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(adjustment.label, "Jährliche Anpassung")
         try AuditAllowlist.audit(app, screen: "Finanzen › Neuer Posten", for: [.textClipped])
+        XCTAssertEqual(app.buttons["Art"].firstMatch.value as? String, "Fixkosten")
+        let cadence = app.buttons["Rhythmus"].firstMatch
+        XCTAssertEqual(cadence.value as? String, "Monatlich")
+        cadence.tap()
+        onScreen(label: "Alle 3 Monate").tap()
+        eventually("The selected cadence is missing") { cadence.value as? String == "Alle 3 Monate" }
         title.tap()
         title.typeText("Versicherung")
         let amount = app.textFields["financeRecurring.amount"]
@@ -120,6 +126,7 @@ final class FinanceForecastUITests: FinanceForecastUITestCase {
         saved.tap()
         XCTAssertTrue(title.waitForExistence(timeout: Self.timeout))
         XCTAssertEqual(title.value as? String, "Versicherung")
+        XCTAssertEqual(cadence.value as? String, "Alle 3 Monate")
     }
 
     func testForecastAudit() throws {

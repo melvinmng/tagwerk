@@ -37,9 +37,16 @@ struct FinanceRecurringPage: View {
                     }
                 } header: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: group.direction.forecastTitle)
-                        Text("Ø \(FinanceText.forecastAmount(group.monthlyTotal)) je Monat")
-                            .accessibilityIdentifier("financeRecurring.total.\(group.direction.rawValue)")
+                        AdaptiveValueRow {
+                            Text(verbatim: group.direction.forecastTitle)
+                                .font(.headline)
+                                .foregroundStyle(Color.primary)
+                        } value: {
+                            Text("Ø \(FinanceText.forecastAmount(group.monthlyTotal)) je Monat")
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityIdentifier("financeRecurring.total.\(group.direction.rawValue)")
+                        }
                         if group.records.contains(where: { !$0.isPaused && $0.intervalMonths > 1 }) {
                             Text("Die Summe je Monat zählt Posten mit längerem Rhythmus anteilig. Die Prognose rechnet sie im Monat der Fälligkeit.").font(.caption).foregroundStyle(.secondaryText)
                         }

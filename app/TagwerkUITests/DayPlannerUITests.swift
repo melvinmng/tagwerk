@@ -97,10 +97,11 @@ final class DayPlannerUITests: DayPlannerUITestCase {
         enableSwitchByDragging(toggle)
         let duration = app.buttons["dayPlanner.movement.duration"].firstMatch
         scrollTo(duration)
-        XCTAssertTrue(duration.label.contains("30 min"))
+        XCTAssertEqual(duration.label, "Dauer")
+        XCTAssertEqual(duration.value as? String, "30 min")
         duration.tap()
         onScreen(label: "15 min").tap()
-        eventually("Movement duration did not change") { duration.label.contains("15 min") }
+        eventually("Movement duration did not change") { duration.value as? String == "15 min" }
         scrollTo(element("dayPlanner.movement.start"))
         scrollTo(element("dayPlanner.movement.end"))
         // The Sunday override affects weekly prompts only. Enable both weekend days for the actual date.

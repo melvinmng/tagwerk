@@ -93,7 +93,7 @@ struct FormChoiceLabel: View {
     var body: some View {
         AdaptiveValueRow {
             Text(verbatim: title)
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.primary)
                 .fixedSize(horizontal: false, vertical: true)
         } value: {
             HStack(spacing: 5) {
