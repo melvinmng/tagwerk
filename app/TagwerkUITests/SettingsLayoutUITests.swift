@@ -47,6 +47,17 @@ final class PlanningSettingsLayoutUITests: SettingsLayoutTestCase {
                                                             "Demo Uni", "Deadline-Kalender")).firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: Self.timeout))
         XCTAssertTrue(summary.label.contains("wird gelesen"))
+
+        let identifiers = app.buttons["calendarDiagnostics.identifiers"].firstMatch
+        scrollClearOfTabBar(identifiers).tap()
+        let details = app.navigationBars["Termin-IDs"]
+        guard details.waitForExistence(timeout: Self.timeout) else { return XCTFail("Missing event identifiers") }
+        for kind in ["id", "externalID"] {
+            let code = app.staticTexts["calendarDiagnostics." + kind].firstMatch
+            XCTAssertTrue(code.waitForExistence(timeout: Self.timeout))
+            XCTAssertFalse(code.label.isEmpty)
+        }
+        try AuditAllowlist.audit(app, screen: "Einstellungen › Termin-IDs", for: [.textClipped])
     }
     func testDayPlanner() throws { try inspect(.dayPlanner) }
 }

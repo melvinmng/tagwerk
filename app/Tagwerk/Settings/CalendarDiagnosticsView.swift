@@ -39,7 +39,17 @@ struct CalendarDiagnosticsView: View {
                 WrappingTextLabel.footnote("Termine der nächsten 7 Tage. „Zusammengefasst“: gleicher Termin wird über die Kopie aus einem anderen Kalender gezeigt.")
             }
             #if DEBUG
-            identifierSection
+            if !identifiers.isEmpty {
+                Section {
+                    NavigationLink {
+                        identifierDetails
+                    } label: {
+                        Label("Termin-IDs", systemImage: "number")
+                            .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("calendarDiagnostics.identifiers")
+                }
+            }
             #endif
         }
         .navigationTitle("Kalender-Diagnose")
@@ -57,23 +67,39 @@ struct CalendarDiagnosticsView: View {
     #if DEBUG
     /// Debug only (plan deadline-marking, Task 1): local and server identifiers of up to five events per calendar,
     /// to compare before and after a subscription refresh. Shown on screen only, never logged; no titles.
-    @ViewBuilder
-    private var identifierSection: some View {
-        ForEach(identifiers, id: \.calendarID) { sample in
-            Section {
-                ForEach(sample.events) { event in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(event.start.formatted(date: .abbreviated, time: .shortened)).font(.caption.weight(.semibold))
-                        Text(verbatim: "id: \(event.id)").font(.caption2.monospaced()).textSelection(.enabled)
-                        Text(verbatim: "externalID: \(event.externalID ?? "–")").font(.caption2.monospaced()).textSelection(.enabled)
+    private var identifierDetails: some View {
+        List {
+            ForEach(identifiers, id: \.calendarID) { sample in
+                Section {
+                    ForEach(sample.events) { event in
+                        VStack(alignment: .leading, spacing: 10) {
+                            WrappingTextLabel(text: event.start.formatted(date: .abbreviated, time: .shortened),
+                                              style: .headline)
+                            identifier("id", value: event.id)
+                            identifier("externalID", value: event.externalID ?? "–")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                } header: {
+                    WrappingTextLabel(text: sample.calendarTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
                 }
-            } header: {
-                WrappingTextLabel(text: sample.calendarTitle, style: .subheadline, color: UIColor(Color.secondaryText), bold: true)
             }
+        }
+        .navigationTitle("Termin-IDs")
+        .navigationBarTitleDisplayMode(.inline)
+        .opaqueNavigationBar()
+    }
+
+    private func identifier(_ name: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            WrappingTextLabel(text: name, style: .caption1, color: UIColor(Color.secondaryText), bold: true)
+            Text(verbatim: value)
+                .font(.footnote.monospaced())
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("calendarDiagnostics." + name)
         }
     }
     #endif
