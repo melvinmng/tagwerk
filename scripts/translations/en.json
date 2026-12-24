@@ -4805,5 +4805,6 @@
   "Nur morgen ändern": "Edit tomorrow only",
   "Pause · %lld s": "Paused · %lld s",
   "Ton stumm": "Muted",
-  "Wecker aktiv": "Alarm active"
+  "Wecker aktiv": "Alarm active",
+  "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": "Weight varies from day to day. The average shows the trend."
 }

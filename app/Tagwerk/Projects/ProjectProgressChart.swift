@@ -8,6 +8,7 @@ struct ProjectProgressChart: View {
     let buckets: [ProjectWeekBucket]
     let calendar: Calendar
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Chart {
@@ -28,15 +29,10 @@ struct ProjectProgressChart: View {
             }
         }
         .chartForegroundStyleScale([Kind.completed: Color.green, Kind.created: Color.blue, Kind.open: Color.secondaryText])
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .weekOfYear, count: strideWeeks)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits)).foregroundStyle(Color.secondaryText)
-            }
-        }
+        .projectWeekAxis(count: buckets.count, size: typeSize)
         .readableValueAxis()
         .environment(\.calendar, calendar)
-        .chartWithLegend(plotHeight: 176) {
+        .chartWithLegend(plotHeight: typeSize.isAccessibilitySize ? 222 : 176) {
             ChartLegendEntry(Kind.completed, mark: .bar(.green))
             ChartLegendEntry(Kind.created, mark: .bar(.blue))
             ChartLegendEntry(Kind.open, mark: .dashedLine)
@@ -45,16 +41,6 @@ struct ProjectProgressChart: View {
         .accessibilityLabel("Erledigt und neu je Woche")
         .accessibilityValue(summary)
         .accessibilityIdentifier(AccessibilityID.ProjectProgress.chart)
-    }
-
-    /// A label every week for a month, every few weeks for longer periods.
-    private var strideWeeks: Int {
-        switch buckets.count {
-        case ...6: 1
-        case ...16: 2
-        case ...30: 4
-        default: 8
-        }
     }
 
     /// The legend entries, in the language of the app (a plotted string is shown as it is).

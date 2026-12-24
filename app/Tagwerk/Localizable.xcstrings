@@ -12094,6 +12094,16 @@
         }
       }
     },
+    "Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weight varies from day to day. The average shows the trend."
+          }
+        }
+      }
+    },
     "Das Grundziel liegt unter der harten Grenze von %@ kcal und lässt sich nicht übernehmen.": {
       "localizations": {
         "en": {
@@ -33679,6 +33689,7 @@
       }
     },
     "Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {

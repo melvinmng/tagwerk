@@ -8,6 +8,7 @@ struct ProjectTimeChart: View {
     let weeks: [ProjectTimeWeek]
     let calendar: Calendar
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Chart {
@@ -21,16 +22,11 @@ struct ProjectTimeChart: View {
             }
         }
         .chartForegroundStyleScale([Kind.planned: Color.orange, Kind.invested: Color.teal])
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .weekOfYear, count: strideWeeks)) { _ in
-                AxisGridLine()
-                AxisValueLabel(format: .dateTime.day().month(.defaultDigits)).foregroundStyle(Color.secondaryText)
-            }
-        }
+        .projectWeekAxis(count: weeks.count, size: typeSize)
         .chartYAxisLabel { Text("Stunden").foregroundStyle(.secondaryText) }
         .readableValueAxis()
         .environment(\.calendar, calendar)
-        .chartWithLegend(plotHeight: 176) {
+        .chartWithLegend(plotHeight: typeSize.isAccessibilitySize ? 222 : 176) {
             ChartLegendEntry(Kind.planned, mark: .bar(.orange))
             ChartLegendEntry(Kind.invested, mark: .bar(.teal))
         }
@@ -38,16 +34,6 @@ struct ProjectTimeChart: View {
         .accessibilityLabel("Eingeplante und investierte Zeit je Woche")
         .accessibilityValue(summary)
         .accessibilityIdentifier(AccessibilityID.ProjectProgress.timeChart)
-    }
-
-    /// The same label spacing as the progress chart.
-    private var strideWeeks: Int {
-        switch weeks.count {
-        case ...6: 1
-        case ...16: 2
-        case ...30: 4
-        default: 8
-        }
     }
 
     /// The legend entries, in the language of the app (a plotted string is shown as it is).

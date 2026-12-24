@@ -30,11 +30,11 @@ struct WeightDetailView: View {
                 headline
                 if hasChartData {
                     WeightChart(measurements: model.visibleMeasurements, meanLine: model.meanLine, targets: model.targetSegments,
-                                period: model.weightPeriod, calendar: model.calendar, summary: model.weightSummary)
+                                calendar: model.calendar, summary: model.weightSummary)
                 }
             } footer: {
-                if hasChartData {
-                    WrappingTextLabel.footnote("Punkte sind einzelne Messungen, die Linie ist der Mittelwert der letzten sieben Tage, gestrichelt das Zielgewicht. Das Gewicht schwankt von Tag zu Tag stärker, als es sich durch Fett verändert; der Mittelwert zeigt den Verlauf.")
+                if model.meanLine.count > 1 {
+                    WrappingTextLabel.footnote("Das Gewicht schwankt von Tag zu Tag. Der Mittelwert zeigt den Verlauf.")
                 }
             }
             if model.showsBodyFat {
@@ -42,7 +42,7 @@ struct WeightDetailView: View {
                     BodyFatChart(measurements: model.visibleMeasurements, calendar: model.calendar)
                 }
             }
-            if model.summary.latest != nil || model.plan.targetWeightKg != nil {
+            if model.plan.targetWeightKg != nil || model.summary.sinceStart != nil || model.summary.trendPerWeek != nil {
                 figures
             }
             if model.offersBodyAccess {
@@ -74,7 +74,9 @@ struct WeightDetailView: View {
     }
 
     private var hasChartData: Bool {
-        !model.visibleMeasurements.isEmpty || !model.meanLine.isEmpty || !model.targetSegments.isEmpty
+        let count = model.visibleMeasurements.count
+        return count > 1 || model.meanLine.count > 1 || model.targetSegments.count > 1
+            || (count > 0 && !model.targetSegments.isEmpty)
     }
 
     @ViewBuilder
@@ -113,8 +115,8 @@ struct WeightDetailView: View {
         let summary = model.summary
         return Section {
             if let target = model.plan.targetWeightKg { figure("Ziel", WeightFormat.kilograms(target)) }
-            figure("Seit Start", summary.sinceStart.map { WeightFormat.change($0) })
-            figure("Trend · 4 Wochen", summary.trendPerWeek.map { WeightFormat.changePerWeek($0) })
+            if let change = summary.sinceStart { figure("Seit Start", WeightFormat.change(change)) }
+            if let trend = summary.trendPerWeek { figure("Trend · 4 Wochen", WeightFormat.changePerWeek(trend)) }
             if let remaining = summary.remainingToTarget {
                 figure(remaining <= 0 ? "Über dem Ziel" : "Unter dem Ziel", WeightFormat.distance(remaining))
             }
@@ -139,11 +141,11 @@ struct WeightDetailView: View {
         }
     }
 
-    private func figure(_ title: LocalizedStringResource, _ value: String?) -> some View {
+    private func figure(_ title: LocalizedStringResource, _ value: String) -> some View {
         AdaptiveValueRow {
             WrappingTextLabel(text: String(localized: title))
         } value: {
-            Text(value ?? "–").font(.body.weight(.medium)).monospacedDigit()
+            Text(value).font(.body.weight(.medium)).monospacedDigit()
         }
         .accessibilityElement(children: .combine)
     }

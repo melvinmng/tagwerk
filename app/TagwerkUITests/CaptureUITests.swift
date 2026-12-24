@@ -291,6 +291,8 @@ final class CaptureUITests: UITestCase {
         let date = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Letzte Messung vom'")).firstMatch
         XCTAssertTrue(date.waitForExistence(timeout: Self.timeout))
         XCTAssertFalse(app.buttons["trend.firstWeight"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)[AccessibilityID.Trend.weightChart].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["Kennzahlen"].exists)
         try Self.exportLayout(app, screen: "Erfassen › Gewicht › Einzelmessung")
     }
 
