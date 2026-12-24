@@ -69,11 +69,12 @@ DESTINATION="platform=iOS Simulator,id=$SIMULATOR_ID"
 
 # Job "fast": package stages and app scheme as build-for-testing, nothing else.
 fast_calls=$(run_script TAGWERK_BUILD_ONLY=1 TAGWERK_SKIP_UI_TESTS=1)
-# The watch stage follows the app stage: one plain build of the watch scheme for the watch simulator.
+# The watch stage must keep both simulator architectures but avoid the competing preview linker.
+expected_watch="build -project Tagwerk.xcodeproj -scheme TagwerkWatch -destination generic/platform=watchOS Simulator -derivedDataPath $DERIVED_DIR ENABLE_DEBUG_DYLIB=NO"
 check "fast: only build-for-testing calls and the watch build" "0" \
   "$(print -r -- "$fast_calls" | grep -vcE '^(build-for-testing |rc=|build -project Tagwerk.xcodeproj -scheme TagwerkWatch )')"
-check "fast: the watch scheme is built once for the watch simulator" "1" \
-  "$(print -r -- "$fast_calls" | grep -cxF "build -project Tagwerk.xcodeproj -scheme TagwerkWatch -destination generic/platform=watchOS Simulator -derivedDataPath $DERIVED_DIR")"
+check "fast: the watch scheme builds without preview libraries" "$expected_watch" \
+  "$(print -r -- "$fast_calls" | grep '^build -project ')"
 check "fast: the project is generated for the phone first and with the watch targets for the watch stage" \
   "xcodegen watch=0 --quiet|xcodegen watch=1 --quiet" "$(grep '^xcodegen' "$WORK_DIR/calls.txt" | paste -sd'|' -)"
 check "fast: app scheme as the test run builds it" "1" \
@@ -119,6 +120,8 @@ check "ui: no watch build" "0" "$(grep -c 'TagwerkWatch' "$WORK_DIR/calls.txt")"
 # the CI cache jobs rely on) and then tests without building; the tests never repeat the build.
 normal_fast=$(run_script TAGWERK_SKIP_UI_TESTS=1)
 normal_ui=$(run_script TAGWERK_ONLY_UI_TESTS=1)
+check "fast: the watch build of a test run matches the cache build" "$expected_watch" \
+  "$(print -r -- "$normal_fast" | grep '^build -project ')"
 check "fast: the app build of a test run equals the build-only call" "$(print -r -- "$fast_calls" | grep -E '^build-for-testing -project ')" \
   "$(print -r -- "$normal_fast" | grep -E '^build-for-testing -project ')"
 check "fast: the app tests run without building, with the test language" "1" \
