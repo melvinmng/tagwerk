@@ -98,7 +98,11 @@ struct AdviceCardView: View {
                 }
             }
             Button { flip(toBack: false) } label: {
-                (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück")).frame(maxWidth: .infinity, minHeight: 44)
+                (card.isCarnegie ? Text("Frage zeigen") : Text("Zurück"))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
             .secondaryFormAction()
             .padding(.top, 14)
