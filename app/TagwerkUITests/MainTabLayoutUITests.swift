@@ -53,7 +53,24 @@ final class MainTabLayoutUITests: UITestCase {
                 let done = bar.buttons["Fertig"].firstMatch
                 XCTAssertTrue(done.waitForExistence(timeout: Self.timeout))
                 XCTAssertTrue(bar.buttons["Alle"].firstMatch.isHittable)
+                let task = "Bericht überarbeiten"
+                let row = app.descendants(matching: .any)[AccessibilityID.Tasks.row(task)].firstMatch
+                let complete = app.descendants(matching: .any)[AccessibilityID.Tasks.completion(task)].firstMatch
+                eventually("Selection and completion need distinct, reachable targets") {
+                    row.exists && complete.exists && row.isHittable && complete.isHittable && row.frame.maxX <= complete.frame.minX
+                }
+                XCTAssertGreaterThanOrEqual(complete.frame.width, Self.minimumTapTarget)
+                XCTAssertGreaterThanOrEqual(complete.frame.height, Self.minimumTapTarget)
+                let actions = app.buttons["Aktionen"].firstMatch
+                XCTAssertFalse(actions.exists)
                 try Self.exportLayout(app, screen: prefix + "Aufgaben auswählen")
+                row.tap()
+                let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 ausgewählt")).firstMatch
+                eventually("Tapping the title should select the task and reveal its actions") {
+                    count.exists && actions.exists && actions.isHittable
+                }
+                XCTAssertFalse(app.buttons["Rückgängig"].firstMatch.exists)
+                try Self.exportLayout(app, screen: prefix + "Eine Aufgabe ausgewählt")
                 done.tap()
                 XCTAssertTrue(bar.buttons["Auswählen"].firstMatch.waitForExistence(timeout: Self.timeout))
             }

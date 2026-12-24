@@ -241,9 +241,8 @@ struct TaskListView: View {
                         let all = model.visibleTaskIDs(waitingExpanded: waitingExpanded)
                         Button(selection == all ? "Keine" : "Alle") { selection = selection == all ? [] : all }
                     }
-                }
-                if !isSelecting {
-                    ToolbarItem(placement: .topBarTrailing) { SearchButton() }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) { SearchButton() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // A tap creates a task as before; a long press offers the mail from the clipboard (#166).
@@ -350,6 +349,7 @@ struct TaskListView: View {
 
     private func row(_ item: TaskItem, section: TaskSection, waitingLeads: Bool = false) -> some View {
         TaskRow(item: item, section: section, now: model.now(), calendar: model.calendar, isReadOnly: !isWritable(item),
+                isSelecting: isSelecting,
                 isRecurring: item.recurrence != nil || environment.planning.recurringTaskIDs.contains(item.id),
                 reminderMark: model.reminderMarks[item.id.key], waiting: model.waitingBadge(for: item),
                 waitingLeads: waitingLeads, waitingActions: waitingActions(for: item), onOpen: { openOrSelect(item) }) {
@@ -451,28 +451,31 @@ struct TaskListView: View {
             : AnyLayout(HStackLayout(spacing: 10))
         return layout {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(selection.count) ausgewählt · \(CapacityText.duration(minutes))").font(.subheadline.weight(.semibold))
+                Text(selection.isEmpty ? "\(selection.count) ausgewählt" : "\(selection.count) ausgewählt · \(CapacityText.duration(minutes))")
+                    .font(.subheadline.weight(.semibold))
                 if let remaining {
                     Text("heute noch \(CapacityText.duration(max(0, remaining))) frei")
                         .font(.caption).foregroundStyle(minutes > remaining ? Color.redText : Color.secondaryText)
                 }
             }
-            HStack(spacing: 12) {
-                Spacer(minLength: 0)
-                Menu {
-                    bulkMenu
-                } label: {
-                    Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2).minimumTapTarget()
+            if !selection.isEmpty {
+                HStack(spacing: 12) {
+                    Spacer(minLength: 0)
+                    Menu {
+                        bulkMenu
+                    } label: {
+                        Label("Aktionen", systemImage: "ellipsis.circle").labelStyle(.iconOnly).font(.title2).minimumTapTarget()
+                    }
+                    // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
+                    .menuOrder(.fixed)
+                    Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
+                        .buttonStyle(.borderedProminent)
                 }
-                // Same order as the single-task menu; iOS would otherwise reverse a menu opening upwards.
-                .menuOrder(.fixed)
-                .disabled(selection.isEmpty)
-                Button("Heute") { runBulk { ids in await environment.planning.planToday(ids) } }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(selection.isEmpty)
             }
         }
-        .padding()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, selection.isEmpty ? 8 : 12)
         .background(.bar)
         .sheet(item: $bulkDate) { target in
             BulkDateSheet(title: target == .plan ? "Einplanen am" : "Fällig am", calendar: model.calendar) { date in

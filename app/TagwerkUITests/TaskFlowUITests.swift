@@ -5,6 +5,30 @@ final class TaskFlowUITests: UITestCase {
     /// also shortly before midnight.
     override var extraLaunchArguments: [String] { Self.morningClockArguments }
 
+    func testCompletionInSelectionModeKeepsOtherSelectionAndOffersUndo() throws {
+        tab("Aufgaben")
+        tapButton("Auswählen")
+        let all = app.descendants(matching: .any)
+        let selected = all[AccessibilityID.Tasks.row("Karteikarten")].firstMatch
+        let title = "Bericht überarbeiten"
+        let complete = all[AccessibilityID.Tasks.completion(title)].firstMatch
+        let row = all[AccessibilityID.Tasks.row(title)].firstMatch
+        let count = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 ausgewählt")).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: Self.timeout))
+        selected.tap()
+        eventually("The first selection was not recorded") { count.exists && complete.exists && complete.isHittable }
+        complete.tap()
+        let undo = app.buttons["Rückgängig"].firstMatch
+        eventually("The trailing action should complete just its own task") {
+            !row.exists && undo.exists && undo.isHittable && selected.exists && count.exists
+        }
+        try Self.exportLayout(app, screen: "Aufgaben › Auswahl und Rückgängig")
+        undo.tap()
+        eventually("Undo should restore the task without discarding the selection") {
+            row.exists && count.exists && selected.exists && !undo.exists
+        }
+    }
+
     func testCreateEditCompleteUndo() throws {
         tab("Aufgaben")
         tapButton("Neue Aufgabe")

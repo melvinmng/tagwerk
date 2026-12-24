@@ -49,6 +49,7 @@ struct TaskRow: View {
     let now: Date
     let calendar: Calendar
     var isReadOnly = false
+    var isSelecting = false
     /// Repeating task (reminder or local): marked with ↻ (design §13.8).
     var isRecurring = false
     /// Own reminders, only while they differ from the default (plan g1, ER4b).
@@ -68,21 +69,12 @@ struct TaskRow: View {
     private var stacked: Bool { typeSize >= .xxLarge }
 
     var body: some View {
-        // A button laid over a larger button shares part of its accessibility frame.
-        // Keep the entire open action, including its details, beside the circle.
+        // In edit mode the list already draws a selection circle on the leading edge.
+        // Keep the separate completion action on the other side of the title.
         HStack(alignment: .top, spacing: 12) {
-            Button(action: onComplete) {
-                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
-                    .font(.title3)
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(.secondaryText)
-                    .opacity(isReadOnly ? 0.45 : 1)
-                    .touchTargetLabel()
+            if !isSelecting {
+                completionButton.touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
             }
-            .fixedSize()
-            .accessibilityLabel(isReadOnly ? Text("Nur lesbar, GitHub offline") : Text("„\(item.title)“ abhaken"))
-            .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
-            .touchTargetInset(horizontal: stacked ? 6 : 10, vertical: stacked ? 0 : 9)
 
             Button(action: onOpen) {
                 TaskRowLayout(stacked: stacked, hasPriority: item.priority != nil) {
@@ -101,9 +93,34 @@ struct TaskRow: View {
             .waitingRowActions(waitingActions)
             .accessibilityIdentifier(AccessibilityID.Tasks.row(item.title))
             .accessibilitySortPriority(1)
+
+            if isSelecting { completionButton }
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
+    }
+
+    private var completionButton: some View {
+        Button(action: onComplete) {
+            if isSelecting {
+                Image(systemName: isReadOnly ? "icloud.slash" : "checkmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(isReadOnly ? Color.secondaryText : Color.accentColor)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
+                    .touchTargetLabel()
+            } else {
+                Image(systemName: isReadOnly ? "circle.dashed" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(.secondaryText)
+                    .opacity(isReadOnly ? 0.45 : 1)
+                    .touchTargetLabel()
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .fixedSize()
+        .accessibilityLabel(isReadOnly ? Text("Nur lesbar, GitHub offline") : Text("„\(item.title)“ abhaken"))
+        .accessibilityIdentifier(AccessibilityID.Tasks.completion(item.title))
     }
 
     @ViewBuilder private var details: some View {
