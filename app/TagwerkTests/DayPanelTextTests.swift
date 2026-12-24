@@ -16,6 +16,15 @@ struct DayPanelTextTests {
         #expect(DayPanelLayout.listHeight(viewport: 0, header: 52) == 0)
     }
 
+    @Test func gridExcludesTheVisiblePartOfTheBottomControls() {
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 0, hiddenBody: 0) == 0)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 420, hiddenBody: 0) == 420)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 420, hiddenBody: 360) == 60)
+        #expect(DayPanelLayout.bottomInset(viewport: 800, controls: 60, hiddenBody: 360) == 0)
+        #expect(DayPanelLayout.bottomInset(viewport: 200, controls: 420, hiddenBody: 0) == 199)
+        #expect(DayPanelLayout.bottomInset(viewport: 0, controls: 60, hiddenBody: 0) == 0)
+    }
+
     @Test func openingTodayAvoidsCuttingThroughMergeDecisions() {
         let cards = [CGRect(x: 0, y: 440, width: 360, height: 190),
                      CGRect(x: 0, y: 642, width: 360, height: 530)]

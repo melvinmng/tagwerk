@@ -7,6 +7,12 @@ enum DayPanelLayout {
         min(max(0, viewport - header - 16), max(160, viewport * 0.45))
     }
 
+    /// During a drag only the header stays on screen. Use the same free space
+    /// for the scroll viewport and its initial position, also at large text sizes.
+    static func bottomInset(viewport: CGFloat, controls: CGFloat, hiddenBody: CGFloat) -> CGFloat {
+        min(max(0, controls - hiddenBody), max(0, viewport - 1))
+    }
+
     /// Only adjust the initial alignment when its top edge would split a decision.
     /// Reveal a nearby heading, otherwise start immediately below the card so
     /// large text never pushes the current time out of the visible schedule.
@@ -68,6 +74,15 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     @State private var panelHeaderMinY: CGFloat = .greatestFiniteMagnitude
     @State private var panelBodyHeight: CGFloat = 0
     @State private var panelTitleHeight: CGFloat = 52
+    @State private var controlsHeight: CGFloat = 0
+
+    private var bottomInset: CGFloat {
+        DayPanelLayout.bottomInset(viewport: scrollFrame.height, controls: controlsHeight,
+                                   hiddenBody: taskDrag != nil && panelExpanded ? panelBodyHeight : 0)
+    }
+
+    private var visibleHeight: CGFloat { scrollFrame.height - bottomInset }
+
     @State private var scrollPosition = ScrollPosition()
     /// Where the grid is and how far it can go, in the coordinates of `scrollTo(y:)` (the content offset starts below the top inset).
     @State private var scrollExtent = TaskGripDrag.EdgeScrollExtent()
@@ -146,7 +161,10 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             if isPreview, let offset { scrollPosition.scrollTo(y: offset) }
         }
         .onScrollPhaseChange { _, phase in if phase == .interacting { userScrolled = true } }
-        .contentMargins(.bottom, max(80, panelTitleHeight + 20), for: .scrollContent)
+        // The fixed controls must sit outside the scroll view. A content margin
+        // alone allows focused text and the scroll indicator to slide behind them.
+        .contentMargins(.bottom, max(12, 80 - bottomInset), for: .scrollContent)
+        .padding(.bottom, bottomInset)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("screen")) } action: { scrollFrame = $0 }
         .scrollDisabled(isDragging || taskDrag != nil)
         .onChange(of: isDragging || taskDrag != nil) { _, locked in isLocked.wrappedValue = locked }
@@ -157,12 +175,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 8)
-            .background {
-                // A fixed tray must not leave a strip of scrolling text between it and the tab bar.
-                if !isDragging && taskDrag == nil {
-                    Color(.systemGroupedBackground).allowsHitTesting(false)
-                }
-            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
         .onAppear {
             // A tab can reappear with a different safe area and more content above the grid.
@@ -172,8 +185,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
             scrollToNowOnOpening()
         }
         .task(id: OpenKey(day: plan.day, canvasTop: Int(canvasTopInContent.rounded()), suggestions: suggestionFrames,
-                          isMeasured: canvasFrame.height > 0 && scrollFrame.height > 0,
-                          viewport: Int(scrollFrame.height.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
+                          isMeasured: canvasFrame.height > 0 && visibleHeight > 0,
+                          viewport: Int(visibleHeight.rounded()), nowToken: model.nowAlignmentToken, opening: model.pendingOpeningDay)) {
             scrollToNowOnOpening()
         }
         .task(id: edgeScroll) {
@@ -238,7 +251,7 @@ struct DayGridScreen<Summary: View, Header: View>: View {
     private func scrollToNowOnOpening() {
         guard !isPreview else { return }
         takeOverAlignmentRequests()
-        guard canvasFrame.height > 0, scrollFrame.height > 0 else { return }
+        guard canvasFrame.height > 0, visibleHeight > 0, taskDrag == nil, !isDragging else { return }
         if scrollToOpeningPosition() { return }
         if openedDay == nil { openedDay = plan.day }
         guard NowMarker.alignsOnOpening(openedDay: openedDay, shownDay: plan.day, today: model.today),
@@ -253,8 +266,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return }
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
-                                            viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: scrollFrame.height,
+                                            viewportHeight: Double(visibleHeight))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: visibleHeight,
                                                                suggestions: suggestionFrames))
     }
 
@@ -297,8 +310,8 @@ struct DayGridScreen<Summary: View, Header: View>: View {
         guard NowMarker.position(nowMinutes: minutes, shown: shown) != nil else { return true }
         let target = NowMarker.scrollTarget(nowMinutes: minutes, shown: shown, hourHeight: Double(TimelineCanvas.hourHeight),
                                             inset: Double(TimelineCanvas.lineInset), canvasTop: Double(canvasTopInContent),
-                                            viewportHeight: Double(scrollFrame.height))
-        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: scrollFrame.height,
+                                            viewportHeight: Double(visibleHeight))
+        scrollPosition.scrollTo(y: DayPanelLayout.openingOffset(ideal: CGFloat(target), viewport: visibleHeight,
                                                                suggestions: suggestionFrames))
         return true
     }

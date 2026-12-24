@@ -70,8 +70,14 @@ class DayPlannerAuditCase: DayPlannerUITestCase {
         // Applying collapses the long preview. Return to the confirmation and its undo action.
         guard revealForTap(undoButton) else { return }
         if extraLaunchArguments.contains("accessibility5") {
-            // Keep the following appointment time above the fixed task panel.
-            positionPlannerAction(undoButton)
+            // The confirmation and undo action belong together. Neither the
+            // calendar controls nor the fixed task panel may obscure them.
+            let applied = element(AccessibilityID.DayPlanner.applied)
+            positionPlannerAction(applied)
+            let panel = app.buttons["planning.day.untimed"].firstMatch
+            XCTAssertTrue(undoButton.isHittable)
+            XCTAssertGreaterThanOrEqual(undoButton.frame.minY, applied.frame.maxY)
+            XCTAssertLessThan(undoButton.frame.maxY, panel.frame.minY)
         } else {
             // Anchor the confirmation to the entire capacity card, independently of
             // all-day events and the number of rows between the card and the grid.
