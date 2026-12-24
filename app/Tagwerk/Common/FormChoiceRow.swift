@@ -27,6 +27,35 @@ struct FormChoiceRow<Option: Hashable>: View {
     }
 
     var body: some View {
+        let value = name(selection)
+        // The labels determine the row height. A single native menu owns the
+        // entire touch surface, including taps directly on either UILabel.
+        HStack(spacing: 5) {
+            AdaptiveValueRow {
+                WrappingTextLabel(text: title)
+            } value: {
+                HStack(spacing: 5) {
+                    if let symbol {
+                        Image(systemName: symbol(selection))
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .foregroundStyle(.secondaryText)
+                    }
+                    WrappingTextLabel(text: value, color: UIColor(Color.secondaryText), compact: true)
+                }
+            }
+            FormChoiceIndicator().hidden()
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .overlay {
+            menu
+                .accessibilityLabel(Text(title))
+                .accessibilityValue(value)
+        }
+    }
+
+    private var menu: some View {
         Menu {
             Picker(selection: $selection) {
                 ForEach(options, id: \.self) { option in
@@ -39,18 +68,26 @@ struct FormChoiceRow<Option: Hashable>: View {
             } label: { Text(title) }
             .labelsHidden()
         } label: {
-            FormChoiceLabel(title: title, value: name(selection), symbol: symbol?(selection))
+            FormChoiceIndicator()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .contentShape(Rectangle())
         }
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(name(selection))
     }
 }
 
-/// Use the same wrapping rule and touch area for single and multiple choices, including searchable sheets.
+private struct FormChoiceIndicator: View {
+    var body: some View {
+        Image(systemName: "chevron.up.chevron.down")
+            .font(.caption.weight(.medium))
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .foregroundStyle(.secondaryText)
+    }
+}
+
+/// Labels for searchable sheets and multiple-choice menus.
 struct FormChoiceLabel: View {
     let title: String
     let value: String
-    var symbol: String? = nil
     var loading = false
 
     var body: some View {
@@ -61,24 +98,12 @@ struct FormChoiceLabel: View {
         } value: {
             HStack(spacing: 5) {
                 if loading { ProgressView().controlSize(.small).accessibilityHidden(true) }
-                if let symbol {
-                    Image(systemName: symbol)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityHidden(true)
-                }
                 Text(verbatim: value)
                     .foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption.weight(.medium))
-                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
+                FormChoiceIndicator().accessibilityHidden(true)
             }
         }
-        // Keep the entire label native to the menu. Embedded UIKit labels
-        // can consume a tap in the middle of the row without opening it.
         .font(.body)
         .lineLimit(nil)
         .multilineTextAlignment(.leading)

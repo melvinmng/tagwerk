@@ -140,7 +140,11 @@ final class FriendsManageUITests: FriendsUITestCase {
         openAddMenu(AccessibilityID.Friends.addFromContacts)
         XCTAssertTrue(app.buttons[AccessibilityID.Friends.importConfirm].waitForExistence(timeout: Self.timeout))
         let circle = app.buttons[AccessibilityID.Friends.importCircle].firstMatch
+        XCTAssertEqual(circle.label, "Kreis für alle")
         XCTAssertEqual(circle.value as? String, "Freunde · alle 4 Wochen")
+        XCTAssertEqual(app.buttons.matching(identifier: AccessibilityID.Friends.importCircle).count, 1)
+        XCTAssertGreaterThanOrEqual(circle.frame.height, Self.minimumTapTarget)
+        XCTAssertGreaterThan(circle.frame.width, min(280, app.frame.width * 0.7))
         XCTAssertTrue(isClearOfBars(circle))
         try Self.exportLayout(app, screen: "Personen übernehmen › Standardkreis")
         circle.tap()
@@ -155,6 +159,14 @@ final class FriendsManageUITests: FriendsUITestCase {
         // The longer selection is the one that is most likely to truncate.
         try audit("Personen übernehmen")
         XCTAssertEqual(circle.value as? String, "Enge Freunde · alle 2 Wochen")
+        // Test the leading title and trailing value as well as the centre of the menu.
+        for (x, choice) in [(0.15, "Freunde · alle 4 Wochen"), (0.8, "Enge Freunde · alle 2 Wochen")] {
+            circle.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
+            let option = app.buttons[choice].firstMatch
+            guard option.waitForExistence(timeout: Self.timeout) else { return XCTFail("The menu did not open at \(x)") }
+            option.tap()
+            eventually("The import did not show \(choice)") { circle.value as? String == choice }
+        }
         app.buttons[AccessibilityID.Friends.importCancel].firstMatch.tap()
         XCTAssertTrue(circle.waitForNonExistence(timeout: Self.timeout))
     }
