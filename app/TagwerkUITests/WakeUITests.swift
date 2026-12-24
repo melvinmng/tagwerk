@@ -214,12 +214,24 @@ final class WakeUITests: UITestCase {
         waitUntilGone(editor)
         let verified = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Weckzeiten mit iOS abgeglichen")).firstMatch
         XCTAssertTrue(verified.waitForExistence(timeout: Self.timeout))
-        let next = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "in 1 Tag · ")).firstMatch
+        let countdown = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Noch ")).firstMatch
+        XCTAssertTrue(countdown.exists)
+        XCTAssertLessThanOrEqual(countdown.frame.maxY, verified.frame.minY)
+        let next = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "in 1 Tag")).firstMatch
         XCTAssertTrue(next.exists)
-        XCTAssertLessThanOrEqual(next.frame.maxY, verified.frame.minY)
+        let shortcuts = app.buttons.matching(identifier: "wake.tomorrow")
+        XCTAssertEqual(shortcuts.count, 1)
+        let edit = shortcuts.firstMatch
+        XCTAssertEqual(edit.label, "Nur morgen ändern")
+        XCTAssertLessThanOrEqual(next.frame.maxY, edit.frame.minY)
+        XCTAssertTrue(edit.isHittable)
         let add = app.navigationBars.buttons["wake.add"].firstMatch
         XCTAssertTrue(add.isHittable)
         try AuditAllowlist.audit(app, screen: "Wecker › Bei iOS angemeldet", for: [.textClipped])
+        edit.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: Self.timeout))
+        editor.buttons["Abbrechen"].firstMatch.tap()
+        waitUntilGone(editor)
         let help = app.buttons["wake.soundHelp"].firstMatch
         scrollClearOfTabBar(help).tap()
         let tip = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Bildschirmsperre")).firstMatch

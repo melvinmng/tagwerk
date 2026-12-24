@@ -60,6 +60,16 @@ struct WakeTests {
         #expect(WakeFireText.day(midnight, now: late, calendar: calendar) == "in 1 Tag")
     }
 
+    @Test func nextAlarmCountdownUsesElapsedMinutesEvenWhenTheClockChanges() throws {
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 1, minute: 59)))
+        let fire = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 29, hour: 3)))
+        let oneMinute = Duration.seconds(60).formatted(.units(allowed: [.minutes], width: .abbreviated))
+        #expect(WakeFireText.remaining(fire, now: start) == "Noch \(oneMinute)")
+        #expect(WakeFireText.remaining(fire, now: start.addingTimeInterval(59)) == "Noch \(oneMinute)")
+        #expect(WakePlan().customTitle == nil)
+        #expect(WakePlan(title: " Training ").customTitle == "Training")
+    }
+
     @Test func newAlarmStartsTodayAndExplicitTomorrowIsPreserved() throws {
         let start = Date.now
         let plan = WakePlan()

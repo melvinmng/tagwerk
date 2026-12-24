@@ -4801,5 +4801,9 @@
   "Wenn der Wecker stumm bleibt": "If the alarm stays silent",
   "„Heute“ antippen, dann die Aufgabe in eine Lücke ziehen.": "Tap “Today”, then drag the task into a free slot.",
   "„Morgen“ antippen, dann die Aufgabe in eine Lücke ziehen.": "Tap “Tomorrow”, then drag the task into a free slot.",
-  "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.": "Tap “Schedule”, then drag the task into a free slot."
+  "„Einplanen“ antippen, dann die Aufgabe in eine Lücke ziehen.": "Tap “Schedule”, then drag the task into a free slot.",
+  "Nur morgen ändern": "Edit tomorrow only",
+  "Pause · %lld s": "Paused · %lld s",
+  "Ton stumm": "Muted",
+  "Wecker aktiv": "Alarm active"
 }

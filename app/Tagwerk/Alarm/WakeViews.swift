@@ -34,6 +34,12 @@ enum WakeFireText {
         return fire.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, calendar: calendar, timeZone: calendar.timeZone))
     }
 
+    static func remaining(_ fire: Date, now: Date) -> String {
+        let minutes = max(1, Int(ceil(fire.timeIntervalSince(now) / 60)))
+        let duration = Duration.seconds(minutes * 60).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated))
+        return String(localized: "Noch \(duration)")
+    }
+
     static func detail(_ fire: Date, now: Date) -> String {
         day(fire, now: now) + " · " + fire.formatted(date: .omitted, time: .shortened)
     }
@@ -84,6 +90,7 @@ struct WakeList: View {
     @Environment(\.openURL) private var openURL
     @State private var draft: WakePlan?
     @State private var selecting = false
+    @State private var tomorrowDraft: WakePlan?
     @State private var selection: [UUID: Date] = [:]
     @State private var skipping = false
     @State private var alarmFailure: String?
@@ -100,6 +107,11 @@ struct WakeList: View {
         let entries = WakeListEntry.ordered(store.plans, after: now)
         let follow = store.nextFollowUp(after: now)
         let regular = entries.first?.fire
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now
+        // A series may ring today as well. Attach the shortcut only to the same occurrence.
+        let inlineTomorrow = store.next(on: tomorrow).flatMap { plan, fire in
+            entries.first { $0.id == plan.id && $0.fire == fire }?.id
+        }
         return List {
             if let warning = store.warning {
                 Section {
@@ -120,7 +132,7 @@ struct WakeList: View {
                     if let follow, follow.date < (regular ?? .distantFuture) {
                         DaylightHeader(title: follow.title, detail: WakeFireText.detail(follow.date, now: now))
                     } else if let regular {
-                        DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.detail(regular, now: now))
+                        DaylightHeader(title: String(localized: "Nächster Alarm"), detail: WakeFireText.remaining(regular, now: now))
                     }
                 } footer: {
                     if let checked = store.lastVerified {
@@ -153,6 +165,14 @@ struct WakeList: View {
                                 deleteAlarm(plan)
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) { deleteAlarm(plan) }
+                        if inlineTomorrow == plan.id {
+                            Button {
+                                tomorrowDraft = plan.editingOccurrence(on: tomorrow)
+                            } label: {
+                                FormActionLabel("Nur morgen ändern", systemImage: "calendar.badge.clock")
+                            }
+                            .accessibilityIdentifier("wake.tomorrow")
+                        }
                     }
                 }
             }
@@ -185,7 +205,7 @@ struct WakeList: View {
                 }
             }
             if !selecting {
-                TomorrowAlarm(day: Calendar.current.date(byAdding: .day, value: 1, to: now) ?? now)
+                if inlineTomorrow == nil { TomorrowAlarm(day: tomorrow) }
                 NavigationLink { SleepView() } label: {
                     Label {
                         WrappingTextLabel(text: String(localized: "Schlaf & Geräusche"))
@@ -229,6 +249,7 @@ struct WakeList: View {
             get: { alarmFailure != nil }, set: { if !$0 { alarmFailure = nil } }
         )) { Button("OK") {} } message: { Text(alarmFailure ?? "") }
         .sheet(item: $draft) { WakeEditor(plan: $0).modifier(UITestAppearance()) }
+        .sheet(item: $tomorrowDraft) { WakeEditor(plan: $0, once: true).modifier(UITestAppearance()) }
     }
 
     private func alarmRow(_ plan: WakePlan, fire: Date?, now: Date) -> some View {
@@ -262,7 +283,7 @@ struct WakeList: View {
                     } else {
                         Text("Aus").font(.footnote).foregroundStyle(.secondaryText)
                     }
-                    Text(plan.title).font(.headline)
+                    if let title = plan.customTitle { Text(title).font(.headline) }
                     if plan.weekdays.isEmpty {
                         Text("Einmalig").font(.caption).foregroundStyle(.secondaryText)
                     } else {
@@ -356,7 +377,7 @@ struct TomorrowAlarm: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(fire, style: .time).font(.title2.bold().monospacedDigit())
-                            Text(plan.title).foregroundStyle(.primary)
+                            if let title = plan.customTitle { Text(title).foregroundStyle(.primary) }
                             Text(WakeFireText.day(fire, now: .now)).font(.caption).foregroundStyle(.secondaryText)
                         }
                         Spacer()
@@ -742,10 +763,9 @@ struct WakeEditor: View {
 
     @ViewBuilder private var sound: some View {
         Section {
-            Picker("Ton", selection: $plan.options.sound) {
-                ForEach(WakeSound.allCases, id: \.rawValue) { tone in
-                    Text(tone.title).tag(tone.rawValue)
-                }
+            FormChoiceRow(title: "Ton", selection: $plan.options.sound,
+                          options: WakeSound.allCases.map(\.rawValue)) { value in
+                (WakeSound(rawValue: value) ?? .system).title
             }
             .accessibilityIdentifier("wake.sound")
         } footer: {

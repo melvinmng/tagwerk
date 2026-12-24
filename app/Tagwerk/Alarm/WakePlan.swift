@@ -117,6 +117,12 @@ struct WakeOptions: Codable, Equatable {
 struct WakePlan: Identifiable, Codable, Equatable {
     var id = UUID()
     var title = String(localized: "Wecker")
+
+    var customTitle: String? {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == String(localized: "Wecker") ? nil : name
+    }
+
     var enabled = true
     var time = 420
     var weekdays: Set<Int> = []

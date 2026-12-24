@@ -8,6 +8,10 @@ struct WakeSoundControls: View {
 
     private var seconds: Int { Int(ringer.remaining.rounded(.up)) }
     private var status: String {
+        if ringer.problem != nil {
+            if ringer.quiet { return String(localized: "Pause · \(seconds) s") }
+            return ringer.problem == .zeroVolume ? String(localized: "Ton stumm") : String(localized: "Wecker aktiv")
+        }
         if ringer.quiet { return String(localized: "Ton in \(seconds) s") }
         if preview { return String(localized: "Vorschau · \(ringer.stage)/4") }
         return String(localized: "Tonstufe \(ringer.stage) von 4")
@@ -63,6 +67,8 @@ struct WakeSoundControls: View {
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? nil : .linear(duration: 0.125), value: ringer.remaining)
                     Image(systemName: "speaker.slash.fill").font(.system(size: 14))
+                } else if ringer.problem != nil {
+                    Image(systemName: "speaker.slash.fill").font(.title3)
                 } else {
                     HStack(alignment: .bottom, spacing: 3) {
                         ForEach(1...4, id: \.self) { step in
@@ -81,16 +87,21 @@ struct WakeSoundControls: View {
         }
     }
 
+    private var pauseLabel: String {
+        if !ringer.quiet { return String(localized: "5 s Ruhe") }
+        return ringer.problem == nil ? String(localized: "Ton an") : String(localized: "Fortsetzen")
+    }
+
     private var pause: some View {
         Button {
             if ringer.quiet { ringer.resume() } else { ringer.silenceBriefly() }
         } label: {
             HStack(spacing: 7) {
-                if !textSize.isAccessibilitySize {
+                if !textSize.isAccessibilitySize && ringer.problem == nil {
                     Image(systemName: ringer.quiet ? "speaker.wave.2.fill" : "speaker.slash.fill")
                         .accessibilityHidden(true)
                 }
-                Text(ringer.quiet ? String(localized: "Ton an") : String(localized: "5 s Ruhe"))
+                Text(pauseLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.subheadline.bold()).multilineTextAlignment(.center)

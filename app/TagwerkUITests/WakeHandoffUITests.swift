@@ -79,6 +79,7 @@ final class WakeHandoffUITests: UITestCase {
         eventually(timeout: 12, "The handoff pause did not end at zero volume") { pause.label == "5 s Ruhe" }
         let confirmation = app.buttons["Ich bin wach"].firstMatch
         XCTAssertTrue(warning.exists && confirmation.isHittable && pause.isHittable)
+        XCTAssertEqual(app.staticTexts["wake.sound.status"].firstMatch.label, "Ton stumm")
         XCTAssertLessThanOrEqual(confirmation.frame.maxY, warning.frame.minY)
         XCTAssertLessThanOrEqual(warning.frame.maxY, pause.frame.minY)
         try AuditAllowlist.audit(app, screen: "Wecker › Medienlautstärke null", for: [.textClipped, .contrast])

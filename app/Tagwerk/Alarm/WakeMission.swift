@@ -144,8 +144,10 @@ struct WakeMission: View {
                         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
                         .accessibilityIdentifier("wake.confirm.time")
                 }
-                Text(run.plan.title).font(.title3.bold()).foregroundStyle(Daylight.gold)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let title = run.plan.customTitle {
+                    Text(title).font(.title3.bold()).foregroundStyle(Daylight.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .multilineTextAlignment(.center)
             Button { finish() } label: {
@@ -164,20 +166,28 @@ struct WakeMission: View {
         .padding(.top, height == .compact || textSize.isAccessibilitySize ? 0 : 46)
     }
 
-    private var challengeHeader: some View {
-        let title = Text(run.plan.title).font(.headline).foregroundStyle(Daylight.gold)
+    @ViewBuilder private var challengeHeader: some View {
         let progress = Text("Aufgabe \(index + 1) von \(steps.count)").font(.subheadline.monospacedDigit())
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                title.fixedSize()
-                Spacer(minLength: 0)
-                progress.fixedSize()
+        if let name = run.plan.customTitle {
+            let title = Text(name).font(.headline).foregroundStyle(Daylight.gold)
+            if steps.count > 1 {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        title.fixedSize()
+                        Spacer(minLength: 0)
+                        progress.fixedSize()
+                    }
+                    VStack(spacing: 4) {
+                        title
+                        progress
+                    }
+                    .multilineTextAlignment(.center)
+                }
+            } else {
+                title.multilineTextAlignment(.center)
             }
-            VStack(spacing: 4) {
-                title
-                progress
-            }
-            .multilineTextAlignment(.center)
+        } else if steps.count > 1 {
+            progress.foregroundStyle(Daylight.gold)
         }
     }
 

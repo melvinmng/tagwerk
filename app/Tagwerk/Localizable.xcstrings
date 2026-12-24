@@ -31522,6 +31522,16 @@
         }
       }
     },
+    "Nur morgen ändern": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit tomorrow only"
+          }
+        }
+      }
+    },
     "Nur Änderungen, die du in Tagwerk auf diesem Gerät gemacht hast, seit %@. GitHub und Erinnerungen speichern keinen Verlauf.": {
       "localizations": {
         "en": {
@@ -32733,6 +32743,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Break over"
+          }
+        }
+      }
+    },
+    "Pause · %lld s": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused · %lld s"
           }
         }
       }
@@ -39204,6 +39224,16 @@
         }
       }
     },
+    "Ton stumm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muted"
+          }
+        }
+      }
+    },
     "Tonstufe %lld von 4": {
       "localizations": {
         "en": {
@@ -41810,6 +41840,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alarm"
+          }
+        }
+      }
+    },
+    "Wecker aktiv": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm active"
           }
         }
       }
